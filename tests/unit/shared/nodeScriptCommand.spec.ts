@@ -28,16 +28,13 @@ describe('resolveNodeScriptLaunch', () => {
     })
   })
 
-  it('falls back to the current runtime with ELECTRON_RUN_AS_NODE when only Electron is known', () => {
-    expect(
+  it('throws, naming the override and the execPath, when only Electron is known', () => {
+    const launch = () =>
       resolveNodeScriptLaunch('/tmp/test-agent-session-stub.mjs', ['opencode', '/tmp/workspace'], {
         env: {},
         execPath: '/Applications/OpenCove.app/Contents/MacOS/OpenCove',
-      }),
-    ).toEqual({
-      command: '/Applications/OpenCove.app/Contents/MacOS/OpenCove',
-      args: ['/tmp/test-agent-session-stub.mjs', 'opencode', '/tmp/workspace'],
-      env: { ELECTRON_RUN_AS_NODE: '1' },
-    })
+      })
+    expect(launch).toThrow(/OPENCOVE_TEST_NODE_EXECUTABLE/)
+    expect(launch).toThrow('/Applications/OpenCove.app/Contents/MacOS/OpenCove')
   })
 })

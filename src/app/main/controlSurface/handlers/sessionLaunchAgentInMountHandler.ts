@@ -169,7 +169,6 @@ export function registerSessionLaunchAgentInMountHandler(
       const startedAt = new Date(startedAtMs).toISOString()
 
       const mergedEnv = mergeAgentLaunchEnvironment({
-        testEnvironment: testStub?.env,
         sessionEnvironment: sessionEnv,
         requestedEnvironment: env,
         providerEnvironment: managedLaunch.plan.env,
