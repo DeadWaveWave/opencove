@@ -3,7 +3,6 @@ import { basename } from 'node:path'
 export interface NodeScriptLaunchCommand {
   command: string
   args: string[]
-  env?: Record<string, string>
 }
 
 function normalizeOptionalCommand(value: string | undefined): string | null {
@@ -46,11 +45,9 @@ export function resolveNodeScriptLaunch(
     }
   }
 
-  return {
-    command: execPath,
-    args: [scriptPath, ...scriptArgs],
-    env: {
-      ELECTRON_RUN_AS_NODE: '1',
-    },
-  }
+  // No ELECTRON_RUN_AS_NODE fallback: terminals and agents must never receive it (#253).
+  throw new Error(
+    `Cannot launch the test stub script ${scriptPath}: the runtime (${execPath}) is not Node. ` +
+      'Set OPENCOVE_TEST_NODE_EXECUTABLE to a Node executable (for example process.execPath of the test runner).',
+  )
 }

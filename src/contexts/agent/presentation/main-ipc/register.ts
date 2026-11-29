@@ -398,14 +398,7 @@ export function registerAgentIpcHandlers(
             command: resolvedInvocation!.command,
             args: resolvedInvocation!.args,
             cwd: normalized.cwd,
-            env:
-              launchEnv || testStub.env
-                ? {
-                    ...process.env,
-                    ...(testStub.env ?? {}),
-                    ...(launchEnv ?? {}),
-                  }
-                : undefined,
+            env: launchEnv ? { ...process.env, ...launchEnv } : undefined,
             profileId: normalized.profileId ?? null,
             runtimeKind: process.platform === 'win32' ? ('windows' as const) : ('posix' as const),
           }
