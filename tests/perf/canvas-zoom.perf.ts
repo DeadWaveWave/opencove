@@ -73,6 +73,13 @@ async function startOutput(window: Page) {
 async function sweep(window: Page) {
   return await window.evaluate(async () => {
     const api = window.__opencoveWorkspaceCanvasTestApi!
+    // Experiment 647-S8 (harness only): the window commits of 2 s with the camera at rest while
+    // the terminals print, the rate to read the sweep's window commits against.
+    api.resetWindowCommitCounts()
+    const idleStart = performance.now()
+    await new Promise(resolve => setTimeout(resolve, 2_000))
+    const idleWindowCommits = api.getWindowCommitCounts()
+    const idleMs = performance.now() - idleStart
     api.resetWindowCommitCounts()
     const longFrames: number[] = []
     const observer = new PerformanceObserver(list => {
@@ -113,15 +120,56 @@ async function sweep(window: Page) {
     const sorted = [...intervals].sort((a, b) => a - b)
     const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!
     const mean = intervals.reduce((sum, value) => sum + value, 0) / intervals.length
+    const windowCommits = api.getWindowCommitCounts()
+    const canvasCommits = api.getCanvasCommitCounts()
+    // Experiment 647-S8 (harness only): the counts once the camera has settled, so a commit made
+    // after the last step (PR 2 commits 220 ms after it) is read too; 600 ms as the far-view E2E.
+    await new Promise(resolve => setTimeout(resolve, 600))
+    const causes = (entries: Array<{ key: string; changed: string[] }>) => {
+      const counts: Record<string, number> = {}
+      for (const entry of entries) {
+        for (const cause of entry.changed.length === 0 ? ['internal'] : entry.changed) {
+          counts[`${entry.key}:${cause}`] = (counts[`${entry.key}:${cause}`] ?? 0) + 1
+        }
+      }
+      return counts
+    }
+    const windowRecords = (component: 'header' | 'node') =>
+      api
+        .getWindowCommitRecords()
+        .filter((record: { component: string }) => record.component === component)
+        .map((record: { kind: string; changes: object }) => ({
+          key: record.kind,
+          changed: Object.keys(record.changes),
+        }))
     return {
       frames: intervals.length,
       fps: Math.round(1000 / mean),
       p95: Math.round(at(0.95) * 10) / 10,
       p99: Math.round(at(0.99) * 10) / 10,
       longFrameMs: Math.round(longFrames.reduce((sum, value) => sum + value, 0)),
-      windowCommits: api.getWindowCommitCounts(),
+      windowCommits,
       // Inner's commits during the sweep (the test-only probe `canvas-drag.perf.ts` reads too).
-      canvasCommits: api.getCanvasCommitCounts(),
+      canvasCommits,
+      // Experiment 647-S8 (harness only) from here on. `fps` above is rounded to an integer.
+      fpsExact: 1000 / mean,
+      sweepMs: intervals.reduce((sum, value) => sum + value, 0),
+      idleWindowCommits,
+      idleMs,
+      longFrames: longFrames.length,
+      over220ms: intervals.filter(value => value > 220).length,
+      windowCommitsSettled: api.getWindowCommitCounts(),
+      canvasCommitsSettled: api.getCanvasCommitCounts(),
+      // From the probes' last 500 records: no changed input means internal state.
+      canvasCommitCauses: causes(
+        api.getCanvasCommitRecords().map((record: { component: string; changed: string[] }) => ({
+          key: record.component,
+          changed: record.changed,
+        })),
+      ),
+      windowCommitCauses: causes(windowRecords('header')),
+      // The window node's props (React Flow's node and its `data.*`) that changed, by kind.
+      windowNodeCommitCauses: causes(windowRecords('node')),
     }
   })
 }
