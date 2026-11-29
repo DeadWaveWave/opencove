@@ -72,6 +72,7 @@ vi.mock(
 
 import { usePersistedAppState } from '../../../src/app/renderer/shell/hooks/usePersistedAppState'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
+import { CANVAS_PENDING_WRITES_FLUSH_EVENT } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/pendingWritesFlushEvent'
 import { requestWorkspaceDocumentPersistFlush } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
 
 describe('usePersistedAppState', () => {
@@ -122,6 +123,71 @@ describe('usePersistedAppState', () => {
     )
     expect(flushScheduledScrollbackWrites).toHaveBeenCalledTimes(1)
     expect(flushScheduledPersistedStateWrite).toHaveBeenCalledTimes(1)
+  })
+
+  // The commit point of the viewport (S8, #647) and the terminal's scrollback answer the event by
+  // writing now. That only reaches the persisted state if the event is dispatched before the shell
+  // reads the state to persist. The flush mock reads it, as the real flush does when it runs.
+  describe('dispatches the pending-writes event before it reads the state to persist', () => {
+    function mountWithListener() {
+      let marker = 'not written'
+      let persisted: string | null = null
+      const produce = () =>
+        ({
+          formatVersion: 0,
+          activeWorkspaceId: null,
+          workspaces: [],
+          settings: DEFAULT_AGENT_SETTINGS,
+          marker,
+        }) as never
+      flushScheduledPersistedStateWrite.mockImplementation(() => {
+        persisted = (produce() as unknown as { marker: string }).marker
+      })
+      schedulePersistedStateWrite.mockImplementation(() => {})
+      const listener = (): void => {
+        marker = 'written by the listener'
+      }
+      window.addEventListener(CANVAS_PENDING_WRITES_FLUSH_EVENT, listener)
+      let flushPersistNow: () => void = () => {}
+      function Harness() {
+        flushPersistNow = usePersistedAppState({
+          workspaces: [],
+          activeWorkspaceId: null,
+          agentSettings: DEFAULT_AGENT_SETTINGS,
+          isHydrated: true,
+          producePersistedState: produce,
+        }).flushPersistNow
+        return null
+      }
+      const rendered = render(<Harness />)
+      return {
+        rendered,
+        flushPersistNow: () => flushPersistNow(),
+        persisted: () => persisted,
+        dispose: () => window.removeEventListener(CANVAS_PENDING_WRITES_FLUSH_EVENT, listener),
+      }
+    }
+
+    it('on beforeunload', () => {
+      const mounted = mountWithListener()
+      window.dispatchEvent(new Event('beforeunload'))
+      mounted.dispose()
+      expect(mounted.persisted()).toBe('written by the listener')
+    })
+
+    it('on unmount', () => {
+      const mounted = mountWithListener()
+      mounted.rendered.unmount()
+      mounted.dispose()
+      expect(mounted.persisted()).toBe('written by the listener')
+    })
+
+    it('in flushPersistNow', () => {
+      const mounted = mountWithListener()
+      mounted.flushPersistNow()
+      mounted.dispose()
+      expect(mounted.persisted()).toBe('written by the listener')
+    })
   })
 
   it('carries save errors through preload and logs once from the result handler into the profile', async () => {
