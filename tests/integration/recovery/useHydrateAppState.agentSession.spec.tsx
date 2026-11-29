@@ -194,7 +194,7 @@ describe('useHydrateAppState agent session restore', () => {
     expect(screen.getByTestId('agent-resume-session-verified')).toHaveTextContent('false')
   })
 
-  it('keeps a prompted codex agent stopped when no recoverable binding can be resolved', async () => {
+  it('hosts a shell for a prompted codex agent with no recoverable binding, without writing stopped', async () => {
     const storage = installMockStorage()
 
     storage.setItem(
@@ -243,7 +243,8 @@ describe('useHydrateAppState agent session restore', () => {
       rows: 24,
     })
     expect(screen.getByTestId('agent-session-id')).toHaveTextContent('spawned-agent-session')
-    expect(screen.getByTestId('agent-status')).toHaveTextContent('stopped')
+    // `stopped` is written only by the Worker's recovery fallback; this local path keeps the status.
+    expect(screen.getByTestId('agent-status')).toHaveTextContent('running')
     expect(screen.getByTestId('agent-resume-session-id')).toHaveTextContent('none')
     expect(screen.getByTestId('agent-resume-session-verified')).toHaveTextContent('false')
   })

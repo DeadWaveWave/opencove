@@ -15,13 +15,18 @@ export type LegacyExitWritePermit = { readonly [permitBrand]: true }
 
 const mintedPermits = new WeakSet<object>()
 
-function mintPermit(): LegacyExitWritePermit {
+function mintPermit(): LegacyExitWritePermit & (PermitIsNominal extends true ? unknown : never) {
   const permit = {} as LegacyExitWritePermit
   mintedPermits.add(permit)
   return permit
 }
 
 export type AgentExitEvent = { sessionId: string; exitCode: number }
+
+// Compile-time proof (checked by `pnpm check`) that the brand has teeth: a plain exit event must not
+// be assignable to a permit. If the brand is weakened to `object`, `{}` or `any`, this stops compiling.
+type MustHold<T extends true> = T
+type PermitIsNominal = MustHold<AgentExitEvent extends LegacyExitWritePermit ? false : true>
 type Workspaces = Parameters<Parameters<typeof applyRuntimeObservation>[0]>[0]
 type ApplyObservation = (observe: Parameters<typeof applyRuntimeObservation>[0]) => unknown
 
