@@ -6,6 +6,8 @@ import type { CanvasFlowHost } from '../CanvasFlowHost'
 import type { WorkspaceCanvasViewProps } from '../WorkspaceCanvasView.types'
 import type { useWorkspaceCanvasState } from './useCanvasState'
 import type { useWorkspaceCanvasSpaceDrag } from './useSpaceDrag'
+import type { useIgnoredPaneClick } from './useIgnoredPaneClick'
+import type { useWorkspaceCanvasLabelColorFilter } from './useLabelColorFilter'
 import type {
   UseWorkspaceCanvasNodesStoreParams,
   UseWorkspaceCanvasNodesStoreResult,
@@ -200,5 +202,32 @@ describe('the retired canvas channels', () => {
     expectTypeOf<
       'upsertNode' extends keyof UseWorkspaceCanvasNodesStoreResult ? true : false
     >().toEqualTypeOf<false>()
+  })
+
+  // #647 S9 (PR 1): input state goes to its owner. The Shift key is private state of the view and
+  // the pointer handlers read `event.shiftKey`; the Space navigation cursor is in the canvas
+  // store's `ui` slice, per workspace. The canvas state keeps none of them, so no other hook can
+  // be handed a channel into them.
+  it('do not keep the Shift key or the Space navigation cursor in the canvas state', () => {
+    const canvasState = {} as ReturnType<typeof useWorkspaceCanvasState>
+
+    // @ts-expect-error -- isShiftPressed is retired; the view observes Shift itself (#647 S9)
+    expect(canvasState.isShiftPressed).toBeUndefined()
+    // @ts-expect-error -- setIsShiftPressed is retired; only useShiftKeyHeld sets it (#647 S9)
+    expect(canvasState.setIsShiftPressed).toBeUndefined()
+    // @ts-expect-error -- isShiftPressedRef is retired; a pointer handler reads event.shiftKey (#647 S9)
+    expect(canvasState.isShiftPressedRef).toBeUndefined()
+    // @ts-expect-error -- spaceNavigationAnchorIdRef is retired; read ui.spaceNavigationAnchorId (#647 S9)
+    expect(canvasState.spaceNavigationAnchorIdRef).toBeUndefined()
+  })
+
+  it('do not hand out the pane-click suppression or the label filter setter', () => {
+    const paneClick = {} as ReturnType<typeof useIgnoredPaneClick>
+    const labelFilter = {} as ReturnType<typeof useWorkspaceCanvasLabelColorFilter>
+
+    // @ts-expect-error -- ignoreNextPaneClickRef is retired; call consumeIgnoredPaneClick (#647 S9)
+    expect(paneClick.ignoreNextPaneClickRef).toBeUndefined()
+    // @ts-expect-error -- setLabelColorFilter is retired; call toggleLabelColorFilter (#647 S9)
+    expect(labelFilter.setLabelColorFilter).toBeUndefined()
   })
 })
