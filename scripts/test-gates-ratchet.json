@@ -1,11 +1,7 @@
 {
   "unconditional-skip": {
-    "tests/e2e/m6.endpoints-mounts.integration.spec.ts": 1,
     "tests/e2e/space-archives.spec.ts": 1,
-    "tests/e2e/workspace-canvas.agent-sidebar.spec.ts": 1,
     "tests/e2e/workspace-canvas.agent-status-submit.windows.spec.ts": 1,
-    "tests/e2e/workspace-canvas.space-explorer.spec.ts": 1,
-    "tests/e2e/workspace-canvas.terminal-wheel-raw-tui.windows.spec.ts": 1,
-    "tests/e2e/workspace-search.spec.ts": 1
+    "tests/e2e/workspace-canvas.terminal-wheel-raw-tui.windows.spec.ts": 1
   }
 }
