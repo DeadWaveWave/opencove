@@ -171,18 +171,25 @@ describe('withProfileOwnerLock bookkeeping', () => {
     const removed: unknown[] = []
     const originalSet = Map.prototype.set
     const originalDelete = Map.prototype.delete
-    Map.prototype.set = function (this: Map<unknown, unknown>, key, value) {
+    const setSpy = vi.spyOn(Map.prototype, 'set').mockImplementation(function (
+      this: Map<unknown, unknown>,
+      key,
+      value,
+    ) {
       if (typeof key === 'string' && key.endsWith('profile-g')) {
         added.push(key)
       }
       return originalSet.call(this, key, value)
-    }
-    Map.prototype.delete = function (this: Map<unknown, unknown>, key) {
+    })
+    const deleteSpy = vi.spyOn(Map.prototype, 'delete').mockImplementation(function (
+      this: Map<unknown, unknown>,
+      key,
+    ) {
       if (typeof key === 'string' && key.endsWith('profile-g')) {
         removed.push(key)
       }
       return originalDelete.call(this, key)
-    }
+    })
     try {
       const { acquire } = createLockHarness()
       await Promise.all([
@@ -194,8 +201,8 @@ describe('withProfileOwnerLock bookkeeping', () => {
       expect(removed).toHaveLength(1)
       expect(removed[0]).toBe(added[1])
     } finally {
-      Map.prototype.set = originalSet
-      Map.prototype.delete = originalDelete
+      setSpy.mockRestore()
+      deleteSpy.mockRestore()
     }
   })
 })
