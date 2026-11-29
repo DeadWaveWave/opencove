@@ -43,7 +43,7 @@ function stateWithAgent(sessionId: string | null) {
   }
 }
 
-async function setup() {
+async function setup(options: { killOnDispose?: string[] } = {}) {
   const store = createInMemoryPersistenceStore()
   // The fixture's raw write is a no-op; commit through the real in-memory state instead.
   store.writeWorkspaceStateRaw = async raw => await store.writeAppState(JSON.parse(raw))
@@ -52,8 +52,15 @@ async function setup() {
     userDataPath: directory,
     token: 'fixture',
     createPersistenceStore: async () => store,
+    ownsPtyRuntime: options.killOnDispose !== undefined,
     ptyRuntime: {
       spawnSession: vi.fn(),
+      // A real runtime kills its PTYs on dispose, and each death is reported as an exit.
+      dispose: async () => {
+        for (const sessionId of options.killOnDispose ?? []) {
+          emitExit(sessionId, 137)
+        }
+      },
       write: () => {},
       resize: vi.fn(),
       kill: () => {},
@@ -64,16 +71,16 @@ async function setup() {
       },
     },
   })
+  function emitExit(sessionId: string, exitCode: number) {
+    for (const listener of exitListeners) {
+      listener({ sessionId, exitCode })
+    }
+  }
   let invoke!: (id: string, payload: unknown) => Promise<unknown>
   runtime.registerHandlers(surface => {
     invoke = (id, payload) => surface.invoke(context, { kind: 'command', id, payload })
   })
   await runtime.ready
-  const emitExit = (sessionId: string, exitCode: number) => {
-    for (const listener of exitListeners) {
-      listener({ sessionId, exitCode })
-    }
-  }
   const agent = async () =>
     normalizePersistedAppState(await store.readAppState())?.workspaces[0]?.nodes[0]
   return { runtime, store, invoke, emitExit, agent, exitListeners }
@@ -153,4 +160,11 @@ it('lets a write in flight at dispose land before persistence closes, and drops 
   await runtime.dispose()
   expect(await agent()).toMatchObject({ status: 'failed', exitCode: 5 })
   expect(exitListeners.size).toBe(0)
+})
+
+it('does not record the deaths its own dispose causes by killing the PTYs', async () => {
+  const { runtime, store, agent } = await setup({ killOnDispose: ['bound-session'] })
+  await store.writeAppState(stateWithAgent('bound-session'))
+  await runtime.dispose()
+  expect(await agent()).toMatchObject({ status: 'running', exitCode: null })
 })
