@@ -18,10 +18,10 @@
 //   lof   median long animation frames <= baseline;
 //   win   zero window commits. The drag: every window but the dragged one (the scene's terminals are
 //         idle). The zoom: every window without a terminal (notes and tasks) must stay at zero. The
-//         20 printing terminals' headers already commit on main during the sweep, at a steady rate
-//         per second, also at rest (their node props do not change; the cause is inside the
-//         terminal window and not identified), so their rate is
-//         held to "no more than the baseline's" instead; the readout prints it at rest too.
+//         20 printing terminals' headers already commit on main at a steady rate per second, at
+//         rest as during the sweep (their output drives it; their node props do not change), and
+//         that rate differs between launches. So each launch's zoom-caused change is compared: its
+//         rate during the sweep minus its rate at rest. The absolute rates are printed as INFO.
 // Verdict rule (experiment A, design note section 5):
 //   - fps, p95, lof: PASS when the point estimate meets the budget. FAIL only when it misses by more
 //     than the baseline's own launch-to-launch spread on that runner (the noise band) and that band
@@ -29,10 +29,11 @@
 //   - runs: FAIL when the spike fails a run the baseline passed every time; INCONCLUSIVE when the
 //     baseline failed a run.
 //   - win: FAIL when the spike commits a window and the baseline never does; INCONCLUSIVE when the
-//     baseline commits windows too. The zoom's printing terminals (header commits per second, from
-//     the first step until 600 ms after the last): PASS when the spike's median is at most the
-//     baseline's, FAIL when it exceeds it by more than the baseline's launch spread, INCONCLUSIVE
-//     in between. The zoom's win is the worse of its two parts.
+//     baseline commits windows too. The zoom's printing terminals: per launch, header commits per
+//     second from the first step until 600 ms after the last, minus those per second in the 2 s at
+//     rest before the sweep. PASS when the spike's median change is at most the baseline's, FAIL
+//     when it exceeds it by more than the spread of the baseline launches' changes, INCONCLUSIVE in
+//     between. The zoom's win is the worse of its two parts.
 //   - Replicas combine per check: all PASS -> PASS; PASS with anything else -> INCONCLUSIVE (the
 //     runners disagree); FAIL with no PASS -> FAIL. The experiment passes when every combined check
 //     passes, and fails when any fails.
@@ -58,7 +59,7 @@ const CHECK_TITLES = {
   fps: 'median fps, spike / baseline (>= 95%)',
   p95: 'p95 frame interval, delta (<= +2 ms)',
   lof: 'long animation frames, spike vs baseline (no more)',
-  win: 'window commits (spike = 0; zoom: printing terminals no more per second than baseline)',
+  win: 'window commits (spike = 0; zoom: terminal sweep-minus-rest rate no more than baseline)',
 }
 const CHECKS = Object.keys(CHECK_TITLES)
 const BUDGET = { fpsPercent: 95, p95Ms: 2 }
@@ -156,6 +157,18 @@ const perSecond = (count, ms) =>
   Number.isFinite(count) && Number.isFinite(ms) && ms > 0 ? (count * 1000) / ms : null
 
 function zoomMetrics(sweep) {
+  const metrics = zoomRates(sweep)
+  return {
+    ...metrics,
+    // The zoom-caused change of the terminals' header commit rate in this launch.
+    terminalZoomDelta:
+      metrics.terminalCommitsPerSecond !== null && metrics.terminalCommitsPerSecondIdle !== null
+        ? metrics.terminalCommitsPerSecond - metrics.terminalCommitsPerSecondIdle
+        : null,
+  }
+}
+
+function zoomRates(sweep) {
   const settledWindows = sweep.windowCommitsSettled ?? sweep.windowCommits ?? null
   const isTerminal = family => TERMINAL_FAMILIES.has(family)
   return {
@@ -438,7 +451,7 @@ function zeroCommits(data, key) {
   return { status: max('spike') > 0 ? 'FAIL' : 'PASS', text, short }
 }
 
-/** No more commits than the baseline, beyond the baseline's own launch spread. */
+/** No more than the baseline, beyond the spread of the baseline launches' values. */
 function noMoreCommits(data, key) {
   const { spike, baseline, rawBand } = timingInputs(data, key)
   if (spike === null || baseline === null) {
@@ -452,8 +465,8 @@ function noMoreCommits(data, key) {
   })
   return {
     status,
-    text: `median ${fmt(spike)} vs ${fmt(baseline)} (noise band ${fmt(rawBand)})`,
-    short: `${fmt(spike)} vs ${fmt(baseline)} (band ${fmt(rawBand)})`,
+    text: `median ${signed(spike)} vs ${signed(baseline)} (noise band ${fmt(rawBand)})`,
+    short: `${signed(spike)} vs ${signed(baseline)} (band ${fmt(rawBand)})`,
   }
 }
 
@@ -470,12 +483,12 @@ function checkWindowCommits(data, scenario) {
     return result('win', zero.status, `commits of non-moving windows = 0: ${zero.text}`, zero.short)
   }
   const still = zeroCommits(data, 'staticWindowCommits')
-  const terminals = noMoreCommits(data, 'terminalCommitsPerSecond')
+  const terminals = noMoreCommits(data, 'terminalZoomDelta')
   return result(
     'win',
     worse([still.status, terminals.status]),
-    `commits of windows without a terminal = 0: ${still.text} [${still.status}]; printing terminals' header commits per second no more than the baseline's: ${terminals.text} [${terminals.status}]`,
-    `${still.short}; terminals per s ${terminals.short}`,
+    `commits of windows without a terminal = 0: ${still.text} [${still.status}]; printing terminals' zoom-caused change of header commits per second (sweep minus rest) no more than the baseline's: ${terminals.text} [${terminals.status}]`,
+    `${still.short}; terminals sweep − rest per s ${terminals.short}`,
   )
 }
 
@@ -532,7 +545,15 @@ function zoomInfo(scenario, data) {
     `[INFO] ${scenario.title}: window commits per sweep by family (settled; during the sweep ${list(per('baseline', 'windowCommitsDuring'))} -> ${list(per('spike', 'windowCommitsDuring'))}): baseline ${families('baseline')} [${windowCauses('baseline')}]; spike ${families('spike')} [${windowCauses('spike')}]`,
   )
   lines.push(
-    `[INFO] ${scenario.title}: terminal header commits per second, camera at rest -> during the sweep: baseline ${fmt(median(per('baseline', 'terminalCommitsPerSecondIdle')))} -> ${fmt(median(per('baseline', 'terminalCommitsPerSecondSweep')))}; spike ${fmt(median(per('spike', 'terminalCommitsPerSecondIdle')))} -> ${fmt(median(per('spike', 'terminalCommitsPerSecondSweep')))} (alike rates mean the output drives them, not the zoom; the 2 s at rest hold about 15 commits)`,
+    `[INFO] ${scenario.title}: terminal header commits per second, camera at rest -> during the sweep: baseline ${fmt(median(per('baseline', 'terminalCommitsPerSecondIdle')))} -> ${fmt(median(per('baseline', 'terminalCommitsPerSecondSweep')))}; spike ${fmt(median(per('spike', 'terminalCommitsPerSecondIdle')))} -> ${fmt(median(per('spike', 'terminalCommitsPerSecondSweep')))} (the 2 s at rest hold about 15 commits); sweep with the 600 ms after it, minus rest, per launch: baseline ${
+      per('baseline', 'terminalZoomDelta')
+        .map(value => signed(value))
+        .join(', ') || 'none'
+    }; spike ${
+      per('spike', 'terminalZoomDelta')
+        .map(value => signed(value))
+        .join(', ') || 'none'
+    }`,
   )
   const nodeCauses = side =>
     topCauses(
