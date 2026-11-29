@@ -14,7 +14,7 @@ import {
 const selectAllShortcut = process.platform === 'darwin' ? 'Meta+A' : 'Control+A'
 
 test.describe('Workspace Canvas - Space Explorer', () => {
-  test.skip('opens a file from Explorer as a document node and saves edits to disk', async ({
+  test('opens a file from Explorer as a document node and saves edits to disk', async ({
     browserName,
   }, testInfo) => {
     const fixtureDir = path.join(
@@ -170,21 +170,32 @@ test.describe('Workspace Canvas - Space Explorer', () => {
 
       const zoomInButton = window.locator('.react-flow__controls-zoomin')
       await expect(zoomInButton).toBeVisible()
+      const zoomBefore = (await readCanvasViewport(window)).zoom
       await zoomInButton.click({ force: true })
       await zoomInButton.click({ force: true })
 
       await expect.poll(async () => (await readCanvasViewport(window)).zoom).toBeGreaterThan(1.01)
 
+      const explorerBoxBeforeZoom = explorerBoxAfterOpen
+
+      // The Explorer scales with the canvas zoom (WorkspaceSpaceExplorerOverlay applies
+      // scale(viewportZoom), #232): its width follows zoomAfter / zoomBefore.
+      // Height may clamp to the visible app bottom when the space moves under zoom.
+      await expect
+        .poll(async () => {
+          const zoomAfter = (await readCanvasViewport(window)).zoom
+          const box = await explorer.boundingBox()
+          if (!box) {
+            return Number.POSITIVE_INFINITY
+          }
+          return Math.abs(box.width - (explorerBoxBeforeZoom.width * zoomAfter) / zoomBefore)
+        })
+        .toBeLessThanOrEqual(2)
+
       const explorerBoxZoomed = await explorer.boundingBox()
       if (!explorerBoxZoomed) {
         throw new Error('Explorer bounding box unavailable after zoom')
       }
-
-      const explorerBoxBeforeZoom = explorerBoxAfterOpen
-
-      // The Explorer is an overlay panel: keep its width stable across canvas zoom.
-      // Height may clamp to the visible app bottom when the space moves under zoom.
-      expect(Math.abs(explorerBoxZoomed.width - explorerBoxBeforeZoom.width)).toBeLessThanOrEqual(2)
       const viewportHeight = await window.evaluate(() => window.innerHeight)
       expect(Math.ceil(explorerBoxZoomed.y + explorerBoxZoomed.height)).toBeLessThanOrEqual(
         viewportHeight,

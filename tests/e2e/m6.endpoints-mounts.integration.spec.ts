@@ -31,7 +31,7 @@ import {
 } from './m6.endpoints-mounts.integration.helpers'
 test.describe('M6 - Desktop endpoints/mounts integration', () => {
   test.setTimeout(180_000)
-  test.skip('registers endpoint, creates projects, and routes space/terminal/agent via remote mount', async () => {
+  test('registers endpoint, creates projects, and routes space/terminal/agent via remote mount', async () => {
     const remoteToken = `m6-e2e-${randomUUID()}`
     const remotePort = await reserveLoopbackPort()
     const remoteHost = '127.0.0.1'
@@ -107,7 +107,12 @@ test.describe('M6 - Desktop endpoints/mounts integration', () => {
       const endpointDisplayName = 'Local Remote Worker'
       await openSettings(window)
       await switchSettingsPage(window, 'endpoints')
-      await window.locator('[data-testid="settings-endpoints-open-register"]').click()
+      await window
+        .locator(
+          '[data-testid="settings-endpoints-open-register"], [data-testid="settings-endpoints-empty-register"]',
+        )
+        .first()
+        .click()
       await window.locator('[data-testid="settings-endpoints-register-mode-manual"]').click()
 
       await window
@@ -122,7 +127,9 @@ test.describe('M6 - Desktop endpoints/mounts integration', () => {
       await window.locator('[data-testid="settings-endpoints-register-token"]').fill(remoteToken)
       await window.locator('[data-testid="settings-endpoints-register-submit"]').click()
 
-      const endpointRow = window.locator('.settings-panel__row', { hasText: endpointDisplayName })
+      const endpointRow = window.locator('.settings-panel__endpoint-card', {
+        hasText: endpointDisplayName,
+      })
       await expect(endpointRow).toBeVisible()
 
       const remoteEndpointId = await pollFor(
@@ -466,11 +473,14 @@ test.describe('M6 - Desktop endpoints/mounts integration', () => {
 
       await openSettings(window)
       await switchSettingsPage(window, 'endpoints')
-      const removeRow = window.locator('.settings-panel__row', { hasText: endpointDisplayName })
+      const removeRow = window.locator('.settings-panel__endpoint-card', {
+        hasText: endpointDisplayName,
+      })
       await expect(removeRow).toBeVisible()
       await removeRow.locator('[data-testid^="settings-endpoints-remove-"]').click()
+      await window.locator('[data-testid="settings-endpoints-remove-confirm"]').click()
       await expect(
-        window.locator('.settings-panel__row', { hasText: endpointDisplayName }),
+        window.locator('.settings-panel__endpoint-card', { hasText: endpointDisplayName }),
       ).toHaveCount(0)
       await closeSettings(window)
     } catch (error) {

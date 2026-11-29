@@ -261,7 +261,7 @@ test.describe('Workspace Search', () => {
     }
   })
 
-  test.skip('searches spaces and branches with lightweight metadata', async () => {
+  test('searches spaces and branches with lightweight metadata', async () => {
     const userDataDir = await createTestUserDataDir()
     const stamp = Date.now()
     const branchName = `e2e/search-meta-${stamp}`
@@ -342,7 +342,7 @@ test.describe('Workspace Search', () => {
           branchName,
         )
         await expect(noteItem.locator('.workspace-search-panel__meta--pr')).toContainText('#123')
-        await expect(noteItem).toHaveAttribute('data-cove-label-color', 'blue')
+        await expect(noteItem).not.toHaveAttribute('data-cove-label-color')
 
         const spaceItem = window.locator(
           '[data-testid="workspace-search-item-space:space-search-meta"]',

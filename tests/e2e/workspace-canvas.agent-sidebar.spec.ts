@@ -8,7 +8,7 @@ import {
 } from './workspace-canvas.helpers'
 
 test.describe('Workspace Canvas - Agent Sidebar', () => {
-  test.skip('supports agent controls and sidebar navigation', async () => {
+  test('supports agent controls and sidebar navigation', async () => {
     const { electronApp, window } = await launchApp()
 
     try {
@@ -138,12 +138,42 @@ test.describe('Workspace Canvas - Agent Sidebar', () => {
         throw new Error('workspace pane bounding box unavailable')
       }
 
-      await pane.click({
-        position: {
-          x: Math.floor(paneBox.width * 0.6),
-          y: Math.floor(paneBox.height * 0.5),
+      // Fit View frames both windows, so a fixed pane position can land on one of them and
+      // select it (which re-centres it). Pick a position that is really the empty pane.
+      const emptyPanePosition = await window.evaluate(
+        ({ paneLeft, paneTop, paneWidth, paneHeight }) => {
+          const candidates = [
+            [0.5, 0.12],
+            [0.5, 0.9],
+            [0.08, 0.5],
+            [0.92, 0.5],
+            [0.25, 0.9],
+            [0.75, 0.1],
+          ]
+          for (const [fx, fy] of candidates) {
+            const x = Math.floor(paneWidth * fx)
+            const y = Math.floor(paneHeight * fy)
+            const target = document.elementFromPoint(paneLeft + x, paneTop + y)
+            if (target?.classList.contains('react-flow__pane')) {
+              return { x, y }
+            }
+          }
+          return null
         },
-      })
+        {
+          paneLeft: paneBox.x,
+          paneTop: paneBox.y,
+          paneWidth: paneBox.width,
+          paneHeight: paneBox.height,
+        },
+      )
+      if (!emptyPanePosition) {
+        throw new Error('No empty canvas pane position found after Fit View')
+      }
+
+      await pane.click({ position: emptyPanePosition })
+      // Deselecting must not move the camera: give a stray re-centre time to show up.
+      await window.waitForTimeout(500)
 
       await expect
         .poll(async () => {
@@ -151,6 +181,16 @@ test.describe('Workspace Canvas - Agent Sidebar', () => {
           return Math.max(delta.dx, delta.dy)
         })
         .toBeGreaterThan(180)
+
+      // Fit View leaves the agent's close button under the node launcher bar: navigate back to
+      // it from the sidebar, which centres the node, before closing it.
+      await agentItem.click()
+      await expect
+        .poll(async () => {
+          const delta = await readCenterDelta()
+          return Math.max(delta.dx, delta.dy)
+        })
+        .toBeLessThan(140)
 
       await agentNode.locator('.terminal-node__close').click()
       await expect(agentNodes).toHaveCount(0)
