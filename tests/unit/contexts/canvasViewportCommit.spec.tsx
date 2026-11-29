@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react'
 import { act } from '@testing-library/react'
 import { useStoreApi } from '@xyflow/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -35,6 +36,15 @@ function addWorkspace(id: string, viewport: Camera): void {
   const [first] = useAppStore.getState().workspaces
   const next: WorkspaceState = { ...first, id, name: id, path: `/tmp/${id}`, viewport }
   useAppStore.setState({ workspaces: [...useAppStore.getState().workspaces, next] })
+}
+
+function useBEntry(store: FlowStore, workspaceId: string, enabled: boolean): void {
+  // Stands for useViewportNavigation's entry: a layout effect that places B's camera.
+  useLayoutEffect(() => {
+    if (enabled && workspaceId === 'b') {
+      moveTo(store, { x: 700, y: 800, zoom: 0.5 })
+    }
+  }, [store, workspaceId, enabled])
 }
 
 // The commit point of S8 (#647) under the canvas store provider and a React Flow store, with the
@@ -180,6 +190,61 @@ describe('useCanvasViewportCommit', () => {
     })
   })
 
+  // Why the commit point is a layout effect: B's entry places B's camera in a layout effect of the
+  // same commit as the switch, and A's cleanup must read React Flow before that. With a passive
+  // effect A's subscription is still live when the entry moves the camera, and A's cleanup then
+  // writes B's camera into A. The entry is declared once after and once before the commit point.
+  function mountWithEntry(entryFirst: boolean) {
+    let current = 'a'
+    const rendered = renderInCanvasDocument(
+      () => {
+        const store = useStoreApi()
+        const workspaceId = current
+        useBEntry(store, workspaceId, entryFirst)
+        useCanvasViewportCommit({ suspended: false })
+        useBEntry(store, workspaceId, !entryFirst)
+        return store
+      },
+      { workspaceId: () => current },
+    )
+    return {
+      store: rendered.result.current,
+      switchTo: (id: string): void => {
+        current = id
+        rendered.rerender()
+      },
+    }
+  }
+
+  describe.each([true, false])(
+    'B entry moves the camera in the switch commit (entry first: %s)',
+    entryFirst => {
+      it("writes A the camera shown for A, and leaves B's own", () => {
+        addWorkspace('b', { x: 700, y: 800, zoom: 0.5 })
+        const mounted = mountWithEntry(entryFirst)
+
+        moveTo(mounted.store, { x: -120, y: -30, zoom: 1.5 })
+        mounted.switchTo('b')
+        vi.advanceTimersByTime(VIEWPORT_INTERACTION_SETTLE_MS * 2)
+
+        expect(committed('a')).toEqual({ x: -120, y: -30, zoom: 1.5 })
+        expect(committed('b')).toEqual({ x: 700, y: 800, zoom: 0.5 })
+      })
+    },
+  )
+
+  // A cleanup that writes whatever React Flow shows, even with nothing pending, commits the preview
+  // camera when the suspended session ends (the camera has not been restored yet at that point).
+  it('a session that ends with nothing pending writes nothing, not even a camera it did not arm for', () => {
+    const mounted = mount({ suspended: true })
+
+    moveTo(mounted.store, { x: -300, y: -240, zoom: 1.6 })
+    mounted.setSuspended(false)
+
+    expect(committed('a')).toEqual({ x: 0, y: 0, zoom: 1 })
+    expect(harness.notifications).not.toHaveBeenCalled()
+  })
+
   it('writes a pending camera when the canvas unmounts', () => {
     const mounted = mount()
 
@@ -250,9 +315,11 @@ describe('useCanvasViewportCommit', () => {
       expect(harness.notifications).not.toHaveBeenCalled()
       expect(committed('a')).toEqual({ x: 0, y: 0, zoom: 1 })
 
-      // the preview restores the camera before it resumes: nothing is pending
-      moveTo(mounted.store, { x: 0, y: 0, zoom: 1 })
+      // as in the app: the commit point re-arms in the layout phase, and the preview (a passive
+      // effect) restores the camera afterwards. The suspended session's cleanup must not write the
+      // preview camera, and the restore is an equal camera.
       mounted.setSuspended(false)
+      moveTo(mounted.store, { x: 0, y: 0, zoom: 1 })
       vi.advanceTimersByTime(VIEWPORT_INTERACTION_SETTLE_MS * 2)
       expect(harness.notifications).not.toHaveBeenCalled()
 

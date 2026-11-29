@@ -3,6 +3,7 @@ import {
   captureCanvasGeometryDetails,
   captureWindowGeometryDetails,
   recordUiGeometryBreadcrumb,
+  refreshReportedCanvasViewport,
 } from '@contexts/issueReport/presentation/renderer/uiGeometryDiagnostics'
 import { useAppStore, type AppStoreState } from '../store/useAppStore'
 
@@ -19,12 +20,16 @@ export function useIssueReportUiDiagnostics(): void {
   // changes which camera is shown, not the camera, so it is no change.
   useEffect(() => {
     let shown = readShownViewport()
+    refreshReportedCanvasViewport(shown.viewport)
     return useAppStore.subscribe(() => {
       const next = readShownViewport()
       const previous = shown
       shown = next
+      if (next.workspaceId !== previous.workspaceId) {
+        refreshReportedCanvasViewport(next.viewport)
+        return
+      }
       if (
-        next.workspaceId !== previous.workspaceId ||
         next.viewport === null ||
         previous.viewport === null ||
         (next.viewport.x === previous.viewport.x &&

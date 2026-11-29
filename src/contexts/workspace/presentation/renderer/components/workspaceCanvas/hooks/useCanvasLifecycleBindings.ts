@@ -40,6 +40,7 @@ export function useWorkspaceCanvasLifecycleBindings({
   requestNodeDelete: (nodeIds: readonly string[]) => void
 }): void {
   useWorkspaceCanvasCreationActivation({ workspaceId, canvasRef: canvasState.canvasRef })
+  useCanvasViewportCommit({ suspended: isFocusNodeTargetZoomPreviewing })
   useWorkspaceCanvasViewportNavigation({
     canvasRef: canvasState.canvasRef,
     workspaceId,
@@ -68,7 +69,6 @@ export function useWorkspaceCanvasLifecycleBindings({
     setIsShiftPressed: canvasState.setIsShiftPressed,
     requestNodeDelete,
   })
-  useCanvasViewportCommit({ suspended: isFocusNodeTargetZoomPreviewing })
   useFocusTargetZoomPreview({
     reactFlow,
     focusNodeTargetZoom: agentSettings.focusNodeTargetZoom,

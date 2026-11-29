@@ -99,6 +99,21 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
       const pan = await window.evaluate(async frames => {
         const api = window.__opencoveWorkspaceCanvasTestApi!
         const paneElement = document.querySelector('.workspace-canvas .react-flow__pane')!
+        // Startup commits (the terminal's display calibration lands after launch) are not the
+        // pan's: let the canvas go quiet for 500 ms, then count from here.
+        const commitTotal = (): number =>
+          Object.values(api.getCanvasCommitCounts?.() ?? {}).reduce((sum, n) => sum + n, 0)
+        let quietSince = performance.now()
+        let seen = commitTotal()
+        const deadline = performance.now() + 8000
+        while (performance.now() - quietSince < 500 && performance.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, 50))
+          const now = commitTotal()
+          if (now !== seen) {
+            seen = now
+            quietSince = performance.now()
+          }
+        }
         api.resetWindowCommitCounts()
         for (let index = 0; index < frames; index += 1) {
           await new Promise<void>(resolve =>
@@ -140,11 +155,11 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
         })
         .toBeGreaterThan(4)
       // Before this change the pan committed once per event. Now `viewport` is listed once, by the
-      // settle commit, and the rest are the mode switch and the capture flag.
+      // settle commit, and the other two are the mode switch and the capture flag. Measured: 3.
       expect(
         pan.records.filter(record => record.changed.includes('viewport')).length,
       ).toBeLessThanOrEqual(1)
-      expect(pan.commits.WorkspaceCanvasInner ?? 0).toBeLessThanOrEqual(4)
+      expect(pan.commits.WorkspaceCanvasInner ?? 0).toBeLessThanOrEqual(3)
     } finally {
       await electronApp.close()
     }
