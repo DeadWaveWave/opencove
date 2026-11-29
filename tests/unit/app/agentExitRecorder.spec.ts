@@ -363,4 +363,23 @@ describe('agent exit recorder', () => {
     await failing.drain()
     expect(f.log).toHaveBeenCalledTimes(1)
   })
+
+  it('treats a Worker with no persisted state as having no bound node, not as an error', async () => {
+    const log = vi.fn()
+    const store: NodeControlAppStateStore = {
+      readAppState: async () => null,
+      readAppStateRevision: async () => 0,
+      writeAppState: async () => {
+        throw new Error('nothing to write')
+      },
+    }
+    const recorder = createAgentExitRecorder({
+      getStore: async () => store,
+      now: () => NOW,
+      log,
+    })
+    recorder.observe({ sessionId: 'hosted-for-home', exitCode: 1 })
+    await recorder.drain()
+    expect(log).not.toHaveBeenCalled()
+  })
 })

@@ -1,7 +1,6 @@
 import { planAgentSessionExit } from '../../../agent/domain'
 import {
   isNodeControlRevisionConflict,
-  requireNodeControlState,
   type NodeControlAppState,
   type NodeControlAppStateStore,
 } from './nodeControlState'
@@ -69,8 +68,12 @@ export async function recordAgentSessionExits(options: {
     // eslint-disable-next-line no-await-in-loop -- A retry must observe the conflicting commit.
     const expectedRevision = await store.readAppStateRevision()
     // eslint-disable-next-line no-await-in-loop
-    const state = requireNodeControlState(await store.readAppState())
-    const plan = planExits(state, exits)
+    const persisted = await store.readAppState()
+    if (!persisted) {
+      // A Worker that hosts sessions for another canvas owner has no workspace state of its own.
+      return exits.map(exit => ({ sessionId: exit.sessionId, outcome: 'no_bound_node' as const }))
+    }
+    const plan = planExits(persisted, exits)
     const toOutcomes = (fallback?: AgentSessionExitOutcome['outcome']): AgentSessionExitOutcome[] =>
       exits.map(exit => ({
         sessionId: exit.sessionId,

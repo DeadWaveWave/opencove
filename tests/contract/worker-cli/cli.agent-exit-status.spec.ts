@@ -50,7 +50,8 @@ test('the Worker records an agent exit with its code, with no renderer connected
       const exited = await readNode(worker, clean)
       expect(new Date(failed.endedAt!).toISOString()).toBe(failed.endedAt)
       expect(new Date(exited.endedAt!).toISOString()).toBe(exited.endedAt)
-      expect(await readNode(worker, survivor)).toMatchObject({ status: 'running' })
+      // An agent created without a prompt waits for input, so it is standby, not an exit outcome.
+      expect(await readNode(worker, survivor)).toMatchObject({ status: 'standby' })
 
       const listed = jsonOutput(
         await terminalCommand(worker, shell, 'opencove node list -o json', 'EXIT_LIST'),
@@ -79,9 +80,9 @@ test('the Worker records an agent exit with its code, with no renderer connected
       })
       // The shutdown killed this agent's process; that is the Worker's own doing, not an outcome.
       const afterRestart = await readNode(worker, survivor)
-      expect(afterRestart.status).not.toBe('failed')
-      expect(afterRestart.status).not.toBe('exited')
+      expect(afterRestart.status).toBe('standby')
       expect(afterRestart.exitCode).toBeUndefined()
+      expect(afterRestart.endedAt).toBeUndefined()
     },
     { agentSessionScenario: 'exit-code-on-input' },
   )
