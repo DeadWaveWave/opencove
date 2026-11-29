@@ -7,11 +7,23 @@ export async function seedWorkspaceViewport(
   workspaceId: string,
   viewport: { x: number; y: number; zoom: number },
 ): Promise<void> {
+  await seedWorkspaceViewports(window, workspaceId, { [workspaceId]: viewport })
+}
+
+/** Seeds the stored camera of several workspaces at once; `activeWorkspaceId` is the one shown. */
+export async function seedWorkspaceViewports(
+  window: Page,
+  activeWorkspaceId: string,
+  viewports: Record<string, { x: number; y: number; zoom: number }>,
+): Promise<void> {
   const state = {
-    activeWorkspaceId: workspaceId,
-    workspaces: {
-      [workspaceId]: { viewport, isMinimapVisible: true, activeSpaceId: null },
-    },
+    activeWorkspaceId,
+    workspaces: Object.fromEntries(
+      Object.entries(viewports).map(([id, viewport]) => [
+        id,
+        { viewport, isMinimapVisible: true, activeSpaceId: null },
+      ]),
+    ),
   }
   // The outgoing renderer can still persist its in-memory viewport after a direct
   // localStorage seed. Write in the new document before hydration reads view state.

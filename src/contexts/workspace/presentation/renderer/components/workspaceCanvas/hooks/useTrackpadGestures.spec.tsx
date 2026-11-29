@@ -39,7 +39,6 @@ function mountGestures({
     return Promise.resolve(true)
   })
   const reactFlow = { setViewport } as unknown as ReactFlowInstance<Node<TerminalNodeData>>
-  const onViewportChange = vi.fn()
 
   function TestHarness(): React.JSX.Element {
     const store = useStoreApi<Node<TerminalNodeData>>()
@@ -54,7 +53,6 @@ function mountGestures({
       trackpadGestureLockRef,
       setIsCanvasWheelGestureCaptureActive,
       reactFlow,
-      onViewportChange,
     })
 
     useEffect(() => {
@@ -95,7 +93,6 @@ function mountGestures({
     nodeTarget: withNode ? rendered.getByTestId('node-target') : null,
     store: store as FlowStore,
     setViewport,
-    onViewportChange,
     trackpadGestureLockRef,
     setIsCanvasWheelGestureCaptureActive,
     camera: (): Camera => {
@@ -159,50 +156,47 @@ describe('useWorkspaceCanvasTrackpadGestures', () => {
     vi.useRealTimers()
   })
 
-  it('commits the persisted viewport after wheel panning settles', async () => {
+  // The commit point (useCanvasViewportCommit) writes the committed viewport when the camera
+  // settles; the gestures only move React Flow's camera and release their lock.
+  it('moves the camera once per wheel pan and releases the lock after the gap', async () => {
     const mounted = mountGestures()
 
     mounted.wheel(mounted.canvas, { deltaX: 100 })
 
     expect(mounted.setViewport).toHaveBeenCalledTimes(1)
-    expect(mounted.onViewportChange).toHaveBeenCalledTimes(0)
+    expect(mounted.camera()).toEqual({ x: -50, y: 0, zoom: 1 })
     expect(mounted.setIsCanvasWheelGestureCaptureActive).toHaveBeenCalledWith(true)
 
     await vi.advanceTimersByTimeAsync(VIEWPORT_INTERACTION_SETTLE_MS)
 
-    expect(mounted.onViewportChange).toHaveBeenCalledTimes(1)
-    expect(mounted.onViewportChange).toHaveBeenCalledWith({ x: -50, y: 0, zoom: 1 })
+    expect(mounted.setViewport).toHaveBeenCalledTimes(1)
 
     await vi.advanceTimersByTimeAsync(100)
 
     expect(mounted.setIsCanvasWheelGestureCaptureActive).toHaveBeenCalledWith(false)
   })
 
-  // Until the commit point of PR 2 replaces this timer, it still commits, and it commits the camera
-  // React Flow shows when it fires, not the one the last event wrote.
-  it('commits the camera React Flow shows when the settle timer fires', async () => {
-    const mounted = mountGestures()
+  // Decision 2 of S8: nothing here commits a viewport. A pending timer after an event would be a
+  // second commit path next to the commit point.
+  it('arms only the interaction flag and the lock gap after a wheel pan or zoom', () => {
+    const pan = mountGestures()
+    pan.wheel(pan.canvas, { deltaX: 100 })
+    // the interaction-active flag and the lock gap
+    expect(vi.getTimerCount()).toBe(2)
+    vi.clearAllTimers()
 
-    mounted.wheel(mounted.canvas, { deltaX: 100 })
-    mounted.moveCamera({ x: 500, y: 7, zoom: 1.5 })
-
-    await vi.advanceTimersByTimeAsync(VIEWPORT_INTERACTION_SETTLE_MS)
-
-    expect(mounted.onViewportChange).toHaveBeenCalledTimes(1)
-    expect(mounted.onViewportChange).toHaveBeenCalledWith({ x: 500, y: 7, zoom: 1.5 })
+    pan.wheel(pan.canvas, { deltaY: -10, ctrlKey: true, clientX: 100, clientY: 50, timeStamp: 900 })
+    expect(vi.getTimerCount()).toBe(2)
   })
 
-  it('commits the camera React Flow shows when a Safari pinch ends', async () => {
+  it('arms only the interaction flag after a Safari pinch ends', () => {
     const mounted = mountGestures({ inputMode: 'auto', wheelBehavior: 'zoom', modality: 'mouse' })
 
     dispatchGesture(mounted.canvas, 'gesturestart', { scale: 1, timeStamp: 100 })
-    mounted.moveCamera({ x: 12, y: 34, zoom: 0.5 })
+    dispatchGesture(mounted.canvas, 'gesturechange', { scale: 2, timeStamp: 116 })
     dispatchGesture(mounted.canvas, 'gestureend')
 
-    await vi.advanceTimersByTimeAsync(VIEWPORT_INTERACTION_SETTLE_MS)
-
-    expect(mounted.onViewportChange).toHaveBeenCalledTimes(1)
-    expect(mounted.onViewportChange).toHaveBeenCalledWith({ x: 12, y: 34, zoom: 0.5 })
+    expect(vi.getTimerCount()).toBe(1)
   })
 
   it('handles Safari gesture pinch events by zooming the canvas (and preventing browser zoom)', async () => {
@@ -229,8 +223,7 @@ describe('useWorkspaceCanvasTrackpadGestures', () => {
 
     await vi.advanceTimersByTimeAsync(VIEWPORT_INTERACTION_SETTLE_MS)
 
-    expect(mounted.onViewportChange).toHaveBeenCalledTimes(1)
-    expect(mounted.onViewportChange).toHaveBeenCalledWith({ x: -100, y: -50, zoom: 2 })
+    expect(mounted.camera()).toEqual({ x: -100, y: -50, zoom: 2 })
     expect(mounted.setIsCanvasWheelGestureCaptureActive).toHaveBeenCalledWith(true)
 
     dispatchGesture(mounted.canvas, 'gestureend')
@@ -394,19 +387,6 @@ describe('useWorkspaceCanvasTrackpadGestures', () => {
         -50, -100, -150,
       ])
       expect(mounted.camera()).toEqual({ x: -150, y: 0, zoom: 1 })
-    })
-
-    // the zoom path has its own settle timer; it commits the live camera too.
-    it('commits the camera React Flow shows when a zoom settle timer fires', async () => {
-      const mounted = mountGestures()
-
-      mounted.wheel(mounted.canvas, { deltaY: -10, ctrlKey: true, clientX: 100, clientY: 50 })
-      mounted.moveCamera({ x: 500, y: 7, zoom: 1.5 })
-
-      await vi.advanceTimersByTimeAsync(VIEWPORT_INTERACTION_SETTLE_MS)
-
-      expect(mounted.onViewportChange).toHaveBeenCalledTimes(1)
-      expect(mounted.onViewportChange).toHaveBeenCalledWith({ x: 500, y: 7, zoom: 1.5 })
     })
 
     // a pinch reads React Flow's camera at its start, then scales that camera;

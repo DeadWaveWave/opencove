@@ -229,7 +229,6 @@ describe('WorkspaceCanvas terminal title mode', () => {
           onActiveSpaceChange={() => undefined}
           viewport={viewport}
           isMinimapVisible={false}
-          onViewportChange={() => undefined}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
         />
@@ -351,7 +350,6 @@ describe('WorkspaceCanvas terminal title mode', () => {
           onActiveSpaceChange={() => undefined}
           viewport={viewport}
           isMinimapVisible={false}
-          onViewportChange={() => undefined}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
         />
@@ -461,7 +459,6 @@ describe('WorkspaceCanvas terminal title mode', () => {
           onActiveSpaceChange={() => undefined}
           viewport={viewport}
           isMinimapVisible={false}
-          onViewportChange={() => undefined}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
         />

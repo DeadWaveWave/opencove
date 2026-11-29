@@ -1,0 +1,291 @@
+import { useLayoutEffect } from 'react'
+import { act } from '@testing-library/react'
+import { useStoreApi } from '@xyflow/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
+import { useCanvasViewportCommit } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasViewportCommit'
+import { VIEWPORT_INTERACTION_SETTLE_MS } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/constants'
+import { CANVAS_PENDING_WRITES_FLUSH_EVENT } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/pendingWritesFlushEvent'
+import type { WorkspaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
+import {
+  createCanvasDocumentHarness,
+  renderInCanvasDocument,
+  type CanvasDocumentHarness,
+} from '../../support/canvasDocumentHarness'
+
+type Camera = { x: number; y: number; zoom: number }
+type FlowStore = ReturnType<typeof useStoreApi>
+
+const FRAME_MS = 16
+
+function moveTo(store: FlowStore, camera: Camera): void {
+  store.setState({ transform: [camera.x, camera.y, camera.zoom] })
+}
+
+function committed(workspaceId: string): Camera {
+  const workspace = useAppStore
+    .getState()
+    .workspaces.find(candidate => candidate.id === workspaceId)
+  if (!workspace) {
+    throw new Error(`workspace ${workspaceId} is not in the store`)
+  }
+  return workspace.viewport
+}
+
+function addWorkspace(id: string, viewport: Camera): void {
+  const [first] = useAppStore.getState().workspaces
+  const next: WorkspaceState = { ...first, id, name: id, path: `/tmp/${id}`, viewport }
+  useAppStore.setState({ workspaces: [...useAppStore.getState().workspaces, next] })
+}
+
+// The commit point of S8 (#647) under the canvas store provider and a React Flow store, with the
+// app store and the persist flush behind it. Each row names the mutation it kills.
+describe('useCanvasViewportCommit', () => {
+  let harness: CanvasDocumentHarness
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    harness = createCanvasDocumentHarness({ workspaceId: 'a' })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function mount({
+    suspended = false,
+    workspaceId = 'a',
+    beforeCommitPoint,
+  }: {
+    suspended?: boolean
+    workspaceId?: string
+    beforeCommitPoint?: (store: FlowStore) => void
+  } = {}) {
+    let current = workspaceId
+    let isSuspended = suspended
+    const rendered = renderInCanvasDocument(
+      () => {
+        const store = useStoreApi()
+        useLayoutEffect(() => {
+          beforeCommitPoint?.(store)
+        }, [store])
+        useCanvasViewportCommit({ suspended: isSuspended })
+        return store
+      },
+      { workspaceId: () => current },
+    )
+    return {
+      store: rendered.result.current,
+      unmount: rendered.unmount,
+      switchTo: (id: string): void => {
+        current = id
+        rendered.rerender()
+      },
+      setSuspended: (value: boolean): void => {
+        isSuspended = value
+        rendered.rerender()
+      },
+    }
+  }
+
+  it('writes once after a 30-event pan: the last camera, 220 ms after the last change', () => {
+    const mounted = mount()
+
+    for (let step = 1; step <= 30; step += 1) {
+      moveTo(mounted.store, { x: -step * 10, y: 0, zoom: 1 })
+      vi.advanceTimersByTime(FRAME_MS)
+    }
+    expect(harness.notifications).not.toHaveBeenCalled()
+
+    vi.advanceTimersByTime(VIEWPORT_INTERACTION_SETTLE_MS - FRAME_MS - 1)
+    expect(harness.notifications).not.toHaveBeenCalled()
+
+    vi.advanceTimersByTime(1)
+    expect(harness.notifications).toHaveBeenCalledTimes(1)
+    expect(committed('a')).toEqual({ x: -300, y: 0, zoom: 1 })
+    // the settle commit asks for no flush, as the commits it replaces did not
+    expect(harness.flush).not.toHaveBeenCalled()
+  })
+
+  it('arms nothing for a new transform that holds an equal camera', () => {
+    const mounted = mount()
+
+    mounted.store.setState({ transform: [0, 0, 1] })
+    mounted.store.setState({ transform: [0, 0, 1] })
+    vi.advanceTimersByTime(VIEWPORT_INTERACTION_SETTLE_MS * 2)
+
+    expect(vi.getTimerCount()).toBe(0)
+    expect(harness.notifications).not.toHaveBeenCalled()
+    // and a pre-persist event finds nothing pending
+    window.dispatchEvent(new Event(CANVAS_PENDING_WRITES_FLUSH_EVENT))
+    expect(harness.flush).not.toHaveBeenCalled()
+  })
+
+  it('a camera that returns to the committed value is an equal write: no notification, no flush', () => {
+    const mounted = mount()
+
+    moveTo(mounted.store, { x: 40, y: 0, zoom: 1 })
+    moveTo(mounted.store, { x: 0, y: 0, zoom: 1 })
+    window.dispatchEvent(new Event(CANVAS_PENDING_WRITES_FLUSH_EVENT))
+    vi.advanceTimersByTime(VIEWPORT_INTERACTION_SETTLE_MS)
+
+    expect(harness.notifications).not.toHaveBeenCalled()
+    expect(harness.flush).not.toHaveBeenCalled()
+  })
+
+  describe('a switch before the settle', () => {
+    beforeEach(() => {
+      addWorkspace('b', { x: 700, y: 800, zoom: 0.5 })
+      harness.notifications.mockClear()
+    })
+
+    it('writes A its own camera, leaves B untouched, and a later change writes B', () => {
+      const mounted = mount()
+
+      moveTo(mounted.store, { x: -120, y: -30, zoom: 1.5 })
+      mounted.switchTo('b')
+
+      expect(committed('a')).toEqual({ x: -120, y: -30, zoom: 1.5 })
+      expect(committed('b')).toEqual({ x: 700, y: 800, zoom: 0.5 })
+      // A's timer died with A's session: nothing fires for B on its own
+      vi.advanceTimersByTime(VIEWPORT_INTERACTION_SETTLE_MS * 2)
+      expect(committed('b')).toEqual({ x: 700, y: 800, zoom: 0.5 })
+
+      // B's entry moves the camera to B's own; that is a camera shown for B
+      moveTo(mounted.store, { x: 700, y: 800, zoom: 0.5 })
+      moveTo(mounted.store, { x: 710, y: 800, zoom: 0.5 })
+      vi.advanceTimersByTime(VIEWPORT_INTERACTION_SETTLE_MS)
+
+      expect(committed('b')).toEqual({ x: 710, y: 800, zoom: 0.5 })
+      expect(committed('a')).toEqual({ x: -120, y: -30, zoom: 1.5 })
+    })
+
+    it('does not arm for the equal transform that stopping an animation emits', () => {
+      const mounted = mount()
+
+      mounted.switchTo('b')
+      const [x, y, zoom] = mounted.store.getState().transform
+      mounted.store.setState({ transform: [x, y, zoom] })
+      vi.advanceTimersByTime(VIEWPORT_INTERACTION_SETTLE_MS * 2)
+
+      expect(harness.notifications).not.toHaveBeenCalled()
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('writes the camera the store holds when the commit runs, not the last payload it saw', () => {
+      // A listener registered before the commit point moves the camera again from inside the
+      // notification of the first move, so the commit point sees the stale payload last.
+      let hasReacted = false
+      const mounted = mount({
+        beforeCommitPoint: store => {
+          store.subscribe(({ transform }) => {
+            if (!hasReacted && transform[0] === -50) {
+              hasReacted = true
+              moveTo(store, { x: -75, y: 0, zoom: 1 })
+            }
+          })
+        },
+      })
+
+      moveTo(mounted.store, { x: -50, y: 0, zoom: 1 })
+      mounted.switchTo('b')
+
+      expect(committed('a')).toEqual({ x: -75, y: 0, zoom: 1 })
+    })
+  })
+
+  it('writes a pending camera when the canvas unmounts', () => {
+    const mounted = mount()
+
+    moveTo(mounted.store, { x: 15, y: 25, zoom: 0.75 })
+    mounted.unmount()
+
+    expect(committed('a')).toEqual({ x: 15, y: 25, zoom: 0.75 })
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('writes nothing for a workspace that is gone', () => {
+    const mounted = mount()
+
+    moveTo(mounted.store, { x: 15, y: 25, zoom: 0.75 })
+    useAppStore.setState({ workspaces: [], activeWorkspaceId: null })
+    expect(() => mounted.unmount()).not.toThrow()
+    expect(useAppStore.getState().workspaces).toEqual([])
+  })
+
+  describe('the pre-persist event', () => {
+    it('writes a pending camera synchronously with a flush', () => {
+      const mounted = mount()
+
+      moveTo(mounted.store, { x: -60, y: 5, zoom: 1.25 })
+      expect(harness.flush).not.toHaveBeenCalled()
+
+      act(() => {
+        window.dispatchEvent(new Event(CANVAS_PENDING_WRITES_FLUSH_EVENT))
+      })
+
+      expect(committed('a')).toEqual({ x: -60, y: 5, zoom: 1.25 })
+      expect(harness.flush).toHaveBeenCalledTimes(1)
+      // the settle timer died with the commit: no second write
+      vi.advanceTimersByTime(VIEWPORT_INTERACTION_SETTLE_MS)
+      expect(harness.notifications).toHaveBeenCalledTimes(1)
+      expect(harness.flush).toHaveBeenCalledTimes(1)
+    })
+
+    it('writes nothing when nothing is pending', () => {
+      mount()
+
+      window.dispatchEvent(new Event(CANVAS_PENDING_WRITES_FLUSH_EVENT))
+
+      expect(harness.notifications).not.toHaveBeenCalled()
+      expect(harness.flush).not.toHaveBeenCalled()
+    })
+
+    it('stops answering once the canvas has left the workspace', () => {
+      addWorkspace('b', { x: 1, y: 2, zoom: 1 })
+      const mounted = mount()
+
+      mounted.switchTo('b')
+      window.dispatchEvent(new Event(CANVAS_PENDING_WRITES_FLUSH_EVENT))
+
+      expect(harness.flush).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('while suspended (the focus-target zoom preview)', () => {
+    it('writes nothing for camera changes, and arms again when it resumes', () => {
+      const mounted = mount({ suspended: true })
+
+      for (let step = 1; step <= 5; step += 1) {
+        moveTo(mounted.store, { x: 0, y: 0, zoom: 1 + step / 10 })
+        vi.advanceTimersByTime(FRAME_MS)
+      }
+      vi.advanceTimersByTime(VIEWPORT_INTERACTION_SETTLE_MS * 2)
+      expect(harness.notifications).not.toHaveBeenCalled()
+      expect(committed('a')).toEqual({ x: 0, y: 0, zoom: 1 })
+
+      // the preview restores the camera before it resumes: nothing is pending
+      moveTo(mounted.store, { x: 0, y: 0, zoom: 1 })
+      mounted.setSuspended(false)
+      vi.advanceTimersByTime(VIEWPORT_INTERACTION_SETTLE_MS * 2)
+      expect(harness.notifications).not.toHaveBeenCalled()
+
+      moveTo(mounted.store, { x: 90, y: 0, zoom: 1 })
+      vi.advanceTimersByTime(VIEWPORT_INTERACTION_SETTLE_MS)
+      expect(committed('a')).toEqual({ x: 90, y: 0, zoom: 1 })
+    })
+
+    it('writes a pending camera at the moment it suspends, and not a preview camera', () => {
+      const mounted = mount()
+
+      moveTo(mounted.store, { x: 33, y: 0, zoom: 1 })
+      mounted.setSuspended(true)
+      expect(committed('a')).toEqual({ x: 33, y: 0, zoom: 1 })
+
+      moveTo(mounted.store, { x: 33, y: 0, zoom: 2 })
+      vi.advanceTimersByTime(VIEWPORT_INTERACTION_SETTLE_MS * 2)
+      window.dispatchEvent(new Event(CANVAS_PENDING_WRITES_FLUSH_EVENT))
+      expect(committed('a')).toEqual({ x: 33, y: 0, zoom: 1 })
+    })
+  })
+})

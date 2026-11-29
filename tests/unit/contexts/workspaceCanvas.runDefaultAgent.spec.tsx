@@ -199,7 +199,6 @@ describe('WorkspaceCanvas run default agent', () => {
           onActiveSpaceChange={() => undefined}
           viewport={viewport}
           isMinimapVisible={false}
-          onViewportChange={() => undefined}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({
             ...DEFAULT_AGENT_SETTINGS,
@@ -353,7 +352,6 @@ describe('WorkspaceCanvas run default agent', () => {
           onActiveSpaceChange={() => undefined}
           viewport={viewport}
           isMinimapVisible={false}
-          onViewportChange={() => undefined}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({
             ...DEFAULT_AGENT_SETTINGS,
@@ -467,7 +465,6 @@ describe('WorkspaceCanvas run default agent', () => {
           onActiveSpaceChange={() => undefined}
           viewport={viewport}
           isMinimapVisible={false}
-          onViewportChange={() => undefined}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({
             ...DEFAULT_AGENT_SETTINGS,
