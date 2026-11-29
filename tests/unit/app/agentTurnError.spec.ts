@@ -65,3 +65,21 @@ it
         : [get, screen, final],
   )
 })
+
+it('says a remote turn cannot be read here without sending the reader to another Worker', () => {
+  const error = presentAgentTurnError(
+    new CliError('agent.final_message_unavailable', 1, 'Unavailable', undefined, {
+      reason: 'remote_history_unavailable',
+    }),
+    { nodeId: 'node-123456', sessionId: 'session-1', turnId: 't1' },
+  )
+  expect(error.message).toContain(
+    'cannot be read here: OpenCove keeps no turn history for agents that run on another Worker.',
+  )
+  expect(error.hint).toContain(
+    "Agent collaboration supports agents on this Worker only. agent wait --turn can still confirm that the latest turn ended. Read the agent's latest reply from its transcript:",
+  )
+  expect(`${error.message}\n${error.hint}`).not.toMatch(/older turns|Worker that runs them/i)
+  expect(error.code).toBe('agent.final_message_unavailable')
+  expect(error.exitCode).toBe(1)
+})

@@ -61,7 +61,12 @@ it('says a remote agent keeps its stored replies on its own Worker', async () =>
   expect(await run(['agent', 'history', 'clear', '--node', 'Shell'], f.io)).toBe(1)
   expect(f.out()).toBe('')
   expect(f.error()).toMatchObject({ code: 'common.unavailable', details })
-  expect(f.error().message).toContain('remote Worker')
+  expect(f.error().message).toContain(
+    'OpenCove keeps no replies for an agent that runs on another Worker, so nothing was deleted there; that Worker keeps them only in memory until the agent\u2019s session ends.'.replace(
+      '\u2019',
+      "'",
+    ),
+  )
 })
 
 it('requires a node selector before connecting', async () => {

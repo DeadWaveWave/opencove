@@ -372,7 +372,7 @@ it('waits for remote snapshot/events but identifies older history as unavailable
     await expect(wait('remote-epoch-turn-1')).rejects.toMatchObject({
       code: 'agent.wait_turn_unavailable',
       details: { reason: 'remote_history_unavailable' },
-      hint: expect.stringContaining('Worker that runs them'),
+      hint: expect.stringContaining('Agent collaboration supports agents on this Worker only'),
     })
     await expect(wait('remote-epoch-turn-1')).rejects.not.toMatchObject({
       hint: expect.stringContaining('evict'),

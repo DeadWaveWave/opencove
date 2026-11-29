@@ -18,8 +18,8 @@ import type { ControlSurfaceContext } from '../../../src/app/main/controlSurface
 const ctx = { now: () => new Date(), capabilities: {} } as ControlSurfaceContext
 describe('agent.prompt contract', () => {
   it('exports a strict described interact command schema and normalizes only at the boundary', () => {
-    expect(sessionGrantAllowsOperation(op.id, 'interact')).toBe(true)
-    expect(sessionGrantAllowsOperation(op.id, 'read')).toBe(false)
+    expect(sessionGrantAllowsOperation(op.id, { tier: 'interact' })).toBe(true)
+    expect(sessionGrantAllowsOperation(op.id, { tier: 'read' })).toBe(false)
     expect(op.scope).toBe('interact')
     expect(op.kind).toBe('command')
     const schema = z.toJSONSchema(op.input, { io: 'input', unrepresentable: 'throw' })
@@ -168,8 +168,8 @@ it('declares bounded submission evidence without promising causation, completion
 })
 
 it('negotiates steering and validates caller UUIDs; delivery lookup requires interact scope', () => {
-  expect(sessionGrantAllowsOperation(agentDeliveryGetOperation.id, 'interact')).toBe(true)
-  expect(sessionGrantAllowsOperation(agentDeliveryGetOperation.id, 'read')).toBe(false)
+  expect(sessionGrantAllowsOperation(agentDeliveryGetOperation.id, { tier: 'interact' })).toBe(true)
+  expect(sessionGrantAllowsOperation(agentDeliveryGetOperation.id, { tier: 'read' })).toBe(false)
   const valid = {
     nodeId: 'n',
     text: 'hello',
