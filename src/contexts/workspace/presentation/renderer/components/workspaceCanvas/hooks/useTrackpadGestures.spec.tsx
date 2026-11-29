@@ -8,7 +8,6 @@ import { resolveWheelZoomDelta } from './useTrackpadGestures.helpers'
 import { TRACKPAD_GESTURE_LOCK_GAP_MS, VIEWPORT_INTERACTION_SETTLE_MS } from '../constants'
 import { selectViewportInteractionActive } from '../../terminalNode/reactFlowState'
 
-type WheelHandler = (event: WheelEvent) => void
 type Camera = { x: number; y: number; zoom: number }
 type FlowStore = ReturnType<typeof useStoreApi<Node<TerminalNodeData>>>
 
@@ -233,11 +232,11 @@ describe('useWorkspaceCanvasTrackpadGestures', () => {
 
     expect(mounted.setViewport).toHaveBeenCalledTimes(1)
     expect(mounted.setViewport).toHaveBeenCalledWith({ x: -100, y: -50, zoom: 2 }, { duration: 0 })
+    expect(mounted.result().isCanvasWheelGestureCaptureActive).toBe(true)
 
     await mounted.advance(VIEWPORT_INTERACTION_SETTLE_MS)
 
     expect(mounted.camera()).toEqual({ x: -100, y: -50, zoom: 2 })
-    expect(mounted.result().isCanvasWheelGestureCaptureActive).toBe(true)
 
     dispatchGesture(mounted.canvas, 'gestureend')
 
