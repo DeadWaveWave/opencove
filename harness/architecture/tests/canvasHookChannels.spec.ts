@@ -1,4 +1,5 @@
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { loadArchitectureConfig, runArchitectureAudit } from '../lib/architecture-rules.mjs'
@@ -137,6 +138,180 @@ export function useMap(byId: Map<string, RefObject<number>>): void {
   void byId
 }`,
   },
+  'mapRecord.ts': {
+    ruleId: REF_ID,
+    found: 'useRecord parameter byName[string]: ',
+    source: `import type { RefObject } from 'react'
+export function useRecord(byName: Record<string, RefObject<number>>): void {
+  void byName
+}`,
+  },
+  'mapPartial.ts': {
+    ruleId: REF_ID,
+    found: 'usePartial parameter part.a: ',
+    source: `import type { RefObject } from 'react'
+export function usePartial(part: Partial<{ a: RefObject<number> }>): void {
+  void part
+}`,
+  },
+  'mapReadonly.ts': {
+    ruleId: REF_ID,
+    found: 'useReadonly parameter props.r: ',
+    source: `import type { RefObject } from 'react'
+type Props = { r: RefObject<number> }
+export function useReadonly(props: Readonly<Props>): void {
+  void props
+}`,
+  },
+  'mapPick.ts': {
+    ruleId: REF_ID,
+    found: 'usePick parameter props.r: ',
+    source: `import type { RefObject } from 'react'
+type Props = { r: RefObject<number>; s: string }
+export function usePick(props: Pick<Props, 'r'>): void {
+  void props
+}`,
+  },
+  'mapOmit.ts': {
+    ruleId: REF_ID,
+    found: 'useOmit parameter props.r: ',
+    source: `import type { RefObject } from 'react'
+type Props = { r: RefObject<number>; s: string }
+export function useOmit(props: Omit<Props, 's'>): void {
+  void props
+}`,
+  },
+  'typeParameter.ts': {
+    ruleId: REF_ID,
+    found: 'useConstrained parameter held: ',
+    source: `import type { RefObject } from 'react'
+export function useConstrained<T extends RefObject<number>>(held: T): void {
+  void held
+}`,
+  },
+  'defaultNamed.ts': {
+    ruleId: REF_ID,
+    found: 'useDefaultNamed parameter r: ',
+    source: `import type { RefObject } from 'react'
+export default function useDefaultNamed(r: RefObject<number>): void {
+  void r
+}`,
+  },
+  'defaultAnonymous.ts': {
+    ruleId: REF_ID,
+    found: 'default parameter r: ',
+    source: `import type { RefObject } from 'react'
+export default function (r: RefObject<number>): void {
+  void r
+}`,
+  },
+  'unionDirect.ts': {
+    ruleId: REF_ID,
+    found: 'useUnionDirect parameter r: ',
+    source: `import type { RefObject } from 'react'
+export function useUnionDirect(r: RefObject<number> | null): void {
+  void r
+}`,
+  },
+  'unionObjects.ts': {
+    ruleId: REF_ID,
+    found: 'useUnionObjects parameter u.r: ',
+    source: `import type { RefObject } from 'react'
+export function useUnionObjects(u: { a: 1 } | { r: RefObject<number> }): void {
+  void u
+}`,
+  },
+  'intersectionObjects.ts': {
+    ruleId: REF_ID,
+    found: 'useIntersection parameter i.r: ',
+    source: `import type { RefObject } from 'react'
+export function useIntersection(i: { a: 1 } & { r: RefObject<number> }): void {
+  void i
+}`,
+  },
+  'domNarrowX.ts': {
+    ruleId: REF_ID,
+    found: 'useNarrowX parameter r: ',
+    source: `import type { RefObject } from 'react'
+export function useNarrowX(r: RefObject<{ x: number }>): void {
+  void r
+}`,
+  },
+  'domNarrowNodeType.ts': {
+    ruleId: REF_ID,
+    found: 'useNarrowNodeType parameter r: ',
+    source: `import type { RefObject } from 'react'
+export function useNarrowNodeType(r: RefObject<{ nodeType: number }>): void {
+  void r
+}`,
+  },
+  'setterAction.ts': {
+    ruleId: SETTER_ID,
+    found: 'useAction parameter apply: ',
+    source: `import type { SetStateAction } from 'react'
+export function useAction(apply: (action: SetStateAction<number>) => void): void {
+  void apply
+}`,
+  },
+  'containerArray.ts': {
+    ruleId: REF_ID,
+    found: 'useArray parameter list[]: ',
+    source: `import type { RefObject } from 'react'
+export function useArray(list: RefObject<number>[]): void {
+  void list
+}`,
+  },
+  'containerPromise.ts': {
+    ruleId: REF_ID,
+    found: 'usePromise parameter later<Promise[0]>: ',
+    source: `import type { RefObject } from 'react'
+export function usePromise(later: Promise<RefObject<number>>): void {
+  void later
+}`,
+  },
+  'containerSet.ts': {
+    ruleId: REF_ID,
+    found: 'useSet parameter pool<Set[0]>: ',
+    source: `import type { RefObject } from 'react'
+export function useSet(pool: Set<RefObject<number>>): void {
+  void pool
+}`,
+  },
+  'subjectHidden.ts': {
+    ruleId: REF_ID,
+    found: 'useHidden parameter r: ',
+    source: `import type { RefObject } from 'react'
+function useHidden(r: RefObject<number>): void {
+  void r
+}
+export const unrelated = 1`,
+  },
+  'subjectArrow.ts': {
+    ruleId: REF_ID,
+    found: 'useArrow parameter r: ',
+    source: `import type { RefObject } from 'react'
+export const useArrow = (r: RefObject<number>): void => {
+  void r
+}`,
+  },
+  'subjectHiddenArrow.ts': {
+    ruleId: REF_ID,
+    found: 'useHiddenArrow parameter r: ',
+    source: `import type { RefObject } from 'react'
+const useHiddenArrow = (r: RefObject<number>): void => {
+  void r
+}
+export const unrelated = 1`,
+  },
+  'depthFive.ts': {
+    ruleId: REF_ID,
+    found: 'useDeep parameter p.a.b.c.d.e: ',
+    source: `import type { RefObject } from 'react'
+type Deep = { a: { b: { c: { d: { e: RefObject<number> } } } } }
+export function useDeep(p: Deep): void {
+  void p
+}`,
+  },
 }
 
 const ALLOWED: Record<string, string> = {
@@ -159,6 +334,25 @@ export function useCallbackWithRef(visit: (ref: MutableRefObject<boolean>) => vo
 export function usePrivate(): void {
   const ticks = useRef(0)
   ticks.current += 1
+}`,
+  'notARef.ts': `export function useNotARef(box: { current: number; other: string }): void {
+  void box
+}`,
+  'readonlyDom.ts': `import type { RefObject } from 'react'
+export function useReadonlyDom(p: Readonly<{ el: RefObject<HTMLDivElement | null> }>): void {
+  void p
+}`,
+  'libraryInstance.ts': `import type { ReactFlowInstance } from '@xyflow/react'
+export function useLibrary(flow: ReactFlowInstance): void {
+  void flow
+}`,
+  'unconstrained.ts': `export function useUnconstrained<T>(value: T): void {
+  void value
+}`,
+  'localDispatch.ts': `type SetStateAction<S> = S | ((previous: S) => S)
+type Dispatch<T> = (value: T) => void
+export function useLocalDispatch(set: Dispatch<SetStateAction<number>>): void {
+  void set
 }`,
   'useThing.spec.ts': `import type { MutableRefObject } from 'react'
 export function useSpecOnly(ref: MutableRefObject<boolean>): void {
@@ -238,6 +432,78 @@ describe('canvasHookChannels', () => {
     )
     expect(stale.map(item => item.ruleId).sort()).toEqual([REF_ID, REF_ID, STALE_ID].sort())
   }, 120_000)
+
+  it('reports the line of a return-type finding at the function name', async () => {
+    const [hit] = await audit({
+      [`${HOOKS}/returns.ts`]: `import { useRef } from 'react'
+
+export function useReturns() {
+  return useRef(false)
+}`,
+    })
+    expect(hit.found).toContain('useReturns return: ')
+    expect(hit.line).toBe(3)
+  }, 60_000)
+
+  it('reports each distinct ref path of one hook and keeps one finding per path', async () => {
+    const hits = await audit({
+      [`${HOOKS}/two.ts`]: `import type { RefObject } from 'react'
+export function useTwo(first: RefObject<number>, second: RefObject<string>) {
+  return { x: first, y: second, again: first }
+}`,
+    })
+    expect(hits.map(item => item.found.replace(/: .*/, '')).sort()).toEqual([
+      'useTwo parameter first',
+      'useTwo parameter second',
+      'useTwo return.again',
+      'useTwo return.x',
+      'useTwo return.y',
+    ])
+  }, 60_000)
+
+  it('does not let an exception with the wrong function or the wrong file suppress a finding', async () => {
+    const files = { [`${HOOKS}/refMutable.ts`]: FLAGGED['refMutable.ts'].source }
+    const exception = {
+      file: `${HOOKS}/refMutable.ts`,
+      function: 'useMutable',
+      path: 'flagRef',
+      reason: 'fixture',
+    }
+    for (const wrong of [
+      { ...exception, function: 'useOther' },
+      { ...exception, file: `${HOOKS}/elsewhere.ts` },
+    ]) {
+      const result = await audit(files, block({ exceptions: [wrong] }))
+      expect(result.map(item => item.ruleId).sort()).toEqual([REF_ID, STALE_ID].sort())
+    }
+  }, 120_000)
+
+  it('rejects an invalid canvasHookChannels block in rules.json', async () => {
+    const config = await loadArchitectureConfig()
+    const root = await mkdtemp(join(tmpdir(), 'opencove-canvas-hook-config-'))
+    try {
+      const load = async (name: string, overrides: Record<string, unknown>) => {
+        const path = join(root, name)
+        const checks = { ...config.checks, canvasHookChannels: block(overrides) }
+        await writeFile(path, JSON.stringify({ ...config, checks }))
+        return await loadArchitectureConfig(path)
+      }
+      const entry = { file: 'a.ts', function: 'useA', path: 'r', reason: 'because' }
+      await expect(load('ok.json', { exceptions: [entry] })).resolves.toBeTruthy()
+      await expect(load('key.json', { surprise: true })).rejects.toThrow(/unknown key "surprise"/)
+      await expect(load('empty.json', { exceptions: [{ ...entry, reason: ' ' }] })).rejects.toThrow(
+        /reason/,
+      )
+      await expect(
+        load('missing.json', { exceptions: [{ file: 'a.ts', function: 'useA', path: 'r' }] }),
+      ).rejects.toThrow(/reason/)
+      await expect(
+        load('severity.json', { stateRef: { id: REF_ID, severity: 'fatal' } }),
+      ).rejects.toThrow(/severity/)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  }, 60_000)
 
   it('has a configured block and finds nothing in the real tree', async () => {
     const config = await loadArchitectureConfig()
