@@ -164,3 +164,38 @@ describe('withProfileOwnerLock', () => {
     expect(state.acquisitions).toBe(2)
   })
 })
+
+describe('withProfileOwnerLock bookkeeping', () => {
+  it('drops a profile from its chain map once its calls have settled', async () => {
+    const added: unknown[] = []
+    const removed: unknown[] = []
+    const originalSet = Map.prototype.set
+    const originalDelete = Map.prototype.delete
+    Map.prototype.set = function (this: Map<unknown, unknown>, key, value) {
+      if (typeof key === 'string' && key.endsWith('profile-g')) {
+        added.push(key)
+      }
+      return originalSet.call(this, key, value)
+    }
+    Map.prototype.delete = function (this: Map<unknown, unknown>, key) {
+      if (typeof key === 'string' && key.endsWith('profile-g')) {
+        removed.push(key)
+      }
+      return originalDelete.call(this, key)
+    }
+    try {
+      const { acquire } = createLockHarness()
+      await Promise.all([
+        withProfileOwnerLock('/profile-g', async () => 1, { acquire }),
+        withProfileOwnerLock('/profile-g', async () => 2, { acquire }),
+      ])
+      await new Promise(resolve => setTimeout(resolve, 10))
+      expect(added).toHaveLength(2)
+      expect(removed).toHaveLength(1)
+      expect(removed[0]).toBe(added[1])
+    } finally {
+      Map.prototype.set = originalSet
+      Map.prototype.delete = originalDelete
+    }
+  })
+})
