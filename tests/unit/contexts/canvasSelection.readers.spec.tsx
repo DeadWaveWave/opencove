@@ -5,7 +5,6 @@ import { useWorkspaceCanvasLifecycle } from '@contexts/workspace/presentation/re
 import { useWorkspaceCanvasNoteToTaskConversion } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNoteToTaskConversion'
 import { useWorkspaceCanvasShortcutActions } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasShortcutActions'
 import { useWorkspaceCanvasCreateSpace } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaces.createSpace'
-import { createCanvasInputModalityState } from '@contexts/workspace/presentation/renderer/utils/inputModality'
 import { DEFAULT_AGENT_SETTINGS } from '@contexts/settings/domain/agentSettings'
 import {
   useCanvasSelectionCommands,
@@ -54,11 +53,6 @@ describe('Delete key in useWorkspaceCanvasLifecycle', () => {
         useWorkspaceCanvasLifecycle({
           workspaceId: 'readers',
           selectionDraftRef: { current: null },
-          trackpadGestureLockRef: { current: null },
-          setIsCanvasWheelGestureCaptureActive: vi.fn(),
-          canvasInputModeSetting: 'mouse',
-          inputModalityStateRef: { current: createCanvasInputModalityState('mouse') },
-          setDetectedCanvasInputMode: vi.fn(),
           isShiftPressedRef: { current: false },
           setIsShiftPressed: vi.fn(),
           requestNodeDelete,

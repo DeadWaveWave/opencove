@@ -25,7 +25,6 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     onOpenSpaceContextMenu,
     shortcutsEnabled = true,
     onAppendSpaceArchiveRecord,
-    viewport,
     isMinimapVisible,
     onMinimapVisibilityChange,
     agentSettings,
@@ -124,12 +123,12 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
   // prettier-ignore
   const { runRole, ...roleUiProps } = workspaceCanvasHooks.useWorkspaceCanvasRoleUi({ workspaceId, workspacePath, environmentVariables, agentSettings, readAgentSettings, nodeStore, agentSupport, onShowMessage })
   // prettier-ignore
-  const inputMode = workspaceCanvasHooks.useWorkspaceCanvasInputMode({ canvasInputModeSetting: agentSettings.canvasInputMode, canvasWheelBehaviorSetting: agentSettings.canvasWheelBehavior, canvasWheelZoomModifierSetting: agentSettings.canvasWheelZoomModifier, detectedCanvasInputMode: canvasState.detectedCanvasInputMode, inputModalityStateRef: canvasState.inputModalityStateRef, setDetectedCanvasInputMode: canvasState.setDetectedCanvasInputMode, canvasRef: canvasState.canvasRef, trackpadGestureLockRef: canvasState.trackpadGestureLockRef, setIsCanvasWheelGestureCaptureActive: canvasState.setIsCanvasWheelGestureCaptureActive, reactFlow })
+  const inputMode = workspaceCanvasHooks.useWorkspaceCanvasInputMode({ workspaceId, canvasInputModeSetting: agentSettings.canvasInputMode, canvasWheelBehaviorSetting: agentSettings.canvasWheelBehavior, canvasWheelZoomModifierSetting: agentSettings.canvasWheelZoomModifier, canvasRef: canvasState.canvasRef, reactFlow })
   // Committed nodes feed collapse read models; the actions plan from the committed document.
   // prettier-ignore
   const collapse = useCanvasCollapse({ workspaceId, canvasRef: canvasState.canvasRef, nodes, spaces, reactFlow, focusNodeTargetZoom: agentSettings.focusNodeTargetZoom, nodeExpandBehavior: agentSettings.nodeExpandBehavior })
   // prettier-ignore
-  workspaceCanvasHooks.useWorkspaceCanvasLifecycleBindings({ workspaceId, canvasState, reactFlow, viewport, agentSettings, focusSpaceId, focusNodeId, focusNodeInput, focusSequence, expandNode: collapse.expandNode, focusSpaceInViewport: spacesApi.focusSpaceInViewport, nodes: canvasState.flowNodes, isFocusNodeTargetZoomPreviewing, requestNodeDelete: taskUi.requestNodeDelete })
+  workspaceCanvasHooks.useWorkspaceCanvasLifecycleBindings({ workspaceId, canvasState, reactFlow, agentSettings, focusSpaceId, focusNodeId, focusNodeInput, focusSequence, expandNode: collapse.expandNode, focusSpaceInViewport: spacesApi.focusSpaceInViewport, nodes: canvasState.flowNodes, isFocusNodeTargetZoomPreviewing, requestNodeDelete: taskUi.requestNodeDelete })
   // prettier-ignore
   const { canConvertSelectedNoteToTask, isConvertSelectedNoteToTaskDisabled, convertSelectedNoteToTask, convertNoteToTask, arrangeAll, arrangeCanvas, arrangeInSpace } = workspaceCanvasHooks.useWorkspaceCanvasMenuActions({ selectedNodeIds: canvasState.selectedNodeIds, flowNodes: canvasState.flowNodes, onShowMessage, reactFlow, readAgentSettings })
   const {
@@ -304,7 +303,7 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
         terminalDisplayCalibration={terminalDisplayCalibration}
         canvasRef={canvasState.canvasRef}
         resolvedCanvasInputMode={inputMode.resolvedCanvasInputMode}
-        isCanvasWheelGestureCaptureActive={canvasState.isCanvasWheelGestureCaptureActive}
+        isCanvasWheelGestureCaptureActive={inputMode.isCanvasWheelGestureCaptureActive}
         {...spaceUi}
         {...spaceExplorer}
         handleCanvasPointerDownCapture={handleCanvasPointerDownCapture}
@@ -325,7 +324,6 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
         onSelectionDragStart={handleSelectionDragStart}
         onNodeDragStop={handleNodeDragStop}
         onSelectionDragStop={handleSelectionDragStop}
-        viewport={viewport}
         isTrackpadCanvasMode={inputMode.isTrackpadCanvasMode}
         useManualCanvasWheelGestures={inputMode.useManualCanvasWheelGestures}
         isShiftPressed={canvasState.isShiftPressed}

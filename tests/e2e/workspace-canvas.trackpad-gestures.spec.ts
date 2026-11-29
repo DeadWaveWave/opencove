@@ -161,12 +161,11 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
           return Math.hypot(current.x - before.x, current.y - before.y)
         })
         .toBeGreaterThan(4)
-      // Before this change the pan committed once per event (30 commits list `viewport`). Now the
-      // camera is committed once per settle: once at the end, plus once per stall of the pan itself
-      // (a gap that lets the camera be still for the settle window, which slow runners produce).
-      const viewportCommits = pan.records.filter(record => record.changed.includes('viewport'))
-      expect(viewportCommits.length).toBeLessThanOrEqual(1 + pan.stalls)
-      expect(viewportCommits.length).toBeLessThan(panFrames / 2)
+      // Before S8 the pan committed once per event (30 commits list `viewport`). The camera is now
+      // committed once per settle (once at the end, plus once per stall of the pan itself, a gap
+      // that lets the camera be still for the settle window), and since PR 3 the canvas takes no
+      // viewport prop, so a settle commit renders nobody and no commit lists `viewport`.
+      expect(pan.records.filter(record => record.changed.includes('viewport'))).toEqual([])
       // Count only what the pan causes. The terminal's display calibration lands after launch at a
       // time the quiet wait above cannot bound (on macOS it can land during the pan, #781); a commit
       // whose only changed inputs are the calibration is not the pan's.
@@ -176,8 +175,8 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
           record.changed.length === 0 ||
           record.changed.some(input => !calibrationInputs.has(input)),
       )
-      // The mode switch, the capture flag and the settle commit (measured: 3), and per stall the
-      // capture flag's off and on and a settle commit.
+      // The mode switch and the capture flag (measured: 2), and per stall the capture flag's off
+      // and on. The bound keeps the one it had before PR 3, which also allowed a settle commit.
       expect(panCommits.length).toBeLessThanOrEqual(3 + 3 * pan.stalls)
     } finally {
       await electronApp.close()

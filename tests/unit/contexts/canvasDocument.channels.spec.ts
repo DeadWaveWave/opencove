@@ -94,6 +94,25 @@ const ALLOWED_FILES: Record<string, readonly string[]> = {
   onViewportChange: [],
   handleWorkspaceViewportChange: [],
   useWorkspaceCanvasViewportMoveEnd: [],
+  // Retired by S8 (PR 3): the entry effect is keyed on the workspace's document reader, so no ref
+  // records which workspace's camera React Flow shows.
+  restoredViewportWorkspaceIdRef: [],
+  // Retired by S8 (PR 4): the wheel and gesture input state has one owner, `useTrackpadGestures`.
+  // What is left outside it is the Space archive replay's own wheel hook, which keeps its own lock
+  // and detector for its own React Flow instance.
+  trackpadGestureLockRef: [
+    '~/hooks/useTrackpadGestures.ts',
+    'src/app/renderer/shell/components/useSpaceArchiveReplayWheelGestures.ts',
+  ],
+  inputModalityStateRef: [
+    '~/hooks/useTrackpadGestures.ts',
+    'src/app/renderer/shell/components/useSpaceArchiveReplayWheelGestures.ts',
+  ],
+  setDetectedCanvasInputMode: [
+    '~/hooks/useTrackpadGestures.ts',
+    'src/app/renderer/shell/components/useSpaceArchiveReplayWheelGestures.ts',
+  ],
+  setIsCanvasWheelGestureCaptureActive: ['~/hooks/useTrackpadGestures.ts'],
   setWorkspaceViewport: [
     'src/contexts/workspace/presentation/renderer/store/canvasStoreContext.tsx',
     'src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands.ts',

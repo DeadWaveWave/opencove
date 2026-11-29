@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { useWorkspaceCanvasSelectionDraft } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSelectionDraft'
 import { useWorkspaceCanvasLifecycle } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useLifecycle'
-import { createCanvasInputModalityState } from '../../../src/contexts/workspace/presentation/renderer/utils/inputModality'
 import type { SelectionDraftState } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/types'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import {
@@ -130,8 +129,6 @@ describe('a marquee across a workspace switch', () => {
       zoomTo: async () => true,
     } as unknown as ReactFlowInstance<Node<TerminalNodeData>>
     const refs = {
-      trackpadGestureLockRef: { current: null },
-      inputModalityStateRef: { current: createCanvasInputModalityState('mouse') },
       isShiftPressedRef: { current: false },
       requestNodeDeleteRef: { current: vi.fn() },
     }
@@ -141,11 +138,6 @@ describe('a marquee across a workspace switch', () => {
         useWorkspaceCanvasLifecycle({
           workspaceId: shown,
           selectionDraftRef,
-          trackpadGestureLockRef: refs.trackpadGestureLockRef,
-          setIsCanvasWheelGestureCaptureActive: vi.fn(),
-          canvasInputModeSetting: 'mouse',
-          inputModalityStateRef: refs.inputModalityStateRef,
-          setDetectedCanvasInputMode: vi.fn(),
           isShiftPressedRef: refs.isShiftPressedRef,
           setIsShiftPressed: vi.fn(),
           requestNodeDeleteRef: refs.requestNodeDeleteRef,

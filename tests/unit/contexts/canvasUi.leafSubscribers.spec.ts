@@ -404,3 +404,186 @@ describe('canvas interaction subscriptions', () => {
     expect(source.match(/export function useCanvasInteraction</g)).toHaveLength(1)
   })
 })
+
+const INNER = 'src/contexts/workspace/presentation/renderer/components/WorkspaceCanvasInner.tsx'
+// What reads React Flow's camera through a selector: the two named selectors, and anything built on
+// `transform` in the same file.
+const CAMERA_SELECTORS = new Set(['selectViewportZoom', 'selectViewportTransform'])
+const CAMERA_HOOKS = new Set(['useViewport', 'useOnViewportChange'])
+
+/**
+ * The places `source` subscribes to React Flow's camera: an import or a namespace read of
+ * `useViewport` or `useOnViewportChange`, and a `useStore(...)` whose selector reads `transform`
+ * (inline, one declared in the file, or one of the named camera selectors). A hook that does either
+ * renders `WorkspaceCanvasInner` on every pan and zoom frame (#647 S8).
+ */
+function cameraSubscriptions(source: string, fileName = 'source.tsx'): string[] {
+  const file = parse(source, fileName)
+  const where = (node: ts.Node) =>
+    `${fileName}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`
+  const useStoreNames = new Set<string>()
+  const cameraSelectorLocals = new Set<string>()
+  const declarations = new Map<string, ts.Node>()
+  const found: string[] = []
+  walk(file, node => {
+    if (ts.isImportSpecifier(node)) {
+      const imported = (node.propertyName ?? node.name).text
+      if (CAMERA_HOOKS.has(imported)) {
+        found.push(`${where(node)}: imports ${imported}`)
+      }
+      if (CAMERA_SELECTORS.has(imported)) {
+        cameraSelectorLocals.add(node.name.text)
+      }
+      if (imported === 'useStore') {
+        useStoreNames.add(node.name.text)
+      }
+    }
+    if (ts.isPropertyAccessExpression(node) && CAMERA_HOOKS.has(node.name.text)) {
+      found.push(`${where(node)}: reaches ${node.name.text} through a namespace`)
+    }
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      declarations.set(node.name.text, node.initializer)
+    }
+    if (ts.isFunctionDeclaration(node) && node.name) {
+      declarations.set(node.name.text, node)
+    }
+  })
+  const readsTransform = (node: ts.Node): boolean => {
+    let reads = false
+    walk(node, child => {
+      if (
+        (ts.isIdentifier(child) &&
+          (child.text === 'transform' ||
+            CAMERA_SELECTORS.has(child.text) ||
+            cameraSelectorLocals.has(child.text))) ||
+        (ts.isStringLiteralLike(child) && child.text === 'transform')
+      ) {
+        reads = true
+      }
+    })
+    return reads
+  }
+  walk(file, node => {
+    if (
+      !ts.isCallExpression(node) ||
+      !ts.isIdentifier(node.expression) ||
+      !useStoreNames.has(node.expression.text)
+    ) {
+      return
+    }
+    const selector = node.arguments[0]
+    if (!selector) {
+      return
+    }
+    const resolved = ts.isIdentifier(selector)
+      ? CAMERA_SELECTORS.has(selector.text) || cameraSelectorLocals.has(selector.text)
+        ? selector
+        : (declarations.get(selector.text) ?? null)
+      : selector
+    if (resolved && readsTransform(resolved)) {
+      found.push(`${where(node)}: useStore reads the camera`)
+    }
+  })
+  return found
+}
+
+// Decision 1 of S8 (#647): React Flow's store is the only live copy of the camera, and a hook that
+// WorkspaceCanvasInner calls reads it when it needs it (`getState()`, `getViewport()`), never by
+// subscription. A subscription there renders Inner and its whole subtree per frame; the leaves that
+// draw the camera (the zoom chip, the edge beacons, the explorer overlay) subscribe themselves.
+describe('canvas camera subscriptions', () => {
+  // The hooks Inner calls live in `hooks/` and in `collapse/` (`useCanvasCollapse`); `view/` holds
+  // the leaves that draw the camera and subscribe to it on purpose.
+  it('no hook under workspaceCanvas/hooks or collapse, and not WorkspaceCanvasInner, subscribes to the camera', () => {
+    const hooks = execFileSync('git', ['ls-files', HOOKS_DIR, `${CANVAS_DIR}collapse/`], {
+      encoding: 'utf8',
+    })
+      .split('\n')
+      .filter(file => /\.tsx?$/.test(file) && !/\.(spec|test)\./.test(file))
+    expect(hooks.length).toBeGreaterThan(80)
+
+    const offenders = [...hooks, INNER].flatMap(file => {
+      const text = readFileSync(file, 'utf8')
+      // A subscription names one of these, so parse only the files that do.
+      if (!/useViewport|useOnViewportChange|useStore/.test(text)) {
+        return []
+      }
+      return cameraSubscriptions(text, file)
+    })
+
+    expect(offenders).toEqual([])
+  })
+
+  describe('the camera check itself', () => {
+    const flow = (names: string, body: string) =>
+      `import { ${names} } from '@xyflow/react'\n${body}`
+
+    it.each([
+      ['an import of useViewport', flow('useViewport', 'const v = useViewport()'), 1],
+      [
+        'an import of useOnViewportChange',
+        flow('useOnViewportChange', 'useOnViewportChange({})'),
+        1,
+      ],
+      [
+        'an inline selector of transform',
+        flow('useStore', 'useStore(state => state.transform[2])'),
+        1,
+      ],
+      [
+        'a selector of transform declared in the file',
+        flow('useStore', 'const z = s => s.transform\nuseStore(z)'),
+        1,
+      ],
+      ['the named zoom selector', flow('useStore', 'useStore(selectViewportZoom)'), 1],
+      ['the named transform selector', flow('useStore', 'useStore(selectViewportTransform)'), 1],
+      ['an inline selector of the width', flow('useStore', 'useStore(state => state.width)'), 0],
+      [
+        'a selector of another field declared in the file',
+        flow('useStore', 'const w = s => s.height\nuseStore(w)'),
+        0,
+      ],
+      [
+        'a selector imported under another name',
+        flow('useStore', 'useStore(selectDragSurfaceSelectionMode)'),
+        0,
+      ],
+      ['a namespace read', "import * as flow from '@xyflow/react'\nflow.useViewport()", 1],
+      [
+        'the store api, read at call time',
+        flow('useStoreApi', 'useStoreApi().getState().transform'),
+        0,
+      ],
+      ['an import of useReactFlow', flow('useReactFlow', 'useReactFlow().getViewport()'), 0],
+    ])(
+      '%s (the count is 0 for an accepted source, 1 for a subscription)',
+      (_name, source, count) => {
+        expect(cameraSubscriptions(source).length > 0).toBe(count > 0)
+      },
+    )
+
+    it('follows an alias of a named camera selector', () => {
+      const aliased = flow(
+        'useStore',
+        "import { selectViewportZoom as zoomOf } from './x'\nuseStore(zoomOf)",
+      )
+
+      expect(cameraSubscriptions(aliased)).toHaveLength(1)
+    })
+
+    it('reaches the hooks of collapse/ as well as hooks/', () => {
+      const files = execFileSync('git', ['ls-files', HOOKS_DIR, `${CANVAS_DIR}collapse/`], {
+        encoding: 'utf8',
+      })
+      expect(files).toContain('collapse/useCanvasCollapse.ts')
+    })
+
+    it('follows an alias of useStore and of the camera hooks', () => {
+      const aliasedStore = flow('useStore as useFlow', 'useFlow(s => s.transform)')
+      const aliasedHook = flow('useViewport as useCamera', 'useCamera()')
+
+      expect(cameraSubscriptions(aliasedStore)).toHaveLength(1)
+      expect(cameraSubscriptions(aliasedHook)).toHaveLength(1)
+    })
+  })
+})

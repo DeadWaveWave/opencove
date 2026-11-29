@@ -1,4 +1,4 @@
-import type { Edge, Node, ReactFlowInstance, Viewport } from '@xyflow/react'
+import type { Edge, Node, ReactFlowInstance } from '@xyflow/react'
 import type { AgentSettings } from '@contexts/settings/domain/agentSettings'
 import type { TerminalNodeData } from '../../../types'
 import { useWorkspaceCanvasLifecycle } from './useLifecycle'
@@ -12,7 +12,6 @@ export function useWorkspaceCanvasLifecycleBindings({
   workspaceId,
   canvasState,
   reactFlow,
-  viewport,
   agentSettings,
   focusSpaceId,
   focusNodeId,
@@ -27,8 +26,7 @@ export function useWorkspaceCanvasLifecycleBindings({
   workspaceId: string
   canvasState: ReturnType<typeof useWorkspaceCanvasState>
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
-  viewport: Viewport
-  agentSettings: Pick<AgentSettings, 'canvasInputMode' | 'focusNodeTargetZoom'>
+  agentSettings: Pick<AgentSettings, 'focusNodeTargetZoom'>
   focusSpaceId?: string | null
   focusNodeId?: string | null
   focusNodeInput?: boolean
@@ -44,8 +42,6 @@ export function useWorkspaceCanvasLifecycleBindings({
   useWorkspaceCanvasViewportNavigation({
     canvasRef: canvasState.canvasRef,
     workspaceId,
-    persistedViewport: viewport,
-    restoredViewportWorkspaceIdRef: canvasState.restoredViewportWorkspaceIdRef,
     reactFlow,
     focusNodeId,
     focusNodeInput,
@@ -60,11 +56,6 @@ export function useWorkspaceCanvasLifecycleBindings({
   useWorkspaceCanvasLifecycle({
     workspaceId,
     selectionDraftRef: canvasState.selectionDraftRef,
-    trackpadGestureLockRef: canvasState.trackpadGestureLockRef,
-    setIsCanvasWheelGestureCaptureActive: canvasState.setIsCanvasWheelGestureCaptureActive,
-    canvasInputModeSetting: agentSettings.canvasInputMode,
-    inputModalityStateRef: canvasState.inputModalityStateRef,
-    setDetectedCanvasInputMode: canvasState.setDetectedCanvasInputMode,
     isShiftPressedRef: canvasState.isShiftPressedRef,
     setIsShiftPressed: canvasState.setIsShiftPressed,
     requestNodeDelete,

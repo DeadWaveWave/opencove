@@ -1,21 +1,11 @@
 import { useEffect } from 'react'
-import {
-  createCanvasInputModalityState,
-  type CanvasInputModalityState,
-  type DetectedCanvasInputMode,
-} from '../../../utils/inputModality'
 import { isEditableDomTarget } from '../domTargets'
-import type { SelectionDraftState, TrackpadGestureLockState } from '../types'
+import type { SelectionDraftState } from '../types'
 import { useReadCanvasSelection } from '../../../store/canvasStoreContext'
 
 interface UseWorkspaceCanvasLifecycleParams {
   workspaceId: string
   selectionDraftRef: React.MutableRefObject<SelectionDraftState | null>
-  trackpadGestureLockRef: React.MutableRefObject<TrackpadGestureLockState | null>
-  setIsCanvasWheelGestureCaptureActive: React.Dispatch<React.SetStateAction<boolean>>
-  canvasInputModeSetting: 'auto' | DetectedCanvasInputMode
-  inputModalityStateRef: React.MutableRefObject<CanvasInputModalityState>
-  setDetectedCanvasInputMode: React.Dispatch<React.SetStateAction<DetectedCanvasInputMode>>
   isShiftPressedRef: React.MutableRefObject<boolean>
   setIsShiftPressed: React.Dispatch<React.SetStateAction<boolean>>
   requestNodeDelete: (nodeIds: readonly string[]) => void
@@ -24,11 +14,6 @@ interface UseWorkspaceCanvasLifecycleParams {
 export function useWorkspaceCanvasLifecycle({
   workspaceId,
   selectionDraftRef,
-  trackpadGestureLockRef,
-  setIsCanvasWheelGestureCaptureActive,
-  canvasInputModeSetting,
-  inputModalityStateRef,
-  setDetectedCanvasInputMode,
   isShiftPressedRef,
   setIsShiftPressed,
   requestNodeDelete,
@@ -37,9 +22,7 @@ export function useWorkspaceCanvasLifecycle({
 
   useEffect(() => {
     selectionDraftRef.current = null
-    trackpadGestureLockRef.current = null
-    setIsCanvasWheelGestureCaptureActive(false)
-  }, [selectionDraftRef, setIsCanvasWheelGestureCaptureActive, trackpadGestureLockRef, workspaceId])
+  }, [selectionDraftRef, workspaceId])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -94,13 +77,4 @@ export function useWorkspaceCanvasLifecycle({
       }
     }
   }, [isShiftPressedRef, readSelection, requestNodeDelete, setIsShiftPressed])
-
-  useEffect(() => {
-    if (canvasInputModeSetting === 'auto') {
-      return
-    }
-
-    inputModalityStateRef.current = createCanvasInputModalityState(canvasInputModeSetting)
-    setDetectedCanvasInputMode(canvasInputModeSetting)
-  }, [canvasInputModeSetting, inputModalityStateRef, setDetectedCanvasInputMode])
 }
