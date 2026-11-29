@@ -2,6 +2,7 @@ import { subscribePluginCommandFeedback } from '@contexts/plugins/presentation/r
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import { toPersistedState } from '@contexts/workspace/presentation/renderer/utils/persistence'
+import { useCanvasCommitProbe } from '@contexts/workspace/presentation/renderer'
 import { EndpointOverviewProvider } from './components/EndpointOverviewProvider'
 import { AppHeader } from './components/AppHeader'
 import { AppShellBootBoundary } from './components/AppShellBootBoundary'
@@ -47,6 +48,7 @@ export default function App(): React.JSX.Element {
   useIssueReportUiDiagnostics()
   const { t } = useTranslation()
   useRendererDiagnosticsEngine()
+  useCanvasCommitProbe('App')
   const {
     workspaces,
     activeWorkspaceId,

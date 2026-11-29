@@ -12,3 +12,4 @@ export {
   setWorkspaceActiveSpace,
   setWorkspaceMinimapVisible,
 } from './store/workspaceDocumentCommands'
+export { useCanvasCommitProbe } from './components/shared/windowCommitProbe'
