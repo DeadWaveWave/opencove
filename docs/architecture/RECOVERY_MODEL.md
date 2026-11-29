@@ -109,6 +109,9 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
     `remote_worker_unavailable`，不得把 remote cwd 交给 Home Worker。
 12. Web listener/auth generation 不是 terminal restart source；Web access apply、rollback、drain 或
     revocation 都不得运行 Worker terminal shutdown/recovery sequence。
+13. Agent 的退出事实（`status` 为 `exited`/`failed`、`exitCode`、`endedAt`）只由观察到该 PTY 退出的
+    Worker 写入，且只写当时仍持有该 session 的节点；节点持有该 session 期间，renderer 的保存不得
+    替换这些字段。旧 Worker 不声明 `features.agentExitObservationV1` 时由 renderer 兼容写入。
 
 ## Ownership Table
 
@@ -128,6 +131,8 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
 | task fields | durable fact | task/workspace model | task mutation | SQLite |
 | task-agent relation | durable fact | task/agent usecase | launch/bind/close mutation | SQLite |
 | agent session metadata | durable fact | agent/session owner | launch/resume/prepare | SQLite |
+| agent observed lifecycle (`status` exited/failed, `exitCode`, `endedAt`) | durable observation | Worker agent-exit recorder | PTY exit of the bound session, CAS on `sessionId` | SQLite; a Worker restart writes nothing and recovery publication replaces it |
+| abandoned conversation (`status = stopped`) | durable recovery outcome | Worker recovery | prepare fallback branch | SQLite; never resumed |
 | terminal session metadata | durable fact | terminal/session owner | spawn/prepare/kill | SQLite/runtime registry |
 | terminal recovery generation/binding | durable fact | Worker terminal recovery owner | binding reconcile | `terminal_recovery_records` |
 | terminal presentation checkpoint/raw tail | durable fact | Worker terminal recovery owner | PTY output checkpoint + shutdown flush | `terminal_recovery_records` |
@@ -342,9 +347,23 @@ compare-then-delete 不能与旧版写入实现原子互斥。Windows 文件锁�
 
 ## Agent runtime state
 
-The executing Worker owns agent run-state decisions and turns. Durable `node.status` remains a UI
-projection and does not restore runtime authority. See [Agent run state](../agent/RUN_STATE.md) for
-incarnation fences, unknown/degraded semantics, turn completion and event recovery.
+The executing Worker owns agent run-state decisions and turns. See [Agent run state](../agent/RUN_STATE.md)
+for incarnation fences, unknown/degraded semantics, turn completion and event recovery.
+
+An agent node's persisted lifecycle has one meaning per value and one writer per fact:
+
+- **Exit truth (invariant 13).** `status` `exited`/`failed`, `exitCode` and `endedAt` are written only
+  by the Worker that observed the PTY exit (the agent-exit recorder on the multi-endpoint PTY
+  runtime), only for the node that still holds that session (CAS on `sessionId`), once, with the
+  Worker's clock. A renderer never replaces them while its node holds that session. The renderer
+  writes them only for a Worker that does not advertise `features.agentExitObservationV1`
+  (`@compat agent-exit-renderer-writer`). Exits caused by Worker shutdown are not recorded.
+- **Close is the only stop.** Recovery resumes an agent iff its node exists, its binding is verified
+  and its conversation was not abandoned. An exit, a kill or `session.stopNode` never changes that:
+  an exited agent left on the canvas is resumed at the next start. Closing the window ends it.
+- **`stopped` means "recovery abandoned this conversation; the window hosts a shell".** Only the
+  recovery fallback writes it (`isAgentConversationAbandoned`). It is not a user stop intent.
+- Terminal windows persist no lifecycle status.
 
 ### Session grant lifetime
 

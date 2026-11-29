@@ -14,11 +14,14 @@ reuses `resolveAgentRunStateAuthority`; transport and consumers do not choose be
 | Event epoch and sequence                          | Executing Worker registry       | Accepted snapshot/turn transition                           | New Worker epoch; re-query                 |
 | Session-to-node/project/Space association         | Registry binding projection     | Initial durable read and successful workspace writes        | Durable session binding, never node status |
 | Durable node metadata                             | Existing workspace owner        | Existing workspace mutations                                | Existing persistence                       |
-| Badges and node status                            | Existing UI projection          | Decided runtime snapshots and existing lifecycle projection | Not a run-state authority                  |
+| Badges                                            | UI projection                   | Decided runtime snapshots and the persisted lifecycle       | Not a run-state authority                  |
 
-This change does not alter how `node.status` is persisted. Runtime observations stay separate; unknown
-remains explicit in the Control Surface snapshot, not a new UI label or durable node status.
-An unknown snapshot leaves the legacy UI observation/node-status projection unchanged. Persisted nodes alone do not create live
+Run state does not write `node.status`. The persisted lifecycle (`running`/`standby` while the process
+runs, `exited`/`failed` with `exitCode` and `endedAt` after it ends) is recorded by the Worker that
+observed the PTY exit, separately from the run state; see
+[Agent runtime state](../architecture/RECOVERY_MODEL.md#agent-runtime-state). Unknown remains explicit
+in the Control Surface snapshot, not a new UI label or durable node status.
+An unknown snapshot leaves the UI observation/node-status projection unchanged. Persisted nodes alone do not create live
 agent sessions. A session needs live provider metadata or a provider observation before registration.
 
 ## Invariants

@@ -125,7 +125,10 @@ The live agent.list operation excludes exited sessions; use agent get for a know
 exited node's snapshot. Context reports unknown when that run is absent from list.
 
 `node list` preserves `status` (session lifecycle) and adds `sessionStatus` as its
-explicit alias on agents and terminals. Both node list and context add
+explicit alias on agents and terminals. For an agent window the Worker that saw its process
+end records `status` `exited` (code 0) or `failed` (non-zero) with `exitCode` and `endedAt`,
+also when no renderer was connected; both fields appear in `node list` and `node get` once
+set. `stopped` means recovery could not resume the agent and the window hosts a shell. Both node list and context add
 `agentState: {state, quality, turnId}` for agent nodes and observed agents inside
 terminal nodes. `agentState.state: working` means **the agent is working**;
 `sessionStatus: running` only means the session is alive. Missing or displaced
