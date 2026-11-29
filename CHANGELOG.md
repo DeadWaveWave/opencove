@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows: quitting OpenCove asks the Worker it started to finish saving terminal state and release its locks before it exits, as on macOS and Linux, instead of ending it at once; the quit is forced only after the usual stop timeout. Each local Worker start attempt now logs how it ended and how long it took. (#787, #722, #796)
+
 ## [0.5.2] - 2026-11-21
 
 OpenCove 0.5.2 restores the Claude Code shortcut on Windows for supported npm installations.
