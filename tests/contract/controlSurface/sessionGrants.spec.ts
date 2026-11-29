@@ -19,6 +19,8 @@ const ctx = createControlSurfaceHttpServerContext({
   replayWindowMaxBytes: 10,
 })
 
+const interactGrant = { tier: 'interact', delegated: false } as const
+
 describe('session grants', () => {
   it('issues 256 bits, keeps credentials private, and revokes on exit and restart', () => {
     let alive = true
@@ -45,9 +47,11 @@ describe('session grants', () => {
   it('uses the explicit policy while retaining the tier ceiling', () => {
     for (const op of CONTROL_SURFACE_OPERATIONS) {
       const denied = SESSION_GRANT_POLICY[op.id].access === 'deny'
-      expect(sessionGrantAllowsOperation(op.id)).toBe(!denied && op.scope !== 'admin')
+      expect(sessionGrantAllowsOperation(op.id, interactGrant)).toBe(
+        !denied && op.scope !== 'admin',
+      )
     }
-    expect(sessionGrantAllowsOperation('unknown')).toBe(false)
+    expect(sessionGrantAllowsOperation('unknown', interactGrant)).toBe(false)
   })
 
   it('authenticates grants only via bearer and never falls back from revoked bearer to cookie', () => {

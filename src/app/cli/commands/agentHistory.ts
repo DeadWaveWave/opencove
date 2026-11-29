@@ -11,7 +11,7 @@ export const agentHistoryClearCommand = defineCommand({
   summary: 'Delete a node’s stored OpenCove replies without deleting the node',
   description: [
     'Deletes this node’s stored ended-turn replies from the Worker archive and in-memory history across all retained incarnations. Does not delete the node, provider transcripts or backups, and does not change run state, active turns or delivery records. A turn that ends after the clear is stored normally.',
-    'Returns nodeId, memoryRemoved and archive: {status: cleared, removed}. Counts are per store; the same reply may have a copy in each. Repeating the command succeeds with zero counts. Requires interact scope. If the archive is unavailable, memory is still cleared; exits 1 with archive: {status: unavailable} and memoryRemoved in the error details, without claiming archive deletion. For an agent on a remote Worker it clears only local copies and exits 1 with details.reason: remote_history_unavailable.',
+    'Returns nodeId, memoryRemoved and archive: {status: cleared, removed}. Counts are per store; the same reply may have a copy in each. Repeating the command succeeds with zero counts. Requires interact scope. If the archive is unavailable, memory is still cleared; exits 1 with archive: {status: unavailable} and memoryRemoved in the error details, without claiming archive deletion. OpenCove keeps no replies for an agent that runs on another Worker, so nothing was deleted there; that Worker keeps them only in memory until the agent’s session ends. Clearing such an agent removes only local copies and exits 1 with details.reason: remote_history_unavailable.',
   ].join('\n\n'),
   options: { node: stringOption('Node ID', true) },
   buildInput: ({ options }) => ({ nodeId: options.node }),
@@ -34,8 +34,8 @@ export const agentHistoryClearCommand = defineCommand({
           throw new CliError(
             error.code,
             1,
-            `Removed ${details.memoryRemoved ?? 0} local records; this agent runs on a remote Worker, whose stored replies were not cleared.`,
-            'Run the clear against the Worker that runs this agent.',
+            `Removed ${details.memoryRemoved ?? 0} local records. OpenCove keeps no replies for an agent that runs on another Worker, so nothing was deleted there; that Worker keeps them only in memory until the agent's session ends.`,
+            undefined,
             error.details,
           )
         }

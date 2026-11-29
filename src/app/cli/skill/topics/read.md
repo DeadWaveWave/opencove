@@ -62,7 +62,8 @@ suggests an exact-turn wait; `turn_not_found` means unknown/evicted, `provider_s
 means no correlated content, and `no_ended_turn` means no observed end. Exact errors include known
 nodeId/sessionId/turnId and recovery commands: wait for turn_not_ended; agent get for
 turn_not_found; --screen/session final for absent content/history. remote_history_unavailable means
-older remote history requires the executing Worker, not eviction. Do not resend a prompt because its
+OpenCove keeps no turn history for agents on another Worker (it is not eviction); use plain `agent read`
+for the latest reply. Do not resend a prompt because its
 reply is unavailable.
 
 Read defaults to plain message text even when piped. `-o json` or `--fields` keeps structured

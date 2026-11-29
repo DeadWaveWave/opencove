@@ -177,3 +177,4 @@ include up to six occupying nodes (nodeId, title, kind, depth, state), with conc
 `node.sessionId` with `opencove node get --node <id> --fields sessionId`, then use
 `opencove session kill --session <sessionId>` to stop the entire terminal, including its shell.
 Stopping cannot reduce a caller's depth: depth-three callers must ask the user to start a new root.
+`canvasReachable: false` in `whoami` means canvas commands exit 4 (`canvas_unreachable`); see `opencove skill access`.

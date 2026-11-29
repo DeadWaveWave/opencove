@@ -58,8 +58,8 @@ export function presentAgentTurnError(error: CliError, context: AgentTurnErrorCo
       hint = `Inspect the current agent and available output.\n${commands(get, screen, transcript)}`
       break
     case 'remote_history_unavailable':
-      message = `${label} cannot be checked in this Worker's remote turn history.`
-      hint = `Older turns of remote agents can only be checked on the Worker that runs them. Inspect the current agent and available output.\n${commands(get, screen, transcript)}`
+      message = `${label} cannot be read here: OpenCove keeps no turn history for agents that run on another Worker.`
+      hint = `Agent collaboration supports agents on this Worker only. agent wait --turn can still confirm that the latest turn ended. Read the agent's latest reply without --turn; agent read labels it as a transcript reply:\n${commands(`opencove agent read --node ${node}`, get, screen, transcript)}`
       break
     default:
       return error

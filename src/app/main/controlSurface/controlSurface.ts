@@ -49,12 +49,12 @@ export function createControlSurface(
     invoke: async (ctx, request) => {
       if (
         ctx.requestAuth?.kind === 'session-grant' &&
-        !sessionGrantAllowsOperation(request.id, ctx.requestAuth.grant.tier)
+        !sessionGrantAllowsOperation(request.id, ctx.requestAuth.grant)
       ) {
         return {
           __opencoveControlEnvelope: true,
           ok: false,
-          error: sessionGrantDeniedError(request.id, ctx.requestAuth.grant.tier),
+          error: sessionGrantDeniedError(request.id, ctx.requestAuth.grant),
         }
       }
       const handler = handlers.get(request.id)

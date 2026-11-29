@@ -39,7 +39,7 @@ export function registerOperationIntrospectionHandlers(controlSurface: ControlSu
         .map(op => ({
           ...metadata(op),
           ...(ctx.requestAuth?.kind === 'session-grant'
-            ? sessionGrantAccess(op.id, ctx.requestAuth.grant.tier)
+            ? sessionGrantAccess(op.id, ctx.requestAuth.grant)
             : {}),
         }))
         .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
@@ -65,7 +65,7 @@ export function registerOperationIntrospectionHandlers(controlSurface: ControlSu
         ...(ctx.requestAuth?.kind === 'session-grant'
           ? {
               policyVersion: SESSION_GRANT_POLICY_VERSION,
-              ...sessionGrantAccess(op.id, ctx.requestAuth.grant.tier),
+              ...sessionGrantAccess(op.id, ctx.requestAuth.grant),
             }
           : {}),
         inputSchema,
