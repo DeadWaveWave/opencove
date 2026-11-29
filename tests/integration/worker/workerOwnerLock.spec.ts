@@ -10,8 +10,13 @@ import { describeWithElectronNativeModules } from '../../contract/electronNative
 import { acquireWorkerSingleInstanceLock } from '../../../src/app/worker/singleInstanceLock'
 import { acquireWorkerOwnerLock } from '../../../src/platform/process/workerOwnerLock'
 
-vi.mock('electron', () => ({ app: {} }))
+const electronMock = vi.hoisted(() => ({ userData: '' }))
+vi.mock('electron', () => ({
+  app: { getPath: () => electronMock.userData, getAppPath: () => electronMock.userData },
+}))
 import { repairStaleLocalWorkerFiles } from '../../../src/app/main/worker/localWorkerManager'
+import { withProfileOwnerLock } from '../../../src/app/main/worker/profileOwnerGate'
+import { createHomeWorkerConfigurationRouter } from '../../../src/app/main/worker/homeWorkerConfigurationRouter'
 
 describeWithElectronNativeModules('Worker ownership', () => {
   const children: ChildProcess[] = []
@@ -253,4 +258,44 @@ describeWithElectronNativeModules('Worker ownership', () => {
       expect(contenders.filter(result => result.status === 'existing')).toHaveLength(1)
     }
   })
+
+  it("Main's offline configuration write is refused while another process holds the owner lock", async () => {
+    const dir = await directory()
+    electronMock.userData = dir
+    const holder = await contender(dir, true)
+    expect(holder.status).toBe('acquired')
+    const configPath = resolve(dir, 'home-worker.json')
+    const router = createHomeWorkerConfigurationRouter({
+      userDataPath: dir,
+      configOptions: {},
+      ensureMissingConfig: false,
+    })
+
+    await expect(router.setConfig({ mode: 'local', remote: null })).rejects.toMatchObject({
+      code: 'worker.unavailable',
+    })
+    await expect(readFile(configPath, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+
+    // The lock is the only authority: once the holder is gone, the same write is allowed.
+    const exited = once(holder.child, 'exit')
+    holder.child.kill('SIGKILL')
+    await exited
+    await router.setConfig({ mode: 'local', remote: null })
+    expect(JSON.parse(await readFile(configPath, 'utf8'))).toMatchObject({ mode: 'local' })
+  }, 15000)
+
+  it('a Worker cannot start while Main holds the profile for an offline write', async () => {
+    const dir = await directory()
+    let finishWrite!: () => void
+    const writeFinished = new Promise<void>(resolvePromise => {
+      finishWrite = resolvePromise
+    })
+    const write = withProfileOwnerLock(dir, () => writeFinished)
+
+    expect((await contender(dir)).status).toBe('existing')
+
+    finishWrite()
+    await expect(write).resolves.toEqual({ status: 'acquired', value: undefined })
+    expect((await contender(dir)).status).toBe('acquired')
+  }, 15000)
 })

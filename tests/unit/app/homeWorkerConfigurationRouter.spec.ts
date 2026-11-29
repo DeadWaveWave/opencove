@@ -6,15 +6,14 @@ const mocks = vi.hoisted(() => ({
   setLocal: vi.fn(),
   readLocal: vi.fn(),
   ensureLocal: vi.fn(),
-  withLease: vi.fn(),
+  withProfileOwnerLock: vi.fn(),
 }))
 
 vi.mock('../../../src/app/main/worker/localWorkerManager', () => ({
   resolveOwnedLocalWorkerConfigurationState: mocks.resolveOwner,
 }))
-vi.mock('../../../src/contexts/settings/infrastructure/homeWorker/homeWorkerConfigLease', () => ({
-  withHomeWorkerConfigLease: mocks.withLease,
-  createLeaseReleaseErrorReporter: () => () => undefined,
+vi.mock('../../../src/app/main/worker/profileOwnerGate', () => ({
+  withProfileOwnerLock: mocks.withProfileOwnerLock,
 }))
 vi.mock('../../../src/app/main/worker/localWorkerConfigurationClient', () => ({
   invokeLocalWorkerConfiguration: mocks.invoke,
@@ -65,7 +64,10 @@ describe('Home Worker configuration router', () => {
     vi.clearAllMocks()
     mocks.readLocal.mockResolvedValue(config)
     mocks.setLocal.mockResolvedValue(config)
-    mocks.withLease.mockImplementation(async (_path, operation) => await operation())
+    mocks.withProfileOwnerLock.mockImplementation(async (_path, operation) => ({
+      status: 'acquired',
+      value: await operation(),
+    }))
   })
 
   it('fails closed instead of creating a second writer for an unreachable owned Worker', async () => {
@@ -106,7 +108,7 @@ describe('Home Worker configuration router', () => {
     expect(mocks.setLocal).toHaveBeenCalledOnce()
   })
 
-  it('rechecks ownership inside the offline mutation lease', async () => {
+  it('rechecks ownership inside the owner lock before an offline write', async () => {
     mocks.resolveOwner
       .mockResolvedValueOnce({ state: 'absent', connection: null })
       .mockResolvedValueOnce({ state: 'ready', connection })
@@ -124,7 +126,43 @@ describe('Home Worker configuration router', () => {
       config,
     )
 
-    expect(mocks.withLease).toHaveBeenCalledOnce()
+    expect(mocks.withProfileOwnerLock).toHaveBeenCalledOnce()
+    expect(mocks.setLocal).not.toHaveBeenCalled()
+    expect(mocks.invoke).toHaveBeenLastCalledWith(
+      connection,
+      expect.objectContaining({ id: 'worker.webAccess.setSettings' }),
+    )
+  })
+
+  it('refuses with worker.unavailable when another process holds the owner lock and no Worker is ready', async () => {
+    mocks.resolveOwner.mockResolvedValue({ state: 'absent', connection: null })
+    mocks.withProfileOwnerLock.mockResolvedValue({ status: 'busy' })
+
+    await expect(
+      createRouter().setWebUiSettings({ enabled: true, port: null }),
+    ).rejects.toMatchObject({ code: 'worker.unavailable' })
+    expect(mocks.setLocal).not.toHaveBeenCalled()
+    expect(mocks.invoke).not.toHaveBeenCalled()
+  })
+
+  it('routes to the owned Worker that became ready while the owner lock was busy', async () => {
+    mocks.resolveOwner
+      .mockResolvedValueOnce({ state: 'absent', connection: null })
+      .mockResolvedValueOnce({ state: 'ready', connection })
+    mocks.withProfileOwnerLock.mockResolvedValue({ status: 'busy' })
+    mocks.invoke
+      .mockResolvedValueOnce({
+        config,
+        webAccess: { state: 'disabled', generation: 0, drainingGenerations: [] },
+      })
+      .mockResolvedValueOnce({
+        config,
+        webAccess: { state: 'disabled', generation: 0, drainingGenerations: [] },
+      })
+
+    await expect(createRouter().setWebUiSettings({ enabled: true, port: null })).resolves.toBe(
+      config,
+    )
     expect(mocks.setLocal).not.toHaveBeenCalled()
     expect(mocks.invoke).toHaveBeenLastCalledWith(
       connection,
