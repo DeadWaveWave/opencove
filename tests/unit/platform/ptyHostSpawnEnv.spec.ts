@@ -28,4 +28,11 @@ describe('PTY spawn environment composition', () => {
     expect(env.CLAUDE_CODE_USE_BEDROCK).toBe('1')
     expect(env.ANTHROPIC_BASE_URL).toBe(agentConfigurationEnv.ANTHROPIC_BASE_URL)
   })
+
+  it('strips an explicitly requested ELECTRON_RUN_AS_NODE from the spawn environment (#253)', () => {
+    const env = { PATH: '/usr/bin', ELECTRON_RUN_AS_NODE: '1' }
+
+    expect(resolvePtyHostSpawnEnv(env)).toStrictEqual({ PATH: '/usr/bin' })
+    expect(env.ELECTRON_RUN_AS_NODE).toBe('1')
+  })
 })

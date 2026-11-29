@@ -178,6 +178,8 @@ export async function startRemoteWorker(options: {
         OPENCOVE_TEST_AGENT_STUB_SCRIPT:
           options.env?.OPENCOVE_TEST_AGENT_STUB_SCRIPT ?? stubScriptPath,
         OPENCOVE_TEST_AGENT_SESSION_SCENARIO: options.agentSessionScenario ?? 'codex-standby-only',
+        // The Worker runs under Electron (ELECTRON_RUN_AS_NODE), so name a real Node for the stub.
+        OPENCOVE_TEST_NODE_EXECUTABLE: process.execPath,
       },
       stdio: 'pipe',
       windowsHide: true,
