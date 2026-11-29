@@ -1,4 +1,3 @@
-import { useLayoutEffect } from 'react'
 import { act } from '@testing-library/react'
 import { useStoreApi } from '@xyflow/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -55,20 +54,15 @@ describe('useCanvasViewportCommit', () => {
   function mount({
     suspended = false,
     workspaceId = 'a',
-    beforeCommitPoint,
   }: {
     suspended?: boolean
     workspaceId?: string
-    beforeCommitPoint?: (store: FlowStore) => void
   } = {}) {
     let current = workspaceId
     let isSuspended = suspended
     const rendered = renderInCanvasDocument(
       () => {
         const store = useStoreApi()
-        useLayoutEffect(() => {
-          beforeCommitPoint?.(store)
-        }, [store])
         useCanvasViewportCommit({ suspended: isSuspended })
         return store
       },
@@ -175,21 +169,11 @@ describe('useCanvasViewportCommit', () => {
     })
 
     it('writes the camera the store holds when the commit runs, not the last payload it saw', () => {
-      // A listener registered before the commit point moves the camera again from inside the
-      // notification of the first move, so the commit point sees the stale payload last.
-      let hasReacted = false
-      const mounted = mount({
-        beforeCommitPoint: store => {
-          store.subscribe(({ transform }) => {
-            if (!hasReacted && transform[0] === -50) {
-              hasReacted = true
-              moveTo(store, { x: -75, y: 0, zoom: 1 })
-            }
-          })
-        },
-      })
+      const mounted = mount()
 
       moveTo(mounted.store, { x: -50, y: 0, zoom: 1 })
+      // a change no subscriber was told about: only a commit that reads the store sees it
+      mounted.store.getState().transform = [-75, 0, 1]
       mounted.switchTo('b')
 
       expect(committed('a')).toEqual({ x: -75, y: 0, zoom: 1 })

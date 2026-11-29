@@ -126,6 +126,8 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
         }
       }, 30)
 
+      // eslint-disable-next-line no-console -- retain the commit records if this bound regresses.
+      console.log('[trackpad pan commits]', JSON.stringify(pan))
       await test.info().attach('trackpad-pan-commits', {
         body: JSON.stringify(pan, null, 2),
         contentType: 'application/json',
