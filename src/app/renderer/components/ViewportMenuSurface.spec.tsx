@@ -182,7 +182,7 @@ describe('ViewportMenuSurface layer', () => {
 
   it('sits above the dialog it was opened from, whatever layer the caller asks for', () => {
     render(
-      <Dialog open aria-label="Archives">
+      <Dialog open aria-label="Archives" onDismiss={() => undefined}>
         <LayerMenu zIndex={25} />
       </Dialog>,
     )
