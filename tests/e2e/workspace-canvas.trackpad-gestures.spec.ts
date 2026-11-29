@@ -96,6 +96,7 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
       // A pan of 30 gesture-like wheel events, one per animation frame, with real timers. React
       // Flow moves the camera per event; the camera is committed once, after it settles (S8,
       // #647), and a frame renders neither the shell nor WorkspaceCanvasInner.
+      const panFrames = 30
       const pan = await window.evaluate(async frames => {
         const api = window.__opencoveWorkspaceCanvasTestApi!
         const paneElement = document.querySelector('.workspace-canvas .react-flow__pane')!
@@ -115,9 +116,11 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
           }
         }
         api.resetWindowCommitCounts()
+        const sentAt: number[] = []
         for (let index = 0; index < frames; index += 1) {
           await new Promise<void>(resolve =>
             requestAnimationFrame(() => {
+              sentAt.push(performance.now())
               paneElement.dispatchEvent(
                 new WheelEvent('wheel', {
                   deltaX: 6.5,
@@ -133,13 +136,17 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
         }
         // The settle window (220 ms) and the commit's render.
         await new Promise(resolve => setTimeout(resolve, 400))
+        // A gap of 200 ms or more between two events can let the camera settle (220 ms) mid-pan on a
+        // slow runner; each such stall may add a settle commit and the capture flag's off and on.
+        const stalls = sentAt.slice(1).filter((at, index) => at - sentAt[index]! >= 200).length
         return {
+          stalls,
           commits: api.getCanvasCommitCounts?.() ?? {},
           records: (api.getCanvasCommitRecords?.() ?? []).filter(
             record => record.component === 'WorkspaceCanvasInner',
           ),
         }
-      }, 30)
+      }, panFrames)
 
       // eslint-disable-next-line no-console -- retain the commit records if this bound regresses.
       console.log('[trackpad pan commits]', JSON.stringify(pan))
@@ -154,11 +161,12 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
           return Math.hypot(current.x - before.x, current.y - before.y)
         })
         .toBeGreaterThan(4)
-      // Before this change the pan committed once per event. Now `viewport` is listed once, by the
-      // settle commit, and the other two are the mode switch and the capture flag. Measured: 3.
-      expect(
-        pan.records.filter(record => record.changed.includes('viewport')).length,
-      ).toBeLessThanOrEqual(1)
+      // Before this change the pan committed once per event (30 commits list `viewport`). Now the
+      // camera is committed once per settle: once at the end, plus once per stall of the pan itself
+      // (a gap that lets the camera be still for the settle window, which slow runners produce).
+      const viewportCommits = pan.records.filter(record => record.changed.includes('viewport'))
+      expect(viewportCommits.length).toBeLessThanOrEqual(1 + pan.stalls)
+      expect(viewportCommits.length).toBeLessThan(panFrames / 2)
       // Count only what the pan causes. The terminal's display calibration lands after launch at a
       // time the quiet wait above cannot bound (on macOS it can land during the pan, #781); a commit
       // whose only changed inputs are the calibration is not the pan's.
@@ -168,7 +176,9 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
           record.changed.length === 0 ||
           record.changed.some(input => !calibrationInputs.has(input)),
       )
-      expect(panCommits.length).toBeLessThanOrEqual(3)
+      // The mode switch, the capture flag and the settle commit (measured: 3), and per stall the
+      // capture flag's off and on and a settle commit.
+      expect(panCommits.length).toBeLessThanOrEqual(3 + 3 * pan.stalls)
     } finally {
       await electronApp.close()
     }
