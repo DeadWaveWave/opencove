@@ -10,12 +10,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../src/platform/process/workerOwnerLock', () => ({
   acquireWorkerOwnerLock: mocks.acquire,
 }))
-vi.mock('../../../src/contexts/settings/infrastructure/homeWorker/homeWorkerConfig', () => ({
-  ensureHomeWorkerConfig: mocks.ensure,
-  readHomeWorkerConfig: mocks.read,
-}))
 
-import { ensureHomeWorkerConfigUnderOwnerLock } from '../../../src/app/main/worker/ensureHomeWorkerConfigUnderOwnerLock'
+import { ensureConfigUnderOwnerLock } from '../../../src/app/main/worker/ensureConfigUnderOwnerLock'
+
+const operations = { ensure: () => mocks.ensure(), read: () => mocks.read() }
 
 describe('first-run configuration creation runs under the profile owner lock', () => {
   beforeEach(() => {
@@ -35,7 +33,7 @@ describe('first-run configuration creation runs under the profile owner lock', (
       return { mode: 'ensured' }
     })
 
-    await expect(ensureHomeWorkerConfigUnderOwnerLock('/profile-ensure', {})).resolves.toEqual({
+    await expect(ensureConfigUnderOwnerLock('/profile-ensure', operations)).resolves.toEqual({
       mode: 'ensured',
     })
     expect(mocks.read).not.toHaveBeenCalled()
@@ -46,7 +44,7 @@ describe('first-run configuration creation runs under the profile owner lock', (
     vi.useFakeTimers()
     mocks.acquire.mockReturnValue({ status: 'busy' })
 
-    await expect(ensureHomeWorkerConfigUnderOwnerLock('/profile-busy', {})).resolves.toEqual({
+    await expect(ensureConfigUnderOwnerLock('/profile-busy', operations)).resolves.toEqual({
       mode: 'read',
     })
     expect(mocks.ensure).not.toHaveBeenCalled()

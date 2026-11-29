@@ -19,6 +19,7 @@ import {
 } from '../../../contexts/settings/infrastructure/homeWorker/homeWorkerConfigMutations'
 import { invokeLocalWorkerConfiguration } from './localWorkerConfigurationClient'
 import { withProfileOwnerLock } from './profileOwnerGate'
+import { ensureConfigUnderOwnerLock } from './ensureConfigUnderOwnerLock'
 import { resolveOwnedLocalWorkerConfigurationState } from './localWorkerManager'
 
 async function readLiveConfig(connection: WorkerConnectionInfoDto) {
@@ -92,7 +93,10 @@ export function createHomeWorkerConfigurationRouter(options: {
 
   const readStoredConfig = async (): Promise<HomeWorkerConfigDto> =>
     options.ensureMissingConfig
-      ? await ensureHomeWorkerConfig(options.userDataPath, options.configOptions)
+      ? await ensureConfigUnderOwnerLock(options.userDataPath, {
+          ensure: () => ensureHomeWorkerConfig(options.userDataPath, options.configOptions),
+          read: () => readHomeWorkerConfig(options.userDataPath, options.configOptions),
+        })
       : await readHomeWorkerConfig(options.userDataPath, options.configOptions)
   const readSnapshot = async (): Promise<HomeWorkerConfigurationSnapshotDto> => {
     const owner = await resolveOwnedLocalWorkerConfigurationState()

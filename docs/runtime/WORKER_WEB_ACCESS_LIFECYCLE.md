@@ -149,7 +149,7 @@ Web listener replacement is not a restart boundary. Listener generation and Web 
 
 Final Worker shutdown still follows the terminal recovery ordering in `docs/architecture/RECOVERY_MODEL.md`. Composition synchronously begins runtime shutdown before awaiting Web-owner cleanup: it freezes new runtime/listener admission, stops every listener, joins the runtime-global accepted-handler registry independently of client socket lifetime, then drains/checkpoints terminal owners before disposing shared resources. The Worker watchdog exceeds the accepted-request drain deadline, and the Desktop launcher escalation exceeds the Worker watchdog. Web listener drain cannot run this sequence independently.
 
-If Main loses an apply response, it queries Worker status/config revision before retrying. An idempotent retry observes the committed generation or safely prepares the desired durable state. It must not infer failure and restart the Worker. Offline Desktop writes and Worker start-up share the profile owner lock (`opencove-worker-owner.lock.db`, SQLite `locking_mode=EXCLUSIVE`; see `RECOVERY_MODEL.md`). A Worker holds it from before it reads the configuration until it exits. Main writes `home-worker.json` offline only while it holds that lock, which it takes without waiting, inside one in-process gate shared with stale-file repair; when another process holds it, Main routes the change to a ready owned Worker or fails closed with `worker.unavailable`. The kernel releases the lock when its holder dies; nothing is renamed or deleted to release it.
+If Main loses an apply response, it queries Worker status/config revision before retrying. An idempotent retry observes the committed generation or safely prepares the desired durable state. It must not infer failure and restart the Worker. Offline Desktop writes and Worker start-up share the profile owner lock (`opencove-worker-owner.lock.db`, SQLite `locking_mode=EXCLUSIVE`; see `RECOVERY_MODEL.md`). A Worker holds it from before it reads the configuration until it exits. Main writes `home-worker.json` offline only while it holds that lock, which it takes without waiting, inside one in-process gate shared with stale-file repair; when another process holds it, Main routes the change to a ready owned Worker or fails closed with `worker.unavailable`. The kernel releases the lock when its holder dies; nothing is renamed or deleted to release it. Main's first-run creation and repair of `home-worker.json` take the same lock; when a Worker holds it, Main only reads. Mixed versions: an older Desktop's offline write under the old directory lease alone is not serialized against a newer Worker's start-up; stop the old version before upgrading.
 
 ## Diagnostics
 
@@ -185,6 +185,7 @@ See `WEB_UI_TROUBLESHOOTING.md` for operational checks.
 - `tests/unit/app/homeWorkerConfig.spec.ts`
 - `tests/integration/worker/workerOwnerLock.spec.ts`
 - `tests/unit/app/profileOwnerGate.spec.ts`
+- `tests/unit/app/workerOwnerLockOrder.spec.ts`
 - `tests/unit/app/controlSurfaceHttpListener.spec.ts`
 - `tests/unit/app/desktopManagedControlSurface.shutdown.spec.ts`
 - `tests/unit/app/workerWebAccessRuntime.spec.ts`

@@ -9,6 +9,7 @@ import {
   readHomeWorkerConfig,
 } from '../../../contexts/settings/infrastructure/homeWorker/homeWorkerConfig'
 import { startLocalWorker } from './localWorkerManager'
+import { ensureConfigUnderOwnerLock } from './ensureConfigUnderOwnerLock'
 
 function isTruthyEnv(rawValue: string | undefined): boolean {
   if (!rawValue) {
@@ -120,9 +121,17 @@ export async function resolveHomeWorkerEndpoint(options: {
   }
 
   const config = options.allowConfig
-    ? await ensureHomeWorkerConfig(app.getPath('userData'), {
-        allowStandaloneMode: options.allowStandaloneMode,
-        allowRemoteMode: options.allowRemoteMode,
+    ? await ensureConfigUnderOwnerLock(app.getPath('userData'), {
+        ensure: () =>
+          ensureHomeWorkerConfig(app.getPath('userData'), {
+            allowStandaloneMode: options.allowStandaloneMode,
+            allowRemoteMode: options.allowRemoteMode,
+          }),
+        read: () =>
+          readHomeWorkerConfig(app.getPath('userData'), {
+            allowStandaloneMode: options.allowStandaloneMode,
+            allowRemoteMode: options.allowRemoteMode,
+          }),
       })
     : createDefaultHomeWorkerConfig({
         allowStandaloneMode: options.allowStandaloneMode,
