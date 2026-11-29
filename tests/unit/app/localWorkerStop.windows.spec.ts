@@ -5,10 +5,29 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 // Real child process, real `stopOwnedLocalWorker`. The Windows job selects this file by its name;
-// it carries no platform gate, so Ubuntu runs it too and pins that macOS and Linux still stop the
-// Worker with SIGTERM while Windows sends the cooperative request (a TerminateProcess would leave
-// no marker at all, because the child never runs again).
-const mocks = vi.hoisted(() => ({ directory: '' }))
+// it carries no platform gate, so Ubuntu runs it too, with the assertions of its own platform:
+//   win32:  the shutdown request is sent over IPC, the child drains and exits 0 by itself, and
+//           `kill` is never called (a TerminateProcess would leave no marker and no exit code 0);
+//   POSIX:  SIGTERM through `kill('SIGTERM')`, which the child handles and exits 0.
+const mocks = vi.hoisted(() => ({
+  directory: '',
+  kills: [] as Array<string | number | undefined>,
+  exits: [] as Array<{ code: number | null; signal: NodeJS.Signals | null }>,
+}))
+vi.mock('node:child_process', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:child_process')>()
+  const spawnObserved = ((...args: Parameters<typeof actual.spawn>) => {
+    const child = actual.spawn(...args)
+    const kill = child.kill.bind(child)
+    child.kill = ((signal?: NodeJS.Signals | number) => {
+      mocks.kills.push(signal)
+      return kill(signal)
+    }) as typeof child.kill
+    child.once('exit', (code, signal) => mocks.exits.push({ code, signal }))
+    return child
+  }) as typeof actual.spawn
+  return { ...actual, spawn: spawnObserved, default: { ...actual, spawn: spawnObserved } }
+})
 vi.mock('electron', () => ({
   app: { getPath: () => mocks.directory, getAppPath: () => mocks.directory, isPackaged: false },
 }))
@@ -48,6 +67,8 @@ setInterval(() => {}, 1000)
 `
 
 beforeEach(async () => {
+  mocks.kills.length = 0
+  mocks.exits.length = 0
   mocks.directory = await mkdtemp(join(tmpdir(), 'opencove-real-stop-'))
   await mkdir(join(mocks.directory, 'out', 'main'), { recursive: true })
   await writeFile(join(mocks.directory, 'out', 'main', 'worker.js'), workerFixture)
@@ -65,7 +86,11 @@ it('stops the Worker it started by the cooperative request on win32 and by SIGTE
   await expect(manager.stopOwnedLocalWorker()).resolves.toBe(true)
 
   expect(manager.hasOwnedLocalWorkerProcess()).toBe(false)
+  const windows = process.platform === 'win32'
   await expect(readFile(join(mocks.directory, 'stopped-by'), 'utf8')).resolves.toBe(
-    process.platform === 'win32' ? 'ipc' : 'signal',
+    windows ? 'ipc' : 'signal',
   )
+  // The Worker drained and ended itself on both paths.
+  expect(mocks.exits).toEqual([{ code: 0, signal: null }])
+  expect(mocks.kills).toEqual(windows ? [] : ['SIGTERM'])
 }, 30_000)

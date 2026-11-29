@@ -214,6 +214,79 @@ describe('local worker manager stop, by platform', () => {
     }
   }, 10_000)
 
+  it('asks a ready win32 Worker to shut down gracefully when quit arrives before start returns', async () => {
+    setPlatform('win32')
+    const child = createMockChild()
+    child.send.mockImplementation(() => {
+      queueMicrotask(() => {
+        child.exitCode = 0
+        child.emit('exit', 0)
+      })
+      return true
+    })
+    mocks.spawn.mockImplementationOnce(() => {
+      setTimeout(() => ready(child), 0)
+      return child
+    })
+    // Quit is requested while the health check of the already-ready Worker is running.
+    mocks.healthy.mockImplementation(async () => {
+      manager.beginLocalWorkerShutdown()
+      return true
+    })
+
+    await expect(manager.startLocalWorker()).resolves.toEqual({
+      status: 'stopped',
+      connection: null,
+    })
+
+    expect(child.send).toHaveBeenCalledTimes(1)
+    expect(child.send.mock.calls[0]?.[0]).toEqual({ type: WORKER_PARENT_SHUTDOWN })
+    expect(child.kill).not.toHaveBeenCalled()
+  })
+
+  it('terminates at once when the shutdown request cannot be delivered (error callback)', async () => {
+    const child = await startReadyChild('win32')
+    child.send.mockImplementation((_message: unknown, callback?: (error: Error | null) => void) => {
+      callback?.(new Error('channel closed'))
+      return false
+    })
+
+    await expect(manager.stopOwnedLocalWorker()).resolves.toBe(true)
+
+    expect(child.send).toHaveBeenCalledTimes(1)
+    expect(child.kill).toHaveBeenCalledTimes(1)
+  })
+
+  it('terminates at once when sending the shutdown request throws', async () => {
+    const child = await startReadyChild('win32')
+    child.send.mockImplementation(() => {
+      throw new Error('ERR_IPC_CHANNEL_CLOSED')
+    })
+
+    await expect(manager.stopOwnedLocalWorker()).resolves.toBe(true)
+
+    expect(child.kill).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends one request when a stop is requested twice; the second call owns nothing', async () => {
+    const child = await startReadyChild('win32')
+    child.send.mockImplementation(() => {
+      queueMicrotask(() => {
+        child.exitCode = 0
+        child.emit('exit', 0)
+      })
+      return true
+    })
+
+    const first = manager.stopOwnedLocalWorker()
+    const second = await manager.stopOwnedLocalWorker()
+    await expect(first).resolves.toBe(true)
+
+    expect(second).toBe(false)
+    expect(child.send).toHaveBeenCalledTimes(1)
+    expect(child.kill).not.toHaveBeenCalled()
+  })
+
   it.each(['linux', 'darwin'] as const)('keeps SIGTERM on %s', async platform => {
     const child = await startReadyChild(platform)
 

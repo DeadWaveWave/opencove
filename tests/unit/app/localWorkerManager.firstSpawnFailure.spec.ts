@@ -4,6 +4,7 @@ import { PassThrough } from 'node:stream'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as realSleep } from 'node:timers/promises'
 
 const mocks = vi.hoisted(() => ({
   directory: '',
@@ -68,7 +69,7 @@ function readyConnection(child: MockChild) {
     hostname: '127.0.0.1',
     port: 4321,
     token: 'fixture-token',
-    createdAt: new Date().toISOString(),
+    createdAt: '2026-11-29T00:00:00.000Z',
     appVersion: 'test-version',
     startedBy: 'desktop',
   }
@@ -90,6 +91,49 @@ function becomesReady(child: MockChild) {
     setTimeout(() => child.stdout.write(`${JSON.stringify(readyConnection(child))}\n`), 0)
     return child
   }
+}
+
+function exitsAfter(child: MockChild, ms: number, code: number | null) {
+  return () => {
+    setTimeout(() => {
+      child.exitCode = code
+      child.emit('exit', code)
+    }, ms)
+    return child
+  }
+}
+
+function becomesReadyAfter(child: MockChild, ms: number) {
+  return () => {
+    setTimeout(() => child.stdout.write(`${JSON.stringify(readyConnection(child))}\n`), ms)
+    return child
+  }
+}
+
+// Fake time for the clock; real timers stay real so the start path's file I/O can finish between
+// steps. Advance until the start settles (capped), never a fixed count: a fixed count hangs when the
+// machine is slow.
+async function advanceUntilSettled(operation: Promise<unknown>): Promise<void> {
+  let settled = false
+  void operation.then(
+    () => {
+      settled = true
+    },
+    () => {
+      settled = true
+    },
+  )
+  for (let step = 0; step < 800; step += 1) {
+    await vi.advanceTimersByTimeAsync(250)
+    if (settled) {
+      return
+    }
+    await realSleep(2)
+  }
+}
+
+function useFakeClock(): void {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
 }
 
 describe('local worker manager start attempt diagnostics (#722)', () => {
@@ -137,7 +181,10 @@ describe('local worker manager start attempt diagnostics (#722)', () => {
       .mockImplementationOnce(exitsWith(createMockChild(), 1))
       .mockImplementationOnce(becomesReady(readyChild))
 
-    await expect(manager.startLocalWorker()).resolves.toMatchObject({ status: 'running' })
+    await expect(manager.startLocalWorker()).resolves.toEqual({
+      status: 'running',
+      connection: readyConnection(readyChild),
+    })
 
     expect(mocks.spawn).toHaveBeenCalledTimes(2)
     const lines = startLines()
@@ -169,27 +216,81 @@ describe('local worker manager start attempt diagnostics (#722)', () => {
     expect(lines[2]).toMatch(/attempt 2 failed after \d+ ms: exited before ready \(code=2\)\n$/)
   }, 10_000)
 
-  it('classifies a missing ready line as a timeout', async () => {
-    vi.useFakeTimers()
-    const silentChild = createMockChild()
-    const readyChild = createMockChild()
+  it('classifies a missing ready line as a timeout, after exactly the ready limit', async () => {
+    useFakeClock()
     mocks.spawn
-      .mockImplementationOnce(() => silentChild)
-      .mockImplementationOnce(becomesReady(readyChild))
+      .mockImplementationOnce(() => createMockChild())
+      .mockImplementationOnce(becomesReady(createMockChild()))
 
     const started = manager.startLocalWorker()
-    // 7.5 s ready timeout, then recovery's 1.5 s poll, then the second attempt.
-    for (let step = 0; step < 48; step += 1) {
-      await vi.advanceTimersByTimeAsync(250)
-    }
+    await advanceUntilSettled(started)
     await expect(started).resolves.toMatchObject({ status: 'running' })
 
     const lines = startLines()
-    expect(lines[0]).toMatch(
-      /^\[opencove\] local worker start attempt 1 failed after \d+ ms: timeout \(no ready line within 7500 ms\)\n$/,
+    expect(lines[0]).toBe(
+      '[opencove] local worker start attempt 1 failed after 7500 ms: timeout (no ready line within 7500 ms)\n',
     )
     expect(lines[1]).toBe('[opencove] local worker start: retrying once\n')
-  })
+  }, 10_000)
+
+  it('keeps the timeout message byte-identical when both attempts time out', async () => {
+    useFakeClock()
+    mocks.spawn
+      .mockImplementationOnce(() => createMockChild())
+      .mockImplementationOnce(() => createMockChild())
+
+    const started = manager.startLocalWorker().catch((caught: unknown) => caught)
+    await advanceUntilSettled(started)
+    const error = await started
+
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toBe('Timed out waiting for worker ready payload')
+  }, 10_000)
+
+  it('logs the elapsed time of an exit, measured from the spawn', async () => {
+    useFakeClock()
+    mocks.spawn
+      .mockImplementationOnce(exitsAfter(createMockChild(), 1200, 3))
+      .mockImplementationOnce(becomesReady(createMockChild()))
+
+    const started = manager.startLocalWorker()
+    await advanceUntilSettled(started)
+    await started
+
+    expect(startLines()[0]).toBe(
+      '[opencove] local worker start attempt 1 failed after 1200 ms: exited before ready (code=3)\n',
+    )
+  }, 10_000)
+
+  it('reports an exit without a code as code=1 in the message and the line', async () => {
+    mocks.spawn
+      .mockImplementationOnce(exitsAfter(createMockChild(), 0, null))
+      .mockImplementationOnce(exitsAfter(createMockChild(), 0, null))
+
+    const error = await manager.startLocalWorker().catch((caught: unknown) => caught)
+
+    expect((error as Error).message).toBe('Worker exited before ready (code=1)')
+    expect(startLines()[0]).toContain('exited before ready (code=1)')
+  }, 10_000)
+
+  it('logs the spawn-to-ready time, not the total, for an unreachable endpoint', async () => {
+    useFakeClock()
+    mocks.healthy.mockImplementationOnce(async () => {
+      await new Promise(resolve => setTimeout(resolve, 400))
+      return false
+    })
+    mocks.spawn
+      .mockImplementationOnce(becomesReadyAfter(createMockChild(), 100))
+      .mockImplementationOnce(becomesReady(createMockChild()))
+
+    const started = manager.startLocalWorker()
+    await advanceUntilSettled(started)
+    await started
+
+    expect(startLines()[0]).toBe(
+      '[opencove] local worker start attempt 1 failed after 100 ms: endpoint unreachable (health check 400 ms)\n',
+    )
+  }, 10_000)
 
   it('does not say retrying once when shutdown was requested after the first attempt failed', async () => {
     mocks.spawn.mockImplementationOnce(
@@ -252,6 +353,7 @@ describe('local worker manager start attempt diagnostics (#722)', () => {
 
     await expect(manager.startLocalWorker()).resolves.toMatchObject({ status: 'running' })
 
+    expect(mocks.spawn).toHaveBeenCalledTimes(1)
     expect(startLines()).toHaveLength(1)
     const match = /spawn-to-ready (\d+) ms, health (\d+) ms\n$/.exec(startLines()[0] ?? '')
     expect(match).not.toBeNull()
