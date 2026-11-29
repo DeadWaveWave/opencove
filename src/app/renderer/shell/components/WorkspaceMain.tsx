@@ -7,7 +7,6 @@ import type { WorkspaceCanvasMessageTone } from '@contexts/workspace/presentatio
 import type {
   SpaceArchiveRecord,
   WorkspaceState,
-  WorkspaceViewport,
 } from '@contexts/workspace/presentation/renderer/types'
 import type { FocusRequest, ProjectContextMenuState } from '../types'
 import { useAppStore } from '../store/useAppStore'
@@ -35,7 +34,6 @@ function WorkspaceMainComponent({
   onAddWorkspace,
   onShowMessage,
   onAppendSpaceArchiveRecord,
-  onViewportChange,
   onMinimapVisibilityChange,
   onChangePreserveWindowSizesOnArrange,
   onActiveSpaceChange,
@@ -51,7 +49,6 @@ function WorkspaceMainComponent({
   onAddWorkspace: () => void
   onShowMessage: (message: string, tone?: WorkspaceCanvasMessageTone) => void
   onAppendSpaceArchiveRecord: (record: SpaceArchiveRecord) => void
-  onViewportChange: (viewport: WorkspaceViewport) => void
   onMinimapVisibilityChange: (isVisible: boolean) => void
   onChangePreserveWindowSizesOnArrange: (enabled: boolean) => void
   onActiveSpaceChange: (spaceId: string | null) => void
@@ -114,7 +111,6 @@ function WorkspaceMainComponent({
         onAppendSpaceArchiveRecord={onAppendSpaceArchiveRecord}
         viewport={activeWorkspace.viewport}
         isMinimapVisible={activeWorkspace.isMinimapVisible}
-        onViewportChange={onViewportChange}
         onMinimapVisibilityChange={onMinimapVisibilityChange}
         onChangePreserveWindowSizesOnArrange={onChangePreserveWindowSizesOnArrange}
         spaces={activeWorkspace.spaces}

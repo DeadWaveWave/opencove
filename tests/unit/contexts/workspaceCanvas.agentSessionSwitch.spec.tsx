@@ -269,7 +269,6 @@ describe('WorkspaceCanvas agent session switch', () => {
           onActiveSpaceChange={() => undefined}
           viewport={viewport}
           isMinimapVisible={false}
-          onViewportChange={() => undefined}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
         />
@@ -365,7 +364,6 @@ describe('WorkspaceCanvas agent session switch', () => {
           onActiveSpaceChange={() => undefined}
           viewport={{ x: 0, y: 0, zoom: 1 }}
           isMinimapVisible={false}
-          onViewportChange={() => undefined}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
         />
@@ -434,7 +432,6 @@ describe('WorkspaceCanvas agent session switch', () => {
           onActiveSpaceChange={() => undefined}
           viewport={viewport}
           isMinimapVisible={false}
-          onViewportChange={() => undefined}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
         />

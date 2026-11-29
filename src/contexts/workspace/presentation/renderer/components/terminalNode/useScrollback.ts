@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { createRollingTextBuffer } from '../../utils/rollingTextBuffer'
-import {
-  MAX_SCROLLBACK_CHARS,
-  SCROLLBACK_PUBLISH_DELAY_MS,
-  TERMINAL_SCROLLBACK_FLUSH_EVENT,
-} from './constants'
+import { CANVAS_PENDING_WRITES_FLUSH_EVENT } from '../../utils/persistence/pendingWritesFlushEvent'
+import { MAX_SCROLLBACK_CHARS, SCROLLBACK_PUBLISH_DELAY_MS } from './constants'
 import { truncateScrollback } from './scrollback'
 
 export interface TerminalScrollbackController {
@@ -134,9 +131,9 @@ export function useTerminalScrollback({
       scheduleScrollbackPublish(true)
     }
 
-    window.addEventListener(TERMINAL_SCROLLBACK_FLUSH_EVENT, handleFlush)
+    window.addEventListener(CANVAS_PENDING_WRITES_FLUSH_EVENT, handleFlush)
     return () => {
-      window.removeEventListener(TERMINAL_SCROLLBACK_FLUSH_EVENT, handleFlush)
+      window.removeEventListener(CANVAS_PENDING_WRITES_FLUSH_EVENT, handleFlush)
     }
   }, [scheduleScrollbackPublish])
 

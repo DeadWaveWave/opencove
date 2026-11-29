@@ -176,7 +176,6 @@ function createBaseProps(
     onSelectionDragStart: () => undefined,
     onNodeDragStop: () => undefined,
     onSelectionDragStop: () => undefined,
-    onMoveEnd: () => undefined,
     viewport: { x: 0, y: 0, zoom: 1 },
     isTrackpadCanvasMode: false,
     useManualCanvasWheelGestures: false,

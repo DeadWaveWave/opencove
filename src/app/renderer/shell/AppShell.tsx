@@ -248,7 +248,6 @@ export default function App(): React.JSX.Element {
   }, [handleCloseSettings, requestAddWorkspace])
 
   const {
-    handleWorkspaceViewportChange,
     handleWorkspaceMinimapVisibilityChange,
     handleWorkspaceActiveSpaceChange,
     handleWorkspaceSpaceArchiveRecordAppend,
@@ -354,7 +353,6 @@ export default function App(): React.JSX.Element {
             onAddWorkspace={handleAddWorkspace}
             onShowMessage={handleShowMessage}
             onAppendSpaceArchiveRecord={handleWorkspaceSpaceArchiveRecordAppend}
-            onViewportChange={handleWorkspaceViewportChange}
             onMinimapVisibilityChange={handleWorkspaceMinimapVisibilityChange}
             onChangePreserveWindowSizesOnArrange={handleChangePreserveWindowSizesOnArrange}
             onActiveSpaceChange={handleWorkspaceActiveSpaceChange}

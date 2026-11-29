@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react'
+import type { useWorkspaceStateHandlers } from '@app/renderer/shell/hooks/useWorkspaceStateHandlers'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { WorkspaceCanvasProps } from '../types'
 import type { CanvasFlowHost } from '../CanvasFlowHost'
@@ -77,6 +78,22 @@ describe('the retired canvas channels', () => {
 
     // @ts-expect-error -- viewportRef is retired; read flowStore.getState().transform (#647 S8)
     expect(canvasState.viewportRef).toBeUndefined()
+  })
+
+  // #647 S8 (PR 2): the canvas commits its own camera through the commit point, bound to its
+  // workspace. Neither the shell nor a prop chain hands it a callback, and the view's own move
+  // handler no longer reports a camera.
+  it('do not hand the canvas a viewport callback, in props, view props or shell handlers', () => {
+    const props = {} as WorkspaceCanvasProps
+    const viewProps = {} as WorkspaceCanvasViewProps
+    const handlers = {} as ReturnType<typeof useWorkspaceStateHandlers>
+
+    // @ts-expect-error -- onViewportChange is retired; useCanvasViewportCommit commits the camera (#647 S8)
+    expect(props.onViewportChange).toBeUndefined()
+    // @ts-expect-error -- onMoveEnd is retired; the view keeps its own handler for DPR snapping (#647 S8)
+    expect(viewProps.onMoveEnd).toBeUndefined()
+    // @ts-expect-error -- handleWorkspaceViewportChange is retired; it wrote the active workspace (#647 S8)
+    expect(handlers.handleWorkspaceViewportChange).toBeUndefined()
   })
 
   // #738 (S6 of #647), the commit path: the node store keeps no mirror of the canvas view. The

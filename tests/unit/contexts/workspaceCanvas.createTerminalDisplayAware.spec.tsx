@@ -168,7 +168,6 @@ describe('WorkspaceCanvas create terminal standard sizing', () => {
           onActiveSpaceChange={() => undefined}
           viewport={viewport}
           isMinimapVisible={false}
-          onViewportChange={() => undefined}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({
             ...DEFAULT_AGENT_SETTINGS,
@@ -251,7 +250,6 @@ describe('WorkspaceCanvas create terminal standard sizing', () => {
           onActiveSpaceChange={() => undefined}
           viewport={{ x: 0, y: 0, zoom: 1 }}
           isMinimapVisible={false}
-          onViewportChange={() => undefined}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({
             ...DEFAULT_AGENT_SETTINGS,

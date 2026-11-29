@@ -371,7 +371,6 @@ function CanvasHarness() {
       onShowMessage={onShowMessage}
       viewport={{ x: 0, y: 0, zoom: 1 }}
       isMinimapVisible={false}
-      onViewportChange={() => undefined}
       onMinimapVisibilityChange={() => undefined}
       agentSettings={agentSettings}
       readAgentSettings={readAgentSettings}

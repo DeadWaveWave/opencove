@@ -3,6 +3,7 @@ import type { AgentSettings } from '@contexts/settings/domain/agentSettings'
 import type { TerminalNodeData } from '../../../types'
 import { useWorkspaceCanvasLifecycle } from './useLifecycle'
 import { useFocusTargetZoomPreview } from './useFocusTargetZoomPreview'
+import { useCanvasViewportCommit } from './useCanvasViewportCommit'
 import { useWorkspaceCanvasState } from './useCanvasState'
 import { useWorkspaceCanvasViewportNavigation } from './useViewportNavigation'
 import { useWorkspaceCanvasCreationActivation } from './useCreationActivation'
@@ -39,6 +40,7 @@ export function useWorkspaceCanvasLifecycleBindings({
   requestNodeDelete: (nodeIds: readonly string[]) => void
 }): void {
   useWorkspaceCanvasCreationActivation({ workspaceId, canvasRef: canvasState.canvasRef })
+  useCanvasViewportCommit({ suspended: isFocusNodeTargetZoomPreviewing })
   useWorkspaceCanvasViewportNavigation({
     canvasRef: canvasState.canvasRef,
     workspaceId,

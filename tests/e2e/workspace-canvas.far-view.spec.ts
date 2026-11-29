@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { expect, test, type Page } from '@playwright/test'
-import { TERMINAL_SCROLLBACK_FLUSH_EVENT } from '../../src/contexts/workspace/presentation/renderer/components/terminalNode/constants'
+import { CANVAS_PENDING_WRITES_FLUSH_EVENT } from '../../src/contexts/workspace/presentation/renderer/utils/persistence/pendingWritesFlushEvent'
 import {
   buildNodeEvalCommand,
   clearAndSeedWorkspace,
@@ -305,7 +305,7 @@ async function checkZoomWindowCommits(reducedTransparency: boolean) {
     // publication. Drain that own-data update before resetting the header commit probe.
     await window.evaluate(eventName => {
       window.dispatchEvent(new Event(eventName))
-    }, TERMINAL_SCROLLBACK_FLUSH_EVENT)
+    }, CANVAS_PENDING_WRITES_FLUSH_EVENT)
     await settle()
     // Prove all five header families are mounted and the probe is live before resetting it.
     expect(await counts()).toEqual(

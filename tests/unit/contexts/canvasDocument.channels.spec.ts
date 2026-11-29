@@ -87,6 +87,17 @@ const ALLOWED_FILES: Record<string, readonly string[]> = {
     'src/contexts/workspace/presentation/renderer/components/WebsiteNode.nativeView.ts',
     'src/contexts/workspace/presentation/renderer/components/WebsiteNode.tsx',
   ],
+  // Retired by S8 (PR 2): one commit point per canvas writes the camera to its own workspace once
+  // it has settled (`useCanvasViewportCommit`). The prop chain, the shell's "active workspace at
+  // call time" handler, the move-end hook and the gestures' own timer are gone. The one writer
+  // command is `setWorkspaceViewport`, behind the bound `commitViewport`.
+  onViewportChange: [],
+  handleWorkspaceViewportChange: [],
+  useWorkspaceCanvasViewportMoveEnd: [],
+  setWorkspaceViewport: [
+    'src/contexts/workspace/presentation/renderer/store/canvasStoreContext.tsx',
+    'src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands.ts',
+  ],
 }
 
 function trackedSourceFiles(): string[] {

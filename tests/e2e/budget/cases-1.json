@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 169,
+  "count": 170,
   "entries": {
     "tests/e2e/agent-hook-relay.spec.ts › codex executes Electron hooks through the real launch path and retains keyboard input": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/agent.prompt.real-codex.daemon.spec.ts › Codex orchestration beside a shared app-server daemon › default hooks complete prompts while the daemon stays healthy; delete reaps the agent tree": "Desktop: pre-restructure inventory; existing assertions retained",
@@ -163,6 +163,7 @@
     "tests/e2e/workspace-canvas.trackpad-gestures.spec.ts › Workspace Canvas - Trackpad Gestures › auto mode keeps trackpad canvas behavior while mouse wheel scrolls terminal": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.trackpad-gestures.spec.ts › Workspace Canvas - Trackpad Gestures › auto mode switches to trackpad interaction after gesture-like wheel input": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.trackpad-gestures.spec.ts › Workspace Canvas - Trackpad Gestures › keeps canvas wheel ownership after a gesture gap until pointer intent changes": "Desktop: pre-restructure inventory; existing assertions retained",
+    "tests/e2e/workspace-canvas.viewport-switch.spec.ts › each workspace keeps its camera across switches, also right after a pan": "Desktop: S8 each workspace keeps its camera across switches, also after a pan",
     "tests/e2e/workspace-canvas.viewport-transition.spec.ts › switches viewport effects live, preserves their endpoints, and handles interruptions": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.website-window.iframe.spec.ts › Workspace Canvas - Website Window iframe mode › renders iframe-mode website content through the app content security policy": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.website-window.spec.ts › Workspace Canvas - Website Window › clips website view at workspace edge without shrinking the web contents view": "Desktop: pre-restructure inventory; existing assertions retained",
