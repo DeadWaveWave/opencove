@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 172,
+  "count": 173,
   "entries": {
     "tests/e2e/agent-hook-relay.windows.spec.ts › claude-code executes Electron hooks through the real launch path and retains keyboard input": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/agent-hook-relay.windows.spec.ts › codex executes Electron hooks through the real launch path and retains keyboard input": "Desktop: pre-restructure inventory; existing assertions retained",
@@ -13,6 +13,7 @@
     "tests/e2e/app-header.primary-sidebar-animation.spec.ts › Primary Sidebar Animation › keeps the project rail stable while hiding and reopening navigation in dark": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/app-header.primary-sidebar-space-marker.spec.ts › Primary Sidebar Space Marker › keeps Space color independent from navigation and disclosure in light": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/app-runtime-icon.windows.spec.ts › Application Runtime Icon (Windows) › uses the .ico runtime icon when launching the app": "Desktop: pre-restructure inventory; existing assertions retained",
+    "tests/e2e/app.quit-releases-worker.spec.ts › quitting the app drains its Worker: the process is gone and its lock and connection files are released": "Desktop: Worker release on app quit is a native process boundary on Windows",
     "tests/e2e/application-shortcuts.mac.spec.ts › macOS application shortcuts › close shortcut closes a note while typing without canvas selection": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/application-shortcuts.windows.spec.ts › Windows application shortcuts › quit requires a second independent press": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/cli.node-create-agent-wait.real-claude.spec.ts › create agent returns the real Claude initial reply from the mock API": "Desktop: pre-restructure inventory; existing assertions retained",

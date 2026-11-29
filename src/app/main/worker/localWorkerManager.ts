@@ -4,7 +4,7 @@ import {
   legacyWorkerBlocksAcquisition,
 } from '../../../platform/process/workerProcessIdentity'
 import { app } from 'electron'
-import { spawn, type ChildProcessByStdio } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { resolve } from 'node:path'
@@ -26,6 +26,7 @@ import {
 } from './localWorkerCompatibility'
 import { parseWorkerReadyPayload } from './workerReadyPayload'
 import { LOCAL_WORKER_READY_TIMEOUT_MS } from './localWorkerReadyTimeout'
+import { LocalWorkerStartError, formatStartAttemptLine } from './localWorkerStartAttempt'
 import { readRuntimeAppVersion } from '../controlSurface/runtimeAppVersion'
 import {
   buildLocalWorkerSpawnArgs,
@@ -33,6 +34,12 @@ import {
   resolveForwardedLocalWorkerDiagnosticsEnv,
 } from './localWorkerSpawn'
 import { LOCAL_WORKER_STOP_TIMEOUT_MS } from '../../../shared/runtime/controlSurfaceShutdown'
+import { WORKER_PARENT_SHUTDOWN } from '../../../shared/runtime/workerParentShutdown'
+import {
+  resolveWorkerStopMethod,
+  type WorkerStopMethod,
+  type WorkerStopMode,
+} from './localWorkerStop'
 import { resolveLocalWorkerWebUiUrl } from './localWorkerWebUiUrl'
 export { buildLocalWorkerSpawnArgs, isTruthyEnv, resolveForwardedLocalWorkerDiagnosticsEnv }
 function resolveWorkerScriptPath(): string {
@@ -77,9 +84,12 @@ async function resolveConnectionFromUserData(options?: {
   return info ? toDto(info) : null
 }
 
-type WorkerChildProcess = ChildProcessByStdio<null, Readable, Readable>
+// stdin is ignored; on Windows there is a fourth, IPC, stdio entry (see `spawnWorkerChild`).
+type WorkerChildProcess = ChildProcess & { stdout: Readable; stderr: Readable }
 
 let activeWorkerChild: WorkerChildProcess | null = null
+// True from the moment the active child's ready payload is parsed until it exits or is replaced.
+let activeWorkerChildReady = false
 let startLocalWorkerPromise: Promise<WorkerStatusResult> | null = null
 let localWorkerShutdownRequested = false
 
@@ -95,30 +105,49 @@ function childHasExited(child: WorkerChildProcess): boolean {
   return child.exitCode !== null || child.signalCode !== null
 }
 
-async function stopChild(child: WorkerChildProcess): Promise<void> {
+function killWorkerChild(child: WorkerChildProcess, signal: 'SIGTERM' | 'SIGKILL'): void {
+  try {
+    child.kill(signal)
+  } catch {
+    child.kill()
+  }
+}
+
+async function stopChild(child: WorkerChildProcess, method: WorkerStopMethod): Promise<void> {
   if (child.killed || childHasExited(child)) {
     return
   }
 
   await new Promise<void>(resolvePromise => {
-    const timeout = setTimeout(() => {
-      try {
-        child.kill('SIGKILL')
-      } catch {
-        child.kill()
-      }
-    }, LOCAL_WORKER_STOP_TIMEOUT_MS)
+    // `terminate` has nothing to wait for: it is the final step, not a request.
+    const timeout =
+      method === 'terminate'
+        ? null
+        : setTimeout(() => killWorkerChild(child, 'SIGKILL'), LOCAL_WORKER_STOP_TIMEOUT_MS)
 
     child.once('exit', () => {
-      clearTimeout(timeout)
+      if (timeout) {
+        clearTimeout(timeout)
+      }
       resolvePromise()
     })
 
-    try {
-      child.kill('SIGTERM')
-    } catch {
-      child.kill()
+    if (method === 'ipc-request') {
+      // Windows has no cooperative signal: `kill()` is TerminateProcess. The Worker turns this
+      // message into the same drain SIGTERM starts elsewhere (`workerParentShutdown`).
+      try {
+        child.send({ type: WORKER_PARENT_SHUTDOWN }, error => {
+          if (error) {
+            child.kill()
+          }
+        })
+      } catch {
+        child.kill()
+      }
+      return
     }
+
+    killWorkerChild(child, 'SIGTERM')
   })
 }
 
@@ -217,9 +246,18 @@ export function hasOwnedLocalWorkerProcess(): boolean {
   return activeWorkerChild !== null && !childHasExited(activeWorkerChild)
 }
 
-export async function stopOwnedLocalWorker(): Promise<boolean> {
+/**
+ * `graceful` (the default, used by quit and by Settings) lets the Worker drain on every platform.
+ * `abort` unwinds a start attempt that failed: the Worker has nothing worth draining, so Windows
+ * ends it at once instead of waiting for a request it may never answer.
+ */
+export async function stopOwnedLocalWorker(
+  options: { mode?: WorkerStopMode } = {},
+): Promise<boolean> {
   const child = activeWorkerChild
+  const ready = activeWorkerChildReady
   activeWorkerChild = null
+  activeWorkerChildReady = false
 
   if (!child) {
     return false
@@ -229,7 +267,15 @@ export async function stopOwnedLocalWorker(): Promise<boolean> {
     return true
   }
 
-  await stopChild(child)
+  await stopChild(
+    child,
+    resolveWorkerStopMethod({
+      platform: process.platform,
+      mode: options.mode ?? 'graceful',
+      ready,
+      ipcConnected: child.connected,
+    }),
+  )
   return true
 }
 
@@ -269,14 +315,18 @@ function spawnWorkerChild(args: string[], userDataPath: string): WorkerChildProc
         : {}),
       ...resolveForwardedLocalWorkerDiagnosticsEnv(),
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
+    // Windows cannot signal a process: the IPC channel carries the stop request (PR7).
+    stdio:
+      process.platform === 'win32' ? ['ignore', 'pipe', 'pipe', 'ipc'] : ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
-  })
+  }) as WorkerChildProcess
 
   activeWorkerChild = child
+  activeWorkerChildReady = false
   child.once('exit', () => {
     if (activeWorkerChild === child) {
       activeWorkerChild = null
+      activeWorkerChildReady = false
     }
   })
 
@@ -304,7 +354,9 @@ async function waitForWorkerReadyPayload(
 
       settled = true
       rl.close()
-      rejectPromise(new Error('Timed out waiting for worker ready payload'))
+      rejectPromise(
+        new LocalWorkerStartError('timeout', 'Timed out waiting for worker ready payload'),
+      )
     }, LOCAL_WORKER_READY_TIMEOUT_MS)
 
     const resolveReady = (info: WorkerConnectionInfoDto): void => {
@@ -344,31 +396,88 @@ async function waitForWorkerReadyPayload(
     })
 
     child.once('exit', code => {
-      rejectReady(new Error(`Worker exited before ready (code=${code ?? 1})`))
+      rejectReady(
+        new LocalWorkerStartError('exited', `Worker exited before ready (code=${code ?? 1})`, {
+          exitCode: code ?? 1,
+        }),
+      )
     })
   })
+}
+
+interface LiveWorkerConnection {
+  info: WorkerConnectionInfoDto
+  spawnToReadyMs: number
+  healthMs: number
 }
 
 async function spawnWorkerAndWaitForLiveConnection(
   args: string[],
   userDataPath: string,
-): Promise<WorkerConnectionInfoDto> {
+): Promise<LiveWorkerConnection> {
+  const spawnedAtMs = Date.now()
   const child = spawnWorkerChild(args, userDataPath)
   const info = await waitForWorkerReadyPayload(child)
+  if (activeWorkerChild === child) {
+    activeWorkerChildReady = true
+  }
+  const readyAtMs = Date.now()
+  const spawnToReadyMs = readyAtMs - spawnedAtMs
 
-  if (!(await isReusableLocalWorkerConnection(info))) {
-    await stopOwnedLocalWorker().catch(() => undefined)
+  const reachable = await isReusableLocalWorkerConnection(info)
+  const healthMs = Date.now() - readyAtMs
+  if (!reachable) {
+    await stopOwnedLocalWorker({ mode: 'abort' }).catch(() => undefined)
     await requireSafeWorkerRepair(userDataPath, null)
-    throw new Error('Worker ready payload endpoint is not reachable')
+    throw new LocalWorkerStartError(
+      'unreachable',
+      'Worker ready payload endpoint is not reachable',
+      {
+        spawnToReadyMs,
+        healthMs,
+      },
+    )
   }
 
-  return info
+  return { info, spawnToReadyMs, healthMs }
+}
+
+function writeStartAttemptLine(line: Parameters<typeof formatStartAttemptLine>[0]): void {
+  process.stderr.write(formatStartAttemptLine(line))
+}
+
+// One attempt, one line: the outcome is written where it is known, before any recovery or retry
+// can replace it (#722).
+async function runStartAttempt(
+  attempt: number,
+  args: string[],
+  userDataPath: string,
+): Promise<WorkerConnectionInfoDto> {
+  const attemptStartedAtMs = Date.now()
+  try {
+    const live = await spawnWorkerAndWaitForLiveConnection(args, userDataPath)
+    writeStartAttemptLine({
+      kind: 'ready',
+      attempt,
+      spawnToReadyMs: live.spawnToReadyMs,
+      healthMs: live.healthMs,
+    })
+    return live.info
+  } catch (error) {
+    writeStartAttemptLine({
+      kind: 'failed',
+      attempt,
+      error,
+      elapsedSinceSpawnMs: Date.now() - attemptStartedAtMs,
+    })
+    throw error
+  }
 }
 
 async function recoverAfterFailedWorkerStart(
   userDataPath: string,
 ): Promise<WorkerConnectionInfoDto | null> {
-  await stopOwnedLocalWorker().catch(() => undefined)
+  await stopOwnedLocalWorker({ mode: 'abort' }).catch(() => undefined)
 
   const racedConnection = await waitForExistingWorkerConnection(1_500)
   if (racedConnection) {
@@ -429,35 +538,39 @@ async function startLocalWorkerInternal(): Promise<WorkerStatusResult> {
   }
 
   try {
-    const info = await spawnWorkerAndWaitForLiveConnection(args, userDataPath)
+    const info = await runStartAttempt(1, args, userDataPath)
     if (localWorkerShutdownRequested) {
+      // A Worker that became ready has state to drain: stop it as a quit does, not as an unwind.
       await stopOwnedLocalWorker().catch(() => undefined)
       return stoppedWorkerStatus()
     }
     return { status: 'running', connection: info }
   } catch (firstError) {
     if (localWorkerShutdownRequested) {
-      await stopOwnedLocalWorker().catch(() => undefined)
+      await stopOwnedLocalWorker({ mode: 'abort' }).catch(() => undefined)
       return stoppedWorkerStatus()
     }
     const recoveredConnection = await recoverAfterFailedWorkerStart(userDataPath)
     if (localWorkerShutdownRequested) {
-      await stopOwnedLocalWorker().catch(() => undefined)
+      await stopOwnedLocalWorker({ mode: 'abort' }).catch(() => undefined)
       return stoppedWorkerStatus()
     }
     if (recoveredConnection) {
+      writeStartAttemptLine({ kind: 'raced', pid: recoveredConnection.pid })
       return { status: 'running', connection: recoveredConnection }
     }
 
+    writeStartAttemptLine({ kind: 'retrying' })
     try {
-      const retryInfo = await spawnWorkerAndWaitForLiveConnection(args, userDataPath)
+      const retryInfo = await runStartAttempt(2, args, userDataPath)
       if (localWorkerShutdownRequested) {
+        // Ready: drain it (see above).
         await stopOwnedLocalWorker().catch(() => undefined)
         return stoppedWorkerStatus()
       }
       return { status: 'running', connection: retryInfo }
     } catch (retryError) {
-      await stopOwnedLocalWorker().catch(() => undefined)
+      await stopOwnedLocalWorker({ mode: 'abort' }).catch(() => undefined)
       if (localWorkerShutdownRequested) {
         return stoppedWorkerStatus()
       }
