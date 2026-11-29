@@ -22,6 +22,7 @@ export function useSpaceExplorerOverlayActions({
   entryRows,
   expandedDirectoryUris,
   toggleDirectory,
+  collapseDirectory,
   expandDirectory,
   selectedEntryUri,
   selectEntry,
@@ -38,6 +39,7 @@ export function useSpaceExplorerOverlayActions({
   entryRows: Array<Extract<SpaceExplorerRow, { kind: 'entry' }>>
   expandedDirectoryUris: Set<string>
   toggleDirectory: (uri: string) => void
+  collapseDirectory: (uri: string) => void
   expandDirectory: (uri: string) => void
   selectedEntryUri: string | null
   selectEntry: (entry: FileSystemEntry | null) => void
@@ -183,7 +185,7 @@ export function useSpaceExplorerOverlayActions({
     }
 
     if (entry.kind === 'directory' && expandedDirectoryUris.has(entry.uri)) {
-      toggleDirectory(entry.uri)
+      collapseDirectory(entry.uri)
       return
     }
 
@@ -196,8 +198,8 @@ export function useSpaceExplorerOverlayActions({
     expandedDirectoryUris,
     resolveSelectedEntry,
     rootUri,
+    collapseDirectory,
     selectEntry,
-    toggleDirectory,
   ])
 
   const expandSelectionOrOpen = React.useCallback(() => {

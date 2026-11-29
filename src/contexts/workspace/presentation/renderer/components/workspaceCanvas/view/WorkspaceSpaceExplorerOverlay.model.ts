@@ -86,6 +86,7 @@ export function useSpaceExplorerOverlayModel({
   const {
     expanded: expandedDirectoryUris,
     toggleDirectory,
+    collapseDirectory,
     expandDirectory,
     collapseAll: collapseAllDirectories,
   } = useDirectoryExpansion({
@@ -280,6 +281,7 @@ export function useSpaceExplorerOverlayModel({
     entryRows,
     expandedDirectoryUris,
     toggleDirectory,
+    collapseDirectory,
     expandDirectory,
     selectedEntryUri,
     selectEntry,

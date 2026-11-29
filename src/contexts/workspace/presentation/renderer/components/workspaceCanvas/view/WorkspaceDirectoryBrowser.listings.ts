@@ -100,6 +100,8 @@ export function useDirectoryExpansion({
 }): {
   expanded: Set<string>
   toggleDirectory: (uri: string) => void
+  /** Delete only: a directory that is already shut stays shut. */
+  collapseDirectory: (uri: string) => void
   expandDirectory: (uri: string) => void
   collapseAll: () => void
 } {
@@ -139,6 +141,15 @@ export function useDirectoryExpansion({
       }),
     [update],
   )
+  const collapseDirectory = React.useCallback(
+    (uri: string) =>
+      update(previous => {
+        const next = new Set(previous)
+        next.delete(uri)
+        return next
+      }),
+    [update],
+  )
   const expandDirectory = React.useCallback(
     (uri: string) => update(previous => new Set(previous).add(uri)),
     [update],
@@ -149,5 +160,5 @@ export function useDirectoryExpansion({
       setLocal(new Set())
     }
   }, [rootUri, expandedUris])
-  return { expanded, toggleDirectory, expandDirectory, collapseAll }
+  return { expanded, toggleDirectory, collapseDirectory, expandDirectory, collapseAll }
 }
