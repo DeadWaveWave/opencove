@@ -43,7 +43,7 @@ State turn-end results include completion with its own sessionId/turnId/outcome.
 an already observed completion: prefer --turn.
 The exact read never falls back. Hook history is private/in-memory, limited to the
 up to 60 ended turns per node in the private Worker archive; exact --turn lookup survives restart. Remote exact waits use only mirrored
-snapshots/events. Older remote turns require the Worker that runs them;
+snapshots/events. OpenCove keeps no turn history for agents on another Worker;
 `details.reason: remote_history_unavailable` identifies this limit, not eviction. Currently
 correlated local Claude and Codex lifecycle hooks supply messages. Unqualified read alone can fall
 back to the transcript for `no_ended_turn` or `provider_sent_no_message`.

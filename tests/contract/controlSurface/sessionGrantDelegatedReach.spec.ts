@@ -130,6 +130,9 @@ describe('delegated session grants', () => {
           error: { details: { reason: 'operation_denied' } },
         })
         expect(handlers.get(op.id)).not.toHaveBeenCalled()
+      } else if (SESSION_GRANT_POLICY[op.id].access === 'constrained') {
+        // Constrained operations keep their own admission rules; reach never enters into them.
+        expect(JSON.stringify(result), op.id).not.toContain('canvas_unreachable')
       } else {
         expect(result, op.id).toMatchObject({ ok: true })
         expect(handlers.get(op.id), op.id).toHaveBeenCalledTimes(1)

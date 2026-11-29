@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { withWorker } from './fixture'
 
 const home = { projectId: 'home-project', spaceId: 'home-space', nodeId: 'home-node' }
@@ -45,7 +46,7 @@ test('a terminal that runs for another Worker is told so, and reaches nothing of
       'run whoami whoami -o json',
       'run nodeList node list -o json',
       `run nodeGet node get --node ${ownNote} -o json`,
-      `run fsStat fs stat ${quote(worker.workspace)} -o json`,
+      `run fsStat fs stat --uri ${quote(pathToFileURL(worker.workspace).href)} -o json`,
       'touch "$out/done"',
       'sleep 30',
     ].join('\n')
@@ -94,6 +95,6 @@ test('a terminal that runs for another Worker is told so, and reaches nothing of
     }
 
     expect((await read('fsStat.exit')).trim()).toBe('0')
-    expect(JSON.parse(await read('fsStat.out'))).toMatchObject({ path: worker.workspace })
+    expect(JSON.parse(await read('fsStat.out'))).toMatchObject({ kind: 'directory' })
   })
 })

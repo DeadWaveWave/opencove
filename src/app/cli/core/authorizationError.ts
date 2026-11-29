@@ -3,6 +3,7 @@ import { agentSpawnErrorPresentation } from '../../../shared/errors/agentSpawnEr
 import { CliError } from './errors'
 import { nodeParentErrorPresentation } from '../../../shared/errors/nodeParentError'
 import { initialPromptErrorPresentation } from '../../../shared/errors/initialPromptFeedback'
+import { isCanvasUnreachable } from '../../../shared/errors/canvasReachError'
 import type { AppErrorParams } from '../../../shared/contracts/dto'
 
 /** HTTP authentication/authorization status takes precedence over legacy descriptors. */
@@ -28,6 +29,15 @@ export function authorizationError(
     const policy =
       details && typeof details === 'object' ? (details as Record<string, unknown>) : undefined
     const policyReason = policy?.reason === 'operation_denied' || policy?.reason === 'field_denied'
+    if (isCanvasUnreachable(details) && typeof policy?.message === 'string') {
+      return new CliError(
+        error?.code ?? 'common.forbidden',
+        4,
+        policy.message,
+        typeof policy.hint === 'string' ? policy.hint : undefined,
+        details,
+      )
+    }
     return new CliError(
       error?.code ?? 'common.forbidden',
       4,

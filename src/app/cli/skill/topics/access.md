@@ -91,3 +91,13 @@ Cwd-only launches, delegated remote identities, Codex daemon reuse, notify-only 
 Windows file-only observation receive no introduction. Other providers are unsupported. Timeout,
 unavailable Workers and invalid replies skip guidance without blocking the agent. Guidance never
 includes canvas titles or other agent content.
+
+## Terminals that run for another Worker
+
+A terminal on a remote Worker (an agent launched on a managed SSH endpoint, for example) keeps its
+Home project, Space and node IDs, but the canvas lives on Home and this Worker cannot reach it.
+`opencove whoami` shows `canvasReachable: false` there. Every canvas and agent command (`node`,
+`space`, `note`, `agent`, `session`, `project` and the like) exits 4 with `common.forbidden` and
+`details.reason: canvas_unreachable`; it is never `not_found`. Files on that machine
+(`opencove fs`) and the Git operations behind `opencove api call` still work, and `opencove api ops` marks the refused
+operations `access: denied`. Do not retry; tell the user the work needs a terminal that runs on Home.
