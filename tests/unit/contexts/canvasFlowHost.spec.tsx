@@ -138,11 +138,16 @@ describe('CanvasFlowHost', () => {
 
     act(() => view.interaction.setSnapGuides([{ kind: 'v', x: 1, y1: 0, y2: 10 }]))
     act(() =>
-      view.interaction.setSelectionDraft({
+      view.interaction.startSelectionDraft({
         startX: 0,
         startY: 0,
         currentX: 1,
         currentY: 1,
+        pointerId: 1,
+        toggleSelection: false,
+        selectedNodeIdsAtStart: [],
+        selectedSpaceIdsAtStart: [],
+        startSpaceId: null,
         phase: 'active',
       }),
     )

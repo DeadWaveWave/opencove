@@ -1,7 +1,7 @@
 import type { Edge, Node, ReactFlowInstance } from '@xyflow/react'
 import type { AgentSettings } from '@contexts/settings/domain/agentSettings'
 import type { TerminalNodeData } from '../../../types'
-import { useWorkspaceCanvasLifecycle } from './useLifecycle'
+import { useDeleteSelectionKey } from './useDeleteSelectionKey'
 import { useFocusTargetZoomPreview } from './useFocusTargetZoomPreview'
 import { useCanvasViewportCommit } from './useCanvasViewportCommit'
 import { useWorkspaceCanvasState } from './useCanvasState'
@@ -53,13 +53,7 @@ export function useWorkspaceCanvasLifecycleBindings({
     focusNodeTargetZoom: agentSettings.focusNodeTargetZoom,
   })
 
-  useWorkspaceCanvasLifecycle({
-    workspaceId,
-    selectionDraftRef: canvasState.selectionDraftRef,
-    isShiftPressedRef: canvasState.isShiftPressedRef,
-    setIsShiftPressed: canvasState.setIsShiftPressed,
-    requestNodeDelete,
-  })
+  useDeleteSelectionKey({ requestNodeDelete })
   useFocusTargetZoomPreview({
     reactFlow,
     focusNodeTargetZoom: agentSettings.focusNodeTargetZoom,

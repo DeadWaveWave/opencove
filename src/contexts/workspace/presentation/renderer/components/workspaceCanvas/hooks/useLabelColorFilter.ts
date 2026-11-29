@@ -17,12 +17,17 @@ export function useWorkspaceCanvasLabelColorFilter({
   spaces: WorkspaceSpaceState[]
 }): {
   labelColorFilter: LabelColor | null
-  setLabelColorFilter: React.Dispatch<React.SetStateAction<LabelColor | null>>
+  /** Turns a color on; the color already on turns off. */
+  toggleLabelColorFilter: (color: LabelColor) => void
   usedLabelColors: LabelColor[]
   filteredNodes: NodeWithEffectiveLabelColor[]
   filteredEdges: Edge[]
 } {
   const [labelColorFilter, setLabelColorFilter] = React.useState<LabelColor | null>(null)
+
+  const toggleLabelColorFilter = React.useCallback((color: LabelColor) => {
+    setLabelColorFilter(previous => (previous === color ? null : color))
+  }, [])
 
   const projectLabel = React.useMemo(() => {
     const nodeCache = new WeakMap<Node<TerminalNodeData>, NodeWithEffectiveLabelColor>()
@@ -124,7 +129,7 @@ export function useWorkspaceCanvasLabelColorFilter({
 
   return {
     labelColorFilter,
-    setLabelColorFilter,
+    toggleLabelColorFilter,
     usedLabelColors,
     filteredNodes,
     filteredEdges,

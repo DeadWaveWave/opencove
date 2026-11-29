@@ -83,7 +83,12 @@ export function useSpaceExplorerOverlayModel({
   onShowMessage?: ShowWorkspaceCanvasMessage
 }) {
   const { t } = useTranslation()
-  const [expandedDirectoryUris, setExpandedDirectoryUris] = useDirectoryExpansion({
+  const {
+    expanded: expandedDirectoryUris,
+    toggleDirectory,
+    expandDirectory,
+    collapseAll: collapseAllDirectories,
+  } = useDirectoryExpansion({
     rootUri,
     expandedUris,
     onExpandedUrisChange,
@@ -274,7 +279,8 @@ export function useSpaceExplorerOverlayModel({
     entriesByUri,
     entryRows,
     expandedDirectoryUris,
-    setExpandedDirectoryUris,
+    toggleDirectory,
+    expandDirectory,
     selectedEntryUri,
     selectEntry,
   })
@@ -295,9 +301,9 @@ export function useSpaceExplorerOverlayModel({
     selectEntry,
     refresh,
     ensureEntryMutable: actions.ensureEntryMutable,
-    setExpandedDirectoryUris,
+    expandDirectory,
     draggedEntryUri: actions.draggedEntryUri,
-    setDropTargetDirectoryUri: actions.setDropTargetDirectoryUri,
+    setDropTarget: actions.setDropTarget,
   })
 
   const dismissTransientUi = React.useCallback(() => {
@@ -320,7 +326,7 @@ export function useSpaceExplorerOverlayModel({
       didClose = true
     }
     if (actions.dropTargetDirectoryUri) {
-      actions.setDropTargetDirectoryUri(null)
+      actions.setDropTarget(null)
       didClose = true
     }
     if (filterQuery.trim().length > 0) {
@@ -356,7 +362,7 @@ export function useSpaceExplorerOverlayModel({
     refresh,
     collapseAll: () => {
       onDismissQuickPreview()
-      setExpandedDirectoryUris(new Set())
+      collapseAllDirectories()
       actions.closeContextMenu()
     },
     filter: {
@@ -397,7 +403,7 @@ export function useSpaceExplorerOverlayModel({
     pasteIntoSelectionTarget: mutations.pasteIntoSelectionTarget,
     handleEntryDragStart: actions.handleEntryDragStart,
     handleEntryDragEnd: actions.handleEntryDragEnd,
-    handleDropTargetChange: actions.setDropTargetDirectoryUri,
+    handleDropTargetChange: actions.setDropTarget,
     requestDropMove: mutations.requestDropMove,
     confirmDelete: mutations.confirmDelete,
     cancelDelete: mutations.cancelDelete,

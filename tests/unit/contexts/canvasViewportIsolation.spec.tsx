@@ -1,3 +1,4 @@
+import { CanvasStoreTestProvider } from '../../support/canvasStoreTestHarness'
 import React from 'react'
 import { act, fireEvent, renderHook } from '@testing-library/react'
 import { ReactFlowProvider, useStoreApi } from '@xyflow/react'
@@ -25,7 +26,9 @@ vi.mock(
   () => ({ setTerminalRasterViewportZoom: vi.fn() }),
 )
 const wrapper = ({ children }: { children: React.ReactNode }) => (
-  <ReactFlowProvider>{children}</ReactFlowProvider>
+  <CanvasStoreTestProvider>
+    <ReactFlowProvider>{children}</ReactFlowProvider>
+  </CanvasStoreTestProvider>
 )
 afterEach(() => {
   vi.restoreAllMocks()

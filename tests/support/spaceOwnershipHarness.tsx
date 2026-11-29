@@ -43,8 +43,6 @@ export function renderSpaceOwnershipInDocument(
   harness: CanvasDocumentHarness,
   options: SpaceOwnershipHarnessOptions = {},
 ) {
-  const exclusiveNodeDragAnchorIdRef = { current: null as string | null }
-
   function useOwnershipUnderTest(context: CanvasNodeStoreContext) {
     const { workspaceId } = context
     const reactFlow = useMemo(() => {
@@ -67,26 +65,22 @@ export function renderSpaceOwnershipInDocument(
       workspacePath: options.workspacePath ?? '/tmp/repo',
       reactFlow,
       nodeDragSession,
-      exclusiveNodeDragAnchorIdRef,
       onShowMessage: options.onShowMessage,
       hideWorktreeMismatchDropWarning: options.hideWorktreeMismatchDropWarning ?? true,
-      nodeDragPointerAnchorRef: nodeDragSession.nodeDragPointerAnchorRef,
     })
     const reactFlowStore = useStoreApi()
+    const readSelection = useReadCanvasSelection()
     return {
       ownership,
       nodeDragSession,
       selection: useCanvasSelectionCommands(),
-      readSelection: useReadCanvasSelection(),
-      /** The two selection flags the writers set in React Flow's store. */
+      readSelection,
+      /** React Flow's `nodesSelectionActive`, and the drag-surface mode of the selection slice. */
       readFlowFlags: () => {
-        const state = reactFlowStore.getState() as unknown as {
-          nodesSelectionActive: boolean
-          coveDragSurfaceSelectionMode: boolean
-        }
+        const state = reactFlowStore.getState() as unknown as { nodesSelectionActive: boolean }
         return {
           nodesSelectionActive: state.nodesSelectionActive,
-          coveDragSurfaceSelectionMode: state.coveDragSurfaceSelectionMode,
+          coveDragSurfaceSelectionMode: readSelection().dragSurfaceMode,
         }
       },
     }

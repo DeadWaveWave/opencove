@@ -41,17 +41,12 @@ export function useWorkspaceCanvasNodeDragSession({
   const readSelection = useReadCanvasSelection()
   const readDocument = useReadCanvasDocument()
   const readInteraction = useReadCanvasInteraction()
-  const { setSnapGuides, setNodeDragFramePreview } = useCanvasInteractionCommands()
+  const { setSnapGuides, setNodeDragFramePreview, setNodeDragBaseline } =
+    useCanvasInteractionCommands()
   // Private to the session: written once per drag, read per frame, never rendered.
   const dragStartSpaceIdsRef = useRef<readonly string[] | null>(null)
-  const nodeDragPointerAnchorRef = useRef<{
-    nodeId: string
-    offset: { x: number; y: number }
-  } | null>(null)
   // The frame preview of an ordinary node drop is visual-only and lives in the canvas store
   // (`setNodeDragFramePreview`); ownership always recomputes from durable Spaces.
-  const dragBaselinePositionByIdRef = useRef<Map<string, { x: number; y: number }> | null>(null)
-  const dragBaselineSpaceRectByIdRef = useRef<Map<string, WorkspaceSpaceRect> | null>(null)
   const dragSpaceDominantRef = useRef(false)
   const dragSpaceFramePreviewRef = useRef<ReadonlyMap<string, WorkspaceSpaceRect> | null>(null)
   const committableSpaceFramePreviewRef = useRef<ReadonlyMap<string, WorkspaceSpaceRect> | null>(
@@ -78,8 +73,8 @@ export function useWorkspaceCanvasNodeDragSession({
       }: DragLayoutProjectionInput,
       strategy: 'primary' | 'live' | 'final',
     ): DragLayoutProjectionResult => {
-      const baselinePositionById = dragBaselinePositionByIdRef.current
-      const baselineSpaceRectById = dragBaselineSpaceRectByIdRef.current
+      const { baselinePositions: baselinePositionById, baselineSpaceRects: baselineSpaceRectById } =
+        readInteraction().nodeDrag
       const resolvedAnchorNodeId = anchorNodeId ?? draggedNodeIds[0] ?? null
       const baselineAnchor = resolvedAnchorNodeId
         ? (baselinePositionById?.get(resolvedAnchorNodeId) ?? null)
@@ -206,7 +201,7 @@ export function useWorkspaceCanvasNodeDragSession({
         nextSpaceFramePreview,
       }
     },
-    [readDocument, readSelection, setNodeDragFramePreview, workspaceId],
+    [readDocument, readInteraction, readSelection, setNodeDragFramePreview, workspaceId],
   )
 
   const clearNodeDragProjection = useCallback(() => {
@@ -220,14 +215,16 @@ export function useWorkspaceCanvasNodeDragSession({
 
   const beginNodeDragSession = useCallback(
     (currentNodes: Node<TerminalNodeData>[]) => {
-      dragBaselinePositionByIdRef.current = new Map(
-        currentNodes.map(node => [node.id, { x: node.position.x, y: node.position.y }]),
-      )
-      dragBaselineSpaceRectByIdRef.current = new Map(
-        readDocument()
-          .spaces.filter(space => Boolean(space.rect))
-          .map(space => [space.id, { ...space.rect! }] as const),
-      )
+      setNodeDragBaseline({
+        positions: new Map(
+          currentNodes.map(node => [node.id, { x: node.position.x, y: node.position.y }]),
+        ),
+        spaceRects: new Map(
+          readDocument()
+            .spaces.filter(space => Boolean(space.rect))
+            .map(space => [space.id, { ...space.rect! }] as const),
+        ),
+      })
       const selectedSpaceIdsAtStart = dragStartSpaceIdsRef.current ?? readSelection().spaceIds
       dragSpaceDominantRef.current = selectedSpaceIdsAtStart.length > 0
       dragSpaceFramePreviewRef.current = null
@@ -235,7 +232,7 @@ export function useWorkspaceCanvasNodeDragSession({
       pendingReleasePositionByIdRef.current = null
       resetLiveDragLayoutProjection()
     },
-    [readDocument, readSelection, resetLiveDragLayoutProjection],
+    [readDocument, readSelection, resetLiveDragLayoutProjection, setNodeDragBaseline],
   )
 
   const projectNodeDrag = useCallback(
@@ -431,25 +428,20 @@ export function useWorkspaceCanvasNodeDragSession({
   const endNodeDragSession = useCallback((): ReadonlyMap<string, WorkspaceSpaceRect> | null => {
     const spaceRects = dragSpaceDominantRef.current ? committableSpaceFramePreviewRef.current : null
 
-    dragBaselinePositionByIdRef.current = null
-    dragBaselineSpaceRectByIdRef.current = null
+    setNodeDragBaseline(null)
     dragSpaceDominantRef.current = false
     clearNodeDragProjection()
     return spaceRects
-  }, [clearNodeDragProjection])
+  }, [clearNodeDragProjection, setNodeDragBaseline])
 
+  // The shared half of the gesture (the anchors and the baselines) is in the canvas store, which
+  // is replaced with the workspace. What stays here is this hook's private per-frame memory.
   useEffect(() => {
-    nodeDragPointerAnchorRef.current = null
-    dragBaselinePositionByIdRef.current = null
-    dragBaselineSpaceRectByIdRef.current = null
     dragSpaceDominantRef.current = false
     clearNodeDragProjection()
   }, [clearNodeDragProjection, workspaceId])
 
   return {
-    nodeDragPointerAnchorRef,
-    dragBaselinePositionByIdRef,
-    dragBaselineSpaceRectByIdRef,
     beginNodeDragSession,
     projectNodeDrag,
     applyPendingReleaseProjection,

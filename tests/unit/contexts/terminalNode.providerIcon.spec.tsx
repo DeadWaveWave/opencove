@@ -1,6 +1,6 @@
 import React from 'react'
 import { readFileSync } from 'node:fs'
-import { fireEvent, render, waitFor } from '@testing-library/react'
+import { fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentProvider } from '../../../src/contexts/settings/domain/agentSettings'
 import { TerminalNodeHeader } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeHeader'
@@ -8,6 +8,7 @@ import {
   installTerminalThemePtyApiMock,
   installTerminalThemeResizeObserverMock,
 } from './terminalNode.theme.testHarness'
+import { renderWithCanvasStore as render } from '../../support/canvasStoreTestHarness'
 
 describe('terminal frame pixel kind identity', () => {
   beforeAll(async () => {

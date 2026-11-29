@@ -23,7 +23,7 @@ import { setDocumentNodes } from '../../support/documentNodes'
 // A gesture that ends without a release (#738, PR 5). React Flow aborts a node-handle drag when the
 // window it grabbed leaves its node lookup, and sends no release; a workspace switch leaves the
 // drag of the old workspace unfinished. Neither may leave the overlay, the drag session or
-// `isNodeDraggingRef` set, or the next click acts as the release of a drag that never ended.
+// the dragging flag of the canvas store set, or the next click acts as the release of a drag that never ended.
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -46,9 +46,9 @@ function fromElsewhere(
   })
 }
 
-const isDragging = ({ view }: Setup) => view.result.current.nodeStore.isNodeDraggingRef.current
+const isDragging = ({ view }: Setup) => view.result.current.readInteraction().nodeDrag.isDragging
 const hasSession = ({ view }: Setup) =>
-  view.result.current.nodeDragSession.dragBaselinePositionByIdRef.current !== null
+  view.result.current.readInteraction().nodeDrag.baselinePositions !== null
 
 // With the pointer anchor the canvas's drag start records, and without it (a touch drag): then a
 // drag that moves exactly one window grabbed that window.
@@ -182,14 +182,14 @@ describe('the grabbed window of a drag of several windows leaves the document', 
     const context = setup()
     const { view, runFrames } = context
     context.grab('a')
-    view.result.current.exclusiveNodeDragAnchorIdRef.current = 'a'
+    act(() => view.result.current.interactionCommands.setExclusiveNodeDragAnchor('a'))
     act(() => view.result.current.apply(drag('a', 0, 30)))
     runFrames()
-    expect(view.result.current.exclusiveNodeDragAnchorIdRef.current).toBe('a')
+    expect(view.result.current.readInteraction().nodeDrag.exclusiveAnchorNodeId).toBe('a')
 
     fromElsewhere(context, removeNode('a'))
 
-    expect(view.result.current.exclusiveNodeDragAnchorIdRef.current).toBeNull()
+    expect(view.result.current.readInteraction().nodeDrag.exclusiveAnchorNodeId).toBeNull()
   })
 })
 
@@ -239,7 +239,7 @@ describe('a window the drag did not grab leaves the document', () => {
   })
 })
 
-// The canvas is not keyed by workspace: `isNodeDraggingRef` outlives a switch unless it is reset,
+// The canvas is not keyed by workspace: the dragging flag outlives a switch unless it is reset,
 // and React Flow aborts the drag of A when its window leaves the lookup, so B's first drag would
 // start as the continuation of A's: no session, no baseline.
 describe('a workspace switch in the middle of a drag', () => {
@@ -258,16 +258,14 @@ describe('a workspace switch in the middle of a drag', () => {
     const runFrames = stubFrames()
     act(() => view.result.current.apply(drag('a', 0, 30)))
     runFrames()
-    expect(view.result.current.nodeStore.isNodeDraggingRef.current).toBe(true)
+    expect(view.result.current.readInteraction().nodeDrag.isDragging).toBe(true)
 
     showB()
 
-    expect(view.result.current.nodeStore.isNodeDraggingRef.current).toBe(false)
+    expect(view.result.current.readInteraction().nodeDrag.isDragging).toBe(false)
     act(() => view.result.current.apply(drag('x', 0, 20)))
     runFrames()
-    expect(view.result.current.nodeDragSession.dragBaselinePositionByIdRef.current?.has('x')).toBe(
-      true,
-    )
+    expect(view.result.current.readInteraction().nodeDrag.baselinePositions?.has('x')).toBe(true)
     expect(view.result.current.readInteraction().liveNodes?.get('x')?.position.y).toBe(20)
     act(() => view.result.current.apply(drop('x', 0, 25)))
     expect(documentOf(B).nodes.find(node => node.id === 'x')?.position.y).toBe(25)

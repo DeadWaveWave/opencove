@@ -69,7 +69,6 @@ describe('a node drop through a handler of a workspace that is no longer shown',
             getDragStartSpaceSelection: () => null,
             clearDragStartSpaceSelection: () => undefined,
           },
-          exclusiveNodeDragAnchorIdRef: { current: null },
           onShowMessage: vi.fn(),
           hideWorktreeMismatchDropWarning: true,
         })

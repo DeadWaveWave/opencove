@@ -1,5 +1,5 @@
 import React from 'react'
-import { render } from '@testing-library/react'
+import { renderWithCanvasStore as render } from '../../support/canvasStoreTestHarness'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clearCachedTerminalScreenStates,

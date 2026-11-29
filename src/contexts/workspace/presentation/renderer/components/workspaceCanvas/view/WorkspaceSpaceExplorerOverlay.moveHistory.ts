@@ -35,7 +35,7 @@ export function useSpaceExplorerOverlayMoveHistory({
   refresh,
   selectEntry,
   ensureEntryMutable,
-  setDropTargetDirectoryUri,
+  setDropTarget,
 }: {
   t: TranslateFn
   rootUri: string
@@ -47,7 +47,7 @@ export function useSpaceExplorerOverlayMoveHistory({
   refresh: () => void
   selectEntry: (entry: FileSystemEntry | null) => void
   ensureEntryMutable: (entry: FileSystemEntry) => boolean
-  setDropTargetDirectoryUri: React.Dispatch<React.SetStateAction<string | null>>
+  setDropTarget: (uri: string | null) => void
 }) {
   const isCurrentScope = useDirectoryOperationScope(rootUri, mountId)
   const clipboardRef = React.useRef(explorerClipboard)
@@ -120,7 +120,7 @@ export function useSpaceExplorerOverlayMoveHistory({
   const executeMove = React.useCallback(
     async (entry: FileSystemEntry, targetDirectoryUri: string): Promise<boolean> => {
       const movePlan = resolveEntryMovePlan({ entry, targetDirectoryUri })
-      setDropTargetDirectoryUri(null)
+      setDropTarget(null)
 
       if (movePlan.kind === 'noop') {
         return false
@@ -159,7 +159,7 @@ export function useSpaceExplorerOverlayMoveHistory({
       setMoveRedoStack([])
       return true
     },
-    [applyMoveByUri, isCurrentScope, onShowMessage, setDropTargetDirectoryUri, t],
+    [applyMoveByUri, isCurrentScope, onShowMessage, setDropTarget, t],
   )
 
   const pasteIntoDirectory = React.useCallback(

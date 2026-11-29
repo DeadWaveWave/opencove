@@ -347,7 +347,18 @@ const selectMagneticSnappingEnabled = (interaction: CanvasInteractionState) =>
   interaction.magneticSnappingEnabled
 const selectSelectionDraft = (interaction: CanvasInteractionState) => interaction.selectionDraft
 
-const DRAFT = { startX: 1, startY: 2, currentX: 3, currentY: 4, phase: 'active' } as const
+const DRAFT = {
+  startX: 1,
+  startY: 2,
+  currentX: 3,
+  currentY: 4,
+  pointerId: 1,
+  toggleSelection: false,
+  selectedNodeIdsAtStart: [],
+  selectedSpaceIdsAtStart: [],
+  startSpaceId: null,
+  phase: 'active',
+} as const
 
 // What a node gesture shows: nothing, until a drag frame writes it.
 const NO_GESTURE = {
@@ -355,6 +366,13 @@ const NO_GESTURE = {
   snapGuides: null,
   nodeDragFramePreview: null,
   spaceDragFramePreview: null,
+  nodeDrag: {
+    pointerAnchor: null,
+    exclusiveAnchorNodeId: null,
+    isDragging: false,
+    baselinePositions: null,
+    baselineSpaceRects: null,
+  },
 }
 const FRAME: Parameters<CanvasInteractionCommands['publishLiveNodes']>[0] = new Map([
   ['a', { position: { x: 0, y: 30 }, dragging: true }],
@@ -396,7 +414,7 @@ describe('CanvasStoreProvider interaction slice', () => {
   it('starts a new workspace id with no marquee in the first render and carries the toggle', () => {
     const probe = renderToggleProbe('workspace-a')
     act(() => {
-      probe.commands().setSelectionDraft(DRAFT)
+      probe.commands().startSelectionDraft(DRAFT)
       probe.commands().toggleMagneticSnapping()
     })
     expect(probe.toggles.at(-1)).toBe(false)
@@ -441,6 +459,7 @@ describe('CanvasStoreProvider interaction slice', () => {
       snapGuides: null,
       nodeDragFramePreview: null,
       spaceDragFramePreview: null,
+      nodeDrag: NO_GESTURE.nodeDrag,
       selectionDraft: null,
       magneticSnappingEnabled: false,
     })
@@ -478,7 +497,7 @@ describe('CanvasStoreProvider interaction slice', () => {
       act(() => probe.commands().toggleMagneticSnapping())
       expect(probe.toggles.at(-1)).toBe(false)
 
-      act(() => probe.commands().setSelectionDraft(DRAFT))
+      act(() => probe.commands().startSelectionDraft(DRAFT))
       expect(probe.drafts.at(-1)).toEqual(DRAFT)
     })
 
@@ -498,7 +517,7 @@ describe('CanvasStoreProvider interaction slice', () => {
       const rendersBefore = toggles.length
 
       // The marquee changes, so the store notifies; the toggle this subscriber selects does not.
-      act(() => (commands as unknown as CanvasInteractionCommands).setSelectionDraft(DRAFT))
+      act(() => (commands as unknown as CanvasInteractionCommands).startSelectionDraft(DRAFT))
 
       expect(toggles).toHaveLength(rendersBefore)
     })
@@ -531,7 +550,7 @@ describe('CanvasStoreProvider interaction slice', () => {
       write(c => c.setSnapGuides([...GUIDES]))
       write(c => c.setNodeDragFramePreview(PREVIEW))
       write(c => c.setSpaceDragFramePreview(PREVIEW))
-      write(c => c.setSelectionDraft(DRAFT))
+      write(c => c.startSelectionDraft(DRAFT))
       write(c => c.toggleMagneticSnapping())
       expect(lives).toHaveLength(livesBefore)
       expect(guides.length).toBeGreaterThan(guidesBefore)
@@ -544,7 +563,7 @@ describe('CanvasStoreProvider interaction slice', () => {
 
     it('returns the new store value in the render that receives a new workspace id', () => {
       const probe = renderToggleProbe('workspace-a')
-      act(() => probe.commands().setSelectionDraft(DRAFT))
+      act(() => probe.commands().startSelectionDraft(DRAFT))
       const rendersBeforeSwitch = probe.drafts.length
 
       probe.rerender('workspace-b')
@@ -552,7 +571,7 @@ describe('CanvasStoreProvider interaction slice', () => {
       // The first render under the new id already shows the new store's empty marquee.
       expect(probe.drafts[rendersBeforeSwitch]).toBeNull()
       expect(probe.drafts.at(-1)).toBeNull()
-      act(() => probe.commands().setSelectionDraft({ ...DRAFT, currentX: 9 }))
+      act(() => probe.commands().startSelectionDraft({ ...DRAFT, currentX: 9 }))
       expect(probe.drafts.at(-1)).toEqual({ ...DRAFT, currentX: 9 })
     })
 
@@ -562,7 +581,7 @@ describe('CanvasStoreProvider interaction slice', () => {
       probe.rerender('workspace-b')
       const rendersAfterSwitch = probe.drafts.length
 
-      act(() => commandsOfA.setSelectionDraft(DRAFT))
+      act(() => commandsOfA.startSelectionDraft(DRAFT))
 
       expect(probe.drafts).toHaveLength(rendersAfterSwitch)
       expect(probe.drafts.at(-1)).toBeNull()
@@ -573,7 +592,7 @@ describe('CanvasStoreProvider interaction slice', () => {
       function Writer(): null {
         const commands = useCanvasInteractionCommands()
         // This effect runs before the subscriber's, which has not subscribed yet.
-        useLayoutEffect(() => commands.setSelectionDraft(DRAFT), [commands])
+        useLayoutEffect(() => commands.startSelectionDraft(DRAFT), [commands])
         return null
       }
       function Subscriber(): null {

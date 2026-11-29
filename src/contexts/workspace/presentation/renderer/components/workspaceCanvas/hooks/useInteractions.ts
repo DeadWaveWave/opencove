@@ -26,6 +26,7 @@ import {
   useCanvasSelectionCommands,
   useCanvasUiCommands,
   useReadCanvasDocument,
+  useReadCanvasInteraction,
   useReadCanvasSelection,
 } from '../../../store/canvasStoreContext'
 
@@ -36,8 +37,6 @@ export function useWorkspaceCanvasInteractions({
   focusNodeTargetZoom,
   websiteWindowsEnabled,
   websiteWindowPasteEnabled,
-  isShiftPressedRef,
-  selectionDraftRef,
   reactFlow,
   workspaceId,
   workspacePath,
@@ -55,6 +54,7 @@ export function useWorkspaceCanvasInteractions({
 }: UseWorkspaceCanvasInteractionsParams) {
   const ui = useCanvasUiCommands()
   const readSelection = useReadCanvasSelection()
+  const readInteraction = useReadCanvasInteraction()
   const selection = useCanvasSelectionCommands()
   const readDocument = useReadCanvasDocument()
   const { updateCanvasDocument } = useCanvasNodeWriter()
@@ -66,7 +66,6 @@ export function useWorkspaceCanvasInteractions({
     selection.clear()
     reactFlowStore.setState({
       nodesSelectionActive: false,
-      coveDragSurfaceSelectionMode: false,
     } as unknown as Parameters<typeof reactFlowStore.setState>[0])
   }, [reactFlowStore, selection])
 
@@ -122,7 +121,7 @@ export function useWorkspaceCanvasInteractions({
     [canvasRef, openSelectionContextMenu, readSelection, selectNode],
   )
 
-  const { ignoreNextPaneClickRef, queueIgnoreNextPaneClick } = useIgnoredPaneClick()
+  const { consumeIgnoredPaneClick, queueIgnoreNextPaneClick } = useIgnoredPaneClick()
 
   const resolveCreationAnchor = useCallback(
     (clientPoint: Point): Point =>
@@ -169,8 +168,6 @@ export function useWorkspaceCanvasInteractions({
   } = useWorkspaceCanvasSelectionDraft({
     workspaceId,
     isTrackpadCanvasMode,
-    isShiftPressedRef,
-    selectionDraftRef,
     reactFlow,
   })
 
@@ -196,7 +193,6 @@ export function useWorkspaceCanvasInteractions({
         event.button === 0 &&
         !isTrackpadCanvasMode &&
         !event.shiftKey &&
-        !isShiftPressedRef.current &&
         isPanePointerDragStartTarget(event.target)
       ) {
         paneDragRef.current = {
@@ -212,7 +208,6 @@ export function useWorkspaceCanvasInteractions({
     },
     [
       handleCanvasPointerDownCapture,
-      isShiftPressedRef,
       isTrackpadCanvasMode,
       queueIgnoreNextPaneClick,
       reactFlow,
@@ -238,7 +233,7 @@ export function useWorkspaceCanvasInteractions({
 
   const handleCanvasPointerUpCaptureWithDragGuard = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
-      if (selectionDraftRef.current?.phase === 'active') {
+      if (readInteraction().selectionDraft?.phase === 'active') {
         event.preventDefault()
         event.stopPropagation()
       }
@@ -251,7 +246,7 @@ export function useWorkspaceCanvasInteractions({
         queueIgnoreNextPaneClick()
       }
     },
-    [handleCanvasPointerUpCapture, queueIgnoreNextPaneClick, selectionDraftRef],
+    [handleCanvasPointerUpCapture, queueIgnoreNextPaneClick, readInteraction],
   )
 
   const handleCanvasDoubleClickCapture = useCallback(
@@ -294,15 +289,14 @@ export function useWorkspaceCanvasInteractions({
         return
       }
 
-      if (ignoreNextPaneClickRef.current) {
-        ignoreNextPaneClickRef.current = false
+      if (consumeIgnoredPaneClick()) {
         return
       }
 
       clearNodeSelection()
       ui.cancelSpaceRename()
     },
-    [clearNodeSelection, ignoreNextPaneClickRef, ui],
+    [clearNodeSelection, consumeIgnoredPaneClick, ui],
   )
   const { createTerminalNode, createTerminalNodeAtFlowPoint } = useWorkspaceCanvasTerminalCreation({
     workspaceId,

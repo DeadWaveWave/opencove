@@ -138,7 +138,11 @@ describe('space ownership drag start writes the node selection', () => {
 
     start(harness, { ...node, selected: false })
 
-    expect(select).toHaveBeenCalledExactlyOnceWith({ nodeIds: ['n1'], spaceIds: [] })
+    expect(select).toHaveBeenCalledExactlyOnceWith({
+      nodeIds: ['n1'],
+      spaceIds: [],
+      dragSurfaceMode: false,
+    })
     others.forEach(spy => expect(spy).not.toHaveBeenCalled())
     expect(harness.result.current.readFlowFlags()).toEqual({
       nodesSelectionActive: true,
@@ -191,7 +195,11 @@ describe('space ownership drag start writes the node selection', () => {
 
     start(harness, { ...node, selected: false })
 
-    expect(select).toHaveBeenCalledExactlyOnceWith({ nodeIds: ['n1'], spaceIds: [] })
+    expect(select).toHaveBeenCalledExactlyOnceWith({
+      nodeIds: ['n1'],
+      spaceIds: [],
+      dragSurfaceMode: false,
+    })
     others.forEach(spy => expect(spy).not.toHaveBeenCalled())
   })
 })

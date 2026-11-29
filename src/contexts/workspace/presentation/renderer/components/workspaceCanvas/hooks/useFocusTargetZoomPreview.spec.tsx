@@ -1,7 +1,9 @@
 import { renderHook } from '@testing-library/react'
 import type { Node, ReactFlowInstance } from '@xyflow/react'
-import { describe, expect, it, vi } from 'vitest'
+import type { ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TerminalNodeData } from '../../../types'
+import { CanvasStoreTestProvider } from '../../../../../../../../tests/support/canvasStoreTestHarness'
 import { useFocusTargetZoomPreview } from './useFocusTargetZoomPreview'
 
 type Camera = { x: number; y: number; zoom: number }
@@ -25,11 +27,25 @@ function createFlow(initial: Camera) {
   return { state, zoomTo, setViewport, reactFlow }
 }
 
+// The workspace the canvas shows: the store provider is keyed on it, as in the app.
+let shownWorkspaceId = 'workspace-a'
+
+afterEach(() => {
+  shownWorkspaceId = 'workspace-a'
+})
+
+function Wrapper({ children }: { children: ReactNode }) {
+  return (
+    <CanvasStoreTestProvider workspaceId={shownWorkspaceId}>{children}</CanvasStoreTestProvider>
+  )
+}
+
 function renderPreview(flow: ReturnType<typeof createFlow>, initial: Props) {
   return renderHook(
     (props: Props) => useFocusTargetZoomPreview({ reactFlow: flow.reactFlow, ...props }),
     {
       initialProps: initial,
+      wrapper: Wrapper,
     },
   )
 }
@@ -106,5 +122,68 @@ describe('useFocusTargetZoomPreview', () => {
     rerender({ focusNodeTargetZoom: 1.2, isPreviewing: false })
 
     expect(flow.setViewport).toHaveBeenLastCalledWith({ x: -1, y: -2, zoom: 0.5 }, { duration: 0 })
+  })
+
+  // Carried item 1 of S9: the memory is the camera of one workspace. A preview that spans a switch
+  // must give the new workspace its own camera back, never the one the old workspace had.
+  describe('across a workspace switch', () => {
+    const CAMERA_A = { x: -120, y: 40, zoom: 1 }
+    const CAMERA_B = { x: 700, y: -300, zoom: 0.6 }
+
+    it('restores the camera of the workspace it was released in, not the one it started in', () => {
+      const flow = createFlow(CAMERA_A)
+      const { rerender } = renderPreview(flow, { focusNodeTargetZoom: 1.2, isPreviewing: true })
+
+      // B's entry placed its own camera before the preview's next tick.
+      flow.state.camera = CAMERA_B
+      shownWorkspaceId = 'workspace-b'
+      rerender({ focusNodeTargetZoom: 1.4, isPreviewing: true })
+      rerender({ focusNodeTargetZoom: 1.8, isPreviewing: true })
+      rerender({ focusNodeTargetZoom: 1.8, isPreviewing: false })
+
+      expect(flow.setViewport).toHaveBeenCalledTimes(1)
+      expect(flow.setViewport).toHaveBeenCalledWith(CAMERA_B, { duration: 0 })
+      expect(flow.state.camera).toEqual(CAMERA_B)
+    })
+
+    it('restores nothing in the new workspace when the preview ended with the switch', () => {
+      const flow = createFlow(CAMERA_A)
+      const { rerender } = renderPreview(flow, { focusNodeTargetZoom: 1.2, isPreviewing: true })
+
+      flow.state.camera = CAMERA_B
+      shownWorkspaceId = 'workspace-b'
+      rerender({ focusNodeTargetZoom: 1.2, isPreviewing: false })
+
+      expect(flow.setViewport).not.toHaveBeenCalled()
+      expect(flow.state.camera).toEqual(CAMERA_B)
+    })
+
+    it('drops the old memory at that release, so a later preview takes its own camera', () => {
+      const flow = createFlow(CAMERA_A)
+      const { rerender } = renderPreview(flow, { focusNodeTargetZoom: 1.2, isPreviewing: true })
+      flow.state.camera = CAMERA_B
+      shownWorkspaceId = 'workspace-b'
+      rerender({ focusNodeTargetZoom: 1.2, isPreviewing: false })
+
+      flow.state.camera = { x: 5, y: 5, zoom: 0.9 }
+      rerender({ focusNodeTargetZoom: 1.3, isPreviewing: true })
+      rerender({ focusNodeTargetZoom: 1.3, isPreviewing: false })
+
+      expect(flow.setViewport).toHaveBeenCalledExactlyOnceWith(
+        { x: 5, y: 5, zoom: 0.9 },
+        { duration: 0 },
+      )
+    })
+
+    it('still restores within one workspace after a round trip with no preview', () => {
+      const flow = createFlow(CAMERA_A)
+      const { rerender } = renderPreview(flow, { focusNodeTargetZoom: 1.2, isPreviewing: false })
+      shownWorkspaceId = 'workspace-b'
+      rerender({ focusNodeTargetZoom: 1.2, isPreviewing: false })
+      rerender({ focusNodeTargetZoom: 1.5, isPreviewing: true })
+      rerender({ focusNodeTargetZoom: 1.5, isPreviewing: false })
+
+      expect(flow.setViewport).toHaveBeenCalledExactlyOnceWith(CAMERA_A, { duration: 0 })
+    })
   })
 })

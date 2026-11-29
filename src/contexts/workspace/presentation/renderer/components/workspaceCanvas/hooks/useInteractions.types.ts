@@ -12,7 +12,6 @@ import type {
 import type {
   CreateNodeInput,
   NodeCreationPlacementOptions,
-  SelectionDraftState,
   ShowWorkspaceCanvasMessage,
 } from '../types'
 
@@ -23,8 +22,6 @@ export interface UseWorkspaceCanvasInteractionsParams {
   focusNodeTargetZoom: number
   websiteWindowsEnabled: boolean
   websiteWindowPasteEnabled: boolean
-  isShiftPressedRef: React.MutableRefObject<boolean>
-  selectionDraftRef: React.MutableRefObject<SelectionDraftState | null>
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
   workspaceId: string
   workspacePath: string

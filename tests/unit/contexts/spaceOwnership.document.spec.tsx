@@ -876,7 +876,6 @@ describe('the workspace of a node drop', () => {
             getDragStartSpaceSelection: () => null,
             clearDragStartSpaceSelection: () => undefined,
           },
-          exclusiveNodeDragAnchorIdRef: { current: null },
           hideWorktreeMismatchDropWarning: false,
         })
       },
@@ -937,7 +936,6 @@ describe('the workspace of a node drop', () => {
             getDragStartSpaceSelection: () => null,
             clearDragStartSpaceSelection: () => undefined,
           },
-          exclusiveNodeDragAnchorIdRef: { current: null },
           onShowMessage,
           hideWorktreeMismatchDropWarning: true,
         })

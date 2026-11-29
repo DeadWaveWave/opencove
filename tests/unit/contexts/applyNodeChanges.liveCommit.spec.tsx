@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useState } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Node } from '@xyflow/react'
@@ -112,7 +112,6 @@ describe('useWorkspaceCanvasApplyNodeChanges live and commit publishing', () => 
 
     function Harness() {
       const [nodes, setNodes] = useState(initialNodes)
-      const isNodeDraggingRef = useRef(false)
       const nodeDragSession = useWorkspaceCanvasNodeDragSession({
         workspaceId: 'workspace-live-commit',
       })
@@ -133,7 +132,6 @@ describe('useWorkspaceCanvasApplyNodeChanges live and commit publishing', () => 
         normalizePosition: (_nodeId, desired) => desired,
         applyPendingScrollbacks: next => next,
         nodes,
-        isNodeDraggingRef,
         nodeDragSession,
       })
 
