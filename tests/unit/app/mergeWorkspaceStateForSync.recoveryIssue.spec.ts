@@ -71,4 +71,60 @@ describe('worker sync transient recovery state', () => {
     expect(merged.nodes[0]?.data.status).toBe('standby')
     expect(merged.nodes[0]?.data.sessionId).toBe('fallback-shell')
   })
+
+  const withLocalRecoveryIssue = (sessionId: string) => {
+    const initial = toShellWorkspaceStateForSync(persistedWorkspace, undefined)
+    return {
+      ...initial,
+      nodes: initial.nodes.map(node => ({
+        ...node,
+        data: {
+          ...node.data,
+          sessionId,
+          status: 'standby' as const,
+          recoveryIssue: 'codex_writer_locked' as const,
+        },
+      })),
+    } satisfies WorkspaceState
+  }
+  const withPersistedExit = (sessionId: string, overrides: Record<string, unknown> = {}) =>
+    ({
+      ...persistedWorkspace,
+      nodes: persistedWorkspace.nodes.map(node => ({
+        ...node,
+        sessionId,
+        status: 'failed',
+        endedAt: '2026-11-29T10:00:00.000Z',
+        exitCode: 2,
+        ...overrides,
+      })),
+    }) as PersistedWorkspaceState
+
+  it.each([
+    ['failed', 2],
+    ['exited', 0],
+  ])('shows a persisted %s of the held session, even with a recovery issue', (status, exitCode) => {
+    const merged = toShellWorkspaceStateForSync(
+      withPersistedExit('fallback-shell', { status, exitCode }),
+      withLocalRecoveryIssue('fallback-shell'),
+    )
+
+    expect(merged.nodes[0]?.data).toMatchObject({
+      status,
+      exitCode,
+      endedAt: '2026-11-29T10:00:00.000Z',
+      recoveryIssue: 'codex_writer_locked',
+    })
+  })
+
+  it.each([
+    ['another session', withPersistedExit('older-session')],
+    ['no end time', withPersistedExit('fallback-shell', { endedAt: null })],
+    ['a stopped status', withPersistedExit('fallback-shell', { status: 'stopped' })],
+    ['an empty session', withPersistedExit('')],
+  ])('keeps the local lifecycle when the persisted exit has %s', (_name, persisted) => {
+    const merged = toShellWorkspaceStateForSync(persisted, withLocalRecoveryIssue('fallback-shell'))
+
+    expect(merged.nodes[0]?.data).toMatchObject({ status: 'standby', exitCode: null })
+  })
 })

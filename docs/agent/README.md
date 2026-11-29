@@ -205,7 +205,11 @@ session-file observation behavior.
 
 
 Source and quality changes are projected by the Worker. Degraded fallback is visible in the Agent
-header. Run state never writes durable node status; persistence strips runtime observations.
+header. Run state never writes durable node status; persistence strips runtime observations. The persisted
+lifecycle of an agent window is recorded by the Worker that sees its process exit: `exited` (code 0) or
+`failed` (non-zero) with `exitCode` and `endedAt`, also while no renderer is connected. `stopped` means
+recovery could not resume the conversation and the window hosts a shell. An agent that exited but was
+not closed is resumed at the next start; closing its window is the only stop.
 The current run-state protocol has five states: `working`, `waiting`, `idle`, `exited`, `unknown`,
 plus active turn identity and `lastEndedTurn` for the latest observed end.
 

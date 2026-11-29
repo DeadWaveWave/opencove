@@ -79,8 +79,13 @@ export function isActiveAgentStatus(status: string | null): boolean {
   return status === 'running' || status === 'standby' || status === 'restoring'
 }
 
-export function isRecoverableAgentWindowStatus(status: string | null): boolean {
-  return status !== 'stopped'
+/**
+ * `stopped` has one meaning: recovery gave up on this agent's conversation and the window hosts a
+ * shell. Only the recovery fallback writes it. Exits (`exited`, `failed`), kills and plugin stops
+ * never change whether the next start resumes an agent; closing its window does (I2).
+ */
+export function isAgentConversationAbandoned(status: string | null): boolean {
+  return status === 'stopped'
 }
 
 export function resolveTerminalRecoveryCwd(

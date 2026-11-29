@@ -136,3 +136,73 @@ it('projects the effective runtime session after a corrected lineage creation co
     runtime.dispose()
   }
 })
+
+it('reports every successful commit path to onCommitted with the normalized state, and nothing else', async () => {
+  const registry = new AgentRunStateRegistry({
+    epoch: 'committed',
+    now: () => 1,
+    createTurnId: () => 'turn',
+    schedule: () => () => {},
+  })
+  const runtime = new AgentRunStateRuntime(registry, () => 1)
+  try {
+    const store = createInMemoryPersistenceStore()
+    const initial = createMinimalState('/repo', 'project', 'space')
+    const withSession = (sessionId: string) => ({
+      ...initial,
+      workspaces: [
+        {
+          ...initial.workspaces[0],
+          nodes: [{ id: 'node', kind: 'agent', title: 'Agent', sessionId }],
+        },
+      ],
+    })
+    let acceptCreate = true
+    store.commitCreatedNodeState = async (state, options) =>
+      acceptCreate
+        ? store.writeAppState(state, options)
+        : { ok: false, reason: 'unknown', error: { code: 'persistence.invalid_state' } }
+    const activated = withSession('activated')
+    store.activateManagedClaudeRuntime = (async () => ({
+      status: 'committed',
+      effectiveState: activated,
+    })) as unknown as NonNullable<typeof store.activateManagedClaudeRuntime>
+    const committed: (string | null | undefined)[] = []
+    const wrapped = await withAgentRunBindings(
+      async () => store,
+      runtime,
+      state => {
+        committed.push(state.workspaces[0]?.nodes[0]?.sessionId)
+      },
+    )()
+    const seen = () => committed.splice(0)
+
+    expect((await wrapped.writeAppState(withSession('written'))).ok).toBe(true)
+    expect(seen()).toEqual(['written'])
+    expect(
+      (
+        await wrapped.commitCreatedNodeState!(withSession('created'), {
+          expectedRevision: 1,
+          lineage: { nodeId: 'node', spawnedBy: 'p', rootNodeId: 'p', lineageDepth: 2 },
+        })
+      ).ok,
+    ).toBe(true)
+    expect(seen()).toEqual(['created'])
+    expect((await wrapped.writeWorkspaceStateRaw(JSON.stringify(withSession('raw')))).ok).toBe(true)
+    expect(seen()).toEqual(['raw'])
+    await wrapped.activateManagedClaudeRuntime!({} as never)
+    expect(seen()).toEqual(['activated'])
+
+    acceptCreate = false
+    await wrapped.commitCreatedNodeState!(withSession('rejected'), {
+      expectedRevision: 9,
+      lineage: { nodeId: 'node', spawnedBy: 'p', rootNodeId: 'p', lineageDepth: 2 },
+    })
+    expect(
+      (await wrapped.writeAppState({ ...initial, workspaces: [] }, { expectedRevision: 0 })).ok,
+    ).toBe(false)
+    expect(seen()).toEqual([])
+  } finally {
+    runtime.dispose()
+  }
+})

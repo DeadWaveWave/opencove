@@ -27,7 +27,7 @@ import {
   formatRecoverableError,
   invokeCommand,
   isActiveAgentStatus,
-  isRecoverableAgentWindowStatus,
+  isAgentConversationAbandoned,
   resolveNodeProfileId,
   resolveNodeRuntimeKind,
   toPreparedNodeResult,
@@ -73,18 +73,18 @@ export async function prepareAgentNode(options: {
   const mergedEnv =
     Object.keys(workspaceEnv).length > 0 ? { ...agentEnv, ...workspaceEnv } : agentEnv
   const hasActiveStatus = isActiveAgentStatus(node.status)
-  const hasRecoverableStatus = isRecoverableAgentWindowStatus(node.status)
+  const isConversationResumable = !isAgentConversationAbandoned(node.status)
   const sanitizedAgent = await resolvePreparationAgentBinding(
     node,
     options.agent,
-    hasRecoverableStatus,
+    isConversationResumable,
     Boolean(binding),
   )
   const shouldAutoResumeAgent =
-    hasRecoverableStatus && isResumeSessionBindingVerified(sanitizedAgent)
+    isConversationResumable && isResumeSessionBindingVerified(sanitizedAgent)
   const shouldRelaunchBlankAgent =
     !binding &&
-    hasRecoverableStatus &&
+    isConversationResumable &&
     !isResumeSessionBindingVerified(sanitizedAgent) &&
     sanitizedAgent.prompt.trim().length === 0
   const agentLaunchContext = await resolvePrepareOrReviveLaunchContext({

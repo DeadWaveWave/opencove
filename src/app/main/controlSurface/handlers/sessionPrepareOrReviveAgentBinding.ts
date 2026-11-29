@@ -9,11 +9,11 @@ import { resolvePendingResumeSessionId } from './sessionPrepareOrReviveResumeBin
 export async function resolvePreparationAgentBinding(
   node: NormalizedPersistedNode,
   agent: PersistedAgentLike,
-  hasRecoverableStatus: boolean,
+  isConversationResumable: boolean,
   owned: boolean,
 ): Promise<PersistedAgentLike> {
   const resolvedPendingResumeSessionId =
-    !owned && hasRecoverableStatus && !isResumeSessionBindingVerified(agent)
+    !owned && isConversationResumable && !isResumeSessionBindingVerified(agent)
       ? await resolvePendingResumeSessionId(node, agent)
       : null
   return resolvedPendingResumeSessionId

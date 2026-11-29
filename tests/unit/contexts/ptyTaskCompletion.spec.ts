@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   appendInactiveTerminalScrollback,
   resolveInactiveTerminalNodeForSession,
-  updateWorkspacesWithAgentExit,
   updateWorkspacesWithAgentRunState,
 } from '../../../src/app/renderer/shell/hooks/usePtyWorkspaceRuntimeSync'
+import { updateWorkspacesWithAgentExit } from '../../../src/app/renderer/shell/hooks/legacyAgentExitWriter'
 import { useScrollbackStore } from '../../../src/contexts/workspace/presentation/renderer/store/useScrollbackStore'
 import type { WorkspaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
 

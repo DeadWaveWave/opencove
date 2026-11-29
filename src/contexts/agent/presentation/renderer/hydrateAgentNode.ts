@@ -140,10 +140,6 @@ export async function hydrateAgentNode({
     }
   }
 
-  const hasActiveAgentStatus =
-    node.data.status === 'running' ||
-    node.data.status === 'standby' ||
-    node.data.status === 'restoring'
   const hasRecoverableAgentStatus = node.data.status !== 'stopped'
 
   const resolvedPendingResumeSessionId =
@@ -306,10 +302,6 @@ export async function hydrateAgentNode({
         sessionId: spawned.sessionId,
         profileId: spawned.profileId ?? terminalProfileId,
         runtimeKind: spawned.runtimeKind ?? node.data.runtimeKind,
-        status: hasActiveAgentStatus ? ('stopped' as const) : node.data.status,
-        endedAt: hasActiveAgentStatus
-          ? (node.data.endedAt ?? new Date().toISOString())
-          : node.data.endedAt,
         lastError: null,
         agent: sanitizedAgent,
       },

@@ -210,6 +210,14 @@
       },
       "reason": "Infers the runtime kind (WSL, Windows or POSIX) from the shell path for profiles saved without one; wsl.exe is the Windows WSL launcher that decides the WSL case.",
       "decidedIn": "#642"
+    },
+    "agent-exit-renderer-writer": {
+      "kind": "peer-version",
+      "expires": {
+        "until": "0.7.0"
+      },
+      "reason": "Desktop can reuse an older Worker that does not record agent exits; the renderer writes exit fields only when the connected Worker lacks features.agentExitObservationV1.",
+      "decidedIn": "#786"
     }
   }
 }
