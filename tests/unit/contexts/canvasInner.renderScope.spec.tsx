@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import { WorkspaceCanvas } from '../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
+import { ROW } from '../../support/nodeDragHarness'
 import { createRowNodes } from '../../support/canvasSelectionFixtures'
 import {
   seedWorkspaceCanvasStore,
@@ -44,6 +45,10 @@ const reactFlowInstance = vi.hoisted(() => ({
   setCenter: () => undefined,
   getViewport: () => ({ x: 0, y: 0, zoom: 1 }),
   setViewport: () => undefined,
+}))
+
+const reactFlowHandlers = vi.hoisted(() => ({
+  onNodesChange: null as null | ((changes: unknown[]) => void),
 }))
 
 // A faithful enough React Flow store: `useStore` subscribes to it, so a change of
@@ -97,13 +102,16 @@ vi.mock('@xyflow/react', async importOriginal => {
       nodes,
       panOnDrag,
       selectionOnDrag,
+      onNodesChange,
       children,
     }: {
       nodes: Array<{ id: string; type: string; data: unknown; selected?: boolean }>
       children?: React.ReactNode
       panOnDrag?: boolean
       selectionOnDrag?: boolean
+      onNodesChange?: (changes: unknown[]) => void
     }) => {
+      reactFlowHandlers.onNodesChange = onNodesChange ?? null
       reactFlowStoreApi.state.nodes = nodes
       return (
         <div
@@ -197,6 +205,30 @@ describe('WorkspaceCanvasInner render scope', () => {
     pressShift('keyup')
     expect(screen.getByTestId('flow').dataset.panOnDrag).toBe('true')
     expect(screen.getByTestId('flow').dataset.selectionOnDrag).toBe('false')
+    expect(innerRenders.count - before).toBe(0)
+  })
+
+  // Guard (S9 of #647, PR 2): a node drag frame writes the canvas store and renders the leaves
+  // that subscribe to it, never Inner. The start and the release of a gesture write the canvas
+  // store too, since the gesture's shared facts live there now; none of them renders Inner.
+  it('renders no Inner commit for the 120 frames of a node drag', async () => {
+    stubOpencoveApi()
+    seedWorkspaceCanvasStore({ nodes: ROW() })
+    render(<CanvasHarness />)
+    await act(async () => {})
+    const before = innerRenders.count
+
+    for (let frame = 1; frame <= 120; frame += 1) {
+      act(() => {
+        reactFlowHandlers.onNodesChange?.([
+          { type: 'position', id: 'a', position: { x: frame, y: 30 }, dragging: true },
+        ])
+      })
+    }
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 60))
+    })
+
     expect(innerRenders.count - before).toBe(0)
   })
 })

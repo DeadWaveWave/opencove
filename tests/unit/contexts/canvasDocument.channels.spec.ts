@@ -122,6 +122,18 @@ const ALLOWED_FILES: Record<string, readonly string[]> = {
   setIsShiftPressed: [],
   spaceNavigationAnchorIdRef: [],
   ignoreNextPaneClickRef: ['~/hooks/useIgnoredPaneClick.ts'],
+  // Retired by S9 (PR 2): the marquee session, the node drag gesture's shared facts and the
+  // drag-surface mode live in the canvas store (`interaction.selectionDraft`, `interaction.nodeDrag`
+  // and `selection.dragSurfaceMode`), written by named commands. The pending scrollbacks are
+  // private to the node store, which no longer returns them.
+  selectionDraftRef: [],
+  exclusiveNodeDragAnchorIdRef: [],
+  isNodeDraggingRef: [],
+  nodeDragPointerAnchorRef: [],
+  dragBaselinePositionByIdRef: [],
+  dragBaselineSpaceRectByIdRef: [],
+  pendingScrollbackByNodeRef: [],
+  useWorkspaceCanvasWorkspaceReset: [],
   setWorkspaceViewport: [
     'src/contexts/workspace/presentation/renderer/store/canvasStoreContext.tsx',
     'src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands.ts',

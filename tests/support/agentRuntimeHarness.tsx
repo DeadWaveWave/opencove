@@ -154,6 +154,8 @@ export interface TwoWorkspaces<Result> {
   flushes: FlushRecord[]
   /** Shows workspace B: the provider and the app store's active workspace move together. */
   showB: () => void
+  /** Shows workspace A again. */
+  showA: () => void
 }
 
 /**
@@ -222,6 +224,13 @@ export function renderInTwoWorkspaces<Result>(
       act(() => {
         shown = WORKSPACE_B
         useAppStore.setState({ activeWorkspaceId: WORKSPACE_B })
+        view.rerender()
+      })
+    },
+    showA: () => {
+      act(() => {
+        shown = WORKSPACE_A
+        useAppStore.setState({ activeWorkspaceId: WORKSPACE_A })
         view.rerender()
       })
     },

@@ -519,3 +519,43 @@ describe('a select or remove batch in the middle of a drag', () => {
     })
   })
 })
+
+// #647 S9 (PR 2): the canvas is not keyed by workspace, and the gesture's state belongs to the
+// workspace's canvas store. A switch ends the gesture in the store it leaves, so a batch that still
+// reaches the old workspace's callback is a settled move: no release projection, no pushed windows.
+describe('a workspace switch in the middle of a node drag', () => {
+  const scenario = () => {
+    const [inside, dragged, pushed] = createRowNodes(['inside', 'dragged', 'pushed']).map(sizedNode)
+    const nodes = [
+      { ...inside, position: { x: 24, y: 24 } },
+      { ...dragged, position: { x: 24, y: 700 } },
+      { ...pushed, position: { x: 560, y: 24 } },
+    ]
+    const space = createSpace('space', { x: 0, y: 0, width: 520, height: 360 }, ['inside'])
+    return setup(nodes, { spaces: [space] })
+  }
+
+  it('settles a late drop on the old workspace without pushing the windows the gesture would have', () => {
+    const { view, runFrames, harness, switchTo } = scenario()
+    const lateBatch = view.result.current.apply
+    act(() => lateBatch(drag('dragged', 60, 200)))
+    runFrames()
+    expect(view.result.current.readInteraction().liveNodes).not.toBeNull()
+
+    switchTo('workspace-b')
+    act(() => lateBatch(drop('dragged', 60, 200)))
+
+    const after = harness.readStoreDocument().nodes
+    expect(after.find(node => node.id === 'pushed')?.position).toEqual({ x: 560, y: 24 })
+    expect(after.find(node => node.id === 'inside')?.position).toEqual({ x: 24, y: 24 })
+  })
+
+  it('starts the next workspace with no gesture: its first batch is not a continuation', () => {
+    const { view, switchTo } = scenario()
+    act(() => view.result.current.apply(drag('dragged', 60, 200)))
+
+    switchTo('workspace-b')
+
+    expect(view.result.current.readInteraction().liveNodes).toBeNull()
+  })
+})

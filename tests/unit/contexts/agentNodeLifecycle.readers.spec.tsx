@@ -181,6 +181,59 @@ describe('the agent lifecycle in two workspaces', () => {
     expect(nodeOf(B, 'agent-b').data.sessionId).toBe('agent-b-runtime')
   })
 
+  // Decision 10 of S9 (#647): the launch fence is the node store's own memory and outlives a
+  // switch. A launch that started before an A -> B -> A round trip must be fenced out by one that
+  // started after it; a fence that restarted with the workspace would let both pass.
+  it('fences out a launch that started before a round trip with one that started after it', async () => {
+    const resolvers: Array<() => void> = []
+    const sessions = ['runtime-before', 'runtime-after']
+    const launch = vi.fn(async () => {
+      const index = resolvers.length
+      await new Promise<void>(resolve => resolvers.push(resolve))
+      return {
+        sessionId: sessions[index],
+        profileId: null,
+        runtimeKind: 'posix',
+        effectiveModel: 'gpt-5.2-codex',
+        resumeSessionId: null,
+      }
+    })
+    const kill = vi.fn(async () => undefined)
+    stubOpencoveApi({
+      agent: { launch },
+      pty: { kill },
+      workspace: { ensureDirectory: vi.fn(async () => undefined) },
+    })
+    const { view, showA, showB } = renderLifecycle({
+      a: { nodes: [agentNode('agent-a', { sessionId: '' })] },
+      b: { nodes: [agentNode('agent-b')] },
+    })
+
+    let before!: Promise<void>
+    act(() => {
+      before = view.result.current.launchAgentInNode('agent-a', 'new')
+    })
+    await waitFor(() => expect(launch).toHaveBeenCalledTimes(1))
+    showB()
+    showA()
+    let after!: Promise<void>
+    act(() => {
+      after = view.result.current.launchAgentInNode('agent-a', 'new')
+    })
+    await waitFor(() => expect(launch).toHaveBeenCalledTimes(2))
+    await act(async () => {
+      resolvers[1]()
+      await after
+    })
+    await act(async () => {
+      resolvers[0]()
+      await before
+    })
+
+    expect(kill).toHaveBeenCalledExactlyOnceWith({ sessionId: 'runtime-before' })
+    expect(nodeOf(A, 'agent-a').data.sessionId).toBe('runtime-after')
+  })
+
   it('launches a node of the shown workspace after a switch', async () => {
     const launched = stubLaunch('runtime-b')
     launched.resolve()

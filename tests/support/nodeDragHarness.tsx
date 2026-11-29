@@ -89,10 +89,18 @@ export function setupNodeDrag(
   options: { spaces?: WorkspaceSpaceState[]; magneticSnapping?: boolean } = {},
 ) {
   const harness = createCanvasDocumentHarness({ nodes, spaces: options.spaces })
+  let shown = harness.workspaceId
   const view = renderCanvasNodeStore(harness, {
     extend: useDragUnderTest,
     magneticSnapping: options.magneticSnapping,
+    shownWorkspaceId: () => shown,
   })
+  /** Shows another workspace: the canvas store provider replaces the store in the same render. */
+  const switchTo = (workspaceId: string) =>
+    act(() => {
+      shown = workspaceId
+      view.rerender()
+    })
   const runFrames = stubFrames()
   /** The y of node `id` as the host shows it, as the document holds it, and in the overlay. */
   const yOf = {
@@ -113,5 +121,5 @@ export function setupNodeDrag(
       offset: { x: 0, y: 0 },
     }
   }
-  return { harness, view, runFrames, yOf, liveIds, grab }
+  return { harness, view, runFrames, yOf, liveIds, grab, switchTo }
 }

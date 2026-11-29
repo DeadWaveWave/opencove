@@ -7,6 +7,8 @@ import type { WorkspaceCanvasViewProps } from '../WorkspaceCanvasView.types'
 import type { useWorkspaceCanvasState } from './useCanvasState'
 import type { useWorkspaceCanvasSpaceDrag } from './useSpaceDrag'
 import type { useIgnoredPaneClick } from './useIgnoredPaneClick'
+import type { WorkspaceCanvasNodeDragSession } from './useNodeDragSession.types'
+import type * as workspaceCanvasHooks from './index'
 import type { useWorkspaceCanvasLabelColorFilter } from './useLabelColorFilter'
 import type {
   UseWorkspaceCanvasNodesStoreParams,
@@ -229,5 +231,38 @@ describe('the retired canvas channels', () => {
     expect(paneClick.ignoreNextPaneClickRef).toBeUndefined()
     // @ts-expect-error -- setLabelColorFilter is retired; call toggleLabelColorFilter (#647 S9)
     expect(labelFilter.setLabelColorFilter).toBeUndefined()
+  })
+
+  // #647 S9 (PR 2): the marquee session lives in the canvas store's `interaction` slice, written
+  // only by the marquee's owner. The canvas state keeps no ref to it.
+  it('do not keep the marquee session in the canvas state', () => {
+    const canvasState = {} as ReturnType<typeof useWorkspaceCanvasState>
+
+    // @ts-expect-error -- selectionDraftRef is retired; read interaction.selectionDraft (#647 S9)
+    expect(canvasState.selectionDraftRef).toBeUndefined()
+  })
+
+  // #647 S9 (PR 2): the node drag gesture's shared facts (pointer anchor, exclusive anchor,
+  // dragging flag, baselines) live in `interaction.nodeDrag`. The session and the node store hand
+  // out no ref to them, and the reset hook that cleared the exclusive anchor is gone.
+  it('do not hand out refs to the node drag gesture from the session or the node store', () => {
+    const session = {} as WorkspaceCanvasNodeDragSession
+    const store = {} as UseWorkspaceCanvasNodesStoreResult
+
+    // @ts-expect-error -- nodeDragPointerAnchorRef is retired; read interaction.nodeDrag (#647 S9)
+    expect(session.nodeDragPointerAnchorRef).toBeUndefined()
+    // @ts-expect-error -- dragBaselinePositionByIdRef is retired; read interaction.nodeDrag (#647 S9)
+    expect(session.dragBaselinePositionByIdRef).toBeUndefined()
+    // @ts-expect-error -- dragBaselineSpaceRectByIdRef is retired; read interaction.nodeDrag (#647 S9)
+    expect(session.dragBaselineSpaceRectByIdRef).toBeUndefined()
+    // @ts-expect-error -- isNodeDraggingRef is retired; read interaction.nodeDrag (#647 S9)
+    expect(store.isNodeDraggingRef).toBeUndefined()
+    // @ts-expect-error -- pendingScrollbackByNodeRef is private to the node store (#647 S9)
+    expect(store.pendingScrollbackByNodeRef).toBeUndefined()
+  })
+
+  it('do not keep a reset hook for the exclusive drag anchor', () => {
+    // @ts-expect-error -- useWorkspaceCanvasWorkspaceReset is retired; the anchor is in the store (#647 S9)
+    expect(({} as typeof workspaceCanvasHooks).useWorkspaceCanvasWorkspaceReset).toBeUndefined()
   })
 })
