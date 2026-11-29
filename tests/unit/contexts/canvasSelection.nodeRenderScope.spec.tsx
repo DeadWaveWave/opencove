@@ -10,20 +10,24 @@ import {
 } from '../../support/workspaceCanvasStoreHarness'
 import { agentSettingsProps } from '../../support/agentSettingsReader'
 
-const canvasStateCalls = vi.hoisted(() => ({ count: 0 }))
+// Inner calls the node store once per render and keeps calling it after S9, so its calls count
+// Inner's renders (commits).
+const innerCommits = vi.hoisted(() => ({ count: 0 }))
 
 vi.mock(
-  '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasState',
+  '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore',
   async importOriginal => {
     const actual =
       await importOriginal<
-        typeof import('../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasState')
+        typeof import('../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore')
       >()
     return {
       ...actual,
-      useWorkspaceCanvasState: (...args: Parameters<typeof actual.useWorkspaceCanvasState>) => {
-        canvasStateCalls.count += 1
-        return actual.useWorkspaceCanvasState(...args)
+      useWorkspaceCanvasNodesStore: (
+        ...args: Parameters<typeof actual.useWorkspaceCanvasNodesStore>
+      ) => {
+        innerCommits.count += 1
+        return actual.useWorkspaceCanvasNodesStore(...args)
       },
     }
   },
@@ -191,32 +195,32 @@ function CanvasHarness() {
 }
 
 // A node selection change is one write to the canvas store and no write to the document (S7,
-// PR 3): the change path publishes the selection and writes nothing when a batch only selects. So
-// Inner and its hooks render once per select batch that changes the selection, and not at all for
-// an equal one. Before S7 a select batch also wrote the document (the `selected` mirror) and Inner
-// rendered twice; an equal batch rendered once for that write.
-const RENDERS_PER_SELECT_BATCH = 1
+// PR 3): the change path publishes the selection and writes nothing when a batch only selects. The
+// flow host subscribes to the selection (S9 of #647, Decision 2), so Inner and its hooks do not
+// render for a select batch at all. Before S9 Inner rendered once per batch that changed the
+// selection, for `useCanvasState`'s subscription.
+const RENDERS_PER_SELECT_BATCH = 0
 const RENDERS_PER_EQUAL_SELECT_BATCH = 0
 
 describe('WorkspaceCanvas node selection render scope', () => {
-  it('renders the canvas state hooks the same number of times for one select change', async () => {
+  it('renders Inner the same number of times for one select change', async () => {
     stubOpencoveApi()
     seedWorkspaceCanvasStore({ nodes: createRowNodes(['a', 'b']) })
     render(<CanvasHarness />)
     await act(async () => {})
     expect(screen.getByTestId('selected-ids').textContent).toBe('')
 
-    const before = canvasStateCalls.count
+    const before = innerCommits.count
     fireEvent.click(screen.getByTestId('select-a'))
     await act(async () => {})
 
     expect(screen.getByTestId('selected-ids').textContent).toBe('a')
-    expect(canvasStateCalls.count - before).toBe(RENDERS_PER_SELECT_BATCH)
+    expect(innerCommits.count - before).toBe(RENDERS_PER_SELECT_BATCH)
   })
 
   // The selection store keeps an equal write as the same array and notifies nobody, and the
   // document is not written.
-  it('renders the canvas state hooks the same number of times for an equal select change', async () => {
+  it('renders Inner the same number of times for an equal select change', async () => {
     stubOpencoveApi()
     seedWorkspaceCanvasStore({ nodes: createRowNodes(['a', 'b']) })
     render(<CanvasHarness />)
@@ -225,35 +229,35 @@ describe('WorkspaceCanvas node selection render scope', () => {
     await act(async () => {})
     expect(screen.getByTestId('selected-ids').textContent).toBe('a')
 
-    const before = canvasStateCalls.count
+    const before = innerCommits.count
     fireEvent.click(screen.getByTestId('select-a'))
     await act(async () => {})
 
-    expect(canvasStateCalls.count - before).toBe(RENDERS_PER_EQUAL_SELECT_BATCH)
+    expect(innerCommits.count - before).toBe(RENDERS_PER_EQUAL_SELECT_BATCH)
   })
 
   // React Flow's `nodesSelectionActive` follows the selection (shown for a non-empty selection,
   // cleared for none). The subscription lives in a leaf, so its change renders the leaf and not the
   // canvas: the first selection and the clear to none cost the same one render as any other
   // select batch (S7, PR 3; before, Inner subscribed and rendered a second time).
-  it('renders the canvas state hooks once for the first selection and for clearing to none', async () => {
+  it('renders Inner as often for the first selection and for clearing to none', async () => {
     stubOpencoveApi()
     seedWorkspaceCanvasStore({ nodes: createRowNodes(['a', 'b']) })
     reactFlowStoreApi.setState({ nodesSelectionActive: false, userSelectionActive: false })
     render(<CanvasHarness />)
     await act(async () => {})
 
-    let before = canvasStateCalls.count
+    let before = innerCommits.count
     fireEvent.click(screen.getByTestId('select-a'))
     await act(async () => {})
     expect(reactFlowStoreApi.state.nodesSelectionActive).toBe(true)
-    expect(canvasStateCalls.count - before).toBe(RENDERS_PER_SELECT_BATCH)
+    expect(innerCommits.count - before).toBe(RENDERS_PER_SELECT_BATCH)
 
-    before = canvasStateCalls.count
+    before = innerCommits.count
     fireEvent.click(screen.getByTestId('deselect-a'))
     await act(async () => {})
     expect(screen.getByTestId('selected-ids').textContent).toBe('')
     expect(reactFlowStoreApi.state.nodesSelectionActive).toBe(false)
-    expect(canvasStateCalls.count - before).toBe(RENDERS_PER_SELECT_BATCH)
+    expect(innerCommits.count - before).toBe(RENDERS_PER_SELECT_BATCH)
   })
 })

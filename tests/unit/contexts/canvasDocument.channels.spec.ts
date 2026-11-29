@@ -147,6 +147,31 @@ const ALLOWED_FILES: Record<string, readonly string[]> = {
   setDropTargetDirectoryUri: ['~/view/WorkspaceSpaceExplorerOverlay.actions.ts'],
   setSelectionDraft: [],
   setLabelColorFilter: ['~/hooks/useLabelColorFilter.ts'],
+  // Retired by S9 (PR 4): the document reaches the canvas by subscription, and Inner subscribes to
+  // nothing. The canvas state hook, the lifecycle, runtime, view model and menu action pass-throughs
+  // and the explorer adapter are gone; their parts went to the leaves and to `CanvasEffects`. The
+  // canvas writes the active Space, the minimap flag and the archive record through the commands
+  // bound to its workspace, so the shell's "active workspace at call time" callbacks are gone from
+  // the canvas. What is left of the two names is the shell's own minimap toggle, and the Space
+  // worktree window's own prop that the windows leaf fills with the bound command.
+  useWorkspaceCanvasState: [],
+  useWorkspaceCanvasLifecycleBindings: [],
+  useWorkspaceCanvasRuntimeBindings: [],
+  useWorkspaceCanvasRuntimeIntegrations: [],
+  useWorkspaceCanvasViewModel: [],
+  useWorkspaceCanvasMenuActions: [],
+  useCanvasSpaceExplorer: [],
+  onActiveSpaceChange: [],
+  onMinimapVisibilityChange: [
+    'src/app/renderer/shell/AppShell.tsx',
+    'src/app/renderer/shell/components/AppShellOverlays.tsx',
+  ],
+  onAppendSpaceArchiveRecord: [
+    'src/contexts/worktree/presentation/renderer/windows/SpaceWorktreeWindow.tsx',
+    'src/contexts/worktree/presentation/renderer/windows/SpaceWorktreeWindow.types.ts',
+    'src/contexts/worktree/presentation/renderer/windows/useSpaceWorktreeArchiveState.ts',
+    '~/view/WorkspaceCanvasWindows.tsx',
+  ],
   setWorkspaceViewport: [
     'src/contexts/workspace/presentation/renderer/store/canvasStoreContext.tsx',
     'src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands.ts',

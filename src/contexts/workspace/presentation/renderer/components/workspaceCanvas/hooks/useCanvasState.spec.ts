@@ -266,3 +266,49 @@ describe('the retired canvas channels', () => {
     expect(({} as typeof workspaceCanvasHooks).useWorkspaceCanvasWorkspaceReset).toBeUndefined()
   })
 })
+
+// #647 S9 (PR 4): the document reaches the canvas by subscription, and Inner subscribes to
+// nothing. The canvas takes no document prop and no callback that writes "the active workspace":
+// it writes through the document commands bound to its own workspace. Each directive fails
+// `pnpm check` as unused the day its name comes back.
+describe('the document props of the canvas', () => {
+  it('are not part of the canvas props', () => {
+    const props = {} as WorkspaceCanvasProps
+
+    // @ts-expect-error -- nodes is retired; leaves subscribe with useCanvasDocument (#647 S9)
+    expect(props.nodes).toBeUndefined()
+    // @ts-expect-error -- spaces is retired; leaves subscribe with useCanvasDocument (#647 S9)
+    expect(props.spaces).toBeUndefined()
+    // @ts-expect-error -- isMinimapVisible is retired; the minimap dock subscribes itself (#647 S9)
+    expect(props.isMinimapVisible).toBeUndefined()
+    // @ts-expect-error -- onActiveSpaceChange is retired; use the bound setActiveSpace (#647 S9)
+    expect(props.onActiveSpaceChange).toBeUndefined()
+    // @ts-expect-error -- onMinimapVisibilityChange is retired; use the bound setMinimapVisible (#647 S9)
+    expect(props.onMinimapVisibilityChange).toBeUndefined()
+    // @ts-expect-error -- onAppendSpaceArchiveRecord is retired; use the bound appendSpaceArchiveRecord (#647 S9)
+    expect(props.onAppendSpaceArchiveRecord).toBeUndefined()
+  })
+
+  it('are not part of the canvas view props or the node store parameters', () => {
+    const viewProps = {} as WorkspaceCanvasViewProps
+    const params = {} as UseWorkspaceCanvasNodesStoreParams
+
+    // @ts-expect-error -- isMinimapVisible is retired; the minimap dock subscribes itself (#647 S9)
+    expect(viewProps.isMinimapVisible).toBeUndefined()
+    // @ts-expect-error -- onMinimapVisibilityChange is retired; the dock writes the bound command (#647 S9)
+    expect(viewProps.onMinimapVisibilityChange).toBeUndefined()
+    // @ts-expect-error -- onAppendSpaceArchiveRecord is retired; the windows leaf writes the bound command (#647 S9)
+    expect(viewProps.onAppendSpaceArchiveRecord).toBeUndefined()
+    // @ts-expect-error -- canConvertSelectedNoteToTask is retired; the menus subscribe to the selection (#647 S9)
+    expect(viewProps.canConvertSelectedNoteToTask).toBeUndefined()
+    // @ts-expect-error -- nodes is retired; the node store reads the document when it runs (#647 S9)
+    expect(params.nodes).toBeUndefined()
+  })
+
+  it('are not part of the host props', () => {
+    const hostProps = {} as ComponentProps<typeof CanvasFlowHost>
+
+    // @ts-expect-error -- committedNodes is retired; the host subscribes to the document (#647 S9)
+    expect(hostProps.committedNodes).toBeUndefined()
+  })
+})
