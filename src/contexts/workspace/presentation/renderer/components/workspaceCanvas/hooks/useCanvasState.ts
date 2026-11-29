@@ -30,7 +30,6 @@ export function useWorkspaceCanvasState({
   isShiftPressed: boolean
   setIsShiftPressed: React.Dispatch<React.SetStateAction<boolean>>
   canvasRef: React.RefObject<HTMLDivElement | null>
-  restoredViewportWorkspaceIdRef: React.MutableRefObject<string | null>
   selectionDraftRef: React.MutableRefObject<SelectionDraftState | null>
   inputModalityStateRef: React.MutableRefObject<ReturnType<typeof createCanvasInputModalityState>>
   isShiftPressedRef: React.MutableRefObject<boolean>
@@ -50,7 +49,6 @@ export function useWorkspaceCanvasState({
   const [isCanvasWheelGestureCaptureActive, setIsCanvasWheelGestureCaptureActive] = useState(false)
 
   const canvasRef = useRef<HTMLDivElement>(null)
-  const restoredViewportWorkspaceIdRef = useRef<string | null>(null)
   const selectionDraftRef = useRef<SelectionDraftState | null>(null)
   const inputModalityStateRef = useRef(createCanvasInputModalityState('mouse'))
   const isShiftPressedRef = useRef(false)
@@ -102,7 +100,6 @@ export function useWorkspaceCanvasState({
     isShiftPressed,
     setIsShiftPressed,
     canvasRef,
-    restoredViewportWorkspaceIdRef,
     selectionDraftRef,
     inputModalityStateRef,
     isShiftPressedRef,

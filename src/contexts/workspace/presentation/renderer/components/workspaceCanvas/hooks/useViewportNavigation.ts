@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef } from 'react'
-import type { Edge, Node, ReactFlowInstance, Viewport } from '@xyflow/react'
+import { useEffectEvent, useLayoutEffect, useRef } from 'react'
+import type { Edge, Node, ReactFlowInstance } from '@xyflow/react'
 import type { TerminalNodeData } from '../../../types'
+import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
 import { focusNodeInViewport } from '../helpers'
 import { clearWindowFocus, showWindowFocus } from '../view/windowSignals/windowFocus'
 import { requestViewportNodeInputFocus } from '../requestViewportNodeInputFocus'
@@ -8,8 +9,6 @@ import { requestViewportNodeInputFocus } from '../requestViewportNodeInputFocus'
 export function useWorkspaceCanvasViewportNavigation({
   canvasRef,
   workspaceId,
-  persistedViewport,
-  restoredViewportWorkspaceIdRef,
   reactFlow,
   focusNodeId,
   focusNodeInput,
@@ -22,8 +21,6 @@ export function useWorkspaceCanvasViewportNavigation({
 }: {
   canvasRef: React.RefObject<HTMLDivElement | null>
   workspaceId: string
-  persistedViewport: Viewport
-  restoredViewportWorkspaceIdRef: React.MutableRefObject<string | null>
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
   focusNodeId?: string | null
   focusNodeInput?: boolean
@@ -53,12 +50,15 @@ export function useWorkspaceCanvasViewportNavigation({
   // Cancel the previous workspace before layout navigation installs its next input request.
   useLayoutEffect(() => () => cancelInputFocusRef.current?.(), [workspaceId])
 
-  useLayoutEffect(() => {
-    if (!reactFlow.viewportInitialized) {
-      return
-    }
+  // The workspace this canvas shows. The reader changes identity exactly with the workspace, so it
+  // keys the entry below, and the entry reads the committed camera through it when it runs.
+  const readDocument = useReadCanvasDocument()
 
-    const isWorkspaceViewportPending = restoredViewportWorkspaceIdRef.current !== workspaceId
+  // Places the camera for the focus request and the workspace as they are when it runs. `entering`
+  // is true once per entry: the request's target replaces the restore, and without a target the
+  // committed viewport is applied. A later run only serves a request that has not been served yet
+  // (a new sequence, or a target that appeared later) and never restores.
+  const applyViewportIntent = useEffectEvent((entering: boolean): void => {
     const sequence = focusSequence ?? 0
     const nodeRequestKey = focusNodeId ? `${workspaceId}:node:${focusNodeId}:${sequence}` : null
     const spaceRequestKey = focusSpaceId ? `${workspaceId}:space:${focusSpaceId}:${sequence}` : null
@@ -69,13 +69,12 @@ export function useWorkspaceCanvasViewportNavigation({
       focusedSpaceRequestKeyRef.current = null
     }
     const hasPendingNodeRequest =
-      nodeRequestKey !== null &&
-      (isWorkspaceViewportPending || focusedNodeRequestKeyRef.current !== nodeRequestKey)
+      nodeRequestKey !== null && (entering || focusedNodeRequestKeyRef.current !== nodeRequestKey)
     const hasPendingSpaceRequest =
       spaceRequestKey !== null &&
-      (isWorkspaceViewportPending || focusedSpaceRequestKeyRef.current !== spaceRequestKey)
+      (entering || focusedSpaceRequestKeyRef.current !== spaceRequestKey)
 
-    if (!isWorkspaceViewportPending && !hasPendingNodeRequest && !hasPendingSpaceRequest) {
+    if (!entering && !hasPendingNodeRequest && !hasPendingSpaceRequest) {
       if (!nodeRequestKey || focusNodeInput !== true) {
         cancelInputFocusRef.current?.()
       }
@@ -84,45 +83,56 @@ export function useWorkspaceCanvasViewportNavigation({
 
     cancelInputFocusRef.current?.()
 
-    const applyViewportIntent = (): void => {
-      restoredViewportWorkspaceIdRef.current = workspaceId
-
-      if (hasPendingNodeRequest && nodeRequestKey && focusNodeId) {
-        const target = expandNode(focusNodeId)
-        if (target) {
-          focusedNodeRequestKeyRef.current = nodeRequestKey
-          focusNodeInViewport(reactFlow, target, {
-            duration: 220,
-            zoom: focusNodeTargetZoom,
-          })
-          if (canvasRef.current) {
-            showWindowFocus(canvasRef.current, target.id)
-          }
-          if (focusNodeInput === true) {
-            cancelInputFocusRef.current = requestViewportNodeInputFocus(target.id)
-          }
-          return
+    if (hasPendingNodeRequest && nodeRequestKey && focusNodeId) {
+      const target = expandNode(focusNodeId)
+      if (target) {
+        focusedNodeRequestKeyRef.current = nodeRequestKey
+        focusNodeInViewport(reactFlow, target, {
+          duration: 220,
+          zoom: focusNodeTargetZoom,
+        })
+        if (canvasRef.current) {
+          showWindowFocus(canvasRef.current, target.id)
         }
-      }
-
-      if (
-        hasPendingSpaceRequest &&
-        spaceRequestKey &&
-        focusSpaceId &&
-        focusSpaceInViewport(focusSpaceId)
-      ) {
-        focusedSpaceRequestKeyRef.current = spaceRequestKey
+        if (focusNodeInput === true) {
+          cancelInputFocusRef.current = requestViewportNodeInputFocus(target.id)
+        }
         return
-      }
-
-      if (isWorkspaceViewportPending) {
-        void reactFlow.setViewport(persistedViewport, { duration: 0 })
       }
     }
 
-    // Readiness is explicit: restore before passive creation focus, without a delayed
-    // frame that could overwrite a newer navigation or user gesture.
-    applyViewportIntent()
+    if (
+      hasPendingSpaceRequest &&
+      spaceRequestKey &&
+      focusSpaceId &&
+      focusSpaceInViewport(focusSpaceId)
+    ) {
+      focusedSpaceRequestKeyRef.current = spaceRequestKey
+      return
+    }
+
+    if (entering) {
+      void reactFlow.setViewport(readDocument().viewport, { duration: 0 })
+    }
+  })
+
+  // The entry: once React Flow is initialized for this workspace, and once more for each later
+  // workspace. Readiness is explicit: restore before passive creation focus, without a delayed
+  // frame that could overwrite a newer navigation or user gesture. The event function is left out
+  // of the list on purpose; it reads the latest render, and listing it would rerun the entry on
+  // every render.
+  useLayoutEffect(() => {
+    if (reactFlow.viewportInitialized) {
+      applyViewportIntent(true)
+    }
+  }, [readDocument, reactFlow.viewportInitialized])
+
+  // A request that arrives after the entry, or whose target appears later. It runs after the entry
+  // in the entry's own commit, finds the request served there, and does nothing.
+  useLayoutEffect(() => {
+    if (reactFlow.viewportInitialized) {
+      applyViewportIntent(false)
+    }
   }, [
     canvasRef,
     focusNodeId,
@@ -132,9 +142,7 @@ export function useWorkspaceCanvasViewportNavigation({
     focusSpaceId,
     focusSpaceInViewport,
     nodes,
-    persistedViewport,
     reactFlow,
-    restoredViewportWorkspaceIdRef,
     expandNode,
     workspaceId,
   ])

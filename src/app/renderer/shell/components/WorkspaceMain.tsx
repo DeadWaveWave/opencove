@@ -109,7 +109,6 @@ function WorkspaceMainComponent({
         worktreesRoot={activeWorkspace.worktreesRoot}
         nodes={activeWorkspace.nodes}
         onAppendSpaceArchiveRecord={onAppendSpaceArchiveRecord}
-        viewport={activeWorkspace.viewport}
         isMinimapVisible={activeWorkspace.isMinimapVisible}
         onMinimapVisibilityChange={onMinimapVisibilityChange}
         onChangePreserveWindowSizesOnArrange={onChangePreserveWindowSizesOnArrange}

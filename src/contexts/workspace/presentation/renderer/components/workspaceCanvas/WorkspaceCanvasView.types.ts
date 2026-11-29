@@ -1,5 +1,5 @@
 import type * as React from 'react'
-import type { Edge, Node, NodeTypes, OnNodesChange, Viewport } from '@xyflow/react'
+import type { Edge, Node, NodeTypes, OnNodesChange } from '@xyflow/react'
 import type { WorkspacePathOpenerId } from '@shared/contracts/dto'
 import type { LabelColor, NodeLabelColorOverride } from '@shared/types/labelColor'
 import type {
@@ -70,7 +70,6 @@ export interface WorkspaceCanvasViewProps {
     nodes: Node<TerminalNodeData>[],
   ) => void
   onSelectionDragStop: (event: React.MouseEvent, nodes: Node<TerminalNodeData>[]) => void
-  viewport: Viewport
   isTrackpadCanvasMode: boolean
   useManualCanvasWheelGestures: boolean
   isShiftPressed: boolean

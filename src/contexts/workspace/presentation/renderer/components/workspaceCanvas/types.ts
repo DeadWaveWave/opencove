@@ -9,7 +9,6 @@ import type {
   WorkspaceNodeKind,
   WorkspaceSpaceRect,
   WorkspaceSpaceState,
-  WorkspaceViewport,
 } from '../../types'
 import type {
   AgentSettings,
@@ -43,7 +42,6 @@ export interface WorkspaceCanvasProps {
   onOpenSpaceContextMenu?: (spaceId: string, anchor: { x: number; y: number }) => void
   shortcutsEnabled?: boolean
   onAppendSpaceArchiveRecord: (record: SpaceArchiveRecord) => void
-  viewport: WorkspaceViewport
   isMinimapVisible: boolean
   onMinimapVisibilityChange: (isVisible: boolean) => void
   agentSettings: AgentSettings
