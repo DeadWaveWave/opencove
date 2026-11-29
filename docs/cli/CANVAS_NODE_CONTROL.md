@@ -290,6 +290,8 @@ Node get/list/create, agent get/list and context node summaries expose creation 
 
 Lineage survives renames, moves, parent deletion, renderer saves and restart.
 
+An agent node's lifecycle in `node get` and `node list` is recorded by the Worker that saw its process end, also when no renderer is connected: `status` is `exited` (exit code 0) or `failed` (non-zero), with `exitCode` and `endedAt`. Both fields are absent until set and on an older Worker. `stopped` means recovery could not resume the agent's conversation; closing the window is the only stop.
+
 Use `node list --spawned-by @self` or `agent list --spawned-by @self` for direct children across
 the project; an explicit `--space` or `--project` narrows results. Filtering precedes output limits.
 `@parent` and `--spawned-by` require `features.nodeLineageV1`; older Workers fail with exit 5.
