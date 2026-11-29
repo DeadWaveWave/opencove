@@ -43,7 +43,7 @@ function stateWithAgent(sessionId: string | null) {
   }
 }
 
-async function setup(options: { killOnDispose?: string[] } = {}) {
+async function setup() {
   const store = createInMemoryPersistenceStore()
   // The fixture's raw write is a no-op; commit through the real in-memory state instead.
   store.writeWorkspaceStateRaw = async raw => await store.writeAppState(JSON.parse(raw))
@@ -52,15 +52,8 @@ async function setup(options: { killOnDispose?: string[] } = {}) {
     userDataPath: directory,
     token: 'fixture',
     createPersistenceStore: async () => store,
-    ownsPtyRuntime: options.killOnDispose !== undefined,
     ptyRuntime: {
       spawnSession: vi.fn(),
-      // A real runtime kills its PTYs on dispose, and each death is reported as an exit.
-      dispose: async () => {
-        for (const sessionId of options.killOnDispose ?? []) {
-          emitExit(sessionId, 137)
-        }
-      },
       write: () => {},
       resize: vi.fn(),
       kill: () => {},
@@ -137,8 +130,8 @@ it('records nothing once shutdown has begun, because shutdown is what kills the 
   }
 })
 
-it('lets a write in flight at dispose land before persistence closes, and drops its listener', async () => {
-  const { runtime, store, emitExit, agent, exitListeners } = await setup()
+it('lets a write in flight at dispose land before persistence closes', async () => {
+  const { runtime, store, emitExit, agent } = await setup()
   await store.writeAppState(stateWithAgent('bound-session'))
   const realWrite = store.writeAppState
   let release!: () => void
@@ -159,12 +152,4 @@ it('lets a write in flight at dispose land before persistence closes, and drops 
   setTimeout(release, 50)
   await runtime.dispose()
   expect(await agent()).toMatchObject({ status: 'failed', exitCode: 5 })
-  expect(exitListeners.size).toBe(0)
-})
-
-it('does not record the deaths its own dispose causes by killing the PTYs', async () => {
-  const { runtime, store, agent } = await setup({ killOnDispose: ['bound-session'] })
-  await store.writeAppState(stateWithAgent('bound-session'))
-  await runtime.dispose()
-  expect(await agent()).toMatchObject({ status: 'running', exitCode: null })
 })

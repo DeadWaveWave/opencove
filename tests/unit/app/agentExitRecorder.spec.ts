@@ -348,16 +348,22 @@ describe('agent exit recorder', () => {
   )
 
   it('keeps 256 pending exits by default and evicts the oldest beyond that', async () => {
-    const f = setup([node('first', { sessionId: null }), node('last', { sessionId: null })])
+    const f = setup([
+      node('first', { sessionId: null }),
+      node('middle', { sessionId: null }),
+      node('last', { sessionId: null }),
+    ])
     for (let i = 0; i <= 256; i++) {
       f.recorder.observe({ sessionId: `s-${i}`, exitCode: 1 })
     }
     await f.recorder.drain()
     f.rebind('first', 's-0')
+    f.rebind('middle', 's-100')
     f.rebind('last', 's-256')
     f.recorder.reconcile(f.state)
     await f.recorder.drain()
     expect(f.nodeById('first').status).toBe('running')
+    expect(f.nodeById('middle').status).toBe('failed')
     expect(f.nodeById('last').status).toBe('failed')
   })
 
