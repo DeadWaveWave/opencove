@@ -46,7 +46,6 @@ describe('WorkspaceMain memoization', () => {
     const activeWorkspace = createWorkspace('workspace-1')
     const onShowMessage = vi.fn()
     const onAppendSpaceArchiveRecord = vi.fn()
-    const onViewportChange = vi.fn()
     const onMinimapVisibilityChange = vi.fn()
     const onActiveSpaceChange = vi.fn()
 
@@ -59,7 +58,6 @@ describe('WorkspaceMain memoization', () => {
       onAddWorkspace: vi.fn(),
       onShowMessage,
       onAppendSpaceArchiveRecord,
-      onViewportChange,
       onMinimapVisibilityChange,
       onActiveSpaceChange,
     }

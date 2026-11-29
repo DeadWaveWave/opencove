@@ -45,7 +45,6 @@ export interface WorkspaceCanvasProps {
   onAppendSpaceArchiveRecord: (record: SpaceArchiveRecord) => void
   viewport: WorkspaceViewport
   isMinimapVisible: boolean
-  onViewportChange: (viewport: WorkspaceViewport) => void
   onMinimapVisibilityChange: (isVisible: boolean) => void
   agentSettings: AgentSettings
   /**

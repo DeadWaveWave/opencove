@@ -226,6 +226,26 @@ describe('workspace document commands', () => {
     expect(newer).toHaveBeenCalledTimes(1)
   })
 
+  // The #769 contract, for the commit point of S8 (#647): a flush persists only a write that
+  // applied. A camera equal to the committed one is `unchanged`, and a gone workspace is `missing`.
+  it('flushes a viewport write that applied, and nothing for an equal or missing one', () => {
+    expect(setWorkspaceViewport('a', { x: 5, y: 6, zoom: 2 }, { flush: true }).status).toBe(
+      'applied',
+    )
+    expect(flush).toHaveBeenCalledTimes(1)
+
+    expect(setWorkspaceViewport('a', { x: 5, y: 6, zoom: 2 }, { flush: true }).status).toBe(
+      'unchanged',
+    )
+    expect(setWorkspaceViewport('gone', { x: 1, y: 1, zoom: 1 }, { flush: true }).status).toBe(
+      'missing',
+    )
+    expect(flush).toHaveBeenCalledTimes(1)
+
+    setWorkspaceViewport('a', { x: 7, y: 6, zoom: 2 })
+    expect(flush).toHaveBeenCalledTimes(1)
+  })
+
   it('implements the named commands with the handler semantics they replace', () => {
     setWorkspaceViewport('a', { x: 5, y: 6, zoom: 2 })
     expect(useAppStore.getState().workspaces[0].viewport).toEqual({ x: 5, y: 6, zoom: 2 })

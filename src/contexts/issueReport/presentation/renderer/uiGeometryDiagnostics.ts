@@ -54,6 +54,16 @@ export function captureCanvasGeometryDetails(
   }
 }
 
+/**
+ * Replaces the camera that the issue report states, without a breadcrumb. The shell calls it when
+ * the shown workspace changes: that is a different camera on screen, not a camera change.
+ */
+export function refreshReportedCanvasViewport(
+  viewport: IssueReportUiGeometryInput['canvas']['viewport'],
+): void {
+  latestCanvasViewport = viewport ? { x: viewport.x, y: viewport.y, zoom: viewport.zoom } : null
+}
+
 export function recordUiGeometryBreadcrumb(
   event: UiDiagnosticBreadcrumbEvent,
   details: Record<string, RuntimeDiagnosticsDetailValue>,

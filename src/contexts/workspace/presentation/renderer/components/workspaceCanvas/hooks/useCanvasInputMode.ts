@@ -23,7 +23,6 @@ interface UseWorkspaceCanvasInputModeParams {
   trackpadGestureLockRef: MutableRefObject<TrackpadGestureLockState | null>
   setIsCanvasWheelGestureCaptureActive: React.Dispatch<React.SetStateAction<boolean>>
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>>
-  onViewportChange: (viewport: { x: number; y: number; zoom: number }) => void
 }
 
 export function useWorkspaceCanvasInputMode({
@@ -37,7 +36,6 @@ export function useWorkspaceCanvasInputMode({
   trackpadGestureLockRef,
   setIsCanvasWheelGestureCaptureActive,
   reactFlow,
-  onViewportChange,
 }: UseWorkspaceCanvasInputModeParams): {
   resolvedCanvasInputMode: DetectedCanvasInputMode
   isTrackpadCanvasMode: boolean
@@ -61,7 +59,6 @@ export function useWorkspaceCanvasInputMode({
     trackpadGestureLockRef,
     setIsCanvasWheelGestureCaptureActive,
     reactFlow,
-    onViewportChange,
   })
 
   return {
