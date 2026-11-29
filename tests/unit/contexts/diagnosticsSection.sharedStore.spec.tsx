@@ -1,10 +1,13 @@
 import React from 'react'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { WritableRendererDiagnosticsStore } from '../../../src/app/renderer/performanceDiagnostics/rendererDiagnosticsStore'
 import { DiagnosticsSection } from '../../../src/contexts/settings/presentation/renderer/settingsPanel/DiagnosticsSection'
 
-const seeded = vi.hoisted(() => ({ writable: null as WritableRendererDiagnosticsStore | null }))
+const seeded = vi.hoisted(() => ({
+  writable: null as WritableRendererDiagnosticsStore | null,
+  live: { count: 0, totalMs: 0 },
+}))
 
 vi.mock(
   '../../../src/app/renderer/performanceDiagnostics/rendererDiagnosticsEngine',
@@ -16,7 +19,14 @@ vi.mock(
     const store =
       await import('../../../src/app/renderer/performanceDiagnostics/rendererDiagnosticsStore')
     seeded.writable = store.createRendererDiagnosticsStore()
-    return { ...actual, rendererDiagnosticsStore: store.toReadonlyStore(seeded.writable) }
+    return {
+      ...actual,
+      rendererDiagnosticsStore: store.toReadonlyStore(seeded.writable),
+      rendererDiagnosticsEngine: {
+        ...actual.rendererDiagnosticsEngine,
+        getLiveLongTasks: () => seeded.live,
+      },
+    }
   },
 )
 
@@ -35,6 +45,7 @@ describe('DiagnosticsSection on the shared diagnostics store', () => {
       clipboard: { readText: vi.fn(async () => ''), writeText: vi.fn(async () => undefined) },
     } as unknown as Window['opencoveApi']
     const store = seeded.writable!
+    seeded.live = { count: 5, totalMs: 400 }
     store.setState({
       frames: {
         sampleCount: 120,
@@ -70,5 +81,77 @@ describe('DiagnosticsSection on the shared diagnostics store', () => {
     })
 
     expect(within(tile('Long tasks')).getByText('2')).toBeVisible()
+  })
+
+  it('shows 0 for a long task that happened after the last publish but before it mounted', () => {
+    ;(window as typeof window & { opencoveApi?: Window['opencoveApi'] }).opencoveApi = {
+      performanceDiagnostics: { getSnapshot: vi.fn(async () => new Promise(() => undefined)) },
+      clipboard: { readText: vi.fn(async () => ''), writeText: vi.fn(async () => undefined) },
+    } as unknown as Window['opencoveApi']
+    const store = seeded.writable!
+    const frames = {
+      sampleCount: 120,
+      frameP95Ms: 17.5,
+      frameMaxMs: 30,
+      longTaskCount: 5,
+      longTaskTotalMs: 400,
+    }
+    store.setState({ frames })
+    // The observer already counted a sixth task; the store gets it at its next publish.
+    seeded.live = { count: 6, totalMs: 520 }
+
+    render(<DiagnosticsSection headerButtonEnabled={false} onChangeHeaderButtonEnabled={vi.fn()} />)
+    expect(within(tile('Long tasks')).getByText('0')).toBeVisible()
+
+    act(() => {
+      store.setState({ frames: { ...frames, longTaskCount: 6, longTaskTotalMs: 520 } })
+    })
+    expect(within(tile('Long tasks')).getByText('0')).toBeVisible()
+
+    act(() => {
+      store.setState({ frames: { ...frames, longTaskCount: 7, longTaskTotalMs: 600 } })
+    })
+    expect(within(tile('Long tasks')).getByText('1')).toBeVisible()
+  })
+
+  it('copies the long-task total since it mounted', async () => {
+    const writeText = vi.fn(async () => undefined)
+    ;(window as typeof window & { opencoveApi?: Window['opencoveApi'] }).opencoveApi = {
+      performanceDiagnostics: {
+        getSnapshot: vi.fn(async () => ({
+          capturedAt: '2026-05-07T00:00:00.000Z',
+          platform: 'win32',
+          arch: 'x64',
+          mainPid: 1,
+          processTree: { status: 'available', rootPid: 1, sampledProcessCount: 1, message: null },
+          processes: [],
+          processSummary: [],
+          electronMetrics: [],
+          notes: [],
+        })),
+      },
+      clipboard: { readText: vi.fn(async () => ''), writeText },
+    } as unknown as Window['opencoveApi']
+    const store = seeded.writable!
+    const frames = {
+      sampleCount: 1,
+      frameP95Ms: 1,
+      frameMaxMs: 1,
+      longTaskCount: 5,
+      longTaskTotalMs: 400,
+    }
+    store.setState({ frames })
+    seeded.live = { count: 5, totalMs: 400 }
+
+    render(<DiagnosticsSection headerButtonEnabled={false} onChangeHeaderButtonEnabled={vi.fn()} />)
+    act(() => {
+      store.setState({ frames: { ...frames, longTaskCount: 7, longTaskTotalMs: 520 } })
+    })
+    await waitFor(() => expect(screen.getByTestId('settings-diagnostics-copy')).toBeEnabled())
+    fireEvent.click(screen.getByTestId('settings-diagnostics-copy'))
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+    const report = JSON.parse(writeText.mock.calls[0]?.[0] as string)
+    expect(report.renderer.frames).toMatchObject({ longTaskCount: 2, longTaskTotalMs: 120 })
   })
 })

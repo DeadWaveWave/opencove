@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PerformanceDiagnosticsSnapshotResult } from '@shared/contracts/dto'
-import { rendererDiagnosticsStore } from './rendererDiagnosticsEngine'
+import { rendererDiagnosticsEngine } from './rendererDiagnosticsEngine'
 import { useRendererDiagnostics } from './useRendererDiagnostics'
 
 export interface RendererDomSnapshot {
@@ -122,7 +122,7 @@ export function usePerformanceDiagnosticsSnapshot({
 /**
  * The renderer samples for a view that counts from when it opened. The shared engine counts long
  * tasks since the app started, so the hook keeps the counters it saw when it mounted and subtracts
- * them; the frame ring is a rolling window either way.
+ * them (read live from the engine: the published sample lags by up to a second); the frame ring is a rolling window either way.
  */
 export function useRendererDiagnosticsSinceMount(): {
   dom: RendererDomSnapshot
@@ -133,8 +133,8 @@ export function useRendererDiagnosticsSinceMount(): {
   const sharedFrames = useRendererDiagnostics(state => state.frames)
   const memoryTrend = useRendererDiagnostics(state => state.memoryTrend)
   const [baseline] = useState(() => {
-    const { longTaskCount, longTaskTotalMs } = rendererDiagnosticsStore.getState().frames
-    return { count: longTaskCount, totalMs: longTaskTotalMs }
+    const { count, totalMs } = rendererDiagnosticsEngine.getLiveLongTasks()
+    return { count, totalMs: Math.round(totalMs) }
   })
   const frames = useMemo(
     () => ({

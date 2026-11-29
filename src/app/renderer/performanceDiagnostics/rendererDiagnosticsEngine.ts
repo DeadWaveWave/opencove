@@ -50,6 +50,11 @@ export interface RendererDiagnosticsEngine {
   /** Refcounted: returns this consumer's `stop`. The last `stop` clears every timer and observer. */
   start: () => () => void
   stopAll: () => void
+  /**
+   * The long-task counters as the observer has them now, ahead of the last published frame
+   * sample. A view that counts "since it opened" takes its baseline here, not from the store.
+   */
+  getLiveLongTasks: () => { count: number; totalMs: number }
 }
 
 function readRendererDom(): RendererDomSnapshot {
@@ -155,6 +160,8 @@ export function createRendererDiagnosticsEngine({
   let teardown: (() => void) | null = null
   let lastRecordedAtMs = 0
   let previousLongTask: { count: number; totalMs: number } | null = null
+  const live = { count: 0, totalMs: 0 }
+  let generation = 0
 
   const evaluateIncident = (): void => {
     const { status, frames, dom, memoryTrend } = store.getState()
@@ -192,6 +199,8 @@ export function createRendererDiagnosticsEngine({
     store.setState(state => ({ incidents: [incident, ...state.incidents].slice(0, MAX_INCIDENTS) }))
     logIncident('performance-incident', 'Renderer performance incident recorded.', incident)
 
+    const incidentGeneration = generation
+    const isCurrent = () => consumers > 0 && generation === incidentGeneration
     const patchIncident = (patch: Partial<typeof incident>) =>
       store.setState(state => ({
         incidents: state.incidents.map(item =>
@@ -201,7 +210,7 @@ export function createRendererDiagnosticsEngine({
     void window.opencoveApi.performanceDiagnostics
       .getSnapshot()
       .then((snapshot: PerformanceDiagnosticsSnapshotResult) => {
-        if (consumers === 0) {
+        if (!isCurrent()) {
           return
         }
         patchIncident({ processSnapshot: snapshot })
@@ -213,7 +222,7 @@ export function createRendererDiagnosticsEngine({
         )
       })
       .catch((error: unknown) => {
-        if (consumers === 0) {
+        if (!isCurrent()) {
           return
         }
         patchIncident({
@@ -223,13 +232,10 @@ export function createRendererDiagnosticsEngine({
   }
 
   const run = (): (() => void) => {
-    previousLongTask = null
     let memoryBaseline: MemoryBaseline | null = null
     const frameDurations: number[] = []
     let lastFrameAt = now()
     let lastPublishAt = lastFrameAt
-    let longTaskCount = 0
-    let longTaskTotalMs = 0
     let animationFrameId = 0
     let observer: PerformanceObserver | null = null
 
@@ -254,8 +260,8 @@ export function createRendererDiagnosticsEngine({
         sampleCount: frameDurations.length,
         frameP95Ms: percentile(frameDurations, 0.95),
         frameMaxMs: frameDurations.length > 0 ? Math.max(...frameDurations) : null,
-        longTaskCount,
-        longTaskTotalMs: Math.round(longTaskTotalMs),
+        longTaskCount: live.count,
+        longTaskTotalMs: Math.round(live.totalMs),
       }
       store.setState(state => ({
         frames,
@@ -288,8 +294,8 @@ export function createRendererDiagnosticsEngine({
       try {
         observer = new PerformanceObserver(list => {
           for (const entry of list.getEntries()) {
-            longTaskCount += 1
-            longTaskTotalMs += entry.duration
+            live.count += 1
+            live.totalMs += entry.duration
           }
         })
         observer.observe({ entryTypes: ['longtask'] })
@@ -313,6 +319,13 @@ export function createRendererDiagnosticsEngine({
     consumers = 0
     teardown?.()
     teardown = null
+    // A restart starts clean, as a remount did: no samples, incidents, cooldown or baselines.
+    generation += 1
+    lastRecordedAtMs = 0
+    previousLongTask = null
+    live.count = 0
+    live.totalMs = 0
+    store.setState(store.getInitialState(), true)
   }
 
   return {
@@ -334,6 +347,7 @@ export function createRendererDiagnosticsEngine({
       }
     },
     stopAll,
+    getLiveLongTasks: () => ({ count: live.count, totalMs: live.totalMs }),
   }
 }
 

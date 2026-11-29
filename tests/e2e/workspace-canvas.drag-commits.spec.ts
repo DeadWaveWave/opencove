@@ -105,6 +105,9 @@ test('the app shell commits nothing at idle: the performance samplers do not ren
     const idle = await window.evaluate(async () => {
       const api = window.__opencoveWorkspaceCanvasTestApi!
       // Startup commits are not idle's: let every probed component go quiet for 500 ms, then count.
+      // Positive control: `App` committed while the app started, so the probe is wired. Without it
+      // an absent probe also reads 0 below.
+      const startupAppCommits = api.getCanvasCommitCounts?.().App ?? 0
       const commitTotal = (): number =>
         Object.values(api.getCanvasCommitCounts?.() ?? {}).reduce((sum, n) => sum + n, 0)
       let quietSince = performance.now()
@@ -121,7 +124,7 @@ test('the app shell commits nothing at idle: the performance samplers do not ren
       api.resetWindowCommitCounts()
       // Three seconds is three DOM, trend and frame samples of the shell's samplers (1 Hz each).
       await new Promise(resolve => setTimeout(resolve, 3000))
-      return api.getCanvasCommitCounts?.() ?? {}
+      return { startupAppCommits, counts: api.getCanvasCommitCounts?.() ?? {} }
     })
 
     // eslint-disable-next-line no-console -- retain the counts if this bound regresses.
@@ -131,7 +134,8 @@ test('the app shell commits nothing at idle: the performance samplers do not ren
       contentType: 'application/json',
     })
     // Before the samplers moved out of App it committed about three times a second (about 9 here).
-    expect(idle.App ?? 0).toBe(0)
+    expect(idle.startupAppCommits).toBeGreaterThan(0)
+    expect(idle.counts.App ?? 0).toBe(0)
   } finally {
     await electronApp.close()
   }

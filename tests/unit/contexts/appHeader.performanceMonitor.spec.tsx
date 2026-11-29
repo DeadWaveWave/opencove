@@ -218,6 +218,21 @@ describe('AppHeader performance monitor', () => {
     expect(report.incidents).toEqual([])
   })
 
+  it('copies the recorded incidents in the report', async () => {
+    const writeText = vi.fn(async () => undefined)
+    ;(window as typeof window & { opencoveApi?: Window['opencoveApi'] }).opencoveApi = {
+      performanceDiagnostics: { getSnapshot: vi.fn(async () => new Promise(() => undefined)) },
+      clipboard: { readText: vi.fn(async () => ''), writeText },
+    } as unknown as Window['opencoveApi']
+    seeded.writable!.setState({ incidents: [incident] })
+    renderHeader({ isPerformanceMonitorOpen: true })
+
+    fireEvent.click(await screen.findByTestId('performance-monitor-copy'))
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+    expect(JSON.parse(writeText.mock.calls[0]?.[0] as string).incidents).toEqual([incident])
+  })
+
   it('shows the renderer samples from the store and follows them while open', async () => {
     ;(window as typeof window & { opencoveApi?: Window['opencoveApi'] }).opencoveApi = {
       performanceDiagnostics: { getSnapshot: vi.fn(async () => new Promise(() => undefined)) },

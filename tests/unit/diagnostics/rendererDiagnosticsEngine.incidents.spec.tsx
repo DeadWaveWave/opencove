@@ -259,7 +259,161 @@ describe('renderer diagnostics engine incident recorder', () => {
     await flushPromises()
 
     expect(store.getState()).toBe(before)
-    expect(store.getState().incidents[0]?.processSnapshot).toBeNull()
+    expect(store.getState().incidents).toEqual([])
     expect(logRuntimeDiagnostics).toHaveBeenCalledTimes(1)
+  })
+
+  it('writes nothing when the process snapshot rejects after the last stop', async () => {
+    let rejectSnapshot: (error: Error) => void = () => undefined
+    const getSnapshot = vi.fn(
+      () =>
+        new Promise<PerformanceDiagnosticsSnapshotResult>((_resolve, reject) => {
+          rejectSnapshot = reject
+        }),
+    )
+    const { engine, store, advance } = setup(getSnapshot)
+    const stop = engine.start()
+    advance(2_000)
+    injectJank(advance)
+    stop()
+    const before = store.getState()
+    rejectSnapshot(new Error('late'))
+    await flushPromises()
+
+    expect(store.getState()).toBe(before)
+  })
+
+  it('patches the snapshot onto the incident it was asked for, not onto a newer one', async () => {
+    const late = { ...processSnapshotFixture, capturedAt: '2026-05-08T00:00:09.000Z' }
+    let resolveFirst: (value: PerformanceDiagnosticsSnapshotResult) => void = () => undefined
+    const getSnapshot = vi
+      .fn<() => Promise<PerformanceDiagnosticsSnapshotResult>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            resolveFirst = resolve
+          }),
+      )
+      .mockImplementation(async () => processSnapshotFixture)
+    const { engine, store, advance } = setup(getSnapshot)
+    engine.start()
+    advance(2_000)
+    injectJank(advance)
+    advance(16_000)
+    injectJank(advance)
+    await flushPromises()
+    expect(store.getState().incidents).toHaveLength(2)
+
+    resolveFirst(late)
+    await flushPromises()
+
+    const [newer, older] = store.getState().incidents
+    expect(older?.processSnapshot?.capturedAt).toBe(late.capturedAt)
+    expect(newer?.processSnapshot?.capturedAt).toBe(processSnapshotFixture.capturedAt)
+  })
+
+  it('patches a late error onto the incident it belongs to only', async () => {
+    let rejectFirst: (error: Error) => void = () => undefined
+    const getSnapshot = vi
+      .fn<() => Promise<PerformanceDiagnosticsSnapshotResult>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectFirst = reject
+          }),
+      )
+      .mockImplementation(async () => processSnapshotFixture)
+    const { engine, store, advance } = setup(getSnapshot)
+    engine.start()
+    advance(2_000)
+    injectJank(advance)
+    advance(16_000)
+    injectJank(advance)
+    await flushPromises()
+    rejectFirst(new Error('first failed'))
+    await flushPromises()
+
+    const [newer, older] = store.getState().incidents
+    expect(older?.processSnapshotError).toBe('first failed')
+    expect(newer?.processSnapshotError).toBeNull()
+  })
+
+  describe('memory growth that stays on', () => {
+    function growing() {
+      let heap = 100 * MIB
+      const created = setup(undefined, { readDom: () => domFixture({ jsHeapUsedBytes: heap }) })
+      created.engine.start()
+      heap = 300 * MIB
+      const tick = () => {
+        created.clock.now += 1_000
+        vi.advanceTimersByTime(1_000)
+      }
+      created.clock.now += 20_000
+      vi.advanceTimersByTime(1_000)
+      return { ...created, tick }
+    }
+
+    it('keeps the memoryGrowth status through a frame publish', async () => {
+      const { store, advance } = growing()
+      expect(store.getState().status).toBe('memoryGrowth')
+
+      advance(1_300)
+
+      expect(store.getState().frames.sampleCount).toBeGreaterThan(0)
+      expect(store.getState().status).toBe('memoryGrowth')
+    })
+
+    it('suppresses the next trigger for 14 s and records it at 15 s', async () => {
+      const { store, tick } = growing()
+      expect(store.getState().incidents).toHaveLength(1)
+
+      for (let second = 1; second <= 14; second += 1) {
+        tick()
+        expect(store.getState().incidents).toHaveLength(1)
+      }
+      tick()
+      expect(store.getState().incidents).toHaveLength(2)
+    })
+  })
+
+  it('starts clean after the last stop: no samples, no incidents, no old long-task baseline', async () => {
+    const { engine, store, advance } = setup()
+    const first = engine.start()
+    const observer = FakePerformanceObserver.instances[0]!
+    advance(2_000)
+    observer.emit(30, 30, 30)
+    advance(1_300)
+    injectJank(advance)
+    await flushPromises()
+    expect(store.getState().incidents).toHaveLength(1)
+    expect(store.getState().frames.longTaskCount).toBe(3)
+
+    first()
+
+    expect(store.getState().frames.sampleCount).toBe(0)
+    expect(store.getState().frames.longTaskCount).toBe(0)
+    expect(store.getState().incidents).toEqual([])
+    expect(engine.getLiveLongTasks()).toEqual({ count: 0, totalMs: 0 })
+
+    // Restarted: the cooldown and the long-task baseline are new, so one 60 ms task records.
+    engine.start()
+    advance(1_500)
+    FakePerformanceObserver.instances[1]!.emit(60)
+    advance(1_300)
+    expect(store.getState().incidents[0]).toMatchObject({
+      trigger: 'longTask',
+      longTaskDeltaCount: 1,
+      longTaskDeltaMs: 60,
+    })
+  })
+
+  it('exposes the live long-task counters ahead of the published sample', () => {
+    const { engine, store, advance } = setup()
+    engine.start()
+    advance(1_100)
+    FakePerformanceObserver.instances[0]!.emit(120)
+
+    expect(engine.getLiveLongTasks()).toEqual({ count: 1, totalMs: 120 })
+    expect(store.getState().frames.longTaskCount).toBe(0)
   })
 })

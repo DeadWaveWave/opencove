@@ -123,7 +123,9 @@ describe('shell render count at idle', () => {
     expect(commits).toBe(0)
 
     // One slow frame turns the status to janky. The leaves that select it render (the button and
-    // the closed panel, which can land as two commits); the shell does not.
+    // the closed panel); the shell does not. One to two commits: the closed panel's mount effect
+    // calls `setCopyStatus(null)`, and its first re-render lands as a second, scheduler-lane
+    // commit when the file ran an earlier test.
     advance(140, 140)
     advance(1_100)
     expect(rendererDiagnosticsStore.getState().status).toBe('janky')
