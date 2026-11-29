@@ -7,7 +7,6 @@ import { resolveDefaultAgentWindowSize } from '../../../src/contexts/workspace/p
 import type {
   TerminalNodeData,
   WorkspaceSpaceState,
-  WorkspaceViewport,
 } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { WorkspaceCanvas } from '../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
 import { readWorkspaceDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
@@ -167,7 +166,6 @@ describe('WorkspaceCanvas run default agent', () => {
       },
     })
 
-    const viewport: WorkspaceViewport = { x: 0, y: 0, zoom: 1 }
     // The click lands inside this Space, so the launch ends in the push-away.
     const spaces: WorkspaceSpaceState[] = [
       {
@@ -197,7 +195,6 @@ describe('WorkspaceCanvas run default agent', () => {
           spaces={spaces}
           activeSpaceId={null}
           onActiveSpaceChange={() => undefined}
-          viewport={viewport}
           isMinimapVisible={false}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({
@@ -333,7 +330,6 @@ describe('WorkspaceCanvas run default agent', () => {
       },
     })
 
-    const viewport: WorkspaceViewport = { x: 0, y: 0, zoom: 1 }
     const spaces: WorkspaceSpaceState[] = []
 
     seedWorkspaceCanvasStore()
@@ -350,7 +346,6 @@ describe('WorkspaceCanvas run default agent', () => {
           spaces={spaces}
           activeSpaceId={null}
           onActiveSpaceChange={() => undefined}
-          viewport={viewport}
           isMinimapVisible={false}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({
@@ -446,7 +441,6 @@ describe('WorkspaceCanvas run default agent', () => {
       },
     })
 
-    const viewport: WorkspaceViewport = { x: 0, y: 0, zoom: 1 }
     const spaces: WorkspaceSpaceState[] = []
 
     seedWorkspaceCanvasStore()
@@ -463,7 +457,6 @@ describe('WorkspaceCanvas run default agent', () => {
           spaces={spaces}
           activeSpaceId={null}
           onActiveSpaceChange={() => undefined}
-          viewport={viewport}
           isMinimapVisible={false}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({

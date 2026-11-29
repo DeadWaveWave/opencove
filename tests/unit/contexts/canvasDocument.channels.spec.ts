@@ -94,6 +94,9 @@ const ALLOWED_FILES: Record<string, readonly string[]> = {
   onViewportChange: [],
   handleWorkspaceViewportChange: [],
   useWorkspaceCanvasViewportMoveEnd: [],
+  // Retired by S8 (PR 3): the entry effect is keyed on the workspace's document reader, so no ref
+  // records which workspace's camera React Flow shows.
+  restoredViewportWorkspaceIdRef: [],
   setWorkspaceViewport: [
     'src/contexts/workspace/presentation/renderer/store/canvasStoreContext.tsx',
     'src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands.ts',

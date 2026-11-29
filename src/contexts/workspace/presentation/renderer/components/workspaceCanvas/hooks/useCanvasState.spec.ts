@@ -96,6 +96,23 @@ describe('the retired canvas channels', () => {
     expect(handlers.handleWorkspaceViewportChange).toBeUndefined()
   })
 
+  // #647 S8 (PR 3): the canvas places each workspace's camera once, in an effect keyed on the
+  // workspace's document reader, so no ref records which workspace it showed. The camera also
+  // reaches React Flow's `defaultViewport` from the document, not from a prop, so a commit does
+  // not render the canvas.
+  it('do not record the shown workspace in a ref, and take no viewport prop', () => {
+    const canvasState = {} as ReturnType<typeof useWorkspaceCanvasState>
+    const props = {} as WorkspaceCanvasProps
+    const viewProps = {} as WorkspaceCanvasViewProps
+
+    // @ts-expect-error -- restoredViewportWorkspaceIdRef is retired; the entry effect is keyed on the document reader (#647 S8)
+    expect(canvasState.restoredViewportWorkspaceIdRef).toBeUndefined()
+    // @ts-expect-error -- viewport is retired; the entry and defaultViewport read the document (#647 S8)
+    expect(props.viewport).toBeUndefined()
+    // @ts-expect-error -- viewport is retired; the view reads defaultViewport from the document once (#647 S8)
+    expect(viewProps.viewport).toBeUndefined()
+  })
+
   // #738 (S6 of #647), the commit path: the node store keeps no mirror of the canvas view. The
   // change path and the writers read the document and the canvas store when they run.
   it('do not keep the canvas view in the node store', () => {

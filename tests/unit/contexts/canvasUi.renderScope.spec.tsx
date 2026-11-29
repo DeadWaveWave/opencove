@@ -169,7 +169,6 @@ function CanvasHarness({
       spaces={spaces}
       activeSpaceId={null}
       onActiveSpaceChange={() => undefined}
-      viewport={{ x: 0, y: 0, zoom: 1 }}
       isMinimapVisible={false}
       onMinimapVisibilityChange={() => undefined}
       {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}

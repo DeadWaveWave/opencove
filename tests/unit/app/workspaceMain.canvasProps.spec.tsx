@@ -96,6 +96,46 @@ describe('WorkspaceMain canvas props', () => {
     })
   })
 
+  // #647 S8: the canvas takes no viewport prop. The commit point writes the shown camera into the
+  // workspace, which gives it a new `viewport` object on every settle; if that reached the canvas
+  // it would render the canvas, and Inner with it, once per camera change.
+  it('does not render the canvas for a workspace whose only change is its viewport', () => {
+    const props = {
+      activeWorkspace: createWorkspace('workspace-1'),
+      agentSettings: DEFAULT_AGENT_SETTINGS,
+      terminalDisplayCalibration: null,
+      focusRequest: null,
+      isFocusNodeTargetZoomPreviewing: false,
+      shortcutsEnabled: true,
+      onAddWorkspace: vi.fn(),
+      onShowMessage: vi.fn(),
+      onAppendSpaceArchiveRecord: vi.fn(),
+      onMinimapVisibilityChange: vi.fn(),
+      onChangePreserveWindowSizesOnArrange: vi.fn(),
+      onActiveSpaceChange: vi.fn(),
+      onOpenProjectContextMenu: vi.fn(),
+    }
+
+    const { rerender } = render(<WorkspaceMain {...props} />)
+    expect(workspaceCanvasRenderSpy).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <WorkspaceMain
+        {...props}
+        activeWorkspace={{ ...props.activeWorkspace, viewport: { x: -40, y: 12, zoom: 1.5 } }}
+      />,
+    )
+    rerender(
+      <WorkspaceMain
+        {...props}
+        activeWorkspace={{ ...props.activeWorkspace, viewport: { x: -90, y: 30, zoom: 1.5 } }}
+      />,
+    )
+
+    expect(workspaceCanvasRenderSpy).toHaveBeenCalledTimes(1)
+    expect(workspaceCanvasRenderSpy.mock.calls[0]![0]).not.toHaveProperty('viewport')
+  })
+
   // The commands read the settings through this reader when they run (S7, Decision 2), so it must
   // not renew the canvas, and it must answer with the app store's settings of that moment.
   it('gives the canvas one settings reader for its whole life, which reads the app store when called', () => {

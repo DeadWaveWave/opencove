@@ -7,7 +7,6 @@ import { resolveDefaultAgentWindowSize } from '../../../src/contexts/workspace/p
 import type {
   TerminalNodeData,
   WorkspaceSpaceState,
-  WorkspaceViewport,
 } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { readWorkspaceDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
 import { WorkspaceCanvas } from '../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
@@ -172,7 +171,6 @@ describe('WorkspaceCanvas task agent directory', () => {
       },
     ]
 
-    const viewport: WorkspaceViewport = { x: 0, y: 0, zoom: 1 }
     const spaces: WorkspaceSpaceState[] = [
       {
         id: 'space-1',
@@ -200,7 +198,6 @@ describe('WorkspaceCanvas task agent directory', () => {
           spaces={spaces}
           activeSpaceId="space-1"
           onActiveSpaceChange={() => undefined}
-          viewport={viewport}
           isMinimapVisible={false}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({

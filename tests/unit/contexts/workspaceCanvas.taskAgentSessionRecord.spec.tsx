@@ -6,7 +6,6 @@ import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/ag
 import type {
   TerminalNodeData,
   WorkspaceSpaceState,
-  WorkspaceViewport,
 } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { WorkspaceCanvas } from '../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
 import {
@@ -207,7 +206,6 @@ describe('WorkspaceCanvas task agent session record', () => {
       },
     ]
 
-    const viewport: WorkspaceViewport = { x: 0, y: 0, zoom: 1 }
     const spaces: WorkspaceSpaceState[] = []
     let latestNodes = initialNodes
 
@@ -226,7 +224,6 @@ describe('WorkspaceCanvas task agent session record', () => {
           spaces={spaces}
           activeSpaceId={null}
           onActiveSpaceChange={() => undefined}
-          viewport={viewport}
           isMinimapVisible={false}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}

@@ -7,7 +7,6 @@ import type { AgentSessionSummary } from '../../../src/shared/contracts/dto'
 import type {
   TerminalNodeData,
   WorkspaceSpaceState,
-  WorkspaceViewport,
 } from '../../../src/contexts/workspace/presentation/renderer/types'
 import {
   readWorkspaceDocument,
@@ -248,7 +247,6 @@ describe('WorkspaceCanvas agent session switch', () => {
       },
     })
 
-    const viewport: WorkspaceViewport = { x: 0, y: 0, zoom: 1 }
     const spaces: WorkspaceSpaceState[] = []
     let latestNodes = createInitialNodes()
 
@@ -267,7 +265,6 @@ describe('WorkspaceCanvas agent session switch', () => {
           spaces={spaces}
           activeSpaceId={null}
           onActiveSpaceChange={() => undefined}
-          viewport={viewport}
           isMinimapVisible={false}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
@@ -362,7 +359,6 @@ describe('WorkspaceCanvas agent session switch', () => {
           spaces={[]}
           activeSpaceId={null}
           onActiveSpaceChange={() => undefined}
-          viewport={{ x: 0, y: 0, zoom: 1 }}
           isMinimapVisible={false}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
@@ -411,7 +407,6 @@ describe('WorkspaceCanvas agent session switch', () => {
       },
     })
 
-    const viewport: WorkspaceViewport = { x: 0, y: 0, zoom: 1 }
     const spaces: WorkspaceSpaceState[] = []
     let latestNodes = createInitialNodes()
 
@@ -430,7 +425,6 @@ describe('WorkspaceCanvas agent session switch', () => {
           spaces={spaces}
           activeSpaceId={null}
           onActiveSpaceChange={() => undefined}
-          viewport={viewport}
           isMinimapVisible={false}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}

@@ -8,7 +8,6 @@ import type { SuggestTaskTitleResult } from '../../../src/shared/contracts/dto/t
 import type {
   TerminalNodeData,
   WorkspaceSpaceState,
-  WorkspaceViewport,
 } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { WorkspaceCanvas } from '../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
 import {
@@ -157,7 +156,6 @@ describe('WorkspaceCanvas task creation async enrichment', () => {
       },
     })
 
-    const viewport: WorkspaceViewport = { x: 0, y: 0, zoom: 1 }
     const spaces: WorkspaceSpaceState[] = []
     let latestNodes: Node<TerminalNodeData>[] = []
 
@@ -176,7 +174,6 @@ describe('WorkspaceCanvas task creation async enrichment', () => {
           spaces={spaces}
           activeSpaceId={null}
           onActiveSpaceChange={() => undefined}
-          viewport={viewport}
           isMinimapVisible={false}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({

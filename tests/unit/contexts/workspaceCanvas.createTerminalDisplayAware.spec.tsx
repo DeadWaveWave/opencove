@@ -7,7 +7,6 @@ import { resolveDefaultTerminalWindowSize } from '../../../src/contexts/workspac
 import type {
   TerminalNodeData,
   WorkspaceSpaceState,
-  WorkspaceViewport,
 } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { readWorkspaceDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
 import { WorkspaceCanvas } from '../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
@@ -136,7 +135,6 @@ describe('WorkspaceCanvas create terminal standard sizing', () => {
       },
     })
 
-    const viewport: WorkspaceViewport = { x: 0, y: 0, zoom: 1 }
     // The click lands inside this Space, so the creation ends in the push-away.
     const spaces: WorkspaceSpaceState[] = [
       {
@@ -166,7 +164,6 @@ describe('WorkspaceCanvas create terminal standard sizing', () => {
           spaces={spaces}
           activeSpaceId={null}
           onActiveSpaceChange={() => undefined}
-          viewport={viewport}
           isMinimapVisible={false}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({
@@ -248,7 +245,6 @@ describe('WorkspaceCanvas create terminal standard sizing', () => {
           spaces={spaces}
           activeSpaceId={null}
           onActiveSpaceChange={() => undefined}
-          viewport={{ x: 0, y: 0, zoom: 1 }}
           isMinimapVisible={false}
           onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({
