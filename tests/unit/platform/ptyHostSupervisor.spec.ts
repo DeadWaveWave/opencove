@@ -109,7 +109,9 @@ describe('PtyHostSupervisor', () => {
     }
   })
 
-  it('preserves an explicit ELECTRON_RUN_AS_NODE override in spawn env', async () => {
+  // #684: no caller may opt a terminal or agent into ELECTRON_RUN_AS_NODE, not even an explicit one
+  // (#253). The test stub runs under a real Node named by OPENCOVE_TEST_NODE_EXECUTABLE instead.
+  it('strips an explicit ELECTRON_RUN_AS_NODE from the spawn env', async () => {
     const testProcess = new TestPtyHostProcess()
     const supervisor = new PtyHostSupervisor({
       baseDir: '/',
@@ -140,7 +142,8 @@ describe('PtyHostSupervisor', () => {
         ? (sentSpawn.env as Record<string, unknown>)
         : null
 
-    expect(resolvedEnv?.['ELECTRON_RUN_AS_NODE']).toBe('1')
+    expect(resolvedEnv).not.toBeNull()
+    expect(resolvedEnv).not.toHaveProperty('ELECTRON_RUN_AS_NODE')
 
     testProcess.emitHostMessage({
       type: 'response',
