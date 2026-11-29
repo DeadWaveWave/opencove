@@ -160,13 +160,14 @@ test.describe('Workspace Canvas - Spaces (Drop Ownership)', () => {
     const { electronApp, window } = await launchApp()
 
     try {
+      const seededPosition = { x: 420, y: 340 }
       await clearAndSeedWorkspace(
         window,
         [
           {
             id: 'space-boundary-node',
             title: 'terminal-boundary',
-            position: { x: 420, y: 340 },
+            position: seededPosition,
             width: 460,
             height: 300,
           },
@@ -202,7 +203,7 @@ test.describe('Workspace Canvas - Spaces (Drop Ownership)', () => {
       await expect
         .poll(async () => {
           return await window.evaluate(
-            async ({ key, nodeId, spaceId }) => {
+            async ({ key, nodeId, spaceId, seededX, seededY }) => {
               void key
 
               const raw = await window.opencoveApi.persistence.readWorkspaceStateRaw()
@@ -230,6 +231,7 @@ test.describe('Workspace Canvas - Spaces (Drop Ownership)', () => {
               const space = workspace?.spaces?.find(item => item.id === spaceId)
 
               if (
+                (node?.position?.x === seededX && node?.position?.y === seededY) ||
                 !node?.position ||
                 typeof node.position.x !== 'number' ||
                 typeof node.position.y !== 'number' ||
@@ -256,10 +258,29 @@ test.describe('Workspace Canvas - Spaces (Drop Ownership)', () => {
                 nodeBottom <= spaceBottom
               )
             },
-            { key: storageKey, nodeId: 'space-boundary-node', spaceId: 'space-boundary' },
+            {
+              key: storageKey,
+              nodeId: 'space-boundary-node',
+              spaceId: 'space-boundary',
+              seededX: seededPosition.x,
+              seededY: seededPosition.y,
+            },
           )
         })
         .toBe(true)
+
+      const finalPosition = await window.evaluate(async () => {
+        const raw = await window.opencoveApi.persistence.readWorkspaceStateRaw()
+        const parsed = JSON.parse(raw ?? '{}') as {
+          workspaces?: Array<{
+            nodes?: Array<{ id?: string; position?: { x: number; y: number } }>
+          }>
+        }
+        return parsed.workspaces?.[0]?.nodes?.find(n => n.id === 'space-boundary-node')?.position
+      })
+      // The drop aims left of the Space (x = 350 in the pane), so x is clamped to the Space's left
+      // edge (340) plus its 24 px padding; y follows the drag and stays inside the Space.
+      expect(finalPosition).toEqual({ x: 364, y: 323 })
     } finally {
       await electronApp.close()
     }

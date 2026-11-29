@@ -61,9 +61,10 @@ async function readTaskLinkedAgentInfo(window: Page): Promise<{
 }
 
 test.describe('Recovery - Agent placeholder click preserves history', () => {
-  test.skip('keeps restored history visible when a click first triggers control-only redraw output', async () => {
+  test('keeps restored history visible when a click first triggers control-only redraw output', async () => {
     const userDataDir = await createTestUserDataDir()
     const taskDirectory = path.join(testWorkspacePath, 'docs')
+    let agentNodeId = ''
 
     try {
       const { electronApp, window } = await launchApp({
@@ -149,6 +150,7 @@ test.describe('Recovery - Agent placeholder click preserves history', () => {
         if (!agentInfo.linkedAgentNodeId || !agentInfo.sessionId) {
           throw new Error('Failed to resolve task-linked agent identifiers')
         }
+        agentNodeId = agentInfo.linkedAgentNodeId
 
         const snapshot = await window.evaluate(
           async payload => {
@@ -195,13 +197,36 @@ test.describe('Recovery - Agent placeholder click preserves history', () => {
         expect(transcriptBeforeClick).toContain('[opencove-test-click] ready')
 
         await terminalBody.click()
-        await restartedWindow.waitForTimeout(200)
 
-        const transcriptAfterControlOnlyRedraw = (await transcript.textContent()) ?? ''
-        expect(transcriptAfterControlOnlyRedraw).toContain('[opencove-test-click] ready')
-        expect(transcriptAfterControlOnlyRedraw).not.toContain(
-          '[opencove-test-click] redraw complete',
-        )
+        // The stub clears the screen on the click and prints the redraw 700 ms later. Until that
+        // text arrives, every sample of the live terminal buffer must still show the restored
+        // history: a screen clear that is written through on its own would blank it. (The DOM
+        // transcript mirror ignores empty captures, so it cannot show a cleared screen.)
+        const readLiveTerminalText = async (): Promise<string> =>
+          await restartedWindow.evaluate(
+            nodeId =>
+              (
+                window as unknown as {
+                  __OPENCOVE_TEST_READ_TERMINAL_TRANSCRIPT__?: (id: string) => string
+                }
+              ).__OPENCOVE_TEST_READ_TERMINAL_TRANSCRIPT__?.(nodeId) ?? '',
+            agentNodeId,
+          )
+        const redrawCompleteText = '[opencove-test-click] redraw complete'
+        let sampleCount = 0
+        for (;;) {
+          const sampledTranscript = await readLiveTerminalText()
+          if (sampledTranscript.includes(redrawCompleteText)) {
+            break
+          }
+          expect(sampledTranscript).toContain('[opencove-test-click] ready')
+          sampleCount += 1
+          if (sampleCount > 100) {
+            break
+          }
+          await restartedWindow.waitForTimeout(50)
+        }
+        expect(sampleCount).toBeGreaterThan(0)
 
         await expect(transcript).toContainText('[opencove-test-click] redraw complete', {
           timeout: 5_000,
