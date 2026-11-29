@@ -248,3 +248,31 @@ describe('the Windows and macOS Vitest steps', () => {
     expect(platformStepProblems(workflow).join('\n')).toContain('needs a comment giving the reason')
   })
 })
+
+describe('the macOS retried-test report step (#696)', () => {
+  const job = jobText(realWorkflow, 'ci-macos')
+  const REPORT_STEP = 'Report the retried macOS E2E tests'
+  const names = steps(job).map(step => step.name)
+  const step = stepNamed(job, REPORT_STEP)
+
+  it('exists once in ci-macos, directly after the E2E step', () => {
+    expect(names.filter(name => name === REPORT_STEP)).toHaveLength(1)
+    expect(names[names.indexOf('E2E tests (shard)') + 1]).toBe(REPORT_STEP)
+  })
+
+  it('runs under !cancelled() and only reports on the shard report, without failing the job', () => {
+    expect(step?.body).toContain('if: ${{ !cancelled() }}')
+    expect(step?.body).toContain('continue-on-error: true')
+    expect(step?.body).toContain(
+      'run: node scripts/check-e2e-retried-tests.mjs artifacts/e2e-durations/macos-${{ matrix.shard }}.json --report-only',
+    )
+    expect(step?.body).not.toContain('--enforce')
+  })
+
+  it('reads the report the E2E step writes', () => {
+    const e2e = stepNamed(job, 'E2E tests (shard)')
+    expect(e2e?.body).toContain(
+      'OPENCOVE_E2E_JSON_REPORT: artifacts/e2e-durations/macos-${{ matrix.shard }}.json',
+    )
+  })
+})
