@@ -11,5 +11,4 @@ export {
   repairWorkspaceSpaces,
   setWorkspaceActiveSpace,
   setWorkspaceMinimapVisible,
-  setWorkspaceViewport,
 } from './store/workspaceDocumentCommands'

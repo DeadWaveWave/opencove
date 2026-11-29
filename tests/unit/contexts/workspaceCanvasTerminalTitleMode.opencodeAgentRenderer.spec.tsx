@@ -207,7 +207,6 @@ describe('WorkspaceCanvas terminal title mode (OpenCode agent renderer)', () => 
         onActiveSpaceChange={() => undefined}
         viewport={viewport}
         isMinimapVisible={false}
-        onViewportChange={() => undefined}
         onMinimapVisibilityChange={() => undefined}
         {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
       />,

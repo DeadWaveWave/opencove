@@ -13,12 +13,17 @@ import { createCanvasStore, type CanvasStore } from './canvasStore'
 import type { CanvasInteractionCommands, CanvasInteractionState } from './canvasStore.interaction'
 import type { CanvasSelectionCommands, CanvasSelectionState } from './canvasStore.selection'
 import type { CanvasUiCommands, CanvasUiState } from './canvasStore.ui'
-import { DEFAULT_WORKSPACE_VIEWPORT, type WorkspaceSpaceState } from '../types'
+import {
+  DEFAULT_WORKSPACE_VIEWPORT,
+  type WorkspaceSpaceState,
+  type WorkspaceViewport,
+} from '../types'
 import type { WorkspaceDocument } from './workspaceDocument'
 import {
   commitCanvasDocument,
   readWorkspaceDocument,
   requestWorkspaceDocumentPersistFlush,
+  setWorkspaceViewport,
   type WorkspaceDocumentCommandResult,
 } from './workspaceDocumentCommands'
 
@@ -199,6 +204,15 @@ export interface CanvasDocumentCommands {
     recipe: (spaces: WorkspaceSpaceState[]) => WorkspaceSpaceState[],
     options?: { flush?: boolean },
   ): WorkspaceDocumentCommandResult
+  /**
+   * Writes the camera as the committed viewport of this canvas's workspace. An equal camera is
+   * `unchanged`. `flush` requests the persistence flush after a write that applied, and none for
+   * a camera that changed nothing.
+   */
+  commitViewport(
+    viewport: WorkspaceViewport,
+    options?: { flush?: boolean },
+  ): WorkspaceDocumentCommandResult
   /** Persistence flush without a document write, for state persisted next to the document. */
   requestPersistFlush(): void
 }
@@ -217,6 +231,7 @@ export function useCanvasDocumentCommands(): CanvasDocumentCommands {
           },
           options,
         ),
+      commitViewport: (viewport, options) => setWorkspaceViewport(workspaceId, viewport, options),
       requestPersistFlush: requestWorkspaceDocumentPersistFlush,
     }),
     [workspaceId],

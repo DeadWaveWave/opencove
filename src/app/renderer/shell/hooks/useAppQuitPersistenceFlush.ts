@@ -10,7 +10,7 @@ import {
   toPersistedState,
 } from '@contexts/workspace/presentation/renderer/utils/persistence'
 import { flushScheduledScrollbackWrites } from '@contexts/workspace/presentation/renderer/utils/persistence/scrollbackSchedule'
-import { TERMINAL_SCROLLBACK_FLUSH_EVENT } from '@contexts/workspace/presentation/renderer/components/terminalNode/constants'
+import { CANVAS_PENDING_WRITES_FLUSH_EVENT } from '@contexts/workspace/presentation/renderer/utils/persistence/pendingWritesFlushEvent'
 import { useAppStore } from '../store/useAppStore'
 
 function producePersistedState() {
@@ -30,7 +30,7 @@ export function useAppQuitPersistenceFlush({ enabled }: { enabled: boolean }): v
     }
 
     return register(async () => {
-      window.dispatchEvent(new Event(TERMINAL_SCROLLBACK_FLUSH_EVENT))
+      window.dispatchEvent(new Event(CANVAS_PENDING_WRITES_FLUSH_EVENT))
       schedulePersistedStateWrite(producePersistedState, { delayMs: 0 })
       flushScheduledScrollbackWrites()
       const captured = capturePublication(producePersistedState())

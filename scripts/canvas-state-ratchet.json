@@ -142,7 +142,7 @@
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceOwnership.worktreeWarning.ts": 3,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaces.focus.ts": 6,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceUi.ts": 1,
-    "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useTrackpadGestures.ts": 23,
+    "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useTrackpadGestures.ts": 16,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useViewportNavigation.ts": 6,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useWorkspaceDocumentNavigation.ts": 3,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useWorkspaceDocumentOpening.ts": 4,

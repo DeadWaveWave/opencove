@@ -63,6 +63,29 @@ test.describe('Workspace Canvas - Minimap Persistence', () => {
         .poll(async () => (await readWorkspaceViewState(window, seededWorkspaceId))?.viewport.zoom)
         .toBeGreaterThan(1.01)
 
+      // The camera is committed 220 ms after it stops moving (S8, #647), and the shell writes it
+      // after that. Reload only once the stored camera is the one on screen, or the reload would
+      // race the commit and restore an older camera.
+      await expect
+        .poll(
+          async () => {
+            const stored = (await readWorkspaceViewState(window, seededWorkspaceId))?.viewport
+            return stored
+              ? {
+                  x: Math.abs(stored.x - currentViewport.x),
+                  y: Math.abs(stored.y - currentViewport.y),
+                  zoom: Math.abs(stored.zoom - currentViewport.zoom),
+                }
+              : null
+          },
+          { timeout: 10_000 },
+        )
+        .toMatchObject({
+          x: expect.closeTo(0, 0),
+          y: expect.closeTo(0, 0),
+          zoom: expect.closeTo(0, 3),
+        })
+
       const persistedViewport = (await readWorkspaceViewState(window, seededWorkspaceId))?.viewport
 
       if (!persistedViewport) {

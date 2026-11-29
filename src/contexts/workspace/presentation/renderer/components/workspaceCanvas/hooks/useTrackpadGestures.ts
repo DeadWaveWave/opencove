@@ -45,7 +45,6 @@ interface UseTrackpadGesturesParams {
   trackpadGestureLockRef: MutableRefObject<TrackpadGestureLockState | null>
   setIsCanvasWheelGestureCaptureActive: React.Dispatch<React.SetStateAction<boolean>>
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>>
-  onViewportChange: (viewport: { x: number; y: number; zoom: number }) => void
 }
 
 // React Flow's store is the only live copy of the camera (#647 S8). Every gesture reads it when its
@@ -68,11 +67,9 @@ export function useWorkspaceCanvasTrackpadGestures({
   trackpadGestureLockRef,
   setIsCanvasWheelGestureCaptureActive,
   reactFlow,
-  onViewportChange,
 }: UseTrackpadGesturesParams): { handleCanvasWheelCapture: (event: WheelEvent) => void } {
   const reactFlowStore = useStoreApi()
   const interactionClearTimerRef = useRef<number | null>(null)
-  const viewportCommitTimerRef = useRef<number | null>(null)
   const gestureSessionClearTimerRef = useRef<number | null>(null)
   const safariPinchSessionRef = useRef<{
     startScale: number
@@ -189,10 +186,6 @@ export function useWorkspaceCanvasTrackpadGestures({
 
       const currentViewport = readCamera(reactFlowStore.getState())
 
-      if (viewportCommitTimerRef.current !== null) {
-        window.clearTimeout(viewportCommitTimerRef.current)
-      }
-
       if (decision.canvasAction === 'pan') {
         const deltaNormalize = event.deltaMode === 1 ? 20 : 1
         let deltaX = event.deltaX * deltaNormalize
@@ -210,10 +203,6 @@ export function useWorkspaceCanvasTrackpadGestures({
         }
 
         reactFlow.setViewport(nextViewport, { duration: 0 })
-        viewportCommitTimerRef.current = window.setTimeout(() => {
-          viewportCommitTimerRef.current = null
-          onViewportChange(readCamera(reactFlowStore.getState()))
-        }, VIEWPORT_INTERACTION_SETTLE_MS)
         return
       }
 
@@ -251,10 +240,6 @@ export function useWorkspaceCanvasTrackpadGestures({
       }
 
       reactFlow.setViewport(nextViewport, { duration: 0 })
-      viewportCommitTimerRef.current = window.setTimeout(() => {
-        viewportCommitTimerRef.current = null
-        onViewportChange(readCamera(reactFlowStore.getState()))
-      }, VIEWPORT_INTERACTION_SETTLE_MS)
     },
     [
       canvasInputModeSetting,
@@ -263,7 +248,6 @@ export function useWorkspaceCanvasTrackpadGestures({
       canvasRef,
       inputModalityStateRef,
       markViewportInteractionActive,
-      onViewportChange,
       reactFlow,
       reactFlowStore,
       resolvedCanvasInputMode,
@@ -278,11 +262,6 @@ export function useWorkspaceCanvasTrackpadGestures({
       if (interactionClearTimerRef.current !== null) {
         window.clearTimeout(interactionClearTimerRef.current)
         interactionClearTimerRef.current = null
-      }
-
-      if (viewportCommitTimerRef.current !== null) {
-        window.clearTimeout(viewportCommitTimerRef.current)
-        viewportCommitTimerRef.current = null
       }
 
       if (gestureSessionClearTimerRef.current !== null) {
@@ -360,17 +339,6 @@ export function useWorkspaceCanvasTrackpadGestures({
         x: (anchorLocal.x - viewport.x) / viewport.zoom,
         y: (anchorLocal.y - viewport.y) / viewport.zoom,
       }
-    }
-
-    const commitViewportSoon = (): void => {
-      if (viewportCommitTimerRef.current !== null) {
-        window.clearTimeout(viewportCommitTimerRef.current)
-      }
-
-      viewportCommitTimerRef.current = window.setTimeout(() => {
-        viewportCommitTimerRef.current = null
-        onViewportChange(readCamera(reactFlowStore.getState()))
-      }, VIEWPORT_INTERACTION_SETTLE_MS)
     }
 
     const handleGestureStart = (rawEvent: Event): void => {
@@ -463,8 +431,6 @@ export function useWorkspaceCanvasTrackpadGestures({
       }
 
       reactFlow.setViewport(nextViewport, { duration: 0 })
-      commitViewportSoon()
-
       event.preventDefault()
       event.stopPropagation()
     }
@@ -473,7 +439,6 @@ export function useWorkspaceCanvasTrackpadGestures({
       const event = rawEvent as SafariGestureEvent
       safariPinchSessionRef.current = null
       clearTrackpadGestureSession()
-      commitViewportSoon()
 
       event.preventDefault()
       event.stopPropagation()
@@ -498,7 +463,6 @@ export function useWorkspaceCanvasTrackpadGestures({
     canvasRef,
     inputModalityStateRef,
     markViewportInteractionActive,
-    onViewportChange,
     reactFlow,
     reactFlowStore,
     clearTrackpadGestureSession,

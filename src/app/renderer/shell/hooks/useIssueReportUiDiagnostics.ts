@@ -4,8 +4,43 @@ import {
   captureWindowGeometryDetails,
   recordUiGeometryBreadcrumb,
 } from '@contexts/issueReport/presentation/renderer/uiGeometryDiagnostics'
+import { useAppStore, type AppStoreState } from '../store/useAppStore'
+
+type WorkspaceViewport = AppStoreState['workspaces'][number]['viewport']
+
+function readShownViewport(): { workspaceId: string | null; viewport: WorkspaceViewport | null } {
+  const { activeWorkspaceId, workspaces } = useAppStore.getState()
+  const workspace = workspaces.find(candidate => candidate.id === activeWorkspaceId)
+  return { workspaceId: activeWorkspaceId, viewport: workspace?.viewport ?? null }
+}
 
 export function useIssueReportUiDiagnostics(): void {
+  // The shown workspace's committed camera, recorded once per applied change (#647 S8). A switch
+  // changes which camera is shown, not the camera, so it is no change.
+  useEffect(() => {
+    let shown = readShownViewport()
+    return useAppStore.subscribe(() => {
+      const next = readShownViewport()
+      const previous = shown
+      shown = next
+      if (
+        next.workspaceId !== previous.workspaceId ||
+        next.viewport === null ||
+        previous.viewport === null ||
+        (next.viewport.x === previous.viewport.x &&
+          next.viewport.y === previous.viewport.y &&
+          next.viewport.zoom === previous.viewport.zoom)
+      ) {
+        return
+      }
+      recordUiGeometryBreadcrumb('canvas-viewport-change', {
+        x: next.viewport.x,
+        y: next.viewport.y,
+        zoom: next.viewport.zoom,
+      })
+    })
+  }, [])
+
   useEffect(() => {
     let windowResizeCooldown: number | null = null
     const recordWindowResize = (): void => {

@@ -93,12 +93,45 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
 
       const before = await readCanvasViewport(window)
 
-      await dispatchCanvasWheel(window, {
-        deltaX: 6.5,
-        deltaY: 9.25,
-        deltaMode: 0,
-      })
+      // A pan of 30 gesture-like wheel events, one per animation frame, with real timers. React
+      // Flow moves the camera per event; the camera is committed once, after it settles (S8,
+      // #647), and a frame renders neither the shell nor WorkspaceCanvasInner.
+      const pan = await window.evaluate(async frames => {
+        const api = window.__opencoveWorkspaceCanvasTestApi!
+        const paneElement = document.querySelector('.workspace-canvas .react-flow__pane')!
+        api.resetWindowCommitCounts()
+        for (let index = 0; index < frames; index += 1) {
+          await new Promise<void>(resolve =>
+            requestAnimationFrame(() => {
+              paneElement.dispatchEvent(
+                new WheelEvent('wheel', {
+                  deltaX: 6.5,
+                  deltaY: 9.25,
+                  deltaMode: 0,
+                  bubbles: true,
+                  cancelable: true,
+                }),
+              )
+              resolve()
+            }),
+          )
+        }
+        // The settle window (220 ms) and the commit's render.
+        await new Promise(resolve => setTimeout(resolve, 400))
+        return {
+          commits: api.getCanvasCommitCounts?.() ?? {},
+          records: (api.getCanvasCommitRecords?.() ?? []).filter(
+            record => record.component === 'WorkspaceCanvasInner',
+          ),
+        }
+      }, 30)
 
+      // eslint-disable-next-line no-console -- retain the commit records if this bound regresses.
+      console.log('[trackpad pan commits]', JSON.stringify(pan))
+      await test.info().attach('trackpad-pan-commits', {
+        body: JSON.stringify(pan, null, 2),
+        contentType: 'application/json',
+      })
       await expect(canvas).toHaveAttribute('data-canvas-input-mode', 'trackpad')
       await expect
         .poll(async () => {
@@ -106,6 +139,12 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
           return Math.hypot(current.x - before.x, current.y - before.y)
         })
         .toBeGreaterThan(4)
+      // Before this change the pan committed once per event. Now `viewport` is listed once, by the
+      // settle commit, and the rest are the mode switch and the capture flag.
+      expect(
+        pan.records.filter(record => record.changed.includes('viewport')).length,
+      ).toBeLessThanOrEqual(1)
+      expect(pan.commits.WorkspaceCanvasInner ?? 0).toBeLessThanOrEqual(4)
     } finally {
       await electronApp.close()
     }
