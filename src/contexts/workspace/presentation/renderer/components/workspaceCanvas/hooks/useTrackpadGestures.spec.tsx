@@ -358,6 +358,31 @@ describe('useWorkspaceCanvasTrackpadGestures', () => {
     expect(mounted.result().detectedCanvasInputMode).toBe('mouse')
   })
 
+  // The detector is the hook's: a wheel it cannot classify (one small single-axis pixel event)
+  // keeps the mode it holds, so what the mode starts as, and what a fixed setting left in the
+  // detector, is read off that event.
+  it('auto starts as a mouse: an event the detector cannot classify keeps it', () => {
+    const mounted = mountGestures({ inputMode: 'auto', wheelBehavior: 'zoom' })
+
+    mounted.wheel(mounted.canvas, { deltaX: 0, deltaY: 3, timeStamp: 1000 })
+
+    expect(mounted.result().detectedCanvasInputMode).toBe('mouse')
+  })
+
+  it('a fixed setting leaves its mode in the detector, which the next auto events read', () => {
+    const trackpad = mountGestures({ inputMode: 'auto', wheelBehavior: 'zoom' })
+    trackpad.rerender({ inputMode: 'trackpad' })
+    trackpad.rerender({ inputMode: 'auto' })
+    trackpad.wheel(trackpad.canvas, { deltaX: 0, deltaY: 3, timeStamp: 1000 })
+    expect(trackpad.result().detectedCanvasInputMode).toBe('trackpad')
+
+    const mouse = mountGestures({ inputMode: 'auto', wheelBehavior: 'zoom' })
+    mouse.rerender({ inputMode: 'mouse' })
+    mouse.rerender({ inputMode: 'auto' })
+    mouse.wheel(mouse.canvas, { deltaX: 0, deltaY: 3, timeStamp: 1000 })
+    expect(mouse.result().detectedCanvasInputMode).toBe('mouse')
+  })
+
   // #647 S8: the camera is React Flow's. A navigation animation moves it between events, and a
   // gesture that starts then continues from the camera on screen
   // (docs/ui/VIEWPORT_NAVIGATION_STANDARD.md section 4.1, invariant 2).

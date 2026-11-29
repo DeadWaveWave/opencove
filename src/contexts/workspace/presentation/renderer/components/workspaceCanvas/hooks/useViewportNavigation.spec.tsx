@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from 'react'
+import React, { useCallback, useLayoutEffect, useRef } from 'react'
 import { act, render } from '@testing-library/react'
 import type { Edge, Node, ReactFlowInstance, Viewport } from '@xyflow/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -491,6 +491,7 @@ describe('useWorkspaceCanvasViewportNavigation', () => {
   })
 
   it('stops the previous workspace before restoring the next one', () => {
+    seedCommittedViewports(DISTINCT_COMMITTED)
     const reactFlow = createReactFlow()
     const rendered = render(
       <ViewportNavigationHarness reactFlow={reactFlow} focusNodeId={NODE.id} />,
@@ -501,7 +502,7 @@ describe('useWorkspaceCanvasViewportNavigation', () => {
     rendered.rerender(<ViewportNavigationHarness reactFlow={reactFlow} workspaceId="workspace-2" />)
     expect(reactFlow.setViewport).toHaveBeenNthCalledWith(1, liveViewport, { duration: 0 })
     act(flushAnimationFrames)
-    expect(reactFlow.setViewport).toHaveBeenLastCalledWith(PERSISTED_VIEWPORT, { duration: 0 })
+    expect(reactFlow.setViewport).toHaveBeenLastCalledWith(VIEWPORT_2, { duration: 0 })
   })
 
   it('cancels the old workspace input focus before requesting focus in the next workspace', () => {
@@ -629,6 +630,49 @@ describe('useWorkspaceCanvasViewportNavigation', () => {
 
       expect(reactFlow.setViewport).not.toHaveBeenCalled()
       expect(reactFlow.setCenter).not.toHaveBeenCalled()
+    })
+
+    // The entry is keyed on the workspace's reader and on initialization, not on the instance:
+    // a new instance object that is as initialized as the last one is not an entry.
+    it('a new React Flow instance with the same initialization does not enter again', () => {
+      const reactFlow = createReactFlow()
+      const rendered = render(<ViewportNavigationHarness reactFlow={reactFlow} />)
+      const next = createReactFlow()
+      rendered.rerender(<ViewportNavigationHarness reactFlow={next} />)
+
+      expect(next.setViewport).not.toHaveBeenCalledWith(PERSISTED_VIEWPORT, { duration: 0 })
+      expect(next.setCenter).not.toHaveBeenCalled()
+    })
+
+    // A request that arrives after the entry is placed in the commit that carries it: a sibling
+    // that renders after the hook sees the placement in its own layout effect, before any passive
+    // effect runs.
+    it('places a later focus request in the commit that carries it, before any passive effect', () => {
+      const reactFlow = createReactFlow()
+      const seenInLayout: number[] = []
+      const Probe = (): null => {
+        useLayoutEffect(() => {
+          seenInLayout.push(vi.mocked(reactFlow.setCenter).mock.calls.length)
+        })
+        return null
+      }
+      const tree = (focusNodeId: string | null, focusSequence: number) => (
+        <>
+          <ViewportNavigationHarness
+            reactFlow={reactFlow}
+            focusNodeId={focusNodeId}
+            focusSequence={focusSequence}
+          />
+          <Probe />
+        </>
+      )
+      const rendered = render(tree(null, 1))
+      expect(reactFlow.setCenter).not.toHaveBeenCalled()
+
+      rendered.rerender(tree(NODE.id, 2))
+
+      expect(reactFlow.setCenter).toHaveBeenCalledTimes(1)
+      expect(seenInLayout.at(-1)).toBe(1)
     })
 
     it('an entry before viewportInitialized waits, then applies the workspace and the request it has by then', () => {

@@ -422,6 +422,7 @@ function cameraSubscriptions(source: string, fileName = 'source.tsx'): string[] 
   const where = (node: ts.Node) =>
     `${fileName}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`
   const useStoreNames = new Set<string>()
+  const cameraSelectorLocals = new Set<string>()
   const declarations = new Map<string, ts.Node>()
   const found: string[] = []
   walk(file, node => {
@@ -429,6 +430,9 @@ function cameraSubscriptions(source: string, fileName = 'source.tsx'): string[] 
       const imported = (node.propertyName ?? node.name).text
       if (CAMERA_HOOKS.has(imported)) {
         found.push(`${where(node)}: imports ${imported}`)
+      }
+      if (CAMERA_SELECTORS.has(imported)) {
+        cameraSelectorLocals.add(node.name.text)
       }
       if (imported === 'useStore') {
         useStoreNames.add(node.name.text)
@@ -449,7 +453,9 @@ function cameraSubscriptions(source: string, fileName = 'source.tsx'): string[] 
     walk(node, child => {
       if (
         (ts.isIdentifier(child) &&
-          (child.text === 'transform' || CAMERA_SELECTORS.has(child.text))) ||
+          (child.text === 'transform' ||
+            CAMERA_SELECTORS.has(child.text) ||
+            cameraSelectorLocals.has(child.text))) ||
         (ts.isStringLiteralLike(child) && child.text === 'transform')
       ) {
         reads = true
@@ -470,7 +476,7 @@ function cameraSubscriptions(source: string, fileName = 'source.tsx'): string[] 
       return
     }
     const resolved = ts.isIdentifier(selector)
-      ? CAMERA_SELECTORS.has(selector.text)
+      ? CAMERA_SELECTORS.has(selector.text) || cameraSelectorLocals.has(selector.text)
         ? selector
         : (declarations.get(selector.text) ?? null)
       : selector
@@ -486,8 +492,12 @@ function cameraSubscriptions(source: string, fileName = 'source.tsx'): string[] 
 // subscription. A subscription there renders Inner and its whole subtree per frame; the leaves that
 // draw the camera (the zoom chip, the edge beacons, the explorer overlay) subscribe themselves.
 describe('canvas camera subscriptions', () => {
-  it('no hook under workspaceCanvas/hooks, and not WorkspaceCanvasInner, subscribes to the camera', () => {
-    const hooks = execFileSync('git', ['ls-files', HOOKS_DIR], { encoding: 'utf8' })
+  // The hooks Inner calls live in `hooks/` and in `collapse/` (`useCanvasCollapse`); `view/` holds
+  // the leaves that draw the camera and subscribe to it on purpose.
+  it('no hook under workspaceCanvas/hooks or collapse, and not WorkspaceCanvasInner, subscribes to the camera', () => {
+    const hooks = execFileSync('git', ['ls-files', HOOKS_DIR, `${CANVAS_DIR}collapse/`], {
+      encoding: 'utf8',
+    })
       .split('\n')
       .filter(file => /\.tsx?$/.test(file) && !/\.(spec|test)\./.test(file))
     expect(hooks.length).toBeGreaterThan(80)
@@ -551,6 +561,22 @@ describe('canvas camera subscriptions', () => {
         expect(cameraSubscriptions(source).length > 0).toBe(count > 0)
       },
     )
+
+    it('follows an alias of a named camera selector', () => {
+      const aliased = flow(
+        'useStore',
+        "import { selectViewportZoom as zoomOf } from './x'\nuseStore(zoomOf)",
+      )
+
+      expect(cameraSubscriptions(aliased)).toHaveLength(1)
+    })
+
+    it('reaches the hooks of collapse/ as well as hooks/', () => {
+      const files = execFileSync('git', ['ls-files', HOOKS_DIR, `${CANVAS_DIR}collapse/`], {
+        encoding: 'utf8',
+      })
+      expect(files).toContain('collapse/useCanvasCollapse.ts')
+    })
 
     it('follows an alias of useStore and of the camera hooks', () => {
       const aliasedStore = flow('useStore as useFlow', 'useFlow(s => s.transform)')
