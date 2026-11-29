@@ -257,11 +257,6 @@ export function SpaceArchiveRecordsWindow({
           }}
           dismissOnPointerDownOutside={true}
           dismissOnEscape={true}
-          style={{
-            // The window is a dialog (--cove-z-dialog); its menu must sit above it, as every
-            // dialog popover does, or Delete renders underneath and cannot be clicked.
-            zIndex: 'var(--cove-z-dialog-popover)',
-          }}
         >
           <button
             type="button"

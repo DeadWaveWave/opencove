@@ -2,7 +2,7 @@ import React from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeftIcon, CloseIcon } from '@app/renderer/components/ui/pixelIcons'
 import { useTranslation } from '@app/renderer/i18n'
-import { Dialog } from './ui/Dialog'
+import { Dialog, useIsWithinDialog } from './ui/Dialog'
 import { DismissableLayer } from './ui/DismissableLayer'
 import { MenuRoleScope } from './ui/Menu'
 import { useCompactViewport } from './useCompactViewport'
@@ -103,6 +103,7 @@ export const ViewportMenuSurface = React.forwardRef<HTMLDivElement, ViewportMenu
     const titleRef = React.useRef<HTMLSpanElement | null>(null)
     const dialogInitialFocusRef = React.useRef<HTMLElement | null>(null)
     const compact = useCompactViewport()
+    const isWithinDialog = useIsWithinDialog()
     const { t } = useTranslation()
     const titleId = React.useId()
     const isMenu = className?.split(' ').includes('workspace-context-menu') === true
@@ -281,6 +282,10 @@ export const ViewportMenuSurface = React.forwardRef<HTMLDivElement, ViewportMenu
       tabIndex: rest.tabIndex ?? (isMenu ? -1 : undefined),
       style: {
         ...style,
+        // The surface is portaled to <body>, so it does not inherit its dialog's stacking.
+        // Opened from inside a dialog it always takes the dialog-popover layer, or it renders
+        // under the dialog and cannot be clicked (#689: the Space Archives record menu).
+        zIndex: isWithinDialog && !isSheet ? 'var(--cove-z-dialog-popover)' : style?.zIndex,
         top: isSheet ? undefined : resolvedPosition.top,
         left: isSheet ? undefined : resolvedPosition.left,
         maxHeight: isSheet ? undefined : style?.maxHeight,
