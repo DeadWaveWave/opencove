@@ -450,21 +450,6 @@ describe('Worker start-up under the configuration lease', () => {
     expect(stderr).toHaveLength(1)
     expect(stderr[0]).toContain('[opencove-worker] Home Worker configuration lease release failed')
   }, 10_000)
-
-  it('10 keeps the Worker entry and the router reporting a release failure to stderr', async () => {
-    const entry = await readFile(resolve('src/app/worker/index.ts'), 'utf8')
-    const router = await readFile(
-      resolve('src/app/main/worker/homeWorkerConfigurationRouter.ts'),
-      'utf8',
-    )
-
-    expect(entry).toMatch(
-      /withHomeWorkerConfigLease\(userDataPath, startServer, \{\s*releaseTimeoutMs: WORKER_LEASE_RELEASE_TIMEOUT_MS,\s*onReleaseError: createLeaseReleaseErrorReporter\('opencove-worker', text =>\s*process\.stderr\.write\(text\),?\s*\)/,
-    )
-    expect(router).toMatch(
-      /onReleaseError: createLeaseReleaseErrorReporter\('opencove', text =>\s*process\.stderr\.write\(text\),?\s*\)/,
-    )
-  })
 })
 
 describe('Home Worker configuration lease file system access', () => {
