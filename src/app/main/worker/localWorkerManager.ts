@@ -540,7 +540,8 @@ async function startLocalWorkerInternal(): Promise<WorkerStatusResult> {
   try {
     const info = await runStartAttempt(1, args, userDataPath)
     if (localWorkerShutdownRequested) {
-      await stopOwnedLocalWorker({ mode: 'abort' }).catch(() => undefined)
+      // A Worker that became ready has state to drain: stop it as a quit does, not as an unwind.
+      await stopOwnedLocalWorker().catch(() => undefined)
       return stoppedWorkerStatus()
     }
     return { status: 'running', connection: info }
@@ -563,7 +564,8 @@ async function startLocalWorkerInternal(): Promise<WorkerStatusResult> {
     try {
       const retryInfo = await runStartAttempt(2, args, userDataPath)
       if (localWorkerShutdownRequested) {
-        await stopOwnedLocalWorker({ mode: 'abort' }).catch(() => undefined)
+        // Ready: drain it (see above).
+        await stopOwnedLocalWorker().catch(() => undefined)
         return stoppedWorkerStatus()
       }
       return { status: 'running', connection: retryInfo }
