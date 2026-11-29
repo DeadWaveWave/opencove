@@ -1,0 +1,88 @@
+import { expect, test } from '@playwright/test'
+import { jsonOutput, terminalCommand } from './terminal'
+import { withWorker, type Binding, type WorkerFixture } from './fixture'
+import type { GetNodeResult } from '../../../src/shared/contracts/dto/nodeControl'
+
+const projectId = 'agent-exit-project'
+
+type ObservedNode = {
+  status?: string
+  exitCode?: number
+  endedAt?: string
+  sessionId?: string
+}
+
+async function readNode(worker: WorkerFixture, agent: Binding): Promise<ObservedNode> {
+  return (await worker.invoke<GetNodeResult>('node.get', { nodeId: agent.nodeId }, 'query'))
+    .node as ObservedNode
+}
+
+async function writeInput(worker: WorkerFixture, agent: Binding, data: string) {
+  const accepted = await worker.invoke<{ accepted: boolean }>('session.writeNode', {
+    ...agent,
+    data,
+  })
+  expect(accepted.accepted).toBe(true)
+}
+
+test('the Worker records an agent exit with its code, with no renderer connected, and keeps it across a restart', async () => {
+  test.setTimeout(180_000)
+  await withWorker(
+    async worker => {
+      await worker.seed(projectId)
+      const failing = await worker.createTerminal(projectId, 'agent')
+      const clean = await worker.createTerminal(projectId, 'agent')
+      const survivor = await worker.createTerminal(projectId, 'agent')
+      const shell = await worker.createTerminal(projectId, 'terminal')
+      await expect.poll(() => worker.snapshot(failing.sessionId)).toContain('ready')
+      await expect.poll(() => worker.snapshot(clean.sessionId)).toContain('ready')
+
+      await writeInput(worker, failing, '3\r')
+      await writeInput(worker, clean, '0\r')
+
+      await expect
+        .poll(() => readNode(worker, failing), { timeout: 20_000 })
+        .toMatchObject({ status: 'failed', exitCode: 3 })
+      await expect
+        .poll(() => readNode(worker, clean), { timeout: 20_000 })
+        .toMatchObject({ status: 'exited', exitCode: 0 })
+      const failed = await readNode(worker, failing)
+      const exited = await readNode(worker, clean)
+      expect(new Date(failed.endedAt!).toISOString()).toBe(failed.endedAt)
+      expect(new Date(exited.endedAt!).toISOString()).toBe(exited.endedAt)
+      expect(await readNode(worker, survivor)).toMatchObject({ status: 'running' })
+
+      const listed = jsonOutput(
+        await terminalCommand(worker, shell, 'opencove node list -o json', 'EXIT_LIST'),
+      ) as { nodes: (ObservedNode & { id: string; sessionStatus?: string })[] }
+      expect(listed.nodes.find(node => node.id === failing.nodeId)).toMatchObject({
+        sessionStatus: 'failed',
+        exitCode: 3,
+        endedAt: failed.endedAt,
+      })
+      expect(listed.nodes.find(node => node.id === clean.nodeId)).toMatchObject({
+        sessionStatus: 'exited',
+        exitCode: 0,
+      })
+
+      await worker.restart()
+
+      expect(await readNode(worker, failing)).toMatchObject({
+        status: 'failed',
+        exitCode: 3,
+        endedAt: failed.endedAt,
+      })
+      expect(await readNode(worker, clean)).toMatchObject({
+        status: 'exited',
+        exitCode: 0,
+        endedAt: exited.endedAt,
+      })
+      // The shutdown killed this agent's process; that is the Worker's own doing, not an outcome.
+      const afterRestart = await readNode(worker, survivor)
+      expect(afterRestart.status).not.toBe('failed')
+      expect(afterRestart.status).not.toBe('exited')
+      expect(afterRestart.exitCode).toBeUndefined()
+    },
+    { agentSessionScenario: 'exit-code-on-input' },
+  )
+})
