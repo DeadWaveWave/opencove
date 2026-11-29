@@ -1,3 +1,4 @@
+import { hasRecordedAgentExit } from '@contexts/agent/domain'
 import { isRetiredManagedNode } from '@contexts/workspace/presentation/renderer/utils/persistence/publicationState'
 import { projectOwnedManagedClaudeNode } from '@shared/sync/managedClaudeResumeProjection'
 import { rebaseGuardedSpaceMembershipForSync } from './rebaseGuardedSpaceMembershipForSync'
@@ -37,6 +38,9 @@ function mergeRuntimeNode(
   const activeTerminalOverlay =
     kind === 'terminal' ? (existingNode.data.agentOverlay ?? null) : null
   const activeRecoveryIssue = existingNode.data.recoveryIssue ?? null
+  // The Worker recorded how the session this renderer holds ended; a recovery issue guards a newer
+  // incarnation, so it never masks an exit of the same session.
+  const persistedExitWins = hasRecordedAgentExit(persistedNode.data, existingNode.data.sessionId)
 
   const nextNode: Node<TerminalNodeData> = {
     ...persistedNode,
@@ -52,7 +56,7 @@ function mergeRuntimeNode(
         : persistedNode.data.terminalProviderHint,
       agentOverlay: activeTerminalOverlay ?? persistedNode.data.agentOverlay,
       recoveryIssue: activeRecoveryIssue,
-      ...(activeRecoveryIssue
+      ...(activeRecoveryIssue && !persistedExitWins
         ? {
             status: existingNode.data.status,
             startedAt: existingNode.data.startedAt,

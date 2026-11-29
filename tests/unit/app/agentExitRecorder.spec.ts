@@ -137,14 +137,14 @@ function setup(
     log,
     ...options,
   })
-  return {
-    ...fixture,
+  // Assign onto the fixture: spreading it would freeze its live state getters.
+  return Object.assign(fixture, {
     recorder,
     log,
     advance: (ms: number) => {
       clock += ms
     },
-  }
+  })
 }
 
 describe('agent exit recorder', () => {

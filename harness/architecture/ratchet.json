@@ -1039,7 +1039,7 @@
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useAgentLastMessageToNote.ts": 5,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useAgentNodeLifecycle.support.ts": 2,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useAgentNodeLifecycle.ts": 4,
-    "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useAgentNodeSessionControls.ts": 3,
+    "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useAgentNodeSessionControls.ts": 1,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useArrange.ts": 1,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasImageImport.ts": 2,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasShortcutActions.ts": 2,

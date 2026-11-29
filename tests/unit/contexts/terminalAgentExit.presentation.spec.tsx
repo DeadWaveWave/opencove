@@ -6,7 +6,7 @@ import { WorkspaceCanvasTerminalNodeType } from '../../../src/contexts/workspace
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { buildSidebarAgentItems } from '../../../src/app/renderer/shell/utils/sidebarAgents'
 import { updateWorkspacesWithTerminalAgentActivityMetadata } from '../../../src/app/renderer/shell/hooks/usePtyWorkspaceRuntimeSync.terminalAgentActivity'
-import { updateWorkspacesWithAgentExit } from '../../../src/app/renderer/shell/hooks/usePtyWorkspaceRuntimeSync'
+import { updateWorkspacesWithAgentExit } from '../../../src/app/renderer/shell/hooks/legacyAgentExitWriter'
 import { createTerminalAgentWorkspace, invocationEvent } from './terminalAgentExit.testSupport'
 import { installTerminalThemePtyApiMock } from './terminalNode.theme.testHarness'
 import { NodeCommandsProvider, withTerminalCommands } from '../../support/nodeCommandsFixture'

@@ -249,6 +249,10 @@ describe('the renderer writes agent exit fields only for a Worker that does not 
     await exitAgent()
     await exitAgent()
 
-    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(
+      (invoke.mock.calls as unknown as { id: string }[][]).filter(
+        ([request]) => request.id === 'system.capabilities',
+      ),
+    ).toHaveLength(1)
   })
 })

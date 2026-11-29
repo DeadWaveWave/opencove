@@ -32,13 +32,16 @@ describe('invariant I1: the renderer cannot write agent exit fields beside the W
       'app/renderer/shell/hooks/legacyAgentExitWriter.ts',
       // The domain owns the plan; the Worker's recorder and the compat writer both use it.
       'contexts/agent/domain/agentRuntimeStatus.ts',
+      'contexts/agent/domain/index.ts',
       'contexts/workspace/application/nodeControl/nodeSessionExit.ts',
     ])
     expect(WRITER.split(sep).join('/')).toBe('app/renderer/shell/hooks/legacyAgentExitWriter.ts')
   })
 
   it('marks the writer as the registered compat path', () => {
-    expect(readFileSync(join(SRC, WRITER), 'utf8')).toContain('@compat agent-exit-renderer-writer')
+    expect(readFileSync(join(SRC, WRITER), 'utf8')).toContain(
+      '@compat-file agent-exit-renderer-writer',
+    )
   })
 
   it('cannot write without a permit that only the gate can mint', () => {
