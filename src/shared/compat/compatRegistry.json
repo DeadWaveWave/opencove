@@ -59,14 +59,6 @@
       "reason": "Reads recovery records and checksums written before durable runtime bindings, and mirrors scrollback into node_scrollback rows for readers that predate recovery records.",
       "decidedIn": "#642"
     },
-    "home-worker-config-legacy-lease": {
-      "kind": "user-data",
-      "expires": {
-        "dataBefore": "0.5.0"
-      },
-      "reason": "Recognizes the single-file home Worker configuration lease written by earlier builds next to the current lease directory.",
-      "decidedIn": "#642"
-    },
     "legacy-managed-agent-hooks": {
       "kind": "machine-residue",
       "expires": {
