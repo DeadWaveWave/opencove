@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 170,
+  "count": 171,
   "entries": {
     "tests/e2e/agent-hook-relay.spec.ts › codex executes Electron hooks through the real launch path and retains keyboard input": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/agent.prompt.real-codex.daemon.spec.ts › Codex orchestration beside a shared app-server daemon › default hooks complete prompts while the daemon stays healthy; delete reaps the agent tree": "Desktop: pre-restructure inventory; existing assertions retained",
@@ -95,6 +95,7 @@
     "tests/e2e/workspace-canvas.collapse-motion-endpoints.spec.ts › terminal disclosure keeps painted identity continuous at both endpoints: Workspace terminal with a deliberately long descriptive title": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.context-menu.note-create.spec.ts › Workspace Canvas - Context Menu Note Create › positions the pane context menu near the pointer and only shifts when it would overflow": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.directory-chrome.spec.ts › folder keeps stable directory chrome and compact search in light": "Desktop: pre-restructure inventory; existing assertions retained",
+    "tests/e2e/workspace-canvas.drag-commits.spec.ts › the app shell commits nothing at idle: the performance samplers do not render App": "Desktop: App commits 0 at idle with the samplers running; only an Electron window with the commit probe sees it",
     "tests/e2e/workspace-canvas.filesystem-nodes.spec.ts › filesystem nodes drag from Explorer and preserve folder navigation in dark": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.inline-title-editor.spec.ts › Workspace Canvas - Inline Title Editor › keeps long note title drafts aligned while editing": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.minimap-zoom.spec.ts › Workspace Canvas - Minimap & Zoom › normalizes canvas zoom and centers clicked terminal": "Desktop: pre-restructure inventory; existing assertions retained",

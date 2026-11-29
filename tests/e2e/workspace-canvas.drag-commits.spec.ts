@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { launchApp } from './workspace-canvas.helpers'
+import { clearAndSeedWorkspace, launchApp } from './workspace-canvas.helpers'
 import {
   DRAG_NODE,
   prepareDragScene,
@@ -82,6 +82,60 @@ test('dragging commits only the moving window and persists its final geometry on
     await test
       .info()
       .attach('settled-drag-windows', { body: await window.screenshot(), contentType: 'image/png' })
+  } finally {
+    await electronApp.close()
+  }
+})
+
+test('the app shell commits nothing at idle: the performance samplers do not render App', async () => {
+  const { electronApp, window } = await launchApp()
+
+  try {
+    await clearAndSeedWorkspace(window, [
+      {
+        id: 'idle-commits-node',
+        title: 'terminal-idle-commits',
+        position: { x: 220, y: 180 },
+        width: 460,
+        height: 300,
+      },
+    ])
+    await expect(window.locator('.workspace-canvas .react-flow__pane')).toBeVisible()
+
+    const idle = await window.evaluate(async () => {
+      const api = window.__opencoveWorkspaceCanvasTestApi!
+      // Startup commits are not idle's: let every probed component go quiet for 500 ms, then count.
+      // Positive control: `App` committed while the app started, so the probe is wired. Without it
+      // an absent probe also reads 0 below.
+      const startupAppCommits = api.getCanvasCommitCounts?.().App ?? 0
+      const commitTotal = (): number =>
+        Object.values(api.getCanvasCommitCounts?.() ?? {}).reduce((sum, n) => sum + n, 0)
+      let quietSince = performance.now()
+      let seen = commitTotal()
+      const deadline = performance.now() + 8000
+      while (performance.now() - quietSince < 500 && performance.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 50))
+        const now = commitTotal()
+        if (now !== seen) {
+          seen = now
+          quietSince = performance.now()
+        }
+      }
+      api.resetWindowCommitCounts()
+      // Three seconds is three DOM, trend and frame samples of the shell's samplers (1 Hz each).
+      await new Promise(resolve => setTimeout(resolve, 3000))
+      return { startupAppCommits, counts: api.getCanvasCommitCounts?.() ?? {} }
+    })
+
+    // eslint-disable-next-line no-console -- retain the counts if this bound regresses.
+    console.log('[idle commits]', JSON.stringify(idle))
+    await test.info().attach('idle-commits', {
+      body: JSON.stringify(idle, null, 2),
+      contentType: 'application/json',
+    })
+    // Before the samplers moved out of App it committed about three times a second (about 9 here).
+    expect(idle.startupAppCommits).toBeGreaterThan(0)
+    expect(idle.counts.App ?? 0).toBe(0)
   } finally {
     await electronApp.close()
   }

@@ -2,6 +2,7 @@ import { subscribePluginCommandFeedback } from '@contexts/plugins/presentation/r
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import { toPersistedState } from '@contexts/workspace/presentation/renderer/utils/persistence'
+import { useCanvasCommitProbe } from '@contexts/workspace/presentation/renderer'
 import { EndpointOverviewProvider } from './components/EndpointOverviewProvider'
 import { AppHeader } from './components/AppHeader'
 import { AppShellBootBoundary } from './components/AppShellBootBoundary'
@@ -32,7 +33,7 @@ import { useWorkspaceStateHandlers } from './hooks/useWorkspaceStateHandlers'
 import { useAppUpdates } from './hooks/useAppUpdates'
 import { useAppShellWorkspaceActions } from './hooks/useAppShellWorkspaceActions'
 import { useShellOverlayState } from './hooks/useShellOverlayState'
-import { useShellPerformanceDiagnostics } from './hooks/useShellPerformanceDiagnostics'
+import { useRendererDiagnosticsEngine } from './hooks/useRendererDiagnosticsEngine'
 import { useAddProjectRequest } from './hooks/useAddProjectWizardRequest'
 import { useWhatsNew } from './hooks/useWhatsNew'
 import { useAppShellRuntimeLifecycles } from './hooks/useAppShellRuntimeLifecycles'
@@ -46,7 +47,8 @@ import { useIssueReportUiDiagnostics } from './hooks/useIssueReportUiDiagnostics
 export default function App(): React.JSX.Element {
   useIssueReportUiDiagnostics()
   const { t } = useTranslation()
-  const performanceDiagnostics = useShellPerformanceDiagnostics()
+  useRendererDiagnosticsEngine()
+  useCanvasCommitProbe('App')
   const {
     workspaces,
     activeWorkspaceId,
@@ -297,7 +299,6 @@ export default function App(): React.JSX.Element {
             isPerformanceMonitorOpen={isPerformanceMonitorOpen}
             isIssueReportOpen={isIssueReportOpen}
             commandCenterShortcutHint={commandCenterShortcutHint}
-            {...performanceDiagnostics}
             updateState={updateState}
             controlCenterButtonRef={controlCenterButtonRef}
             onToggleControlCenter={toggleControlCenter}

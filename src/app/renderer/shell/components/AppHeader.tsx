@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  ActivityIcon,
   BugIcon,
   ChevronDownIcon,
   DownloadIcon,
@@ -13,16 +12,10 @@ import {
 } from '@app/renderer/components/ui/pixelIcons'
 import { PixelSpinner } from '@app/renderer/components/ui/PixelSpinner'
 import { useTranslation } from '@app/renderer/i18n'
-import type { PerformanceStatus } from '@app/renderer/performanceDiagnostics/performanceDiagnosticsFormatting'
-import type { PerformanceIncident } from '@app/renderer/performanceDiagnostics/performanceIncidentRecorder'
-import type {
-  RendererDomSnapshot,
-  RendererFrameSnapshot,
-  RendererMemoryTrendSnapshot,
-} from '@app/renderer/performanceDiagnostics/rendererDiagnosticsSampling'
 import type { AppUpdateState } from '@shared/contracts/dto'
 import { IssueReportDialog } from './IssueReportDialog'
 import { PerformanceMonitorPanel } from './PerformanceMonitorPanel'
+import { PerformanceStatusButton } from './PerformanceStatusButton'
 import { IconButton } from '@app/renderer/components/ui/IconButton'
 import type { AgentActivitySummary } from '../utils/agentActivitySummary'
 import { AppHeaderAgentActivity } from './AppHeaderAgentActivity'
@@ -47,11 +40,6 @@ export function AppHeader({
   isPerformanceMonitorOpen,
   isIssueReportOpen,
   commandCenterShortcutHint,
-  performanceStatus,
-  rendererSnapshot,
-  frameSnapshot,
-  memoryTrend,
-  performanceIncidents,
   updateState,
   controlCenterButtonRef,
   onToggleControlCenter,
@@ -85,11 +73,6 @@ export function AppHeader({
   isPerformanceMonitorOpen: boolean
   isIssueReportOpen: boolean
   commandCenterShortcutHint: string
-  performanceStatus: PerformanceStatus
-  rendererSnapshot: RendererDomSnapshot
-  frameSnapshot: RendererFrameSnapshot
-  memoryTrend: RendererMemoryTrendSnapshot
-  performanceIncidents: PerformanceIncident[]
   updateState: AppUpdateState | null
   controlCenterButtonRef: React.Ref<HTMLButtonElement>
   onToggleControlCenter: () => void
@@ -153,7 +136,6 @@ export function AppHeader({
     return null
   }, [onCheckForUpdates, onDownloadUpdate, onInstallUpdate, t, updateState])
   const UpdateActionIcon = updateAction?.icon ?? DownloadIcon
-  const performanceStatusLabel = t(`performanceMonitor.status.${performanceStatus}`)
 
   const resolveFullscreenElement = useCallback((): Element | null => {
     if (typeof document === 'undefined') {
@@ -370,23 +352,10 @@ export function AppHeader({
             <SlidersIcon />
           </IconButton>
           {isPerformanceMonitorEnabled ? (
-            <IconButton
-              className={`app-header__icon-button app-header__performance-button app-header__performance-button--${performanceStatus}${
-                isPerformanceMonitorOpen ? ' app-header__icon-button--active' : ''
-              }`}
-              data-testid="app-header-performance-monitor"
-              label={t('performanceMonitor.open')}
-              aria-pressed={isPerformanceMonitorOpen}
-              title={t('performanceMonitor.statusButtonTitle', {
-                status: performanceStatusLabel,
-              })}
-              onClick={() => {
-                onTogglePerformanceMonitor()
-              }}
-            >
-              <ActivityIcon />
-              <span className="app-header__performance-dot" aria-hidden="true" />
-            </IconButton>
+            <PerformanceStatusButton
+              isOpen={isPerformanceMonitorOpen}
+              onToggle={onTogglePerformanceMonitor}
+            />
           ) : null}
           <IconButton
             className={`app-header__icon-button${isIssueReportOpen ? ' app-header__icon-button--active' : ''}`}
@@ -410,11 +379,6 @@ export function AppHeader({
       {isPerformanceMonitorEnabled ? (
         <PerformanceMonitorPanel
           isOpen={isPerformanceMonitorOpen}
-          status={performanceStatus}
-          frameSnapshot={frameSnapshot}
-          rendererSnapshot={rendererSnapshot}
-          memoryTrend={memoryTrend}
-          incidents={performanceIncidents}
           onClose={onClosePerformanceMonitor}
         />
       ) : null}

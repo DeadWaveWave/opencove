@@ -1,18 +1,11 @@
 import React from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { type PerformanceStatus } from '../../../src/app/renderer/performanceDiagnostics/performanceDiagnosticsFormatting'
-import {
-  usePerformanceIncidentRecorder,
-  type PerformanceIncident,
-} from '../../../src/app/renderer/performanceDiagnostics/performanceIncidentRecorder'
-import {
-  usePerformanceDiagnosticsSnapshot,
-  type RendererDomSnapshot,
-  type RendererFrameSnapshot,
-  type RendererMemoryTrendSnapshot,
-} from '../../../src/app/renderer/performanceDiagnostics/rendererDiagnosticsSampling'
+import { rendererDiagnosticsStore } from '../../../src/app/renderer/performanceDiagnostics/rendererDiagnosticsEngine'
+import { usePerformanceDiagnosticsSnapshot } from '../../../src/app/renderer/performanceDiagnostics/rendererDiagnosticsSampling'
+import { useRendererDiagnosticsEngine } from '../../../src/app/renderer/shell/hooks/useRendererDiagnosticsEngine'
 import type { PerformanceDiagnosticsSnapshotResult } from '../../../src/shared/contracts/dto'
+import { installDiagnosticsEnvironment } from './rendererDiagnosticsEngine.harness'
 
 const snapshotFixture: PerformanceDiagnosticsSnapshotResult = {
   capturedAt: '2026-05-08T00:00:00.000Z',
@@ -40,41 +33,6 @@ const snapshotFixture: PerformanceDiagnosticsSnapshotResult = {
   notes: [],
 }
 
-const rendererSnapshotFixture: RendererDomSnapshot = {
-  domNodeCount: 120,
-  terminalNodeCount: 4,
-  xtermInstanceCount: 4,
-  terminalCanvasCount: 4,
-  jsHeapUsedBytes: 128 * 1024 * 1024,
-  jsHeapTotalBytes: 256 * 1024 * 1024,
-}
-
-const memoryTrendFixture: RendererMemoryTrendSnapshot = {
-  sampleCount: 30,
-  durationMs: 30_000,
-  baselineJsHeapUsedBytes: 96 * 1024 * 1024,
-  currentJsHeapUsedBytes: 128 * 1024 * 1024,
-  deltaJsHeapUsedBytes: 32 * 1024 * 1024,
-  deltaPercent: 0.33,
-  isGrowing: false,
-}
-
-const calmFrameSnapshot: RendererFrameSnapshot = {
-  sampleCount: 120,
-  frameP95Ms: 12,
-  frameMaxMs: 18,
-  longTaskCount: 0,
-  longTaskTotalMs: 0,
-}
-
-const jankyFrameSnapshot: RendererFrameSnapshot = {
-  sampleCount: 120,
-  frameP95Ms: 40,
-  frameMaxMs: 140,
-  longTaskCount: 0,
-  longTaskTotalMs: 0,
-}
-
 function SnapshotHarness(): React.JSX.Element {
   const { snapshot, isLoading, error } = usePerformanceDiagnosticsSnapshot({
     enabled: true,
@@ -90,30 +48,9 @@ function SnapshotHarness(): React.JSX.Element {
   )
 }
 
-function IncidentHarness({
-  status,
-  frameSnapshot,
-}: {
-  status: PerformanceStatus
-  frameSnapshot: RendererFrameSnapshot
-}): React.JSX.Element {
-  const incidents = usePerformanceIncidentRecorder({
-    status,
-    frameSnapshot,
-    rendererSnapshot: rendererSnapshotFixture,
-    memoryTrend: memoryTrendFixture,
-  })
-  const firstIncident: PerformanceIncident | null = incidents[0] ?? null
-
-  return (
-    <div>
-      <span data-testid="incident-count">{incidents.length}</span>
-      <span data-testid="incident-process-snapshot">
-        {firstIncident?.processSnapshot?.capturedAt ?? ''}
-      </span>
-      <span data-testid="incident-process-error">{firstIncident?.processSnapshotError ?? ''}</span>
-    </div>
-  )
+function EngineHarness(): null {
+  useRendererDiagnosticsEngine()
+  return null
 }
 
 describe('performance diagnostics hooks in StrictMode', () => {
@@ -147,39 +84,39 @@ describe('performance diagnostics hooks in StrictMode', () => {
     expect(getSnapshot).toHaveBeenCalled()
   })
 
-  it('attaches incident process snapshots in StrictMode', async () => {
-    vi.spyOn(performance, 'now').mockReturnValue(20_000)
-    const getSnapshot = vi.fn(async () => snapshotFixture)
+  it('records one incident and attaches its process snapshot once in StrictMode', async () => {
+    const environment = installDiagnosticsEnvironment()
+    try {
+      const getSnapshot = vi.fn(async () => snapshotFixture)
+      ;(window as typeof window & { opencoveApi?: Window['opencoveApi'] }).opencoveApi = {
+        performanceDiagnostics: { getSnapshot },
+        debug: { logTerminalDiagnostics: vi.fn(), logRuntimeDiagnostics: vi.fn() },
+      } as Window['opencoveApi']
 
-    ;(window as typeof window & { opencoveApi?: Window['opencoveApi'] }).opencoveApi = {
-      performanceDiagnostics: {
-        getSnapshot,
-      },
-      debug: {
-        logTerminalDiagnostics: vi.fn(),
-        logRuntimeDiagnostics: vi.fn(),
-      },
-    } as Window['opencoveApi']
+      const view = render(
+        <React.StrictMode>
+          <EngineHarness />
+        </React.StrictMode>,
+      )
+      act(() => {
+        environment.advance(2_000)
+        environment.advance(140, 140)
+        environment.advance(1_100)
+      })
+      await act(async () => {
+        await Promise.resolve()
+      })
 
-    const { rerender } = render(
-      <React.StrictMode>
-        <IncidentHarness status="normal" frameSnapshot={calmFrameSnapshot} />
-      </React.StrictMode>,
-    )
-
-    rerender(
-      <React.StrictMode>
-        <IncidentHarness status="janky" frameSnapshot={jankyFrameSnapshot} />
-      </React.StrictMode>,
-    )
-
-    await waitFor(() => expect(screen.getByTestId('incident-count')).toHaveTextContent('1'))
-    await waitFor(() =>
-      expect(screen.getByTestId('incident-process-snapshot')).toHaveTextContent(
-        snapshotFixture.capturedAt,
-      ),
-    )
-    expect(screen.getByTestId('incident-process-error')).toBeEmptyDOMElement()
-    expect(getSnapshot).toHaveBeenCalledTimes(1)
+      const { incidents } = rendererDiagnosticsStore.getState()
+      expect(incidents[0]?.trigger).toBe('frameJank')
+      expect(incidents[0]?.processSnapshot?.capturedAt).toBe(snapshotFixture.capturedAt)
+      expect(incidents[0]?.processSnapshotError).toBeNull()
+      expect(getSnapshot).toHaveBeenCalledTimes(1)
+      expect(vi.getTimerCount()).toBe(1)
+      view.unmount()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      environment.dispose()
+    }
   })
 })
