@@ -266,8 +266,9 @@ describe('local worker manager start attempt diagnostics (#722)', () => {
       .mockImplementationOnce(becomesReady(createMockChild()))
     mocks.healthy.mockResolvedValue(false)
 
-    await expect(manager.startLocalWorker()).rejects.toThrow(
-      new Error('Worker ready payload endpoint is not reachable'),
-    )
+    const error = await manager.startLocalWorker().catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toBe('Worker ready payload endpoint is not reachable')
   }, 10_000)
 })

@@ -26,6 +26,7 @@ import {
 } from './localWorkerCompatibility'
 import { parseWorkerReadyPayload } from './workerReadyPayload'
 import { LOCAL_WORKER_READY_TIMEOUT_MS } from './localWorkerReadyTimeout'
+import { LocalWorkerStartError, formatStartAttemptLine } from './localWorkerStartAttempt'
 import { readRuntimeAppVersion } from '../controlSurface/runtimeAppVersion'
 import {
   buildLocalWorkerSpawnArgs,
@@ -304,7 +305,9 @@ async function waitForWorkerReadyPayload(
 
       settled = true
       rl.close()
-      rejectPromise(new Error('Timed out waiting for worker ready payload'))
+      rejectPromise(
+        new LocalWorkerStartError('timeout', 'Timed out waiting for worker ready payload'),
+      )
     }, LOCAL_WORKER_READY_TIMEOUT_MS)
 
     const resolveReady = (info: WorkerConnectionInfoDto): void => {
@@ -344,25 +347,79 @@ async function waitForWorkerReadyPayload(
     })
 
     child.once('exit', code => {
-      rejectReady(new Error(`Worker exited before ready (code=${code ?? 1})`))
+      rejectReady(
+        new LocalWorkerStartError('exited', `Worker exited before ready (code=${code ?? 1})`, {
+          exitCode: code ?? 1,
+        }),
+      )
     })
   })
+}
+
+interface LiveWorkerConnection {
+  info: WorkerConnectionInfoDto
+  spawnToReadyMs: number
+  healthMs: number
 }
 
 async function spawnWorkerAndWaitForLiveConnection(
   args: string[],
   userDataPath: string,
-): Promise<WorkerConnectionInfoDto> {
+): Promise<LiveWorkerConnection> {
+  const spawnedAtMs = Date.now()
   const child = spawnWorkerChild(args, userDataPath)
   const info = await waitForWorkerReadyPayload(child)
+  const readyAtMs = Date.now()
+  const spawnToReadyMs = readyAtMs - spawnedAtMs
 
-  if (!(await isReusableLocalWorkerConnection(info))) {
+  const reachable = await isReusableLocalWorkerConnection(info)
+  const healthMs = Date.now() - readyAtMs
+  if (!reachable) {
     await stopOwnedLocalWorker().catch(() => undefined)
     await requireSafeWorkerRepair(userDataPath, null)
-    throw new Error('Worker ready payload endpoint is not reachable')
+    throw new LocalWorkerStartError(
+      'unreachable',
+      'Worker ready payload endpoint is not reachable',
+      {
+        spawnToReadyMs,
+        healthMs,
+      },
+    )
   }
 
-  return info
+  return { info, spawnToReadyMs, healthMs }
+}
+
+function writeStartAttemptLine(line: Parameters<typeof formatStartAttemptLine>[0]): void {
+  process.stderr.write(formatStartAttemptLine(line))
+}
+
+// One attempt, one line: the outcome is written where it is known, before any recovery or retry
+// can replace it (#722).
+async function runStartAttempt(
+  attempt: number,
+  args: string[],
+  userDataPath: string,
+): Promise<WorkerConnectionInfoDto> {
+  const attemptStartedAtMs = Date.now()
+  try {
+    const live = await spawnWorkerAndWaitForLiveConnection(args, userDataPath)
+    writeStartAttemptLine({
+      kind: 'ready',
+      attempt,
+      spawnToReadyMs: live.spawnToReadyMs,
+      healthMs: live.healthMs,
+    })
+    return live.info
+  } catch (error) {
+    writeStartAttemptLine({
+      kind: 'failed',
+      attempt,
+      error,
+      elapsedSinceSpawnMs: Date.now() - attemptStartedAtMs,
+    })
+    throw error
+  }
 }
 
 async function recoverAfterFailedWorkerStart(
@@ -428,24 +485,14 @@ async function startLocalWorkerInternal(): Promise<WorkerStatusResult> {
     return stoppedWorkerStatus()
   }
 
-  const firstSpawnStartedAtMs = Date.now()
-
   try {
-    const info = await spawnWorkerAndWaitForLiveConnection(args, userDataPath)
+    const info = await runStartAttempt(1, args, userDataPath)
     if (localWorkerShutdownRequested) {
       await stopOwnedLocalWorker().catch(() => undefined)
       return stoppedWorkerStatus()
     }
-    // oxlint-disable-next-line no-console -- first-start timing is the #722 diagnostic.
-    console.info(`[OpenCove] Local worker started in ${Date.now() - firstSpawnStartedAtMs}ms.`)
     return { status: 'running', connection: info }
   } catch (firstError) {
-    const firstSpawnElapsedMs = Date.now() - firstSpawnStartedAtMs
-    const firstSpawnReason = firstError instanceof Error ? firstError.message : String(firstError)
-    // oxlint-disable-next-line no-console -- the first spawn's failure is otherwise invisible (#722).
-    console.warn(
-      `[OpenCove] Local worker first spawn failed after ${firstSpawnElapsedMs}ms (${firstSpawnReason}); retrying once.`,
-    )
     if (localWorkerShutdownRequested) {
       await stopOwnedLocalWorker().catch(() => undefined)
       return stoppedWorkerStatus()
@@ -456,11 +503,13 @@ async function startLocalWorkerInternal(): Promise<WorkerStatusResult> {
       return stoppedWorkerStatus()
     }
     if (recoveredConnection) {
+      writeStartAttemptLine({ kind: 'raced', pid: recoveredConnection.pid })
       return { status: 'running', connection: recoveredConnection }
     }
 
+    writeStartAttemptLine({ kind: 'retrying' })
     try {
-      const retryInfo = await spawnWorkerAndWaitForLiveConnection(args, userDataPath)
+      const retryInfo = await runStartAttempt(2, args, userDataPath)
       if (localWorkerShutdownRequested) {
         await stopOwnedLocalWorker().catch(() => undefined)
         return stoppedWorkerStatus()
