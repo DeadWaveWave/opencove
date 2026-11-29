@@ -126,8 +126,10 @@ describe('local worker manager stop, by platform', () => {
       ['linux', ['ignore', 'pipe', 'pipe']],
       ['darwin', ['ignore', 'pipe', 'pipe']],
     ] as const) {
-      await startReadyChild(platform)
+      const child = await startReadyChild(platform)
       expect(mocks.spawn.mock.lastCall?.[2]).toMatchObject({ stdio })
+      // Only the spawn options are under test here: end the child at once, not after a drain.
+      child.connected = false
       await manager.stopOwnedLocalWorker()
     }
   })

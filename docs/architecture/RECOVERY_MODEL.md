@@ -313,6 +313,9 @@ runs the native gate separately.
   release 仅在两者仍匹配时删除 metadata，且在删除完成后才关闭内核锁。
 - I3：Desktop 不杀死、遗弃或替换不归自己持有的 Worker。外部 owner 不可达或不兼容时
   返回 `worker.external_owner_unreachable`，不以健康检查失败推断死亡。
+- I4：Desktop 退出时先请求自己启动的 Worker 完成 drain 与 checkpoint flush，超过
+  `LOCAL_WORKER_STOP_TIMEOUT_MS` 才强制终止。macOS/Linux 使用 SIGTERM；Windows 无协作信号，
+  使用与 CLI 相同的 IPC 请求；Worker 尚未 ready 或 IPC 已关闭时立即终止（无可 drain 的内容）。
 
 | State | Class | Owner | Write entry | Restart source |
 | --- | --- | --- | --- | --- |

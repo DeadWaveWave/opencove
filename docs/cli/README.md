@@ -71,7 +71,7 @@ Plugin distribution 返回 `failed`/`conflict` 时 exit 1，candidate 结果位�
 Exit 5 also covers operations missing from an older Worker. Restart or update OpenCove, then retry. Ordinary invalid input still exits 2.
 
 `pty attach` 是流式例外：stdout 只有原始终端输出，远端退出 0 → CLI 0，其他退出 → CLI 1，Ctrl-C detach → 130。
-`worker start` 前台运行，结束后返回状态 JSON。Windows 通过父进程 IPC 请求 Worker 自身完成 drain 和 lock release；超过共享停止预算才强制终止。
+`worker start` 前台运行，结束后返回状态 JSON。Windows 通过父进程 IPC 请求 Worker 自身完成 drain 和 lock release；超过共享停止预算才强制终止。Desktop 停止它自己启动的 Worker 时在 Windows 上使用同一个请求（Worker 尚未 ready 或 IPC 已关闭时立即终止）。
 `runtime prepare` 从 stdin 接收托管部署 JSON，成功返回 `{"status":"prepared"}`。
 默认机器模式将子进程诊断保存在最终 `error.details.diagnostics`（最多 16,384 个 UTF-16 code units，截断时 `diagnosticsTruncated: true`），stderr 仍是单个 JSON 文档。TTY 可显示诊断；`-o json` 禁用隐式诊断输出。
 `worker start`、`runtime verify/prepare` 可显式使用 `--stream-progress`：stderr 实时输出原始进度/诊断，失败时追加错误 JSON，因此该模式的 stderr 是流而非单个 JSON 文档。托管 SSH bootstrap 显式使用此模式。
