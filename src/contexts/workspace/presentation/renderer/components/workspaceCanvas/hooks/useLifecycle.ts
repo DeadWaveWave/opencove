@@ -6,16 +6,12 @@ import { useReadCanvasSelection } from '../../../store/canvasStoreContext'
 interface UseWorkspaceCanvasLifecycleParams {
   workspaceId: string
   selectionDraftRef: React.MutableRefObject<SelectionDraftState | null>
-  isShiftPressedRef: React.MutableRefObject<boolean>
-  setIsShiftPressed: React.Dispatch<React.SetStateAction<boolean>>
   requestNodeDelete: (nodeIds: readonly string[]) => void
 }
 
 export function useWorkspaceCanvasLifecycle({
   workspaceId,
   selectionDraftRef,
-  isShiftPressedRef,
-  setIsShiftPressed,
   requestNodeDelete,
 }: UseWorkspaceCanvasLifecycleParams): void {
   const readSelection = useReadCanvasSelection()
@@ -41,40 +37,12 @@ export function useWorkspaceCanvasLifecycle({
           return
         }
       }
-
-      if (event.key === 'Shift' && !isEditableDomTarget(event.target)) {
-        isShiftPressedRef.current = true
-        setIsShiftPressed(true)
-      }
-    }
-
-    const handleKeyUp = (event: KeyboardEvent) => {
-      if (event.key === 'Shift') {
-        isShiftPressedRef.current = false
-        setIsShiftPressed(false)
-      }
-    }
-
-    const handleBlur = () => {
-      isShiftPressedRef.current = false
-      setIsShiftPressed(false)
     }
 
     window.addEventListener('keydown', handleKeyDown)
-    window.addEventListener('keyup', handleKeyUp)
-    const resetShiftOnBlur = !(
-      typeof window !== 'undefined' && window.opencoveApi?.meta?.isTest === true
-    )
-    if (resetShiftOnBlur) {
-      window.addEventListener('blur', handleBlur)
-    }
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
-      window.removeEventListener('keyup', handleKeyUp)
-      if (resetShiftOnBlur) {
-        window.removeEventListener('blur', handleBlur)
-      }
     }
-  }, [isShiftPressedRef, readSelection, requestNodeDelete, setIsShiftPressed])
+  }, [readSelection, requestNodeDelete])
 }

@@ -200,6 +200,10 @@ export function WorkspaceSpaceRegionsOverlay({
     setBranchRename(previous => (previous?.isSubmitting ? previous : null))
   }, [])
 
+  const changeBranchName = React.useCallback((nextName: string) => {
+    setBranchRename(previous => (previous ? { ...previous, nextName, error: null } : previous))
+  }, [])
+
   const submitBranchRename = React.useCallback(async () => {
     if (!branchRename) {
       return
@@ -396,7 +400,7 @@ export function WorkspaceSpaceRegionsOverlay({
       <WorkspaceSpaceBranchRenameDialog
         branchRename={branchRename}
         branchRenameInputRef={branchRenameInputRef}
-        setBranchRename={setBranchRename}
+        onBranchNameChange={changeBranchName}
         closeBranchRename={closeBranchRename}
         submitBranchRename={submitBranchRename}
       />

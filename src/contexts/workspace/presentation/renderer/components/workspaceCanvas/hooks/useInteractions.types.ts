@@ -23,7 +23,6 @@ export interface UseWorkspaceCanvasInteractionsParams {
   focusNodeTargetZoom: number
   websiteWindowsEnabled: boolean
   websiteWindowPasteEnabled: boolean
-  isShiftPressedRef: React.MutableRefObject<boolean>
   selectionDraftRef: React.MutableRefObject<SelectionDraftState | null>
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
   workspaceId: string

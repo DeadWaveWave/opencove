@@ -129,7 +129,6 @@ describe('a marquee across a workspace switch', () => {
       zoomTo: async () => true,
     } as unknown as ReactFlowInstance<Node<TerminalNodeData>>
     const refs = {
-      isShiftPressedRef: { current: false },
       requestNodeDeleteRef: { current: vi.fn() },
     }
     let shown = 'workspace-a'
@@ -138,15 +137,12 @@ describe('a marquee across a workspace switch', () => {
         useWorkspaceCanvasLifecycle({
           workspaceId: shown,
           selectionDraftRef,
-          isShiftPressedRef: refs.isShiftPressedRef,
-          setIsShiftPressed: vi.fn(),
           requestNodeDeleteRef: refs.requestNodeDeleteRef,
         })
         return {
           draft: useWorkspaceCanvasSelectionDraft({
             workspaceId: shown,
             isTrackpadCanvasMode: true,
-            isShiftPressedRef: { current: false },
             selectionDraftRef,
             reactFlow,
           }),

@@ -33,6 +33,7 @@ import { WorkspaceSpaceExplorerOverlay } from './view/WorkspaceSpaceExplorerOver
 import { WorkspaceSpaceQuickPreview } from './view/WorkspaceSpaceQuickPreview'
 import { WorkspaceSpaceRegionsOverlay } from './view/WorkspaceSpaceRegionsOverlay'
 import { WorkspaceCanvasActionBar } from './view/WorkspaceCanvasActionBar'
+import { useShiftKeyHeld } from './view/useShiftKeyHeld'
 import { useCanvasViewPointerEvents } from './hooks/useCanvasViewPointerEvents'
 import { selectDragSurfaceSelectionMode } from '../terminalNode/reactFlowState'
 
@@ -69,7 +70,6 @@ export function WorkspaceCanvasView({
   onSelectionDragStop,
   isTrackpadCanvasMode,
   useManualCanvasWheelGestures,
-  isShiftPressed,
   spaceVisuals,
   spaceFramePreview,
   openExplorerSpaceId,
@@ -156,9 +156,15 @@ export function WorkspaceCanvasView({
   closeNodesById,
 }: WorkspaceCanvasViewProps): React.JSX.Element {
   const reactFlowStore = useStoreApi()
+  const isShiftPressed = useShiftKeyHeld()
   const isDragSurfaceSelectionMode = useStore(selectDragSurfaceSelectionMode)
-  const { labelColorFilter, setLabelColorFilter, usedLabelColors, filteredNodes, filteredEdges } =
-    useWorkspaceCanvasLabelColorFilter({ nodes, edges, spaces })
+  const {
+    labelColorFilter,
+    toggleLabelColorFilter,
+    usedLabelColors,
+    filteredNodes,
+    filteredEdges,
+  } = useWorkspaceCanvasLabelColorFilter({ nodes, edges, spaces })
   const busyOperationBySpaceId = useSpaceWorktreeBusyLabels(spaceWorktreeOperations)
 
   const ui = useCanvasUiCommands()
@@ -341,7 +347,7 @@ export function WorkspaceCanvasView({
         onToggleLabelColorFilter={color => {
           ui.closeMenus()
           clearNodeSelection()
-          setLabelColorFilter(previous => (previous === color ? null : color))
+          toggleLabelColorFilter(color)
         }}
         selectedNodeCount={selectedNodeCount}
       />

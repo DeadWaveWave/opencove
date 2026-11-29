@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { useStore, type Node } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
 import { decorateFlowNodes } from '../../../utils/canvasLiveNodes'
@@ -21,24 +21,17 @@ export function useWorkspaceCanvasState({
 }): {
   selectedNodeIds: readonly string[]
   syncSelectedNodeIds: (nodeIds: readonly string[]) => void
-  isShiftPressed: boolean
-  setIsShiftPressed: React.Dispatch<React.SetStateAction<boolean>>
   canvasRef: React.RefObject<HTMLDivElement | null>
   selectionDraftRef: React.MutableRefObject<SelectionDraftState | null>
-  isShiftPressedRef: React.MutableRefObject<boolean>
-  spaceNavigationAnchorIdRef: React.MutableRefObject<string | null>
   flowNodes: Node<TerminalNodeData>[]
 } {
   const isDragSurfaceSelectionMode = useStore(selectDragSurfaceSelectionMode)
   const readSelection = useReadCanvasSelection()
   const selectionCommands = useCanvasSelectionCommands()
   const selectedNodeIds = useCanvasSelection(selection => selection.nodeIds)
-  const [isShiftPressed, setIsShiftPressed] = useState(false)
 
   const canvasRef = useRef<HTMLDivElement>(null)
   const selectionDraftRef = useRef<SelectionDraftState | null>(null)
-  const isShiftPressedRef = useRef(false)
-  const spaceNavigationAnchorIdRef = useRef<string | null>(null)
 
   // The store owns the ids and keeps an equal write as the same array, so native activation that
   // selects the active window again does not republish every node through collapse context.
@@ -80,12 +73,8 @@ export function useWorkspaceCanvasState({
   return {
     selectedNodeIds,
     syncSelectedNodeIds,
-    isShiftPressed,
-    setIsShiftPressed,
     canvasRef,
     selectionDraftRef,
-    isShiftPressedRef,
-    spaceNavigationAnchorIdRef,
     flowNodes,
   }
 }

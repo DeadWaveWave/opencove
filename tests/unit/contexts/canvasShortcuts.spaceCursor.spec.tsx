@@ -66,8 +66,6 @@ function mount() {
   const canvas = document.createElement('div')
   document.body.append(canvas)
   const activateSpace = vi.fn()
-  // What Inner passed on the base: one ref for the whole canvas, which survives every switch.
-  const spaceNavigationAnchorIdRef = { current: null }
   const params = {
     closeNode: vi.fn(async () => undefined),
     enabled: true,
@@ -86,7 +84,6 @@ function mount() {
       setCenter: vi.fn(),
       setViewport: vi.fn(),
     },
-    spaceNavigationAnchorIdRef,
     nodeCreation: { createNodeForSession: vi.fn(), createNoteNode: vi.fn() },
     launchAgentAtFlowPosition: vi.fn(),
     createSpaceFromSelectedNodes: vi.fn(),

@@ -20,7 +20,6 @@ import {
 interface UseSelectionDraftParams {
   workspaceId?: string
   isTrackpadCanvasMode: boolean
-  isShiftPressedRef: MutableRefObject<boolean>
   selectionDraftRef: MutableRefObject<SelectionDraftState | null>
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>>
 }
@@ -28,7 +27,6 @@ interface UseSelectionDraftParams {
 export function useWorkspaceCanvasSelectionDraft({
   workspaceId,
   isTrackpadCanvasMode,
-  isShiftPressedRef,
   selectionDraftRef,
   reactFlow,
 }: UseSelectionDraftParams): {
@@ -256,8 +254,7 @@ export function useWorkspaceCanvasSelectionDraft({
 
   const handleCanvasPointerDownCapture = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
-      const canStartBoxSelection =
-        isTrackpadCanvasMode || event.shiftKey || isShiftPressedRef.current
+      const canStartBoxSelection = isTrackpadCanvasMode || event.shiftKey
 
       if (event.button !== 0 || !canStartBoxSelection) {
         return
@@ -347,7 +344,7 @@ export function useWorkspaceCanvasSelectionDraft({
         currentX: event.clientX,
         currentY: event.clientY,
         pointerId: event.pointerId,
-        toggleSelection: event.shiftKey || isShiftPressedRef.current,
+        toggleSelection: event.shiftKey,
         selectedNodeIdsAtStart: selectedNodes.map(node => node.id),
         selectedSpaceIdsAtStart: [...readSelection().spaceIds],
         startSpaceId: startSpace?.id ?? null,
@@ -366,7 +363,6 @@ export function useWorkspaceCanvasSelectionDraft({
     },
     [
       detachGlobalPointerListeners,
-      isShiftPressedRef,
       isTrackpadCanvasMode,
       reactFlow,
       readDocument,

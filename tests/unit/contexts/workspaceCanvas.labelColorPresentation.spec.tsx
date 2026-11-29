@@ -39,7 +39,7 @@ describe('canvas label color presentation', () => {
     expect(
       result.current.filteredNodes.slice(1).every((node, index) => node === before[index + 1]),
     ).toBe(true)
-    act(() => result.current.setLabelColorFilter('red'))
+    act(() => result.current.toggleLabelColorFilter('red'))
     const filtered = result.current.filteredNodes
     rerender({ items: [{ ...moved, position: { x: 410, y: 300 } }, ...nodes.slice(1)] })
     expect(result.current.filteredNodes[1]).toBe(filtered[1])
@@ -122,7 +122,7 @@ describe('canvas label color presentation', () => {
     const { result } = renderHook(() =>
       useWorkspaceCanvasLabelColorFilter({ nodes: [red, blue], edges: [], spaces: [] }),
     )
-    act(() => result.current.setLabelColorFilter('red'))
+    act(() => result.current.toggleLabelColorFilter('red'))
     const filtered = result.current.filteredNodes.find(node => node.id === 'blue')!
     expect(labelAttribute(filtered)).toBe('blue')
     expect(filtered.domAttributes?.['aria-describedby']).toBe('blue-description')

@@ -178,7 +178,6 @@ function createBaseProps(
     onSelectionDragStop: () => undefined,
     isTrackpadCanvasMode: false,
     useManualCanvasWheelGestures: false,
-    isShiftPressed: false,
     snapGuides: null,
     spaceVisuals: [],
     spaceFramePreview: null,

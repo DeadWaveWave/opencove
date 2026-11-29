@@ -36,7 +36,6 @@ export function useWorkspaceCanvasInteractions({
   focusNodeTargetZoom,
   websiteWindowsEnabled,
   websiteWindowPasteEnabled,
-  isShiftPressedRef,
   selectionDraftRef,
   reactFlow,
   workspaceId,
@@ -122,7 +121,7 @@ export function useWorkspaceCanvasInteractions({
     [canvasRef, openSelectionContextMenu, readSelection, selectNode],
   )
 
-  const { ignoreNextPaneClickRef, queueIgnoreNextPaneClick } = useIgnoredPaneClick()
+  const { consumeIgnoredPaneClick, queueIgnoreNextPaneClick } = useIgnoredPaneClick()
 
   const resolveCreationAnchor = useCallback(
     (clientPoint: Point): Point =>
@@ -169,7 +168,6 @@ export function useWorkspaceCanvasInteractions({
   } = useWorkspaceCanvasSelectionDraft({
     workspaceId,
     isTrackpadCanvasMode,
-    isShiftPressedRef,
     selectionDraftRef,
     reactFlow,
   })
@@ -196,7 +194,6 @@ export function useWorkspaceCanvasInteractions({
         event.button === 0 &&
         !isTrackpadCanvasMode &&
         !event.shiftKey &&
-        !isShiftPressedRef.current &&
         isPanePointerDragStartTarget(event.target)
       ) {
         paneDragRef.current = {
@@ -212,7 +209,6 @@ export function useWorkspaceCanvasInteractions({
     },
     [
       handleCanvasPointerDownCapture,
-      isShiftPressedRef,
       isTrackpadCanvasMode,
       queueIgnoreNextPaneClick,
       reactFlow,
@@ -294,15 +290,14 @@ export function useWorkspaceCanvasInteractions({
         return
       }
 
-      if (ignoreNextPaneClickRef.current) {
-        ignoreNextPaneClickRef.current = false
+      if (consumeIgnoredPaneClick()) {
         return
       }
 
       clearNodeSelection()
       ui.cancelSpaceRename()
     },
-    [clearNodeSelection, ignoreNextPaneClickRef, ui],
+    [clearNodeSelection, consumeIgnoredPaneClick, ui],
   )
   const { createTerminalNode, createTerminalNodeAtFlowPoint } = useWorkspaceCanvasTerminalCreation({
     workspaceId,

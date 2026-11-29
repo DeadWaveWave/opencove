@@ -205,7 +205,6 @@ describe('the node creation callbacks of the interactions', () => {
     focusNodeTargetZoom: 1,
     websiteWindowsEnabled: true,
     websiteWindowPasteEnabled: true,
-    isShiftPressedRef: { current: false },
     selectionDraftRef: { current: null },
     reactFlow,
     workspaceId: 'workspace',
@@ -338,7 +337,6 @@ describe('the shortcuts that create a node', () => {
     workspacePath: '/repo',
     canvasRef,
     reactFlow,
-    spaceNavigationAnchorIdRef: { current: null },
     nodeCreation: { createNodeForSession, createNoteNode },
     launchAgentAtFlowPosition: vi.fn(),
     createSpaceFromSelectedNodes: vi.fn(),
@@ -400,13 +398,11 @@ describe('the selection hooks', () => {
     screenToFlowPosition: (point: { x: number; y: number }) => point,
     getNodes: () => marqueeNodes,
   } as unknown as ReactFlowInstance<Node<TerminalNodeData>>
-  const marqueeShift = { current: false }
   function useMarquee(draftRef: { current: SelectionDraftState | null }) {
     return {
       draft: useWorkspaceCanvasSelectionDraft({
         workspaceId: 'writers',
         isTrackpadCanvasMode: true,
-        isShiftPressedRef: marqueeShift,
         selectionDraftRef: draftRef,
         reactFlow: marqueeFlow,
       }),

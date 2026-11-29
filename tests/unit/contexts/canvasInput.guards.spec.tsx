@@ -18,10 +18,6 @@ import { createRowNodes } from '../../support/canvasSelectionFixtures'
 // the pointer handlers read `event.shiftKey` only, and the suppression is spent by its own hook.
 // What the handlers do must not change, so each case holds on the base and after.
 
-// What the base's interactions hook also takes (a ref the canvas state held for the Shift key).
-// The hook ignores it after the change; it is not part of the params there.
-const legacyShiftRef = { isShiftPressedRef: { current: false } }
-
 function setup({ isTrackpadCanvasMode = false }: { isTrackpadCanvasMode?: boolean } = {}) {
   createCanvasDocumentHarness({ nodes: createRowNodes(['a', 'b']) })
   const pane = document.createElement('div')
@@ -42,7 +38,6 @@ function setup({ isTrackpadCanvasMode = false }: { isTrackpadCanvasMode?: boolea
       focusNodeTargetZoom: 1,
       websiteWindowsEnabled: false,
       websiteWindowPasteEnabled: false,
-      ...legacyShiftRef,
       selectionDraftRef,
       reactFlow,
       workspaceId: 'guards',

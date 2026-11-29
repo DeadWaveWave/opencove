@@ -285,7 +285,6 @@ describe('node selection writers in useWorkspaceCanvasInteractions', () => {
         focusNodeTargetZoom: 1,
         websiteWindowsEnabled: false,
         websiteWindowPasteEnabled: false,
-        isShiftPressedRef: { current: false },
         selectionDraftRef: { current: null },
         reactFlow,
         workspaceId: 'writers',
@@ -410,7 +409,6 @@ describe('marquee in useWorkspaceCanvasSelectionDraft', () => {
         draft: useWorkspaceCanvasSelectionDraft({
           workspaceId: 'writers',
           isTrackpadCanvasMode: true,
-          isShiftPressedRef: { current: false },
           selectionDraftRef,
           reactFlow,
         }),
@@ -803,7 +801,6 @@ describe('the Spaces the selection hooks read (#702, PR 7)', () => {
       draft: useWorkspaceCanvasSelectionDraft({
         workspaceId: 'writers',
         isTrackpadCanvasMode: true,
-        isShiftPressedRef: { current: false },
         selectionDraftRef,
         reactFlow,
       }),
@@ -886,7 +883,6 @@ describe('the selection writers read the document when they run', () => {
       draft: useWorkspaceCanvasSelectionDraft({
         workspaceId: harness.workspaceId,
         isTrackpadCanvasMode: true,
-        isShiftPressedRef: { current: false },
         selectionDraftRef: { current: null },
         reactFlow,
       }),

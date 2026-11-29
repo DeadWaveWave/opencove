@@ -56,8 +56,6 @@ export function useWorkspaceCanvasLifecycleBindings({
   useWorkspaceCanvasLifecycle({
     workspaceId,
     selectionDraftRef: canvasState.selectionDraftRef,
-    isShiftPressedRef: canvasState.isShiftPressedRef,
-    setIsShiftPressed: canvasState.setIsShiftPressed,
     requestNodeDelete,
   })
   useFocusTargetZoomPreview({

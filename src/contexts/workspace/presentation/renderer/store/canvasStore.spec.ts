@@ -68,6 +68,7 @@ describe('canvas store', () => {
       taskEditor: null,
       roleCreator: null,
       nodeDeleteConfirmation: null,
+      spaceNavigationAnchorId: null,
     }
     const { api } = createCanvasStore()
 
@@ -111,6 +112,32 @@ describe('canvas store', () => {
     commands.ui.closeMenus()
 
     expect(listener).not.toHaveBeenCalled()
+  })
+
+  // S9 of #647: the keyboard Space-navigation cursor is per workspace, so it lives in the store
+  // that the provider recreates on a switch.
+  it('keeps the Space navigation cursor, and notifies nobody for an equal one', () => {
+    const { api, commands } = createCanvasStore()
+    const listener = vi.fn()
+    api.subscribe(listener)
+
+    commands.ui.setSpaceNavigationAnchor('space-a')
+    expect(api.getState().ui.spaceNavigationAnchorId).toBe('space-a')
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    commands.ui.setSpaceNavigationAnchor('space-a')
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    commands.ui.setSpaceNavigationAnchor(null)
+    expect(api.getState().ui.spaceNavigationAnchorId).toBeNull()
+    expect(listener).toHaveBeenCalledTimes(2)
+  })
+
+  it('starts a new store with no Space navigation cursor', () => {
+    const first = createCanvasStore()
+    first.commands.ui.setSpaceNavigationAnchor('space-a')
+
+    expect(createCanvasStore().api.getState().ui.spaceNavigationAnchorId).toBeNull()
   })
 
   it('never has both menus open: each opener clears the other in the same update', () => {

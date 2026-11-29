@@ -21,7 +21,8 @@ export function useSpaceExplorerOverlayActions({
   entriesByUri,
   entryRows,
   expandedDirectoryUris,
-  setExpandedDirectoryUris,
+  toggleDirectory,
+  expandDirectory,
   selectedEntryUri,
   selectEntry,
 }: {
@@ -36,13 +37,17 @@ export function useSpaceExplorerOverlayActions({
   entriesByUri: Map<string, FileSystemEntry>
   entryRows: Array<Extract<SpaceExplorerRow, { kind: 'entry' }>>
   expandedDirectoryUris: Set<string>
-  setExpandedDirectoryUris: React.Dispatch<React.SetStateAction<Set<string>>>
+  toggleDirectory: (uri: string) => void
+  expandDirectory: (uri: string) => void
   selectedEntryUri: string | null
   selectEntry: (entry: FileSystemEntry | null) => void
 }) {
   const [contextMenu, setContextMenu] = React.useState<SpaceExplorerContextMenuState | null>(null)
   const [draggedEntryUri, setDraggedEntryUri] = React.useState<string | null>(null)
   const [dropTargetDirectoryUri, setDropTargetDirectoryUri] = React.useState<string | null>(null)
+  const setDropTarget = React.useCallback((uri: string | null) => {
+    setDropTargetDirectoryUri(uri)
+  }, [])
 
   React.useLayoutEffect(() => {
     setContextMenu(null)
@@ -85,17 +90,9 @@ export function useSpaceExplorerOverlayActions({
 
   const toggleDirectoryExpanded = React.useCallback(
     (entry: FileSystemEntry) => {
-      setExpandedDirectoryUris(previous => {
-        const next = new Set(previous)
-        if (next.has(entry.uri)) {
-          next.delete(entry.uri)
-        } else {
-          next.add(entry.uri)
-        }
-        return next
-      })
+      toggleDirectory(entry.uri)
     },
-    [setExpandedDirectoryUris],
+    [toggleDirectory],
   )
 
   const previewEntrySelection = React.useCallback(
@@ -186,11 +183,7 @@ export function useSpaceExplorerOverlayActions({
     }
 
     if (entry.kind === 'directory' && expandedDirectoryUris.has(entry.uri)) {
-      setExpandedDirectoryUris(previous => {
-        const next = new Set(previous)
-        next.delete(entry.uri)
-        return next
-      })
+      toggleDirectory(entry.uri)
       return
     }
 
@@ -204,7 +197,7 @@ export function useSpaceExplorerOverlayActions({
     resolveSelectedEntry,
     rootUri,
     selectEntry,
-    setExpandedDirectoryUris,
+    toggleDirectory,
   ])
 
   const expandSelectionOrOpen = React.useCallback(() => {
@@ -215,7 +208,7 @@ export function useSpaceExplorerOverlayActions({
 
     if (entry.kind === 'directory') {
       if (!expandedDirectoryUris.has(entry.uri)) {
-        setExpandedDirectoryUris(previous => new Set(previous).add(entry.uri))
+        expandDirectory(entry.uri)
       } else {
         const index = entryRows.findIndex(row => row.entry.uri === entry.uri)
         const row = entryRows[index]
@@ -230,11 +223,11 @@ export function useSpaceExplorerOverlayActions({
     openEntry(entry)
   }, [
     entryRows,
+    expandDirectory,
     expandedDirectoryUris,
     openEntry,
     resolveSelectedEntry,
     selectEntry,
-    setExpandedDirectoryUris,
   ])
 
   const openRootContextMenu = React.useCallback(
@@ -289,6 +282,6 @@ export function useSpaceExplorerOverlayActions({
     openEntryContextMenu,
     handleEntryDragStart,
     handleEntryDragEnd,
-    setDropTargetDirectoryUri,
+    setDropTarget,
   }
 }

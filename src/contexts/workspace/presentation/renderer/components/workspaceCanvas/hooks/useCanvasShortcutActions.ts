@@ -25,6 +25,7 @@ import {
   useCanvasUiCommands,
   useReadCanvasDocument,
   useReadCanvasSelection,
+  useReadCanvasUi,
 } from '../../../store/canvasStoreContext'
 
 const DEFAULT_VIEWPORT_WIDTH = 1440
@@ -118,7 +119,6 @@ export function useWorkspaceCanvasShortcutActions({
   environmentVariables,
   canvasRef,
   reactFlow,
-  spaceNavigationAnchorIdRef,
   nodeCreation: { createNodeForSession, createNoteNode },
   launchAgentAtFlowPosition,
   createSpaceFromSelectedNodes,
@@ -145,7 +145,6 @@ export function useWorkspaceCanvasShortcutActions({
   environmentVariables?: Record<string, string>
   canvasRef: React.RefObject<HTMLDivElement | null>
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
-  spaceNavigationAnchorIdRef: React.MutableRefObject<string | null>
   nodeCreation: {
     createNodeForSession: (input: CreateNodeInput) => Promise<Node<TerminalNodeData> | null>
     createNoteNode: (anchor: { x: number; y: number }) => Node<TerminalNodeData> | null
@@ -162,6 +161,7 @@ export function useWorkspaceCanvasShortcutActions({
   const documentCommands = useCanvasDocumentCommands()
   const readDocument = useReadCanvasDocument()
   const readSelection = useReadCanvasSelection()
+  const readUi = useReadCanvasUi()
   const { updateCanvasDocument } = useCanvasNodeWriter()
 
   useCloseSelectedNodeShortcut({
@@ -327,7 +327,7 @@ export function useWorkspaceCanvasShortcutActions({
       const targetSpaceId = resolveSpaceNavigationTargetId({
         direction,
         sourceNodeId,
-        spaceNavigationAnchorId: spaceNavigationAnchorIdRef.current,
+        spaceNavigationAnchorId: readUi().spaceNavigationAnchorId,
         spaces: readDocument().spaces.filter(space => !space.parentSpaceId),
         viewportRect,
       })
@@ -341,7 +341,7 @@ export function useWorkspaceCanvasShortcutActions({
         document.activeElement.blur()
       }
       activateSpace(targetSpaceId)
-      spaceNavigationAnchorIdRef.current = targetSpaceId
+      ui.setSpaceNavigationAnchor(targetSpaceId)
       canvasRef.current?.focus?.({ preventScroll: true })
     },
     [
@@ -351,8 +351,8 @@ export function useWorkspaceCanvasShortcutActions({
       reactFlow,
       readDocument,
       readSelection,
+      readUi,
       ui,
-      spaceNavigationAnchorIdRef,
     ],
   )
 

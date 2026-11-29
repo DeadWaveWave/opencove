@@ -53,8 +53,6 @@ describe('Delete key in useWorkspaceCanvasLifecycle', () => {
         useWorkspaceCanvasLifecycle({
           workspaceId: 'readers',
           selectionDraftRef: { current: null },
-          isShiftPressedRef: { current: false },
-          setIsShiftPressed: vi.fn(),
           requestNodeDelete,
         })
         return useSelectionProbe()
@@ -254,7 +252,6 @@ describe('spatial navigation in useWorkspaceCanvasShortcutActions', () => {
           workspacePath: '/tmp/repo',
           canvasRef: { current: canvas },
           reactFlow,
-          spaceNavigationAnchorIdRef: { current: null },
           nodeCreation: {
             createNodeForSession: vi.fn(async () => null),
             createNoteNode: vi.fn(() => null),

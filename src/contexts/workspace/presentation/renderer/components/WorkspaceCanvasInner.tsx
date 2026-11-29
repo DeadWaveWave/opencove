@@ -160,7 +160,6 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     focusNodeTargetZoom: agentSettings.focusNodeTargetZoom,
     websiteWindowsEnabled: agentSettings.websiteWindowPolicy.enabled,
     websiteWindowPasteEnabled: agentSettings.experimentalWebsiteWindowPasteEnabled,
-    isShiftPressedRef: canvasState.isShiftPressedRef,
     selectionDraftRef: canvasState.selectionDraftRef,
     reactFlow,
     workspaceId,
@@ -252,7 +251,6 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     environmentVariables,
     canvasRef: canvasState.canvasRef,
     reactFlow,
-    spaceNavigationAnchorIdRef: canvasState.spaceNavigationAnchorIdRef,
     nodeCreation: nodeStore,
     createSpaceFromSelectedNodes: spacesApi.createSpaceFromSelectedNodes,
     launchAgentAtFlowPosition: agentSupport.launchAgentAtFlowPosition,
@@ -326,7 +324,6 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
         onSelectionDragStop={handleSelectionDragStop}
         isTrackpadCanvasMode={inputMode.isTrackpadCanvasMode}
         useManualCanvasWheelGestures={inputMode.useManualCanvasWheelGestures}
-        isShiftPressed={canvasState.isShiftPressed}
         spaceVisuals={spacesApi.spaceVisuals}
         handleSpaceDragHandlePointerDown={handleSpaceDragHandlePointerDown}
         commitSpaceRename={spacesApi.commitSpaceRename}

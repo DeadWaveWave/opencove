@@ -97,7 +97,12 @@ export function useDirectoryExpansion({
   rootUri: string
   expandedUris?: string[]
   onExpandedUrisChange?: (uris: string[]) => void
-}): [Set<string>, React.Dispatch<React.SetStateAction<Set<string>>>] {
+}): {
+  expanded: Set<string>
+  toggleDirectory: (uri: string) => void
+  expandDirectory: (uri: string) => void
+  collapseAll: () => void
+} {
   const [local, setLocal] = React.useState<Set<string>>(() => new Set())
   const expanded = React.useMemo(
     () => (expandedUris ? new Set(expandedUris) : local),
@@ -105,10 +110,12 @@ export function useDirectoryExpansion({
   )
   const latest = React.useRef(expanded)
   latest.current = expanded
-  const update = React.useCallback<React.Dispatch<React.SetStateAction<Set<string>>>>(
-    action => {
+  // Two operations can come before the owner of a controlled set answers, so each one builds on
+  // the set the previous one published.
+  const update = React.useCallback(
+    (recipe: (previous: Set<string>) => Set<string>) => {
       const previous = latest.current
-      const next = typeof action === 'function' ? action(previous) : action
+      const next = recipe(previous)
       if (next.size === previous.size && [...next].every(uri => previous.has(uri))) {
         return
       }
@@ -121,10 +128,26 @@ export function useDirectoryExpansion({
     },
     [onExpandedUrisChange],
   )
+  const toggleDirectory = React.useCallback(
+    (uri: string) =>
+      update(previous => {
+        const next = new Set(previous)
+        if (!next.delete(uri)) {
+          next.add(uri)
+        }
+        return next
+      }),
+    [update],
+  )
+  const expandDirectory = React.useCallback(
+    (uri: string) => update(previous => new Set(previous).add(uri)),
+    [update],
+  )
+  const collapseAll = React.useCallback(() => update(() => new Set()), [update])
   React.useEffect(() => {
     if (!expandedUris) {
       setLocal(new Set())
     }
   }, [rootUri, expandedUris])
-  return [expanded, update]
+  return { expanded, toggleDirectory, expandDirectory, collapseAll }
 }

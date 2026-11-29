@@ -334,7 +334,6 @@ describe('the writer that launch callers hand to the mount repair and the bindin
       workspacePath: '/repo',
       canvasRef: { current: canvas },
       reactFlow: { screenToFlowPosition: (point: unknown) => point },
-      spaceNavigationAnchorIdRef: { current: null },
       onSpacesChange,
       nodeCreation: { createNodeForSession, createNoteNode: vi.fn() },
       launchAgentAtFlowPosition: vi.fn(),

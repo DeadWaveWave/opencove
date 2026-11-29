@@ -305,9 +305,9 @@ describe('directory listing ownership', () => {
         onExpandedUrisChange,
       }),
     )
-    act(() => result.current[1](new Set([docsUri])))
+    act(() => result.current.expandDirectory(docsUri))
     expect(onExpandedUrisChange).not.toHaveBeenCalled()
-    act(() => result.current[1](previous => new Set(previous).add(designUri)))
+    act(() => result.current.expandDirectory(designUri))
     expect(onExpandedUrisChange).toHaveBeenCalledExactlyOnceWith([docsUri, designUri])
   })
 })
@@ -332,7 +332,7 @@ describe('useDirectoryExpansion operations', () => {
 
       act(() => result.current.toggleDirectory(designUri))
 
-      expect([...result.current.expanded].sort()).toEqual([designUri, docsUri])
+      expect([...result.current.expanded].sort()).toEqual([docsUri, designUri])
     })
 
     it('expands a directory once and leaves an open one as it is', () => {
