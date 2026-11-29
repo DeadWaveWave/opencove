@@ -1,3 +1,4 @@
+import { canvasUnreachableStreamError } from './eventStreamRefusal'
 import { sseFrames } from './sseFrames'
 import type { Connection } from './context'
 import { CliError } from './errors'
@@ -36,7 +37,12 @@ export async function* agentEvents(options: {
     !response.headers.get('content-type')?.startsWith('text/event-stream') ||
     !response.body
   ) {
-    await response.body?.cancel()
+    const refusal = await canvasUnreachableStreamError(response)
+    // The refusal check may have consumed the body; cancelling a drained stream is not an error.
+    await response.body?.cancel().catch(() => undefined)
+    if (refusal) {
+      throw refusal
+    }
     throw new CliError(
       'agent.stream_failed',
       [401, 403].includes(response.status) ? 4 : 1,

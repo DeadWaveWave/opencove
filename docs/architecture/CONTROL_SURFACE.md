@@ -415,7 +415,11 @@ D7 is the rule that such a session gets **explicit answers, never a misleading o
   `host` (the Worker that serves the call). The table is a `Record` over the operation ID union, so
   a new operation without a declared reach fails `pnpm check`; an ID with no entry is `canvas`.
 - A delegated grant is refused every `canvas` operation at each grant admission point (HTTP
-  `/invoke`, internal invoke, operation introspection) and refused `/events` outright. The refusal
+  `/invoke`, internal invoke, operation introspection) and refused outright on both long-lived
+  streams that take a grant: `/events` (all three forms) and the `/pty` WebSocket upgrade (403 with
+  the same envelope, `operationId` `events` or `pty`). `hello` and `attach` there expose every agent's
+  run state and any session's output on the Worker. The plugin lifecycle socket takes a view
+  resource token, never a grant, and a delegated grant cannot open a plugin view. The refusal
   is a normal grant-policy refusal: `common.forbidden` with `details.reason: canvas_unreachable`,
   `details.operationId`, `details.message` and `details.hint`; the CLI exits 4. It is never
   `not_found`, and it is also what `system.operations` reports (`access: denied`). A denial the

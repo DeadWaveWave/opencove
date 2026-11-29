@@ -9,6 +9,8 @@ import type {
   ControlSurfaceHttpListenerRole,
   ControlSurfacePtyClientCloseFilter,
 } from '../controlSurfaceHttpRuntime.contract'
+import { createAppErrorDescriptor } from '../../../../shared/errors/appError'
+import { canvasUnreachableDetails } from '../../../../shared/errors/canvasReachError'
 import type { PtyStreamClientKind } from './ptyStreamTypes'
 import { resolveOfferedPtyStreamSubprotocols } from './ptyStreamMessageValidation'
 
@@ -34,6 +36,24 @@ function rejectUpgrade(socket: Duplex, statusLine?: string): void {
     } catch {
       // ignore
     }
+  }
+  socket.destroy()
+}
+
+function rejectUpgradeWithCanvasUnreachable(socket: Duplex): void {
+  const body = JSON.stringify({
+    __opencoveControlEnvelope: true,
+    ok: false,
+    error: createAppErrorDescriptor('common.forbidden', {
+      details: canvasUnreachableDetails('pty'),
+    }),
+  })
+  try {
+    socket.write(
+      `HTTP/1.1 403 Forbidden\r\ncontent-type: application/json; charset=utf-8\r\ncontent-length: ${Buffer.byteLength(body)}\r\nconnection: close\r\n\r\n${body}`,
+    )
+  } catch {
+    // ignore
   }
   socket.destroy()
 }
@@ -86,6 +106,12 @@ export function handlePtyStreamUpgrade(input: {
       auth.kind !== 'session-grant')
   ) {
     rejectUpgrade(input.socket, 'HTTP/1.1 401 Unauthorized')
+    return
+  }
+  // Hello and attach expose every agent's run state and any session's output on this Worker: canvas
+  // state a delegated session has no reach to (D7).
+  if (auth.kind === 'session-grant' && auth.grant.delegated) {
+    rejectUpgradeWithCanvasUnreachable(input.socket)
     return
   }
 
