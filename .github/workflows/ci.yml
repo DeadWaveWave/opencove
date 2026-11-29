@@ -362,6 +362,14 @@ jobs:
           OPENCOVE_E2E_JSON_REPORT: artifacts/e2e-durations/macos-${{ matrix.shard }}.json
         run: node scripts/plan-e2e-shards.mjs --os macos --shard ${{ matrix.shard }} --run
 
+      # The shard retries once, so a test that fails and then passes does not turn the job red.
+      # This step makes it visible as a warning annotation (#696). It only reports: it never fails
+      # the job.
+      - name: Report the retried macOS E2E tests
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: node scripts/check-e2e-retried-tests.mjs artifacts/e2e-durations/macos-${{ matrix.shard }}.json --report-only
+
       - name: Upload E2E durations
         if: always()
         continue-on-error: true
