@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import {
   useStoreApi,
   type Node,
@@ -10,9 +10,9 @@ import type {
   CanvasWheelBehavior,
   CanvasWheelZoomModifier,
 } from '@contexts/settings/domain/agentSettings'
-import type {
-  CanvasInputModalityState,
-  DetectedCanvasInputMode,
+import {
+  createCanvasInputModalityState,
+  type DetectedCanvasInputMode,
 } from '../../../utils/inputModality'
 import type { TerminalNodeData } from '../../../types'
 import {
@@ -35,15 +35,12 @@ import {
 } from './useTrackpadGestures.helpers'
 
 interface UseTrackpadGesturesParams {
+  /** The workspace the canvas shows. A switch ends the gesture session of the one it left. */
+  workspaceId: string
   canvasInputModeSetting: 'mouse' | 'trackpad' | 'auto'
   canvasWheelBehaviorSetting: CanvasWheelBehavior
   canvasWheelZoomModifierSetting: CanvasWheelZoomModifier
-  resolvedCanvasInputMode: DetectedCanvasInputMode
-  inputModalityStateRef: MutableRefObject<CanvasInputModalityState>
-  setDetectedCanvasInputMode: React.Dispatch<React.SetStateAction<DetectedCanvasInputMode>>
   canvasRef: MutableRefObject<HTMLDivElement | null>
-  trackpadGestureLockRef: MutableRefObject<TrackpadGestureLockState | null>
-  setIsCanvasWheelGestureCaptureActive: React.Dispatch<React.SetStateAction<boolean>>
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>>
 }
 
@@ -56,19 +53,31 @@ function readCamera(state: Pick<ReactFlowState, 'transform'>): Viewport {
   return { x, y, zoom }
 }
 
+// The wheel and gesture input state has one owner (#647 S8): this hook writes it and nothing else
+// reads it. The gesture lock (whether the canvas or a window owns the wheel across contiguous
+// events) and the input modality (what the device looks like) are private refs. The detected mode
+// and the capture flag are private state, returned for rendering. The modality belongs to the
+// user's device, not to a workspace: a switch ends the gesture session and keeps the detector.
 export function useWorkspaceCanvasTrackpadGestures({
+  workspaceId,
   canvasInputModeSetting,
   canvasWheelBehaviorSetting,
   canvasWheelZoomModifierSetting,
-  resolvedCanvasInputMode,
-  inputModalityStateRef,
-  setDetectedCanvasInputMode,
   canvasRef,
-  trackpadGestureLockRef,
-  setIsCanvasWheelGestureCaptureActive,
   reactFlow,
-}: UseTrackpadGesturesParams): { handleCanvasWheelCapture: (event: WheelEvent) => void } {
+}: UseTrackpadGesturesParams): {
+  handleCanvasWheelCapture: (event: WheelEvent) => void
+  detectedCanvasInputMode: DetectedCanvasInputMode
+  isCanvasWheelGestureCaptureActive: boolean
+} {
   const reactFlowStore = useStoreApi()
+  const [detectedCanvasInputMode, setDetectedCanvasInputMode] =
+    useState<DetectedCanvasInputMode>('mouse')
+  const [isCanvasWheelGestureCaptureActive, setIsCanvasWheelGestureCaptureActive] = useState(false)
+  const inputModalityStateRef = useRef(createCanvasInputModalityState('mouse'))
+  const trackpadGestureLockRef = useRef<TrackpadGestureLockState | null>(null)
+  const resolvedCanvasInputMode =
+    canvasInputModeSetting === 'auto' ? detectedCanvasInputMode : canvasInputModeSetting
   const interactionClearTimerRef = useRef<number | null>(null)
   const gestureSessionClearTimerRef = useRef<number | null>(null)
   const safariPinchSessionRef = useRef<{
@@ -100,7 +109,7 @@ export function useWorkspaceCanvasTrackpadGestures({
     }
     trackpadGestureLockRef.current = null
     setIsCanvasWheelGestureCaptureActive(false)
-  }, [setIsCanvasWheelGestureCaptureActive, trackpadGestureLockRef])
+  }, [])
 
   const commitTrackpadGestureSession = useCallback(
     (nextSession: TrackpadGestureLockState | null) => {
@@ -121,7 +130,7 @@ export function useWorkspaceCanvasTrackpadGestures({
         setIsCanvasWheelGestureCaptureActive(false)
       }, TRACKPAD_GESTURE_LOCK_GAP_MS)
     },
-    [setIsCanvasWheelGestureCaptureActive, trackpadGestureLockRef],
+    [],
   )
 
   const handleCanvasWheelCapture = useCallback(
@@ -246,16 +255,30 @@ export function useWorkspaceCanvasTrackpadGestures({
       canvasWheelBehaviorSetting,
       canvasWheelZoomModifierSetting,
       canvasRef,
-      inputModalityStateRef,
       markViewportInteractionActive,
       reactFlow,
       reactFlowStore,
       resolvedCanvasInputMode,
       commitTrackpadGestureSession,
-      setDetectedCanvasInputMode,
-      trackpadGestureLockRef,
     ],
   )
+
+  // A workspace switch ends the gesture session of the workspace it leaves: the capture flag goes
+  // off and the next wheel event starts a new session, so a lock held for A cannot route B's
+  // first events. The detector stays: the device is the same.
+  useEffect(() => {
+    clearTrackpadGestureSession()
+  }, [clearTrackpadGestureSession, workspaceId])
+
+  // A fixed input-mode setting replaces what the detector has seen.
+  useEffect(() => {
+    if (canvasInputModeSetting === 'auto') {
+      return
+    }
+
+    inputModalityStateRef.current = createCanvasInputModalityState(canvasInputModeSetting)
+    setDetectedCanvasInputMode(canvasInputModeSetting)
+  }, [canvasInputModeSetting])
 
   useEffect(() => {
     return () => {
@@ -270,7 +293,7 @@ export function useWorkspaceCanvasTrackpadGestures({
       }
       setIsCanvasWheelGestureCaptureActive(false)
     }
-  }, [setIsCanvasWheelGestureCaptureActive])
+  }, [])
 
   useEffect(() => {
     const canvasElement = canvasRef.current
@@ -293,7 +316,7 @@ export function useWorkspaceCanvasTrackpadGestures({
       canvasElement.removeEventListener('pointermove', handlePointerIntent, true)
       canvasElement.removeEventListener('pointerdown', handlePointerIntent, true)
     }
-  }, [canvasRef, clearTrackpadGestureSession, trackpadGestureLockRef])
+  }, [canvasRef, clearTrackpadGestureSession])
 
   useEffect(() => {
     const useManualCanvasWheelGestures =
@@ -461,14 +484,12 @@ export function useWorkspaceCanvasTrackpadGestures({
     canvasInputModeSetting,
     canvasWheelBehaviorSetting,
     canvasRef,
-    inputModalityStateRef,
     markViewportInteractionActive,
     reactFlow,
     reactFlowStore,
     clearTrackpadGestureSession,
     commitTrackpadGestureSession,
-    setDetectedCanvasInputMode,
   ])
 
-  return { handleCanvasWheelCapture }
+  return { handleCanvasWheelCapture, detectedCanvasInputMode, isCanvasWheelGestureCaptureActive }
 }

@@ -26,7 +26,7 @@ export function useWorkspaceCanvasLifecycleBindings({
   workspaceId: string
   canvasState: ReturnType<typeof useWorkspaceCanvasState>
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
-  agentSettings: Pick<AgentSettings, 'canvasInputMode' | 'focusNodeTargetZoom'>
+  agentSettings: Pick<AgentSettings, 'focusNodeTargetZoom'>
   focusSpaceId?: string | null
   focusNodeId?: string | null
   focusNodeInput?: boolean
@@ -56,11 +56,6 @@ export function useWorkspaceCanvasLifecycleBindings({
   useWorkspaceCanvasLifecycle({
     workspaceId,
     selectionDraftRef: canvasState.selectionDraftRef,
-    trackpadGestureLockRef: canvasState.trackpadGestureLockRef,
-    setIsCanvasWheelGestureCaptureActive: canvasState.setIsCanvasWheelGestureCaptureActive,
-    canvasInputModeSetting: agentSettings.canvasInputMode,
-    inputModalityStateRef: canvasState.inputModalityStateRef,
-    setDetectedCanvasInputMode: canvasState.setDetectedCanvasInputMode,
     isShiftPressedRef: canvasState.isShiftPressedRef,
     setIsShiftPressed: canvasState.setIsShiftPressed,
     requestNodeDelete,

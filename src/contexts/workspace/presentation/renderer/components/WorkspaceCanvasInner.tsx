@@ -123,7 +123,7 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
   // prettier-ignore
   const { runRole, ...roleUiProps } = workspaceCanvasHooks.useWorkspaceCanvasRoleUi({ workspaceId, workspacePath, environmentVariables, agentSettings, readAgentSettings, nodeStore, agentSupport, onShowMessage })
   // prettier-ignore
-  const inputMode = workspaceCanvasHooks.useWorkspaceCanvasInputMode({ canvasInputModeSetting: agentSettings.canvasInputMode, canvasWheelBehaviorSetting: agentSettings.canvasWheelBehavior, canvasWheelZoomModifierSetting: agentSettings.canvasWheelZoomModifier, detectedCanvasInputMode: canvasState.detectedCanvasInputMode, inputModalityStateRef: canvasState.inputModalityStateRef, setDetectedCanvasInputMode: canvasState.setDetectedCanvasInputMode, canvasRef: canvasState.canvasRef, trackpadGestureLockRef: canvasState.trackpadGestureLockRef, setIsCanvasWheelGestureCaptureActive: canvasState.setIsCanvasWheelGestureCaptureActive, reactFlow })
+  const inputMode = workspaceCanvasHooks.useWorkspaceCanvasInputMode({ workspaceId, canvasInputModeSetting: agentSettings.canvasInputMode, canvasWheelBehaviorSetting: agentSettings.canvasWheelBehavior, canvasWheelZoomModifierSetting: agentSettings.canvasWheelZoomModifier, canvasRef: canvasState.canvasRef, reactFlow })
   // Committed nodes feed collapse read models; the actions plan from the committed document.
   // prettier-ignore
   const collapse = useCanvasCollapse({ workspaceId, canvasRef: canvasState.canvasRef, nodes, spaces, reactFlow, focusNodeTargetZoom: agentSettings.focusNodeTargetZoom, nodeExpandBehavior: agentSettings.nodeExpandBehavior })
@@ -303,7 +303,7 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
         terminalDisplayCalibration={terminalDisplayCalibration}
         canvasRef={canvasState.canvasRef}
         resolvedCanvasInputMode={inputMode.resolvedCanvasInputMode}
-        isCanvasWheelGestureCaptureActive={canvasState.isCanvasWheelGestureCaptureActive}
+        isCanvasWheelGestureCaptureActive={inputMode.isCanvasWheelGestureCaptureActive}
         {...spaceUi}
         {...spaceExplorer}
         handleCanvasPointerDownCapture={handleCanvasPointerDownCapture}

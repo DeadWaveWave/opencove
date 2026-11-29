@@ -1,12 +1,8 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useStore, type Node } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
-import {
-  createCanvasInputModalityState,
-  type DetectedCanvasInputMode,
-} from '../../../utils/inputModality'
 import { decorateFlowNodes } from '../../../utils/canvasLiveNodes'
-import type { CanvasWheelGestureSessionState, SelectionDraftState } from '../types'
+import type { SelectionDraftState } from '../types'
 import { selectDragSurfaceSelectionMode } from '../../terminalNode/reactFlowState'
 import {
   useCanvasSelection,
@@ -25,17 +21,11 @@ export function useWorkspaceCanvasState({
 }): {
   selectedNodeIds: readonly string[]
   syncSelectedNodeIds: (nodeIds: readonly string[]) => void
-  detectedCanvasInputMode: DetectedCanvasInputMode
-  setDetectedCanvasInputMode: React.Dispatch<React.SetStateAction<DetectedCanvasInputMode>>
   isShiftPressed: boolean
   setIsShiftPressed: React.Dispatch<React.SetStateAction<boolean>>
   canvasRef: React.RefObject<HTMLDivElement | null>
   selectionDraftRef: React.MutableRefObject<SelectionDraftState | null>
-  inputModalityStateRef: React.MutableRefObject<ReturnType<typeof createCanvasInputModalityState>>
   isShiftPressedRef: React.MutableRefObject<boolean>
-  trackpadGestureLockRef: React.MutableRefObject<CanvasWheelGestureSessionState | null>
-  isCanvasWheelGestureCaptureActive: boolean
-  setIsCanvasWheelGestureCaptureActive: React.Dispatch<React.SetStateAction<boolean>>
   spaceNavigationAnchorIdRef: React.MutableRefObject<string | null>
   flowNodes: Node<TerminalNodeData>[]
 } {
@@ -43,16 +33,11 @@ export function useWorkspaceCanvasState({
   const readSelection = useReadCanvasSelection()
   const selectionCommands = useCanvasSelectionCommands()
   const selectedNodeIds = useCanvasSelection(selection => selection.nodeIds)
-  const [detectedCanvasInputMode, setDetectedCanvasInputMode] =
-    useState<DetectedCanvasInputMode>('mouse')
   const [isShiftPressed, setIsShiftPressed] = useState(false)
-  const [isCanvasWheelGestureCaptureActive, setIsCanvasWheelGestureCaptureActive] = useState(false)
 
   const canvasRef = useRef<HTMLDivElement>(null)
   const selectionDraftRef = useRef<SelectionDraftState | null>(null)
-  const inputModalityStateRef = useRef(createCanvasInputModalityState('mouse'))
   const isShiftPressedRef = useRef(false)
-  const trackpadGestureLockRef = useRef<CanvasWheelGestureSessionState | null>(null)
   const spaceNavigationAnchorIdRef = useRef<string | null>(null)
 
   // The store owns the ids and keeps an equal write as the same array, so native activation that
@@ -95,17 +80,11 @@ export function useWorkspaceCanvasState({
   return {
     selectedNodeIds,
     syncSelectedNodeIds,
-    detectedCanvasInputMode,
-    setDetectedCanvasInputMode,
     isShiftPressed,
     setIsShiftPressed,
     canvasRef,
     selectionDraftRef,
-    inputModalityStateRef,
     isShiftPressedRef,
-    trackpadGestureLockRef,
-    isCanvasWheelGestureCaptureActive,
-    setIsCanvasWheelGestureCaptureActive,
     spaceNavigationAnchorIdRef,
     flowNodes,
   }
