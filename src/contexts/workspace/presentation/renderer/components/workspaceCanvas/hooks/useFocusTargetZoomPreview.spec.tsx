@@ -175,6 +175,22 @@ describe('useFocusTargetZoomPreview', () => {
       )
     })
 
+    it('does not bring back the camera of a preview that ended in the other workspace', () => {
+      const flow = createFlow(CAMERA_A)
+      const { rerender } = renderPreview(flow, { focusNodeTargetZoom: 1.2, isPreviewing: true })
+      flow.state.camera = CAMERA_B
+      shownWorkspaceId = 'workspace-b'
+      rerender({ focusNodeTargetZoom: 1.2, isPreviewing: false })
+
+      const cameraAgain = { x: 33, y: 44, zoom: 0.8 }
+      flow.state.camera = cameraAgain
+      shownWorkspaceId = 'workspace-a'
+      rerender({ focusNodeTargetZoom: 1.3, isPreviewing: true })
+      rerender({ focusNodeTargetZoom: 1.3, isPreviewing: false })
+
+      expect(flow.setViewport).toHaveBeenCalledExactlyOnceWith(cameraAgain, { duration: 0 })
+    })
+
     it('still restores within one workspace after a round trip with no preview', () => {
       const flow = createFlow(CAMERA_A)
       const { rerender } = renderPreview(flow, { focusNodeTargetZoom: 1.2, isPreviewing: false })

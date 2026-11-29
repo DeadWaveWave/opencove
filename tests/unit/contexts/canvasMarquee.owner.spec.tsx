@@ -192,3 +192,23 @@ describe('a marquee across a workspace switch', () => {
     expect(overlay()).toBeNull()
   })
 })
+
+describe('a marquee that starts while the last one settles', () => {
+  it('is not ended by the frames of the session that settled before it', () => {
+    const { pointer, runFrames } = mount()
+    act(() => probe.draft.handleCanvasPointerDownCapture(pointer(10, 10)))
+    act(() => probe.draft.handleCanvasPointerMoveCapture(pointer(150, 150)))
+    runFrames()
+    act(() => {
+      probe.draft.handleCanvasPointerUpCapture({ clientX: 150, clientY: 150 })
+    })
+    expect(overlay()).toBeNull()
+
+    act(() => probe.draft.handleCanvasPointerDownCapture(pointer(200, 200)))
+    expect(overlay()?.getAttribute('data-selection-phase')).toBe('active')
+    runFrames()
+    runFrames()
+
+    expect(overlay()?.getAttribute('data-selection-phase')).toBe('active')
+  })
+})

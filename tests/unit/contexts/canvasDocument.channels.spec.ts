@@ -134,6 +134,19 @@ const ALLOWED_FILES: Record<string, readonly string[]> = {
   dragBaselineSpaceRectByIdRef: [],
   pendingScrollbackByNodeRef: [],
   useWorkspaceCanvasWorkspaceReset: [],
+  // The setters S9 PR 1 and PR 2 removed from hook and component boundaries. What is left is the
+  // private `useState` of the one file that owns the state; the names appear in no other file, so a
+  // hook that takes one as a parameter again fails here until the type-aware rule (S9 PR 3) lands.
+  setOpenSubmenu: [
+    'src/contexts/workspace/presentation/renderer/components/NoteNodeActionsMenu.tsx',
+    '~/view/WorkspaceContextMenu.tsx',
+    '~/view/WorkspaceSpaceActionMenu.tsx',
+  ],
+  setBranchRename: ['~/view/WorkspaceSpaceRegionsOverlay.tsx'],
+  setExpandedDirectoryUris: ['~/view/WorkspaceSpaceExplorerOverlayBody.tsx'],
+  setDropTargetDirectoryUri: ['~/view/WorkspaceSpaceExplorerOverlay.actions.ts'],
+  setSelectionDraft: [],
+  setLabelColorFilter: ['~/hooks/useLabelColorFilter.ts'],
   setWorkspaceViewport: [
     'src/contexts/workspace/presentation/renderer/store/canvasStoreContext.tsx',
     'src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands.ts',

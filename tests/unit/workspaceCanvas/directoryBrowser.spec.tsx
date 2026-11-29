@@ -417,6 +417,17 @@ describe('useDirectoryExpansion operations', () => {
       expect(shut.onExpandedUrisChange).not.toHaveBeenCalled()
     })
 
+    it('collapses a directory and can only collapse: a second call before the owner answers re-expands nothing', () => {
+      const { result, onExpandedUrisChange } = renderControlled([docsUri, designUri])
+
+      act(() => {
+        result.current.collapseDirectory(docsUri)
+        result.current.collapseDirectory(docsUri)
+      })
+
+      expect(onExpandedUrisChange).toHaveBeenCalledExactlyOnceWith([designUri])
+    })
+
     it('builds on the last publish when two operations come before the owner answers', () => {
       const { result, onExpandedUrisChange } = renderControlled([])
 

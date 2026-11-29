@@ -1,5 +1,6 @@
 import { CanvasStoreTestProvider } from '../../support/canvasStoreTestHarness'
 import React from 'react'
+import { useCanvasSelectionCommands } from '@contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import { act, fireEvent, renderHook } from '@testing-library/react'
 import { ReactFlowProvider, useStoreApi } from '@xyflow/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -287,5 +288,30 @@ describe('viewport projection without window renders', () => {
     })
     expect(setBounds).toHaveBeenCalledTimes(calls)
     expect(cancel).toHaveBeenCalled()
+  })
+})
+
+// The terminal's selected drag surface is the selection slice's mode (S9 of #647).
+describe('the terminal viewport state reads the drag-surface mode of the selection', () => {
+  it('follows the slice of its canvas store', () => {
+    const { result } = renderHook(
+      () => ({
+        selection: useCanvasSelectionCommands(),
+        viewport: useTerminalViewportState({
+          terminalRef: { current: null },
+          outputSchedulerRef: { current: null },
+        }),
+      }),
+      { wrapper },
+    )
+    expect(result.current.viewport.isDragSurfaceSelectionMode).toBe(false)
+
+    act(() =>
+      result.current.selection.select({ nodeIds: ['a', 'b'], spaceIds: [], dragSurfaceMode: true }),
+    )
+    expect(result.current.viewport.isDragSurfaceSelectionMode).toBe(true)
+
+    act(() => result.current.selection.clear())
+    expect(result.current.viewport.isDragSurfaceSelectionMode).toBe(false)
   })
 })

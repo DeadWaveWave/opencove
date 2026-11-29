@@ -139,10 +139,11 @@ describe('canvas store, S9 gesture and selection state', () => {
       })
     })
 
-    it('replaces the session immutably: the stored object is never the one that was passed', () => {
+    it('replaces the session on each update, and stores a copy of the one it was given', () => {
       const { api, commands } = createCanvasStore()
       commands.interaction.startSelectionDraft(session)
       const first = api.getState().interaction.selectionDraft
+      expect(first).not.toBe(session)
 
       commands.interaction.updateSelectionDraft({ currentX: 61, currentY: 80 })
 
@@ -254,6 +255,22 @@ describe('canvas store, S9 gesture and selection state', () => {
       commands.interaction.setNodeDragBaseline({ positions, spaceRects })
 
       expect(listener).not.toHaveBeenCalled()
+    })
+
+    it('stores a new offset for the same window, and notifies once per change', () => {
+      const { api, commands } = createCanvasStore()
+      commands.interaction.setNodeDragAnchor({ nodeId: 'n1', offset: { x: 4, y: 6 } })
+      const listener = vi.fn()
+      api.subscribe(listener)
+
+      commands.interaction.setNodeDragAnchor({ nodeId: 'n1', offset: { x: 9, y: 6 } })
+      commands.interaction.setNodeDragAnchor({ nodeId: 'n1', offset: { x: 9, y: 11 } })
+
+      expect(listener).toHaveBeenCalledTimes(2)
+      expect(api.getState().interaction.nodeDrag.pointerAnchor).toEqual({
+        nodeId: 'n1',
+        offset: { x: 9, y: 11 },
+      })
     })
 
     it('endNodeDragGesture clears every field in one notification, and a second call notifies nobody', () => {
