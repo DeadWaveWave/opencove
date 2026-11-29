@@ -1,5 +1,6 @@
 import { assertArchitectureChecksConfig } from './architecture-config-validation.mjs'
 import { sqliteTransactionViolations } from './sqlite-transaction-rules.mjs'
+import { canvasHookChannelViolations } from './canvas-hook-channels.mjs'
 import { rendererBridgeViolations } from './renderer-bridge-rules.mjs'
 import {
   assertContextConfig,
@@ -177,6 +178,19 @@ function createViolation(input) {
     expected: input.expected ?? null,
     doc: input.doc ?? null,
   }
+}
+
+function findCanvasHookChannelViolations({ root, config, files, relativeByAbsolute }) {
+  const block = config.checks?.canvasHookChannels
+  if (!block) {
+    return []
+  }
+  return canvasHookChannelViolations({
+    root,
+    config: block,
+    files: files.filter(file => matchesAnyPattern(relativeByAbsolute.get(file), block.scope)),
+    relativeOf: file => relativeByAbsolute.get(file),
+  })
 }
 
 function findRuntimeCycleViolations(edgesByFile, relativeByAbsolute, severity) {
@@ -440,6 +454,7 @@ export async function runArchitectureAudit(options = {}) {
       config.checks?.fileRuntimeCycles?.severity ?? 'error',
     ),
     ...findTextViolations(sourceByFile, relativeByAbsolute, config),
+    ...findCanvasHookChannelViolations({ root, config, files, relativeByAbsolute }),
   )
 
   violations.sort((left, right) => {

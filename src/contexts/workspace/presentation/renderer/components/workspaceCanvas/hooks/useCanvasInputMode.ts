@@ -1,4 +1,4 @@
-import type { MutableRefObject } from 'react'
+import type { RefObject } from 'react'
 import type { Node, ReactFlowInstance } from '@xyflow/react'
 import type {
   CanvasWheelBehavior,
@@ -13,7 +13,7 @@ interface UseWorkspaceCanvasInputModeParams {
   canvasInputModeSetting: 'mouse' | 'trackpad' | 'auto'
   canvasWheelBehaviorSetting: CanvasWheelBehavior
   canvasWheelZoomModifierSetting: CanvasWheelZoomModifier
-  canvasRef: MutableRefObject<HTMLDivElement | null>
+  canvasRef: RefObject<HTMLDivElement | null>
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>>
 }
 
