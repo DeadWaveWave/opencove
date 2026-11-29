@@ -193,7 +193,11 @@ it.each([
   ['turn_not_found', 'retained OpenCove history', 'agent get'],
   ['provider_sent_no_message', 'provider sent no final message', '--screen'],
   ['no_ended_turn', 'no retained ended turn', 'session final'],
-  ['remote_history_unavailable', 'remote turn history', 'Worker that runs them'],
+  [
+    'remote_history_unavailable',
+    'OpenCove keeps no turn history for agents that run on another Worker',
+    'Agent collaboration supports agents on this Worker only',
+  ],
 ])('explains exact %s without changing its code or reason', async (reason, message, hint) => {
   const f = fixture({
     code: 'agent.final_message_unavailable',
@@ -209,6 +213,16 @@ it.each([
   })
   expect(error.hint).toContain(node.id)
   expect(error.hint).not.toContain('<selector>')
+  if (reason === 'remote_history_unavailable') {
+    for (const stale of [
+      'older turns',
+      'Older turns',
+      'Worker that runs them',
+      'remote turn history',
+    ]) {
+      expect(`${error.message}\n${error.hint}`).not.toContain(stale)
+    }
+  }
   if (['no_ended_turn', 'provider_sent_no_message'].includes(reason)) {
     expect(error.hint).toContain(`opencove session final --session ${hook.sessionId}`)
   }

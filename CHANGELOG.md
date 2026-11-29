@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Fixed
 
 - Agents: when an agent's process ends, the Worker records it as exited or failed with its exit code and time, also when no OpenCove window is open; `opencove node list` and `node get` report `exitCode` and `endedAt`, so the CLI no longer shows a finished agent as running. (#786, #799)
+- CLI: a terminal or agent running on a remote Worker now gets one clear answer, `canvas_unreachable` (exit 4), when it tries to read or change the Home canvas, instead of misleading "not found" or "not running" errors; `opencove whoami` says whether the canvas is reachable. Such a session can no longer attach to the hosting Worker's terminals or read its agents' run state. (#785, #797)
 - Windows: quitting OpenCove asks the Worker it started to finish saving terminal state and release its locks before it exits, as on macOS and Linux, instead of ending it at once; the quit is forced only after the usual stop timeout. Each local Worker start attempt now logs how it ended and how long it took. (#787, #722, #796)
 
 ## [0.5.2] - 2026-11-21

@@ -57,11 +57,35 @@ it
   const get = ['opencove', 'agent', 'get', '--node', nodeId]
   const screen = ['opencove', 'agent', 'read', '--node', nodeId, '--screen']
   const final = ['opencove', 'session', 'final', '--session', sessionId]
+  // Unqualified read (no --turn) returns the labelled transcript reply of a remote agent (R3).
+  const latest = ['opencove', 'agent', 'read', '--node', nodeId]
   expect(actual).toEqual(
     reason === 'turn_not_found'
       ? [get]
       : reason === 'provider_sent_no_message'
         ? [screen, final]
-        : [get, screen, final],
+        : reason === 'remote_history_unavailable'
+          ? [latest, get, screen, final]
+          : [get, screen, final],
   )
+})
+
+it('says a remote turn cannot be read here without sending the reader to another Worker', () => {
+  const error = presentAgentTurnError(
+    new CliError('agent.final_message_unavailable', 1, 'Unavailable', undefined, {
+      reason: 'remote_history_unavailable',
+    }),
+    { nodeId: 'node-123456', sessionId: 'session-1', turnId: 't1' },
+  )
+  expect(error.message).toContain(
+    'cannot be read here: OpenCove keeps no turn history for agents that run on another Worker.',
+  )
+  expect(error.hint).toContain(
+    "Agent collaboration supports agents on this Worker only. agent wait --turn can still confirm that the latest turn ended. Read the agent's latest reply without --turn; agent read labels it as a transcript reply:",
+  )
+  expect(error.hint).toContain('  opencove agent read --node node-123456\n')
+  expect(error.hint).not.toMatch(/agent read --node node-123456 --turn/)
+  expect(`${error.message}\n${error.hint}`).not.toMatch(/older turns|Worker that runs them/i)
+  expect(error.code).toBe('agent.final_message_unavailable')
+  expect(error.exitCode).toBe(1)
 })

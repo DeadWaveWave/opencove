@@ -43,13 +43,15 @@ export function registerSystemHandlers(
               spaceId: auth.grant.spaceId,
               nodeId: auth.grant.nodeId,
               sessionId: auth.grant.sessionId,
+              // A delegated session runs for a canvas that lives on another Worker (D7).
+              canvasReachable: !auth.grant.delegated,
             }
           : {
               kind: auth?.kind === 'cookie' ? ('cookie' as const) : ('bearer' as const),
               scopeTier: 'admin' as const,
             }
       const lineageQuota =
-        auth?.kind === 'session-grant' && auth.grant.nodeId
+        auth?.kind === 'session-grant' && auth.grant.nodeId && !auth.grant.delegated
           ? await readCallerLineageQuota(
               controlSurface,
               auth.grant.nodeId,

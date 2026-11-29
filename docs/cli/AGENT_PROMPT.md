@@ -140,7 +140,7 @@ hook results include `outcome`, which can be failed/aborted/unknown.
 Exact turn-ID selection retains up to 60 local turns for 30 days in the private
 archive (global caps: 20,000 records / 128 MiB); inspect persisted and memoryOnlyReason.
 Restart or replacement clears incarnation memory, not archived exact turns. Remote exact waits use mirrored
-snapshots/events only. Older remote turns require the Worker that runs them;
+snapshots/events only. OpenCove keeps no turn history for agents that run on another Worker;
 `details.reason: remote_history_unavailable` identifies that limit, not eviction. Correlated local
 Claude and Codex lifecycle hooks provide exact-turn content. Codex retains the first matching Stop reply that ends the local turn; later continuation cannot replace it. Never resend just because reading fails.
 
@@ -158,7 +158,7 @@ included in details. `turn_not_ended` suggests waiting for that exact turn;
 or restart without archived evidence) and suggests `agent get`. Provider prompt-ID
 selection has an eight-ended-turn window; exact local turn IDs use archive retention. Message-free, absent
 ended-history, and remote-history errors point to `--screen` or `session final`;
-inspect older remote turns on the Worker that runs the agent. Waiting follows the
+OpenCove keeps no turn history for agents on another Worker. Waiting follows the
 node's current session and ignores displaced-session state.
 
 ## Steering an existing turn
@@ -231,7 +231,7 @@ Waits without sending any input. A state that already holds counts immediately. 
 
 --turn requires one node and conflicts with --until, multiple --node options and --any. It includes Claude queued provider continuations. Matching waiting now stops with exit 10 by default; --through-waiting continues when waiting is reported, without suppressing exit 11 for an unfulfilled exited target. Returns {nodeId, sessionId, turnId, outcome, endedAt?, state, persisted, memoryOnlyReason?}; every ended outcome exits 0, including failed, aborted and unknown. Read outcome before claiming success. Exact archived local ends survive Worker restarts and can be read without a live agent. Unknown/evicted turns exit 1; archive_unavailable is distinct. Inspect persisted before relying on restart durability.
 
-Local exact history retains at most 60 turns per node for 30 days, with global caps of 20,000 records and 128 MiB. For remote agents, --turn uses mirrored snapshots/events; older turns can only be checked on the Worker that runs them. Missing remote history reports details.reason: remote_history_unavailable, not eviction.
+Local exact history retains at most 60 turns per node for 30 days, with global caps of 20,000 records and 128 MiB. For remote agents, wait --turn uses mirrored snapshots/events and read --turn is unavailable, because OpenCove keeps no turn history for agents that run on another Worker. Missing remote history reports details.reason: remote_history_unavailable, not eviction.
 
 State waits follow the current session; exact archived turn waits return the original session independently. Exact-turn errors keep their code and details.reason, include known nodeId/sessionId/turnId, and suggest concrete agent get, --screen or session final commands.
 
@@ -249,7 +249,7 @@ Plain message text goes to stdout even when piped. -o json or --fields returns s
 
 Claude messages queued mid-turn continue the same OpenCove turn, including provider follow-ups. Exact reads return its final reply after all continuations. An unknown continuation outcome marks the last provider reply with messageKind: intermediate and prints a notice. After wait --until idle, read returns only the latest ended turn reply.
 
-After agent prompt, retain its turnId, run "opencove agent wait --node <selector> --turn <turnId>", then "opencove agent read --node <selector> --turn <turnId>". Exact --turn reads survive Worker restarts for archived local turns. The private archive stores final replies up to 64 KiB, outcome and IDs: at most 60 turns per node, 30 days, 20,000 global records and 128 MiB of message text. JSON reports persisted and a memoryOnlyReason when false. Deleting the node removes OpenCove history, not provider transcripts or existing backups. Unqualified reads remain current-incarnation reads. Remote wait --turn uses mirrored snapshots/events; older remote turns can only be checked on the Worker that runs them (remote_history_unavailable). Hook replies require matching local Claude session/prompt IDs or Codex lifecycle session/turn IDs; Codex keeps the first matching Stop reply that ends the local turn.
+After agent prompt, retain its turnId, run "opencove agent wait --node <selector> --turn <turnId>", then "opencove agent read --node <selector> --turn <turnId>". Exact --turn reads survive Worker restarts for archived local turns. The private archive stores final replies up to 64 KiB, outcome and IDs: at most 60 turns per node, 30 days, 20,000 global records and 128 MiB of message text. JSON reports persisted and a memoryOnlyReason when false. Deleting the node removes OpenCove history, not provider transcripts or existing backups. Unqualified reads remain current-incarnation reads. Remote wait --turn uses mirrored snapshots/events; exact remote reads are unavailable because OpenCove keeps no turn history for agents on another Worker (remote_history_unavailable). Hook replies require matching local Claude session/prompt IDs or Codex lifecycle session/turn IDs; Codex keeps the first matching Stop reply that ends the local turn.
 
 Use --screen before prompting to inspect drafts and dialogs. It resolves the current session, replays its presentation snapshot at its columns/rows, preserving cursor-created spaces, overwrites and wide CJK/emoji cells. It selects the normal or alternate buffer, ignores styling/mode sequences, trims row-end spaces and trailing blank rows, then returns the last --lines rendered rows (default: 40). -o json returns {nodeId, sessionId, lines: [...]}. Screen-mode projectable fields are nodeId, sessionId, lines; the field list below applies to final-message mode. --lines requires --screen; --screen conflicts with --last and --turn. This is a read only snapshot, not permission to answer another agent's dialog.
 

@@ -11,6 +11,12 @@ export async function whoamiTree(ctx: CommandContext) {
   const identity = ctx.options.tree
     ? callerIdentity(await ctx.invoke('system.whoami', { includeTree: true }), true)
     : await ctx.whoami()
+  if (identity.canvasReachable === false) {
+    ctx.io.stderr.write(
+      'Notice: this terminal runs on another Worker; your agent tree lives on Home and is not reachable from here.\n',
+    )
+    return identity
+  }
   if (!ctx.options.tree || !identity.nodeId || identity.caller !== 'session-grant') {
     return identity
   }

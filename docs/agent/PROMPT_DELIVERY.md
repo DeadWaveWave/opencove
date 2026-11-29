@@ -392,7 +392,7 @@ Remote exact waits use mirrored snapshots and events (the latest retained end),
 without routing history across Workers. When an older remote turn is no longer
 active or the mirrored `lastEndedTurn`, unavailable history reports
 `agent.wait_turn_unavailable` with `details.reason: remote_history_unavailable`.
-Check older remote turns on the Worker that runs the agent; this is not eviction.
+OpenCove keeps no turn history for agents that run on another Worker; this is not eviction.
 
 The executing Worker owns private ended-turn memory and a separate exact-turn archive.
 Memory retains up to 60 ends and 512 KiB per incarnation. Content never enters public

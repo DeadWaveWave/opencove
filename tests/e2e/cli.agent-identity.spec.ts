@@ -115,6 +115,9 @@ test('a canvas terminal discovers its identity, neighbors and scope through the 
       spaceId: mainSpaceId,
       nodeId,
       sessionId,
+      // A canvas terminal on the Home Worker can reach the canvas (D7: only delegated, remote
+      // sessions cannot).
+      canvasReachable: true,
       // A root terminal with no agents started yet; admission uses the same computation.
       lineageQuota: {
         depth: 1,

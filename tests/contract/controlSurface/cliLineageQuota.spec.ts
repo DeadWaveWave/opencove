@@ -255,6 +255,8 @@ it('keeps plain identity and context quota JSON at the legacy shape', async () =
       spaceId: 'space',
       nodeId: 'root',
       sessionId: 'root-session',
+      // New in s1d-v5: a grant that runs on Home can reach its canvas.
+      canvasReachable: true,
     }) + '\n',
   )
   const context = await f.cli(['context', '--space', 'space', '--fields', 'self.lineageQuota'])

@@ -5,6 +5,8 @@ import { usage } from './errors'
 export type Invoke = (id: OperationId, payload: unknown) => Promise<unknown>
 export interface CallerIdentity {
   lineageQuota?: LineageQuota
+  /** False when this terminal runs for a canvas on another Worker; absent on older Workers. */
+  canvasReachable?: boolean
   caller: string
   scope: string
   projectId: string | null
@@ -52,6 +54,7 @@ export function callerIdentity(value: unknown, includeTree = false): CallerIdent
     spaceId: id('spaceId'),
     nodeId: id('nodeId'),
     sessionId: id('sessionId'),
+    ...(typeof wire.canvasReachable === 'boolean' ? { canvasReachable: wire.canvasReachable } : {}),
   }
 }
 
@@ -63,6 +66,7 @@ export const identityFields = [
   'nodeId',
   'sessionId',
   'lineageQuota',
+  'canvasReachable',
   ...['depth', 'maxDepth', 'liveInTree', 'maxLiveInTree', 'remainingLiveInTree'].map(
     field => `lineageQuota.${field}`,
   ),

@@ -333,7 +333,7 @@ it.each(['read', 'interact'] as const)(
     const { sessionGrantAccess } =
       await import('../../../src/app/main/controlSurface/http/sessionGrantAuthorization')
     for (const op of CONTROL_SURFACE_OPERATIONS) {
-      const access = sessionGrantAccess(op.id, tier).access
+      const access = sessionGrantAccess(op.id, { tier }).access
       if (op.scope === 'admin' || (tier === 'read' && op.scope !== 'read')) {
         expect(access, op.id).toBe('denied')
       }
