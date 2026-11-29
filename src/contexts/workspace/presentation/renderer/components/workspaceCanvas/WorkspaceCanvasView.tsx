@@ -67,7 +67,6 @@ export function WorkspaceCanvasView({
   onSelectionDragStart,
   onNodeDragStop,
   onSelectionDragStop,
-  onMoveEnd,
   viewport,
   isTrackpadCanvasMode,
   useManualCanvasWheelGestures,
@@ -229,12 +228,11 @@ export function WorkspaceCanvasView({
             coveViewportInteractionActive: true,
           } as unknown as Parameters<typeof reactFlowStore.setState>[0])
         }}
-        onMoveEnd={(event, nextViewport) => {
+        onMoveEnd={() => {
           reactFlowStore.setState({
             coveViewportInteractionActive: false,
           } as unknown as Parameters<typeof reactFlowStore.setState>[0])
           snapViewport()
-          onMoveEnd(event, nextViewport)
         }}
         selectionMode={SelectionMode.Partial}
         deleteKeyCode={null}

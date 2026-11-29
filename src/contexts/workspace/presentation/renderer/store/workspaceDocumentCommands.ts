@@ -343,11 +343,16 @@ export function repairWorkspaceSpaces(
 export function setWorkspaceViewport(
   workspaceId: string,
   viewport: WorkspaceViewport,
+  options?: { flush?: boolean },
 ): WorkspaceDocumentCommandResult {
-  return commitCanvasDocument(workspaceId, document => ({
-    ...document,
-    viewport: { x: viewport.x, y: viewport.y, zoom: viewport.zoom },
-  }))
+  return commitCanvasDocument(
+    workspaceId,
+    document => ({
+      ...document,
+      viewport: { x: viewport.x, y: viewport.y, zoom: viewport.zoom },
+    }),
+    options,
+  )
 }
 
 export function setWorkspaceMinimapVisible(

@@ -88,10 +88,10 @@
 | 状态 | Owner | 写入入口 | 重启来源 |
 | --- | --- | --- | --- |
 | 效果偏好 | settings domain 定义，AppStore 持有 Renderer 设置投影 | 现有设置 updater、归一化与持久化链路 | 已保存的 settings |
-| 当前位置与动画 | React Flow / D3 | 共用导航 helper、Space 定位与用户手势 | 现有 workspace view state |
+| 当前位置与动画 | React Flow / D3 | 共用导航 helper、Space 定位与用户手势 | 已提交的 workspace 视口（画布的视口提交，静止 220 ms 后写入） |
 | 导航请求 | 现有节点/Space 导航 owner | 点击、侧栏与快捷键 | 不恢复未完成动画 |
 
-路由：用户入口 → 现有目标计算 → 共用动画策略 → React Flow → move-end → 现有视口保存。
+路由：用户入口 → 现有目标计算 → 共用动画策略 → React Flow → 静止 220 ms → 画布的视口提交（绑定其 workspace）。
 只把策略收口，不创建另一套逐帧状态或动画引擎，不在主进程执行动画。
 
 不变量：

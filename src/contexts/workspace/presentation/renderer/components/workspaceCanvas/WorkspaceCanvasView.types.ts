@@ -70,7 +70,6 @@ export interface WorkspaceCanvasViewProps {
     nodes: Node<TerminalNodeData>[],
   ) => void
   onSelectionDragStop: (event: React.MouseEvent, nodes: Node<TerminalNodeData>[]) => void
-  onMoveEnd: (_event: MouseEvent | TouchEvent | null, nextViewport: Viewport) => void
   viewport: Viewport
   isTrackpadCanvasMode: boolean
   useManualCanvasWheelGestures: boolean

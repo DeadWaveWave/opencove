@@ -27,7 +27,6 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     onAppendSpaceArchiveRecord,
     viewport,
     isMinimapVisible,
-    onViewportChange,
     onMinimapVisibilityChange,
     agentSettings,
     readAgentSettings,
@@ -125,7 +124,7 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
   // prettier-ignore
   const { runRole, ...roleUiProps } = workspaceCanvasHooks.useWorkspaceCanvasRoleUi({ workspaceId, workspacePath, environmentVariables, agentSettings, readAgentSettings, nodeStore, agentSupport, onShowMessage })
   // prettier-ignore
-  const inputMode = workspaceCanvasHooks.useWorkspaceCanvasInputMode({ canvasInputModeSetting: agentSettings.canvasInputMode, canvasWheelBehaviorSetting: agentSettings.canvasWheelBehavior, canvasWheelZoomModifierSetting: agentSettings.canvasWheelZoomModifier, detectedCanvasInputMode: canvasState.detectedCanvasInputMode, inputModalityStateRef: canvasState.inputModalityStateRef, setDetectedCanvasInputMode: canvasState.setDetectedCanvasInputMode, canvasRef: canvasState.canvasRef, trackpadGestureLockRef: canvasState.trackpadGestureLockRef, setIsCanvasWheelGestureCaptureActive: canvasState.setIsCanvasWheelGestureCaptureActive, reactFlow, onViewportChange })
+  const inputMode = workspaceCanvasHooks.useWorkspaceCanvasInputMode({ canvasInputModeSetting: agentSettings.canvasInputMode, canvasWheelBehaviorSetting: agentSettings.canvasWheelBehavior, canvasWheelZoomModifierSetting: agentSettings.canvasWheelZoomModifier, detectedCanvasInputMode: canvasState.detectedCanvasInputMode, inputModalityStateRef: canvasState.inputModalityStateRef, setDetectedCanvasInputMode: canvasState.setDetectedCanvasInputMode, canvasRef: canvasState.canvasRef, trackpadGestureLockRef: canvasState.trackpadGestureLockRef, setIsCanvasWheelGestureCaptureActive: canvasState.setIsCanvasWheelGestureCaptureActive, reactFlow })
   // Committed nodes feed collapse read models; the actions plan from the committed document.
   // prettier-ignore
   const collapse = useCanvasCollapse({ workspaceId, canvasRef: canvasState.canvasRef, nodes, spaces, reactFlow, focusNodeTargetZoom: agentSettings.focusNodeTargetZoom, nodeExpandBehavior: agentSettings.nodeExpandBehavior })
@@ -273,23 +272,16 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     nodeDragSession,
     exclusiveNodeDragAnchorIdRef,
   })
-  const {
-    taskTitleProviderLabel,
-    taskTitleModelLabel,
-    handleViewportMoveEnd,
-    minimapNodeColor,
-    taskAgentEdges,
-    spaceUi,
-  } = workspaceCanvasHooks.useWorkspaceCanvasViewModel({
-    agentSettings,
-    onViewportChange,
-    flowNodes: canvasState.flowNodes,
-    workspacePath,
-    handlePaneClick,
-    handlePaneContextMenu,
-    handleNodeContextMenu,
-    handleSelectionContextMenu,
-  })
+  const { taskTitleProviderLabel, taskTitleModelLabel, minimapNodeColor, taskAgentEdges, spaceUi } =
+    workspaceCanvasHooks.useWorkspaceCanvasViewModel({
+      agentSettings,
+      flowNodes: canvasState.flowNodes,
+      workspacePath,
+      handlePaneClick,
+      handlePaneContextMenu,
+      handleNodeContextMenu,
+      handleSelectionContextMenu,
+    })
   // prettier-ignore
   const spaceExplorer = useCanvasSpaceExplorer({ workspaceId, canvasState, nodeStore, spaces, reactFlow, nodeDragSession, finalizeDraggedNodeDrop, agentSettings, expandNode: collapse.expandNode })
   return (
@@ -333,7 +325,6 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
         onSelectionDragStart={handleSelectionDragStart}
         onNodeDragStop={handleNodeDragStop}
         onSelectionDragStop={handleSelectionDragStop}
-        onMoveEnd={handleViewportMoveEnd}
         viewport={viewport}
         isTrackpadCanvasMode={inputMode.isTrackpadCanvasMode}
         useManualCanvasWheelGestures={inputMode.useManualCanvasWheelGestures}
