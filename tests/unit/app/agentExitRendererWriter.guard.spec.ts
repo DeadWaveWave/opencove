@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   createLegacyAgentExitWriter,
   writeLegacyAgentExit,
+  type LegacyExitWritePermit,
 } from '../../../src/app/renderer/shell/hooks/legacyAgentExitWriter'
 
 const SRC = resolve('src')
@@ -44,9 +45,18 @@ describe('invariant I1: the renderer cannot write agent exit fields beside the W
     )
   })
 
-  it('cannot write without a permit that only the gate can mint', () => {
-    // @ts-expect-error a write needs the permit the writer mints for a Worker that lacks the feature
-    expect(() => writeLegacyAgentExit({ sessionId: 's', exitCode: 1 })).toThrow()
+  it('refuses a write that holds a permit the gate did not mint', () => {
+    const apply = vi.fn()
+    const forged = {} as LegacyExitWritePermit
+    expect(() => writeLegacyAgentExit(forged, { sessionId: 's', exitCode: 1 }, apply)).toThrow()
+    expect(apply).not.toHaveBeenCalled()
+  })
+
+  it('does not type-check a write without a permit', () => {
+    const event = { sessionId: 's', exitCode: 1 }
+    // @ts-expect-error a bare event is not a permit; only the capability gate mints one
+    const attempt = () => writeLegacyAgentExit(event, event, vi.fn())
+    expect(attempt).toThrow()
   })
 
   it('mints no permit for a Worker that advertises the feature', async () => {
