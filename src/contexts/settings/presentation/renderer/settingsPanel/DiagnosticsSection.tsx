@@ -16,9 +16,7 @@ import {
 } from '@app/renderer/performanceDiagnostics/performanceDiagnosticsFormatting'
 import {
   usePerformanceDiagnosticsSnapshot,
-  useRendererDomSampler,
-  useRendererFrameSampler,
-  useRendererMemoryTrend,
+  useRendererDiagnosticsSinceMount,
 } from '@app/renderer/performanceDiagnostics/rendererDiagnosticsSampling'
 import type { PerformanceDiagnosticsProcessSummary } from '@shared/contracts/dto'
 import { SettingsGroup, SettingsGroupBody } from './SettingsGroup'
@@ -33,9 +31,11 @@ export function DiagnosticsSection({
   const { t } = useTranslation()
   const [copyStatus, setCopyStatus] = useState<string | null>(null)
   const copyStatusTimerRef = useRef<number | null>(null)
-  const rendererSnapshot = useRendererDomSampler()
-  const frameSnapshot = useRendererFrameSampler()
-  const memoryTrend = useRendererMemoryTrend(rendererSnapshot)
+  const {
+    dom: rendererSnapshot,
+    frames: frameSnapshot,
+    memoryTrend,
+  } = useRendererDiagnosticsSinceMount()
   const { snapshot, isLoading, isRefreshing, error, refreshSnapshot } =
     usePerformanceDiagnosticsSnapshot({
       enabled: true,

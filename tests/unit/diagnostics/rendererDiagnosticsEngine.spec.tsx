@@ -6,11 +6,15 @@ import {
   MIB,
   createEngineHarness,
   domFixture,
+  installRuntimeApi,
+  processSnapshotFixture,
 } from './rendererDiagnosticsEngine.harness'
 
 let harness: ReturnType<typeof createEngineHarness> | null = null
 
 function setup(options: Parameters<typeof createEngineHarness>[0] = {}) {
+  // A long task or memory growth in these tests records an incident, which logs and asks main.
+  installRuntimeApi(async () => processSnapshotFixture)
   harness = createEngineHarness(options)
   return harness
 }
@@ -18,6 +22,7 @@ function setup(options: Parameters<typeof createEngineHarness>[0] = {}) {
 afterEach(() => {
   harness?.dispose()
   harness = null
+  delete (window as typeof window & { opencoveApi?: Window['opencoveApi'] }).opencoveApi
 })
 
 describe('renderer diagnostics engine lifecycle', () => {

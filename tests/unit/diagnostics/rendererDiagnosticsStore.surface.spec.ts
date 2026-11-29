@@ -1,6 +1,8 @@
-import { describe, expect, expectTypeOf, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { rendererDiagnosticsStore } from '../../../src/app/renderer/performanceDiagnostics/rendererDiagnosticsEngine'
 
+// The type is the guard (`RendererDiagnosticsStore` has no `setState`, so a component that writes
+// the store fails `pnpm check`); this pins the runtime object to the same surface.
 describe('renderer diagnostics store surface', () => {
   it('exports the store read-only: only the engine holds the writable store', () => {
     expect(Object.keys(rendererDiagnosticsStore).sort()).toEqual([
@@ -8,8 +10,6 @@ describe('renderer diagnostics store surface', () => {
       'getState',
       'subscribe',
     ])
-    expectTypeOf(rendererDiagnosticsStore.getState().status).toBeString()
-    // @ts-expect-error a component must not write the shared diagnostics store
-    expectTypeOf(rendererDiagnosticsStore.setState).toBeFunction()
+    expect('setState' in rendererDiagnosticsStore).toBe(false)
   })
 })

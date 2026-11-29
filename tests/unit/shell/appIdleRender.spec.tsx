@@ -122,12 +122,14 @@ describe('shell render count at idle', () => {
     expect(appRenders).toBe(0)
     expect(commits).toBe(0)
 
-    // One slow frame turns the status to janky: one leaf commit, still no shell render.
+    // One slow frame turns the status to janky. The leaves that select it render (the button and
+    // the closed panel, which can land as two commits); the shell does not.
     advance(140, 140)
     advance(1_100)
     expect(rendererDiagnosticsStore.getState().status).toBe('janky')
     expect(appRenders).toBe(0)
-    expect(commits).toBe(1)
+    expect(commits).toBeGreaterThanOrEqual(1)
+    expect(commits).toBeLessThanOrEqual(2)
     unsubscribe()
     view.unmount()
   })

@@ -73,6 +73,8 @@ export function installDiagnosticsEnvironment(startAt = 20_000) {
     frames.delete(id)
   })
   const clock = { now: startAt }
+  // The app's singleton engine reads `performance.now()`; make it the manual clock.
+  const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => clock.now)
 
   /**
    * Advances the clock in `frameMs` steps; every step fires due timers and one animation frame.
@@ -104,6 +106,7 @@ export function installDiagnosticsEnvironment(startAt = 20_000) {
     advance,
     pendingFrames: () => frames.size,
     dispose: () => {
+      nowSpy.mockRestore()
       vi.useRealTimers()
       vi.unstubAllGlobals()
       FakePerformanceObserver.instances = []

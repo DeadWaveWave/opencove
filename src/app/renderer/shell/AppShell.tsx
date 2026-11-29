@@ -32,7 +32,7 @@ import { useWorkspaceStateHandlers } from './hooks/useWorkspaceStateHandlers'
 import { useAppUpdates } from './hooks/useAppUpdates'
 import { useAppShellWorkspaceActions } from './hooks/useAppShellWorkspaceActions'
 import { useShellOverlayState } from './hooks/useShellOverlayState'
-import { useShellPerformanceDiagnostics } from './hooks/useShellPerformanceDiagnostics'
+import { useRendererDiagnosticsEngine } from './hooks/useRendererDiagnosticsEngine'
 import { useAddProjectRequest } from './hooks/useAddProjectWizardRequest'
 import { useWhatsNew } from './hooks/useWhatsNew'
 import { useAppShellRuntimeLifecycles } from './hooks/useAppShellRuntimeLifecycles'
@@ -46,7 +46,7 @@ import { useIssueReportUiDiagnostics } from './hooks/useIssueReportUiDiagnostics
 export default function App(): React.JSX.Element {
   useIssueReportUiDiagnostics()
   const { t } = useTranslation()
-  const performanceDiagnostics = useShellPerformanceDiagnostics()
+  useRendererDiagnosticsEngine()
   const {
     workspaces,
     activeWorkspaceId,
@@ -297,7 +297,6 @@ export default function App(): React.JSX.Element {
             isPerformanceMonitorOpen={isPerformanceMonitorOpen}
             isIssueReportOpen={isIssueReportOpen}
             commandCenterShortcutHint={commandCenterShortcutHint}
-            {...performanceDiagnostics}
             updateState={updateState}
             controlCenterButtonRef={controlCenterButtonRef}
             onToggleControlCenter={toggleControlCenter}

@@ -1,7 +1,26 @@
 import React from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PerformanceIncident } from '../../../src/app/renderer/performanceDiagnostics/performanceIncidentRecorder'
+import type { WritableRendererDiagnosticsStore } from '../../../src/app/renderer/performanceDiagnostics/rendererDiagnosticsStore'
 import { AppHeader } from '../../../src/app/renderer/shell/components/AppHeader'
+
+const seeded = vi.hoisted(() => ({ writable: null as WritableRendererDiagnosticsStore | null }))
+
+// The header and panel read the app's read-only store; the test holds a writable twin of it.
+vi.mock(
+  '../../../src/app/renderer/performanceDiagnostics/rendererDiagnosticsEngine',
+  async importOriginal => {
+    const actual =
+      await importOriginal<
+        typeof import('../../../src/app/renderer/performanceDiagnostics/rendererDiagnosticsEngine')
+      >()
+    const store =
+      await import('../../../src/app/renderer/performanceDiagnostics/rendererDiagnosticsStore')
+    seeded.writable = store.createRendererDiagnosticsStore()
+    return { ...actual, rendererDiagnosticsStore: store.toReadonlyStore(seeded.writable) }
+  },
+)
 
 const rendererSnapshot = {
   domNodeCount: 120,
@@ -30,6 +49,36 @@ const memoryTrend = {
   isGrowing: false,
 }
 
+const incident: PerformanceIncident = {
+  id: 'incident-1',
+  capturedAt: '2026-05-08T00:00:01.000Z',
+  trigger: 'frameJank',
+  status: 'janky',
+  frameP95Ms: 48,
+  frameMaxMs: 130,
+  longTaskCount: 1,
+  longTaskTotalMs: 80,
+  longTaskDeltaCount: 1,
+  longTaskDeltaMs: 80,
+  jsHeapUsedBytes: 128 * 1024 * 1024,
+  jsHeapDeltaBytes: 32 * 1024 * 1024,
+  domNodeCount: 120,
+  terminalNodeCount: 10,
+  xtermInstanceCount: 10,
+  processSnapshot: null,
+  processSnapshotError: null,
+}
+
+beforeEach(() => {
+  seeded.writable!.setState({
+    dom: rendererSnapshot,
+    frames: frameSnapshot,
+    memoryTrend,
+    status: 'busy',
+    incidents: [],
+  })
+})
+
 function renderHeader(overrides: Partial<React.ComponentProps<typeof AppHeader>> = {}) {
   return render(
     <AppHeader
@@ -41,11 +90,6 @@ function renderHeader(overrides: Partial<React.ComponentProps<typeof AppHeader>>
       isPerformanceMonitorOpen={false}
       isIssueReportOpen={false}
       commandCenterShortcutHint="—"
-      performanceStatus="busy"
-      rendererSnapshot={rendererSnapshot}
-      frameSnapshot={frameSnapshot}
-      memoryTrend={memoryTrend}
-      performanceIncidents={[]}
       updateState={null}
       onToggleControlCenter={() => undefined}
       onToggleCommandCenter={() => undefined}
@@ -78,6 +122,19 @@ describe('AppHeader performance monitor', () => {
       'aria-pressed',
       'false',
     )
+  })
+
+  it('colours the header status button from the shared store status', () => {
+    renderHeader()
+    const button = screen.getByTestId('app-header-performance-monitor')
+    expect(button).toHaveClass('app-header__performance-button--busy')
+
+    act(() => {
+      seeded.writable!.setState({ status: 'janky' })
+    })
+
+    expect(button).toHaveClass('app-header__performance-button--janky')
+    expect(button).not.toHaveClass('app-header__performance-button--busy')
   })
 
   it('hides the header performance button when the setting is off', () => {
@@ -151,6 +208,30 @@ describe('AppHeader performance monitor', () => {
 
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
     expect(writeText.mock.calls[0]?.[0]).toContain('external-agent-codex')
+    const report = JSON.parse(writeText.mock.calls[0]?.[0] as string)
+    expect(report.renderer).toEqual({
+      dom: rendererSnapshot,
+      frames: frameSnapshot,
+      memoryTrend,
+      status: 'busy',
+    })
+    expect(report.incidents).toEqual([])
+  })
+
+  it('shows the renderer samples from the store and follows them while open', async () => {
+    ;(window as typeof window & { opencoveApi?: Window['opencoveApi'] }).opencoveApi = {
+      performanceDiagnostics: { getSnapshot: vi.fn(async () => new Promise(() => undefined)) },
+    } as unknown as Window['opencoveApi']
+    renderHeader({ isPerformanceMonitorOpen: true })
+
+    expect(await screen.findByText('21.0 ms')).toBeVisible()
+    expect(screen.getByText('120')).toBeVisible()
+
+    act(() => {
+      seeded.writable!.setState({ frames: { ...frameSnapshot, frameP95Ms: 33.5 } })
+    })
+
+    expect(screen.getByText('33.5 ms')).toBeVisible()
   })
 
   it('shows automatically recorded jank incidents in the live panel', async () => {
@@ -179,30 +260,8 @@ describe('AppHeader performance monitor', () => {
       },
     } as Window['opencoveApi']
 
-    renderHeader({
-      isPerformanceMonitorOpen: true,
-      performanceIncidents: [
-        {
-          id: 'incident-1',
-          capturedAt: '2026-05-08T00:00:01.000Z',
-          trigger: 'frameJank',
-          status: 'janky',
-          frameP95Ms: 48,
-          frameMaxMs: 130,
-          longTaskCount: 1,
-          longTaskTotalMs: 80,
-          longTaskDeltaCount: 1,
-          longTaskDeltaMs: 80,
-          jsHeapUsedBytes: 128 * 1024 * 1024,
-          jsHeapDeltaBytes: 32 * 1024 * 1024,
-          domNodeCount: 120,
-          terminalNodeCount: 10,
-          xtermInstanceCount: 10,
-          processSnapshot: null,
-          processSnapshotError: null,
-        },
-      ],
-    })
+    seeded.writable!.setState({ incidents: [incident] })
+    renderHeader({ isPerformanceMonitorOpen: true })
 
     expect(await screen.findByText('Frame jank')).toBeVisible()
     expect(screen.getByText('48.0 ms')).toBeVisible()

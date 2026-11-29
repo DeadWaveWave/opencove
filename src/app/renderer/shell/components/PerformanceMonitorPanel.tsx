@@ -19,38 +19,29 @@ import {
   isUsingElectronMetricsFallback,
   sortProcessSummaryByMemory,
   summarizeProcessResources,
-  type PerformanceStatus,
 } from '@app/renderer/performanceDiagnostics/performanceDiagnosticsFormatting'
-import {
-  usePerformanceDiagnosticsSnapshot,
-  type RendererDomSnapshot,
-  type RendererFrameSnapshot,
-  type RendererMemoryTrendSnapshot,
-} from '@app/renderer/performanceDiagnostics/rendererDiagnosticsSampling'
+import { rendererDiagnosticsStore } from '@app/renderer/performanceDiagnostics/rendererDiagnosticsEngine'
+import { usePerformanceDiagnosticsSnapshot } from '@app/renderer/performanceDiagnostics/rendererDiagnosticsSampling'
+import { useRendererDiagnostics } from '@app/renderer/performanceDiagnostics/useRendererDiagnostics'
 import type { PerformanceIncident } from '@app/renderer/performanceDiagnostics/performanceIncidentRecorder'
 import type { PerformanceDiagnosticsProcessSummary } from '@shared/contracts/dto'
 
 const PROCESS_POLL_INTERVAL_MS = 5_000
 const COPY_STATUS_DURATION_MS = 2_000
 
+/**
+ * The panel itself selects only the status (a string that rarely changes); the samples live in two
+ * leaves below, so a sample re-renders the metric tiles and the incident list, not the panel.
+ */
 export function PerformanceMonitorPanel({
   isOpen,
-  status,
-  frameSnapshot,
-  rendererSnapshot,
-  memoryTrend,
-  incidents,
   onClose,
 }: {
   isOpen: boolean
-  status: PerformanceStatus
-  frameSnapshot: RendererFrameSnapshot
-  rendererSnapshot: RendererDomSnapshot
-  memoryTrend: RendererMemoryTrendSnapshot
-  incidents: PerformanceIncident[]
   onClose: () => void
 }): React.JSX.Element | null {
   const { t } = useTranslation()
+  const status = useRendererDiagnostics(state => state.status)
   const [copyStatus, setCopyStatus] = useState<string | null>(null)
   const copyStatusTimerRef = useRef<number | null>(null)
   const { snapshot, isLoading, isRefreshing, error, refreshSnapshot } =
@@ -99,18 +90,19 @@ export function PerformanceMonitorPanel({
   }
 
   const copyReport = async (): Promise<void> => {
+    const current = rendererDiagnosticsStore.getState()
     await window.opencoveApi.clipboard.writeText(
       JSON.stringify(
         {
           snapshot,
           renderer: {
-            dom: rendererSnapshot,
-            frames: frameSnapshot,
-            memoryTrend,
-            status,
+            dom: current.dom,
+            frames: current.frames,
+            memoryTrend: current.memoryTrend,
+            status: current.status,
           },
           processTotals,
-          incidents,
+          incidents: current.incidents,
         },
         null,
         2,
@@ -194,41 +186,7 @@ export function PerformanceMonitorPanel({
         </div>
       ) : null}
 
-      <PerformanceSection title={t('performanceMonitor.sections.renderer')}>
-        <MetricTile
-          label={t('performanceMonitor.metrics.frameP95')}
-          value={formatMs(frameSnapshot.frameP95Ms)}
-        />
-        <MetricTile
-          label={t('performanceMonitor.metrics.frameMax')}
-          value={formatMs(frameSnapshot.frameMaxMs)}
-        />
-        <MetricTile
-          label={t('performanceMonitor.metrics.longTasks')}
-          value={formatInteger(frameSnapshot.longTaskCount)}
-        />
-        <MetricTile
-          label={t('performanceMonitor.metrics.jsHeap')}
-          value={formatBytes(rendererSnapshot.jsHeapUsedBytes)}
-        />
-        <MetricTile
-          label={t('performanceMonitor.metrics.jsHeapDelta')}
-          value={formatSignedBytes(memoryTrend.deltaJsHeapUsedBytes)}
-          tone={memoryTrend.isGrowing ? 'warning' : 'default'}
-        />
-        <MetricTile
-          label={t('performanceMonitor.metrics.domNodes')}
-          value={formatInteger(rendererSnapshot.domNodeCount)}
-        />
-        <MetricTile
-          label={t('performanceMonitor.metrics.terminals')}
-          value={formatInteger(rendererSnapshot.terminalNodeCount)}
-        />
-        <MetricTile
-          label={t('performanceMonitor.metrics.xtermInstances')}
-          value={formatInteger(rendererSnapshot.xtermInstanceCount)}
-        />
-      </PerformanceSection>
+      <RendererMetrics />
 
       <PerformanceSection title={t('performanceMonitor.sections.processes')}>
         <MetricTile
@@ -271,17 +229,7 @@ export function PerformanceMonitorPanel({
           </div>
           <span>{t('performanceMonitor.incidents.recentLimit')}</span>
         </div>
-        {incidents.length > 0 ? (
-          <div className="performance-monitor__incident-list">
-            {incidents.map(incident => (
-              <IncidentRow key={incident.id} incident={incident} />
-            ))}
-          </div>
-        ) : (
-          <p className="performance-monitor__incident-empty">
-            {t('performanceMonitor.incidents.empty')}
-          </p>
-        )}
+        <IncidentList />
       </section>
 
       <table className="performance-monitor__table">
@@ -310,6 +258,72 @@ export function PerformanceMonitorPanel({
       </table>
     </section>,
     document.body,
+  )
+}
+
+function RendererMetrics(): React.JSX.Element {
+  const { t } = useTranslation()
+  const frameSnapshot = useRendererDiagnostics(state => state.frames)
+  const rendererSnapshot = useRendererDiagnostics(state => state.dom)
+  const memoryTrend = useRendererDiagnostics(state => state.memoryTrend)
+
+  return (
+    <PerformanceSection title={t('performanceMonitor.sections.renderer')}>
+      <MetricTile
+        label={t('performanceMonitor.metrics.frameP95')}
+        value={formatMs(frameSnapshot.frameP95Ms)}
+      />
+      <MetricTile
+        label={t('performanceMonitor.metrics.frameMax')}
+        value={formatMs(frameSnapshot.frameMaxMs)}
+      />
+      <MetricTile
+        label={t('performanceMonitor.metrics.longTasks')}
+        value={formatInteger(frameSnapshot.longTaskCount)}
+      />
+      <MetricTile
+        label={t('performanceMonitor.metrics.jsHeap')}
+        value={formatBytes(rendererSnapshot.jsHeapUsedBytes)}
+      />
+      <MetricTile
+        label={t('performanceMonitor.metrics.jsHeapDelta')}
+        value={formatSignedBytes(memoryTrend.deltaJsHeapUsedBytes)}
+        tone={memoryTrend.isGrowing ? 'warning' : 'default'}
+      />
+      <MetricTile
+        label={t('performanceMonitor.metrics.domNodes')}
+        value={formatInteger(rendererSnapshot.domNodeCount)}
+      />
+      <MetricTile
+        label={t('performanceMonitor.metrics.terminals')}
+        value={formatInteger(rendererSnapshot.terminalNodeCount)}
+      />
+      <MetricTile
+        label={t('performanceMonitor.metrics.xtermInstances')}
+        value={formatInteger(rendererSnapshot.xtermInstanceCount)}
+      />
+    </PerformanceSection>
+  )
+}
+
+function IncidentList(): React.JSX.Element {
+  const { t } = useTranslation()
+  const incidents = useRendererDiagnostics(state => state.incidents)
+
+  return (
+    <>
+      {incidents.length > 0 ? (
+        <div className="performance-monitor__incident-list">
+          {incidents.map(incident => (
+            <IncidentRow key={incident.id} incident={incident} />
+          ))}
+        </div>
+      ) : (
+        <p className="performance-monitor__incident-empty">
+          {t('performanceMonitor.incidents.empty')}
+        </p>
+      )}
+    </>
   )
 }
 

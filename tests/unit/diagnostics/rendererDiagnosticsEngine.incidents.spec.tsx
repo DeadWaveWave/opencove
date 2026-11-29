@@ -18,8 +18,9 @@ afterEach(() => {
 })
 
 function setup(
-  getSnapshot: () => Promise<PerformanceDiagnosticsSnapshotResult> = async () =>
-    processSnapshotFixture,
+  getSnapshot: () => Promise<PerformanceDiagnosticsSnapshotResult> = vi.fn(
+    async () => processSnapshotFixture,
+  ),
   options: Parameters<typeof createEngineHarness>[0] = {},
 ) {
   const api = installRuntimeApi(getSnapshot)
@@ -95,8 +96,8 @@ describe('renderer diagnostics engine incident recorder', () => {
         xtermInstanceCount: 5,
         processTreeStatus: null,
         processCount: 0,
-        processWorkingSetBytes: null,
-        processReservedBytes: null,
+        processWorkingSetBytes: 0,
+        processReservedBytes: 0,
         topProcessKind: null,
         topProcessWorkingSetBytes: null,
       },
