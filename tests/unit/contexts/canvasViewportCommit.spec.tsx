@@ -147,12 +147,14 @@ describe('useCanvasViewportCommit', () => {
 
       expect(committed('a')).toEqual({ x: -120, y: -30, zoom: 1.5 })
       expect(committed('b')).toEqual({ x: 700, y: 800, zoom: 0.5 })
-      // A's timer died with A's session: nothing fires for B on its own
+      // B's entry moves the camera to B's own, inside A's settle window. A's timer died with A's
+      // session: it must not carry B's camera into A when it would have fired.
+      moveTo(mounted.store, { x: 700, y: 800, zoom: 0.5 })
       vi.advanceTimersByTime(VIEWPORT_INTERACTION_SETTLE_MS * 2)
+      expect(committed('a')).toEqual({ x: -120, y: -30, zoom: 1.5 })
       expect(committed('b')).toEqual({ x: 700, y: 800, zoom: 0.5 })
 
-      // B's entry moves the camera to B's own; that is a camera shown for B
-      moveTo(mounted.store, { x: 700, y: 800, zoom: 0.5 })
+      // a later change of the camera shown for B writes B
       moveTo(mounted.store, { x: 710, y: 800, zoom: 0.5 })
       vi.advanceTimersByTime(VIEWPORT_INTERACTION_SETTLE_MS)
 
