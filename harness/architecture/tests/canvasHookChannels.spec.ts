@@ -96,6 +96,14 @@ export function useInferred() {
   return useRef(false)
 }`,
   },
+  'refAny.ts': {
+    ruleId: REF_ID,
+    found: 'useAny parameter anyRef: ',
+    source: `import type { RefObject } from 'react'
+export function useAny(anyRef: RefObject<any>): void {
+  void anyRef
+}`,
+  },
   'refReturnedField.ts': {
     ruleId: REF_ID,
     found: 'useReturnedField return.timer: ',

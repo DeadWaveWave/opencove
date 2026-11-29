@@ -70,6 +70,20 @@ type-only import 反向依赖任何 context。规则可用 `fromPatterns` / `all
 属性访问，并拒绝提取未调用的 `.transaction` 方法。规则按语法检查，字符串和注释不计入。
 DEFERRED 只读例外按文件与最近的具名函数登记，每项须说明理由。新增写事务必须选定写锁模式。
 
+## 类型感知规则
+
+`checks.canvasHookChannels` 是第一条读取 TypeScript checker 的规则（共用的程序构建在 `lib/type-program.mjs`，分析器在 `lib/canvas-hook-channels.mjs`）。
+它用 `tsconfig` 指定的编译选项，以 `scope` 匹配到的文件为根建一个 program，只查询 checker，不请求诊断；`runArchitectureAudit` 在逐文件检查之后运行一次。
+
+- **检查对象**：`scope` 内每个 hook（名字匹配 `^use[A-Z0-9]`，导出与否都算）和每个导出函数（组件、helper）的每个参数类型与返回类型。
+- **遍历**：按结构遍历对象属性、数组与元组元素、联合与交叉成员，以及 `Promise`、`Map`、`Set`、`ReadonlyMap`、`ReadonlySet` 的类型参数，深度 5，沿当前路径防环。函数类型是叶子（回调不是通道）；声明在 `src/` 之外的类型不再深入，只用来识别 ref 与 setter。
+- **`architecture.canvasHookStateRef`**：唯一属性是 `current` 的对象类型（`RefObject`、`MutableRefObject`、结构类型 `{ current: T }` 在 checker 里没有区别），且 `NonNullable<T>` 不能赋给 `allowedRefTargets` 中的类型（目前只有全局 `Element`；`any`、`unknown`、`never` 一律不允许）。
+- **`architecture.canvasHookStateSetter`**：别名为 React `Dispatch<SetStateAction<…>>` 的类型，或唯一参数别名为 `SetStateAction` 的函数；`useState` 返回的元组和推断出的返回类型也包含在内。
+- **例外**：`exceptions` 的每一项是 `{ file, function, path, reason }`（`path` 如 `params.state.timerRef` 或 `return.timer`），起始为空。没有匹配任何发现的例外会以 `architecture.canvasHookStaleException`（`error`）失败。
+- 发现的 `found` 形如 `useX parameter params.fooRef: MutableRefObject<boolean>`，`at` 指向该参数（或函数名，对返回类型）所在行。
+
+这类规则的耗时随 program 大小增长：在本仓库约增加 9 秒。若超过预算（Ubuntu runner 上 15 秒），回退方案是把同一个块拆成 `pnpm arch:hooks`（`check.mjs --only canvasHookChannels`），保持配置与消息不变。
+
 ## Variant 规则
 
 `variantRules` 块（`rules.json`）声明封闭的 variant 集合（当前：agent provider、node kind），并配置下面两条规则的 severity。
