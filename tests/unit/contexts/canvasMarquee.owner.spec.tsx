@@ -39,12 +39,8 @@ function Harness() {
   const draft = useWorkspaceCanvasSelectionDraft({
     workspaceId: shown,
     isTrackpadCanvasMode: true,
-    // The base also passes the canvas state's session ref; the hook owns the session after S9.
-    ...({
-      selectionDraftRef: (canvasState as { selectionDraftRef?: unknown }).selectionDraftRef,
-    } as object),
     reactFlow,
-  } as never)
+  })
   probe = {
     draft,
     sync: canvasState.syncSelectedNodeIds,

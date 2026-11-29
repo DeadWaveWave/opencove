@@ -113,14 +113,15 @@ export function useWorkspaceCanvasSelectNode(): (
         nextSelectedNodeIds.includes(nodeId) &&
         nextSelectedNodeIds.length === 1 &&
         !(before.spaceIds.length > 0 && before.nodeIds.includes(nodeId))
+      const nextSpaceIds = shouldClearSpaces ? [] : before.spaceIds
+      const hasAnySelection = nextSelectedNodeIds.length > 0 || nextSpaceIds.length > 0
       selection.select({
         nodeIds: nextSelectedNodeIds,
-        spaceIds: shouldClearSpaces ? [] : before.spaceIds,
+        spaceIds: nextSpaceIds,
+        dragSurfaceMode: shouldToggle && hasAnySelection,
       })
-      const hasAnySelection = nextSelectedNodeIds.length > 0 || readSelection().spaceIds.length > 0
       reactFlowStore.setState({
         nodesSelectionActive: nextSelectedNodeIds.length > 0,
-        coveDragSurfaceSelectionMode: shouldToggle && hasAnySelection,
       } as unknown as Parameters<typeof reactFlowStore.setState>[0])
     },
     [reactFlowStore, readDocument, readSelection, selection],

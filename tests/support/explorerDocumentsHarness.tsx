@@ -12,6 +12,7 @@ import type {
   TerminalNodeData,
   WorkspaceSpaceState,
 } from '../../src/contexts/workspace/presentation/renderer/types'
+import type { CanvasInteractionCommands } from '../../src/contexts/workspace/presentation/renderer/store/canvasStore.interaction'
 import { useReadCanvasDocument } from '../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import type { NodeWorkerBinding } from '../../src/shared/types/nodeWorkerBinding'
 import {
@@ -256,12 +257,12 @@ export function renderExplorer(documents?: Documents, options: ExplorerRenderOpt
       nextNodes: currentNodes,
       nextDraggedNodePositionById: new Map(),
     })),
-    dragBaselinePositionByIdRef: { current: new Map() },
-    dragBaselineSpaceRectByIdRef: { current: new Map() },
   }
   const finalizeDraggedNodeDrop = vi.fn()
+  let latestInteraction: CanvasInteractionCommands | null = null
   const expandNode = stableExpandNode()
   const rendered = renderInTwoWorkspaces(context => {
+    latestInteraction = context.interaction
     const workspaceId = shownId(context, options)
     const readDocument = useReadCanvasDocument()
     // The creators change with the workspace; a case that pins a reader keeps them still.
@@ -288,7 +289,12 @@ export function renderExplorer(documents?: Documents, options: ExplorerRenderOpt
       standardWindowSizeBucket: 'regular',
     })
   }, documents)
-  return { ...rendered, reactFlow, nodeDragSession, finalizeDraggedNodeDrop }
+  /** Begins a node drag session in the canvas store, as `beginNodeDragSession` does. */
+  const beginDragBaseline = () =>
+    act(() =>
+      latestInteraction?.setNodeDragBaseline({ positions: new Map(), spaceRects: new Map() }),
+    )
+  return { ...rendered, reactFlow, nodeDragSession, finalizeDraggedNodeDrop, beginDragBaseline }
 }
 
 /** Shows workspace B in the app store while the hook stays rendered under workspace A. */

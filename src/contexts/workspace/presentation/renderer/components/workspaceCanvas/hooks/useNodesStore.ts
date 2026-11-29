@@ -13,7 +13,11 @@ import {
   resolveAgentNodeMinSize,
   resolveCanonicalNodeMinSize,
 } from '../../../utils/workspaceNodeSizing'
-import { useCanvasDocumentCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import {
+  useCanvasDocumentCommands,
+  useReadCanvasDocument,
+  useReadCanvasInteraction,
+} from '../../../store/canvasStoreContext'
 import { isActiveWorkspace } from '../../../store/workspaceDocumentCommands'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 import { removeNodeWithRelations } from './useNodesStore.closeNode'
@@ -48,11 +52,11 @@ export function useWorkspaceCanvasNodesStore({
   // canvas's node writer, which it takes from context and does not return (S7, Decision 8):
   // every consumer takes the writer from context itself.
   const readDocument = useReadCanvasDocument()
+  const readInteraction = useReadCanvasInteraction()
   const { requestPersistFlush } = useCanvasDocumentCommands()
   const { updateNodes, updateCanvasDocument } = useCanvasNodeWriter()
   const agentLaunchTokenByNodeIdRef = useRef<Map<string, number>>(new Map())
-  const pendingScrollbackByNodeRef = useRef<Map<string, string>>(new Map())
-  const isNodeDraggingRef = useRef(false)
+  const pendingScrollbacksRef = useRef<Map<string, string>>(new Map())
   const [fallbackCreatedNodeId, setFallbackCreatedNodeId] = useState<string | null>(null)
   const createdNodeViewportSettleTimerRef = useRef<number | null>(null)
 
@@ -250,7 +254,7 @@ export function useWorkspaceCanvasNodesStore({
 
   const applyPendingScrollbacks = useCallback(
     (targetNodes: Node<TerminalNodeData>[]) => {
-      const pendingScrollbacks = pendingScrollbackByNodeRef.current
+      const pendingScrollbacks = pendingScrollbacksRef.current
       if (pendingScrollbacks.size === 0) {
         return targetNodes
       }
@@ -281,15 +285,15 @@ export function useWorkspaceCanvasNodesStore({
       // The drag flag and the pending map belong to the canvas that is shown: its change path
       // applies them. A publish of a workspace that is no longer shown (a terminal of A, after the
       // switch to B) has no drag of its own to wait for, and B's flush would drop it.
-      if (isNodeDraggingRef.current && isActiveWorkspace(workspaceId)) {
-        pendingScrollbackByNodeRef.current.set(nodeId, scrollback)
+      if (readInteraction().nodeDrag.isDragging && isActiveWorkspace(workspaceId)) {
+        pendingScrollbacksRef.current.set(nodeId, scrollback)
         return
       }
 
       setNodeScrollback(nodeId, scrollback)
       persistNodeScrollback(node, scrollback)
     },
-    [readDocument, setNodeScrollback, workspaceId],
+    [readDocument, readInteraction, setNodeScrollback, workspaceId],
   )
 
   const renameTerminalTitle = useCallback(
@@ -402,8 +406,6 @@ export function useWorkspaceCanvasNodesStore({
   })
 
   return {
-    pendingScrollbackByNodeRef,
-    isNodeDraggingRef,
     bumpAgentLaunchToken,
     clearAgentLaunchToken,
     isAgentLaunchTokenCurrent,

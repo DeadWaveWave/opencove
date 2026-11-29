@@ -13,6 +13,8 @@ import {
   readWorkspaceDocument,
   registerWorkspaceDocumentPersistFlush,
 } from '../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
+import type { CanvasInteractionCommands } from '../../src/contexts/workspace/presentation/renderer/store/canvasStore.interaction'
+import { useCanvasInteractionCommands } from '../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import type { WorkspaceDocument } from '../../src/contexts/workspace/presentation/renderer/store/workspaceDocument'
 import type {
   TerminalNodeData,
@@ -138,6 +140,8 @@ export interface RuntimeCanvasContext {
   publishers: ReturnType<typeof useWorkspaceCanvasNodePublishers>
   /** The canvas's node writer, from context: the node store returns none. */
   writer: CanvasNodeWriter
+  /** The interaction commands of the shown workspace's canvas store. */
+  interaction: CanvasInteractionCommands
 }
 
 export interface FlushRecord {
@@ -206,12 +210,14 @@ export function renderInTwoWorkspaces<Result>(
         readAgentSettings: readDefaultAgentSettings,
       })
       const writer = useCanvasNodeWriter()
+      const interaction = useCanvasInteractionCommands()
       return useHook({
         workspaceId,
         canvasState,
         nodeStore,
         publishers,
         writer,
+        interaction,
       })
     },
     { workspaceId: () => shown },

@@ -209,12 +209,20 @@ describe('updateNodeScrollback', () => {
 
     act(() => {
       setDocumentNodes(A, [pixelNode({ sessionId: 'pty-late' })])
-      store(view).isNodeDraggingRef.current = true
+      view.result.current.interaction.setNodeDragging(true)
       store(view).updateNodeScrollback('terminal-1', 'late output')
     })
 
     expect(scrollbackOf('terminal-1')).toBeUndefined()
-    expect(store(view).pendingScrollbackByNodeRef.current.get('terminal-1')).toBe('late output')
+
+    // The release of the drag publishes what the node store kept for itself.
+    act(() => {
+      view.result.current.interaction.setNodeDragging(false)
+      store(view).applyPendingScrollbacks(
+        useAppStore.getState().workspaces.find(workspace => workspace.id === A)!.nodes,
+      )
+    })
+    expect(scrollbackOf('terminal-1')).toBe('late output')
   })
 
   it('ignores a task node of the store that the canvas view still shows as a terminal', () => {

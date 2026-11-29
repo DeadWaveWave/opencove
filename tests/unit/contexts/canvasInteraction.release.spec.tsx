@@ -372,7 +372,7 @@ describe('a release with no position change, in the middle of a drag', () => {
 
     act(() => view.result.current.apply([{ type: 'select', id: 'a', selected: false }] as never))
     // The release ended the gesture, so the flag is down and the next frame begins a session.
-    expect(view.result.current.nodeStore.isNodeDraggingRef.current).toBe(false)
+    expect(view.result.current.readInteraction().nodeDrag.isDragging).toBe(false)
     act(() => view.result.current.apply(drag('a', 0, 200)))
     runFrames()
     expect(yOf.shown('a')).toBe(200)
@@ -396,10 +396,10 @@ describe('a release with no position change, in the middle of a drag', () => {
     runFrames()
 
     act(() => view.result.current.apply([{ type: 'remove', id: 'c' }] as never))
-    expect(view.result.current.nodeStore.isNodeDraggingRef.current).toBe(false)
+    expect(view.result.current.readInteraction().nodeDrag.isDragging).toBe(false)
     act(() => view.result.current.apply(drag('a', 0, 60)))
     runFrames()
-    expect(view.result.current.nodeDragSession.dragBaselinePositionByIdRef.current).not.toBeNull()
+    expect(view.result.current.readInteraction().nodeDrag.baselinePositions).not.toBeNull()
     act(() => view.result.current.apply(drop('a', 0, 60)))
 
     expect(yOf.stored('a')).toBe(60)

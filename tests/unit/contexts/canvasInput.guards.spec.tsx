@@ -2,9 +2,9 @@ import { act } from '@testing-library/react'
 import type { Edge, Node, ReactFlowInstance } from '@xyflow/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useWorkspaceCanvasInteractions } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useInteractions'
-import type { SelectionDraftState } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/types'
 import {
   useCanvasSelectionCommands,
+  useReadCanvasInteraction,
   useReadCanvasSelection,
 } from '@contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import type { TerminalNodeData } from '@contexts/workspace/presentation/renderer/types'
@@ -24,7 +24,6 @@ function setup({ isTrackpadCanvasMode = false }: { isTrackpadCanvasMode?: boolea
   pane.className = 'react-flow__pane'
   document.body.append(pane)
   const canvas = document.createElement('div')
-  const selectionDraftRef: { current: SelectionDraftState | null } = { current: null }
   const reactFlow = {
     screenToFlowPosition: ({ x, y }: { x: number; y: number }) => ({ x, y }),
     getNodes: () => createRowNodes(['a', 'b']),
@@ -38,7 +37,6 @@ function setup({ isTrackpadCanvasMode = false }: { isTrackpadCanvasMode?: boolea
       focusNodeTargetZoom: 1,
       websiteWindowsEnabled: false,
       websiteWindowPasteEnabled: false,
-      selectionDraftRef,
       reactFlow,
       workspaceId: 'guards',
       workspacePath: '/tmp/repo',
@@ -54,6 +52,7 @@ function setup({ isTrackpadCanvasMode = false }: { isTrackpadCanvasMode?: boolea
     }),
     selection: useCanvasSelectionCommands(),
     readSelection: useReadCanvasSelection(),
+    readInteraction: useReadCanvasInteraction(),
   }))
   const pointer = (x: number, y: number, shiftKey = false) =>
     ({
@@ -67,7 +66,7 @@ function setup({ isTrackpadCanvasMode = false }: { isTrackpadCanvasMode?: boolea
       preventDefault: vi.fn(),
       stopPropagation: vi.fn(),
     }) as unknown as React.PointerEvent<HTMLDivElement>
-  return { ...view, pane, selectionDraftRef, pointer }
+  return { ...view, pane, pointer }
 }
 
 beforeEach(() => {
@@ -81,11 +80,11 @@ afterEach(() => {
 
 describe('the marquee start in mouse mode', () => {
   it('starts a marquee that toggles when the pointer goes down with Shift held', () => {
-    const { result, pointer, selectionDraftRef } = setup()
+    const { result, pointer } = setup()
 
     act(() => result.current.interactions.handleCanvasPointerDownCapture(pointer(10, 10, true)))
 
-    expect(selectionDraftRef.current).toMatchObject({
+    expect(result.current.readInteraction().selectionDraft).toMatchObject({
       phase: 'active',
       toggleSelection: true,
       startX: 10,
@@ -94,19 +93,22 @@ describe('the marquee start in mouse mode', () => {
   })
 
   it('starts no marquee without Shift: a drag on the pane pans', () => {
-    const { result, pointer, selectionDraftRef } = setup()
+    const { result, pointer } = setup()
 
     act(() => result.current.interactions.handleCanvasPointerDownCapture(pointer(10, 10)))
 
-    expect(selectionDraftRef.current).toBeNull()
+    expect(result.current.readInteraction().selectionDraft).toBeNull()
   })
 
   it('starts a marquee that does not toggle in trackpad mode', () => {
-    const { result, pointer, selectionDraftRef } = setup({ isTrackpadCanvasMode: true })
+    const { result, pointer } = setup({ isTrackpadCanvasMode: true })
 
     act(() => result.current.interactions.handleCanvasPointerDownCapture(pointer(10, 10)))
 
-    expect(selectionDraftRef.current).toMatchObject({ phase: 'active', toggleSelection: false })
+    expect(result.current.readInteraction().selectionDraft).toMatchObject({
+      phase: 'active',
+      toggleSelection: false,
+    })
   })
 })
 

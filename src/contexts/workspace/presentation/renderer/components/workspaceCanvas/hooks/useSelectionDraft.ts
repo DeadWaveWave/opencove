@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useStoreApi, type Node, type ReactFlowInstance } from '@xyflow/react'
 import type { TerminalNodeData } from '../../../types'
 import type { SelectionDraftState } from '../types'
@@ -14,20 +14,19 @@ import {
   useCanvasSelectionCommands,
   useCanvasUiCommands,
   useReadCanvasDocument,
+  useReadCanvasInteraction,
   useReadCanvasSelection,
 } from '../../../store/canvasStoreContext'
 
 interface UseSelectionDraftParams {
   workspaceId?: string
   isTrackpadCanvasMode: boolean
-  selectionDraftRef: MutableRefObject<SelectionDraftState | null>
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>>
 }
 
 export function useWorkspaceCanvasSelectionDraft({
   workspaceId,
   isTrackpadCanvasMode,
-  selectionDraftRef,
   reactFlow,
 }: UseSelectionDraftParams): {
   handleCanvasPointerDownCapture: (event: React.PointerEvent<HTMLDivElement>) => void
@@ -38,18 +37,32 @@ export function useWorkspaceCanvasSelectionDraft({
   const readSelection = useReadCanvasSelection()
   const readDocument = useReadCanvasDocument()
   const selection = useCanvasSelectionCommands()
-  const { setSelectionDraft } = useCanvasInteractionCommands()
+  const readInteraction = useReadCanvasInteraction()
+  const { startSelectionDraft, updateSelectionDraft, settleSelectionDraft, endSelectionDraft } =
+    useCanvasInteractionCommands()
 
   const cancelSelectionOnWindowBlur = !(
     typeof window !== 'undefined' && window.opencoveApi?.meta?.isTest === true
   )
   const pendingSelectionFrameRef = useRef<number | null>(null)
   const pendingSelectionUiFrameRef = useRef<number | null>(null)
+  // The pointer between two animation frames. The session in the store moves once per frame; the
+  // pointer is this hook's own memory until then, and the session it describes is the one the
+  // reads below build from both.
+  const pendingPointerRef = useRef<{ x: number; y: number } | null>(null)
   const removeGlobalPointerListenersRef = useRef<(() => void) | null>(null)
   const reactFlowStore = useStoreApi()
 
+  const readSession = useCallback((): Readonly<SelectionDraftState> | null => {
+    const session = readInteraction().selectionDraft
+    const pointer = pendingPointerRef.current
+    return session !== null && session.phase === 'active' && pointer !== null
+      ? { ...session, currentX: pointer.x, currentY: pointer.y }
+      : session
+  }, [readInteraction])
+
   const applyDraftSelection = useCallback(
-    (draft: SelectionDraftState) => {
+    (draft: Readonly<SelectionDraftState>, options?: { deriveDragSurfaceMode?: boolean }) => {
       const { nodes, spaces } = readDocument()
       applySelectionDraft({
         draft,
@@ -58,6 +71,7 @@ export function useWorkspaceCanvasSelectionDraft({
         spaces,
         collapseState: readCanvasInteractionState(workspaceId),
         selection,
+        deriveDragSurfaceMode: options?.deriveDragSurfaceMode === true,
       })
     },
     [reactFlow, readDocument, selection, workspaceId],
@@ -68,36 +82,36 @@ export function useWorkspaceCanvasSelectionDraft({
     removeGlobalPointerListenersRef.current = null
   }, [])
 
+  const cancelPendingFrames = useCallback(() => {
+    if (pendingSelectionFrameRef.current !== null) {
+      window.cancelAnimationFrame(pendingSelectionFrameRef.current)
+      pendingSelectionFrameRef.current = null
+    }
+
+    if (pendingSelectionUiFrameRef.current !== null) {
+      window.cancelAnimationFrame(pendingSelectionUiFrameRef.current)
+      pendingSelectionUiFrameRef.current = null
+    }
+  }, [])
+
   const finalizeSelectionDraft = useCallback(
     (pointer?: { clientX: number; clientY: number }) => {
-      const draft = selectionDraftRef.current
+      const draft = readSession()
       if (!draft || draft.phase !== 'active') {
         return false
       }
 
-      setSelectionDraft(null)
-
-      if (pointer) {
-        draft.currentX = pointer.clientX
-        draft.currentY = pointer.clientY
-      }
-
       detachGlobalPointerListeners()
+      cancelPendingFrames()
+      pendingPointerRef.current = null
 
-      if (pendingSelectionFrameRef.current !== null) {
-        window.cancelAnimationFrame(pendingSelectionFrameRef.current)
-        pendingSelectionFrameRef.current = null
-      }
-
-      if (pendingSelectionUiFrameRef.current !== null) {
-        window.cancelAnimationFrame(pendingSelectionUiFrameRef.current)
-        pendingSelectionUiFrameRef.current = null
-      }
-
-      const width = Math.abs(draft.currentX - draft.startX)
-      const height = Math.abs(draft.currentY - draft.startY)
+      const current = pointer
+        ? { currentX: pointer.clientX, currentY: pointer.clientY }
+        : { currentX: draft.currentX, currentY: draft.currentY }
+      const width = Math.abs(current.currentX - draft.startX)
+      const height = Math.abs(current.currentY - draft.startY)
       if (width < 8 || height < 8) {
-        selectionDraftRef.current = null
+        endSelectionDraft()
 
         const shouldClearSelection =
           !draft.toggleSelection &&
@@ -108,34 +122,32 @@ export function useWorkspaceCanvasSelectionDraft({
           selection.clear()
           reactFlowStore.setState({
             nodesSelectionActive: false,
-            coveDragSurfaceSelectionMode: false,
           } as unknown as Parameters<typeof reactFlowStore.setState>[0])
         }
 
         return false
       }
 
-      draft.phase = 'settling'
-      applyDraftSelection(draft)
-      const { nodeIds, spaceIds } = readSelection()
-      const hasSelectedNodes = nodeIds.length > 0
-      const hasSelectedSpaces = spaceIds.length > 0
-      const hasAnySelection = hasSelectedNodes || hasSelectedSpaces
-      const shouldEnableDragSurfaceSelectionMode = hasAnySelection
+      // The session settles for two frames: the overlay is gone, and React Flow's own select batches
+      // for the same pointer are still ignored.
+      settleSelectionDraft(current)
+      const settled = readInteraction().selectionDraft
+      if (!settled) {
+        return false
+      }
+
+      applyDraftSelection(settled, { deriveDragSurfaceMode: true })
       reactFlowStore.setState({
-        nodesSelectionActive: hasSelectedNodes,
-        coveDragSurfaceSelectionMode: shouldEnableDragSurfaceSelectionMode,
+        nodesSelectionActive: readSelection().nodeIds.length > 0,
       } as unknown as Parameters<typeof reactFlowStore.setState>[0])
 
       window.requestAnimationFrame(() => {
-        if (selectionDraftRef.current === draft) {
-          applyDraftSelection(draft)
+        if (readInteraction().selectionDraft === settled) {
+          applyDraftSelection(settled)
         }
 
         window.requestAnimationFrame(() => {
-          if (selectionDraftRef.current === draft) {
-            selectionDraftRef.current = null
-          }
+          endSelectionDraft(settled)
         })
       })
 
@@ -143,12 +155,15 @@ export function useWorkspaceCanvasSelectionDraft({
     },
     [
       applyDraftSelection,
+      cancelPendingFrames,
       detachGlobalPointerListeners,
+      endSelectionDraft,
       reactFlowStore,
-      selectionDraftRef,
+      readInteraction,
       readSelection,
+      readSession,
       selection,
-      setSelectionDraft,
+      settleSelectionDraft,
     ],
   )
 
@@ -158,7 +173,7 @@ export function useWorkspaceCanvasSelectionDraft({
     }
 
     const handleGlobalPointerUp = (event: PointerEvent) => {
-      const draft = selectionDraftRef.current
+      const draft = readInteraction().selectionDraft
       if (!draft || draft.phase !== 'active' || draft.pointerId !== event.pointerId) {
         return
       }
@@ -167,28 +182,19 @@ export function useWorkspaceCanvasSelectionDraft({
     }
 
     const handleGlobalPointerCancel = (event?: PointerEvent | Event) => {
-      const draft = selectionDraftRef.current
+      const draft = readInteraction().selectionDraft
       if (event instanceof PointerEvent && draft && draft.pointerId !== event.pointerId) {
         return
       }
 
       detachGlobalPointerListeners()
+      cancelPendingFrames()
+      pendingPointerRef.current = null
 
-      if (pendingSelectionFrameRef.current !== null) {
-        window.cancelAnimationFrame(pendingSelectionFrameRef.current)
-        pendingSelectionFrameRef.current = null
+      // A settling session ends with its own frames.
+      if (draft?.phase === 'active') {
+        endSelectionDraft(draft)
       }
-
-      if (pendingSelectionUiFrameRef.current !== null) {
-        window.cancelAnimationFrame(pendingSelectionUiFrameRef.current)
-        pendingSelectionUiFrameRef.current = null
-      }
-
-      if (selectionDraftRef.current?.phase === 'active') {
-        selectionDraftRef.current = null
-      }
-
-      setSelectionDraft(null)
     }
 
     window.addEventListener('pointerup', handleGlobalPointerUp, true)
@@ -205,29 +211,24 @@ export function useWorkspaceCanvasSelectionDraft({
       }
     }
   }, [
+    cancelPendingFrames,
     cancelSelectionOnWindowBlur,
     detachGlobalPointerListeners,
+    endSelectionDraft,
     finalizeSelectionDraft,
-    selectionDraftRef,
-    setSelectionDraft,
+    readInteraction,
   ])
 
+  // The session belongs to the workspace's store. The cleanup runs for the store the hook leaves
+  // (a switch) and at unmount: it detaches the listeners and ends that store's session.
   useEffect(() => {
     return () => {
       detachGlobalPointerListeners()
-      if (pendingSelectionFrameRef.current !== null) {
-        window.cancelAnimationFrame(pendingSelectionFrameRef.current)
-        pendingSelectionFrameRef.current = null
-      }
-
-      if (pendingSelectionUiFrameRef.current !== null) {
-        window.cancelAnimationFrame(pendingSelectionUiFrameRef.current)
-        pendingSelectionUiFrameRef.current = null
-      }
-
-      setSelectionDraft(null)
+      cancelPendingFrames()
+      pendingPointerRef.current = null
+      endSelectionDraft()
     }
-  }, [detachGlobalPointerListeners, setSelectionDraft])
+  }, [cancelPendingFrames, detachGlobalPointerListeners, endSelectionDraft])
 
   const scheduleSelectionDraftUiUpdate = useCallback(() => {
     if (pendingSelectionUiFrameRef.current !== null) {
@@ -237,20 +238,12 @@ export function useWorkspaceCanvasSelectionDraft({
     pendingSelectionUiFrameRef.current = window.requestAnimationFrame(() => {
       pendingSelectionUiFrameRef.current = null
 
-      const draft = selectionDraftRef.current
-      if (!draft || draft.phase !== 'active') {
-        return
+      const pointer = pendingPointerRef.current
+      if (pointer) {
+        updateSelectionDraft({ currentX: pointer.x, currentY: pointer.y })
       }
-
-      setSelectionDraft({
-        startX: draft.startX,
-        startY: draft.startY,
-        currentX: draft.currentX,
-        currentY: draft.currentY,
-        phase: draft.phase,
-      })
     })
-  }, [selectionDraftRef, setSelectionDraft])
+  }, [updateSelectionDraft])
 
   const handleCanvasPointerDownCapture = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
@@ -338,7 +331,8 @@ export function useWorkspaceCanvasSelectionDraft({
       })
 
       detachGlobalPointerListeners()
-      selectionDraftRef.current = {
+      pendingPointerRef.current = null
+      startSelectionDraft({
         startX: event.clientX,
         startY: event.clientY,
         currentX: event.clientX,
@@ -348,14 +342,6 @@ export function useWorkspaceCanvasSelectionDraft({
         selectedNodeIdsAtStart: selectedNodes.map(node => node.id),
         selectedSpaceIdsAtStart: [...readSelection().spaceIds],
         startSpaceId: startSpace?.id ?? null,
-        phase: 'active',
-      }
-
-      setSelectionDraft({
-        startX: event.clientX,
-        startY: event.clientY,
-        currentX: event.clientX,
-        currentY: event.clientY,
         phase: 'active',
       })
       registerGlobalPointerListeners()
@@ -368,9 +354,8 @@ export function useWorkspaceCanvasSelectionDraft({
       readDocument,
       readSelection,
       registerGlobalPointerListeners,
-      selectionDraftRef,
+      startSelectionDraft,
       ui,
-      setSelectionDraft,
       workspaceId,
     ],
   )
@@ -382,7 +367,7 @@ export function useWorkspaceCanvasSelectionDraft({
 
     pendingSelectionFrameRef.current = window.requestAnimationFrame(() => {
       pendingSelectionFrameRef.current = null
-      const latestDraft = selectionDraftRef.current
+      const latestDraft = readSession()
       if (!latestDraft || latestDraft.phase !== 'active') {
         return
       }
@@ -395,11 +380,11 @@ export function useWorkspaceCanvasSelectionDraft({
 
       applyDraftSelection(latestDraft)
     })
-  }, [applyDraftSelection, selectionDraftRef])
+  }, [applyDraftSelection, readSession])
 
   const handleCanvasPointerMoveCapture = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
-      const draft = selectionDraftRef.current
+      const draft = readInteraction().selectionDraft
       if (!draft || draft.phase !== 'active') {
         return
       }
@@ -412,8 +397,7 @@ export function useWorkspaceCanvasSelectionDraft({
       event.preventDefault()
       event.stopPropagation()
 
-      draft.currentX = event.clientX
-      draft.currentY = event.clientY
+      pendingPointerRef.current = { x: event.clientX, y: event.clientY }
       scheduleDraftSelectionUpdate()
       scheduleSelectionDraftUiUpdate()
     },
@@ -421,7 +405,7 @@ export function useWorkspaceCanvasSelectionDraft({
       finalizeSelectionDraft,
       scheduleDraftSelectionUpdate,
       scheduleSelectionDraftUiUpdate,
-      selectionDraftRef,
+      readInteraction,
     ],
   )
 

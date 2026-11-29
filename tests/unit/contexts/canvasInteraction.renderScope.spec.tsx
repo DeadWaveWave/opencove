@@ -4,8 +4,6 @@ import type { Node, ReactFlowInstance } from '@xyflow/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { useWorkspaceCanvasSelectionDraft } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSelectionDraft'
-import { useWorkspaceCanvasLifecycle } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useLifecycle'
-import type { SelectionDraftState } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/types'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import {
   createCanvasDocumentHarness,
@@ -21,7 +19,18 @@ import {
 
 const NO_NODES: never[] = []
 const NO_SPACES: never[] = []
-const DRAFT = { startX: 1, startY: 2, currentX: 3, currentY: 4, phase: 'active' } as const
+const DRAFT = {
+  startX: 1,
+  startY: 2,
+  currentX: 3,
+  currentY: 4,
+  pointerId: 1,
+  toggleSelection: false,
+  selectedNodeIdsAtStart: [],
+  selectedSpaceIdsAtStart: [],
+  startSpaceId: null,
+  phase: 'active',
+} as const
 
 // #738 Decision 2: the marquee rectangle and the snapping toggle are read by leaves. A frame of
 // the marquee must not render the hook that WorkspaceCanvasInner calls for the canvas state.
@@ -45,9 +54,10 @@ describe('useWorkspaceCanvasState and the interaction slice', () => {
     const { view, renders } = renderCanvasState()
     const rendersBefore = renders()
 
-    act(() => view.result.current.interaction.setSelectionDraft(DRAFT))
-    act(() => view.result.current.interaction.setSelectionDraft({ ...DRAFT, currentX: 40 }))
-    act(() => view.result.current.interaction.setSelectionDraft(null))
+    act(() => view.result.current.interaction.startSelectionDraft(DRAFT))
+    act(() => view.result.current.interaction.updateSelectionDraft({ currentX: 40, currentY: 4 }))
+    act(() => view.result.current.interaction.settleSelectionDraft())
+    act(() => view.result.current.interaction.endSelectionDraft())
 
     expect(renders()).toBe(rendersBefore)
   })
@@ -120,7 +130,6 @@ describe('a marquee across a workspace switch', () => {
     const pane = document.createElement('div')
     pane.className = 'react-flow__pane'
     document.body.append(pane)
-    const selectionDraftRef: { current: SelectionDraftState | null } = { current: null }
     const reactFlow = {
       screenToFlowPosition: ({ x, y }: { x: number; y: number }) => ({ x, y }),
       getNodes: () => rowNodes,
@@ -128,22 +137,13 @@ describe('a marquee across a workspace switch', () => {
       setViewport: async () => true,
       zoomTo: async () => true,
     } as unknown as ReactFlowInstance<Node<TerminalNodeData>>
-    const refs = {
-      requestNodeDeleteRef: { current: vi.fn() },
-    }
     let shown = 'workspace-a'
     const view = renderInCanvasDocument(
       () => {
-        useWorkspaceCanvasLifecycle({
-          workspaceId: shown,
-          selectionDraftRef,
-          requestNodeDeleteRef: refs.requestNodeDeleteRef,
-        })
         return {
           draft: useWorkspaceCanvasSelectionDraft({
             workspaceId: shown,
             isTrackpadCanvasMode: true,
-            selectionDraftRef,
             reactFlow,
           }),
           readInteraction: useReadCanvasInteraction(),
@@ -185,6 +185,5 @@ describe('a marquee across a workspace switch', () => {
     move(350, 250, 0)
     runFrames()
     expect(view.result.current.readSelection().nodeIds).toEqual([])
-    expect(selectionDraftRef.current).toBeNull()
   })
 })

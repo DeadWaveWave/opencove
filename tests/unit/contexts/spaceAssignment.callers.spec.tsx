@@ -194,7 +194,6 @@ describe('the push-away of the interactions as the canvas composes them', () => 
     preventDefault: vi.fn(),
     stopPropagation: vi.fn(),
   }
-  const selectionDraftRef = { current: null }
   const interactionParams = {
     canvasRef,
     isTrackpadCanvasMode: false,
@@ -202,7 +201,6 @@ describe('the push-away of the interactions as the canvas composes them', () => 
     focusNodeTargetZoom: 1,
     websiteWindowsEnabled: true,
     websiteWindowPasteEnabled: true,
-    selectionDraftRef,
     reactFlow: { ...reactFlow, getNodes: () => [], getNode: () => undefined },
     workspaceId: 'workspace',
     workspacePath: '/repo',

@@ -3,7 +3,6 @@ import {
   PanOnScrollMode,
   ReactFlow,
   SelectionMode,
-  useStore,
   useStoreApi,
   type Edge,
   type Node,
@@ -15,7 +14,11 @@ import { MAX_CANVAS_ZOOM, MIN_CANVAS_ZOOM } from './constants'
 import type { WorkspaceCanvasViewProps } from './WorkspaceCanvasView.types'
 import { useActiveExplorerSpace } from './hooks/useActiveExplorerSpace'
 import { useWorkspaceCanvasGlobalDismissals } from './hooks/useGlobalDismissals'
-import { useCanvasUiCommands, useReadCanvasDocument } from '../../store/canvasStoreContext'
+import {
+  useCanvasSelection,
+  useCanvasUiCommands,
+  useReadCanvasDocument,
+} from '../../store/canvasStoreContext'
 import { useWorkspaceCanvasLabelColorFilter } from './hooks/useLabelColorFilter'
 import { useViewportDprSnapping } from './hooks/useViewportDprSnapping'
 import { useSpaceWorktreeBusyLabels } from './hooks/useSpaceWorktreeBusyLabels'
@@ -35,7 +38,8 @@ import { WorkspaceSpaceRegionsOverlay } from './view/WorkspaceSpaceRegionsOverla
 import { WorkspaceCanvasActionBar } from './view/WorkspaceCanvasActionBar'
 import { useShiftKeyHeld } from './view/useShiftKeyHeld'
 import { useCanvasViewPointerEvents } from './hooks/useCanvasViewPointerEvents'
-import { selectDragSurfaceSelectionMode } from '../terminalNode/reactFlowState'
+import { writeViewportInteractionActive } from '../terminalNode/reactFlowState'
+import { selectDragSurfaceMode } from '../../store/canvasStore.selection'
 
 export function WorkspaceCanvasView({
   workspaceId,
@@ -157,7 +161,7 @@ export function WorkspaceCanvasView({
 }: WorkspaceCanvasViewProps): React.JSX.Element {
   const reactFlowStore = useStoreApi()
   const isShiftPressed = useShiftKeyHeld()
-  const isDragSurfaceSelectionMode = useStore(selectDragSurfaceSelectionMode)
+  const isDragSurfaceSelectionMode = useCanvasSelection(selectDragSurfaceMode)
   const {
     labelColorFilter,
     toggleLabelColorFilter,
@@ -236,14 +240,10 @@ export function WorkspaceCanvasView({
         onNodeDragStop={onNodeDragStop}
         onSelectionDragStop={onSelectionDragStop}
         onMoveStart={() => {
-          reactFlowStore.setState({
-            coveViewportInteractionActive: true,
-          } as unknown as Parameters<typeof reactFlowStore.setState>[0])
+          writeViewportInteractionActive(reactFlowStore, true)
         }}
         onMoveEnd={() => {
-          reactFlowStore.setState({
-            coveViewportInteractionActive: false,
-          } as unknown as Parameters<typeof reactFlowStore.setState>[0])
+          writeViewportInteractionActive(reactFlowStore, false)
           snapViewport()
         }}
         selectionMode={SelectionMode.Partial}

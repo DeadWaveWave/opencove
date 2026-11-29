@@ -62,6 +62,7 @@ export function applySelectionDraft({
   nodes,
   spaces: canonicalSpaces,
   selection,
+  deriveDragSurfaceMode = false,
   collapseState = EMPTY_CANVAS_COLLAPSE,
 }: {
   draft: SelectionDraftState
@@ -69,6 +70,8 @@ export function applySelectionDraft({
   nodes: readonly Node<TerminalNodeData>[]
   spaces: WorkspaceSpaceState[]
   selection: CanvasSelectionCommands
+  /** Sets the drag-surface mode with the ids: on when anything is selected. */
+  deriveDragSurfaceMode?: boolean
   collapseState?: CanvasCollapseState
 }): void {
   const hidden = getCollapsedSpaceHiddenIds(
@@ -194,5 +197,11 @@ export function applySelectionDraft({
     }
   }
 
-  selection.select({ nodeIds: selectedIds, spaceIds: nextSelectedSpaceIds })
+  selection.select({
+    nodeIds: selectedIds,
+    spaceIds: nextSelectedSpaceIds,
+    ...(deriveDragSurfaceMode
+      ? { dragSurfaceMode: selectedIds.length > 0 || nextSelectedSpaceIds.length > 0 }
+      : {}),
+  })
 }

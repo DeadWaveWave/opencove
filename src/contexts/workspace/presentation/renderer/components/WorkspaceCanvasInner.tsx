@@ -47,7 +47,6 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
   })
   const nodePublishers = workspaceCanvasHooks.useWorkspaceCanvasNodePublishers({ workspaceId })
   // prettier-ignore
-  const exclusiveNodeDragAnchorIdRef = workspaceCanvasHooks.useWorkspaceCanvasWorkspaceReset(workspaceId)
   const nodeStore = workspaceCanvasHooks.useWorkspaceCanvasNodesStore({
     workspaceId,
     workspacePath,
@@ -90,10 +89,8 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     workspacePath,
     reactFlow,
     nodeDragSession,
-    exclusiveNodeDragAnchorIdRef,
     onShowMessage,
     hideWorktreeMismatchDropWarning: agentSettings.hideWorktreeMismatchDropWarning === true,
-    nodeDragPointerAnchorRef: nodeDragSession.nodeDragPointerAnchorRef,
   })
   const agentSupport = workspaceCanvasHooks.useWorkspaceCanvasAgentSupport({
     bumpAgentLaunchToken: nodeStore.bumpAgentLaunchToken,
@@ -160,7 +157,6 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     focusNodeTargetZoom: agentSettings.focusNodeTargetZoom,
     websiteWindowsEnabled: agentSettings.websiteWindowPolicy.enabled,
     websiteWindowPasteEnabled: agentSettings.experimentalWebsiteWindowPasteEnabled,
-    selectionDraftRef: canvasState.selectionDraftRef,
     reactFlow,
     workspaceId,
     workspacePath,
@@ -267,7 +263,6 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     canvasState,
     nodePublishers,
     nodeDragSession,
-    exclusiveNodeDragAnchorIdRef,
   })
   const { taskTitleProviderLabel, taskTitleModelLabel, minimapNodeColor, taskAgentEdges, spaceUi } =
     workspaceCanvasHooks.useWorkspaceCanvasViewModel({

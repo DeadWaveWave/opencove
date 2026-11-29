@@ -11,9 +11,9 @@ import { useWorkspaceCanvasInteractions } from '@contexts/workspace/presentation
 import { useWorkspaceCanvasSelectionDraft } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSelectionDraft'
 import { useWorkspaceCanvasSelectNode } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSelectNode'
 import { useWorkspaceCanvasSpaceDrag } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceDrag'
-import type { SelectionDraftState } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/types'
 import {
   useCanvasSelectionCommands,
+  useReadCanvasInteraction,
   useReadCanvasSelection,
   useReadCanvasUi,
 } from '@contexts/workspace/presentation/renderer/store/canvasStoreContext'
@@ -44,18 +44,18 @@ import { setDocumentNodes } from '../../support/documentNodes'
 
 function useStoreProbe() {
   const reactFlowStore = useStoreApi()
+  const readSelection = useReadCanvasSelection()
   return {
     selection: useCanvasSelectionCommands(),
-    readSelection: useReadCanvasSelection(),
+    readSelection,
     readUi: useReadCanvasUi(),
+    readInteraction: useReadCanvasInteraction(),
+    // React Flow's `nodesSelectionActive`, and the drag-surface mode of the selection slice.
     readFlowFlags: () => {
-      const state = reactFlowStore.getState() as unknown as {
-        nodesSelectionActive: boolean
-        coveDragSurfaceSelectionMode: boolean
-      }
+      const state = reactFlowStore.getState() as unknown as { nodesSelectionActive: boolean }
       return {
         nodesSelectionActive: state.nodesSelectionActive,
-        coveDragSurfaceSelectionMode: state.coveDragSurfaceSelectionMode,
+        coveDragSurfaceSelectionMode: readSelection().dragSurfaceMode,
       }
     },
   }
@@ -285,7 +285,6 @@ describe('node selection writers in useWorkspaceCanvasInteractions', () => {
         focusNodeTargetZoom: 1,
         websiteWindowsEnabled: false,
         websiteWindowPasteEnabled: false,
-        selectionDraftRef: { current: null },
         reactFlow,
         workspaceId: 'writers',
         workspacePath: '/tmp/repo',
@@ -398,7 +397,6 @@ describe('marquee in useWorkspaceCanvasSelectionDraft', () => {
     const pane = document.createElement('div')
     pane.className = 'react-flow__pane'
     document.body.append(pane)
-    const selectionDraftRef: { current: SelectionDraftState | null } = { current: null }
     const reactFlow = {
       screenToFlowPosition: ({ x, y }: { x: number; y: number }) => ({ x, y }),
       // React Flow's nodes: the document's, without a read of the app store.
@@ -409,7 +407,6 @@ describe('marquee in useWorkspaceCanvasSelectionDraft', () => {
         draft: useWorkspaceCanvasSelectionDraft({
           workspaceId: 'writers',
           isTrackpadCanvasMode: true,
-          selectionDraftRef,
           reactFlow,
         }),
         ...useStoreProbe(),
@@ -447,7 +444,7 @@ describe('marquee in useWorkspaceCanvasSelectionDraft', () => {
       })
       return committed
     }
-    return { harness, nodesBefore, pane, selectionDraftRef, pointerDown, pointerUp, ...hook }
+    return { harness, nodesBefore, pane, pointerDown, pointerUp, ...hook }
   }
 
   afterEach(() => {
@@ -545,11 +542,11 @@ describe('marquee in useWorkspaceCanvasSelectionDraft', () => {
   })
 
   it('captures the selected Spaces from the store when the marquee starts', () => {
-    const { result, selectionDraftRef, pointerDown } = setup({ spaceIds: ['s'] })
+    const { result, pointerDown } = setup({ spaceIds: ['s'] })
 
     pointerDown(1000, 600)
 
-    expect(selectionDraftRef.current?.selectedSpaceIdsAtStart).toEqual(['s'])
+    expect(result.current.readInteraction().selectionDraft?.selectedSpaceIdsAtStart).toEqual(['s'])
     expect(result.current.readSelection().spaceIds).toEqual(['s'])
   })
 
@@ -792,7 +789,6 @@ describe('the Spaces the selection hooks read (#702, PR 7)', () => {
     const pane = document.createElement('div')
     pane.className = 'react-flow__pane'
     document.body.append(pane)
-    const selectionDraftRef: { current: SelectionDraftState | null } = { current: null }
     const reactFlow = {
       screenToFlowPosition: ({ x, y }: { x: number; y: number }) => ({ x, y }),
       getNodes: () => readWorkspaceDocument('workspace-a')?.nodes ?? [],
@@ -801,7 +797,6 @@ describe('the Spaces the selection hooks read (#702, PR 7)', () => {
       draft: useWorkspaceCanvasSelectionDraft({
         workspaceId: 'writers',
         isTrackpadCanvasMode: true,
-        selectionDraftRef,
         reactFlow,
       }),
       ...useStoreProbe(),
@@ -883,7 +878,6 @@ describe('the selection writers read the document when they run', () => {
       draft: useWorkspaceCanvasSelectionDraft({
         workspaceId: harness.workspaceId,
         isTrackpadCanvasMode: true,
-        selectionDraftRef: { current: null },
         reactFlow,
       }),
       ...useStoreProbe(),

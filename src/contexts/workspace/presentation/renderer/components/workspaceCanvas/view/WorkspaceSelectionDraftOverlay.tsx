@@ -13,7 +13,9 @@ const selectSelectionDraft = (interaction: CanvasInteractionState) => interactio
 export function WorkspaceSelectionDraftOverlay({
   canvasRef,
 }: WorkspaceSelectionDraftOverlayProps): React.JSX.Element | null {
-  const draft = useCanvasInteraction(selectSelectionDraft)
+  const session = useCanvasInteraction(selectSelectionDraft)
+  // The overlay draws the active phase only: a settling session has its selection applied.
+  const draft = session !== null && session.phase === 'active' ? session : null
   const style = useMemo<CSSProperties | null>(() => {
     if (!draft) {
       return null

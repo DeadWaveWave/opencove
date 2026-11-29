@@ -1,7 +1,7 @@
 import React from 'react'
 import type { Edge, Node, ReactFlowInstance } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceSpaceRect } from '../../../types'
-import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import { useReadCanvasDocument, useReadCanvasInteraction } from '../../../store/canvasStoreContext'
 import type { WorkspaceCanvasQuickPreviewState } from '../types'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 import type { ExplorerPlacementPx } from './useSpaceExplorer.placement'
@@ -56,6 +56,7 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
   beginQuickPreviewDrag: (event: React.MouseEvent<HTMLElement>) => void
 } {
   const readDocument = useReadCanvasDocument()
+  const readInteraction = useReadCanvasInteraction()
   const { updateNodes } = useCanvasNodeWriter()
   const previewFileInSpace = React.useCallback(
     (
@@ -192,9 +193,10 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
       }
 
       const finalizeMaterializedDrag = () => {
-        const dragStartNodePositionById =
-          options.nodeDragSession.dragBaselinePositionByIdRef.current
-        const dragStartSpaceRectById = options.nodeDragSession.dragBaselineSpaceRectByIdRef.current
+        const {
+          baselinePositions: dragStartNodePositionById,
+          baselineSpaceRects: dragStartSpaceRectById,
+        } = readInteraction().nodeDrag
         if (!materializedNodeId || !dragStartNodePositionById || !dragStartSpaceRectById) {
           clearDragProjection()
           options.nodeDragSession.endNodeDragSession()
@@ -293,7 +295,7 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
       window.addEventListener('mousemove', handleMouseMove, true)
       window.addEventListener('mouseup', handleMouseUp, true)
     },
-    [options, readDocument, updateNodes],
+    [options, readDocument, readInteraction, updateNodes],
   )
 
   return {

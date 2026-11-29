@@ -1,24 +1,14 @@
 import { useEffect } from 'react'
 import { isEditableDomTarget } from '../domTargets'
-import type { SelectionDraftState } from '../types'
 import { useReadCanvasSelection } from '../../../store/canvasStoreContext'
 
-interface UseWorkspaceCanvasLifecycleParams {
-  workspaceId: string
-  selectionDraftRef: React.MutableRefObject<SelectionDraftState | null>
-  requestNodeDelete: (nodeIds: readonly string[]) => void
-}
-
-export function useWorkspaceCanvasLifecycle({
-  workspaceId,
-  selectionDraftRef,
+/** Delete and Backspace ask to delete the selected windows, unless a text field has the keys. */
+export function useDeleteSelectionKey({
   requestNodeDelete,
-}: UseWorkspaceCanvasLifecycleParams): void {
+}: {
+  requestNodeDelete: (nodeIds: readonly string[]) => void
+}): void {
   const readSelection = useReadCanvasSelection()
-
-  useEffect(() => {
-    selectionDraftRef.current = null
-  }, [selectionDraftRef, workspaceId])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -34,7 +24,6 @@ export function useWorkspaceCanvasLifecycle({
           event.preventDefault()
           event.stopPropagation()
           requestNodeDelete(selectedNodeIds)
-          return
         }
       }
     }

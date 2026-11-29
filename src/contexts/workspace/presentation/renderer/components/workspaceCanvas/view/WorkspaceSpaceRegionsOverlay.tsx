@@ -1,5 +1,5 @@
 import React from 'react'
-import { ViewportPortal, useReactFlow, useStore } from '@xyflow/react'
+import { ViewportPortal, useReactFlow } from '@xyflow/react'
 import { useTranslation } from '@app/renderer/i18n'
 import { useAppStore } from '@app/renderer/shell/store/useAppStore'
 import { resolveGitWorktreeApiForMount } from '@contexts/worktree/presentation/renderer/windows/mountAwareGitWorktreeApi'
@@ -24,7 +24,7 @@ import {
   WorkspaceSpaceRegionItem,
   type WorkspaceSpaceBranchBadge,
 } from './WorkspaceSpaceRegionItem'
-import { selectDragSurfaceSelectionMode } from '../../terminalNode/reactFlowState'
+import { selectDragSurfaceMode } from '../../../store/canvasStore.selection'
 import {
   normalizeComparablePath,
   resolveClosestWorktree,
@@ -81,7 +81,7 @@ export function WorkspaceSpaceRegionsOverlay({
   const spaceRenameDraft = useCanvasUi(state => state.spaceRename?.draft ?? '')
   const selectedSpaceIds = useCanvasSelection(selection => selection.spaceIds)
   const reactFlow = useReactFlow()
-  const isDragSurfaceSelectionMode = useStore(selectDragSurfaceSelectionMode)
+  const isDragSurfaceSelectionMode = useCanvasSelection(selectDragSurfaceMode)
   const selectedSpaceIdSet = React.useMemo(() => new Set(selectedSpaceIds), [selectedSpaceIds])
   const branchRenameInputRef = React.useRef<HTMLInputElement | null>(null)
   const [refreshNonce, setRefreshNonce] = React.useState(0)

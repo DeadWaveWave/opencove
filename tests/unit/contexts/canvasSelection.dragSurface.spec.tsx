@@ -1,9 +1,10 @@
 import { act } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { useWorkspaceCanvasSelectNode } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSelectNode'
 import type { CanvasSelectionState } from '@contexts/workspace/presentation/renderer/store/canvasStore.selection'
 import {
   useCanvasSelection,
+  useCanvasSelectionCommands,
   useReadCanvasSelection,
 } from '@contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import {
@@ -30,6 +31,7 @@ function setup() {
       return {
         selectNode: useWorkspaceCanvasSelectNode(),
         readSelection: useReadCanvasSelection(),
+        commands: useCanvasSelectionCommands(),
         mode: useCanvasSelection(selectMode),
       }
     },
@@ -67,6 +69,25 @@ describe('the drag-surface mode of the selection', () => {
     expect(view.result.current.mode).toBe(true)
     // One store update wrote the ids and the mode, so one render saw both.
     expect(renders() - before).toBe(1)
+  })
+
+  it('is written by the same command as the ids, not by a second write', () => {
+    const { view } = setup()
+    act(() => view.result.current.selectNode('a'))
+    const select = vi.spyOn(view.result.current.commands, 'select')
+    const others = [
+      vi.spyOn(view.result.current.commands, 'setNodeIds'),
+      vi.spyOn(view.result.current.commands, 'setSpaceIds'),
+    ]
+
+    act(() => view.result.current.selectNode('b', { toggle: true }))
+
+    expect(select).toHaveBeenCalledExactlyOnceWith({
+      nodeIds: ['a', 'b'],
+      spaceIds: [],
+      dragSurfaceMode: true,
+    })
+    others.forEach(spy => expect(spy).not.toHaveBeenCalled())
   })
 
   it('resets with the workspace: the next workspace starts with the mode off', () => {

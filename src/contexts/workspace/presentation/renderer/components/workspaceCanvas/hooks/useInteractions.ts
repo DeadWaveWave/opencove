@@ -26,6 +26,7 @@ import {
   useCanvasSelectionCommands,
   useCanvasUiCommands,
   useReadCanvasDocument,
+  useReadCanvasInteraction,
   useReadCanvasSelection,
 } from '../../../store/canvasStoreContext'
 
@@ -36,7 +37,6 @@ export function useWorkspaceCanvasInteractions({
   focusNodeTargetZoom,
   websiteWindowsEnabled,
   websiteWindowPasteEnabled,
-  selectionDraftRef,
   reactFlow,
   workspaceId,
   workspacePath,
@@ -54,6 +54,7 @@ export function useWorkspaceCanvasInteractions({
 }: UseWorkspaceCanvasInteractionsParams) {
   const ui = useCanvasUiCommands()
   const readSelection = useReadCanvasSelection()
+  const readInteraction = useReadCanvasInteraction()
   const selection = useCanvasSelectionCommands()
   const readDocument = useReadCanvasDocument()
   const { updateCanvasDocument } = useCanvasNodeWriter()
@@ -65,7 +66,6 @@ export function useWorkspaceCanvasInteractions({
     selection.clear()
     reactFlowStore.setState({
       nodesSelectionActive: false,
-      coveDragSurfaceSelectionMode: false,
     } as unknown as Parameters<typeof reactFlowStore.setState>[0])
   }, [reactFlowStore, selection])
 
@@ -168,7 +168,6 @@ export function useWorkspaceCanvasInteractions({
   } = useWorkspaceCanvasSelectionDraft({
     workspaceId,
     isTrackpadCanvasMode,
-    selectionDraftRef,
     reactFlow,
   })
 
@@ -234,7 +233,7 @@ export function useWorkspaceCanvasInteractions({
 
   const handleCanvasPointerUpCaptureWithDragGuard = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
-      if (selectionDraftRef.current?.phase === 'active') {
+      if (readInteraction().selectionDraft?.phase === 'active') {
         event.preventDefault()
         event.stopPropagation()
       }
@@ -247,7 +246,7 @@ export function useWorkspaceCanvasInteractions({
         queueIgnoreNextPaneClick()
       }
     },
-    [handleCanvasPointerUpCapture, queueIgnoreNextPaneClick, selectionDraftRef],
+    [handleCanvasPointerUpCapture, queueIgnoreNextPaneClick, readInteraction],
   )
 
   const handleCanvasDoubleClickCapture = useCallback(

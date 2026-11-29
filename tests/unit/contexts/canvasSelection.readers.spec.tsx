@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import type { Edge, Node, ReactFlowInstance } from '@xyflow/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useWorkspaceCanvasLifecycle } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useLifecycle'
+import { useDeleteSelectionKey } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useDeleteSelectionKey'
 import { useWorkspaceCanvasNoteToTaskConversion } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNoteToTaskConversion'
 import { useWorkspaceCanvasShortcutActions } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasShortcutActions'
 import { useWorkspaceCanvasCreateSpace } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaces.createSpace'
@@ -45,16 +45,12 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('Delete key in useWorkspaceCanvasLifecycle', () => {
+describe('Delete key in useDeleteSelectionKey', () => {
   function setup(nodeIds: string[]) {
     const requestNodeDelete = vi.fn()
     const hook = renderHook(
       () => {
-        useWorkspaceCanvasLifecycle({
-          workspaceId: 'readers',
-          selectionDraftRef: { current: null },
-          requestNodeDelete,
-        })
+        useDeleteSelectionKey({ requestNodeDelete })
         return useSelectionProbe()
       },
       { wrapper: SelectionWritersWrapper },

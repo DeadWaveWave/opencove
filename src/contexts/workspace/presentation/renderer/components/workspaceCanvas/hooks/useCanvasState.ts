@@ -1,12 +1,12 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
-import { useStore, type Node } from '@xyflow/react'
+import type { Node } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
 import { decorateFlowNodes } from '../../../utils/canvasLiveNodes'
-import type { SelectionDraftState } from '../types'
-import { selectDragSurfaceSelectionMode } from '../../terminalNode/reactFlowState'
+import { selectDragSurfaceMode } from '../../../store/canvasStore.selection'
 import {
   useCanvasSelection,
   useCanvasSelectionCommands,
+  useReadCanvasInteraction,
   useReadCanvasSelection,
 } from '../../../store/canvasStoreContext'
 
@@ -22,28 +22,27 @@ export function useWorkspaceCanvasState({
   selectedNodeIds: readonly string[]
   syncSelectedNodeIds: (nodeIds: readonly string[]) => void
   canvasRef: React.RefObject<HTMLDivElement | null>
-  selectionDraftRef: React.MutableRefObject<SelectionDraftState | null>
   flowNodes: Node<TerminalNodeData>[]
 } {
-  const isDragSurfaceSelectionMode = useStore(selectDragSurfaceSelectionMode)
+  const isDragSurfaceSelectionMode = useCanvasSelection(selectDragSurfaceMode)
   const readSelection = useReadCanvasSelection()
+  const readInteraction = useReadCanvasInteraction()
   const selectionCommands = useCanvasSelectionCommands()
   const selectedNodeIds = useCanvasSelection(selection => selection.nodeIds)
 
   const canvasRef = useRef<HTMLDivElement>(null)
-  const selectionDraftRef = useRef<SelectionDraftState | null>(null)
 
   // The store owns the ids and keeps an equal write as the same array, so native activation that
   // selects the active window again does not republish every node through collapse context.
   const syncSelectedNodeIds = useCallback(
     (nodeIds: readonly string[]) => {
-      if (selectionDraftRef.current !== null) {
+      if (readInteraction().selectionDraft !== null) {
         return
       }
 
       selectionCommands.setNodeIds(nodeIds)
     },
-    [selectionCommands],
+    [readInteraction, selectionCommands],
   )
 
   const selectedNodeIdSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds])
@@ -74,7 +73,6 @@ export function useWorkspaceCanvasState({
     selectedNodeIds,
     syncSelectedNodeIds,
     canvasRef,
-    selectionDraftRef,
     flowNodes,
   }
 }

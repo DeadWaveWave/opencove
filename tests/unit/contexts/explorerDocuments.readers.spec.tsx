@@ -447,14 +447,13 @@ describe('the explorer', () => {
   // Drags the preview of `space-a` past the threshold, so that it is materialized, and returns the
   // nodes the drag session began with and the document the store then holds.
   async function dragPreview(rendered: ReturnType<typeof renderExplorer>, showB = false) {
-    const { view, nodeDragSession } = rendered
+    const { view, nodeDragSession, beginDragBaseline } = rendered
     openExplorerOf(view)
     await act(async () => {
       view.result.current.previewFileInSpace('space-a', URI)
     })
     await vi.waitFor(() => expect(view.result.current.quickPreview).not.toBeNull())
-    nodeDragSession.dragBaselinePositionByIdRef.current = new Map()
-    nodeDragSession.dragBaselineSpaceRectByIdRef.current = new Map()
+    beginDragBaseline()
     if (showB) {
       displayBWhileRenderingA(rendered)
     }
@@ -821,7 +820,7 @@ async function dragOpenPreview(
   rendered: ReturnType<typeof renderExplorer>,
   beforeDrag?: () => void,
 ) {
-  const { view, nodeDragSession, finalizeDraggedNodeDrop } = rendered
+  const { view, nodeDragSession, finalizeDraggedNodeDrop, beginDragBaseline } = rendered
   act(() => {
     view.result.current.openSpaceExplorer('space-a')
   })
@@ -829,8 +828,7 @@ async function dragOpenPreview(
     view.result.current.previewFileInSpace('space-a', URI)
   })
   await vi.waitFor(() => expect(view.result.current.quickPreview).not.toBeNull())
-  nodeDragSession.dragBaselinePositionByIdRef.current = new Map()
-  nodeDragSession.dragBaselineSpaceRectByIdRef.current = new Map()
+  beginDragBaseline()
   beforeDrag?.()
   await act(async () => {
     view.result.current.beginQuickPreviewDrag({
