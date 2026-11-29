@@ -16,6 +16,8 @@ const nodeFields = [
   'frame.height',
   'status',
   'sessionId',
+  'exitCode',
+  'endedAt',
 ]
 const spaceFields = [
   'id',

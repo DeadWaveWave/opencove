@@ -109,6 +109,8 @@ export function registerSystemHandlers(
           ),
           operationRegistry: true,
           eventStreamV1: deps.hasEventStream === true,
+          // The Worker records agent exits; a renderer must not write exit fields beside it.
+          agentExitObservationV1: true,
           managedClaudeResumeBindingV1: true,
           managedClaudeResumeBindingDeliveryV1: true,
           managedClaudeResumeBindingWritesEnabled: managedClaudeWritesEnabled(),

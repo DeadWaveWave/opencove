@@ -2,10 +2,17 @@ import type { AgentRunStateRuntime } from '../../../contexts/agent/application/A
 import type { PersistenceStore } from '../../../platform/persistence/sqlite/PersistenceStore'
 import { normalizePersistedAppState } from '../../../platform/persistence/sqlite/normalize'
 
-/** Binding projection follows successful durable writes; queries never mutate the registry. */
+type CommittedState = NonNullable<ReturnType<typeof normalizePersistedAppState>>
+
+/**
+ * Binding projection follows successful durable writes; queries never mutate the registry.
+ * `onCommitted` observes the same normalized state after each projection, for owners that wait
+ * for a session to become bound.
+ */
 export function withAgentRunBindings(
   getStore: () => Promise<PersistenceStore>,
   runtime: AgentRunStateRuntime,
+  onCommitted?: (state: CommittedState) => void,
 ): () => Promise<PersistenceStore> {
   const wrappers = new WeakMap<PersistenceStore, Promise<PersistenceStore>>()
   const project = (raw: unknown): void => {
@@ -27,6 +34,9 @@ export function withAgentRunBindings(
         ),
       ),
     )
+    if (state) {
+      onCommitted?.(state)
+    }
   }
   return async () => {
     const store = await getStore()

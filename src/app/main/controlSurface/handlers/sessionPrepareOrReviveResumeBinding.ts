@@ -1,7 +1,7 @@
 import { isResumeSessionBindingVerified } from '../../../../contexts/agent/domain/agentResumeBinding'
 import { locateAgentResumeSessionId } from '../../../../contexts/agent/infrastructure/cli/AgentSessionLocator'
 import {
-  isRecoverableAgentWindowStatus,
+  isAgentConversationAbandoned,
   type NormalizedPersistedNode,
   type PersistedAgentLike,
 } from './sessionPrepareOrReviveShared'
@@ -35,7 +35,7 @@ export async function resolvePendingResumeSessionId(
   agent: PersistedAgentLike,
 ): Promise<string | null> {
   if (
-    !isRecoverableAgentWindowStatus(node.status) ||
+    isAgentConversationAbandoned(node.status) ||
     typeof node.startedAt !== 'string' ||
     node.startedAt.trim().length === 0
   ) {

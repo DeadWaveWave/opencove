@@ -39,9 +39,8 @@ import {
   deleteNodeForNodeControl,
   resolveCanvasFocusTargetForNodeControl,
   type SpaceLocatorResolverDeps,
-  type NodeControlAppStateStore,
 } from '../../../../contexts/workspace/application'
-import { normalizePersistedAppState } from '../../../../platform/persistence/sqlite/normalize'
+import { toNodeControlStateStore } from './nodeControlStateStore'
 import { createRuntimeDeps } from './nodeControlRuntime'
 
 async function invokeInternal<TResult>(
@@ -80,21 +79,6 @@ function createLocatorDeps(
           payload: { repoPath: workspace.path },
         })
       ).worktrees,
-  }
-}
-
-function toNodeControlStateStore(store: PersistenceStore): NodeControlAppStateStore {
-  return {
-    nodeLineage: store.nodeLineage,
-    commitCreatedNodeState: store.commitCreatedNodeState,
-    readAppState: async () => normalizePersistedAppState(await store.readAppState()),
-    isAppStateRevisionCurrent: store.isAppStateRevisionCurrent,
-    readAppStateRevision: store.readAppStateRevision,
-    writeAppState: store.writeAppState,
-    isRuntimeReferenced: store.isManagedClaudeRuntimeReferenced,
-    isManagedNode: store.observeManagedClaudeNode
-      ? id => Boolean(store.observeManagedClaudeNode!(id).binding)
-      : undefined,
   }
 }
 
