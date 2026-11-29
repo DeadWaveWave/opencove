@@ -6,6 +6,8 @@ import {
   canvasUnreachableDetails,
   isCanvasUnreachable,
 } from '../../../src/shared/errors/canvasReachError'
+import { agentEvents } from '../../../src/app/cli/core/agentEvents'
+import { fixture as eventsFixture } from './cliEvents.helpers'
 import { identityFixture, who } from './cliIdentity.helpers'
 
 describe('canvas_unreachable', () => {
@@ -61,6 +63,66 @@ describe('canvas_unreachable', () => {
       message: details.message,
       hint: details.hint,
       details: { reason: 'canvas_unreachable' },
+    })
+  })
+})
+
+describe('event streams refused as canvas_unreachable', () => {
+  const details = canvasUnreachableDetails('events')
+  const refusal = () =>
+    new Response(JSON.stringify({ ok: false, error: { code: 'common.forbidden', details } }), {
+      status: 403,
+      headers: { 'content-type': 'application/json' },
+    })
+
+  it('shows the message and hint from `opencove events`', async () => {
+    const f = eventsFixture([])
+    const original = f.fetch.getMockImplementation()!
+    f.fetch.mockImplementation(async (url: string, init?: RequestInit) =>
+      url.includes('/events') ? refusal() : original(url, init),
+    )
+    expect(await run(['events'], f.io)).toBe(4)
+    expect(JSON.parse(f.err().trim().split('\n').at(-1)!).error).toMatchObject({
+      code: 'common.forbidden',
+      message: details.message,
+      hint: details.hint,
+      details: { reason: 'canvas_unreachable' },
+    })
+  })
+
+  it('shows the message and hint from the agent event stream', async () => {
+    const controller = new AbortController()
+    await expect(
+      agentEvents({
+        connection: { endpoint: 'http://fake', token: 'secret' },
+        nodeId: 'node-123',
+        epoch: 'epoch',
+        afterSeq: 5,
+        fetch: (async () => refusal()) as typeof globalThis.fetch,
+        signal: controller.signal,
+      }).next(),
+    ).rejects.toMatchObject({
+      exitCode: 4,
+      message: details.message,
+      hint: details.hint,
+    })
+  })
+
+  it('keeps the generic text for a 403 that carries no envelope', async () => {
+    const controller = new AbortController()
+    await expect(
+      agentEvents({
+        connection: { endpoint: 'http://fake', token: 'secret' },
+        nodeId: 'node-123',
+        epoch: 'epoch',
+        afterSeq: 5,
+        fetch: (async () => new Response('', { status: 403 })) as typeof globalThis.fetch,
+        signal: controller.signal,
+      }).next(),
+    ).rejects.toMatchObject({
+      code: 'agent.stream_failed',
+      exitCode: 4,
+      message: 'Agent event stream refused (HTTP 403).',
     })
   })
 })

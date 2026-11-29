@@ -7,7 +7,10 @@ import { createControlSurfaceHttpServerContext } from '../../../src/app/main/con
 import { SESSION_GRANT_POLICY } from '../../../src/app/main/controlSurface/http/sessionGrantPolicy'
 import { SessionGrantRegistry } from '../../../src/app/main/controlSurface/http/sessionGrantRegistry'
 import { CONTROL_SURFACE_OPERATIONS } from '../../../src/shared/contracts/controlSurface/operations'
-import { operationReach } from '../../../src/shared/contracts/controlSurface/operationReach'
+import {
+  OPERATION_REACH,
+  operationReach,
+} from '../../../src/shared/contracts/controlSurface/operationReach'
 
 const base = createControlSurfaceHttpServerContext({
   enableWebShell: false,
@@ -112,11 +115,66 @@ describe('delegated session grants', () => {
     })
   })
 
-  it('still refuse an unknown operation', async () => {
+  it('keep refusing an operation that is not in the catalog, through the existing deny path', async () => {
     const { surface } = fixture()
     expect(
       await surface.invoke(as(delegated), { kind: 'query', id: 'not.an.operation', payload: {} }),
-    ).toMatchObject({ ok: false, error: { code: 'common.forbidden' } })
+    ).toMatchObject({
+      ok: false,
+      error: { code: 'common.forbidden', details: { reason: 'operation_denied' } },
+    })
+  })
+
+  it('treat a catalog operation with no declared reach as canvas (the fail-closed default)', async () => {
+    // filesystem.stat is host. Without a declared reach it must be refused, not kept.
+    const reach = OPERATION_REACH as Record<string, 'canvas' | 'host'>
+    const declared = reach['filesystem.stat']
+    const { surface, handlers } = fixture()
+    delete reach['filesystem.stat']
+    try {
+      const result = await surface.invoke(as(delegated), {
+        kind: 'query',
+        id: 'filesystem.stat',
+        payload: {},
+      })
+      expect(result).toMatchObject({
+        ok: false,
+        error: {
+          code: 'common.forbidden',
+          details: { reason: 'canvas_unreachable', operationId: 'filesystem.stat' },
+        },
+      })
+      expect(handlers.get('filesystem.stat')).not.toHaveBeenCalled()
+    } finally {
+      reach['filesystem.stat'] = declared
+    }
+  })
+
+  it.each([
+    ['query', 'session.get'],
+    ['query', 'session.list'],
+    ['query', 'session.snapshot'],
+    ['query', 'session.presentationSnapshot'],
+    ['query', 'session.finalMessage'],
+    ['command', 'session.kill'],
+    ['command', 'session.stopNode'],
+    ['query', 'node.list'],
+    ['query', 'node.get'],
+    ['command', 'node.create'],
+    ['command', 'node.update'],
+    ['command', 'node.delete'],
+    ['command', 'canvas.focus'],
+    ['command', 'agent.prompt'],
+    ['query', 'agent.list'],
+    ['query', 'space.list'],
+    ['command', 'note.create'],
+  ] as const)('refuse %s %s, listed here independently of the reach table', async (kind, id) => {
+    const { surface, handlers } = fixture()
+    expect(await surface.invoke(as(delegated), { kind, id, payload: {} })).toMatchObject({
+      ok: false,
+      error: { code: 'common.forbidden', details: { reason: 'canvas_unreachable' } },
+    })
+    expect(handlers.get(id)).not.toHaveBeenCalled()
   })
 
   it('leave a grant that is not delegated exactly as it was', async () => {

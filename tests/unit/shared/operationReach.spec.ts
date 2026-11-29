@@ -17,7 +17,6 @@ const HOST_OPERATIONS = [
   'endpoint.readDirectory',
   'endpoint.register',
   'endpoint.registerManagedSsh',
-  'endpoint.remove',
   'endpoint.repair',
   'endpoint.sshConfigHosts',
   'endpoint.updateManagedSsh',
@@ -44,26 +43,16 @@ const HOST_OPERATIONS = [
   'integration.github.resolvePullRequests',
   'plugin.details',
   'plugin.discover',
-  'plugin.git.apply',
   'plugin.git.check',
-  'plugin.git.install',
-  'plugin.git.update',
-  'plugin.install',
   'plugin.list',
   'plugin.preferences.get',
   'plugin.preferences.set',
-  'plugin.reload',
   'plugin.repository.details',
-  'plugin.rollback',
-  'plugin.setEnabled',
   'plugin.skill.get',
   'plugin.source',
   'plugin.storage.get',
   'plugin.storage.set',
-  'plugin.uninstall',
-  'pty.debugCrashHost',
   'pty.listProfiles',
-  'session.cleanupUnreferenced',
   'system.capabilities',
   'system.homeDirectory',
   'system.operation.describe',
@@ -81,7 +70,47 @@ const HOST_OPERATIONS = [
   'worker.webAccess.setSettings',
 ]
 
+// Independent oracle for the other side: these must never become host without a reviewed diff.
+// session.* acts on canvas runtime by node address (R14); the plugin mutators close plugin windows;
+// endpoint.remove deletes mount bindings that projects use.
+const CANVAS_SAMPLE = [
+  'agent.get',
+  'agent.history.clear',
+  'agent.list',
+  'agent.prompt',
+  'canvas.focus',
+  'endpoint.remove',
+  'mount.list',
+  'node.create',
+  'node.delete',
+  'node.get',
+  'node.list',
+  'note.create',
+  'plugin.install',
+  'plugin.reload',
+  'plugin.rollback',
+  'plugin.setEnabled',
+  'plugin.uninstall',
+  'plugin.window.list',
+  'project.list',
+  'pty.debugCrashHost',
+  'pty.spawn',
+  'session.cleanupUnreferenced',
+  'session.get',
+  'session.kill',
+  'session.list',
+  'session.snapshot',
+  'session.stopNode',
+  'space.list',
+  'task.claim',
+] as const
+
 describe('operation reach', () => {
+  it.each(CANVAS_SAMPLE)('declares %s as canvas', id => {
+    expect(OPERATION_REACH[id]).toBe('canvas')
+    expect(operationReach(id)).toBe('canvas')
+  })
+
   it('declares a reach for every control surface operation and nothing else', () => {
     expect(Object.keys(OPERATION_REACH).sort()).toEqual(
       CONTROL_SURFACE_OPERATIONS.map(op => op.id).sort(),
@@ -101,9 +130,7 @@ describe('operation reach', () => {
   it('never lets a mount-scoped or session operation reach the host', () => {
     for (const op of CONTROL_SURFACE_OPERATIONS) {
       if (op.id.endsWith('InMount') || op.id.startsWith('session.') || op.id.startsWith('node.')) {
-        expect(operationReach(op.id), op.id).toBe(
-          op.id === 'session.cleanupUnreferenced' ? 'host' : 'canvas',
-        )
+        expect(operationReach(op.id), op.id).toBe('canvas')
       }
     }
   })
