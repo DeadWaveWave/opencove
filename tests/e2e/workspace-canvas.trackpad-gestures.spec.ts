@@ -154,11 +154,10 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
           return Math.hypot(current.x - before.x, current.y - before.y)
         })
         .toBeGreaterThan(4)
-      // Before this change the pan committed once per event. Now `viewport` is listed once, by the
-      // settle commit, and the other two are the mode switch and the capture flag. Measured: 3.
-      expect(
-        pan.records.filter(record => record.changed.includes('viewport')).length,
-      ).toBeLessThanOrEqual(1)
+      // Before S8 the pan committed once per event. Since PR 3 the canvas takes no viewport prop, so
+      // the settle commit renders nobody and no commit lists `viewport`; what is left is the input
+      // mode switch and the capture flag (the startup commits have settled before the pan starts).
+      expect(pan.records.filter(record => record.changed.includes('viewport'))).toEqual([])
       expect(pan.commits.WorkspaceCanvasInner ?? 0).toBeLessThanOrEqual(3)
     } finally {
       await electronApp.close()
