@@ -37,10 +37,11 @@ describe('canvas UI subscriptions', () => {
   })
 
   // Decision 5 of #692: `useCanvasState` (nodeIds, for flowNodes) and the Space overlay
-  // (spaceIds) are the only subscribers of the `selection` slice.
+  // (spaceIds) subscribe to the `selection` slice. S9 (#647) adds the drag-surface mode, which the
+  // slice holds now: the canvas view and the terminal's viewport state render it as a leaf value.
   // Scans every tracked source file, so a subscription in WorkspaceCanvasInner or anywhere else
   // fails too.
-  it('useCanvasSelection is called only by useCanvasState and the Space overlay', () => {
+  it('useCanvasSelection is called only by useCanvasState, the Space overlay, the view and the terminal viewport state', () => {
     const files = execFileSync('git', ['ls-files', 'src'], { encoding: 'utf8' })
       .split('\n')
       .filter(file => /\.tsx?$/.test(file) && !/\.(spec|test)\./.test(file))
@@ -48,23 +49,31 @@ describe('canvas UI subscriptions', () => {
 
     const callers = files.filter(file => /\buseCanvasSelection\(/.test(readFileSync(file, 'utf8')))
 
-    expect(callers.map(file => file.slice(CANVAS_DIR.length)).sort()).toEqual(
-      [CANVAS_STATE_HOOK, SPACE_OVERLAY].sort(),
+    expect(callers.sort()).toEqual(
+      [
+        `${CANVAS_DIR}${CANVAS_STATE_HOOK}`,
+        `${CANVAS_DIR}${SPACE_OVERLAY}`,
+        `${CANVAS_DIR}WorkspaceCanvasView.tsx`,
+        'src/contexts/workspace/presentation/renderer/components/terminalNode/useTerminalViewportState.ts',
+      ].sort(),
     )
   })
 
   // `flowNodes` needs the node ids during render. A subscription to anything else in
   // `useCanvasState` (the Space ids, or the whole slice) would render WorkspaceCanvasInner on every
   // Space selection change.
-  it('useCanvasState subscribes only to the selected node ids', () => {
+  it('useCanvasState subscribes only to the selected node ids and the drag-surface mode', () => {
     const source = readFileSync(`${CANVAS_DIR}${CANVAS_STATE_HOOK}`, 'utf8')
 
     const calls = source.match(/\buseCanvasSelection\(/g) ?? []
     const nodeIdCalls =
       source.match(/\buseCanvasSelection\(\s*(\w+)\s*=>\s*\1\.nodeIds\s*,?\s*\)/g) ?? []
 
-    expect(calls).toHaveLength(1)
+    const modeCalls = source.match(/\buseCanvasSelection\(selectDragSurfaceMode\)/g) ?? []
+
+    expect(calls).toHaveLength(2)
     expect(nodeIdCalls).toHaveLength(1)
+    expect(modeCalls).toHaveLength(1)
   })
 
   it('no tracked source file under src names the removed selection refs and setters', () => {

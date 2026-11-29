@@ -92,6 +92,10 @@ export function WorkspaceContextMenu({
 
   const enabledQuickPhrases = quickPhrases.filter(phrase => phrase.enabled)
 
+  const closeSubmenu = useCallback(() => {
+    setOpenSubmenu(null)
+  }, [])
+
   const cancelScheduledSubmenuClose = useCallback(() => {
     if (closeSubmenuTimeoutRef.current === null) {
       return
@@ -475,7 +479,7 @@ export function WorkspaceContextMenu({
         insertQuickPhrase={insertQuickPhrase}
         openQuickMenuSettings={openQuickMenuSettings}
         closeContextMenu={closeContextMenu}
-        setOpenSubmenu={setOpenSubmenu}
+        closeSubmenu={closeSubmenu}
         runProjectRoleFromContextMenu={runProjectRoleFromContextMenu}
         openRoleEditor={openRoleEditor}
         deleteProjectRole={deleteProjectRole}

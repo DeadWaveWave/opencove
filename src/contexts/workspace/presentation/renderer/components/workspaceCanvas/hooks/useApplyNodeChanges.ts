@@ -7,7 +7,6 @@ import { applyLiveNodes, toLiveNodes, type LiveNode } from '../../../utils/canva
 import { cleanupNodeRuntimeArtifacts } from '../../../utils/nodeRuntimeCleanup'
 import {
   useCanvasInteractionCommands,
-  useCanvasWorkspaceId,
   useReadCanvasDocument,
   useReadCanvasInteraction,
 } from '../../../store/canvasStoreContext'
@@ -149,37 +148,28 @@ export function useWorkspaceCanvasApplyNodeChanges({
   normalizePosition,
   applyPendingScrollbacks,
   nodes,
-  isNodeDraggingRef,
-  exclusiveNodeDragAnchorIdRef,
   nodeDragSession,
 }: UseApplyNodeChangesParams): (changes: NodeChange<Node<TerminalNodeData>>[]) => void {
-  const workspaceId = useCanvasWorkspaceId()
   const readDocument = useReadCanvasDocument()
   const decorateCommittedNodes = useDecorateCommittedNodes()
   const readInteraction = useReadCanvasInteraction()
-  const { endLiveNodes } = useCanvasInteractionCommands()
+  const { endLiveNodes, setNodeDragging, setExclusiveNodeDragAnchor, endNodeDragGesture } =
+    useCanvasInteractionCommands()
   const pendingContinuousDragChangesRef = useRef<ContinuousDragPositionChange[] | null>(null)
   const pendingContinuousDragFrameRef = useRef<number | null>(null)
   const lastContinuousDragFlushAtRef = useRef(0)
 
-  // This hook is the one writer of the dragging flag and of the exclusive anchor: a batch sets
-  // them, and the end of a gesture that gets no release (an abort, a workspace switch) clears them.
-  const setNodeDragging = useCallback(
-    (isDragging: boolean) => {
-      isNodeDraggingRef.current = isDragging
-    },
-    [isNodeDraggingRef],
-  )
+  // This hook is the one writer of the dragging flag and of the exclusive anchor, both in the
+  // canvas store: a batch sets them, and the end of a gesture that gets no release (an abort, a
+  // workspace switch) clears them.
   const clearExclusiveAnchor = useCallback(() => {
-    if (exclusiveNodeDragAnchorIdRef) {
-      exclusiveNodeDragAnchorIdRef.current = null
-    }
-  }, [exclusiveNodeDragAnchorIdRef])
+    setExclusiveNodeDragAnchor(null)
+  }, [setExclusiveNodeDragAnchor])
 
   const applyNodeChangeBatch = useCallback(
     (changes: WorkspaceNodeChange[]) => {
-      const wasDragging = isNodeDraggingRef.current
-      const exclusiveAnchorId = exclusiveNodeDragAnchorIdRef?.current ?? null
+      const { isDragging: wasDragging, exclusiveAnchorNodeId: exclusiveAnchorId } =
+        readInteraction().nodeDrag
       const filteredChanges = changes
         .filter(
           change =>
@@ -255,7 +245,7 @@ export function useWorkspaceCanvasApplyNodeChanges({
       let releaseSpaceRects: ReturnType<typeof nodeDragSession.endNodeDragSession> = null
       if (isRelease) {
         nextNodes = nodeDragSession.applyPendingReleaseProjection(nextNodes)
-        releaseBaseline = nodeDragSession.dragBaselinePositionByIdRef.current
+        releaseBaseline = readInteraction().nodeDrag.baselinePositions
         releaseSpaceRects = nodeDragSession.endNodeDragSession()
       }
 
@@ -287,6 +277,7 @@ export function useWorkspaceCanvasApplyNodeChanges({
           .filter(change => change.dragging !== false)
           .map(change => change.id)
         const draggedNodeIds = [...new Set(draggingIds)]
+        const { pointerAnchor } = readInteraction().nodeDrag
 
         const desiredDraggedPositionById = new Map<string, { x: number; y: number }>()
         for (const nodeId of draggedNodeIds) {
@@ -307,10 +298,10 @@ export function useWorkspaceCanvasApplyNodeChanges({
 
         const dropFlowPoint =
           draggedNodeIds.length === 1 &&
-          nodeDragSession.nodeDragPointerAnchorRef.current?.nodeId === draggedNodeIds[0] &&
+          pointerAnchor?.nodeId === draggedNodeIds[0] &&
           desiredDraggedPositionById.get(draggedNodeIds[0])
             ? (() => {
-                const anchor = nodeDragSession.nodeDragPointerAnchorRef.current!
+                const anchor = pointerAnchor!
                 const desired = desiredDraggedPositionById.get(draggedNodeIds[0])!
                 return { x: desired.x + anchor.offset.x, y: desired.y + anchor.offset.y }
               })()
@@ -341,7 +332,7 @@ export function useWorkspaceCanvasApplyNodeChanges({
         clearExclusiveAnchor()
       }
 
-      if (!isNodeDraggingRef.current) {
+      if (!readInteraction().nodeDrag.isDragging) {
         nextNodes = applyPendingScrollbacks(nextNodes)
       }
 
@@ -397,11 +388,7 @@ export function useWorkspaceCanvasApplyNodeChanges({
         endLiveNodes()
       } else if (changesHeldNode && isDraggingThisFrame) {
         onNodesChange(
-          toLiveNodes(
-            nextNodes,
-            nodeDragSession.dragBaselinePositionByIdRef.current,
-            committedNodes,
-          ),
+          toLiveNodes(nextNodes, readInteraction().nodeDrag.baselinePositions, committedNodes),
         )
       } else if (changesHeldNode) {
         // What the batch does to the document: removals, and the windows a settled move placed at
@@ -436,8 +423,6 @@ export function useWorkspaceCanvasApplyNodeChanges({
       applyPendingScrollbacks,
       clearAgentLaunchToken,
       clearExclusiveAnchor,
-      exclusiveNodeDragAnchorIdRef,
-      isNodeDraggingRef,
       nodeDragSession,
       normalizePosition,
       onNodesCommit,
@@ -529,9 +514,7 @@ export function useWorkspaceCanvasApplyNodeChanges({
   // The canvas is not keyed by workspace. A drag that was live when the user switched cannot be
   // finished here, and React Flow may never send its release, so the next workspace's drag must
   // not start as a continuation of it (`wasDragging` would skip its session).
-  useLayoutEffect(() => {
-    setNodeDragging(false)
-  }, [setNodeDragging, workspaceId])
+  useLayoutEffect(() => () => endNodeDragGesture(), [endNodeDragGesture])
 
   // React Flow aborts a node-handle drag when the window it grabbed leaves its node lookup, and
   // sends no release after it. The removal arrives as a write from elsewhere, not as a change
@@ -539,14 +522,12 @@ export function useWorkspaceCanvasApplyNodeChanges({
   // be the user's next click, which would act as the release. The gesture ends here with nothing
   // written: no window reaches the document, as for any other drag that does not finish.
   useEffect(() => {
-    if (!isNodeDraggingRef.current) {
+    const { isDragging, pointerAnchor } = readInteraction().nodeDrag
+    if (!isDragging) {
       return
     }
 
-    const grabbedNodeId = resolveGrabbedNodeId(
-      nodeDragSession.nodeDragPointerAnchorRef.current,
-      readInteraction().liveNodes,
-    )
+    const grabbedNodeId = resolveGrabbedNodeId(pointerAnchor, readInteraction().liveNodes)
     if (grabbedNodeId === null || nodes.some(node => node.id === grabbedNodeId)) {
       return
     }
@@ -562,7 +543,6 @@ export function useWorkspaceCanvasApplyNodeChanges({
     clearExclusiveAnchor,
     discardPendingContinuousDrag,
     endLiveNodes,
-    isNodeDraggingRef,
     nodeDragSession,
     nodes,
     readInteraction,

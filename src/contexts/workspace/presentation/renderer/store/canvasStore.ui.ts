@@ -16,6 +16,11 @@ export interface CanvasUiState {
   readonly taskEditor: TaskEditorState | null
   readonly roleCreator: RoleCreatorState | null
   readonly nodeDeleteConfirmation: NodeDeleteConfirmationState | null
+  /**
+   * The Space the keyboard "next Space" shortcut last navigated to. It is per workspace: the store
+   * is recreated on a switch, and an id from another workspace never names a Space here.
+   */
+  readonly spaceNavigationAnchorId: string | null
 }
 
 export type CanvasUiDialogKey =
@@ -46,6 +51,8 @@ export interface CanvasUiCommands {
   /** A no-op while no rename is open. */
   setSpaceRenameDraft(draft: string): void
   cancelSpaceRename(): void
+  /** An equal id is a no-op. */
+  setSpaceNavigationAnchor(spaceId: string | null): void
 }
 
 export function createInitialCanvasUiState(): CanvasUiState {
@@ -57,6 +64,7 @@ export function createInitialCanvasUiState(): CanvasUiState {
     taskEditor: null,
     roleCreator: null,
     nodeDeleteConfirmation: null,
+    spaceNavigationAnchorId: null,
   }
 }
 
@@ -95,5 +103,9 @@ export function createCanvasUiCommands(write: CanvasSliceWrite<CanvasUiState>): 
       ),
     cancelSpaceRename: () =>
       write(ui => (ui.spaceRename === null ? ui : { ...ui, spaceRename: null })),
+    setSpaceNavigationAnchor: spaceId =>
+      write(ui =>
+        ui.spaceNavigationAnchorId === spaceId ? ui : { ...ui, spaceNavigationAnchorId: spaceId },
+      ),
   }
 }

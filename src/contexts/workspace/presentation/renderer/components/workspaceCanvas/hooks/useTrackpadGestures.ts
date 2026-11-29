@@ -22,6 +22,7 @@ import {
   TRACKPAD_PAN_SCROLL_SPEED,
   VIEWPORT_INTERACTION_SETTLE_MS,
 } from '../constants'
+import { writeViewportInteractionActive } from '../../terminalNode/reactFlowState'
 import { clampNumber, resolveWheelTarget } from '../helpers'
 import type { TrackpadGestureLockState } from '../types'
 import { resolveCanvasWheelGesture } from '../wheelGestures'
@@ -87,18 +88,14 @@ export function useWorkspaceCanvasTrackpadGestures({
   } | null>(null)
 
   const markViewportInteractionActive = useCallback(() => {
-    reactFlowStore.setState({
-      coveViewportInteractionActive: true,
-    } as unknown as Parameters<typeof reactFlowStore.setState>[0])
+    writeViewportInteractionActive(reactFlowStore, true)
 
     if (interactionClearTimerRef.current !== null) {
       window.clearTimeout(interactionClearTimerRef.current)
     }
     interactionClearTimerRef.current = window.setTimeout(() => {
       interactionClearTimerRef.current = null
-      reactFlowStore.setState({
-        coveViewportInteractionActive: false,
-      } as unknown as Parameters<typeof reactFlowStore.setState>[0])
+      writeViewportInteractionActive(reactFlowStore, false)
     }, VIEWPORT_INTERACTION_SETTLE_MS)
   }, [reactFlowStore])
 

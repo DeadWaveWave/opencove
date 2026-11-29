@@ -301,6 +301,7 @@ describe('Space target mount picker through the canvas store', () => {
 
     expect(wrapper.recorder.current().readUi()).toMatchObject({
       nodeDeleteConfirmation: null,
+      spaceNavigationAnchorId: null,
       spaceTargetMountPicker: null,
       spaceRename: null,
     })

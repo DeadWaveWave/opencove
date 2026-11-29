@@ -305,9 +305,138 @@ describe('directory listing ownership', () => {
         onExpandedUrisChange,
       }),
     )
-    act(() => result.current[1](new Set([docsUri])))
+    act(() => result.current.expandDirectory(docsUri))
     expect(onExpandedUrisChange).not.toHaveBeenCalled()
-    act(() => result.current[1](previous => new Set(previous).add(designUri)))
+    act(() => result.current.expandDirectory(designUri))
     expect(onExpandedUrisChange).toHaveBeenCalledExactlyOnceWith([docsUri, designUri])
+  })
+})
+
+// S9 of #647: the hook hands out named operations instead of a React state setter, so the explorer
+// files that receive it cannot rewrite the state from its previous value.
+describe('useDirectoryExpansion operations', () => {
+  describe('uncontrolled', () => {
+    it('toggles a directory open and shut', () => {
+      const { result } = renderHook(() => useDirectoryExpansion({ rootUri }))
+
+      act(() => result.current.toggleDirectory(docsUri))
+      expect([...result.current.expanded]).toEqual([docsUri])
+
+      act(() => result.current.toggleDirectory(docsUri))
+      expect([...result.current.expanded]).toEqual([])
+    })
+
+    it('keeps the other directories open when one is toggled', () => {
+      const { result } = renderHook(() => useDirectoryExpansion({ rootUri }))
+      act(() => result.current.expandDirectory(docsUri))
+
+      act(() => result.current.toggleDirectory(designUri))
+
+      expect([...result.current.expanded].sort()).toEqual([docsUri, designUri])
+    })
+
+    it('expands a directory once and leaves an open one as it is', () => {
+      const { result } = renderHook(() => useDirectoryExpansion({ rootUri }))
+
+      act(() => result.current.expandDirectory(docsUri))
+      const expanded = result.current.expanded
+      act(() => result.current.expandDirectory(docsUri))
+
+      expect([...result.current.expanded]).toEqual([docsUri])
+      expect(result.current.expanded).toBe(expanded)
+    })
+
+    it('collapses every directory', () => {
+      const { result } = renderHook(() => useDirectoryExpansion({ rootUri }))
+      act(() => {
+        result.current.expandDirectory(docsUri)
+        result.current.expandDirectory(designUri)
+      })
+
+      act(() => result.current.collapseAll())
+
+      expect(result.current.expanded.size).toBe(0)
+    })
+
+    it('forgets what was open when the root changes', () => {
+      const { result, rerender } = renderHook(
+        ({ root }) => useDirectoryExpansion({ rootUri: root }),
+        { initialProps: { root: rootUri } },
+      )
+      act(() => result.current.expandDirectory(docsUri))
+
+      rerender({ root: 'file:///other' })
+
+      expect(result.current.expanded.size).toBe(0)
+    })
+  })
+
+  describe('controlled', () => {
+    function renderControlled(expandedUris: string[]) {
+      const onExpandedUrisChange = vi.fn()
+      const view = renderHook(() =>
+        useDirectoryExpansion({ rootUri, expandedUris, onExpandedUrisChange }),
+      )
+      return { ...view, onExpandedUrisChange }
+    }
+
+    it('reads the directories it was given', () => {
+      const { result } = renderControlled([docsUri])
+
+      expect([...result.current.expanded]).toEqual([docsUri])
+    })
+
+    it('publishes the toggled set, and nothing else changes in the hook', () => {
+      const { result, onExpandedUrisChange } = renderControlled([docsUri])
+
+      act(() => result.current.toggleDirectory(designUri))
+      expect(onExpandedUrisChange).toHaveBeenLastCalledWith([docsUri, designUri])
+
+      act(() => result.current.toggleDirectory(docsUri))
+      expect(onExpandedUrisChange).toHaveBeenLastCalledWith([designUri])
+      expect([...result.current.expanded]).toEqual([docsUri])
+    })
+
+    it('publishes an expand of a closed directory only', () => {
+      const { result, onExpandedUrisChange } = renderControlled([docsUri])
+
+      act(() => result.current.expandDirectory(docsUri))
+      expect(onExpandedUrisChange).not.toHaveBeenCalled()
+
+      act(() => result.current.expandDirectory(designUri))
+      expect(onExpandedUrisChange).toHaveBeenCalledExactlyOnceWith([docsUri, designUri])
+    })
+
+    it('publishes the empty set for collapse all, and nothing when nothing is open', () => {
+      const open = renderControlled([docsUri, designUri])
+      act(() => open.result.current.collapseAll())
+      expect(open.onExpandedUrisChange).toHaveBeenCalledExactlyOnceWith([])
+
+      const shut = renderControlled([])
+      act(() => shut.result.current.collapseAll())
+      expect(shut.onExpandedUrisChange).not.toHaveBeenCalled()
+    })
+
+    it('collapses a directory and can only collapse: a second call before the owner answers re-expands nothing', () => {
+      const { result, onExpandedUrisChange } = renderControlled([docsUri, designUri])
+
+      act(() => {
+        result.current.collapseDirectory(docsUri)
+        result.current.collapseDirectory(docsUri)
+      })
+
+      expect(onExpandedUrisChange).toHaveBeenCalledExactlyOnceWith([designUri])
+    })
+
+    it('builds on the last publish when two operations come before the owner answers', () => {
+      const { result, onExpandedUrisChange } = renderControlled([])
+
+      act(() => {
+        result.current.expandDirectory(docsUri)
+        result.current.expandDirectory(designUri)
+      })
+
+      expect(onExpandedUrisChange).toHaveBeenLastCalledWith([docsUri, designUri])
+    })
   })
 })

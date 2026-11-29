@@ -60,7 +60,7 @@ export function WorkspaceContextSubmenus({
   insertQuickPhrase,
   openQuickMenuSettings,
   closeContextMenu,
-  setOpenSubmenu,
+  closeSubmenu,
   runProjectRoleFromContextMenu,
   openRoleEditor,
   deleteProjectRole,
@@ -98,13 +98,12 @@ export function WorkspaceContextSubmenus({
   insertQuickPhrase: (phrase: QuickPhrase) => void
   openQuickMenuSettings: () => void
   closeContextMenu: () => void
-  setOpenSubmenu: React.Dispatch<React.SetStateAction<OpenSubmenu>>
+  closeSubmenu: () => void
   runProjectRoleFromContextMenu: (roleId: string) => void
   openRoleEditor: (roleId: string) => void
   deleteProjectRole: (roleId: string) => void
   setSelectedNodeLabelColorOverride: (labelColorOverride: NodeLabelColorOverride) => void
 }): React.JSX.Element {
-  const closeSubmenu = (): void => setOpenSubmenu(null)
   const shouldShowArrangeSubmenu = contextMenu.kind === 'pane' && openSubmenu === 'arrangeBy'
   const shouldShowAgentProviderSubmenu =
     contextMenu.kind === 'pane' &&
@@ -167,7 +166,7 @@ export function WorkspaceContextSubmenus({
           runQuickCommand={runQuickCommand}
           openQuickMenuSettings={() => {
             closeContextMenu()
-            setOpenSubmenu(null)
+            closeSubmenu()
             openQuickMenuSettings()
           }}
         />
@@ -185,7 +184,7 @@ export function WorkspaceContextSubmenus({
           insertQuickPhrase={insertQuickPhrase}
           openQuickMenuSettings={() => {
             closeContextMenu()
-            setOpenSubmenu(null)
+            closeSubmenu()
             openQuickMenuSettings()
           }}
         />

@@ -1,5 +1,6 @@
 import React from 'react'
-import { render, waitFor } from '@testing-library/react'
+import { waitFor } from '@testing-library/react'
+import { renderWithCanvasStore as render } from '../../support/canvasStoreTestHarness'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 declare global {

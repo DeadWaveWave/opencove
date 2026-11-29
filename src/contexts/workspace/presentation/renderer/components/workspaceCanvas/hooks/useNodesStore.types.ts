@@ -81,8 +81,6 @@ export type UpdateCanvasDocument = (
 ) => void
 
 export interface UseWorkspaceCanvasNodesStoreResult {
-  pendingScrollbackByNodeRef: React.MutableRefObject<Map<string, string>>
-  isNodeDraggingRef: React.MutableRefObject<boolean>
   bumpAgentLaunchToken: (nodeId: string) => number
   clearAgentLaunchToken: (nodeId: string) => void
   isAgentLaunchTokenCurrent: (nodeId: string, token: number) => boolean

@@ -194,8 +194,6 @@ describe('the push-away of the interactions as the canvas composes them', () => 
     preventDefault: vi.fn(),
     stopPropagation: vi.fn(),
   }
-  const selectionDraftRef = { current: null }
-  const isShiftPressedRef = { current: false }
   const interactionParams = {
     canvasRef,
     isTrackpadCanvasMode: false,
@@ -203,8 +201,6 @@ describe('the push-away of the interactions as the canvas composes them', () => 
     focusNodeTargetZoom: 1,
     websiteWindowsEnabled: true,
     websiteWindowPasteEnabled: true,
-    isShiftPressedRef,
-    selectionDraftRef,
     reactFlow: { ...reactFlow, getNodes: () => [], getNode: () => undefined },
     workspaceId: 'workspace',
     workspacePath: '/repo',
@@ -559,7 +555,6 @@ describe('the push-away of the interaction callers', () => {
         workspacePath: '/repo',
         canvasRef,
         reactFlow,
-        spaceNavigationAnchorIdRef: { current: null },
         onSpacesChange,
         nodeCreation: { createNodeForSession, createNoteNode },
         launchAgentAtFlowPosition: vi.fn(),

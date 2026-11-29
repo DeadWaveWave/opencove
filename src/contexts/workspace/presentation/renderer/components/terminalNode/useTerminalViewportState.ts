@@ -1,12 +1,10 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import { useStore, useStoreApi } from '@xyflow/react'
+import { useStoreApi } from '@xyflow/react'
 import type { Terminal } from '@xterm/xterm'
 import type { TerminalOutputScheduler } from './outputScheduler'
-import {
-  selectDragSurfaceSelectionMode,
-  selectViewportInteractionActive,
-  selectViewportZoom,
-} from './reactFlowState'
+import { selectDragSurfaceMode } from '../../store/canvasStore.selection'
+import { useCanvasSelection } from '../../store/canvasStoreContext'
+import { selectViewportInteractionActive, selectViewportZoom } from './reactFlowState'
 import { setTerminalViewportInteractionActive } from './effectiveDevicePixelRatio'
 import { applyTerminalViewportZoom } from './terminalViewportZoom'
 import { VIEWPORT_INTERACTION_SETTLE_MS } from '../workspaceCanvas/constants'
@@ -20,7 +18,7 @@ export function useTerminalViewportState({
   outputSchedulerRef: RefObject<TerminalOutputScheduler | null>
 }) {
   const store = useStoreApi()
-  const isDragSurfaceSelectionMode = useStore(selectDragSurfaceSelectionMode)
+  const isDragSurfaceSelectionMode = useCanvasSelection(selectDragSurfaceMode)
   const viewportZoomRef = useRef(selectViewportZoom(store.getState()))
   const isViewportInteractionActiveRef = useRef(selectViewportInteractionActive(store.getState()))
 
