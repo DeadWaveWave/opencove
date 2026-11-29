@@ -100,15 +100,18 @@ describe('worker sync transient recovery state', () => {
       })),
     }) as PersistedWorkspaceState
 
-  it('shows the persisted exit of the session the renderer holds, even with a recovery issue', () => {
+  it.each([
+    ['failed', 2],
+    ['exited', 0],
+  ])('shows a persisted %s of the held session, even with a recovery issue', (status, exitCode) => {
     const merged = toShellWorkspaceStateForSync(
-      withPersistedExit('fallback-shell'),
+      withPersistedExit('fallback-shell', { status, exitCode }),
       withLocalRecoveryIssue('fallback-shell'),
     )
 
     expect(merged.nodes[0]?.data).toMatchObject({
-      status: 'failed',
-      exitCode: 2,
+      status,
+      exitCode,
       endedAt: '2026-11-29T10:00:00.000Z',
       recoveryIssue: 'codex_writer_locked',
     })

@@ -248,7 +248,10 @@ describe('the renderer writes agent exit fields only for a Worker that does not 
 
     await exitAgent()
     await exitAgent()
+    await exitAgent()
 
+    // The store, not only the query count: no exit after the first may reach the renderer's write.
+    expect(agentLifecycle()).toEqual({ status: 'running', endedAt: null, exitCode: null })
     expect(
       (invoke.mock.calls as unknown as { id: string }[][]).filter(
         ([request]) => request.id === 'system.capabilities',

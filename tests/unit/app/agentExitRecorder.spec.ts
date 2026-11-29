@@ -55,6 +55,7 @@ function createStore(nodes: NodeControlNode[]) {
   }
   let revision = 1
   let conflicts = 0
+  let onConflict: (() => void) | null = null
   let hold: Promise<void> | null = null
   const writes: { revision: number; state: NodeControlAppState }[] = []
   const store: NodeControlAppStateStore = {
@@ -66,6 +67,8 @@ function createStore(nodes: NodeControlNode[]) {
       }
       if (conflicts > 0) {
         conflicts -= 1
+        // A conflicting commit by someone else: it changes the state, not only the revision.
+        onConflict?.()
         revision += 1
         return {
           ok: false,
@@ -100,8 +103,13 @@ function createStore(nodes: NodeControlNode[]) {
       return revision
     },
     nodeById: (id: string) => state.workspaces[0].nodes.find(n => n.id === id)!,
-    failNextWrites: (count: number) => {
+    failNextWrites: (count: number, mutate?: () => void) => {
       conflicts = count
+      onConflict = mutate ?? null
+    },
+    renameNode: (id: string, title: string) => {
+      state = structuredClone(state)
+      state.workspaces[0].nodes.find(n => n.id === id)!.title = title
     },
     holdWrites: () => {
       let release!: () => void
@@ -322,15 +330,77 @@ describe('agent exit recorder', () => {
     expect(f.nodeById('a').status).toBe('failed')
   })
 
-  it('drops a pending entry once its ttl has passed', async () => {
-    const f = setup([node('a', { sessionId: null })], { pendingTtlMs: 1_000 })
+  it.each([
+    [1_000, false],
+    [999, true],
+  ])(
+    'with a 1000 ms ttl, a pending exit reconciled after %i ms is recorded: %s',
+    async (elapsed, recorded) => {
+      const f = setup([node('a', { sessionId: null })], { pendingTtlMs: 1_000 })
+      f.recorder.observe({ sessionId: 's-late', exitCode: 1 })
+      await f.recorder.drain()
+      f.advance(elapsed)
+      f.rebind('a', 's-late')
+      f.recorder.reconcile(f.state)
+      await f.recorder.drain()
+      expect(f.writes).toHaveLength(recorded ? 1 : 0)
+    },
+  )
+
+  it('keeps 256 pending exits by default and evicts the oldest beyond that', async () => {
+    const f = setup([node('first', { sessionId: null }), node('last', { sessionId: null })])
+    for (let i = 0; i <= 256; i++) {
+      f.recorder.observe({ sessionId: `s-${i}`, exitCode: 1 })
+    }
+    await f.recorder.drain()
+    f.rebind('first', 's-0')
+    f.rebind('last', 's-256')
+    f.recorder.reconcile(f.state)
+    await f.recorder.drain()
+    expect(f.nodeById('first').status).toBe('running')
+    expect(f.nodeById('last').status).toBe('failed')
+  })
+
+  it('re-queues a pending exit with the endedAt observed when the process ended', async () => {
+    const f = setup([node('a', { sessionId: null })])
     f.recorder.observe({ sessionId: 's-late', exitCode: 1 })
     await f.recorder.drain()
-    f.advance(1_001)
+    f.advance(5_000)
     f.rebind('a', 's-late')
     f.recorder.reconcile(f.state)
     await f.recorder.drain()
+    expect(f.nodeById('a').endedAt).toBe(NOW.toISOString())
+  })
+
+  it('keeps an exit pending when the write throws, and records it once the store recovers', async () => {
+    const f = setup([node('a', { sessionId: 's-a' })])
+    let broken = true
+    const recorder = createAgentExitRecorder({
+      getStore: async () => {
+        if (broken) {
+          throw new Error('store unavailable')
+        }
+        return f.store
+      },
+      now: () => NOW,
+      log: f.log,
+    })
+    recorder.observe({ sessionId: 's-a', exitCode: 4 })
+    await recorder.drain()
     expect(f.writes).toHaveLength(0)
+    broken = false
+    recorder.reconcile(f.state)
+    await recorder.drain()
+    expect(f.nodeById('a')).toMatchObject({ status: 'failed', exitCode: 4 })
+  })
+
+  it('re-reads the state on a conflict retry and keeps the conflicting commit', async () => {
+    const f = setup([node('a', { sessionId: 's-a' }), node('b')])
+    f.failNextWrites(1, () => f.renameNode('b', 'renamed by another writer'))
+    f.recorder.observe({ sessionId: 's-a', exitCode: 1 })
+    await f.recorder.drain()
+    expect(f.nodeById('a').status).toBe('failed')
+    expect(f.nodeById('b').title).toBe('renamed by another writer')
   })
 
   it('evicts the oldest pending entry beyond the cap', async () => {

@@ -76,7 +76,7 @@ async function setup() {
   }
   const agent = async () =>
     normalizePersistedAppState(await store.readAppState())?.workspaces[0]?.nodes[0]
-  return { runtime, store, invoke, emitExit, agent }
+  return { runtime, store, invoke, emitExit, agent, exitListeners }
 }
 
 it('records an exit that preceded the commit that binds its session', async () => {
@@ -128,4 +128,29 @@ it('records nothing once shutdown has begun, because shutdown is what kills the 
   } finally {
     await runtime.dispose()
   }
+})
+
+it('lets a write in flight at dispose land before persistence closes, and drops its listener', async () => {
+  const { runtime, store, emitExit, agent, exitListeners } = await setup()
+  await store.writeAppState(stateWithAgent('bound-session'))
+  const realWrite = store.writeAppState
+  let release!: () => void
+  const held = new Promise<void>(resolve => {
+    release = resolve
+  })
+  let started!: () => void
+  const writeStarted = new Promise<void>(resolve => {
+    started = resolve
+  })
+  store.writeAppState = async (state, options) => {
+    started()
+    await held
+    return await realWrite(state, options)
+  }
+  emitExit('bound-session', 5)
+  await writeStarted
+  setTimeout(release, 50)
+  await runtime.dispose()
+  expect(await agent()).toMatchObject({ status: 'failed', exitCode: 5 })
+  expect(exitListeners.size).toBe(0)
 })

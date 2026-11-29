@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { jsonOutput, terminalCommand } from './terminal'
 import { withWorker, type Binding, type WorkerFixture } from './fixture'
 import type { GetNodeResult } from '../../../src/shared/contracts/dto/nodeControl'
+import type { PrepareOrReviveSessionResult } from '../../../src/shared/contracts/dto/controlSurface'
 
 const projectId = 'agent-exit-project'
 
@@ -83,6 +84,46 @@ test('the Worker records an agent exit with its code, with no renderer connected
       expect(afterRestart.status).toBe('standby')
       expect(afterRestart.exitCode).toBeUndefined()
       expect(afterRestart.endedAt).toBeUndefined()
+    },
+    { agentSessionScenario: 'exit-code-on-input' },
+  )
+})
+
+test('an agent that exited or failed but was not closed is resumed at the next start', async () => {
+  test.setTimeout(180_000)
+  await withWorker(
+    async worker => {
+      await worker.seed(projectId)
+      const failing = await worker.createTerminal(projectId, 'agent')
+      const clean = await worker.createTerminal(projectId, 'agent')
+      await expect.poll(() => worker.snapshot(failing.sessionId)).toContain('ready')
+      await expect.poll(() => worker.snapshot(clean.sessionId)).toContain('ready')
+      await writeInput(worker, failing, '3\r')
+      await writeInput(worker, clean, '0\r')
+      await expect
+        .poll(() => readNode(worker, failing), { timeout: 20_000 })
+        .toMatchObject({ status: 'failed' })
+      await expect
+        .poll(() => readNode(worker, clean), { timeout: 20_000 })
+        .toMatchObject({ status: 'exited' })
+
+      await worker.restart()
+
+      const prepared = await worker.invoke<PrepareOrReviveSessionResult>(
+        'session.prepareOrRevive',
+        {
+          workspaceId: projectId,
+          nodeIds: [failing.nodeId, clean.nodeId],
+        },
+      )
+      for (const agent of [failing, clean]) {
+        const runtime = prepared.nodes.find(node => node.nodeId === agent.nodeId)
+        expect(runtime, `${agent.nodeId} is prepared`).toBeDefined()
+        // Only recovery abandoning the conversation ('stopped') yields a fallback terminal.
+        expect(runtime!.recoveryState).not.toBe('fallback_terminal')
+        expect(runtime!.kind).toBe('agent')
+        expect(runtime!.sessionId).toBeTruthy()
+      }
     },
     { agentSessionScenario: 'exit-code-on-input' },
   )

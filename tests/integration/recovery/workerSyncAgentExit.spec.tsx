@@ -36,7 +36,7 @@ type Phase = 'plain' | 'recovery-issue' | 'publishing-new-session'
  * The Worker records the exit of the bound session in the durable state while the renderer still
  * holds the agent as running. The renderer then saves an unrelated local change.
  */
-async function run(phase: Phase) {
+async function run(phase: Phase, recordedStatus: 'exited' | 'failed' = 'failed') {
   const workspace = toShellWorkspaceState(
     ensurePersistedWorkspace({
       id: 'project',
@@ -116,13 +116,15 @@ async function run(phase: Phase) {
   hook = renderHook(() => useWorkerSyncStateUpdates({ enabled: true }))
   await waitFor(() => expect(useAppStore.getState().workspaces[0].nodes).toHaveLength(1))
 
-  const workerRecordsExit = () => {
+  const workerRecordsExit = (options: { emit?: boolean } = {}) => {
     const node = durable.workspaces[0].nodes[0]
-    node.status = 'failed'
-    node.exitCode = 2
+    node.status = recordedStatus
+    node.exitCode = recordedStatus === 'failed' ? 2 : 0
     node.endedAt = ENDED_AT
     snapshots.set(++revision, structuredClone(durable))
-    emit({ type: 'app_state.updated', operationId: 'agent.exit', revision })
+    if (options.emit !== false) {
+      emit({ type: 'app_state.updated', operationId: 'agent.exit', revision })
+    }
   }
   const rendererSave = async (position: { x: number; y: number }) => {
     await act(async () => {
@@ -137,9 +139,27 @@ async function run(phase: Phase) {
     })
     await waitFor(() => expect(durable.workspaces[0].nodes[0].position).toEqual(position))
   }
+  const rendererRelaunchesAndSaves = async () => {
+    // The renderer launched a new session; it has not seen the Worker's record of the old exit.
+    await act(async () => {
+      useAppStore.setState(state => ({
+        workspaces: state.workspaces.map(w => ({
+          ...w,
+          nodes: w.nodes.map(n => ({
+            ...n,
+            data: { ...n.data, sessionId: 'relaunched-runtime', status: 'standby' as const },
+          })),
+        })),
+      }))
+      schedulePersistedStateWrite(produce)
+      expect(await flushScheduledPersistedStateWriteAsync()).toBe(true)
+    })
+    await waitFor(() => expect(durable.workspaces[0].nodes[0].sessionId).toBe('relaunched-runtime'))
+  }
   const shown = () => useAppStore.getState().workspaces[0].nodes[0].data
   return {
     workerRecordsExit,
+    rendererRelaunchesAndSaves,
     rendererSave,
     shown,
     durableNode: () => durable.workspaces[0].nodes[0],
@@ -164,6 +184,27 @@ it('lets the persisted exit of the held session win over a local recovery issue'
   expect(t.durableNode()).toMatchObject({ status: 'failed', exitCode: 2, endedAt: ENDED_AT })
   expect(t.shown()).toMatchObject({ status: 'failed', exitCode: 2, endedAt: ENDED_AT })
 })
+
+it('does not graft the old session exit onto a relaunched session (conflicting save)', async () => {
+  const t = await run('plain')
+  await act(async () => t.workerRecordsExit({ emit: false }))
+  await t.rendererRelaunchesAndSaves()
+  expect(t.durableNode()).toMatchObject({
+    sessionId: 'relaunched-runtime',
+    status: 'standby',
+    endedAt: null,
+    exitCode: null,
+  })
+})
+
+it.each(['exited', 'failed'] as const)(
+  'lets a persisted %s win over a local recovery issue',
+  async status => {
+    const t = await run('recovery-issue', status)
+    await act(async () => t.workerRecordsExit())
+    await waitFor(() => expect(t.shown().status).toBe(status))
+  },
+)
 
 it('keeps the local lifecycle of a newer session that is being published', async () => {
   const t = await run('publishing-new-session')
