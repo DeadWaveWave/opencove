@@ -159,7 +159,16 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
       expect(
         pan.records.filter(record => record.changed.includes('viewport')).length,
       ).toBeLessThanOrEqual(1)
-      expect(pan.commits.WorkspaceCanvasInner ?? 0).toBeLessThanOrEqual(3)
+      // Count only what the pan causes. The terminal's display calibration lands after launch at a
+      // time the quiet wait above cannot bound (on macOS it can land during the pan, #781); a commit
+      // whose only changed inputs are the calibration is not the pan's.
+      const calibrationInputs = new Set(['terminalDisplayCalibration', 'terminalDisplayMetrics'])
+      const panCommits = pan.records.filter(
+        record =>
+          record.changed.length === 0 ||
+          record.changed.some(input => !calibrationInputs.has(input)),
+      )
+      expect(panCommits.length).toBeLessThanOrEqual(3)
     } finally {
       await electronApp.close()
     }
