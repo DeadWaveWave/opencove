@@ -205,8 +205,10 @@ it('closes a remote agent window through node.delete like a local one (PQ3)', as
   expect(f.requests.some(r => r.id === 'session.stopNode')).toBe(false)
 })
 
-it('reads the node itself fresh, past the selector probe’s cached read', async () => {
+it('reads the node itself fresh, past the cached read of the selector’s exact-ID probe', async () => {
   const f = fixture()
-  expect(await run(stop, f.io)).toBe(0)
+  const id = '3f2b8c1e-9d4a-4e6b-8a57-0c1d2e3f4a5b'
+  f.values['node.get'] = { node: { ...node, id, kind: 'agent', sessionId: 'session' } }
+  expect(await run(['agent', 'stop', '--node', id], f.io)).toBe(0)
   expect(f.requests.filter(r => r.id === 'node.get')).toHaveLength(2)
 })
