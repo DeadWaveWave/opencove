@@ -22,8 +22,28 @@ export type TerminalLinkStatPort = (
   reference: TerminalLinkFileReference,
 ) => Promise<TerminalLinkStatResult>
 
-/** Verifies a single identity; callers own cancellation and activation after resolution. */
+/** Callers own cancellation and activation after filesystem verification. */
 export async function resolveTerminalLinkTarget(
+  input: TerminalLinkTargetInput,
+  source: TerminalLinkSourceContext,
+  stat: TerminalLinkStatPort,
+): Promise<TerminalLinkTargetResolution> {
+  const resolution = await resolveSingleTarget(input, source, stat)
+  if (
+    input.kind === 'file' &&
+    input.fallback &&
+    resolution.status === 'unresolved' &&
+    resolution.reason === 'not_found'
+  ) {
+    return {
+      ...(await resolveSingleTarget(input.fallback, source, stat)),
+      fallback: input.fallback,
+    }
+  }
+  return resolution
+}
+
+async function resolveSingleTarget(
   input: TerminalLinkTargetInput,
   source: TerminalLinkSourceContext,
   stat: TerminalLinkStatPort,

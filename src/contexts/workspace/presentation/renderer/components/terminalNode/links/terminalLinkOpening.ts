@@ -16,6 +16,17 @@ import {
   openTerminalTargetWithSystem,
 } from '../../../utils/terminalLinkApi'
 
+export function resolvedTerminalLinkIntent(
+  intent: TerminalLinkIntent,
+  resolution: TerminalLinkTargetResolution,
+): TerminalLinkIntent {
+  if (!resolution.fallback) {
+    return intent
+  }
+  const { rawTarget, ...selection } = resolution.fallback
+  return { ...intent, text: rawTarget, target: { ...selection, path: rawTarget } }
+}
+
 export function canApproveTerminalLink(source?: TerminalLinkSourceContext): boolean {
   return !!source && (source.endpointId ?? 'local') === 'local' && hasTerminalPathConsent()
 }

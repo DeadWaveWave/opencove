@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { TerminalLinkSurface } from './TerminalLinkSurface'
 import {
   approveTerminalLink,
+  resolvedTerminalLinkIntent,
   canApproveTerminalLink,
   terminalLinkFileUri,
   openFileTarget,
@@ -130,7 +131,7 @@ export function TerminalLinkHost({
       }
     }
     const handle = (event: Event) => {
-      const intent = (event as CustomEvent<TerminalLinkIntent>).detail
+      let intent = (event as CustomEvent<TerminalLinkIntent>).detail
       if (!intent?.isCurrent()) {
         return
       }
@@ -192,6 +193,7 @@ export function TerminalLinkHost({
           if (!alive || id !== requestId.current || !intent.isCurrent()) {
             return
           }
+          intent = resolvedTerminalLinkIntent(intent, resolution)
           if (
             intent.action === 'open' &&
             resolution.status === 'unresolved' &&
@@ -212,6 +214,7 @@ export function TerminalLinkHost({
               return
             }
             resolution = approved
+            intent = resolvedTerminalLinkIntent(intent, resolution)
             intent.focusTerminal()
           }
           if (intent.action === 'open' && resolution.status === 'resolved') {
@@ -359,7 +362,12 @@ export function TerminalLinkHost({
           return
         }
         if (approved.status === 'unresolved') {
-          setView({ ...view, resolution: approved, error: undefined })
+          setView({
+            ...view,
+            intent: resolvedTerminalLinkIntent(intent, approved),
+            resolution: approved,
+            error: undefined,
+          })
           return
         }
         setView(null)

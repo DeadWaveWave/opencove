@@ -1,0 +1,50 @@
+{
+  "provider": "codex",
+  "version": "0.167.2",
+  "cols": 120,
+  "raw": "• \u001b[22mPROSE_BEGIN 说明（Sources/a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a\u001b[0m\r\n\u001b[K  中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b\u001b[0m\r\n\u001b[K  文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文/ACPClient.swift:2963）。 PROSE_END\u001b[0m\r\n\u001b[K\u001b[0m\r\n\u001b[K  • LIST_BEGIN 说明（Sources/a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a\u001b[0m\r\n\u001b[K    中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中\u001b[0m\r\n\u001b[K    b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文/ACPClient.swift:2963）。 LIST_END",
+  "rows": [
+    {
+      "text": "• PROSE_BEGIN 说明（Sources/a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a",
+      "isWrapped": false,
+      "lastFilled": 119,
+      "indent": 0
+    },
+    {
+      "text": "  中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b",
+      "isWrapped": false,
+      "lastFilled": 119,
+      "indent": 2
+    },
+    {
+      "text": "  文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文/ACPClient.swift:2963）。 PROSE_END",
+      "isWrapped": false,
+      "lastFilled": 117,
+      "indent": 2
+    },
+    {
+      "text": "",
+      "isWrapped": false,
+      "lastFilled": 0,
+      "indent": 0
+    },
+    {
+      "text": "  • LIST_BEGIN 说明（Sources/a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a",
+      "isWrapped": false,
+      "lastFilled": 120,
+      "indent": 2
+    },
+    {
+      "text": "    中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中",
+      "isWrapped": false,
+      "lastFilled": 120,
+      "indent": 4
+    },
+    {
+      "text": "    b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文/ACPClient.swift:2963）。 LIST_END",
+      "isWrapped": false,
+      "lastFilled": 119,
+      "indent": 4
+    }
+  ]
+}

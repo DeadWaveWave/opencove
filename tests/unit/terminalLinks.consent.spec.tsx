@@ -184,3 +184,44 @@ it.each([
     expect(onOpen).not.toHaveBeenCalled()
   },
 )
+
+it.each(['joined', 'fragment'] as const)(
+  'requests consent for the %s identity of a hard-wrapped file',
+  async selected => {
+    if (selected === 'fragment') {
+      stat.mockResolvedValueOnce({ reason: 'not_found' })
+    }
+    mount()
+    const link: TerminalLinkIntent = {
+      action: 'open',
+      target: {
+        kind: 'file',
+        path: '/outside/Sources/a.ts',
+        line: 23,
+        fallback: { kind: 'file', rawTarget: '/outside/ources/a.ts', line: 3 },
+      },
+      text: 'Sources/a.ts:23',
+      clientX: 10,
+      clientY: 10,
+      bufferRow: 2,
+      isCurrent: () => true,
+      focusTerminal: vi.fn(),
+    }
+    act(() => container.dispatchEvent(new CustomEvent(TERMINAL_LINK_EVENT, { detail: link })))
+    await waitFor(() => expect(onOpen).toHaveBeenCalledOnce())
+    const path = selected === 'joined' ? '/outside/Sources/a.ts' : '/outside/ources/a.ts'
+    expect(approve).toHaveBeenCalledExactlyOnceWith({ uri: `file://${path}` })
+    expect(onOpen).toHaveBeenCalledWith(
+      expect.objectContaining({ path, line: selected === 'joined' ? 23 : 3 }),
+    )
+    expect(stat.mock.calls.map(([reference]) => reference.uri)).toEqual(
+      selected === 'joined'
+        ? ['file:///outside/Sources/a.ts', 'file:///outside/Sources/a.ts']
+        : [
+            'file:///outside/Sources/a.ts',
+            'file:///outside/ources/a.ts',
+            'file:///outside/ources/a.ts',
+          ],
+    )
+  },
+)

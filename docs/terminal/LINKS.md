@@ -10,8 +10,21 @@ The renderer reads a complete soft-wrapped logical line through the public xterm
 UTF-16 string offsets are mapped to cell columns using each cell's text and width; xterm link
 ranges are one-based and inclusive. Every physical row of a link resolves to the same target.
 Scanning is bounded to 200 rows and 20,000 characters. An incomplete over-budget candidate is
-not offered as a truncated link. Hard newlines are boundaries: indentation or trailing slashes
-alone are not sufficient evidence to concatenate independent output.
+not offered as a truncated link. Hard newlines are boundaries except for file candidates whose
+upper row fills the right edge (at most one empty cell, measured with real Claude Code / Codex
+TUIs at 60/90/120 columns). Those candidates may span a chain of hard-broken rows, omitting
+continuation indentation. Their range covers both halves and their snapshot fingerprints every
+participating row, including indentation and hard/soft-wrap state. URLs never use this exception.
+Indentation or trailing slashes alone are not sufficient evidence to concatenate output.
+
+A cross-row file candidate is speculative until filesystem stat verifies the joined path on
+activation. Only `not_found` falls back to the originally detected fragment on the clicked
+logical line, with that fragment's original editor selection and consent behavior. Other failures
+(including `not_approved`, `outside_mount`, `forbidden`, and `unavailable`) retain the joined
+identity and existing error/consent flow. This preserves the filesystem boundary as authority;
+detection itself performs no IO.
+A hard-wrap chain that exceeds the scan budget is not joined; its rows keep the links they have
+without joining.
 
 Full-width/CJK punctuation and ideographic space (U+3000) delimit automatically detected paths
 and URLs, while CJK letters remain valid path characters (`docs/设计说明.md`, `报告/第一版.md:3`).
