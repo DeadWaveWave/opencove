@@ -57,7 +57,7 @@ describe('Worker ended-turn archive lifecycle', () => {
     expect(checkpoint).toHaveBeenCalledTimes(3) // Startup, periodic cycle, shutdown.
   })
 
-  it('refreshes durable nodes for periodic orphan cleanup', async () => {
+  it('refreshes the durable membership projection on every maintenance run', async () => {
     vi.useFakeTimers()
     const archive = new InMemoryAgentTurnArchive()
     const sweep = vi.spyOn(archive, 'sweep')
@@ -73,11 +73,13 @@ describe('Worker ended-turn archive lifecycle', () => {
         })),
     })
     await runtime.start()
-    expect(sweep.mock.calls[0][1]).toEqual(new Set(['old-node']))
+    expect(sweep).toHaveBeenCalledWith(expect.any(Number)) // Age and caps only: no membership set.
+    expect(runtime.membership('old-node')).toBe('member')
     nodeId = 'new-node'
     runtime.port.append(endedTurn({ nodeId }))
     await vi.advanceTimersByTimeAsync(3 * 60 * 60 * 1000)
-    expect(sweep.mock.calls[1][1]).toEqual(new Set(['new-node']))
+    expect(runtime.membership('new-node')).toBe('member')
+    expect(runtime.membership('old-node')).toBe('absent')
     expect(runtime.port.getExact({ nodeId, turnId: 'turn' })).toMatchObject({ status: 'found' })
     runtime.dispose()
   })

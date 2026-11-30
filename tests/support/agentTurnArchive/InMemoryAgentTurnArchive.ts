@@ -17,6 +17,7 @@ export class InMemoryAgentTurnArchive implements AgentTurnArchive {
   readonly getExactBySession: AgentTurnArchive['getExactBySession']
   readonly clearNode: AgentTurnArchive['clearNode']
   readonly revokeNodes: AgentTurnArchive['revokeNodes']
+  readonly getLatest: AgentTurnArchive['getLatest']
   readonly captureWatermark: AgentTurnArchive['captureWatermark']
   readonly sweep: AgentTurnArchive['sweep']
   readonly checkpoint: AgentTurnArchive['checkpoint']
@@ -63,6 +64,7 @@ export class InMemoryAgentTurnArchive implements AgentTurnArchive {
         const ids = new Set(nodeIds)
         rows = rows.filter(row => !ids.has(row.nodeId))
       },
+      getLatest: nodeId => rows.findLast(row => row.nodeId === nodeId),
       captureWatermark: () => seq,
       sweep(now, existing, through = seq) {
         let remaining = limits.sweepBatch as number

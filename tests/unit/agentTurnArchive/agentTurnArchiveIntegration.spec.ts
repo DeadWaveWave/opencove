@@ -173,16 +173,34 @@ it.each(['unavailable', 'throw'] as const)(
   },
 )
 
-it('revokes both cached and archived history, including late ends from the removed owner', () => {
-  const archive = new InMemoryAgentTurnArchive({ now: () => 100 })
-  const r = registry(archive)
+it('keeps cached and archived history after removal; late ends of a member are archived; clear removes', () => {
+  const members = new Set(['node'])
+  const archive = new InMemoryAgentTurnArchive({
+    now: () => 100,
+    membership: id => (id === undefined || members.has(id) ? 'member' : 'absent'),
+  })
+  const r = new AgentRunStateRegistry({
+    epoch: 'e',
+    now: () => 100,
+    createTurnId: () => 'turn',
+    schedule: () => () => {},
+    archive,
+    membership: id => (id === undefined || members.has(id) ? 'member' : 'absent'),
+  })
   r.register({ sessionId: 's', incarnation: 'i', provider: 'claude-code', nodeId: 'node' })
   finish(r)
-  r.revokeNodes(['node'])
+  members.delete('node') // Close: the node leaves the workspace; nothing is revoked.
+  for (const locator of [{ nodeId: 'node' }, { sessionId: 's' }]) {
+    expect(r.finalMessage({ ...locator, turnId: 'turn' })).toMatchObject({
+      message: 'reply',
+      persisted: true,
+    })
+  }
+  expect(archive.getExact({ nodeId: 'node', turnId: 'turn' })).toMatchObject({ status: 'found' })
+  members.add('node') // A member's late end is archived normally.
+  expect(archive.append(endedTurn({ turnId: 'late' }))).toEqual({ status: 'persisted' })
+  expect(r.clearHistory('node')).toMatchObject({ archive: { status: 'cleared', removed: 2 } })
   expect(() => r.finalMessage({ nodeId: 'node', turnId: 'turn' })).toThrow(
-    expect.objectContaining({ details: { reason: 'turn_not_found' } }),
-  )
-  expect(() => r.finalMessage({ sessionId: 's', turnId: 'turn' })).toThrow(
     expect.objectContaining({ details: { reason: 'turn_not_found' } }),
   )
 })

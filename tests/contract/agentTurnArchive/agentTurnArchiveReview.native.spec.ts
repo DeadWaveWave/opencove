@@ -43,65 +43,33 @@ describeWithElectronNativeModules('ended-turn archive review fixes', () => {
     vi.restoreAllMocks()
   })
 
-  it('preserves concurrent appends above the captured orphan watermark', () => {
+  it('keeps closed-node rows across a restart, hidden only while membership is unknown', () => {
     const dir = root()
     const archive = open(dir)
-    archive.append(endedTurn({ nodeId: 'old' }))
-    const through = archive.captureWatermark()!
-    archive.append(endedTurn({ nodeId: 'new' }))
-    archive.sweep(100, new Set(['old']), through)
-    expect(archive.getExact({ nodeId: 'new', turnId: 'turn' })).toMatchObject({ status: 'found' })
-  })
-
-  it('hides crash-surviving deleted rows on reopen before bounded cleanup reaches them', () => {
-    const dir = root()
-    const archive = open(dir)
-    const survivors = new Set(Array.from({ length: 256 }, (_, i) => `n${i}`))
-    for (const nodeId of [...survivors, 'deleted']) {
+    for (const nodeId of ['closed', 'other']) {
       archive.append(endedTurn({ nodeId, sessionId: nodeId }))
     }
-    // Simulate a crash between the workspace deletion and archive revocation.
     archive.dispose()
     let known = false
     const reopened = open(dir, id =>
-      !known ? 'unknown' : id === undefined || survivors.has(id) ? 'member' : 'absent',
+      !known ? 'unknown' : id === undefined || id === 'other' ? 'member' : 'absent',
     )
-    expect(reopened.getExact({ nodeId: 'deleted', turnId: 'turn' })).toEqual({
+    expect(reopened.getExact({ nodeId: 'closed', turnId: 'turn' })).toEqual({
       status: 'unavailable',
     })
+    expect(reopened.getLatest('closed')).toEqual({ status: 'unavailable' })
     known = true
-    expect(reopened.sweep(100, survivors)).toEqual({ status: 'more' })
-    expect(reopened.getExact({ nodeId: 'deleted', turnId: 'turn' })).toEqual({ status: 'absent' })
-    expect(reopened.getExactBySession({ sessionId: 'deleted', turnId: 'turn' })).toEqual({
-      status: 'absent',
+    expect(reopened.getExact({ nodeId: 'closed', turnId: 'turn' })).toMatchObject({
+      status: 'found',
     })
-    expect(reopened.sweep(100, survivors)).toEqual({ status: 'complete' })
+    expect(reopened.getExactBySession({ sessionId: 'closed', turnId: 'turn' })).toMatchObject({
+      status: 'found',
+    })
+    expect(reopened.getLatest('closed')).toMatchObject({ status: 'found' })
+    expect(reopened.sweep(100)).toEqual({ status: 'complete' })
     expect(
-      connect(dir).prepare("SELECT 1 FROM ended_turns WHERE node_id = 'deleted'").get(),
-    ).toBeUndefined()
-  })
-
-  it('does not expose rows after failed revocation and restart', () => {
-    const dir = root()
-    const archive = open(dir)
-    archive.append(endedTurn())
-    const locker = connect(dir)
-    locker.exec('BEGIN IMMEDIATE')
-    archive.revokeNodes(['node'])
-    locker.exec('ROLLBACK')
-    const reopened = open(dir, () => 'absent')
-    expect(reopened.getExact({ nodeId: 'node', turnId: 'turn' })).toEqual({ status: 'absent' })
-    expect(reopened.getExactBySession({ sessionId: 'original-session', turnId: 'turn' })).toEqual({
-      status: 'absent',
-    })
-  })
-
-  it('deletes durable rows before disabling on revocation overflow', () => {
-    const dir = root()
-    const archive = open(dir)
-    archive.append(endedTurn({ nodeId: 'n20000' }))
-    archive.revokeNodes(Array.from({ length: 20_001 }, (_, i) => `n${i}`))
-    expect(connect(dir).prepare('SELECT COUNT(*) AS n FROM ended_turns').get()).toEqual({ n: 0 })
+      connect(dir).prepare("SELECT 1 FROM ended_turns WHERE node_id = 'closed'").get(),
+    ).toBeDefined()
   })
 
   it.each([

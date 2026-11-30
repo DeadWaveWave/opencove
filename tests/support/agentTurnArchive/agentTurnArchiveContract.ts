@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import type {
   AgentTurnArchive,
   AgentTurnArchiveInput,
+  ArchiveMembership,
 } from '../../../src/contexts/agent/application/AgentTurnArchive'
 
 export function endedTurn(overrides: Partial<AgentTurnArchiveInput> = {}): AgentTurnArchiveInput {
@@ -22,7 +23,7 @@ export function endedTurn(overrides: Partial<AgentTurnArchiveInput> = {}): Agent
 }
 
 export function agentTurnArchiveContract(
-  create: (options: { now: () => number }) => AgentTurnArchive,
+  create: (options: { now: () => number; membership?: ArchiveMembership }) => AgentTurnArchive,
 ) {
   it('preserves immutable identity, empty replies and metadata-only ends', () => {
     let now = 100
@@ -108,7 +109,7 @@ export function agentTurnArchiveContract(
     }
   })
 
-  it('revokes both selectors and refuses late appends, while classifying excluded ownership', () => {
+  it('classifies unbound and remote ends as memory only', () => {
     const archive = create({ now: () => 100 })
     try {
       expect(archive.append(endedTurn({ nodeId: null }))).toEqual({
@@ -119,35 +120,67 @@ export function agentTurnArchiveContract(
         status: 'memory_only',
         reason: 'remote',
       })
-      archive.append(endedTurn())
-      archive.revokeNodes(['node'])
-      expect(archive.getExact({ nodeId: 'node', turnId: 'turn' })).toEqual({ status: 'absent' })
-      expect(archive.getExactBySession({ sessionId: 'original-session', turnId: 'turn' })).toEqual({
-        status: 'absent',
-      })
-      expect(archive.append(endedTurn())).toEqual({ status: 'memory_only', reason: 'deleted' })
     } finally {
       archive.dispose()
     }
   })
 
-  it('sweeps orphan rows in bounded batches without deleting surviving nodes', () => {
+  it('keeps the rows of a node that left the workspace: only clearNode, age and caps remove them', () => {
+    let members: 'member' | 'absent' = 'member'
+    let now = 100
+    const archive = create({
+      now: () => now,
+      membership: id => (id === undefined ? 'member' : members),
+    })
+    try {
+      archive.append(endedTurn())
+      members = 'absent'
+      expect(archive.getExact({ nodeId: 'node', turnId: 'turn' })).toMatchObject({
+        status: 'found',
+      })
+      expect(archive.getExactBySession({ sessionId: 'original-session', turnId: 'turn' })).toEqual(
+        archive.getExact({ nodeId: 'node', turnId: 'turn' }),
+      )
+      expect(archive.getLatest('node')).toMatchObject({ status: 'found' })
+      // A sweep and a late end of the closed node's session never revoke.
+      expect(archive.sweep(now)).toEqual({ status: 'complete' })
+      expect(archive.append(endedTurn({ turnId: 'late' }))).toEqual({ status: 'persisted' })
+      expect(archive.getExact({ nodeId: 'node', turnId: 'turn' })).toMatchObject({
+        status: 'found',
+      })
+      now += 29 * 24 * 60 * 60 * 1000
+      archive.sweep(now)
+      expect(archive.getExact({ nodeId: 'node', turnId: 'turn' })).toMatchObject({
+        status: 'found',
+      })
+      expect(archive.clearNode('node')).toEqual({ status: 'cleared', removed: 2 })
+      expect(archive.getLatest('node')).toEqual({ status: 'absent' })
+    } finally {
+      archive.dispose()
+    }
+  })
+
+  it('returns the newest row of one node from getLatest', () => {
     const archive = create({ now: () => 100 })
     try {
-      for (let i = 0; i < 266; i++) {
-        archive.append(endedTurn({ nodeId: `node-${i}` }))
-      }
-      const existing = new Set(['node-0'])
-      archive.sweep(100, existing)
-      expect(archive.getExact({ nodeId: 'node-0', turnId: 'turn' })).toMatchObject({
+      expect(archive.getLatest('node')).toEqual({ status: 'absent' })
+      archive.append(endedTurn({ turnId: 'a', message: 'first' }))
+      archive.append(endedTurn({ nodeId: 'other', turnId: 'z' }))
+      archive.append(endedTurn({ turnId: 'b', message: 'second' }))
+      expect(archive.getLatest('node')).toMatchObject({
         status: 'found',
+        record: { turnId: 'b', message: 'second' },
       })
-      expect(archive.getExact({ nodeId: 'node-1', turnId: 'turn' })).toEqual({ status: 'absent' })
-      expect(archive.getExact({ nodeId: 'node-265', turnId: 'turn' })).toMatchObject({
-        status: 'found',
-      })
-      archive.sweep(100, existing)
-      expect(archive.getExact({ nodeId: 'node-265', turnId: 'turn' })).toEqual({ status: 'absent' })
+    } finally {
+      archive.dispose()
+    }
+  })
+
+  it('answers getLatest as unavailable while membership is unknown', () => {
+    const archive = create({ now: () => 100, membership: () => 'unknown' })
+    try {
+      archive.append(endedTurn())
+      expect(archive.getLatest('node')).toEqual({ status: 'unavailable' })
     } finally {
       archive.dispose()
     }

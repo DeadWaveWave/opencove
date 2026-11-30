@@ -4,5 +4,7 @@ import { InMemoryAgentTurnArchive } from '../../support/agentTurnArchive/InMemor
 import { agentTurnArchiveContract } from '../../support/agentTurnArchive/agentTurnArchiveContract'
 
 describe('ended-turn archive in memory', () => {
-  agentTurnArchiveContract(({ now }) => new InMemoryAgentTurnArchive({ now }))
+  agentTurnArchiveContract(
+    ({ now, membership }) => new InMemoryAgentTurnArchive({ now, membership }),
+  )
 })

@@ -89,3 +89,19 @@ it('says a remote turn cannot be read here without sending the reader to another
   expect(error.code).toBe('agent.final_message_unavailable')
   expect(error.exitCode).toBe(1)
 })
+
+it('explains an unknown turn of a closed window without pointing at agent get', () => {
+  const error = presentAgentTurnError(
+    new CliError('agent.final_message_unavailable', 1, 'Unavailable', undefined, {
+      reason: 'turn_not_found',
+      nodeClosed: true,
+    }),
+    { nodeId: 'node-123456', turnId: 't1' },
+  )
+  expect(error.message).toBe(
+    'Turn t1 is not among the replies OpenCove kept for this closed window.',
+  )
+  expect(error.hint).toContain('opencove agent read --node node-123456')
+  expect(error.hint).not.toContain('agent get')
+  expect(error.details).toMatchObject({ reason: 'turn_not_found', nodeClosed: true })
+})
