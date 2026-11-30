@@ -113,6 +113,8 @@ export function registerSystemHandlers(
           eventStreamV1: deps.hasEventStream === true,
           // The Worker records agent exits; a renderer must not write exit fields beside it.
           agentExitObservationV1: true,
+          // Closing a window keeps its replies readable by node ID; an older Worker revokes them.
+          agentHistoryAfterCloseV1: true,
           managedClaudeResumeBindingV1: true,
           managedClaudeResumeBindingDeliveryV1: true,
           managedClaudeResumeBindingWritesEnabled: managedClaudeWritesEnabled(),

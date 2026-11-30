@@ -231,7 +231,7 @@ Terminal:
 - `agent stop` 等同于界面里的 Close：只支持 agent 窗口，经 Worker 的 `node.delete` 删除节点并结束其进程，下次启动不会恢复它；已退出的 agent 窗口同样被关闭。远端 agent 窗口也允许，和界面 Close 一致。
 - 返回 `{nodeId, sessionId, closed: true, runtimeCleanup: {attempted, ok}}`，exit 0；进程无法确认停止时 stderr 给出提示，exit 仍为 0，因为窗口已不在。
 - terminal 被拒绝（exit 1，`node.unsupported_operation`）：关闭 terminal 也会结束其 shell，提示使用 `node delete --node <id>`；不发送终端输入。
-- 关闭后回复保留 30 天，可用完整 node ID 读取（`agent read --node <id>`），见 `agent history clear`。
+- 关闭后每条回复自记录起保留 30 天，可用完整 node ID 读取（`agent read --node <id>`），见 `agent history clear`。
 - 插件的 `host.agents.stop` / `host.terminals.stop` 不变：结束当前会话、保留窗口，下次启动照常恢复。
 
 Delete:

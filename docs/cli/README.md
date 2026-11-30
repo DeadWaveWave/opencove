@@ -198,13 +198,14 @@ Agent/terminal updates accept a nonblank title and/or a frame and reject all dat
 
 `opencove agent stop --node "Lead"` closes an agent window, the same as Close in the app: the node and its
 process end through the Worker's `node.delete`, and the next start does not resume it. Its replies stay
-readable by full node ID for 30 days (`opencove agent read --node <id>`). It works on remote agent windows
+readable by full node ID, each for 30 days after it was recorded (`opencove agent read --node <id>`). It works on remote agent windows
 too, like Close in the app. An agent that already exited is closed as well.
 The result is `{nodeId, sessionId, closed: true, runtimeCleanup: {attempted, ok}}` with exit 0; if the
 process could not be confirmed stopped, a notice goes to stderr and the exit code stays 0, because the
 window is gone. Terminals are refused (exit 1, `node.unsupported_operation`): closing one also ends its
 shell, so use `opencove node delete --node <id>` to do that on purpose. Close only agents you started or
 were asked to close, and read their reply first if you need it.
+Against a Worker that does not advertise `features.agentHistoryAfterCloseV1`, it adds one stderr notice that the closed window's replies may not stay readable (an older Worker revokes them on removal); the exit code is unchanged.
 The plugin `host.agents.stop` and `host.terminals.stop` are unchanged: they end the session and keep the
 window, which the next start resumes like any existing window. `session.stopNode` no longer takes `agentOnly`;
 `api ops` lists no dedicated command for it.
@@ -488,8 +489,8 @@ never grants readiness or proves steering consumption. Retention upper bounds ar
 ends count. Smaller memory caches may evict earlier. Oversized purges leave new turns
 memory-only (`retention_backlog`) while bounded cleanup makes room for future records.
 
-Closing or deleting the window keeps its replies readable by full node ID for 30 days (at
-most 60): `agent read --node <full id> [--turn <turnId>]` returns them with `nodeClosed: true`,
+Closing or deleting the window keeps its replies readable by full node ID, each for 30 days after it was
+recorded (at most 60 per node): `agent read --node <full id> [--turn <turnId>]` returns them with `nodeClosed: true`,
 also after a Worker restart. Names and ID prefixes of a closed window stay unresolved, and an
 ID with no kept reply is `node.not_found`. Use `agent history clear` to remove them sooner;
 nothing erases provider transcripts, existing backups or forensic remnants.

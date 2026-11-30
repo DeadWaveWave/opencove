@@ -140,8 +140,8 @@ never grants readiness or proves steering consumption. Retention upper bounds ar
 ends count. Smaller memory caches may evict earlier. Oversized purges leave new turns
 memory-only (`retention_backlog`) while bounded cleanup makes room for future records.
 
-Closing or deleting the window keeps its replies readable by full node ID for 30 days (at
-most 60): `agent read --node <full id> [--turn <turnId>]` returns them with `nodeClosed: true`,
+Closing or deleting the window keeps its replies readable by full node ID, each for 30 days after it was
+recorded (at most 60 per node): `agent read --node <full id> [--turn <turnId>]` returns them with `nodeClosed: true`,
 also after a Worker restart. Names and ID prefixes of a closed window stay unresolved, and an
 ID with no kept reply is `node.not_found`. Use `agent history clear` to remove them sooner;
 nothing erases provider transcripts, existing backups or forensic remnants.

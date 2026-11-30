@@ -5,7 +5,7 @@ exports[`documents named-window commands offline: "agent" 1`] = `
 
 Close an agent window
 
-Close an agent window, the same as Close in the app: the node and its process end and the next start does not resume it. Its replies stay readable by full node ID for 30 days (opencove agent read --node <id>). Terminals are refused: closing a terminal also ends its shell, so run opencove node delete --node <id> to do that on purpose.
+Close an agent window, the same as Close in the app: the node and its process end and the next start does not resume it. Its replies stay readable by full node ID, each for 30 days after it was recorded (opencove agent read --node <id>). Terminals are refused: closing a terminal also ends its shell, so run opencove node delete --node <id> to do that on purpose.
 
 Returns {nodeId, sessionId, closed: true, runtimeCleanup: {attempted, ok}}. An agent that already exited is closed too. If the process could not be confirmed stopped, a notice goes to stderr and the exit code stays 0, because the window is gone. Close only agents you started or were asked to close; read their reply first if you need it. Stopping never sends terminal input.
 

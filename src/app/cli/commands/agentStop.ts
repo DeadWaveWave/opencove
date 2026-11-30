@@ -1,8 +1,19 @@
 import type { DeleteNodeResult, GetNodeResult } from '../../../shared/contracts/dto/nodeControl'
-import { defineCommand } from '../core/command'
+import type { ControlSurfaceCapabilitiesResult } from '../../../shared/contracts/dto'
+import { defineCommand, type CommandContext } from '../core/command'
 import { CliError } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
 import { stringOption } from './nodes'
+
+/** The window is already gone: an unreadable answer must not turn the close into a failure. */
+async function workerKeepsRepliesAfterClose(ctx: CommandContext): Promise<boolean> {
+  try {
+    const result = (await ctx.invoke('system.capabilities', {})) as ControlSurfaceCapabilitiesResult
+    return result.features?.agentHistoryAfterCloseV1 === true
+  } catch {
+    return true
+  }
+}
 
 export const agentStopCommand = defineCommand({
   path: ['agent', 'stop'],
@@ -10,7 +21,7 @@ export const agentStopCommand = defineCommand({
   mutation: true,
   summary: 'Close an agent window',
   description: [
-    'Close an agent window, the same as Close in the app: the node and its process end and the next start does not resume it. Its replies stay readable by full node ID for 30 days (opencove agent read --node <id>). Terminals are refused: closing a terminal also ends its shell, so run opencove node delete --node <id> to do that on purpose.',
+    'Close an agent window, the same as Close in the app: the node and its process end and the next start does not resume it. Its replies stay readable by full node ID, each for 30 days after it was recorded (opencove agent read --node <id>). Terminals are refused: closing a terminal also ends its shell, so run opencove node delete --node <id> to do that on purpose.',
     'Returns {nodeId, sessionId, closed: true, runtimeCleanup: {attempted, ok}}. An agent that already exited is closed too. If the process could not be confirmed stopped, a notice goes to stderr and the exit code stays 0, because the window is gone. Close only agents you started or were asked to close; read their reply first if you need it. Stopping never sends terminal input.',
   ].join('\n\n'),
   options: { node: stringOption('Node ID', true) },
@@ -55,6 +66,11 @@ export const agentStopCommand = defineCommand({
     if (runtimeCleanup.attempted && !runtimeCleanup.ok) {
       ctx.io.stderr.write(
         'Notice: the window was closed, but OpenCove could not confirm that its agent process stopped.\n',
+      )
+    }
+    if (!(await workerKeepsRepliesAfterClose(ctx))) {
+      ctx.io.stderr.write(
+        'Notice: this OpenCove Worker is older than the CLI; the closed window’s replies may not stay readable.\n',
       )
     }
     return { nodeId, sessionId: node.sessionId ?? null, closed: true, runtimeCleanup }

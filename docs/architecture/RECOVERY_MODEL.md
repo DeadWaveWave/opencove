@@ -170,7 +170,7 @@ Close/delete:
 
 - Node deletion removes durable node and space membership.
 - Close has one path: the app's Close and the Worker's `node.delete` (so `opencove agent stop`, which closes agent windows only) remove the node, clean up its runtime and write the same task agent-session record. Plugin `stop` ends the session and keeps the window.
-- Removal keeps the node's ended-turn replies readable by full node ID for 30 days (Space archive and project removal too); the archive never revokes on removal.
+- Removal keeps the node's ended-turn replies readable by full node ID, each for 30 days after it was recorded (Space archive and project removal too); the archive never revokes on removal.
 - Runtime cleanup is best-effort and must not block durable removal forever.
 - Forget/archive semantics must be explicit.
 - Space archive must calculate a target subtree first, then remove only those Spaces and nodes from durable state.

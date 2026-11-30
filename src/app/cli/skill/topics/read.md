@@ -37,7 +37,7 @@ Hook replies (≤64 KiB UTF-8), outcome and IDs are private. Exact archived loca
 survive restarts without a live agent and return the original session ID. Archive caps: 60
 turns/node, 30 days, 20,000 global records and 128 MiB of message text. JSON includes persisted and
 memoryOnlyReason when false; archive_unavailable differs from a miss. Closing or deleting the window
-keeps its replies readable by full node ID for 30 days: `agent read --node <full id>` returns them
+keeps its replies readable by full node ID, each for 30 days after it was recorded: `agent read --node <full id>` returns them
 with nodeClosed: true, also after a restart; names and ID prefixes of a closed window stay
 unresolved and an ID with nothing kept is node.not_found. Provider transcripts and existing
 backups are unaffected. No prompt text or delivery records are archived. `opencove agent history clear --node <selector>` deletes a node's stored replies

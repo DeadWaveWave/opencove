@@ -140,7 +140,7 @@ opencove agent stop --node "Lead"
 
 `agent stop` is Close: the node and its process end and the next start does not resume it. It returns
 `{nodeId, sessionId, closed: true, runtimeCleanup}` (exit 0; also for an exited or remote agent), and
-replies stay readable by full node ID for 30 days (`agent read --node <id>`). A terminal is refused
+replies stay readable by full node ID for 30 days after each was recorded (`agent read --node <id>`). A terminal is refused
 (exit 1): use `node delete --node <id>` to end its shell on purpose.
 
 ## Creation lineage and parent selectors

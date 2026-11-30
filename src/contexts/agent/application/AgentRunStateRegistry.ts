@@ -261,10 +261,27 @@ export class AgentRunStateRegistry {
             [...this.entries.values()],
             this.ports,
           )
-        : closed && !entry && input.promptId === undefined
-          ? this.closedNodeLatest(nodeId)
+        : closed && input.promptId === undefined
+          ? this.readClosedNode(entry, input, nodeId)
           : readRunFinalMessage(entry, input)
     return closed ? { ...message, nodeClosed: true as const } : message
+  }
+  /**
+   * A closed node's lingering entry answers first; when it ended no turn (or its history was
+   * cleared), the archive answers, and an ID with nothing kept is no node.
+   */
+  private readClosedNode(entry: Entry | undefined, input: FinalMessageSelector, nodeId: string) {
+    if (entry) {
+      try {
+        return readRunFinalMessage(entry, input)
+      } catch (error) {
+        const { code, details } = error as { code?: string; details?: { reason?: string } }
+        if (code !== 'agent.final_message_unavailable' || details?.reason !== 'no_ended_turn') {
+          throw error
+        }
+      }
+    }
+    return this.closedNodeLatest(nodeId)
   }
   /** An unbound closed node answers from what the archive kept; an ID with nothing kept is no node. */
   private closedNodeLatest(nodeId: string) {
