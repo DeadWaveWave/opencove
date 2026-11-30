@@ -13,6 +13,7 @@ import {
   renderInCanvasDocument,
 } from '../../support/canvasDocumentHarness'
 import { storeBackedChannelsOf } from '../../support/workspaceCanvasStoreHarness'
+import { commitCanvasDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
 
 function node(id: string, uri?: string): Node<TerminalNodeData> {
   return {
@@ -335,5 +336,84 @@ describe('workspace document navigation', () => {
     expect(options.expandNode).toHaveBeenCalledWith('remote-document')
     expect(options.reactFlow.setCenter).toHaveBeenLastCalledWith(500, 300, expect.any(Object))
     expect(result.current.navigationByNode.get('remote-document')?.line).toBe(9)
+  })
+
+  // S9 PR 4: the canvas renders for configuration only, so a document write reaches the pruning
+  // through the hook's own subscription. Each row writes the document once and does not re-render
+  // the host: `rerender()` would hide a hook that reads the document at render.
+  describe('prunes on a document write without a render of its host', () => {
+    async function openIntents() {
+      const { options, uri } = fixture()
+      options.openExplorerSpaceId = 'remote-space'
+      const view = renderInCanvasDocument(() => useWorkspaceDocumentNavigation(options), {
+        workspaceId: options.workspaceId,
+      })
+      await act(async () => {
+        await view.result.current.openFileLink('terminal', {
+          uri,
+          mountId: 'remote-mount',
+          line: 12,
+        })
+        await view.result.current.openFileLink('terminal', {
+          uri: 'file:///repo/subdir',
+          mountId: 'remote-mount',
+          kind: 'directory',
+        })
+      })
+      expect(view.result.current.navigationByNode.has('remote-document')).toBe(true)
+      expect(view.result.current.directoryTarget).not.toBeNull()
+      return { result: view.result, workspaceId: options.workspaceId }
+    }
+
+    it('drops the intent of a node that the write removes', async () => {
+      const { result, workspaceId } = await openIntents()
+      act(() => {
+        commitCanvasDocument(workspaceId, document => ({
+          ...document,
+          nodes: document.nodes.filter(entry => entry.id !== 'remote-document'),
+        }))
+      })
+      expect(result.current.navigationByNode.size).toBe(0)
+    })
+
+    it('drops the intent of a node whose document URI the write changes', async () => {
+      const { result, workspaceId } = await openIntents()
+      act(() => {
+        commitCanvasDocument(workspaceId, document => ({
+          ...document,
+          nodes: document.nodes.map(entry =>
+            entry.id === 'remote-document'
+              ? { ...entry, data: { ...entry.data, document: { uri: 'file:///repo/other.ts' } } }
+              : entry,
+          ),
+        }))
+      })
+      expect(result.current.navigationByNode.size).toBe(0)
+    })
+
+    it('drops the directory target of a Space that the write removes', async () => {
+      const { result, workspaceId } = await openIntents()
+      act(() => {
+        commitCanvasDocument(workspaceId, document => ({
+          ...document,
+          spaces: document.spaces.filter(space => space.id !== 'remote-space'),
+        }))
+      })
+      expect(result.current.directoryTarget).toBeNull()
+    })
+
+    it('drops the directory target of a Space that the write mounts elsewhere', async () => {
+      const { result, workspaceId } = await openIntents()
+      act(() => {
+        commitCanvasDocument(workspaceId, document => ({
+          ...document,
+          spaces: document.spaces.map(space =>
+            space.id === 'remote-space' ? { ...space, targetMountId: 'replacement-mount' } : space,
+          ),
+        }))
+      })
+      expect(result.current.directoryTarget).toBeNull()
+      expect(result.current.navigationByNode.size).toBe(1)
+    })
   })
 })
