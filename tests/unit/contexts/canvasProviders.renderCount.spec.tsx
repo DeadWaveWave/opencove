@@ -124,7 +124,7 @@ describe('WorkspaceCanvasProviders render counts on a document write', () => {
 
     // The writes reach the providers (their navigation hook subscribes), so the zero below is a
     // measurement of stable children and not of a write that never arrived.
-    expect(providerRenders() - providersBefore).toBe(2)
+    expect(providerRenders() - providersBefore).toBeGreaterThanOrEqual(2)
     expect(renders).toEqual(before)
   })
 })

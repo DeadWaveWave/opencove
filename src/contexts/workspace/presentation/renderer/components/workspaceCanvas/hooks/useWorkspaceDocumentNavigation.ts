@@ -5,12 +5,16 @@ import {
   type DocumentNavigationIntent,
 } from '../../../../../domain/documentNavigation'
 import type { WorkspaceDocumentNavigation } from '../WorkspaceDocumentNavigationContext'
-import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import { useCanvasDocument, useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import type { WorkspaceDocument } from '../../../store/workspaceDocument'
 import { resolveFilesystemNodeMountId } from '../filesystemNodeBinding'
 import {
   useWorkspaceDocumentOpening,
   type WorkspaceDocumentOpeningArgs,
 } from './useWorkspaceDocumentOpening'
+
+const selectNodes = (document: WorkspaceDocument) => document.nodes
+const selectSpaces = (document: WorkspaceDocument) => document.spaces
 
 export function useWorkspaceDocumentNavigation(
   options: WorkspaceDocumentOpeningArgs & {
@@ -32,9 +36,11 @@ export function useWorkspaceDocumentNavigation(
   const aliveRef = useRef(true)
   const activeWorkspaceRef = useRef(workspaceId)
   activeWorkspaceRef.current = workspaceId
-  // Read at render for the two effects that prune what the canvas no longer holds: the canvas
-  // renders again when its document changes, and the arrays keep their identity until it does.
-  const { nodes, spaces } = readDocument()
+  // Subscribed, not read: the canvas renders for configuration only, so the two effects that prune
+  // what the canvas no longer holds run for the document writes this subscription renders. The
+  // providers that call this hook render for it; their children are Inner's stable elements.
+  const nodes = useCanvasDocument(selectNodes)
+  const spaces = useCanvasDocument(selectSpaces)
   useEffect(() => {
     aliveRef.current = true
     setNavigationByNode(new Map())
