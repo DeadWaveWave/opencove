@@ -208,10 +208,23 @@ export function useReadCanvasDocument(): () => WorkspaceDocument {
  * caller. The document is the one of the workspace of this render: in the render that receives a
  * new workspace the hook returns that workspace's value, and an empty document when it is gone.
  */
-export function useCanvasDocument<T>(selector: (document: WorkspaceDocument) => T): T {
+export function useCanvasDocument<T>(selector: (document: WorkspaceDocument) => T): T
+/**
+ * A subscription whose value depends on the caller's own inputs (a window's node id and data). The
+ * selector is still one module-scope function: the inputs travel as arguments, passed on each call,
+ * and the result is a primitive by type, so the leaf renders only when the value it shows changes.
+ */
+export function useCanvasDocument<
+  T extends string | number | boolean | null | undefined,
+  A extends unknown[],
+>(selector: (document: WorkspaceDocument, ...args: A) => T, ...args: A): T
+export function useCanvasDocument<T, A extends unknown[]>(
+  selector: (document: WorkspaceDocument, ...args: A) => T,
+  ...args: A
+): T {
   const { workspaceId } = useCanvasStoreEntry()
   return useSyncExternalStore(subscribeWorkspaceDocument, () =>
-    selector(readWorkspaceDocument(workspaceId) ?? EMPTY_WORKSPACE_DOCUMENT),
+    selector(readWorkspaceDocument(workspaceId) ?? EMPTY_WORKSPACE_DOCUMENT, ...args),
   )
 }
 

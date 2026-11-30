@@ -14,12 +14,20 @@ import { WorkspaceCanvasTaskNodeType } from './nodeTypes.task'
 import { WorkspaceCanvasTerminalNodeType } from './nodeTypes.terminal'
 import { WorkspaceCanvasWebsiteNodeType } from './nodeTypes.website'
 import { WorkspaceCanvasPluginNodeType } from './nodeTypes.plugin'
-import { useReadCanvasDocument } from '../../store/canvasStoreContext'
+import { useCanvasDocument } from '../../store/canvasStoreContext'
+import type { WorkspaceDocument } from '../../store/workspaceDocument'
+import type { TerminalNodeData } from '../../types'
 import { useNodePosition } from './nodePosition'
 import type { WorkspaceCanvasNodeTypeProps } from './nodeTypes.types'
 import { useTerminalDisplayAlignment } from './TerminalDisplayAlignmentContext'
 import { WindowCollapsePresentation } from './collapse/WindowCollapsePresentation'
 import { useWindowNodeCommitProbe } from '../shared/windowCommitProbe'
+
+const selectFilesystemNodeMountId = (
+  document: WorkspaceDocument,
+  id: string,
+  data: TerminalNodeData,
+) => resolveFilesystemNodeMountId(id, data, document.spaces)
 
 function createNodeTypes(): Record<string, FunctionComponent<WorkspaceCanvasNodeTypeProps>> {
   const TaskNodeType = ({ data, id }: WorkspaceCanvasNodeTypeProps) => {
@@ -43,9 +51,9 @@ function createNodeTypes(): Record<string, FunctionComponent<WorkspaceCanvasNode
 
   const FilesystemNodeType = ({ data, id }: WorkspaceCanvasNodeTypeProps) => {
     const nodePosition = useNodePosition(id)
-    const readDocument = useReadCanvasDocument()
-    // Read when this renders, not subscribed: the Spaces of the store as they are now.
-    const targetMountId = resolveFilesystemNodeMountId(id, data, readDocument().spaces)
+    // The mount this window resolves to, subscribed: a Space write that leaves the node data alone
+    // (a re-mount) renders the window, and one that leaves the mount alone does not.
+    const targetMountId = useCanvasDocument(selectFilesystemNodeMountId, id, data)
     const Component =
       data.kind === 'folder' ? WorkspaceCanvasFolderNodeType : WorkspaceCanvasDocumentNodeType
     return <Component data={data} id={id} nodePosition={nodePosition} mountId={targetMountId} />
