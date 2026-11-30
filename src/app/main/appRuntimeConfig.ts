@@ -1,8 +1,7 @@
 import { app } from 'electron'
 import { resolve } from 'path'
+import { resolveDefaultProfileDirectory } from '../../shared/runtime/profileDirectories'
 import { shouldEnableWaylandIme } from './waylandIme'
-
-const APP_USER_DATA_DIRECTORY_NAME = 'opencove'
 
 export type E2EWindowMode = 'normal' | 'inactive' | 'hidden' | 'offscreen'
 
@@ -53,17 +52,27 @@ export function configureAppCommandLine(): void {
   }
 }
 
-function preserveCanonicalUserDataPath(): void {
-  const appDataPath = app.getPath('appData')
-  app.setPath('userData', resolve(appDataPath, APP_USER_DATA_DIRECTORY_NAME))
+function resolveChannelUserDataPath(): string {
+  const wantsSharedUserData =
+    process.argv.includes('--opencove-shared-user-data') ||
+    process.argv.includes('--shared-user-data')
+
+  return resolveDefaultProfileDirectory({
+    channel: app.isPackaged === false ? 'dev' : 'stable',
+    appDataDirectory: app.getPath('appData'),
+    env: wantsSharedUserData
+      ? { ...process.env, OPENCOVE_DEV_USE_SHARED_USER_DATA: '1' }
+      : process.env,
+  })
 }
 
 export function configureAppUserDataPath(): void {
   if (process.env.NODE_ENV !== 'test') {
-    preserveCanonicalUserDataPath()
+    app.setPath('userData', resolveChannelUserDataPath())
+    return
   }
 
-  if (process.env.NODE_ENV === 'test' && process.env['OPENCOVE_TEST_USER_DATA_DIR']) {
+  if (process.env['OPENCOVE_TEST_USER_DATA_DIR']) {
     app.setPath('userData', resolve(process.env['OPENCOVE_TEST_USER_DATA_DIR']))
     return
   }
@@ -72,6 +81,7 @@ export function configureAppUserDataPath(): void {
     return
   }
 
+  // E2E runs keep Electron's default userData as the base for the dev profile.
   const wantsSharedUserData =
     isTruthyEnv(process.env['OPENCOVE_DEV_USE_SHARED_USER_DATA']) ||
     process.argv.includes('--opencove-shared-user-data') ||

@@ -80,7 +80,7 @@ Exit 5 also covers operations missing from an older Worker. Restart or update Op
 
 连接 URL/token：环境 token 只随 `OPENCOVE_CONTROL_URL` 使用。显式 `--endpoint` 必须配 `--token`，即使 URL 与环境相同；profile discovery 使用该记录自己的 token，不借用环境 token。
 没有 URL 时，`--user-data` 优先于 `OPENCOVE_USER_DATA_DIR`；显式 profile 不回退到其他目录。
-未指定 profile 时搜索平台应用数据目录中的 `opencove-dev` 和 `opencove`。
+未指定 profile 时使用 CLI 所属渠道的默认 profile：已安装的 CLI（`packaged`、`standalone`）用平台应用数据目录中的 `opencove`，源码 checkout 的 CLI 用 `opencove-dev`（`OPENCOVE_DEV_USE_SHARED_USER_DATA=1` 时用 `opencove`；`OPENCOVE_DEV_USER_DATA_DIR` 指向自定义目录）。CLI 只连接这一个 profile，永不自动连接另一个；该 profile 没有运行中的 Worker 而另一个有时，返回 `context.unreachable`（退出码 3），提示 `A Worker is running for <path>. Pass --user-data "<path>" to use it.`，`details.running` 列出 `{userData, pid, startedBy}`（不含 token）。`worker start` 总是以解析出的 profile 启动（传 `--user-data`），`worker stop` 只在该 profile 内操作，`worker status` 仍列出所有已知 profile。
 普通命令检查 `control-surface.json` 和 `worker-control-surface.json`，忽略无效/已退出 PID；多个有效连接记录返回歧义错误。
 `worker status/stop` 使用本地生命周期模块，仅检查 worker 记录；不接受 `--endpoint`。`worker stop` 拒绝停止 `startedBy: "managed"` 的托管部署 Worker（需 `--force`）。
 Space locator 不推断 cwd：使用 `--space`、`--space-name` 或 `--worker` 与 `--branch`/`--path`，必要时用 `--project` 收窄。

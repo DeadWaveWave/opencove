@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { WORKER_PARENT_SHUTDOWN } from '../../../shared/runtime/workerParentShutdown'
 import { LOCAL_WORKER_STOP_TIMEOUT_MS } from '../../../shared/runtime/controlSurfaceShutdown'
 import { defineCommand, type CommandContext } from '../core/command'
+import { resolveProfile } from '../core/context'
 import { CliError, usage } from '../core/errors'
 import {
   createWorkerSpawnEnvironment,
@@ -46,11 +47,14 @@ async function childCommand(ctx: CommandContext, worker: boolean, action: string
     ? ['--started-by=cli', ...(appVersion ? [`--app-version=${appVersion}`] : [])]
     : [action]
   if (worker) {
+    const profile = resolveProfile(ctx.options, ctx.io)
+    if (profile !== undefined) {
+      args.push(`--user-data=${profile}`)
+    }
     for (const key of [
       'hostname',
       'advertise-hostname',
       'port',
-      'user-data',
       'token',
       'web-ui-password',
       'web-ui-password-hash',
@@ -157,6 +161,10 @@ async function childCommand(ctx: CommandContext, worker: boolean, action: string
     ctx.io.signal?.removeEventListener('abort', abort)
   }
 }
+function profileCandidates(options: Record<string, unknown>, io: CommandContext['io']): string[] {
+  const profile = resolveProfile(options, io)
+  return profile === undefined ? [] : [profile]
+}
 export const lifecycleCommands = [
   defineCommand({
     path: ['worker', 'start'],
@@ -197,7 +205,7 @@ export const lifecycleCommands = [
               pid: option('Stop this worker process', 'pid', false, 'number'),
               force: option('Override ownership and reachability checks', '', false, 'boolean'),
             },
-      async execute({ options: o }) {
+      async execute({ options: o, io }) {
         if (o.endpoint !== undefined) {
           usage(
             `worker ${name} only supports local workers`,
@@ -206,6 +214,8 @@ export const lifecycleCommands = [
         }
         const options = {
           userData: o['user-data'],
+          // A stop never leaves the resolved profile; status stays a read-only survey.
+          ...(name === 'stop' ? { userDataCandidates: profileCandidates(o, io) } : {}),
           timeoutMs: o.timeout,
           all: o.all,
           pid: o.pid,

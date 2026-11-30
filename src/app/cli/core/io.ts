@@ -1,8 +1,13 @@
 import { writeStreamRecord } from './streamOutput'
 import { readFile } from 'node:fs/promises'
 import os from 'node:os'
-import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
+import {
+  knownProfileDirectories,
+  resolveAppDataDirectory,
+  resolveDefaultProfileDirectory,
+} from '../../../shared/runtime/profileDirectories'
+import { resolveCliRuntime } from '../runtime.mjs'
 import { CliError } from './errors'
 export interface CliIo {
   stdout: { write(text: string): unknown; isTTY?: boolean }
@@ -16,7 +21,8 @@ export interface CliIo {
   now(): number
   signal?: AbortSignal
   dispose?(): void
-  profileCandidates?(): string[]
+  /** The channel's default profile, and the other known profiles (read only, for diagnostics). */
+  defaultProfiles?(): { primary: string; others: string[] }
   isProcessAlive?(pid: number): boolean
 }
 export function createNodeCliIo(): CliIo {
@@ -98,15 +104,17 @@ export function createNodeCliIo(): CliIo {
         }
       })
     },
-    profileCandidates() {
-      const home = os.homedir()
-      const root =
-        process.platform === 'darwin'
-          ? path.join(home, 'Library', 'Application Support')
-          : process.platform === 'win32'
-            ? process.env.APPDATA || path.join(home, 'AppData', 'Roaming')
-            : process.env.XDG_CONFIG_HOME || path.join(home, '.config')
-      return ['opencove-dev', 'opencove'].map(name => path.join(root, name))
+    defaultProfiles() {
+      const appDataDirectory = resolveAppDataDirectory(process.platform, process.env, os.homedir())
+      const primary = resolveDefaultProfileDirectory({
+        channel: resolveCliRuntime().kind === 'source' ? 'dev' : 'stable',
+        appDataDirectory,
+        env: process.env,
+      })
+      return {
+        primary,
+        others: knownProfileDirectories(appDataDirectory).filter(profile => profile !== primary),
+      }
     },
     isProcessAlive(pid) {
       if (!Number.isInteger(pid) || pid <= 0) {
