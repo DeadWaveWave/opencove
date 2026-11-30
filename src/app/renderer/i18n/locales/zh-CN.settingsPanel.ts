@@ -456,6 +456,10 @@ export const zhCNSettingsPanel = {
       revealToken: '显示',
       hideToken: '隐藏',
       copyToken: '复制',
+      versionSkewLabel: '版本',
+      versionSkew:
+        '由 CLI 启动 · Worker {{workerVersion}} · 当前应用 {{desktopVersion}}。请在运行它的终端重启该 Worker，以使用 {{desktopVersion}}。',
+      versionUnknown: '未知',
     },
   },
   endpoints: zhCNSettingsPanelEndpoints,

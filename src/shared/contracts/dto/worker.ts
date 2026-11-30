@@ -12,4 +12,6 @@ export interface WorkerConnectionInfoDto {
 export interface WorkerStatusResult {
   status: 'running' | 'stopped'
   connection: WorkerConnectionInfoDto | null
+  /** Set when Desktop uses a CLI-started Worker built from another app version; shown, never acted on. */
+  versionSkew?: { workerAppVersion: string | null; desktopAppVersion: string }
 }

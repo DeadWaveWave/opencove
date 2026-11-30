@@ -250,6 +250,24 @@ export function WorkerSection(): React.JSX.Element {
                   </>
                 }
               />
+              {localStatus?.versionSkew ? (
+                <SettingRow
+                  label={t('settingsPanel.worker.local.versionSkewLabel')}
+                  value={
+                    <span
+                      className="settings-panel__value"
+                      data-testid="settings-worker-local-version-skew"
+                    >
+                      {t('settingsPanel.worker.local.versionSkew', {
+                        workerVersion:
+                          localStatus.versionSkew.workerAppVersion ??
+                          t('settingsPanel.worker.local.versionUnknown'),
+                        desktopVersion: localStatus.versionSkew.desktopAppVersion,
+                      })}
+                    </span>
+                  }
+                />
+              ) : null}
             </>
           ) : null}
         </SettingsModule>

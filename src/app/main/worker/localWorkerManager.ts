@@ -233,9 +233,21 @@ export async function getLocalWorkerStatus(): Promise<WorkerStatusResult> {
     return { status: 'stopped', connection: null }
   }
 
-  return (await isReusableLocalWorkerConnection(connection))
-    ? { status: 'running', connection }
-    : { status: 'stopped', connection: null }
+  if (!(await isReusableLocalWorkerConnection(connection))) {
+    return { status: 'stopped', connection: null }
+  }
+
+  // Only a CLI-started Worker can legitimately outlive an upgrade; Desktop restarts its own.
+  const desktopAppVersion = readRuntimeAppVersion()
+  return desktopAppVersion !== null &&
+    connection.startedBy === 'cli' &&
+    connection.appVersion !== desktopAppVersion
+    ? {
+        status: 'running',
+        connection,
+        versionSkew: { workerAppVersion: connection.appVersion, desktopAppVersion },
+      }
+    : { status: 'running', connection }
 }
 
 export function hasOwnedLocalWorkerProcess(): boolean {
