@@ -4,9 +4,8 @@ import { toNodeControlStateStore } from './handlers/nodeControlStateStore'
 import { createAgentSpawnRuntime } from './agentSpawnRuntime'
 import { createCanvasSpawnRunner } from './createCanvasSpawnRunner'
 import { createManagedClaudeDeliveryRuntime } from './managedClaudeDeliveryRuntime'
-import { createWorkerAgentTurnArchiveRuntime } from './agentTurnArchiveRuntime'
+import { createWorkerAgentRuntime } from './createWorkerAgentRuntime'
 import { withAgentRunBindings } from './agentRunStatePersistence'
-import { createWorkerAgentRunState } from './ptyStream/ptyStreamAgentRunState'
 import { createSessionGrantPtyRuntime } from './sessionGrantPtyRuntime'
 import { resolveWorkerCliScriptPath } from '../../../shared/runtime/opencoveRuntimePaths'
 import { PluginDistributionService } from '@contexts/plugins/application/PluginDistributionService'
@@ -55,21 +54,8 @@ export function createControlSurfaceHttpRuntime(
   options: RegisterControlSurfaceHttpServerOptions,
 ): ControlSurfaceHttpRuntime {
   const instanceId = randomUUID()
-  const turnArchive = createWorkerAgentTurnArchiveRuntime({
-    enabled: options.enableAgentTurnArchive === true,
-    userDataPath: options.userDataPath,
-    getPersistenceStore: () => persistence.getPersistenceStore(),
-  })
-  const agentRuns = createWorkerAgentRunState(
-    instanceId,
-    Date.now,
-    options.enableAgentTurnArchive
-      ? {
-          archive: turnArchive.port,
-          membership: turnArchive.membership,
-          isRemote: turnArchive.isRemote,
-        }
-      : {},
+  const { turnArchive, agentRuns } = createWorkerAgentRuntime(instanceId, options, () =>
+    persistence.getPersistenceStore(),
   )
   agentRuns.registry.subscribe(
     { epoch: instanceId, afterSeq: 0 },
@@ -400,7 +386,7 @@ export function createControlSurfaceHttpRuntime(
     getWebAccessPolicy: () => webAccessPolicy,
     isRuntimeClosed: () => closed,
   })
-  const runtime: ControlSurfaceHttpRuntime = {
+  return {
     token,
     appVersion,
     agentTurnArchive: turnArchive.port,
@@ -511,5 +497,4 @@ export function createControlSurfaceHttpRuntime(
       return await disposePromise
     },
   }
-  return runtime
 }

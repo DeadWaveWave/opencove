@@ -5,7 +5,8 @@ import {
   type RetainedEvent,
   type ContextualPublication,
 } from './AgentRunSubscriptions'
-import type { AgentTurnArchive, ArchiveMembership } from './AgentTurnArchive'
+import type { AgentRunStatePorts } from './ports/AgentRunStatePorts'
+import { reportAgentRunDegradation } from './AgentRunDegradation'
 import { readExactArchivedTurn } from './AgentTurnArchiveRead'
 import { finalTurnMessage } from './AgentTurnRecord'
 import { createAppError } from '../../../shared/errors/appError'
@@ -61,20 +62,7 @@ export class AgentRunStateRegistry {
   private sequence = 0
   private readonly retention: number
 
-  constructor(
-    private readonly ports: {
-      epoch: string
-      now: () => number
-      createTurnId: () => string
-      /** Asynchronous callback; returns cancellation. Owned by the Worker, not a listener. */
-      schedule: (callback: () => void, delayMs: number) => () => void
-      retention?: number
-      archive?: AgentTurnArchive
-      membership?: ArchiveMembership
-      isRemote?: (locator: { nodeId: string } | { sessionId: string }) => boolean
-      onSubscriberError?: (error: unknown) => void
-    },
-  ) {
+  constructor(private readonly ports: AgentRunStatePorts) {
     this.retention = ports.retention ?? 1024
     if (!Number.isSafeInteger(this.retention) || this.retention < 1) {
       throw new Error('Agent event retention must be a positive integer')
@@ -100,6 +88,7 @@ export class AgentRunStateRegistry {
       this.releaseNodeBinding(existing)
     }
     const entry: Entry = {
+      publishedQuality: { value: existing?.model.snapshot.quality ?? 'degraded' },
       launchNodeId: input.launchNodeId ?? input.nodeId ?? null,
       history: new AgentTurnHistory({
         archive: this.ports.archive,
@@ -227,7 +216,6 @@ export class AgentRunStateRegistry {
       flush: () => this.flushDelivery(),
     })
   }
-
   private update(
     entry: Entry,
     observation: AgentRunObservation | null,
@@ -295,7 +283,6 @@ export class AgentRunStateRegistry {
         })
       : createAppError('node.not_found')
   }
-
   captureLaunchIdentity(sessionId: string, nodeId: string): void {
     const entry = this.entries.get(sessionId)
     if (entry && entry.launchNodeId === null) {
@@ -305,7 +292,6 @@ export class AgentRunStateRegistry {
   clearHistory(nodeId: string) {
     return clearAgentRunHistory(() => this.entries.values(), nodeId, this.ports)
   }
-
   get(locator: { sessionId: string } | { nodeId: string }): AgentRunSnapshot | null {
     const entry =
       'sessionId' in locator
@@ -313,7 +299,6 @@ export class AgentRunStateRegistry {
         : this.nodeBindings.get(locator.nodeId)
     return entry ? structuredClone(entry.model.snapshot) : null
   }
-
   readFence(locator: { sessionId: string } | { nodeId: string }): RunStateFence | null {
     const entry =
       'sessionId' in locator
@@ -347,7 +332,6 @@ export class AgentRunStateRegistry {
   ): () => void {
     return this.submissionEvidence.watch(fence, listener)
   }
-
   setRuntimeContext(
     sessionId: string,
     context: Pick<Entry, 'remote' | 'launchKind' | 'hookCoverage' | 'hookInstallState'>,
@@ -357,7 +341,6 @@ export class AgentRunStateRegistry {
       this.notifyFence(entry)
     }
   }
-
   private notifyFence(entry: Entry, receipt: Omit<RunStateReceipt, 'fence'> = {}): void {
     entry.cursor = this.fences.nextCursor()
     this.fences.emit(entry.model.snapshot.sessionId, {
@@ -365,7 +348,6 @@ export class AgentRunStateRegistry {
       fence: this.readFence({ sessionId: entry.model.snapshot.sessionId }),
     })
   }
-
   /** Remove an exited incarnation only; late cleanup cannot remove its replacement. */
   retire(input: { sessionId: string; incarnation: string }): boolean {
     const entry = this.entries.get(input.sessionId)
@@ -383,7 +365,6 @@ export class AgentRunStateRegistry {
     this.releaseNodeBinding(entry)
     return true
   }
-
   private claimNodeBinding(nodeId: string | null, entry: Entry): () => void {
     return claimRunNodeBinding(this.nodeBindings, nodeId, entry, {
       publish: (...args) => this.publish(...args),
@@ -396,7 +377,6 @@ export class AgentRunStateRegistry {
       this.nodeBindings.delete(nodeId)
     }
   }
-
   list(filter: AgentRuntimeFilter = {}) {
     return {
       epoch: this.ports.epoch,
@@ -422,7 +402,6 @@ export class AgentRunStateRegistry {
       listener,
     )
   }
-
   watermark() {
     return { epoch: this.ports.epoch, seq: this.sequence }
   }
@@ -441,7 +420,6 @@ export class AgentRunStateRegistry {
       listener,
     )
   }
-
   dispose(): void {
     for (const listener of this.disposeListeners) {
       listener()
@@ -467,6 +445,9 @@ export class AgentRunStateRegistry {
     flush = true,
     previousBinding?: Binding,
   ): void {
+    if (type === 'agent.state_changed') {
+      reportAgentRunDegradation(entry, this.ports.onDegraded)
+    }
     const item: RetainedEvent = {
       previousBinding,
       projectId: entry.projectId,

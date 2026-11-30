@@ -1,4 +1,7 @@
-import { isClaudeAuxiliaryUser } from '../../../../shared/runtime/agentHook/claudeTranscriptSemantics'
+import {
+  isClaudeAuxiliaryUser,
+  isClaudeTaskNotification,
+} from '../../../../shared/runtime/agentHook/claudeTranscriptSemantics'
 import { createHash } from 'node:crypto'
 import { claudePromptId } from '../../../../shared/runtime/agentHook/claudePromptEvidence'
 import {
@@ -37,6 +40,7 @@ export function parseClaudeTranscript(line: string): ClaudeTranscriptRecord | un
       kind: 'user',
       promptId,
       promptSource: typeof record.promptSource === 'string' ? record.promptSource : 'unknown',
+      ...(isClaudeTaskNotification(record) ? { taskNotification: true as const } : {}),
       ...(claudePromptId(record.uuid) ? { uuid: claudePromptId(record.uuid) } : {}),
     }
     if (auxiliary) {

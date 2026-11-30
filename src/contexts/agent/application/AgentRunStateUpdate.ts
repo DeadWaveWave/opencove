@@ -13,6 +13,7 @@ import {
 import type { AgentRunEntry } from './AgentRunStateEntry'
 import type { RecoveryPolicy } from './ClaudeContinuationRecovery'
 import type { ProviderEnd } from './ClaudeTurnContinuation'
+import { updateClaudeCompaction } from './ClaudeCompaction'
 
 function finish(
   entry: AgentRunEntry,
@@ -33,6 +34,11 @@ function finish(
   const endedAt = Math.max(now, observation.observedAt)
   const model: AgentRunModel = {
     ...previous,
+    degradationReason: !ready
+      ? recovery.reason === 'uncertain_evidence'
+        ? 'uncertain_queue'
+        : 'continuation_deadline'
+      : undefined,
     blockingEpisode: null,
     boundaryAt: endedAt,
     nextTransitionAtMs: null,
@@ -106,9 +112,11 @@ export function updateAgentRunEntry(
     return unchanged()
   }
   if (!observation && entry.continuation.takeGenerationReset()) {
+    entry.compaction = undefined
     const ended = current.snapshot.turn
     const model: AgentRunModel = {
       ...current,
+      degradationReason: 'generation_reset',
       blockingEpisode: null,
       observations: {},
       lastTurnEnd: null,
@@ -145,6 +153,12 @@ export function updateAgentRunEntry(
     preview.model.observations[observation.source] === observation
   const selected =
     accepted && preview.model.snapshot.source === observation?.source && !observation?.degraded
+  if (selected && observation) {
+    const compaction = updateClaudeCompaction(entry, observation, now, createTurnId)
+    if (compaction) {
+      return { ...compaction, accepted: compaction.model !== current }
+    }
+  }
   if (baseline) {
     if (!selected) {
       return unchanged()
@@ -346,6 +360,7 @@ export function updateAgentRunEntry(
   }
   entry.history.accept(current, result.model, result.ended, observation, evidence)
   if (result.ended || result.model.snapshot.turn?.id !== current.snapshot.turn?.id) {
+    entry.compaction = undefined
     entry.continuation.reset()
   }
   return { ...result, accepted }
@@ -407,6 +422,7 @@ export function commitAgentRunUpdate(
   }
   if (
     entry.conversation?.ready &&
+    !entry.compaction &&
     (!observation ||
       (observation.source === 'session_file' &&
         observation.state === 'idle' &&

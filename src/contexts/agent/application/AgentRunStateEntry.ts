@@ -6,6 +6,7 @@ import type { ClaudeLiveConversation } from './ClaudeLiveConversation'
 import type { ClaudeInvocationJournal } from './ClaudeInvocationJournal'
 import type { ClaudeConversationReplay } from './ClaudeConversationReplay'
 import type { ClaudeTurnContinuation } from './ClaudeTurnContinuation'
+import type { ClaudeCompaction } from './ClaudeCompaction'
 import { createAppError } from '../../../shared/errors/appError'
 import type { AgentTurnHistory, FinalMessageSelector } from './AgentTurnHistory'
 import type { AgentRuntimeFilter, AgentRuntimeEvent } from './AgentRunStateRegistry'
@@ -13,6 +14,7 @@ import type { AgentRunModel } from '../domain/agentRunState'
 import type { RunStateFence } from './ports/PromptDeliveryPorts'
 import { getClaudeTranscriptInput } from '../../../shared/runtime/agentHook/claudeTranscript'
 export type AgentRunEntry = {
+  publishedQuality: { value: AgentRunModel['snapshot']['quality'] }
   /** Projection of accepted hook lifecycle, independent of completed prompt history. */
   claudeInputSessionId?: string
   conversation?: ClaudeLiveConversation
@@ -20,6 +22,7 @@ export type AgentRunEntry = {
   conversationReplay?: ClaudeConversationReplay
   conversationSchedule: (callback: () => void, delay: number) => () => void
   continuation: ClaudeTurnContinuation
+  compaction?: ClaudeCompaction
   history: AgentTurnHistory
   model: AgentRunModel
   token: string

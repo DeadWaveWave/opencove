@@ -11,6 +11,15 @@ or dequeue it into another provider turn (`user`, `promptSource: queued`, new
 `promptId`) without another start hook. Both paths keep the OpenCove turn ID and
 start timestamp. More queued messages during a continuation follow the same rule.
 
+Claude Code 2.1.331 also queues background task notifications. A structured
+`turnOrigin: task_notification` or `origin.kind: task-notification` (without human
+provenance) identifies these users, including `promptSource: system`. When idle,
+the notification gets its own UserPromptSubmit/Stop pair: its dequeued user consumes
+that queue occurrence without opening another continuation. The enqueue can be read
+before the start hook; only a system user matching the current hook prompt can
+account for this unmatched dequeue. Busy notifications reuse the current prompt ID
+and the existing remove path. No prompt or attachment text establishes provenance.
+
 A same-ID `UserPromptSubmit` is submission evidence, never activity evidence: it
 cannot clear permission waiting or replace the original identity freshness fence.
 It still emits an internal receipt; text comparison does not qualify receipts.
@@ -141,7 +150,9 @@ A late queued user can correlate a follow-up Stop arriving before or after that
 record, even after timeout. It never grants readiness by itself. Recovery commits
 only at the whole read's fully reconciled EOF: known queue operations balance to
 empty, the latest identified user matches the actual correlated Stop, and its
-assistant is terminal (`end_turn`), with no later user/assistant activity. A later
+assistant is terminal (`end_turn`), with no later user/assistant activity. An
+assistant may be parented through attachments; EOF uses the same bounded ancestry
+proof as transcript completion, not just a direct user parent. A later
 enqueue in the same batch prevents readiness, even after a unique early-Stop
 fallback. Baseline replay has the same proof requirement and never creates live
 queue state. Unsupported/unidentified main-chain users clear checkpoint identity
@@ -161,6 +172,26 @@ Set `OPENCOVE_DEBUG_AGENT_CONTINUATION=1` on the Worker/main process for content
 stderr diagnostics: decisions, pending counts, generations, positions and elapsed
 milliseconds, with eight-character sanitized ID prefixes. No message text, token,
 envelope, filesystem path or tool input is logged. The switch is off by default.
+
+Every quality transition into degraded also writes one default runtime-diagnostics
+line (`agent-run-degraded`). It contains only an allowlisted reason, provider, and
+sanitized eight-character session prefix. Repeated degraded observations do not
+write additional lines; recovery followed by a new degradation does.
+
+## Compaction work
+
+Per-launch Claude settings register PreCompact and PostCompact in addition to turn
+hooks. These boundaries cover both manual and idle/automatic compaction, without
+retaining summaries or custom instructions. PreCompact shows working but creates
+no prompt turn. PostCompact returns an otherwise idle session to standby; if a turn
+was already active, it restores its working or permission-wait state and does not
+complete it. SessionStart with source compact remains a same-conversation refresh.
+An existing idle Stop receipt is restored after the paired compaction; compaction
+itself supplies no new turn completion or prompt delivery receipt.
+PTY output and keystrokes are not completion evidence. Missing/stale hooks and
+partial installations still degrade; compaction does not release a continuation's
+evidence-loss latch. Old Claude launches keep their existing hook coverage until
+the next launch installs the new settings.
 
 
 Live prompt readiness after a new-ID Claude `/clear` belongs to the executing Worker's

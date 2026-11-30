@@ -1,6 +1,9 @@
 import { ClaudeTranscriptAncestry } from './ClaudeTranscriptAncestry'
 import { ClaudeLocalCommandEvidence } from './ClaudeLocalCommandEvidence'
-import type { ClaudeTranscriptRecord } from '../../../../shared/runtime/agentHook/claudeTranscript'
+import {
+  getClaudeTranscriptPrompt,
+  type ClaudeTranscriptRecord,
+} from '../../../../shared/runtime/agentHook/claudeTranscript'
 
 /** Content-free fold of the actual file prefix; EOF is evidence, silence is not. */
 export class ClaudeTranscriptCheckpoint {
@@ -45,7 +48,9 @@ export class ClaudeTranscriptCheckpoint {
       this.final =
         record.final &&
         !!this.promptId &&
-        (record.promptId === this.promptId || (!!this.uuid && record.parentUuid === this.uuid))
+        (record.promptId === this.promptId ||
+          getClaudeTranscriptPrompt(record) === this.promptId ||
+          (!!this.uuid && record.parentUuid === this.uuid))
     }
   }
   dispose(): void {

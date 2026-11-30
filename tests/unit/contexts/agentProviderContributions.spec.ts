@@ -88,11 +88,15 @@ describe('ClaudeCodeAgentProviderContribution', () => {
     artifacts.seal()
 
     expect(plan.hookCoverage).toBe('lifecycle')
+    expect(plan.hookInstallState).toBe('installed')
     const settingsIndex = plan.args.indexOf('--settings')
     expect(settingsIndex).toBeGreaterThanOrEqual(0)
     const settingsPath = plan.args[settingsIndex + 1]
     expect(settingsPath).toBeTruthy()
     const settings = JSON.parse(await readFile(settingsPath!, 'utf8'))
+    for (const event of ['PreCompact', 'PostCompact']) {
+      expect(settings.hooks[event]).toEqual(settings.hooks.SessionStart)
+    }
     expect(settings.hooks.PermissionRequest[0].hooks[0]).toMatchObject({
       type: 'command',
       command: '/usr/bin/env',

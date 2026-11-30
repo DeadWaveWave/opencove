@@ -1,5 +1,6 @@
 import type { AgentProviderId, TerminalSessionStateSource } from '../../../shared/contracts/dto'
 import { resolveAgentRunStateAuthority, type AgentRunStateSignal } from './agentRunStateArbiter'
+import type { AgentRunDegradationReason } from './agentRunDegradation'
 
 export type {
   AgentRunState,
@@ -22,6 +23,7 @@ export interface AgentRunObservation {
   state: AgentRunState
   baseline?: boolean
   degraded?: boolean
+  degradationReason?: AgentRunDegradationReason
   blockedReason?: AgentRunSnapshot['blockedReason']
   blockedSummary?: AgentRunSnapshot['blockedSummary']
   emittedAtMs?: number
@@ -44,6 +46,7 @@ export type AgentRunTurnEnd = Pick<
 >
 
 export interface AgentRunModel {
+  degradationReason?: AgentRunDegradationReason
   incarnation: string
   blockingEpisode: {
     source: AgentRunObservation['source']
@@ -96,6 +99,7 @@ export function mirrorAgentRunModel(
   return {
     ...model,
     snapshot,
+    degradationReason: snapshot.quality === 'degraded' ? 'remote_unavailable' : undefined,
     blockingEpisode: null,
     observations: {},
     lastTurnEnd: null,
@@ -316,6 +320,12 @@ export function transitionAgentRun(
       lastTurnEnd,
       boundaryAt,
       nextTransitionAtMs: state === 'exited' ? null : decision.nextTransitionAtMs,
+      degradationReason:
+        state !== 'unknown'
+          ? undefined
+          : (observation?.degradationReason ??
+            selected?.degradationReason ??
+            (decision.hookHealth === 'stale' ? 'hook_stale' : 'observation_unavailable')),
     },
     ended,
   }

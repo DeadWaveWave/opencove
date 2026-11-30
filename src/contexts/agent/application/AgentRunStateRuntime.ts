@@ -396,6 +396,14 @@ export class AgentRunStateRuntime {
           event.degraded ||
           (session.hookInstallState !== undefined &&
             ['partial', 'error', 'not_installed', 'skipped'].includes(session.hookInstallState)),
+        degradationReason:
+          session.hookInstallState === 'partial'
+            ? 'hook_install_partial'
+            : session.hookInstallState === 'error'
+              ? 'hook_install_failed'
+              : ['not_installed', 'skipped'].includes(session.hookInstallState ?? '')
+                ? 'hook_install_unavailable'
+                : undefined,
         blockedReason: event.blockedReason,
         blockedSummary: event.blockedSummary,
         boundary,
