@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { getEventListeners } from 'node:events'
+import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import { setImmediate as nextTurn } from 'node:timers/promises'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -131,3 +132,24 @@ it.each([false, true])(
     expect(process.listenerCount('SIGINT')).toBe(sigintListeners)
   },
 )
+it.each([
+  [undefined, 'opencove'],
+  ['stable', 'opencove'],
+  ['dev', 'opencove-dev'],
+] as const)('channel %s resolves the default profile %s and lists the other', (channel, name) => {
+  vi.stubEnv('XDG_CONFIG_HOME', '/channels')
+  vi.stubEnv('APPDATA', '/channels')
+  vi.stubEnv('OPENCOVE_DEV_USE_SHARED_USER_DATA', '')
+  vi.stubEnv('OPENCOVE_DEV_USER_DATA_DIR', '')
+  const nodeIo = createNodeCliIo(channel ? { channel } : {})
+  try {
+    const other = name === 'opencove' ? 'opencove-dev' : 'opencove'
+    expect(nodeIo.defaultProfiles?.()).toEqual({
+      primary: path.join('/channels', name),
+      others: [path.join('/channels', other)],
+    })
+  } finally {
+    nodeIo.dispose?.()
+    vi.unstubAllEnvs()
+  }
+})

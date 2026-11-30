@@ -6,8 +6,8 @@ import {
   knownProfileDirectories,
   resolveAppDataDirectory,
   resolveDefaultProfileDirectory,
+  type ProfileChannel,
 } from '../../../shared/runtime/profileDirectories'
-import { resolveCliRuntime } from '../runtime.mjs'
 import { CliError } from './errors'
 export interface CliIo {
   stdout: { write(text: string): unknown; isTTY?: boolean }
@@ -25,7 +25,8 @@ export interface CliIo {
   defaultProfiles?(): { primary: string; others: string[] }
   isProcessAlive?(pid: number): boolean
 }
-export function createNodeCliIo(): CliIo {
+/** `channel` is the CLI runtime's channel (`source` checkout → `dev`, installed → `stable`). */
+export function createNodeCliIo(options: { channel?: ProfileChannel } = {}): CliIo {
   const controller = new AbortController()
   let cancelledOutput = false
   const interrupt = () => controller.abort(new CliError('cli.interrupted', 130, 'Interrupted'))
@@ -107,7 +108,7 @@ export function createNodeCliIo(): CliIo {
     defaultProfiles() {
       const appDataDirectory = resolveAppDataDirectory(process.platform, process.env, os.homedir())
       const primary = resolveDefaultProfileDirectory({
-        channel: resolveCliRuntime().kind === 'source' ? 'dev' : 'stable',
+        channel: options.channel ?? 'stable',
         appDataDirectory,
         env: process.env,
       })
