@@ -14,7 +14,12 @@ async function exists(file: string): Promise<boolean> {
 test('worker start without --user-data starts the channel profile and leaves the other untouched', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'opencove-e2e-worker-profile-'))
   const home = path.join(root, 'home')
-  const appData = path.join(root, 'appdata')
+  // Electron's appData on each platform: macOS reads it from HOME, Windows from APPDATA and Linux
+  // from XDG_CONFIG_HOME. The CLI resolves it the same way.
+  const appData =
+    process.platform === 'darwin'
+      ? path.join(home, 'Library', 'Application Support')
+      : path.join(root, 'appdata')
   const stable = path.join(appData, 'opencove')
   const dev = path.join(appData, 'opencove-dev')
   await mkdir(stable, { recursive: true })
@@ -35,8 +40,7 @@ test('worker start without --user-data starts the channel profile and leaves the
         ...env,
         HOME: home,
         USERPROFILE: home,
-        XDG_CONFIG_HOME: appData,
-        APPDATA: appData,
+        ...(process.platform === 'darwin' ? {} : { XDG_CONFIG_HOME: appData, APPDATA: appData }),
         OPENCOVE_DEV_USE_SHARED_USER_DATA: '1',
         NODE_ENV: 'test',
       },
