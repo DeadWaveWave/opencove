@@ -6,8 +6,8 @@ import {
   readLocatorClientRect,
   seededWorkspaceId,
   testWorkspacePath,
-  viewStateStorageKey,
 } from './workspace-canvas.helpers'
+import { seedWorkspaceViewport } from './workspace-canvas.viewState'
 
 async function readCreatedNode(window: Page) {
   return window.evaluate(async workspaceId => {
@@ -36,21 +36,9 @@ async function readCreatedNode(window: Page) {
 
 async function restoreViewport(window: Page, zoom: number) {
   const initialViewport = { x: 130, y: -70, zoom }
-  await window.evaluate(
-    ({ key, workspaceId, viewport }) => {
-      window.localStorage.setItem(
-        key,
-        JSON.stringify({
-          activeWorkspaceId: workspaceId,
-          workspaces: {
-            [workspaceId]: { viewport, isMinimapVisible: false, activeSpaceId: null },
-          },
-        }),
-      )
-    },
-    { key: viewStateStorageKey, workspaceId: seededWorkspaceId, viewport: initialViewport },
-  )
-  await window.reload({ waitUntil: 'domcontentloaded' })
+  await seedWorkspaceViewport(window, seededWorkspaceId, initialViewport, {
+    isMinimapVisible: false,
+  })
   await expect.poll(() => readCanvasViewport(window)).toEqual(initialViewport)
 }
 

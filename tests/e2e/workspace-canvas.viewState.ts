@@ -2,12 +2,20 @@ import { expect, type Page } from '@playwright/test'
 import { viewStateStorageKey } from './workspace-canvas.helpers'
 import { chooseSettingsUiTheme } from '../helpers/settingsUiTheme'
 
+export type SeedWorkspaceViewOptions = {
+  /** Defaults to true, the app default. */
+  isMinimapVisible?: boolean
+  /** Defaults to null (no active space). */
+  activeSpaceId?: string | null
+}
+
 export async function seedWorkspaceViewport(
   window: Page,
   workspaceId: string,
   viewport: { x: number; y: number; zoom: number },
+  options: SeedWorkspaceViewOptions = {},
 ): Promise<void> {
-  await seedWorkspaceViewports(window, workspaceId, { [workspaceId]: viewport })
+  await seedWorkspaceViewports(window, workspaceId, { [workspaceId]: viewport }, options)
 }
 
 /** Seeds the stored camera of several workspaces at once; `activeWorkspaceId` is the one shown. */
@@ -15,13 +23,18 @@ export async function seedWorkspaceViewports(
   window: Page,
   activeWorkspaceId: string,
   viewports: Record<string, { x: number; y: number; zoom: number }>,
+  options: SeedWorkspaceViewOptions = {},
 ): Promise<void> {
   const state = {
     activeWorkspaceId,
     workspaces: Object.fromEntries(
       Object.entries(viewports).map(([id, viewport]) => [
         id,
-        { viewport, isMinimapVisible: true, activeSpaceId: null },
+        {
+          viewport,
+          isMinimapVisible: options.isMinimapVisible ?? true,
+          activeSpaceId: options.activeSpaceId ?? null,
+        },
       ]),
     ),
   }

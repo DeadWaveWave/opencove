@@ -14,8 +14,8 @@ import {
   removePathWithRetry,
   seedWorkspaceState,
   testWorkspacePath,
-  viewStateStorageKey,
 } from './workspace-canvas.helpers'
+import { seedWorkspaceViewport } from './workspace-canvas.viewState'
 import { closeWebsiteTestServer } from './workspace-canvas.website-window.shared'
 
 export const MATERIAL_WORKSPACE = 'pixel-material-workspace'
@@ -194,7 +194,7 @@ export async function seedMaterialFixture(
     },
   })
   await window.evaluate(
-    async ({ id, repo, worktree, nodes, assetId, imageBase64, viewStateKey }) => {
+    async ({ id, repo, worktree, nodes, assetId, imageBase64 }) => {
       const binary = atob(imageBase64)
       const bytes = new Uint8Array(binary.length)
       for (let index = 0; index < binary.length; index += 1) {
@@ -253,19 +253,6 @@ export async function seedMaterialFixture(
       if (!result.ok) {
         throw new Error(`Material fixture write failed: ${result.error.code}`)
       }
-      window.localStorage.setItem(
-        viewStateKey,
-        JSON.stringify({
-          activeWorkspaceId: id,
-          workspaces: {
-            [id]: {
-              viewport: { x: 0, y: 0, zoom: 1 },
-              isMinimapVisible: false,
-              activeSpaceId: 'pixel-build-space',
-            },
-          },
-        }),
-      )
     },
     {
       id: MATERIAL_WORKSPACE,
@@ -274,10 +261,14 @@ export async function seedMaterialFixture(
       nodes: fixture.nodes,
       assetId: fixture.assetId,
       imageBase64: fixture.imageBase64,
-      viewStateKey: viewStateStorageKey,
     },
   )
-  await window.reload({ waitUntil: 'domcontentloaded' })
+  await seedWorkspaceViewport(
+    window,
+    MATERIAL_WORKSPACE,
+    { x: 0, y: 0, zoom: 1 },
+    { isMinimapVisible: false, activeSpaceId: 'pixel-build-space' },
+  )
   await expect(window.locator('html')).toHaveAttribute('data-cove-theme-id', 'dark')
   await expect(window.locator('.react-flow__node')).toHaveCount(8)
   await expect(window.locator('.document-node .monaco-editor')).toBeVisible()

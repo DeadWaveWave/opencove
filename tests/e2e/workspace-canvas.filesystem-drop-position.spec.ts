@@ -5,8 +5,8 @@ import {
   readCanvasViewport,
   readLocatorClientRect,
   seedWorkspaceState,
-  viewStateStorageKey,
 } from './workspace-canvas.helpers'
+import { seedWorkspaceViewport } from './workspace-canvas.viewState'
 import {
   createFilesystemNodeFixture,
   directoryEntry,
@@ -63,19 +63,7 @@ async function seedDropWorkspace(page: Page, root: string, zoom: number) {
     ],
   })
   const viewport = { x: 50, y: 20, zoom }
-  await page.evaluate(
-    ({ key, id, value }) => {
-      window.localStorage.setItem(
-        key,
-        JSON.stringify({
-          activeWorkspaceId: id,
-          workspaces: { [id]: { viewport: value, isMinimapVisible: false, activeSpaceId: null } },
-        }),
-      )
-    },
-    { key: viewStateStorageKey, id: PROJECT, value: viewport },
-  )
-  await page.reload({ waitUntil: 'domcontentloaded' })
+  await seedWorkspaceViewport(page, PROJECT, viewport, { isMinimapVisible: false })
   await expect.poll(() => readCanvasViewport(page)).toEqual(viewport)
   const peer = page.locator(`.react-flow__node[data-id="${PEER}"]`)
   const expanded = await readLocatorClientRect(peer.locator('.cove-node-presentation'))
