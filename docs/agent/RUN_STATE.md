@@ -346,7 +346,8 @@ reconciliation, transcript attachment, generation fences and readiness recovery.
 Exact local `agent read --turn` and `agent wait --turn` survive Worker/app restarts,
 without relaunching the agent, and return the original node/session IDs. JSON includes
 `persisted`; false includes `memoryOnlyReason` (`unbound`, `remote`, `unavailable`,
-`write_failed`, `deleted`, or `retention_backlog`). Older Workers cannot certify it.
+`write_failed`, or `retention_backlog`; Workers older than closed-window history also reported
+`deleted`). Older Workers cannot certify it.
 `archive_unavailable` is distinct from missing/expired history; never resend to recover it.
 
 The executing Worker stores final reply text (≤64 KiB UTF-8), outcome, IDs, timestamps
@@ -358,8 +359,11 @@ never grants readiness or proves steering consumption. Retention upper bounds ar
 ends count. Smaller memory caches may evict earlier. Oversized purges leave new turns
 memory-only (`retention_backlog`) while bounded cleanup makes room for future records.
 
-Deleting the node removes queryable OpenCove history, including caches; it does not
-erase provider transcripts, existing backups or forensic remnants.
+Closing or deleting the window keeps its replies readable by full node ID for 30 days (at
+most 60): `agent read --node <full id> [--turn <turnId>]` returns them with `nodeClosed: true`,
+also after a Worker restart. Names and ID prefixes of a closed window stay unresolved, and an
+ID with no kept reply is `node.not_found`. Use `agent history clear` to remove them sooner;
+nothing erases provider transcripts, existing backups or forensic remnants.
 `opencove agent history clear --node <selector>` (`agent.history.clear`, interact scope) deletes the node’s archived and in-memory replies across retained incarnations, leaving the node, provider transcripts, backups, run state, active turns and delivery records unchanged; later ends store normally, and archive unavailability clears memory but exits 1. Unqualified reads, prompt-ID selectors and labelled transcript fallback
 retain current-incarnation semantics. OpenCove keeps no turn history for agents on another Worker, and history is not routed across Workers.
 

@@ -335,6 +335,10 @@ export async function resolveSelectors(
           checkResolvedProject(selector, target.projectId)
           return selector
         }
+        // Names and prefixes of a closed window stay unresolved; only its full ID is evidence.
+        if (command.options?.[key]?.acceptClosedNodeIds) {
+          return selector
+        }
       }
       // One list call per selector, without retries or speculative writes.
       const project = await (isTarget ? scopeProject() : scopeCreatorLookup())

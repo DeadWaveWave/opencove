@@ -60,7 +60,7 @@ export const agentFinalMessageOperation = defineOperation({
   scope: 'interact',
   availability: 'always',
   summary: 'Read a retained message from an observed local Claude turn end',
-  errors: ['agent.final_message_unavailable'],
+  errors: ['agent.final_message_unavailable', 'node.not_found'],
   input: z.union([
     z.strictObject({ nodeId }),
     z.strictObject({ sessionId }),

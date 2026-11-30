@@ -1,4 +1,4 @@
-import { clearAgentRunHistory, revokeAgentRunHistory } from './AgentRunHistoryMaintenance'
+import { clearAgentRunHistory } from './AgentRunHistoryMaintenance'
 import { observeRunConversation } from './AgentRunConversationIngress'
 import {
   subscribeAgentRuns,
@@ -7,6 +7,8 @@ import {
 } from './AgentRunSubscriptions'
 import type { AgentTurnArchive, ArchiveMembership } from './AgentTurnArchive'
 import { readExactArchivedTurn } from './AgentTurnArchiveRead'
+import { finalTurnMessage } from './AgentTurnRecord'
+import { createAppError } from '../../../shared/errors/appError'
 import { AgentSubmissionEvidence } from './AgentSubmissionEvidence'
 import { ClaudeTurnContinuation } from './ClaudeTurnContinuation'
 import { commitAgentRunUpdate } from './AgentRunStateUpdate'
@@ -247,16 +249,34 @@ export class AgentRunStateRegistry {
     })
   }
   finalMessage(input: ({ sessionId: string } | { nodeId: string }) & FinalMessageSelector) {
+    const nodeId = 'nodeId' in input ? input.nodeId : undefined
+    // The window is gone: what it left behind is all that remains of it, and the reader should know.
+    const closed = nodeId !== undefined && this.ports.membership?.(nodeId) === 'absent'
     const entry =
       'sessionId' in input ? this.entries.get(input.sessionId) : this.nodeBindings.get(input.nodeId)
-    if (input.turnId !== undefined) {
-      return readExactArchivedTurn(
-        input as ({ nodeId: string } | { sessionId: string }) & { turnId: string },
-        [...this.entries.values()],
-        this.ports,
-      )
+    const message =
+      input.turnId !== undefined
+        ? readExactArchivedTurn(
+            input as ({ nodeId: string } | { sessionId: string }) & { turnId: string },
+            [...this.entries.values()],
+            this.ports,
+          )
+        : closed && !entry && input.promptId === undefined
+          ? this.closedNodeLatest(nodeId)
+          : readRunFinalMessage(entry, input)
+    return closed ? { ...message, nodeClosed: true as const } : message
+  }
+  /** An unbound closed node answers from what the archive kept; an ID with nothing kept is no node. */
+  private closedNodeLatest(nodeId: string) {
+    const latest = this.ports.archive?.getLatest(nodeId)
+    if (latest?.status === 'found') {
+      return finalTurnMessage({ ...latest.record, persistence: { status: 'persisted' } })
     }
-    return readRunFinalMessage(entry, input)
+    throw latest?.status === 'unavailable'
+      ? createAppError('agent.final_message_unavailable', {
+          details: { reason: 'archive_unavailable' },
+        })
+      : createAppError('node.not_found')
   }
 
   captureLaunchIdentity(sessionId: string, nodeId: string): void {
@@ -267,9 +287,6 @@ export class AgentRunStateRegistry {
   }
   clearHistory(nodeId: string) {
     return clearAgentRunHistory(() => this.entries.values(), nodeId, this.ports)
-  }
-  revokeNodes(nodeIds: readonly string[], revokeArchive = true): void {
-    revokeAgentRunHistory(this.entries.values(), nodeIds, this.ports.archive, revokeArchive)
   }
 
   get(locator: { sessionId: string } | { nodeId: string }): AgentRunSnapshot | null {

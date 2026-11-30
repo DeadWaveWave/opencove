@@ -36,10 +36,12 @@ reports either that limit or the final 64 KiB cap.
 Hook replies (≤64 KiB UTF-8), outcome and IDs are private. Exact archived local --turn reads/waits
 survive restarts without a live agent and return the original session ID. Archive caps: 60
 turns/node, 30 days, 20,000 global records and 128 MiB of message text. JSON includes persisted and
-memoryOnlyReason when false; archive_unavailable differs from a miss. Deleting the node removes
-OpenCove history, not provider transcripts or existing backups. No prompt text or delivery records
-are archived. `opencove agent history clear --node <selector>` deletes a node's stored replies
-(archive and memory) and keeps the node, transcripts, run state and deliveries; archive
+memoryOnlyReason when false; archive_unavailable differs from a miss. Closing or deleting the window
+keeps its replies readable by full node ID for 30 days: `agent read --node <full id>` returns them
+with nodeClosed: true, also after a restart; names and ID prefixes of a closed window stay
+unresolved and an ID with nothing kept is node.not_found. Provider transcripts and existing
+backups are unaffected. No prompt text or delivery records are archived. `opencove agent history clear --node <selector>` deletes a node's stored replies
+(archive and memory; also for a closed window, by full node ID) and keeps the node, transcripts, run state and deliveries; archive
 unavailability clears memory but exits 1. Remote waits use mirrored snapshots/events; older history
 requires the executing Worker. Local Claude hooks match session/prompt IDs; Codex lifecycle hooks
 match session/turn IDs. Codex stores the first matching Stop reply that ends the local turn. Later

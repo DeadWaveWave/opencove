@@ -240,7 +240,7 @@ is null. Final-message reads use the Worker's `agent.finalMessage` query.
 | `agent get --node <selector>`                             | Snapshot + title; supports agent windows and terminals with registered agent run state; absent run state fails with agent.not_found (exit 1)                                                                                                       | Snapshot fields + title; JSON only                                                                                                                                                     |
 | `agent wait --node <selector> ... --until <condition>`    | `{until, mode, agents: [snapshot]}`; turn-end adds completion, endedTurn and endedTurnOutcome                                                                                                              | Snapshot fields + completion/endedTurn/endedTurnOutcome; JSON only                                                                                                                                |
 | `agent wait --node <selector> --turn <turnId>` | Exact end with nodeId, sessionId, turnId, outcome, endedAt, state and durability | persisted, memoryOnlyReason, deliveryIds and promptIds when retained; JSON only |
-| `agent read --node <selector> [--last] [--turn <turnId>]` | Plain message text; JSON includes `source: hook\|transcript` and `truncated`; exact `--turn` never falls back                                                                                  | Hook: nodeId, sessionId, turnId, promptId, deliveryIds, promptIds, outcome, persisted, memoryOnlyReason, message, messageKind, truncated, source; transcript: sessionId, provider, startedAt, cwd, resumeSessionId, message, truncated, source; no table |
+| `agent read --node <selector> [--last] [--turn <turnId>]` | Plain message text; JSON includes `source: hook\|transcript` and `truncated`; exact `--turn` never falls back                                                                                  | Hook: nodeId, sessionId, turnId, promptId, deliveryIds, promptIds, outcome, persisted, memoryOnlyReason, nodeClosed, message, messageKind, truncated, source; transcript: sessionId, provider, startedAt, cwd, resumeSessionId, message, truncated, source; no table |
 | `agent read --node <selector> --screen [--lines <n>]`     | Rendered screen text at snapshot cols/rows: cursor spacing and wide cells preserved; trailing spaces/blank rows trimmed, last n rows (default 40); JSON is `{nodeId, sessionId, lines: [...]}` | nodeId, sessionId, lines; no table                                                                                                                                                     |
 | `skill [topic]`                                                   | Plain core/topic guide; JSON returns `{version, content, topic?}`                                                                                                                                         | version, content, topic; no table                                                                                                                                                             |
 
@@ -471,7 +471,8 @@ opencove api ops --prefix node --fields id,cliCommand,scope,access --limit 10
 Exact local `agent read --turn` and `agent wait --turn` survive Worker/app restarts,
 without relaunching the agent, and return the original node/session IDs. JSON includes
 `persisted`; false includes `memoryOnlyReason` (`unbound`, `remote`, `unavailable`,
-`write_failed`, `deleted`, or `retention_backlog`). Older Workers cannot certify it.
+`write_failed`, or `retention_backlog`; Workers older than closed-window history also reported
+`deleted`). Older Workers cannot certify it.
 `archive_unavailable` is distinct from missing/expired history; never resend to recover it.
 
 The executing Worker stores final reply text (≤64 KiB UTF-8), outcome, IDs, timestamps
@@ -483,8 +484,11 @@ never grants readiness or proves steering consumption. Retention upper bounds ar
 ends count. Smaller memory caches may evict earlier. Oversized purges leave new turns
 memory-only (`retention_backlog`) while bounded cleanup makes room for future records.
 
-Deleting the node removes queryable OpenCove history, including caches; it does not
-erase provider transcripts, existing backups or forensic remnants.
+Closing or deleting the window keeps its replies readable by full node ID for 30 days (at
+most 60): `agent read --node <full id> [--turn <turnId>]` returns them with `nodeClosed: true`,
+also after a Worker restart. Names and ID prefixes of a closed window stay unresolved, and an
+ID with no kept reply is `node.not_found`. Use `agent history clear` to remove them sooner;
+nothing erases provider transcripts, existing backups or forensic remnants.
 `opencove agent history clear --node <selector>` (`agent.history.clear`, interact scope) deletes the node’s archived and in-memory replies across retained incarnations, leaving the node, provider transcripts, backups, run state, active turns and delivery records unchanged; later ends store normally, and archive unavailability clears memory but exits 1. Unqualified reads, prompt-ID selectors and labelled transcript fallback
 retain current-incarnation semantics. Remote history is not routed across Workers.
 

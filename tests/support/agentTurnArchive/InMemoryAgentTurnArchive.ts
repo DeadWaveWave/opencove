@@ -16,9 +16,7 @@ export class InMemoryAgentTurnArchive implements AgentTurnArchive {
   readonly getExact: AgentTurnArchive['getExact']
   readonly getExactBySession: AgentTurnArchive['getExactBySession']
   readonly clearNode: AgentTurnArchive['clearNode']
-  readonly revokeNodes: AgentTurnArchive['revokeNodes']
   readonly getLatest: AgentTurnArchive['getLatest']
-  readonly captureWatermark: AgentTurnArchive['captureWatermark']
   readonly sweep: AgentTurnArchive['sweep']
   readonly checkpoint: AgentTurnArchive['checkpoint']
   readonly dispose: AgentTurnArchive['dispose']
@@ -26,8 +24,6 @@ export class InMemoryAgentTurnArchive implements AgentTurnArchive {
   constructor(options: { now?: () => number; membership?: ArchiveMembership } = {}) {
     let rows: ArchivedAgentTurn[] = []
     let seq = 0
-    let cursor = 0
-    let watermark: number | undefined
     let reserveBytes = 0
     let reserveRecords = 0
     const storage: AgentTurnArchiveStorage = {
@@ -60,13 +56,8 @@ export class InMemoryAgentTurnArchive implements AgentTurnArchive {
         rows = rows.filter(row => row.nodeId !== nodeId)
         return before - rows.length
       },
-      revokeNodes: nodeIds => {
-        const ids = new Set(nodeIds)
-        rows = rows.filter(row => !ids.has(row.nodeId))
-      },
       getLatest: nodeId => rows.findLast(row => row.nodeId === nodeId),
-      captureWatermark: () => seq,
-      sweep(now, existing, through = seq) {
+      sweep(now) {
         let remaining = limits.sweepBatch as number
         let bytes = rows.reduce((sum, row) => sum + row.messageBytes, 0)
         while (
@@ -90,26 +81,7 @@ export class InMemoryAgentTurnArchive implements AgentTurnArchive {
         )
         rows = rows.filter(row => !expired.has(row))
         remaining -= expired.size
-        if (!remaining) {
-          return true
-        }
-        if (!existing) {
-          return false
-        }
-        if (watermark !== through) {
-          watermark = through
-          cursor = 0
-        }
-        const batch = rows.filter(row => row.seq > cursor && row.seq <= through).slice(0, remaining)
-        const removed = new Set(batch.filter(row => !existing.has(row.nodeId)))
-        rows = rows.filter(row => !removed.has(row))
-        cursor = batch.at(-1)?.seq ?? 0
-        if (batch.length === remaining) {
-          return true
-        }
-        cursor = 0
-        watermark = undefined
-        return false
+        return remaining === 0
       },
       checkpoint: () => {},
       dispose: () => {

@@ -12,8 +12,8 @@ export function readExactArchivedTurn(
     isRemote?: (locator: { nodeId: string } | { sessionId: string }) => boolean
   },
 ) {
-  const unavailable = (reason: string): never => {
-    throw createAppError('agent.final_message_unavailable', { details: { reason } })
+  const unavailable = (reason: string, extra: object = {}): never => {
+    throw createAppError('agent.final_message_unavailable', { details: { reason, ...extra } })
   }
   if (ports.membership?.() === 'unknown') {
     return unavailable('archive_unavailable')
@@ -26,10 +26,7 @@ export function readExactArchivedTurn(
     if (record?.persistence.status === 'memory_only' && record.persistence.reason === 'remote') {
       continue
     }
-    if (
-      record &&
-      (record.nodeId === null || !ports.membership || ports.membership(record.nodeId) === 'member')
-    ) {
+    if (record) {
       if (record.persistence.status === 'persisted' && ports.archive) {
         // Enforce archive eviction/global budgets even while a persisted copy is cached.
         try {
@@ -74,13 +71,20 @@ export function readExactArchivedTurn(
     if (result?.status === 'unavailable') {
       return unavailable('archive_unavailable')
     }
+    if ('nodeId' in input && ports.membership?.(input.nodeId) === 'absent') {
+      // A closed window is known only by what it left behind; an ID with nothing left is no node.
+      if (ports.archive?.getLatest(input.nodeId).status === 'found') {
+        return unavailable('turn_not_found', { nodeClosed: true })
+      }
+      throw createAppError('node.not_found')
+    }
     return unavailable('turn_not_found')
   } catch (error) {
     if (
       error &&
       typeof error === 'object' &&
       'code' in error &&
-      error.code === 'agent.final_message_unavailable'
+      (error.code === 'agent.final_message_unavailable' || error.code === 'node.not_found')
     ) {
       throw error
     }

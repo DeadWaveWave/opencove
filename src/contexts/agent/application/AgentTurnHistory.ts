@@ -22,7 +22,6 @@ export type FinalMessageSelector = { turnId?: string; promptId?: string; nodeId?
 /** Private per-incarnation content owner. No references enter event or receipt rings. */
 export class AgentTurnHistory {
   private readonly codexIdentity = new CodexTurnIdentity()
-  private revoked = false
   private active: Identity | undefined
   private readonly ended: RetainedAgentTurn[] = []
   constructor(
@@ -42,14 +41,6 @@ export class AgentTurnHistory {
         turn.archivedAt >= this.archiveContext.now() - AGENT_TURN_ARCHIVE_LIMITS.ageMs,
     )
   }
-  revokeNodes(ids: ReadonlySet<string>): void {
-    const owner = this.archiveContext.nodeId()
-    if (owner && ids.has(owner)) {
-      this.revoked = true
-    }
-    this.clearNodes(ids)
-  }
-
   clearNodes(ids: ReadonlySet<string>): number {
     let removed = 0
     for (let i = this.ended.length - 1; i >= 0; i--) {
@@ -225,7 +216,7 @@ export class AgentTurnHistory {
     evidence?: PromptSubmissionEvidence,
     intermediate = false,
   ): void {
-    if (ended && !this.revoked) {
+    if (ended) {
       const correlated =
         (observation?.source === 'codex_hook' &&
           observation.hookEventName === 'Stop' &&
@@ -269,9 +260,6 @@ export class AgentTurnHistory {
         this.ended.shift()
       }
     }
-    if (ended && this.revoked) {
-      this.active = undefined
-    }
     if (next.snapshot.turn && previous.snapshot.turn?.id !== next.snapshot.turn.id) {
       this.active =
         observation?.source === 'claude_hook'
@@ -313,11 +301,7 @@ export class AgentTurnHistory {
       if (selector.nodeId !== undefined && record.nodeId !== selector.nodeId) {
         return false
       }
-      if (
-        record.nodeId &&
-        this.archiveContext.membership &&
-        this.archiveContext.membership(record.nodeId) !== 'member'
-      ) {
+      if (record.nodeId && this.archiveContext.membership?.(record.nodeId) === 'unknown') {
         return false
       }
       if (record.archivedAt < this.archiveContext.now() - AGENT_TURN_ARCHIVE_LIMITS.ageMs) {
