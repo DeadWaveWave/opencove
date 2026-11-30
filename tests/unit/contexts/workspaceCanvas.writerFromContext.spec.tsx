@@ -297,6 +297,45 @@ describe('website open-url event', () => {
     expect(documentOf(A)).toBe(workspaceABefore)
     view.unmount()
   })
+
+  // #774 (2)(a), the owner's decision: a late `open-url` keeps opening in the shown workspace, also
+  // when its source window belongs to the workspace the user left. This pins today's behaviour.
+  it('opens a late event of a window of A in the workspace that is shown', () => {
+    const createInA = creatorFor(A, 'site-a')
+    const createInB = creatorFor(B, 'site-b')
+    const control = showing()
+    const view = renderInCanvasDocument(
+      () =>
+        useWebsiteWindowOpenUrlNodeCreation({
+          workspaceId: control.workspaceId(),
+          canvasRef: { current: document.createElement('div') },
+          reactFlow,
+          createWebsiteNode: control.workspaceId() === A ? createInA : createInB,
+          standardWindowSizeBucket: 'regular',
+          browserDefaultMode: 'iframe',
+          enabled: true,
+        }),
+      { workspaceId: control.workspaceId },
+    )
+    control.show(B)
+    useAppStore.setState({ activeWorkspaceId: B })
+    view.rerender()
+    const workspaceABefore = documentOf(A)
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(WEBSITE_WINDOW_OPEN_URL_EVENT_NAME, {
+          detail: { type: 'open-url', url: 'https://example.com', sourceNodeId: 'a-1' },
+        }),
+      )
+    })
+
+    expect(createInB).toHaveBeenCalledTimes(1)
+    expect(createInA).not.toHaveBeenCalled()
+    expect(documentOf(B).spaces[0].nodeIds).toEqual(['site-b'])
+    expect(documentOf(A)).toBe(workspaceABefore)
+    view.unmount()
+  })
 })
 
 describe('website paste', () => {

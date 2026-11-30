@@ -129,6 +129,7 @@ export function useWorkspaceCanvasSpaceOwnership({
     resolveDropTargetSpaceAtPoint,
     hideWorktreeMismatchDropWarning,
     workspacePath,
+    workspaceId,
     t,
   })
 

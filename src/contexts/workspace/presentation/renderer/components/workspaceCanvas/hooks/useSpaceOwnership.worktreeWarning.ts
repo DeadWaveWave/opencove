@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Edge, Node, ReactFlowInstance } from '@xyflow/react'
 import type { TranslateFn } from '@app/renderer/i18n'
 import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
@@ -33,6 +33,7 @@ export function useWorkspaceCanvasSpaceOwnershipWorktreeWarning({
   resolveDropTargetSpaceAtPoint,
   hideWorktreeMismatchDropWarning,
   workspacePath,
+  workspaceId,
   t,
 }: {
   applyOwnershipForDrop: (
@@ -43,6 +44,7 @@ export function useWorkspaceCanvasSpaceOwnershipWorktreeWarning({
   resolveDropTargetSpaceAtPoint: (point: { x: number; y: number }) => WorkspaceSpaceState | null
   hideWorktreeMismatchDropWarning: boolean
   workspacePath: string
+  workspaceId: string | undefined
   t: TranslateFn
 }): {
   requestWorktreeMismatchDropWarning: (input: SpaceOwnershipWarningRequest) => boolean
@@ -60,6 +62,14 @@ export function useWorkspaceCanvasSpaceOwnershipWorktreeWarning({
     pendingWorktreeMismatchDropRef.current = null
     setSpaceWorktreeMismatchDropWarning(null)
   }, [])
+
+  // The canvas is not remounted when another workspace is shown, so the warning would outlive the
+  // workspace that started the drop and its Continue would apply that drop through the shown
+  // workspace's writer (#774). A switch is a Cancel: the window was put back when the warning
+  // opened, and nothing is written.
+  useEffect(() => {
+    cancelSpaceWorktreeMismatchDropWarning()
+  }, [cancelSpaceWorktreeMismatchDropWarning, workspaceId])
 
   const continueSpaceWorktreeMismatchDropWarning = useCallback(() => {
     const pending = pendingWorktreeMismatchDropRef.current

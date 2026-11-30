@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- Canvas: when someone else (another client, or an agent) moves a window while you drag a different one past it, the window is pushed away from where it is now, instead of jumping back toward where it was when your drag started. (#760, #831)
+- Canvas: switching projects while the "worktree mismatch" warning of a window drop is open now closes the warning as a Cancel and puts the window back, instead of losing the drop. (#774, #831)
 - Canvas: after a Space is re-mounted or its folder changes, its folder, file and task windows show the new mount or working directory right away, instead of the old one until something else redraws them. (#810, #822)
 - Tasks: clearing a task's requirement now sticks when you click away, and tasks without a requirement keep their status, labels, and agent sessions after a reload. (#815)
 - Notes: a note longer than its window scrolls with the mouse wheel and trackpad again; so do plugin windows whose content overflows. (#817)
