@@ -6,12 +6,19 @@ import {
   type TerminalDetectedLink,
   type TerminalLinkProviderOptions,
 } from './terminal-link-snapshot'
+import { CJK_LINK_BOUNDARY_PUNCTUATION, CJK_LINK_TRAILING_PUNCTUATION } from './link-boundaries'
 
 export interface TerminalUrlMatch {
   text: string
   startIndex: number
   endIndex: number
 }
+
+const urlTrailingPunctuation = new RegExp(`[.,;:!${CJK_LINK_TRAILING_PUNCTUATION}]+$`)
+const httpUrlPattern = new RegExp(
+  `\\bhttps?:\\/\\/[^\\s<>"'\\p{Cc}${CJK_LINK_BOUNDARY_PUNCTUATION}]+`,
+  'giu',
+)
 
 function trimUrlWrapper(value: string): string {
   const openings: Record<string, string> = { ')': '(', ']': '[', '}': '{' }
@@ -33,12 +40,12 @@ function trimUrlWrapper(value: string): string {
   }
   const text = value.slice(0, end)
   // Query/fragment punctuation can be significant; only trim prose after a plain URL.
-  return /[?#]/.test(text) ? text : text.replace(/[.,;:!]+$/, '')
+  return /[?#]/.test(text) ? text : text.replace(urlTrailingPunctuation, '')
 }
 
 export function detectTerminalUrls(text: string): TerminalUrlMatch[] {
   const links: TerminalUrlMatch[] = []
-  for (const match of text.matchAll(/\bhttps?:\/\/[^\s<>"'\p{Cc}]+/giu)) {
+  for (const match of text.matchAll(httpUrlPattern)) {
     const uri = trimUrlWrapper(match[0])
     try {
       const parsed = new URL(uri)
