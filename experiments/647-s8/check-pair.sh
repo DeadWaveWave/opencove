@@ -10,6 +10,7 @@
 #   - DEVELOPMENT.md and docs/ui/VIEWPORT_NAVIGATION_STANDARD.md (the navigation standard);
 #   - the two gate baselines PR 2 lowers, read only by their checks: scripts/canvas-state-ratchet.json
 #     (ref-write) and harness/architecture/ratchet.json (the shell handler it deletes).
+#   - run 4 (S9 PR 4): scripts/dead-code-ratchet.json, a gate baseline read only by the dead-code check.
 # Never allowed, even inside those directories: tests/perf/ and every file it imports, transitively
 # (perf-closure.mjs). Both sides run the spike's checkout of those files, so they stay identical,
 # as do package.json, the lockfile, the build configuration, scripts/ and this harness. If PR 2
@@ -36,7 +37,7 @@ allowed() {
     src/*) return 0 ;;
     tests/unit/* | tests/support/* | tests/e2e/*) return 0 ;;
     DEVELOPMENT.md | docs/ui/VIEWPORT_NAVIGATION_STANDARD.md) return 0 ;;
-    scripts/canvas-state-ratchet.json | harness/architecture/ratchet.json) return 0 ;;
+    scripts/canvas-state-ratchet.json | harness/architecture/ratchet.json | scripts/dead-code-ratchet.json) return 0 ;;
     *) return 1 ;;
   esac
 }
