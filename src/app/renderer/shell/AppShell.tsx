@@ -48,7 +48,8 @@ export default function App(): React.JSX.Element {
   useIssueReportUiDiagnostics()
   const { t } = useTranslation()
   useRendererDiagnosticsEngine()
-  useCanvasCommitProbe('App')
+  const appState = useAppStore()
+  useCanvasCommitProbe('App', appState)
   const {
     workspaces,
     activeWorkspaceId,
@@ -64,7 +65,7 @@ export default function App(): React.JSX.Element {
     setProjectMountManager,
     setProjectDeleteConfirmation,
     setAgentSettings,
-  } = useAppStore()
+  } = appState
 
   const { isPersistReady } = useHydrateAppState({
     activeWorkspaceId,

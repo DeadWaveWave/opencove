@@ -102,9 +102,20 @@ test('the app shell commits nothing at idle: the performance samplers do not ren
     ])
     await expect(window.locator('.workspace-canvas .react-flow__pane')).toBeVisible()
 
+    // Initial display calibration measures 13 candidates across animation frames. On a slow or
+    // unfocused renderer it can be silent for more than 500 ms before publishing to App. Its atomic
+    // storage record is written when calibration finishes; a quiet gap alone is not startup-ready.
+    await expect
+      .poll(() =>
+        window.evaluate(() =>
+          window.localStorage.getItem('opencove:terminal-display-calibration:v1'),
+        ),
+      )
+      .not.toBeNull()
+
     const idle = await window.evaluate(async () => {
       const api = window.__opencoveWorkspaceCanvasTestApi!
-      // Startup commits are not idle's: let every probed component go quiet for 500 ms, then count.
+      // Let the completed startup work commit before starting the fixed measurement window.
       // Positive control: `App` committed while the app started, so the probe is wired. Without it
       // an absent probe also reads 0 below.
       const startupAppCommits = api.getCanvasCommitCounts?.().App ?? 0
@@ -121,10 +132,17 @@ test('the app shell commits nothing at idle: the performance samplers do not ren
           quietSince = performance.now()
         }
       }
+      const settled = performance.now() - quietSince >= 500
       api.resetWindowCommitCounts()
       // Three seconds is three DOM, trend and frame samples of the shell's samplers (1 Hz each).
       await new Promise(resolve => setTimeout(resolve, 3000))
-      return { startupAppCommits, counts: api.getCanvasCommitCounts?.() ?? {} }
+      return {
+        startupAppCommits,
+        settled,
+        counts: api.getCanvasCommitCounts?.() ?? {},
+        // App records changed store fields; the canvas also records props such as calibration.
+        commits: api.getCanvasCommitRecords(),
+      }
     })
 
     // eslint-disable-next-line no-console -- retain the counts if this bound regresses.
@@ -135,6 +153,7 @@ test('the app shell commits nothing at idle: the performance samplers do not ren
     })
     // Before the samplers moved out of App it committed about three times a second (about 9 here).
     expect(idle.startupAppCommits).toBeGreaterThan(0)
+    expect(idle.settled).toBe(true)
     expect(idle.counts.App ?? 0).toBe(0)
   } finally {
     await electronApp.close()

@@ -15,7 +15,9 @@ describe('AppShell diagnostics wiring', () => {
     expect(source).toMatch(/^\s+useRendererDiagnosticsEngine\(\)$/m)
   })
 
-  it('counts App commits with the canvas commit probe', () => {
-    expect(source).toMatch(/^\s+useCanvasCommitProbe\('App'\)$/m)
+  it('counts App commits with its existing store snapshot', () => {
+    expect(source.match(/useCanvasCommitProbe\(/g)).toHaveLength(1)
+    expect(source).toContain('const appState = useAppStore()')
+    expect(source).toContain("useCanvasCommitProbe('App', appState)")
   })
 })
