@@ -6,6 +6,10 @@ import {
   CONTROL_SURFACE_PROTOCOL_VERSION,
   WORKER_CONTROL_SURFACE_CONNECTION_FILE,
 } from './constants.mjs'
+import {
+  knownProfileDirectories,
+  resolveAppDataDirectory,
+} from '../../shared/runtime/profileDirectories'
 import { invokeControlSurface } from './invoke.mjs'
 
 export class WorkerLifecycleError extends Error {
@@ -25,20 +29,6 @@ function normalizeEnvPath(value) {
   return normalized.length > 0 ? normalized : null
 }
 
-function resolveAppDataDir() {
-  const homedir = os.homedir()
-
-  if (process.platform === 'darwin') {
-    return path.join(homedir, 'Library', 'Application Support')
-  }
-
-  if (process.platform === 'win32') {
-    return process.env.APPDATA || path.join(homedir, 'AppData', 'Roaming')
-  }
-
-  return process.env.XDG_CONFIG_HOME || path.join(homedir, '.config')
-}
-
 export function resolveWorkerUserDataCandidates(explicitUserData, explicitCandidates) {
   if (Array.isArray(explicitCandidates) && explicitCandidates.length > 0) {
     return [...new Set(explicitCandidates.map(candidate => path.resolve(candidate)))]
@@ -55,9 +45,11 @@ export function resolveWorkerUserDataCandidates(explicitUserData, explicitCandid
     candidates.push(path.resolve(envUserData))
   }
 
-  const appDataDir = resolveAppDataDir()
-  candidates.push(path.join(appDataDir, 'opencove-dev'))
-  candidates.push(path.join(appDataDir, 'opencove'))
+  candidates.push(
+    ...knownProfileDirectories(
+      resolveAppDataDirectory(process.platform, process.env, os.homedir()),
+    ),
+  )
 
   return [...new Set(candidates)]
 }
@@ -77,7 +69,7 @@ export function isProcessAlive(pid) {
 }
 
 function normalizeStartedBy(value) {
-  return value === 'cli' || value === 'desktop' ? value : 'unknown'
+  return value === 'cli' || value === 'desktop' || value === 'managed' ? value : 'unknown'
 }
 
 function normalizeConnectionInfo(value, userDataPath, processAlive) {
@@ -283,6 +275,13 @@ export async function stopWorkerLifecycle(options = {}) {
   }
 
   const force = options.force === true
+
+  if (target.startedBy === 'managed' && !force) {
+    throw new WorkerLifecycleError(
+      'managed_worker',
+      `[opencove] refusing to stop managed worker pid ${target.pid}: it belongs to a managed deployment; pass --force to override.`,
+    )
+  }
 
   if (target.startedBy !== 'cli' && !force) {
     throw new WorkerLifecycleError(

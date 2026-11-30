@@ -10,7 +10,7 @@ export type { LocalWorkerReusePolicy }
 
 export function resolveLocalWorkerReusePolicy(
   connection: Pick<WorkerConnectionInfoDto, 'appVersion' | 'startedBy'>,
-  options: { launcherStartedBy: 'cli' | 'desktop' } = { launcherStartedBy: 'desktop' },
+  options: { launcherStartedBy: 'cli' | 'desktop' | 'managed' } = { launcherStartedBy: 'desktop' },
 ): LocalWorkerReusePolicy {
   return resolveSharedLocalWorkerReusePolicy(connection, {
     launcherStartedBy: options.launcherStartedBy,

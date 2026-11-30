@@ -28,7 +28,7 @@ function fixture(value: unknown = { pong: true }) {
       throw Error('missing')
     }),
     readStdinText: vi.fn(async () => '- raw \n'),
-    profileCandidates: () => ['/a', '/b'],
+    defaultProfiles: () => ({ primary: '/a', others: ['/b'] }),
     isProcessAlive: () => true,
   }
   return { io, fetch, out: () => stdout, err: () => stderr }
@@ -121,15 +121,36 @@ describe('TypeScript CLI core', () => {
     expect(await run(['ping', '--user-data', '/a'], f.io)).toBe(0)
     expect(f.fetch).toHaveBeenCalledTimes(1)
   })
-  it('reports all live candidates without credentials', async () => {
+  it('reports both live connection files of one profile without credentials', async () => {
     const f = fixture()
     f.io.env = {}
-    f.io.readTextFile = async () => file
+    f.io.readTextFile = async path => {
+      if (path.startsWith('/a/')) {
+        return file
+      }
+      throw Error('ENOENT')
+    }
     expect(await run(['ping'], f.io)).toBe(6)
     expect(f.err()).toContain('context.ambiguous')
     expect(f.err()).toContain('startedBy')
     expect(f.err()).not.toContain('"token"')
     expect(f.fetch).not.toHaveBeenCalled()
+  })
+  it('connects to the primary profile when another profile is also live', async () => {
+    const f = fixture()
+    f.io.env = {}
+    f.io.readTextFile = async path => {
+      if (path === '/a/worker-control-surface.json') {
+        return file
+      }
+      if (path === '/b/worker-control-surface.json') {
+        return file.replace('"port":123', '"port":456')
+      }
+      throw Error('ENOENT')
+    }
+    expect(await run(['ping'], f.io)).toBe(0)
+    expect(f.fetch).toHaveBeenCalledTimes(1)
+    expect(String(f.fetch.mock.calls[0]?.[0] as unknown)).toContain(':123/')
   })
   it('ignores stale files', async () => {
     const f = fixture()
@@ -402,7 +423,7 @@ it('returns exit 6 for an ambiguous space locator and preserves server error', a
 it('validates parsed command arguments once before connection discovery', async () => {
   const f = fixture()
   f.io.env = { OPENCOVE_PROJECT_ID: 'untrusted-project' }
-  f.io.profileCandidates = vi.fn(() => ['/isolated/profile'])
+  f.io.defaultProfiles = vi.fn(() => ({ primary: '/isolated/profile', others: [] }))
   const validateBeforeConnect = vi.fn(() => {
     throw new CliError('cli.usage', 2, 'Choose --project before connecting.')
   })
@@ -423,7 +444,7 @@ it('validates parsed command arguments once before connection discovery', async 
       code: 'cli.usage',
       message: 'Choose --project before connecting.',
     })
-    expect(f.io.profileCandidates).not.toHaveBeenCalled()
+    expect(f.io.defaultProfiles).not.toHaveBeenCalled()
     expect(f.io.readTextFile).not.toHaveBeenCalled()
     expect(f.fetch).not.toHaveBeenCalled()
     expect(f.out()).toBe('')

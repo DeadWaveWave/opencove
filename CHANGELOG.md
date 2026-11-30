@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- CLI: outside OpenCove, the installed `opencove` command now acts only on the installed app's profile, and a source checkout only on the development profile. It no longer starts or connects to a Worker of the other profile; when only that one runs, the error says so. Pass `--user-data` to choose a profile. Inside OpenCove nothing changes. (#783, #833)
+- Desktop: opening OpenCove a second time on the same profile now brings the open window to the front instead of starting a second copy. (#783, #833)
+- CLI: `opencove worker stop` refuses to stop a Worker that belongs to a managed (SSH) deployment unless you pass `--force`. (#783, #833)
+- Settings: when the app uses a Worker started from the CLI with a different OpenCove version, Settings → Worker says so, with the step to restart it from its terminal. (#833)
 - CLI: `opencove agent stop` now closes the agent's window, as Close in the app does, instead of only ending its process, and it refuses terminal windows (use `opencove node delete` for those). A closed agent window's replies stay readable with `opencove agent read --node <full id>`, each for 30 days after it was recorded, also after its Space is archived or its project removed. (#786, #804)
 
 ### Fixed

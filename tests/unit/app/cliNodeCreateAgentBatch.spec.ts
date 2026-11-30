@@ -693,7 +693,7 @@ it.each(['rejected', 'pending'])(
     f.io.signal = abort.signal
     delete f.io.env.OPENCOVE_CONTROL_URL
     delete f.io.env.OPENCOVE_CONTROL_TOKEN
-    f.io.profileCandidates = () => ['/fixture-profile']
+    f.io.defaultProfiles = () => ({ primary: '/fixture-profile', others: [] })
     f.io.readTextFile = async () => {
       if (mode === 'pending') {
         queueMicrotask(() => abort.abort())
@@ -749,7 +749,7 @@ it.each([
       if (phase === 'connection') {
         delete f.io.env.OPENCOVE_CONTROL_URL
         delete f.io.env.OPENCOVE_CONTROL_TOKEN
-        f.io.profileCandidates = () => ['/fixture-profile']
+        f.io.defaultProfiles = () => ({ primary: '/fixture-profile', others: [] })
         f.io.readTextFile = async () => {
           throw new Error('Profile not found')
         }

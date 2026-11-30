@@ -8,6 +8,8 @@ function createMockApp() {
 
   return {
     isPackaged: false,
+    requestSingleInstanceLock: vi.fn(() => true),
+    exit: vi.fn(),
     whenReady: vi.fn(() => ({
       then: (start: () => Promise<void>) => {
         startup = Promise.resolve().then(start)

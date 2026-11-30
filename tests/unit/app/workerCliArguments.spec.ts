@@ -1,6 +1,8 @@
 import {
   readRepeatedWorkerFlagValues,
   readWorkerFlagValue,
+  resolveStartedBy,
+  selectWorkerComposition,
 } from '../../../src/app/worker/workerCliArguments'
 
 describe('Worker CLI arguments', () => {
@@ -19,5 +21,24 @@ describe('Worker CLI arguments', () => {
         '--approve-root',
       ),
     ).toEqual(['/repo/one', '/repo/two'])
+  })
+
+  it('accepts managed as a started-by label, inline or separate', () => {
+    expect(resolveStartedBy(['--started-by=managed'])).toBe('managed')
+    expect(resolveStartedBy(['--started-by', 'managed'])).toBe('managed')
+    expect(resolveStartedBy(['--started-by=desktop'])).toBe('desktop')
+    expect(resolveStartedBy([])).toBe('cli')
+  })
+
+  it('rejects an unknown started-by label', () => {
+    expect(() => resolveStartedBy(['--started-by=other'])).toThrow(
+      '[worker] invalid --started-by: other',
+    )
+  })
+
+  it('selects the Desktop-managed composition only for desktop launches', () => {
+    expect(selectWorkerComposition('desktop')).toBe('desktop-managed')
+    expect(selectWorkerComposition('managed')).toBe('control-surface')
+    expect(selectWorkerComposition('cli')).toBe('control-surface')
   })
 })

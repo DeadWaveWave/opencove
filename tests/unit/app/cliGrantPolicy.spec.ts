@@ -26,7 +26,7 @@ it('uses only paired credentials and never attaches an unpaired env token during
   const f = identityFixture()
   expect(await resolveConnection({}, f.io)).toEqual({ endpoint: 'http://fixture', token: 'secret' })
   delete f.io.env.OPENCOVE_CONTROL_URL
-  f.io.profileCandidates = () => ['/isolated']
+  f.io.defaultProfiles = () => ({ primary: '/isolated', others: [] })
   f.io.isProcessAlive = () => true
   f.io.readTextFile = async file => {
     if (file.endsWith('worker-control-surface.json')) {

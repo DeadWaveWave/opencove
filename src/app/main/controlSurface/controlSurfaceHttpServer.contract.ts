@@ -8,7 +8,7 @@ export interface ControlSurfaceConnectionInfo {
   token: string
   createdAt: string
   appVersion: string | null
-  startedBy?: 'cli' | 'desktop'
+  startedBy?: 'cli' | 'desktop' | 'managed'
 }
 
 export interface ControlSurfaceServerDisposable {

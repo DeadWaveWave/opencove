@@ -1,6 +1,6 @@
 import type { WorkerConnectionInfoDto } from '../contracts/dto'
 
-export type LocalWorkerLauncherOwner = 'cli' | 'desktop'
+export type LocalWorkerLauncherOwner = 'cli' | 'desktop' | 'managed'
 
 export type LocalWorkerReusePolicy =
   | {
@@ -23,6 +23,10 @@ export function resolveLocalWorkerReusePolicy(
   } = {},
 ): LocalWorkerReusePolicy {
   const launcherStartedBy = options.launcherStartedBy ?? 'desktop'
+  if (launcherStartedBy === 'managed') {
+    return { canReuse: false }
+  }
+
   if (launcherStartedBy !== 'desktop') {
     return { canReuse: true, expectedAppVersion: null }
   }

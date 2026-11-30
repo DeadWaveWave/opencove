@@ -36,49 +36,8 @@ export async function resolveConnection(
     }
     return { endpoint: url.origin, token: String(token) }
   }
-  const explicit = options['user-data'] ?? io.env.OPENCOVE_USER_DATA_DIR
-  const profiles = explicit !== undefined ? [String(explicit)] : (io.profileCandidates?.() ?? [])
-  const candidates: (Connection & {
-    userData: string
-    pid: number
-    startedBy: string
-    port: number
-  })[] = []
-  await Promise.all(
-    profiles.flatMap(userData =>
-      ['control-surface.json', 'worker-control-surface.json'].map(async name => {
-        try {
-          const value = JSON.parse(await io.readTextFile(path.join(userData, name)))
-          if (
-            value.version !== 1 ||
-            typeof value.hostname !== 'string' ||
-            !value.hostname ||
-            typeof value.token !== 'string' ||
-            !value.token ||
-            !Number.isInteger(value.port) ||
-            value.port <= 0 ||
-            value.port > 65535 ||
-            !Number.isInteger(value.pid) ||
-            value.pid <= 0 ||
-            !Number.isFinite(Date.parse(value.createdAt)) ||
-            !io.isProcessAlive?.(value.pid)
-          ) {
-            return
-          }
-          candidates.push({
-            endpoint: `http://${value.hostname}:${value.port}`,
-            token: String(options.token ?? value.token),
-            userData,
-            pid: value.pid,
-            startedBy: value.startedBy ?? 'unknown',
-            port: value.port,
-          })
-        } catch {
-          /* Missing, invalid and stale connection files are not live candidates. */
-        }
-      }),
-    ),
-  )
+  const profile = resolveProfile(options, io)
+  const candidates = profile === undefined ? [] : await readLiveProfile(profile, options, io)
   if (candidates.length > 1) {
     throw new CliError(
       'context.ambiguous',
@@ -89,13 +48,79 @@ export async function resolveConnection(
     )
   }
   if (!candidates.length) {
+    // Read only to tell the user where a Worker does run; never connected to.
+    const running = (
+      await Promise.all(
+        (io.defaultProfiles?.().others ?? [])
+          .filter(other => other !== profile)
+          .map(other => readLiveProfile(other, options, io)),
+      )
+    )
+      .flat()
+      .map(({ userData, pid, startedBy }) => ({ userData, pid, startedBy }))
     throw new CliError(
       'context.unreachable',
       3,
-      'OpenCove is not running for this profile.',
-      'Start the OpenCove app, or run "opencove worker start". Use --user-data <dir> to target another profile.',
-      { profiles },
+      profile === undefined
+        ? 'OpenCove is not running for this profile.'
+        : `OpenCove is not running for profile ${profile}.`,
+      running.length
+        ? [...new Set(running.map(({ userData }) => userData))]
+            .map(
+              userData =>
+                `A Worker is running for ${userData}. Pass --user-data "${userData}" to use it.`,
+            )
+            .join(' ')
+        : 'Start the OpenCove app, or run "opencove worker start". Use --user-data <dir> to target another profile.',
+      { profiles: profile === undefined ? [] : [profile], running },
     )
   }
   return candidates[0]
+}
+/** `--user-data`, then `OPENCOVE_USER_DATA_DIR`, then the channel's default profile. */
+export function resolveProfile(options: Record<string, unknown>, io: CliIo): string | undefined {
+  const explicit = options['user-data'] ?? io.env.OPENCOVE_USER_DATA_DIR
+  return explicit !== undefined ? String(explicit) : io.defaultProfiles?.().primary
+}
+type LiveCandidate = Connection & { userData: string; pid: number; startedBy: string; port: number }
+async function readLiveProfile(
+  userData: string,
+  options: Record<string, unknown>,
+  io: CliIo,
+): Promise<LiveCandidate[]> {
+  const candidates: LiveCandidate[] = []
+  await Promise.all(
+    ['control-surface.json', 'worker-control-surface.json'].map(async name => {
+      try {
+        const value = JSON.parse(await io.readTextFile(path.join(userData, name)))
+        if (
+          value.version !== 1 ||
+          typeof value.hostname !== 'string' ||
+          !value.hostname ||
+          typeof value.token !== 'string' ||
+          !value.token ||
+          !Number.isInteger(value.port) ||
+          value.port <= 0 ||
+          value.port > 65535 ||
+          !Number.isInteger(value.pid) ||
+          value.pid <= 0 ||
+          !Number.isFinite(Date.parse(value.createdAt)) ||
+          !io.isProcessAlive?.(value.pid)
+        ) {
+          return
+        }
+        candidates.push({
+          endpoint: `http://${value.hostname}:${value.port}`,
+          token: String(options.token ?? value.token),
+          userData,
+          pid: value.pid,
+          startedBy: value.startedBy ?? 'unknown',
+          port: value.port,
+        })
+      } catch {
+        /* Missing, invalid and stale connection files are not live candidates. */
+      }
+    }),
+  )
+  return candidates
 }

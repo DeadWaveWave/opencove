@@ -42,7 +42,10 @@ function fixture(tty = false) {
       throw Error('ENOENT')
     }),
     readStdinText: vi.fn(async () => ''),
-    profileCandidates: () => ['/tmp/opencove-test/profile-a', '/tmp/opencove-test/profile-b'],
+    defaultProfiles: () => ({
+      primary: '/tmp/opencove-test/profile-a',
+      others: ['/tmp/opencove-test/profile-b'],
+    }),
   }
   return { io, out: () => stdout, err: () => stderr }
 }
@@ -112,7 +115,10 @@ it('reports a missing scalar option in command context', async () => {
 it('reports only the explicitly searched profile', async () => {
   const f = fixture()
   expect(await run(['project', 'list', '--user-data', '/tmp/opencove-test/selected'], f.io)).toBe(3)
-  expect(JSON.parse(f.err()).error.details).toEqual({ profiles: ['/tmp/opencove-test/selected'] })
+  expect(JSON.parse(f.err()).error.details).toEqual({
+    profiles: ['/tmp/opencove-test/selected'],
+    running: [],
+  })
 })
 it('distinguishes an unreachable explicit endpoint', async () => {
   const f = fixture()

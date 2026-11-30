@@ -487,7 +487,7 @@ jobs:
       - name: Windows-specific E2E tests
         env:
           OPENCOVE_E2E_SKIP_BUILD: '1'
-          OPENCOVE_E2E_TEST_MATCH: '**/*.windows.spec.ts,**/agent.initial-prompt-argv.spec.ts,**/runtime-diagnostics.renderer-crash.spec.ts,**/app.quit-releases-worker.spec.ts'
+          OPENCOVE_E2E_TEST_MATCH: '**/*.windows.spec.ts,**/agent.initial-prompt-argv.spec.ts,**/runtime-diagnostics.renderer-crash.spec.ts,**/app.quit-releases-worker.spec.ts,**/app.single-instance.spec.ts'
           OPENCOVE_E2E_WINDOW_MODE: inactive
           # One retry on every event: a renderer crash at a reload fails this step about one run in
           # five without being in the change under test (#698). The next step judges the retried tests.

@@ -11,4 +11,5 @@ it('executes native argument assertions on Windows with an explicitly provisione
   expect(job).toContain('scripts/remove-wsl-native-arguments.ps1')
   expect(job).toContain('if: always()')
   expect(job).toContain('**/*.windows.spec.ts,**/agent.initial-prompt-argv.spec.ts')
+  expect(job).toMatch(/OPENCOVE_E2E_TEST_MATCH: '[^']*\*\*\/app\.single-instance\.spec\.ts/)
 })

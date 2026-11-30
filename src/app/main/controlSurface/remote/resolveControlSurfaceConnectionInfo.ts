@@ -77,7 +77,9 @@ export async function resolveControlSurfaceConnectionInfoFromUserData(options: {
       token: parsed.token.trim(),
       createdAt: parsed.createdAt,
       appVersion,
-      ...(parsed.startedBy === 'cli' || parsed.startedBy === 'desktop'
+      ...(parsed.startedBy === 'cli' ||
+      parsed.startedBy === 'desktop' ||
+      parsed.startedBy === 'managed'
         ? { startedBy: parsed.startedBy }
         : {}),
     }

@@ -63,13 +63,13 @@ create its window through a declared action-bar or canvas-menu entry, or use
 can work without a window when the plugin declares them that way. Use Settings →
 Plugins for the detail page, optional preview and enablement controls.
 
-Without `--user-data` or `OPENCOVE_USER_DATA_DIR`, Worker startup selects the
-platform app-data `opencove-dev` directory if it exists, otherwise `opencove`.
-The CLI searches those same two locations and picks the newest live connection.
-Their parent is `~/Library/Application Support` on macOS, `%APPDATA%` on Windows,
-and `$XDG_CONFIG_HOME` or `~/.config` on Linux. An explicit separate profile avoids
-ambiguity when several versions are running. Keep runtime data outside your plugin
-source directory.
+Without `--user-data` or `OPENCOVE_USER_DATA_DIR`, the CLI uses its channel's default
+profile: an installed CLI uses the platform app-data `opencove` directory, a source
+checkout uses `opencove-dev`. It connects only to that profile and never to the other
+one; `worker start` starts it, and `worker stop` acts only inside it. The parent is
+`~/Library/Application Support` on macOS, `%APPDATA%` on Windows, and
+`$XDG_CONFIG_HOME` or `~/.config` on Linux. An explicit separate profile avoids
+touching either. Keep runtime data outside your plugin source directory.
 
 Stop only a development runtime you started, using `opencove worker stop
 --user-data <that-directory>`. Do not stop or replace another Desktop/Worker to

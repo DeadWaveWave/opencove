@@ -287,6 +287,7 @@ Ubuntu 四个分片、macOS 三个分片，数量只在 `scripts/lib/e2e-shards.
     - 默认使用独立的 `userData` 目录（避免污染已安装版本的数据）
     - 如需临时复用已安装包的数据：`OPENCOVE_DEV_USE_SHARED_USER_DATA=1 pnpm dev` 或 `pnpm dev -- --shared-user-data`
     - 如需自定义 dev 的数据目录：`OPENCOVE_DEV_USER_DATA_DIR=/path/to/userData pnpm dev`
+    - 每个 `userData` 只允许一个 Desktop 实例（Electron single-instance lock）：再次启动同一 profile 只会聚焦已有窗口，第二个进程立即以 0 退出。因此在 macOS/Linux 上，已安装的 OpenCove 运行时 `OPENCOVE_DEV_USE_SHARED_USER_DATA=1 pnpm dev` 会直接退出（Windows 上可执行文件名不同，两者仍可同时运行）
 -   **使用 Worker/Web UI（dev）**：先执行 `pnpm build`
     - Worker 进程运行 `out/main/worker.js`，不会随 `pnpm dev` 的 HMR 自动更新
     - 若遇到“恢复/同步/持久化看起来没生效，但代码明明已改”的情况，先 `pnpm build` 再重启 App

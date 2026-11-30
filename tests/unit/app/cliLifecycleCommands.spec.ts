@@ -88,6 +88,51 @@ it.each(['status', 'stop'])('executes worker %s through lifecycle owner', async 
   expect(f.out()).not.toContain('__opencoveControlEnvelope')
   expect(JSON.parse(f.out()).status).toBe('stopped')
 })
+it('worker start without flags passes the resolved profile exactly once', async () => {
+  const f = fixture()
+  f.io.defaultProfiles = () => ({ primary: '/channel/opencove', others: ['/channel/opencove-dev'] })
+  const result = run(['worker', 'start'], f.io)
+  await vi.waitFor(() => expect(mocks.spawn).toHaveBeenCalledOnce())
+  const args = mocks.spawn.mock.calls[0][1] as string[]
+  expect(args.filter(arg => arg.startsWith('--user-data'))).toEqual([
+    '--user-data=/channel/opencove',
+  ])
+  child.emit('close', 0)
+  await result
+})
+it('worker start passes an explicit --user-data once, and the environment profile ahead of the channel', async () => {
+  for (const [argv, env, expected] of [
+    [['worker', 'start', '--user-data', '/x'], {}, '/x'],
+    [['worker', 'start'], { OPENCOVE_USER_DATA_DIR: '/from-env' }, '/from-env'],
+  ] as const) {
+    mocks.spawn.mockClear()
+    const f = fixture()
+    f.io.env = { ...env }
+    f.io.defaultProfiles = () => ({ primary: '/channel/opencove', others: [] })
+    const result = run([...argv], f.io)
+    await vi.waitFor(() => expect(mocks.spawn).toHaveBeenCalledOnce())
+    const args = mocks.spawn.mock.calls[0][1] as string[]
+    expect(args.filter(arg => arg.startsWith('--user-data'))).toEqual([`--user-data=${expected}`])
+    child.emit('close', 0)
+    await result
+  }
+})
+it('worker stop only considers the resolved profile', async () => {
+  const f = fixture()
+  f.io.defaultProfiles = () => ({ primary: '/channel/opencove', others: ['/channel/opencove-dev'] })
+  expect(await run(['worker', 'stop'], f.io)).toBe(0)
+  expect(mocks.stop).toHaveBeenCalledWith(
+    expect.objectContaining({ userDataCandidates: ['/channel/opencove'] }),
+  )
+})
+it('worker status keeps listing every known profile', async () => {
+  const f = fixture()
+  f.io.defaultProfiles = () => ({ primary: '/channel/opencove', others: ['/channel/opencove-dev'] })
+  expect(await run(['worker', 'status'], f.io)).toBe(0)
+  expect(mocks.status).toHaveBeenCalledWith(
+    expect.not.objectContaining({ userDataCandidates: expect.anything() }),
+  )
+})
 it('inspects build identity without spawning', async () => {
   const f = fixture()
   expect(await run(['runtime', 'inspect'], f.io)).toBe(0)

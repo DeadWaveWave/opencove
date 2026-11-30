@@ -314,6 +314,7 @@ runs the native gate separately.
 
 ## Local Worker persistence ownership
 
+- 每个 userData 只有一个 Desktop main（Electron single-instance lock）；第二个进程在 `whenReady` 工作开始前以 0 退出，并通知第一个进程聚焦窗口。
 - I1：一个 userData 最多只有一个进程持有该 profile 持久文件（`opencove.db`、`home-worker.json`）的写入权，即 `opencove-worker-owner.lock.db` SQLite EXCLUSIVE 锁的持有者。Worker 在任何读取或写入前获取并持有到退出；Main 只在修复过期文件或无 Worker 时离线修改 `home-worker.json` 时、经同一进程内闸门短暂获取，busy 时路由到活跃 Worker 或返回 `worker.unavailable`，从不等待。进程死亡由内核释放锁。旧版本 Desktop 仅凭旧的目录 lease 做离线写入时，不与新版本 Worker 的启动串行化（升级时应先停止旧版）。
 - I2：只有 owner 释放自己的锁。永久锁数据库不得删除；`opencove-worker.lock`
   仅是 discovery/upgrade metadata，包含 PID 和每次启动的 `instanceId`。

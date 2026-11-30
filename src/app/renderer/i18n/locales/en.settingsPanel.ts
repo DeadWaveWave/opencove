@@ -463,6 +463,10 @@ export const enSettingsPanel = {
       revealToken: 'Reveal',
       hideToken: 'Hide',
       copyToken: 'Copy',
+      versionSkewLabel: 'Version',
+      versionSkew:
+        'Started by the CLI · Worker {{workerVersion}} · this app {{desktopVersion}}. Restart the Worker from the terminal where it runs to use {{desktopVersion}}.',
+      versionUnknown: 'unknown',
     },
   },
   endpoints: enSettingsPanelEndpoints,
