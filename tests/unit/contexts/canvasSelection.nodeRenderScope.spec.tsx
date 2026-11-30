@@ -4,10 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import { WorkspaceCanvas } from '../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
 import { createRowNodes } from '../../support/canvasSelectionFixtures'
-import {
-  seedWorkspaceCanvasStore,
-  useWorkspaceCanvasStoreNodes,
-} from '../../support/workspaceCanvasStoreHarness'
+import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarness'
 import { agentSettingsProps } from '../../support/agentSettingsReader'
 
 // Inner calls the node store once per render and keeps calling it after S9, so its calls count
@@ -177,18 +174,12 @@ function stubOpencoveApi(): void {
 }
 
 function CanvasHarness() {
-  const nodes = useWorkspaceCanvasStoreNodes()
   return (
     <WorkspaceCanvas
       workspaceId="workspace-1"
       workspacePath="/tmp/repo"
       worktreesRoot=""
-      nodes={nodes}
-      spaces={[]}
       activeSpaceId={null}
-      onActiveSpaceChange={() => undefined}
-      isMinimapVisible={false}
-      onMinimapVisibilityChange={() => undefined}
       {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
     />
   )

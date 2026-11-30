@@ -2,8 +2,9 @@ import { act } from '@testing-library/react'
 import { getViewportForBounds, type Edge, type Node, type ReactFlowInstance } from '@xyflow/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
-import { useCanvasCollapse } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/useCanvasCollapse'
-import { useWorkspaceCanvasMenuActions } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasMenuActions'
+import { useCanvasCollapseCommands } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/useCanvasCollapse'
+import { useWorkspaceCanvasArrange } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useArrange'
+import { useWorkspaceCanvasNoteToTaskConversion } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNoteToTaskConversion'
 import { useWorkspaceCanvasNodesStore } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore'
 import { useWorkspaceCanvasSpaceUi } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceUi'
 import { useCanvasCollapseStore } from '../../../src/contexts/workspace/presentation/renderer/store/useCanvasCollapseStore'
@@ -155,7 +156,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('useCanvasCollapse in two workspaces', () => {
+describe('useCanvasCollapseCommands in two workspaces', () => {
   const node = (id: string, x: number, y: number) => ({
     ...sized(createRowNodes([id]))[0],
     position: { x, y },
@@ -170,10 +171,8 @@ describe('useCanvasCollapse in two workspaces', () => {
     })
     const { view, showB } = renderInTwoWorkspaces(
       ({ workspaceId }) =>
-        useCanvasCollapse({
+        useCanvasCollapseCommands({
           workspaceId,
-          nodes: [],
-          spaces: [],
           reactFlow: reactFlow as never,
           focusNodeTargetZoom: 1,
           nodeExpandBehavior: 'push-away',
@@ -216,13 +215,10 @@ describe('the menu actions in two workspaces', () => {
 
   function renderMenuActions(documents: Parameters<typeof renderInTwoWorkspaces>[1]) {
     return renderInTwoWorkspaces(
-      () =>
-        useWorkspaceCanvasMenuActions({
-          selectedNodeIds: [],
-          flowNodes: [],
-          reactFlow,
-          readAgentSettings,
-        }),
+      () => ({
+        ...useWorkspaceCanvasNoteToTaskConversion({ readAgentSettings }),
+        ...useWorkspaceCanvasArrange({ reactFlow, readAgentSettings }),
+      }),
       documents,
     )
   }

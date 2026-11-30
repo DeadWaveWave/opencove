@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import { ReactFlowProvider, type Edge, type Node, type ReactFlowInstance } from '@xyflow/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useWorkspaceCanvasSelectNode } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSelectNode'
-import { useWorkspaceCanvasState } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasState'
+import { useCanvasStateForTest } from '../../support/canvasStateForTest'
 import { useWorkspaceCanvasApplyNodeChanges } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useApplyNodeChanges'
 import { useWorkspaceCanvasSpaceOwnership } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceOwnership'
 import type { WorkspaceCanvasNodeDragSession } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodeDragSession'
@@ -90,19 +90,18 @@ function renderSelectionOwner() {
       const publishers = useWorkspaceCanvasNodePublishers({
         workspaceId: CANVAS_STORE_TEST_WORKSPACE_ID,
       })
-      const canvas = useWorkspaceCanvasState({
+      const canvas = useCanvasStateForTest({
         nodes: documentNodes,
         spaces,
       })
       // What the flow host shows: the committed view with the live nodes of a gesture applied.
       const liveNodes = useCanvasInteraction(selectLiveNodes)
       const shown = applyLiveNodes(canvas.flowNodes, liveNodes)
-      const apply = useWorkspaceCanvasApplyNodeChanges({
-        onSelectedNodeIdsChange: ids => {
-          order.push(`select:${ids.join(',')}`)
-          canvas.syncSelectedNodeIds(ids)
-        },
+      const readSelectionNow = useReadCanvasSelection()
+      const { applyChanges: apply } = useWorkspaceCanvasApplyNodeChanges({
         onNodesChange: frame => {
+          // The change path writes the selection to the store before it publishes the frame.
+          order.push(`select:${readSelectionNow().nodeIds.join(',')}`)
           order.push('publish')
           publishers.publishLiveNodesChange(frame)
         },
@@ -111,7 +110,6 @@ function renderSelectionOwner() {
         clearAgentLaunchToken: vi.fn(),
         normalizePosition: (_id, point) => point,
         applyPendingScrollbacks: nodes => nodes,
-        nodes: canvas.flowNodes,
         nodeDragSession: session,
       })
       const select = useWorkspaceCanvasSelectNode()

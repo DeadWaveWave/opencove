@@ -1,14 +1,11 @@
-import type { Node } from '@xyflow/react'
 import type {
   AgentNodeData,
   Point,
   Size,
-  SpaceArchiveRecord,
   TaskPriority,
   TerminalNodeData,
   WorkspaceNodeKind,
   WorkspaceSpaceRect,
-  WorkspaceSpaceState,
 } from '../../types'
 import type {
   AgentSettings,
@@ -35,15 +32,15 @@ export interface WorkspaceCanvasProps {
   workspacePath: string
   environmentVariables?: Record<string, string>
   worktreesRoot: string
-  nodes: Node<TerminalNodeData>[]
-  spaces: WorkspaceSpaceState[]
+  /**
+   * The Space the shell's sidebar asked for: navigation intent, like the focus request below. The
+   * document itself reaches the canvas by subscription (S9 of #647), and the canvas writes the
+   * active Space, the minimap flag and the archive records through the commands bound to its own
+   * workspace.
+   */
   activeSpaceId: string | null
-  onActiveSpaceChange: (spaceId: string | null) => void
   onOpenSpaceContextMenu?: (spaceId: string, anchor: { x: number; y: number }) => void
   shortcutsEnabled?: boolean
-  onAppendSpaceArchiveRecord: (record: SpaceArchiveRecord) => void
-  isMinimapVisible: boolean
-  onMinimapVisibilityChange: (isVisible: boolean) => void
   agentSettings: AgentSettings
   /**
    * The app's settings as they are when it is called. Commands read through it when they run,

@@ -5,10 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import { resolveDefaultTaskWindowSize } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/constants'
 import type { SuggestTaskTitleResult } from '../../../src/shared/contracts/dto/task'
-import type {
-  TerminalNodeData,
-  WorkspaceSpaceState,
-} from '../../../src/contexts/workspace/presentation/renderer/types'
+import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { WorkspaceCanvas } from '../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
 import {
   seedWorkspaceCanvasStore,
@@ -156,7 +153,6 @@ describe('WorkspaceCanvas task creation async enrichment', () => {
       },
     })
 
-    const spaces: WorkspaceSpaceState[] = []
     let latestNodes: Node<TerminalNodeData>[] = []
 
     seedWorkspaceCanvasStore()
@@ -170,12 +166,7 @@ describe('WorkspaceCanvas task creation async enrichment', () => {
           workspaceId="workspace-1"
           workspacePath="/tmp/repo"
           worktreesRoot=""
-          nodes={nodes}
-          spaces={spaces}
           activeSpaceId={null}
-          onActiveSpaceChange={() => undefined}
-          isMinimapVisible={false}
-          onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({
             ...DEFAULT_AGENT_SETTINGS,
             defaultProvider: 'codex',

@@ -160,12 +160,7 @@ describe('WorkspaceCanvas create terminal standard sizing', () => {
           workspaceId="workspace-1"
           workspacePath="/tmp/repo"
           worktreesRoot=""
-          nodes={nodes}
-          spaces={spaces}
           activeSpaceId={null}
-          onActiveSpaceChange={() => undefined}
-          isMinimapVisible={false}
-          onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({
             ...DEFAULT_AGENT_SETTINGS,
             defaultTerminalWindowScalePercent: 120,
@@ -235,18 +230,12 @@ describe('WorkspaceCanvas create terminal standard sizing', () => {
     seedWorkspaceCanvasStore({ spaces })
 
     function Harness() {
-      const nodes = useWorkspaceCanvasStoreNodes()
       return (
         <WorkspaceCanvas
           workspaceId="workspace-1"
           workspacePath="/tmp/repo"
           worktreesRoot=""
-          nodes={nodes}
-          spaces={spaces}
           activeSpaceId={null}
-          onActiveSpaceChange={() => undefined}
-          isMinimapVisible={false}
-          onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({
             ...DEFAULT_AGENT_SETTINGS,
             projectRolesByWorkspaceId: { 'workspace-1': [role] },

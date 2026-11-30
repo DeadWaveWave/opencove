@@ -216,9 +216,14 @@ describe('canvas document channels', () => {
     )
     expect(readers.length).toBeGreaterThan(20)
 
-    const offenders = readers.filter(file =>
-      /from\s+['"][^'"]*\/useAppStore['"]|\buseSyncExternalStore\b/.test(sources.get(file) ?? ''),
-    )
+    // The store context defines the reader and the one document subscription (`useCanvasDocument`,
+    // S9 of #647): its `useSyncExternalStore` is that subscription, which a leaf lists and the leaf
+    // spec pins, not a hook that reads and subscribes.
+    const offenders = readers
+      .filter(file => !file.endsWith('store/canvasStoreContext.tsx'))
+      .filter(file =>
+        /from\s+['"][^'"]*\/useAppStore['"]|\buseSyncExternalStore\b/.test(sources.get(file) ?? ''),
+      )
 
     expect(offenders).toEqual([])
   })

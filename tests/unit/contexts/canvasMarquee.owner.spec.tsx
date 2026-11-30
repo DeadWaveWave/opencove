@@ -3,7 +3,7 @@ import { act, render } from '@testing-library/react'
 import { ReactFlowProvider, type Node, type ReactFlowInstance } from '@xyflow/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useWorkspaceCanvasSelectionDraft } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSelectionDraft'
-import { useWorkspaceCanvasState } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasState'
+import { useCanvasStateForTest } from '../../support/canvasStateForTest'
 import { WorkspaceSelectionDraftOverlay } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceSelectionDraftOverlay'
 import { useReadCanvasSelection } from '@contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import type { TerminalNodeData } from '@contexts/workspace/presentation/renderer/types'
@@ -34,7 +34,7 @@ const reactFlow = {
 } as unknown as ReactFlowInstance<Node<TerminalNodeData>>
 
 function Harness() {
-  const canvasState = useWorkspaceCanvasState({ nodes, spaces: [] })
+  const canvasState = useCanvasStateForTest({ nodes, spaces: [] })
   const canvasRef = useRef<HTMLDivElement | null>(null)
   const draft = useWorkspaceCanvasSelectionDraft({
     workspaceId: shown,

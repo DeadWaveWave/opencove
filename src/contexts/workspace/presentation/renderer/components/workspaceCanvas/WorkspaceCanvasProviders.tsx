@@ -5,8 +5,8 @@ import {
 import type { ReactNode } from 'react'
 import { useReactFlow, type Node } from '@xyflow/react'
 import type { TerminalNodeData } from '../../types'
-import { WorkspaceCollapseContext } from './collapse/WorkspaceCollapseContext'
-import type { useCanvasCollapse } from './collapse/useCanvasCollapse'
+import { WorkspaceCollapseProvider } from './collapse/WorkspaceCollapseProvider'
+import type { CanvasCollapseCommands } from './collapse/useCanvasCollapse'
 import { WindowNodeContextMenuProvider } from './view/WindowNodeContextMenuContext'
 import { FilesystemNodesContext } from './FilesystemNodesContext'
 import { useFilesystemNodes, type FilesystemNodesParams } from './hooks/useFilesystemNodes'
@@ -22,7 +22,7 @@ export function WorkspaceCanvasProviders({
   ...filesystemParams
 }: FilesystemNodesParams & {
   nodeTypesParameters: WorkspaceCanvasNodeTypesParams
-  collapse: ReturnType<typeof useCanvasCollapse>
+  collapse: CanvasCollapseCommands
   children: ReactNode
   openSpaceExplorer: (spaceId: string) => void
   openExplorerSpaceId: string | null
@@ -40,7 +40,7 @@ export function WorkspaceCanvasProviders({
   return (
     <WorkspaceCanvasNodeTypesProvider value={nodeTypesParameters}>
       <WindowNodeContextMenuProvider>
-        <WorkspaceCollapseContext value={collapse}>
+        <WorkspaceCollapseProvider workspaceId={filesystemParams.workspaceId} commands={collapse}>
           <FilesystemNodesContext value={filesystem.actions}>
             <div
               style={{ display: 'contents' }}
@@ -54,7 +54,7 @@ export function WorkspaceCanvasProviders({
               </WorkspaceDocumentNavigationContext>
             </div>
           </FilesystemNodesContext>
-        </WorkspaceCollapseContext>
+        </WorkspaceCollapseProvider>
       </WindowNodeContextMenuProvider>
     </WorkspaceCanvasNodeTypesProvider>
   )

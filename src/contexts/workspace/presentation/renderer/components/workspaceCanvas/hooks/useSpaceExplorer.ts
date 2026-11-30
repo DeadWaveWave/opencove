@@ -26,7 +26,6 @@ import { useWorkspaceDocumentOpening } from './useWorkspaceDocumentOpening'
 export function useWorkspaceCanvasSpaceExplorer({
   workspaceId,
   canvasRef,
-  spaces,
   reactFlow,
   nodeDragSession,
   finalizeDraggedNodeDrop,
@@ -64,19 +63,13 @@ export function useWorkspaceCanvasSpaceExplorer({
     setQuickPreview(null)
   }, [])
 
+  // A Space that leaves the document closes its explorer: `CanvasEffects` watches the document and
+  // calls `closeSpaceExplorer`.
   React.useEffect(() => {
     if (!openExplorerSpaceId) {
       dismissQuickPreview()
-      return
     }
-
-    if (spaces.some(space => space.id === openExplorerSpaceId)) {
-      return
-    }
-
-    setOpenExplorerSpaceId(null)
-    dismissQuickPreview()
-  }, [dismissQuickPreview, openExplorerSpaceId, spaces])
+  }, [dismissQuickPreview, openExplorerSpaceId])
 
   React.useEffect(() => {
     const preview = quickPreview

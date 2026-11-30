@@ -10,7 +10,7 @@ import {
   renderInCanvasDocument,
 } from '../../support/canvasDocumentHarness'
 import { createRowNodes } from '../../support/canvasSelectionFixtures'
-import { useWorkspaceCanvasState } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasState'
+import { useCanvasStateForTest } from '../../support/canvasStateForTest'
 import {
   useCanvasInteractionCommands,
   useReadCanvasInteraction,
@@ -40,7 +40,7 @@ describe('useWorkspaceCanvasState and the interaction slice', () => {
     const view = renderInCanvasDocument(() => {
       renders += 1
       return {
-        canvasState: useWorkspaceCanvasState({
+        canvasState: useCanvasStateForTest({
           nodes: NO_NODES,
           spaces: NO_SPACES,
         }),

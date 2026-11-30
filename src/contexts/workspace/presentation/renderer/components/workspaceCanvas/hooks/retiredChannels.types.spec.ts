@@ -4,7 +4,6 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { WorkspaceCanvasProps } from '../types'
 import type { CanvasFlowHost } from '../CanvasFlowHost'
 import type { WorkspaceCanvasViewProps } from '../WorkspaceCanvasView.types'
-import type { useWorkspaceCanvasState } from './useCanvasState'
 import type { useWorkspaceCanvasSpaceDrag } from './useSpaceDrag'
 import type { useIgnoredPaneClick } from './useIgnoredPaneClick'
 import type { WorkspaceCanvasNodeDragSession } from './useNodeDragSession.types'
@@ -21,11 +20,34 @@ import type {
 // The reads are expressions of the field, not aliases of its type: an unused alias would raise an
 // error of its own on the same line and keep the directive satisfied.
 describe('the retired canvas channels', () => {
-  it('are not part of the canvas state', () => {
-    const canvasState = {} as ReturnType<typeof useWorkspaceCanvasState>
+  // The canvas state hook held most of the channels below. It is gone (S9 of #647): the flow host
+  // derives the view of the document, the change path owns the selection write, and the effects
+  // component owns the document reactions. The rows that named its fields went with it.
+  it('have no canvas state hook to live in, nor the pass-through hooks that carried them', () => {
+    const hooks = {} as typeof workspaceCanvasHooks
 
-    // @ts-expect-error -- spacesRef is retired; read Spaces with useReadCanvasDocument (#647 S5)
-    expect(canvasState.spacesRef).toBeUndefined()
+    // @ts-expect-error -- useWorkspaceCanvasState is retired; leaves subscribe, hooks read when they run (#647 S9)
+    expect(hooks.useWorkspaceCanvasState).toBeUndefined()
+    // @ts-expect-error -- useWorkspaceCanvasLifecycleBindings is retired; CanvasEffects calls its hooks (#647 S9)
+    expect(hooks.useWorkspaceCanvasLifecycleBindings).toBeUndefined()
+    // @ts-expect-error -- useWorkspaceCanvasRuntimeBindings is retired; CanvasEffects calls the completion hook (#647 S9)
+    expect(hooks.useWorkspaceCanvasRuntimeBindings).toBeUndefined()
+    // @ts-expect-error -- useWorkspaceCanvasRuntimeIntegrations is retired; Inner calls the change path (#647 S9)
+    expect(hooks.useWorkspaceCanvasRuntimeIntegrations).toBeUndefined()
+    // @ts-expect-error -- useWorkspaceCanvasViewModel is retired; the leaves derive what they draw (#647 S9)
+    expect(hooks.useWorkspaceCanvasViewModel).toBeUndefined()
+    // @ts-expect-error -- useWorkspaceCanvasMenuActions is retired; the menus subscribe to the selection (#647 S9)
+    expect(hooks.useWorkspaceCanvasMenuActions).toBeUndefined()
+  })
+
+  it('take no viewport callback or prop, in props or view props, and no ref of the shown workspace', () => {
+    const props = {} as WorkspaceCanvasProps
+    const viewProps = {} as WorkspaceCanvasViewProps
+
+    // @ts-expect-error -- viewport is retired; the entry and defaultViewport read the document (#647 S8)
+    expect(props.viewport).toBeUndefined()
+    // @ts-expect-error -- viewport is retired; the view reads defaultViewport from the document once (#647 S8)
+    expect(viewProps.viewport).toBeUndefined()
   })
 
   it('are not part of the node store parameters', () => {
@@ -42,48 +64,6 @@ describe('the retired canvas channels', () => {
     expect(props.onRequestPersistFlush).toBeUndefined()
   })
 
-  // #738 (S6 of #647), the `interaction` slice: the marquee rectangle and the snapping toggle live
-  // in the canvas store, not in the canvas state, and the view props no longer carry them.
-  it('do not keep the marquee rectangle or the snapping toggle in the canvas state', () => {
-    const canvasState = {} as ReturnType<typeof useWorkspaceCanvasState>
-
-    // @ts-expect-error -- selectionDraftUi is retired; subscribe with useCanvasInteraction (#738)
-    expect(canvasState.selectionDraftUi).toBeUndefined()
-    // @ts-expect-error -- setSelectionDraftUi is retired; write with setSelectionDraft (#738)
-    expect(canvasState.setSelectionDraftUi).toBeUndefined()
-    // @ts-expect-error -- magneticSnappingEnabledRef is retired; read useReadCanvasInteraction (#738)
-    expect(canvasState.magneticSnappingEnabledRef).toBeUndefined()
-    // @ts-expect-error -- magneticSnappingEnabled is retired; subscribe with useCanvasInteraction (#738)
-    expect(canvasState.magneticSnappingEnabled).toBeUndefined()
-    // @ts-expect-error -- setMagneticSnappingEnabled is retired; use toggleMagneticSnapping (#738)
-    expect(canvasState.setMagneticSnappingEnabled).toBeUndefined()
-  })
-
-  // #738 (S6 of #647), the node drag overlay: the canvas state keeps no copy of the nodes of a
-  // gesture and no guides. The live nodes and the guides live in the canvas store, and the flow
-  // host and the guides overlay subscribe to them.
-  it('do not keep a copy of the canvas nodes, the transient flag or the snap guides in the canvas state', () => {
-    const canvasState = {} as ReturnType<typeof useWorkspaceCanvasState>
-
-    // @ts-expect-error -- setCanvasNodes is retired; a drag frame writes publishLiveNodes (#738)
-    expect(canvasState.setCanvasNodes).toBeUndefined()
-    // @ts-expect-error -- snapGuides is retired; the guides overlay subscribes with useCanvasInteraction (#738)
-    expect(canvasState.snapGuides).toBeUndefined()
-    // @ts-expect-error -- setSnapGuides is retired; write with the setSnapGuides command (#738)
-    expect(canvasState.setSnapGuides).toBeUndefined()
-    // @ts-expect-error -- hasTransientNodePositionsRef is retired; read liveNodes from the store (#738)
-    expect(canvasState.hasTransientNodePositionsRef).toBeUndefined()
-  })
-
-  // #647 S8 (PR 1): the camera lives in React Flow's store. The gestures read it when an event
-  // arrives, so the canvas state holds no copy of it.
-  it('do not keep a copy of the camera in the canvas state', () => {
-    const canvasState = {} as ReturnType<typeof useWorkspaceCanvasState>
-
-    // @ts-expect-error -- viewportRef is retired; read flowStore.getState().transform (#647 S8)
-    expect(canvasState.viewportRef).toBeUndefined()
-  })
-
   // #647 S8 (PR 2): the canvas commits its own camera through the commit point, bound to its
   // workspace. Neither the shell nor a prop chain hands it a callback, and the view's own move
   // handler no longer reports a camera.
@@ -98,43 +78,6 @@ describe('the retired canvas channels', () => {
     expect(viewProps.onMoveEnd).toBeUndefined()
     // @ts-expect-error -- handleWorkspaceViewportChange is retired; it wrote the active workspace (#647 S8)
     expect(handlers.handleWorkspaceViewportChange).toBeUndefined()
-  })
-
-  // #647 S8 (PR 3): the canvas places each workspace's camera once, in an effect keyed on the
-  // workspace's document reader, so no ref records which workspace it showed. The camera also
-  // reaches React Flow's `defaultViewport` from the document, not from a prop, so a commit does
-  // not render the canvas.
-  it('do not record the shown workspace in a ref, and take no viewport prop', () => {
-    const canvasState = {} as ReturnType<typeof useWorkspaceCanvasState>
-    const props = {} as WorkspaceCanvasProps
-    const viewProps = {} as WorkspaceCanvasViewProps
-
-    // @ts-expect-error -- restoredViewportWorkspaceIdRef is retired; the entry effect is keyed on the document reader (#647 S8)
-    expect(canvasState.restoredViewportWorkspaceIdRef).toBeUndefined()
-    // @ts-expect-error -- viewport is retired; the entry and defaultViewport read the document (#647 S8)
-    expect(props.viewport).toBeUndefined()
-    // @ts-expect-error -- viewport is retired; the view reads defaultViewport from the document once (#647 S8)
-    expect(viewProps.viewport).toBeUndefined()
-  })
-
-  // #647 S8 (PR 4): the wheel and gesture input state has one owner, `useTrackpadGestures`, which
-  // writes it and returns the detected mode and the capture flag. The canvas state holds none of
-  // its six fields, so no other hook can be handed a channel into it.
-  it('do not keep the wheel and gesture input state in the canvas state', () => {
-    const canvasState = {} as ReturnType<typeof useWorkspaceCanvasState>
-
-    // @ts-expect-error -- trackpadGestureLockRef is retired; useTrackpadGestures owns the lock (#647 S8)
-    expect(canvasState.trackpadGestureLockRef).toBeUndefined()
-    // @ts-expect-error -- inputModalityStateRef is retired; useTrackpadGestures owns the detector (#647 S8)
-    expect(canvasState.inputModalityStateRef).toBeUndefined()
-    // @ts-expect-error -- detectedCanvasInputMode is retired; useTrackpadGestures returns it (#647 S8)
-    expect(canvasState.detectedCanvasInputMode).toBeUndefined()
-    // @ts-expect-error -- setDetectedCanvasInputMode is retired; only useTrackpadGestures sets it (#647 S8)
-    expect(canvasState.setDetectedCanvasInputMode).toBeUndefined()
-    // @ts-expect-error -- isCanvasWheelGestureCaptureActive is retired; useTrackpadGestures returns it (#647 S8)
-    expect(canvasState.isCanvasWheelGestureCaptureActive).toBeUndefined()
-    // @ts-expect-error -- setIsCanvasWheelGestureCaptureActive is retired; only useTrackpadGestures sets it (#647 S8)
-    expect(canvasState.setIsCanvasWheelGestureCaptureActive).toBeUndefined()
   })
 
   // #738 (S6 of #647), the commit path: the node store keeps no mirror of the canvas view. The
@@ -206,23 +149,6 @@ describe('the retired canvas channels', () => {
     >().toEqualTypeOf<false>()
   })
 
-  // #647 S9 (PR 1): input state goes to its owner. The Shift key is private state of the view and
-  // the pointer handlers read `event.shiftKey`; the Space navigation cursor is in the canvas
-  // store's `ui` slice, per workspace. The canvas state keeps none of them, so no other hook can
-  // be handed a channel into them.
-  it('do not keep the Shift key or the Space navigation cursor in the canvas state', () => {
-    const canvasState = {} as ReturnType<typeof useWorkspaceCanvasState>
-
-    // @ts-expect-error -- isShiftPressed is retired; the view observes Shift itself (#647 S9)
-    expect(canvasState.isShiftPressed).toBeUndefined()
-    // @ts-expect-error -- setIsShiftPressed is retired; only useShiftKeyHeld sets it (#647 S9)
-    expect(canvasState.setIsShiftPressed).toBeUndefined()
-    // @ts-expect-error -- isShiftPressedRef is retired; a pointer handler reads event.shiftKey (#647 S9)
-    expect(canvasState.isShiftPressedRef).toBeUndefined()
-    // @ts-expect-error -- spaceNavigationAnchorIdRef is retired; read ui.spaceNavigationAnchorId (#647 S9)
-    expect(canvasState.spaceNavigationAnchorIdRef).toBeUndefined()
-  })
-
   it('do not hand out the pane-click suppression or the label filter setter', () => {
     const paneClick = {} as ReturnType<typeof useIgnoredPaneClick>
     const labelFilter = {} as ReturnType<typeof useWorkspaceCanvasLabelColorFilter>
@@ -231,15 +157,6 @@ describe('the retired canvas channels', () => {
     expect(paneClick.ignoreNextPaneClickRef).toBeUndefined()
     // @ts-expect-error -- setLabelColorFilter is retired; call toggleLabelColorFilter (#647 S9)
     expect(labelFilter.setLabelColorFilter).toBeUndefined()
-  })
-
-  // #647 S9 (PR 2): the marquee session lives in the canvas store's `interaction` slice, written
-  // only by the marquee's owner. The canvas state keeps no ref to it.
-  it('do not keep the marquee session in the canvas state', () => {
-    const canvasState = {} as ReturnType<typeof useWorkspaceCanvasState>
-
-    // @ts-expect-error -- selectionDraftRef is retired; read interaction.selectionDraft (#647 S9)
-    expect(canvasState.selectionDraftRef).toBeUndefined()
   })
 
   // #647 S9 (PR 2): the node drag gesture's shared facts (pointer anchor, exclusive anchor,

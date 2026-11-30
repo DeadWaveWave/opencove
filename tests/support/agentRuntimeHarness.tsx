@@ -3,7 +3,7 @@ import type { Node } from '@xyflow/react'
 import { vi } from 'vitest'
 import { useAppStore } from '../../src/app/renderer/shell/store/useAppStore'
 import { useWorkspaceCanvasNodePublishers } from '../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasNodePublishers'
-import { useWorkspaceCanvasState } from '../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasState'
+import { useCanvasStateForTest } from './canvasStateForTest'
 import {
   useCanvasNodeWriter,
   type CanvasNodeWriter,
@@ -134,7 +134,7 @@ export function taskNode(id: string, linkedAgentNodeId: string): Node<TerminalNo
 
 export interface RuntimeCanvasContext {
   workspaceId: string
-  canvasState: ReturnType<typeof useWorkspaceCanvasState>
+  canvasState: ReturnType<typeof useCanvasStateForTest>
   nodeStore: ReturnType<typeof useWorkspaceCanvasNodesStore>
   /** The canvas's node publishers: a case that needs a live drag publishes the frame itself. */
   publishers: ReturnType<typeof useWorkspaceCanvasNodePublishers>
@@ -196,7 +196,7 @@ export function renderInTwoWorkspaces<Result>(
         state =>
           state.workspaces.find(workspace => workspace.id === workspaceId)?.spaces ?? EMPTY_SPACES,
       )
-      const canvasState = useWorkspaceCanvasState({
+      const canvasState = useCanvasStateForTest({
         nodes,
         spaces,
       })

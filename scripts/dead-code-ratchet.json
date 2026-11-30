@@ -50,7 +50,7 @@
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/collapseMotion.ts": 2,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/constants.ts": 2,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers.ts": 4,
-    "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/index.ts": 23,
+    "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/index.ts": 18,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/terminalLaunchDiagnostics.ts": 2,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useInteractions.paneNodeCreation.terminalLaunch.ts": 1,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceExplorer.placement.ts": 2,

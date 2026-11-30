@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { act } from '@testing-library/react'
 import type { Node } from '@xyflow/react'
 import { vi } from 'vitest'
@@ -32,17 +33,19 @@ export type DragContext = CanvasNodeStoreContext | RuntimeCanvasContext
 
 export function useDragUnderTest({ workspaceId, canvasState, nodeStore, publishers }: DragContext) {
   const nodeDragSession = useWorkspaceCanvasNodeDragSession({ workspaceId })
-  const apply = useWorkspaceCanvasApplyNodeChanges({
+  const { applyChanges: apply, abortDragIfGrabbedWindowGone } = useWorkspaceCanvasApplyNodeChanges({
     onNodesChange: publishers.publishLiveNodesChange,
     onNodesCommit: publishers.commitNodesChange,
     onNodesRelease: publishers.commitNodesRelease,
-    onSelectedNodeIdsChange: canvasState.syncSelectedNodeIds,
     clearAgentLaunchToken: nodeStore.clearAgentLaunchToken,
     normalizePosition: nodeStore.normalizePosition,
     applyPendingScrollbacks: nodeStore.applyPendingScrollbacks,
-    nodes: canvasState.flowNodes,
     nodeDragSession,
   })
+  // What `CanvasEffects` does with the committed nodes it subscribes to.
+  useEffect(() => {
+    abortDragIfGrabbedWindowGone(canvasState.flowNodes)
+  }, [abortDragIfGrabbedWindowGone, canvasState.flowNodes])
   // What the flow host renders: the committed view with the overlay applied.
   const liveNodes = useCanvasInteraction(selectLiveNodes)
   const shown = applyLiveNodes(canvasState.flowNodes, liveNodes)

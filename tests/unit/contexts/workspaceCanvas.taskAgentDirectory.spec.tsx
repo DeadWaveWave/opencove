@@ -194,12 +194,7 @@ describe('WorkspaceCanvas task agent directory', () => {
           workspaceId="workspace-1"
           workspacePath="/tmp/repo"
           worktreesRoot=""
-          nodes={nodes}
-          spaces={spaces}
           activeSpaceId="space-1"
-          onActiveSpaceChange={() => undefined}
-          isMinimapVisible={false}
-          onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({
             ...DEFAULT_AGENT_SETTINGS,
             defaultTerminalWindowScalePercent: 120,

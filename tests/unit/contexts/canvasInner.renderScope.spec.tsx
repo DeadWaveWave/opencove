@@ -12,10 +12,7 @@ import {
 import { WorkspaceCanvas } from '../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
 import { ROW } from '../../support/nodeDragHarness'
 import { createRowNodes } from '../../support/canvasSelectionFixtures'
-import {
-  seedWorkspaceCanvasStore,
-  useWorkspaceCanvasStoreNodes,
-} from '../../support/workspaceCanvasStoreHarness'
+import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarness'
 import { agentSettingsProps } from '../../support/agentSettingsReader'
 
 // Inner calls the node store once per render and keeps calling it after S9, so its calls count
@@ -187,8 +184,8 @@ const harnessControls = vi.hoisted(() => ({
 }))
 
 // Stands in for `WorkspaceMain`: what it passes the canvas, and what changes the shell makes to it.
+// It passes no document: the canvas subscribes to it (S9 of #647).
 function CanvasHarness() {
-  const nodes = useWorkspaceCanvasStoreNodes()
   const [settings, setSettings] = useState<AgentSettings>(DEFAULT_AGENT_SETTINGS)
   harnessControls.setSettings = setSettings
   return (
@@ -196,12 +193,7 @@ function CanvasHarness() {
       workspaceId="workspace-1"
       workspacePath="/tmp/repo"
       worktreesRoot=""
-      nodes={nodes}
-      spaces={[]}
       activeSpaceId={null}
-      onActiveSpaceChange={() => undefined}
-      isMinimapVisible={false}
-      onMinimapVisibilityChange={() => undefined}
       {...agentSettingsProps(settings)}
     />
   )

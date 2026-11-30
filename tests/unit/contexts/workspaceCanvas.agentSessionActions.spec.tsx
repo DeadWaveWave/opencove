@@ -3,10 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Node } from '@xyflow/react'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
-import type {
-  TerminalNodeData,
-  WorkspaceSpaceState,
-} from '../../../src/contexts/workspace/presentation/renderer/types'
+import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { WorkspaceCanvas } from '../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
 import {
   seedWorkspaceCanvasStore,
@@ -226,12 +223,9 @@ describe('WorkspaceCanvas agent session actions', () => {
       },
     })
 
-    const spaces: WorkspaceSpaceState[] = []
-
     seedWorkspaceCanvasStore({ nodes: createInitialNodes() })
 
     function Harness() {
-      const nodes = useWorkspaceCanvasStoreNodes()
       const [environmentVariables, setEnvironmentVariables] = useState<Record<string, string>>({
         OPENAI_API_KEY: 'initial-value',
       })
@@ -254,12 +248,7 @@ describe('WorkspaceCanvas agent session actions', () => {
             workspacePath="/tmp/repo"
             environmentVariables={environmentVariables}
             worktreesRoot=""
-            nodes={nodes}
-            spaces={spaces}
             activeSpaceId={null}
-            onActiveSpaceChange={() => undefined}
-            isMinimapVisible={false}
-            onMinimapVisibilityChange={() => undefined}
             {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
           />
         </>
@@ -318,7 +307,6 @@ describe('WorkspaceCanvas agent session actions', () => {
       },
     })
 
-    const spaces: WorkspaceSpaceState[] = []
     let latestNodes = createInitialNodes()
 
     seedWorkspaceCanvasStore({ nodes: createInitialNodes() })
@@ -332,12 +320,7 @@ describe('WorkspaceCanvas agent session actions', () => {
           workspaceId="workspace-1"
           workspacePath="/tmp/repo"
           worktreesRoot=""
-          nodes={nodes}
-          spaces={spaces}
           activeSpaceId={null}
-          onActiveSpaceChange={() => undefined}
-          isMinimapVisible={false}
-          onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
         />
       )

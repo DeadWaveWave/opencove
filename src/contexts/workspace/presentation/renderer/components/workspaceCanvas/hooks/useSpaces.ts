@@ -1,46 +1,40 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback } from 'react'
 import type { Node, ReactFlowInstance } from '@xyflow/react'
 import type {
   FocusNodeTargetZoom,
   StandardWindowSizeBucket,
 } from '@contexts/settings/domain/agentSettings'
-import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
-import type { ShowWorkspaceCanvasMessage, SpaceVisual } from '../types'
+import type { TerminalNodeData } from '../../../types'
+import type { ShowWorkspaceCanvasMessage } from '../types'
 import type { LabelColor } from '@shared/types/labelColor'
 import type { CanvasLod } from '../view/canvasLod'
-import { computeSpaceRectFromNodes } from '../../../utils/spaceLayout'
 import { useWorkspaceCanvasCreateSpace } from './useSpaces.createSpace'
 import { useWorkspaceCanvasCreateChildSpace } from './useSpaces.createChildSpace'
 import { useWorkspaceCanvasSpaceFocus } from './useSpaces.focus'
 import {
   useCanvasDocumentCommands,
   useCanvasUiCommands,
+  useReadCanvasDocument,
   useReadCanvasUi,
 } from '../../../store/canvasStoreContext'
 
 interface UseWorkspaceCanvasSpacesParams {
   workspaceId: string
   activeSpaceId: string | null
-  onActiveSpaceChange: (spaceId: string | null) => void
   workspacePath: string
   focusNodeTargetZoom: FocusNodeTargetZoom
   standardWindowSizeBucket: StandardWindowSizeBucket
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>>
-  nodes: Node<TerminalNodeData>[]
-  spaces: WorkspaceSpaceState[]
   onShowMessage?: ShowWorkspaceCanvasMessage
 }
 
 export function useWorkspaceCanvasSpaces({
   workspaceId,
   activeSpaceId,
-  onActiveSpaceChange,
   workspacePath,
   focusNodeTargetZoom,
   standardWindowSizeBucket,
   reactFlow,
-  nodes,
-  spaces,
   onShowMessage,
 }: UseWorkspaceCanvasSpacesParams): {
   activateSpaceTitle: (spaceId: string, lod: CanvasLod) => void
@@ -55,7 +49,6 @@ export function useWorkspaceCanvasSpaces({
   createEmptySpaceAtPoint: (point: { x: number; y: number }) => Promise<void>
   confirmSpaceTargetMountPicker: () => void
   cancelSpaceTargetMountPicker: () => void
-  spaceVisuals: SpaceVisual[]
   activateSpace: (spaceId: string) => void
   activateAllSpaces: () => void
   setActiveSpaceIdFromNodeNavigation: (spaceId: string | null) => void
@@ -65,57 +58,7 @@ export function useWorkspaceCanvasSpaces({
   const ui = useCanvasUiCommands()
   const readUi = useReadCanvasUi()
   const documentCommands = useCanvasDocumentCommands()
-
-  useEffect(() => {
-    const spacesNeedingRect = spaces.filter(space => !space.rect)
-    if (spacesNeedingRect.length === 0) {
-      return
-    }
-
-    const nodeById = new Map(nodes.map(node => [node.id, node]))
-
-    // The recipe fills the rect of the store's Spaces that lack one; the Spaces it returns are the
-    // ones it was given when none needs a rect, so nothing is written then.
-    documentCommands.updateSpaces(currentSpaces => {
-      let hasUpdated = false
-
-      const nextSpaces = currentSpaces.map(space => {
-        if (space.rect) {
-          return space
-        }
-
-        const ownedNodes = space.nodeIds
-          .map(nodeId => nodeById.get(nodeId))
-          .filter((node): node is Node<TerminalNodeData> => Boolean(node))
-
-        if (ownedNodes.length === 0) {
-          return space
-        }
-
-        hasUpdated = true
-        return {
-          ...space,
-          rect: computeSpaceRectFromNodes(
-            ownedNodes.map(node => ({
-              x: node.position.x,
-              y: node.position.y,
-              width: node.data.width,
-              height: node.data.height,
-            })),
-          ),
-        }
-      })
-
-      return hasUpdated ? nextSpaces : currentSpaces
-    })
-  }, [documentCommands, nodes, spaces])
-
-  useEffect(() => {
-    const editingSpaceId = readUi().spaceRename?.spaceId
-    if (editingSpaceId && !spaces.some(space => space.id === editingSpaceId)) {
-      ui.cancelSpaceRename()
-    }
-  }, [readUi, spaces, ui])
+  const readDocument = useReadCanvasDocument()
 
   const { createChildSpaceInParent } = useWorkspaceCanvasCreateChildSpace({
     workspacePath,
@@ -138,16 +81,14 @@ export function useWorkspaceCanvasSpaces({
 
   const startSpaceRename = useCallback(
     (spaceId: string) => {
-      // The label that was clicked was rendered from the render-prop `spaces`, so the rename starts
-      // from that snapshot, whatever the store holds by now.
-      const space = spaces.find(item => item.id === spaceId)
+      const space = readDocument().spaces.find(item => item.id === spaceId)
       if (!space) {
         return
       }
 
       ui.startSpaceRename(space.id, space.name)
     },
-    [ui, spaces],
+    [readDocument, ui],
   )
 
   const commitSpaceRename = useCallback(
@@ -218,30 +159,6 @@ export function useWorkspaceCanvasSpaces({
     ui.closeDialog('spaceTargetMountPicker')
   }, [createSpaceWithTargetMount, readUi, ui])
 
-  const spaceVisuals = useMemo<SpaceVisual[]>(() => {
-    return spaces
-      .map(space => {
-        const rect = space.rect
-        if (!rect) {
-          return null
-        }
-
-        return {
-          id: space.id,
-          name: space.name,
-          directoryPath: space.directoryPath,
-          targetMountId: space.targetMountId,
-          parentSpaceId: space.parentSpaceId ?? null,
-          boundary: space.boundary ?? null,
-          sortOrder: space.sortOrder ?? 0,
-          labelColor: space.labelColor,
-          rect,
-          hasExplicitRect: true,
-        }
-      })
-      .filter((item): item is SpaceVisual => item !== null)
-  }, [spaces])
-
   const {
     activateSpace,
     activateAllSpaces,
@@ -251,7 +168,6 @@ export function useWorkspaceCanvasSpaces({
   } = useWorkspaceCanvasSpaceFocus({
     workspaceId,
     activeSpaceId,
-    onActiveSpaceChange,
     focusNodeTargetZoom,
     reactFlow,
   })
@@ -298,7 +214,6 @@ export function useWorkspaceCanvasSpaces({
     createEmptySpaceAtPoint,
     confirmSpaceTargetMountPicker,
     cancelSpaceTargetMountPicker,
-    spaceVisuals,
     activateSpace,
     activateAllSpaces,
     setActiveSpaceIdFromNodeNavigation,

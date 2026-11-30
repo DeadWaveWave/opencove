@@ -1,23 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { Node, ReactFlowInstance } from '@xyflow/react'
 import type { NodeExpandBehavior } from '@contexts/settings/domain/agentSettings'
-import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
+import type { TerminalNodeData } from '../../../types'
 import { useCanvasDocumentCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
 import { useCanvasCollapseStore } from '../../../store/useCanvasCollapseStore'
-import {
-  EMPTY_CANVAS_COLLAPSE,
-  migrateLegacySpaceCollapse,
-  setCollapsed,
-} from '../../../utils/canvasCollapse'
+import { EMPTY_CANVAS_COLLAPSE, setCollapsed } from '../../../utils/canvasCollapse'
 import {
   planCollapsedArrangement,
   restoreCollapsedArrangement,
-  canRestoreCollapsedArrangement,
   type CollapseArrangeSnapshot,
 } from '../../../utils/canvasCollapseArrange'
 import { focusNodeInViewport } from '../helpers'
 import { useCanvasNodeWriter } from '../hooks/useCanvasNodeWriter'
-import type { WorkspaceCollapseValue } from './WorkspaceCollapseContext'
 import { planNodeExpansion } from './planNodeExpansion'
 import { useCollapseLayoutMotion } from './useCollapseLayoutMotion'
 
@@ -30,32 +24,34 @@ function collapseMapsEqual(left: Record<string, true>, right: Record<string, tru
 interface Params {
   workspaceId: string
   canvasRef?: RefObject<HTMLElement | null>
-  nodes: Node<TerminalNodeData>[]
-  spaces: WorkspaceSpaceState[]
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>>
   focusNodeTargetZoom: number
   nodeExpandBehavior: NodeExpandBehavior
 }
 
-export function useCanvasCollapse({
+/**
+ * What the canvas does to its collapse state. Every action plans from the store and the document
+ * when it runs, so the hook subscribes to neither (S9 of #647): `WorkspaceCollapseProvider` is the
+ * subscriber that builds the context value from these commands. The hook keeps the undo history of
+ * collapse-and-arrange, which is local to the canvas.
+ */
+export interface CanvasCollapseCommands {
+  toggleNode: (id: string) => void
+  revealNode: (id: string) => void
+  expandNode: (id: string) => Node<TerminalNodeData> | undefined
+  collapseAndArrange: (spaceId: string) => void
+  undoArrange: (spaceId: string) => void
+  undoHistory: ReadonlyMap<string, CollapseArrangeSnapshot>
+  getMotionDelay: (nodeId: string) => number
+}
+
+export function useCanvasCollapseCommands({
   workspaceId,
   canvasRef,
-  nodes,
-  spaces,
   reactFlow,
   focusNodeTargetZoom,
   nodeExpandBehavior,
-}: Params): WorkspaceCollapseValue & {
-  expandNode: (id: string) => Node<TerminalNodeData> | undefined
-} {
-  const storedState = useCanvasCollapseStore(
-    store => store.workspaces[workspaceId] ?? EMPTY_CANVAS_COLLAPSE,
-  )
-  const state = useMemo(
-    // @compat canvas-space-collapse-legacy
-    () => migrateLegacySpaceCollapse(storedState, spaces),
-    [storedState, spaces],
-  )
+}: Params): CanvasCollapseCommands {
   const update = useCanvasCollapseStore(store => store.update)
   const readDocument = useReadCanvasDocument()
   const { requestPersistFlush } = useCanvasDocumentCommands()
@@ -64,12 +60,6 @@ export function useCanvasCollapse({
     workspaceId,
     canvasRef,
   )
-  useEffect(() => {
-    if (state !== storedState) {
-      // @compat canvas-space-collapse-legacy
-      update(workspaceId, current => migrateLegacySpaceCollapse(current, spaces))
-    }
-  }, [state, storedState, spaces, workspaceId, update])
   const [undoHistory, setUndoHistory] = useState<ReadonlyMap<string, CollapseArrangeSnapshot>>(
     () => new Map(),
   )
@@ -279,26 +269,15 @@ export function useCanvasCollapse({
   )
   return useMemo(
     () => ({
-      ...state,
-      workspaceId,
-      nodes,
-      spaces,
       toggleNode,
       revealNode,
       expandNode,
       collapseAndArrange,
       undoArrange,
-      canUndoArrange: (id: string) => {
-        const snapshot = undoHistory.get(id)
-        return Boolean(snapshot && canRestoreCollapsedArrangement(snapshot, nodes, spaces, state))
-      },
+      undoHistory,
       getMotionDelay,
     }),
     [
-      state,
-      workspaceId,
-      nodes,
-      spaces,
       toggleNode,
       revealNode,
       expandNode,

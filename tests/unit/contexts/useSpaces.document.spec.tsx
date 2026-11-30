@@ -12,6 +12,7 @@ import {
   useCanvasSelectionCommands,
   useCanvasUiCommands,
 } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
+import { useSpaceDocumentRepair } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasDocumentReactions'
 import { useWorkspaceCanvasSpaces } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaces'
 import {
   createCanvasDocumentHarness,
@@ -53,21 +54,20 @@ const reactFlow = {
   getNodes: () => [] as Node<TerminalNodeData>[],
 }
 
-const onActiveSpaceChange = vi.fn()
 const onShowMessage = vi.fn()
 
 function useSpacesUnderTest({ workspaceId, nodes, spaces }: CanvasNodeStoreContext) {
+  // The rect fill is a document reaction of `CanvasEffects` (S9 of #647), run with the nodes and
+  // Spaces the harness renders.
+  useSpaceDocumentRepair(nodes, spaces)
   return {
     spacesApi: useWorkspaceCanvasSpaces({
       workspaceId,
       activeSpaceId: null,
-      onActiveSpaceChange,
       workspacePath: WORKSPACE_PATH,
       focusNodeTargetZoom: 1,
       standardWindowSizeBucket: 'regular',
       reactFlow: reactFlow as unknown as ReactFlowInstance<Node<TerminalNodeData>>,
-      nodes,
-      spaces,
       onShowMessage,
     }),
     ui: useCanvasUiCommands(),
@@ -93,7 +93,6 @@ function readStoreSpaces(workspaceId: string): WorkspaceSpaceState[] | null {
 
 function renderSpaces(harness: CanvasDocumentHarness) {
   reactFlow.setViewport.mockClear()
-  onActiveSpaceChange.mockClear()
   onShowMessage.mockClear()
   const view = renderCanvasNodeStore(harness, {
     workspacePath: WORKSPACE_PATH,
@@ -256,7 +255,7 @@ describe('useWorkspaceCanvasSpaces reads and writes the committed document', () 
       view.result.current.spacesApi.activateSpace('space-late')
     })
 
-    expect(onActiveSpaceChange).toHaveBeenCalledExactlyOnceWith('space-late')
+    expect(harness.readStoreDocument().activeSpaceId).toBe('space-late')
   })
 
   it('places an empty Space clear of a Space that was written in the same act', async () => {

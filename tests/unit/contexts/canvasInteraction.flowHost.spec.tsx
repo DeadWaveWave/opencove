@@ -4,10 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import { WorkspaceCanvas } from '../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
 import { readWorkspaceDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
-import {
-  seedWorkspaceCanvasStore,
-  useWorkspaceCanvasStoreNodes,
-} from '../../support/workspaceCanvasStoreHarness'
+import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarness'
 import { createRowNodes } from '../../support/canvasSelectionFixtures'
 import { setDocumentNodes } from '../../support/documentNodes'
 import { agentSettingsProps } from '../../support/agentSettingsReader'
@@ -33,17 +30,19 @@ const flow = vi.hoisted(() => ({
 }))
 
 vi.mock(
-  '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasState',
+  '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore',
   async importOriginal => {
     const actual =
       await importOriginal<
-        typeof import('../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasState')
+        typeof import('../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore')
       >()
     return {
       ...actual,
-      useWorkspaceCanvasState: (...args: Parameters<typeof actual.useWorkspaceCanvasState>) => {
+      useWorkspaceCanvasNodesStore: (
+        ...args: Parameters<typeof actual.useWorkspaceCanvasNodesStore>
+      ) => {
         canvasStateCalls.count += 1
-        return actual.useWorkspaceCanvasState(...args)
+        return actual.useWorkspaceCanvasNodesStore(...args)
       },
     }
   },
@@ -147,20 +146,13 @@ vi.mock(
 const WORKSPACE_ID = 'workspace-1'
 
 function CanvasHarness() {
-  const nodes = useWorkspaceCanvasStoreNodes()
   return (
     <WorkspaceCanvas
       workspaceId={WORKSPACE_ID}
       workspacePath="/tmp/repo"
       worktreesRoot=""
-      nodes={nodes}
-      spaces={[]}
       activeSpaceId={null}
-      onActiveSpaceChange={() => undefined}
-      isMinimapVisible={false}
-      onMinimapVisibilityChange={() => undefined}
       {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
-      onAppendSpaceArchiveRecord={() => undefined}
       onChangePreserveWindowSizesOnArrange={() => undefined}
     />
   )
@@ -276,7 +268,7 @@ describe('a node drag in the mounted canvas', () => {
     expect(canvasStateCalls.count).toBe(rendersAfterFirstFrame)
   })
 
-  it('renders WorkspaceCanvasInner once for a write from elsewhere', async () => {
+  it('renders the flow host and not WorkspaceCanvasInner for a write from elsewhere', async () => {
     await mountCanvas()
     const before = canvasStateCalls.count
     const nodes = readWorkspaceDocument(WORKSPACE_ID)!.nodes
@@ -290,11 +282,12 @@ describe('a node drag in the mounted canvas', () => {
       )
     })
 
-    expect(canvasStateCalls.count - before).toBe(1)
+    // The host subscribes to the document (S9 of #647); Inner rendered once for it before.
+    expect(canvasStateCalls.count - before).toBe(0)
     expect(flow.renders.at(-1)?.find(node => node.id === 'b')?.title).toBe('from elsewhere')
   })
 
-  it('shows a write from elsewhere during a drag, and renders WorkspaceCanvasInner once for it', async () => {
+  it('shows a write from elsewhere during a drag without rendering WorkspaceCanvasInner', async () => {
     const { dragTo, lastY } = await mountCanvas()
     await dragTo(30)
     const before = canvasStateCalls.count
@@ -309,7 +302,8 @@ describe('a node drag in the mounted canvas', () => {
       )
     })
 
-    expect(canvasStateCalls.count - before).toBe(1)
+    // The host subscribes to the document (S9 of #647); Inner rendered once for it before.
+    expect(canvasStateCalls.count - before).toBe(0)
     expect(flow.renders.at(-1)?.find(node => node.id === 'b')?.title).toBe('from elsewhere')
     expect(lastY('a')).toBe(30)
   })

@@ -37,9 +37,7 @@ export interface CreateNoteNodeOptions {
 export interface UseWorkspaceCanvasNodesStoreParams {
   workspaceId: string
   workspacePath: string
-  nodes: Node<TerminalNodeData>[]
   onShowMessage?: ShowWorkspaceCanvasMessage
-  onNodeCreated?: (nodeId: string) => void
   standardWindowSizeBucket: StandardWindowSizeBucket
   browserDefaultMode: BrowserMode
   readAgentSettings: WorkspaceCanvasProps['readAgentSettings']

@@ -22,6 +22,8 @@ export interface WorkspaceDocumentStoreState {
 
 export interface WorkspaceDocumentStore {
   getState(): WorkspaceDocumentStoreState
+  /** Calls the listener after every write to the store; returns the unsubscribe. */
+  subscribe(listener: () => void): () => void
   setState(
     partial: Pick<WorkspaceDocumentStoreState, 'workspaces'> | WorkspaceDocumentStoreState,
   ): void
@@ -98,6 +100,15 @@ export function readWorkspaceDocument(workspaceId: string): WorkspaceDocument | 
     .getState()
     .workspaces.find(candidate => candidate.id === workspaceId)
   return workspace ? toWorkspaceDocument(workspace) : null
+}
+
+/**
+ * Subscribes to every write of the store that holds the documents: the argument of
+ * `useSyncExternalStore` for a leaf that renders a part of a document. The listener is called for a
+ * write to any field, so a subscriber compares the part it selected.
+ */
+export function subscribeWorkspaceDocument(listener: () => void): () => void {
+  return requireStore().subscribe(listener)
 }
 
 export function isActiveWorkspace(workspaceId: string): boolean {

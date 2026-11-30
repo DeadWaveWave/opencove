@@ -25,6 +25,13 @@ import {
   CREATIONS,
 } from '../../support/nodeStoreCreations'
 import { getCollapsedNodeSize } from '../../../src/contexts/workspace/presentation/renderer/utils/canvasCollapse'
+import { useCreatedNodeFocus } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCreatedNodeFocus'
+import type { CanvasUiState } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStore.ui'
+import type { WorkspaceDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocument'
+import {
+  useCanvasDocument,
+  useCanvasUi,
+} from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import { useWorkspaceCanvasNodesStore } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore'
 import {
   createCanvasDocumentHarness,
@@ -56,7 +63,6 @@ vi.mock('@contexts/plugins/presentation/renderer/usePluginRegistry', () => ({
   }),
 }))
 
-const NO_NODES: Node<TerminalNodeData>[] = []
 const kill = vi.fn(async () => undefined)
 const deleteCanvasImage = vi.fn(async () => undefined)
 const closeWebsiteWindow = vi.fn(async () => undefined)
@@ -266,20 +272,26 @@ describe('updateNodeScrollback', () => {
   })
 })
 
-describe('the focus of a created node when no handler is given', () => {
+const selectDocumentNodes = (document: WorkspaceDocument) => document.nodes
+const selectPendingNodeFocusId = (ui: CanvasUiState) => ui.pendingNodeFocusId
+
+describe('the focus of a created node', () => {
   // The canvas view of this store never shows a node, so a node it creates is the store's alone.
   function renderStoreWithoutView() {
     createCanvasDocumentHarness({ workspaceId: A })
     return renderInCanvasDocument(
-      () =>
-        useWorkspaceCanvasNodesStore({
+      () => {
+        // The focus is `CanvasEffects`' since S9 of #647: the creator asks, the effect focuses.
+        const nodes = useCanvasDocument(selectDocumentNodes)
+        useCreatedNodeFocus(useCanvasUi(selectPendingNodeFocusId), nodes)
+        return useWorkspaceCanvasNodesStore({
           workspaceId: A,
           workspacePath: `/tmp/${A}`,
-          nodes: NO_NODES,
           standardWindowSizeBucket: 'regular',
           browserDefaultMode: 'iframe',
           readAgentSettings: readDefaultAgentSettings,
-        }),
+        })
+      },
       { workspaceId: A },
     )
   }

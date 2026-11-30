@@ -1,16 +1,11 @@
 import React from 'react'
 import { act, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import { WorkspaceCanvas } from '../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
 import { readWorkspaceDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
-import type { WorkspaceSpaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { createRowNodes, createSpace } from '../../support/canvasSelectionFixtures'
-import {
-  seedWorkspaceCanvasStore,
-  useWorkspaceCanvasStoreNodes,
-} from '../../support/workspaceCanvasStoreHarness'
+import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarness'
 import { agentSettingsProps } from '../../support/agentSettingsReader'
 
 // #738, PR 6: a frame of a Space drag renders the flow host and what is below it, and
@@ -28,17 +23,19 @@ const view = vi.hoisted(() => ({
 }))
 
 vi.mock(
-  '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasState',
+  '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore',
   async importOriginal => {
     const actual =
       await importOriginal<
-        typeof import('../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasState')
+        typeof import('../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore')
       >()
     return {
       ...actual,
-      useWorkspaceCanvasState: (...args: Parameters<typeof actual.useWorkspaceCanvasState>) => {
+      useWorkspaceCanvasNodesStore: (
+        ...args: Parameters<typeof actual.useWorkspaceCanvasNodesStore>
+      ) => {
         canvasStateCalls.count += 1
-        return actual.useWorkspaceCanvasState(...args)
+        return actual.useWorkspaceCanvasNodesStore(...args)
       },
     }
   },
@@ -99,26 +96,15 @@ vi.mock(
 )
 
 const WORKSPACE_ID = 'workspace-1'
-const NO_SPACES: WorkspaceSpaceState[] = []
 
 function CanvasHarness() {
-  const nodes = useWorkspaceCanvasStoreNodes()
-  const spaces = useAppStore(
-    state => state.workspaces.find(workspace => workspace.id === WORKSPACE_ID)?.spaces ?? NO_SPACES,
-  )
   return (
     <WorkspaceCanvas
       workspaceId={WORKSPACE_ID}
       workspacePath="/tmp/repo"
       worktreesRoot=""
-      nodes={nodes}
-      spaces={spaces}
       activeSpaceId={null}
-      onActiveSpaceChange={() => undefined}
-      isMinimapVisible={false}
-      onMinimapVisibilityChange={() => undefined}
       {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
-      onAppendSpaceArchiveRecord={() => undefined}
       onChangePreserveWindowSizesOnArrange={() => undefined}
     />
   )

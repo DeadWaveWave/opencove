@@ -50,23 +50,18 @@ const ACTIVE_SPACE: WorkspaceSpaceState = {
 
 function TestHarnessBody({
   activeSpaceId,
-  spaces,
   reactFlow,
 }: {
   activeSpaceId: string | null
-  spaces: WorkspaceSpaceState[]
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>>
 }): React.JSX.Element {
   useWorkspaceCanvasSpaces({
     workspaceId: 'workspace-1',
     activeSpaceId,
-    onActiveSpaceChange: vi.fn(),
     workspacePath: '/tmp/workspace',
     focusNodeTargetZoom: 1,
     standardWindowSizeBucket: 'regular',
     reactFlow,
-    nodes: [NODE],
-    spaces,
   })
 
   return <div />
@@ -114,13 +109,13 @@ describe('useWorkspaceCanvasSpaces', () => {
 
     const rendered = render(
       <ReactFlowProvider>
-        <TestHarness activeSpaceId="space-1" spaces={[ACTIVE_SPACE]} reactFlow={reactFlow} />
+        <TestHarness activeSpaceId="space-1" reactFlow={reactFlow} />
       </ReactFlowProvider>,
     )
 
     rendered.rerender(
       <ReactFlowProvider>
-        <TestHarness activeSpaceId={null} spaces={[ACTIVE_SPACE]} reactFlow={reactFlow} />
+        <TestHarness activeSpaceId={null} reactFlow={reactFlow} />
       </ReactFlowProvider>,
     )
 
@@ -137,7 +132,7 @@ describe('useWorkspaceCanvasSpaces', () => {
 
     const rendered = render(
       <ReactFlowProvider>
-        <TestHarness activeSpaceId="space-1" spaces={[ACTIVE_SPACE]} reactFlow={reactFlow} />
+        <TestHarness activeSpaceId="space-1" reactFlow={reactFlow} />
       </ReactFlowProvider>,
     )
 
@@ -147,7 +142,7 @@ describe('useWorkspaceCanvasSpaces', () => {
     })
     rendered.rerender(
       <ReactFlowProvider>
-        <TestHarness activeSpaceId={null} spaces={[]} reactFlow={reactFlow} />
+        <TestHarness activeSpaceId={null} reactFlow={reactFlow} />
       </ReactFlowProvider>,
     )
 

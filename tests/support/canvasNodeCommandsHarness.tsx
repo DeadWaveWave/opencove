@@ -19,10 +19,7 @@ import type {
   TerminalNodeData,
   WorkspaceState,
 } from '../../src/contexts/workspace/presentation/renderer/types'
-import {
-  seedWorkspaceCanvasStore,
-  useWorkspaceCanvasStoreNodes,
-} from './workspaceCanvasStoreHarness'
+import { seedWorkspaceCanvasStore } from './workspaceCanvasStoreHarness'
 import { pixelNode } from '../unit/contexts/workspacePixelLayer.fixtures'
 
 // The harness of the node commands specs (S7 of #647): the real canvas mounted on a faithful React
@@ -230,25 +227,18 @@ function CanvasHarness() {
     setEnv,
   }
   const agentSettings = useAppStore(state => state.agentSettings)
-  const nodes = useWorkspaceCanvasStoreNodes(workspaceId)
   return (
     <WorkspaceCanvas
       workspaceId={workspaceId}
       workspacePath={`/tmp/${workspaceId}`}
       worktreesRoot=""
-      nodes={nodes}
-      spaces={[]}
       activeSpaceId={null}
-      onActiveSpaceChange={() => undefined}
       onShowMessage={onShowMessage}
-      isMinimapVisible={false}
-      onMinimapVisibilityChange={() => undefined}
       agentSettings={agentSettings}
       readAgentSettings={readAgentSettings}
       environmentVariables={env}
       terminalDisplayCalibration={calibrationValue}
       readTerminalDisplayCalibration={readCalibration}
-      onAppendSpaceArchiveRecord={() => undefined}
       onChangePreserveWindowSizesOnArrange={() => undefined}
     />
   )

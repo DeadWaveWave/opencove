@@ -1,5 +1,15 @@
 import React from 'react'
-import { useCanvasUi, useCanvasUiCommands } from '../../../store/canvasStoreContext'
+import { useTranslation } from '@app/renderer/i18n'
+import {
+  AGENT_PROVIDER_LABEL,
+  resolveTaskTitleModel,
+  resolveTaskTitleProvider,
+} from '@contexts/settings/domain/agentSettings'
+import {
+  useCanvasDocumentCommands,
+  useCanvasUi,
+  useCanvasUiCommands,
+} from '../../../store/canvasStoreContext'
 import type { WorkspaceCanvasViewProps } from '../WorkspaceCanvasView.types'
 import { NodeDeleteConfirmationWindow } from '../windows/NodeDeleteConfirmationWindow'
 import { SpaceWorktreeMismatchDropWarningWindow } from '../windows/SpaceWorktreeMismatchDropWarningWindow'
@@ -9,8 +19,6 @@ import { RoleCreatorWindow } from '../windows/RoleCreatorWindow'
 import { TaskEditorWindow } from '../windows/TaskEditorWindow'
 
 export function WorkspaceCanvasWindows({
-  taskTitleProviderLabel,
-  taskTitleModelLabel,
   taskTagOptions,
   closeRoleCreator,
   createRole,
@@ -32,14 +40,11 @@ export function WorkspaceCanvasWindows({
   closeSpaceWorktree,
   setSpaceWorktreeOperationPhase,
   onShowMessage,
-  onAppendSpaceArchiveRecord,
   updateSpaceDirectory,
   getSpaceBlockingNodes,
   closeNodesById,
 }: Pick<
   WorkspaceCanvasViewProps,
-  | 'taskTitleProviderLabel'
-  | 'taskTitleModelLabel'
   | 'taskTagOptions'
   | 'closeRoleCreator'
   | 'createRole'
@@ -61,12 +66,17 @@ export function WorkspaceCanvasWindows({
   | 'closeSpaceWorktree'
   | 'setSpaceWorktreeOperationPhase'
   | 'onShowMessage'
-  | 'onAppendSpaceArchiveRecord'
   | 'updateSpaceDirectory'
   | 'getSpaceBlockingNodes'
   | 'closeNodesById'
 >): React.JSX.Element {
+  const { t } = useTranslation()
+  const taskTitleProviderLabel = AGENT_PROVIDER_LABEL[resolveTaskTitleProvider(agentSettings)]
+  const taskTitleModelLabel = resolveTaskTitleModel(agentSettings) ?? t('common.defaultModel')
   const ui = useCanvasUiCommands()
+  // The archive flow completes after several awaits. The command is bound to the workspace of
+  // this render, so its record lands in the workspace the flow started in (S9 of #647).
+  const { appendSpaceArchiveRecord } = useCanvasDocumentCommands()
   const roleCreator = useCanvasUi(state => state.roleCreator)
   const taskEditor = useCanvasUi(state => state.taskEditor)
   const spaceTargetMountPicker = useCanvasUi(state => state.spaceTargetMountPicker)
@@ -130,7 +140,7 @@ export function WorkspaceCanvasWindows({
             setSpaceWorktreeOperationPhase(operation.id, phase)
           }}
           onShowMessage={onShowMessage}
-          onAppendSpaceArchiveRecord={onAppendSpaceArchiveRecord}
+          onAppendSpaceArchiveRecord={appendSpaceArchiveRecord}
           onUpdateSpaceDirectory={(spaceId, directoryPath, options) => {
             updateSpaceDirectory(spaceId, directoryPath, options)
           }}
