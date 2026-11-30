@@ -182,4 +182,20 @@ describe('CanvasFlowHost', () => {
     expect(last().nodes.map(node => node.id)).toEqual(['b'])
     expect(last().selectedNodeCount).toBe(1)
   })
+
+  // The mode lives with the selected ids in the slice; the host's view of a selected window has no
+  // drag handle selector while it is on (the whole window is the drag surface).
+  it('shows a selected window without its drag handle while the drag-surface mode is on', () => {
+    const { view, last } = mountHost({ committedNodes: committed })
+
+    act(() => view.selection.select({ nodeIds: ['a'], spaceIds: [], dragSurfaceMode: false }))
+    expect(last().nodes[0].dragHandle).toEqual(expect.any(String))
+
+    act(() => view.selection.select({ nodeIds: ['a'], spaceIds: [], dragSurfaceMode: true }))
+    expect(last().nodes[0].dragHandle).toBeUndefined()
+    expect(last().nodes[1].dragHandle).toEqual(expect.any(String))
+
+    act(() => view.selection.clear())
+    expect(last().nodes[0].dragHandle).toEqual(expect.any(String))
+  })
 })

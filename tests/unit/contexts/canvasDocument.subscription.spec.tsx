@@ -1,6 +1,6 @@
 import React from 'react'
 import { act, renderHook } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import {
   CanvasStoreProvider,
@@ -123,5 +123,29 @@ describe('useCanvasDocument', () => {
     })
 
     expect(result.current).toEqual([])
+  })
+
+  // A leaf that unmounts must not stay subscribed to the app store.
+  it('unsubscribes from the store when the leaf unmounts', () => {
+    seedWorkspaceCanvasStore({ workspaceId: A })
+    const unsubscribes: Array<ReturnType<typeof vi.fn>> = []
+    const real = useAppStore.subscribe
+    const spy = vi.spyOn(useAppStore, 'subscribe').mockImplementation(listener => {
+      const stop = vi.fn(real(listener))
+      unsubscribes.push(stop)
+      return stop
+    })
+    const { unmount } = renderHook(() => useCanvasDocument(selectNodes), {
+      wrapper: ({ children }) => (
+        <CanvasStoreProvider workspaceId={A}>{children}</CanvasStoreProvider>
+      ),
+    })
+    expect(unsubscribes.length).toBeGreaterThan(0)
+    expect(unsubscribes.some(stop => stop.mock.calls.length > 0)).toBe(false)
+
+    unmount()
+
+    expect(unsubscribes.every(stop => stop.mock.calls.length > 0)).toBe(true)
+    spy.mockRestore()
   })
 })

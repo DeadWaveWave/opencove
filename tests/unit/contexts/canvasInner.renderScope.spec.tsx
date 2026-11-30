@@ -143,16 +143,43 @@ vi.mock('@xyflow/react', async importOriginal => {
 // of the store that is shown, as a Space selection from the Space overlay would write them.
 const canvasProbe = vi.hoisted(() => ({
   selection: null as null | CanvasSelectionCommands,
+  readInteraction: null as null | (() => { nodeDrag: { isDragging: boolean } }),
 }))
+
+// What Inner hands `CanvasEffects`: the real component renders, and its props are recorded.
+const effectsProps = vi.hoisted(() => ({
+  last: null as null | Record<string, unknown>,
+}))
+
+vi.mock(
+  '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/CanvasEffects',
+  async importOriginal => {
+    const actual =
+      await importOriginal<
+        typeof import('../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/CanvasEffects')
+      >()
+    return {
+      ...actual,
+      CanvasEffects: (props: Parameters<typeof actual.CanvasEffects>[0]) => {
+        effectsProps.last = props as unknown as Record<string, unknown>
+        return actual.CanvasEffects(props)
+      },
+    }
+  },
+)
 
 vi.mock(
   '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/windowSignals/WorkspaceWindowSignals',
   async () => {
-    const { useCanvasSelectionCommands: useSelectionCommands } =
+    const {
+      useCanvasSelectionCommands: useSelectionCommands,
+      useReadCanvasInteraction: useReadInteraction,
+    } =
       await import('../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext')
     return {
       WorkspaceWindowSignals: () => {
         canvasProbe.selection = useSelectionCommands()
+        canvasProbe.readInteraction = useReadInteraction()
         return null
       },
     }
@@ -194,6 +221,10 @@ function CanvasHarness() {
       workspacePath="/tmp/repo"
       worktreesRoot=""
       activeSpaceId={null}
+      focusNodeId="a"
+      focusNodeInput
+      focusSpaceId="space-9"
+      focusSequence={3}
       {...agentSettingsProps(settings)}
     />
   )
@@ -361,5 +392,56 @@ describe('WorkspaceCanvasInner render scope', () => {
     })
 
     expect(commits).toBe(1)
+  })
+
+  // Inner is the composition root: what `CanvasEffects` needs reaches it from Inner's props and
+  // hooks. Without the focus request every focus-driven navigation would be dead.
+  it('hands CanvasEffects the focus request, the zoom and the workspace it was given', async () => {
+    await mount()
+
+    expect(effectsProps.last).toMatchObject({
+      workspaceId: 'workspace-1',
+      focusNodeId: 'a',
+      focusNodeInput: true,
+      focusSpaceId: 'space-9',
+      focusSequence: 3,
+      focusNodeTargetZoom: DEFAULT_AGENT_SETTINGS.focusNodeTargetZoom,
+      isFocusNodeTargetZoomPreviewing: false,
+      openExplorerSpaceId: null,
+    })
+    for (const callback of [
+      'expandNode',
+      'focusSpaceInViewport',
+      'requestNodeDelete',
+      'listAgentSessions',
+      'abortDragIfGrabbedWindowGone',
+      'closeSpaceExplorer',
+    ]) {
+      expect(effectsProps.last?.[callback], callback).toBeTypeOf('function')
+    }
+  })
+
+  it("hands CanvasEffects the change path's abort: it ends a node drag whose window is gone", async () => {
+    stubOpencoveApi()
+    seedWorkspaceCanvasStore({ nodes: ROW() })
+    render(<CanvasHarness />)
+    await act(async () => {})
+    for (let frame = 1; frame <= 3; frame += 1) {
+      act(() => {
+        reactFlowHandlers.onNodesChange?.([
+          { type: 'position', id: 'a', position: { x: frame, y: 30 }, dragging: true },
+        ])
+      })
+    }
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 60))
+    })
+    expect(canvasProbe.readInteraction?.().nodeDrag.isDragging).toBe(true)
+
+    act(() => {
+      ;(effectsProps.last!.abortDragIfGrabbedWindowGone as (nodes: unknown[]) => void)([])
+    })
+
+    expect(canvasProbe.readInteraction?.().nodeDrag.isDragging).toBe(false)
   })
 })

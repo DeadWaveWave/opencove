@@ -44,7 +44,7 @@ describe('canvas UI subscriptions', () => {
   // the decoration), the selection sync (the count), the menus (the one selected window), the Space
   // overlay (the Space ids), the view (the mode) and the terminal viewport state. Scans every
   // tracked source file, so a subscription in WorkspaceCanvasInner, in a hook or anywhere else fails.
-  it('useCanvasSelection is called only by the host, the selection sync, the menus, the Space overlay, the view and the terminal viewport state', () => {
+  it('useCanvasSelection is called only by the host, the effects (the selected ids, for the retain), the selection sync, the menus, the Space overlay, the view and the terminal viewport state', () => {
     const files = execFileSync('git', ['ls-files', 'src'], { encoding: 'utf8' })
       .split('\n')
       .filter(file => /\.tsx?$/.test(file) && !/\.(spec|test)\./.test(file))
@@ -55,6 +55,7 @@ describe('canvas UI subscriptions', () => {
     expect(callers.sort()).toEqual(
       [
         `${CANVAS_DIR}${FLOW_HOST}`,
+        `${CANVAS_DIR}${CANVAS_EFFECTS}`,
         `${CANVAS_DIR}${SELECTION_SYNC}`,
         `${CANVAS_DIR}${CANVAS_MENUS}`,
         `${CANVAS_DIR}${SPACE_OVERLAY}`,
@@ -480,14 +481,37 @@ describe('canvas document subscriptions', () => {
 
   // Hooks read what they need when they run: a subscription in a hook or in Inner renders Inner and
   // its 28 hooks for every document write, selection change or canvas resize.
+  it("the one exempt hook reads exactly React Flow's two selection flags, and only the selection sync leaf calls it", () => {
+    const hookFile = `${HOOKS_DIR}useNodesSelectionActive.ts`
+    const source = readFileSync(hookFile, 'utf8')
+
+    expect(source.match(/\buseStore\(/g)).toHaveLength(2)
+    expect(source).toContain('useStore(state => state.userSelectionActive)')
+    expect(source).toContain('useStore(state => state.nodesSelectionActive)')
+    expect(source).not.toMatch(/\buse(CanvasDocument|CanvasSelection|CanvasUi|CanvasInteraction)\(/)
+
+    const name = 'useWorkspaceCanvasNodesSelectionActive'
+    const mentioning = trackedSourceFiles().filter(file =>
+      new RegExp(`\\b${name}\\b`).test(readFileSync(file, 'utf8')),
+    )
+    expect(mentioning.sort()).toEqual(
+      [hookFile, `${HOOKS_DIR}index.ts`, `${CANVAS_DIR}${SELECTION_SYNC}`].sort(),
+    )
+    const callers = mentioning.filter(file =>
+      new RegExp(`\\b${name}\\(`).test(readFileSync(file, 'utf8')),
+    )
+    expect(callers.sort()).toEqual([hookFile, `${CANVAS_DIR}${SELECTION_SYNC}`].sort())
+  })
+
   it('no hook under workspaceCanvas/hooks, and not WorkspaceCanvasInner, subscribes to the document, the selection, the ui slice or React Flow', () => {
     const hooks = execFileSync('git', ['ls-files', HOOKS_DIR], { encoding: 'utf8' })
       .split('\n')
       .filter(file => /\.tsx?$/.test(file) && !/\.(spec|test)\./.test(file))
     expect(hooks.length).toBeGreaterThan(80)
 
-    // `useNodesSelectionActive` is the one hook that subscribes to React Flow's flags; only the
-    // selection sync leaf calls it, and the leaf spec above pins who calls the hook.
+    // `useNodesSelectionActive` is the one hook under `hooks/` that subscribes to React Flow's flags.
+    // The exemption is narrower than the file: the next row pins its two reads and its one caller,
+    // the selection sync leaf.
     const offenders = [...hooks, INNER]
       .filter(file => !file.endsWith('hooks/useNodesSelectionActive.ts'))
       .filter(file =>

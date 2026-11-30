@@ -229,4 +229,18 @@ describe('Inner composes the host and the effects in the order the camera needs'
       /\b(useCanvasDocument|useCanvasSelection|useCanvasUi|useCanvasInteraction|useStore)\(/,
     )
   })
+
+  // What `CanvasEffects` calls is the owner's function, not a stand-in: a no-op in its place would
+  // silence the explorer close, the pty completion's session list or the delete key.
+  it('hands CanvasEffects the functions of their owners', () => {
+    const start = source.indexOf('<CanvasEffects')
+    const props = source.slice(start, source.indexOf('/>', start))
+    expect(props).toMatch(/\bexpandNode=\{collapse\.expandNode\}/)
+    expect(props).toMatch(/\bfocusSpaceInViewport=\{spacesApi\.focusSpaceInViewport\}/)
+    expect(props).toMatch(/\brequestNodeDelete=\{taskUi\.requestNodeDelete\}/)
+    expect(props).toMatch(/\blistAgentSessions=\{agentSupport\.listAgentSessionsForNode\}/)
+    expect(props).toMatch(/\babortDragIfGrabbedWindowGone=\{abortDragIfGrabbedWindowGone\}/)
+    expect(props).toMatch(/\bopenExplorerSpaceId=\{spaceExplorer\.openExplorerSpaceId\}/)
+    expect(props).toMatch(/\bcloseSpaceExplorer=\{spaceExplorer\.closeSpaceExplorer\}/)
+  })
 })
