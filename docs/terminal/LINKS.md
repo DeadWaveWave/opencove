@@ -13,6 +13,11 @@ Scanning is bounded to 200 rows and 20,000 characters. An incomplete over-budget
 not offered as a truncated link. Hard newlines are boundaries: indentation or trailing slashes
 alone are not sufficient evidence to concatenate independent output.
 
+Full-width/CJK punctuation and ideographic space (U+3000) delimit automatically detected paths
+and URLs, while CJK letters remain valid path characters (`docs/设计说明.md`, `报告/第一版.md:3`).
+As with ASCII bracket boundaries, a filename containing full-width brackets such as
+`报告（终版）.pdf` is cut at those boundaries rather than detected as a complete filename.
+
 URL and file detectors produce candidates without IO. Complete quoted/compiler paths take
 precedence over overlapping partial paths. Raw filesystem percent characters are preserved;
 only file URIs undergo URI decoding. Detected links and native OSC 8 links use the same action

@@ -6,6 +6,8 @@
  *  https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkParsing.ts
  *--------------------------------------------------------------------------------------------*/
 
+import { CJK_LINK_BOUNDARY_PUNCTUATION } from './link-boundaries'
+
 /**
  * This module is responsible for parsing possible links out of lines with only access to the line
  * text and the target operating system, ie. it does not do any validation that paths actually
@@ -270,7 +272,9 @@ function parseIntOptional(value: string | undefined): number | undefined {
 // characters the path is not allowed to _start_ with, the second `[]` includes characters not
 // allowed at all in the path. If the characters show up in both regexes the link will stop at that
 // character, otherwise it will stop at a space character.
-const linkWithSuffixPathCharacters = /(?<path>(?:file:\/\/\/)?[^\s|<>[({][^\s|<>]*)$/
+const linkWithSuffixPathCharacters = new RegExp(
+  `(?<path>(?:file:\\/\\/\\/)?[^\\s|<>[({${CJK_LINK_BOUNDARY_PUNCTUATION}][^\\s|<>${CJK_LINK_BOUNDARY_PUNCTUATION}]*)$`,
+)
 
 export function detectLinks(line: string, os: OperatingSystem): IParsedLink[] {
   // 1: Detect all links on line via suffixes first
@@ -418,19 +422,19 @@ function detectLinksViaSuffix(line: string): IParsedLink[] {
   return results
 }
 
-enum RegexPathConstants {
-  PathPrefix = '(?:\\.\\.?|\\~|file:\\/\\/)',
-  PathSeparatorClause = '\\/',
+const RegexPathConstants = {
+  PathPrefix: '(?:\\.\\.?|\\~|file:\\/\\/)',
+  PathSeparatorClause: '\\/',
   // '":; are allowed in paths but they are often separators so ignore them
   // Also disallow \\ to prevent a catastropic backtracking case #24795
-  ExcludedPathCharactersClause = '[^\\0<>\\?\\s!`&*()\'";:\\\\]',
-  ExcludedStartPathCharactersClause = '[^\\0<>\\?\\s!`&*()\\[\\]\'";:\\\\]',
+  ExcludedPathCharactersClause: `[^\\0<>\\?\\s!\`&*()'";:\\\\${CJK_LINK_BOUNDARY_PUNCTUATION}]`,
+  ExcludedStartPathCharactersClause: `[^\\0<>\\?\\s!\`&*()\\[\\]'";:\\\\${CJK_LINK_BOUNDARY_PUNCTUATION}]`,
 
-  WinOtherPathPrefix = '\\.\\.?|\\~',
-  WinPathSeparatorClause = '(?:\\\\|\\/)',
-  WinExcludedPathCharactersClause = '[^\\0<>\\?\\|\\/\\s!`&*()\'";:]',
-  WinExcludedStartPathCharactersClause = '[^\\0<>\\?\\|\\/\\s!`&*()\\[\\]\'";:]',
-}
+  WinOtherPathPrefix: '\\.\\.?|\\~',
+  WinPathSeparatorClause: '(?:\\\\|\\/)',
+  WinExcludedPathCharactersClause: `[^\\0<>\\?\\|\\/\\s!\`&*()'";:${CJK_LINK_BOUNDARY_PUNCTUATION}]`,
+  WinExcludedStartPathCharactersClause: `[^\\0<>\\?\\|\\/\\s!\`&*()\\[\\]'";:${CJK_LINK_BOUNDARY_PUNCTUATION}]`,
+} as const
 
 /**
  * A regex that matches non-Windows paths, such as `/foo`, `~/foo`, `./foo`, `../foo` and

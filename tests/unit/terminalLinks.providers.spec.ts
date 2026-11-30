@@ -94,6 +94,112 @@ describe('terminal link recognition on real xterm buffers', () => {
     expect(linksAt(new UrlLinkProvider(terminal, vi.fn())).map(link => link.text)).toEqual([uri])
   })
 
+  it.each([
+    ['见', 'https://example.com/a', '，然后', 3],
+    ['（', 'https://example.com/a', '）', 3],
+    ['见', 'https://example.com/设计?q=中文', '。然后', 3],
+    ['“', 'https://example.com/a#section', '”', 2],
+  ])('bounds a URL in %s%s%s by terminal cells', async (prefix, uri, tail, startX) => {
+    const terminal = await output(`${prefix}${uri}${tail}`)
+    const width = uri.length + (uri.includes('设计') ? 4 : 0)
+    const provider = new UrlLinkProvider(terminal, vi.fn())
+    expect(
+      provider.getLinks(1).map(({ text, target, range }) => ({ text, target, range })),
+    ).toEqual([
+      {
+        text: uri,
+        target: { kind: 'url', uri },
+        range: { start: { x: startX, y: 1 }, end: { x: startX + width - 1, y: 1 } },
+      },
+    ])
+  })
+
+  it.each([
+    {
+      prefix: '不算系统提示，但每一问都会带上：Coordinator.agentPrompt（',
+      path: 'Sources/Coordinator.swift',
+      line: 717,
+      tail: '）把…',
+      startX: 58,
+      wideCells: 0,
+    },
+    {
+      prefix: '- 会话级：只有一句 sessionRule（',
+      path: 'Sources/ACPClient.swift',
+      line: 682,
+      tail: '），要求…',
+      startX: 33,
+      wideCells: 0,
+    },
+    {
+      prefix: '- buildAIPrompt（',
+      path: 'Sources/ACPClient.swift',
+      line: 688,
+      tail: '）：判断…',
+      startX: 18,
+      wideCells: 0,
+    },
+    { prefix: '“', path: 'src/a.ts', tail: '”', startX: 2, wideCells: 0 },
+    { prefix: '说明\u3000', path: 'src/a.ts', tail: '', startX: 7, wideCells: 0 },
+    { prefix: '说明：', path: 'docs/设计说明.md', tail: '。', startX: 7, wideCells: 4 },
+    { prefix: '「', path: '报告/第一版.md', line: 3, tail: '」', startX: 3, wideCells: 5 },
+  ])(
+    'bounds $path after $prefix and before $tail',
+    async ({ prefix, path, line, tail, startX, wideCells }) => {
+      const linkText = `${path}${line === undefined ? '' : `:${line}`}`
+      const terminal = await output(`${prefix}${linkText}${tail}`, 160)
+      const provider = new FilePathLinkProvider(terminal, vi.fn())
+      expect(
+        provider.getLinks(1).map(({ text, target, range }) => ({ text, target, range })),
+      ).toEqual([
+        {
+          text: linkText,
+          target: { kind: 'file', path, line },
+          range: {
+            start: { x: startX, y: 1 },
+            end: { x: startX + linkText.length + wideCells - 1, y: 1 },
+          },
+        },
+      ])
+    },
+  )
+
+  it.each([OperatingSystem.Linux, OperatingSystem.Windows])(
+    'treats CJK punctuation as path boundaries for source OS %s',
+    async os => {
+      const path = os === OperatingSystem.Windows ? '报告\\第一版.md' : '报告/第一版.md'
+      for (const boundary of '（）［］【】「」『』《》〈〉｛｝，、。：；！？“”‘’…\u3000') {
+        const terminal = await output(`前文${boundary}${path}${boundary}后文`)
+        const provider = new FilePathLinkProvider(terminal, vi.fn(), { getSourceOS: () => os })
+        const startX = 5 + ('“”‘’…'.includes(boundary) ? 1 : 2)
+        expect(
+          provider.getLinks(1).map(({ text, target, range }) => ({ text, target, range })),
+          `boundary ${boundary}`,
+        ).toEqual([
+          {
+            text: path,
+            target: { kind: 'file', path },
+            range: { start: { x: startX, y: 1 }, end: { x: startX + 13, y: 1 } },
+          },
+        ])
+      }
+    },
+  )
+
+  it('keeps file candidates after URL punctuation outside the URL exclusion range', async () => {
+    const terminal = await output('见https://example.com/a，src/a.ts:3）')
+    const provider = new FilePathLinkProvider(terminal, vi.fn())
+    expect(
+      provider.getLinks(1).map(({ text, target, range }) => ({ text, target, range })),
+    ).toEqual([
+      {
+        text: 'src/a.ts:3',
+        target: { kind: 'file', path: 'src/a.ts', line: 3 },
+        range: { start: { x: 26, y: 1 }, end: { x: 35, y: 1 } },
+      },
+    ])
+  })
+
   it('prefers the full Python quoted path and retains its source position', async () => {
     const terminal = await output('File "/tmp/my project/main.py", line 42')
     const onOpen = vi.fn()

@@ -17,6 +17,7 @@ import {
   type TerminalLinkProviderOptions,
   type TerminalLinkTarget,
 } from './terminal-link-snapshot'
+import { CJK_LINK_BOUNDARY_PUNCTUATION, CJK_LINK_TRAILING_PUNCTUATION } from './link-boundaries'
 
 type FileTarget = Extract<TerminalLinkTarget, { kind: 'file' }>
 
@@ -60,6 +61,12 @@ function rangesOverlap(
   return left.startIndex < right.endIndex && right.startIndex < left.endIndex
 }
 
+const otherSchemeUrlPattern = new RegExp(
+  `\\b(?!file:)[a-z][\\w+.-]*:\\/\\/[^\\s<>"'${CJK_LINK_BOUNDARY_PUNCTUATION}]+`,
+  'gi',
+)
+const pathTrailingPunctuation = new RegExp(`[.,;:!?)${CJK_LINK_TRAILING_PUNCTUATION}]+$`)
+
 export function detectTerminalFilePaths(text: string, os: OperatingSystem): FileMatch[] {
   if (!/[/\\\d]/.test(text)) {
     return []
@@ -67,7 +74,7 @@ export function detectTerminalFilePaths(text: string, os: OperatingSystem): File
   const matches: FileMatch[] = []
   const urls = [
     ...detectTerminalUrls(text),
-    ...Array.from(text.matchAll(/\b(?!file:)[a-z][\w+.-]*:\/\/[^\s<>"']+/gi), match => ({
+    ...Array.from(text.matchAll(otherSchemeUrlPattern), match => ({
       startIndex: match.index,
       endIndex: match.index + match[0].length,
     })),
@@ -116,7 +123,9 @@ export function detectTerminalFilePaths(text: string, os: OperatingSystem): File
   }
 
   for (const parsed of detectLinks(text, os)) {
-    const path = parsed.suffix ? parsed.path.text : parsed.path.text.replace(/[.,;:!?)]+$/, '')
+    const path = parsed.suffix
+      ? parsed.path.text
+      : parsed.path.text.replace(pathTrailingPunctuation, '')
     const startIndex = parsed.prefix?.index ?? parsed.path.index
     const endIndex = parsed.suffix
       ? parsed.suffix.suffix.index + parsed.suffix.suffix.text.length
