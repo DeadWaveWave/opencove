@@ -1,4 +1,4 @@
-import type { BrowserWindow } from 'electron'
+import type { BrowserWindow, WebContents } from 'electron'
 import type { WebsiteWindowEventPayload } from '../../../shared/contracts/dto'
 import type { WebsiteWindowRuntime } from './websiteWindowRuntime'
 import {
@@ -82,5 +82,25 @@ export function applyWebsiteWindowManagerOcclusionState({
 
   for (const runtime of runtimes) {
     emitState(runtime)
+  }
+}
+
+/** Native views outlive the renderer document; its loss releases every presentation. */
+export function registerWebsiteWindowRendererLifecycle(
+  contents: WebContents,
+  releasePresentations: () => void,
+): () => void {
+  const onNavigate = (
+    details: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>,
+  ): void => {
+    if (details.isMainFrame && !details.isSameDocument) {
+      releasePresentations()
+    }
+  }
+  contents.on('did-start-navigation', onNavigate)
+  contents.on('render-process-gone', releasePresentations)
+  return () => {
+    contents.removeListener('did-start-navigation', onNavigate)
+    contents.removeListener('render-process-gone', releasePresentations)
   }
 }

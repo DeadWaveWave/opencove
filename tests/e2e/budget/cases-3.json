@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 192,
+  "count": 193,
   "entries": {
     "tests/e2e/agent-hook-relay.spec.ts › claude-code executes Electron hooks through the real launch path and retains keyboard input": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/agent-launch.path-resolution.spec.ts › Agent launch resolves the provider on PATH › codex starts the real executable found by name": "Desktop: pre-restructure inventory; existing assertions retained",
@@ -186,6 +186,7 @@
     "tests/e2e/workspace-canvas.trackpad-gestures.spec.ts › Workspace Canvas - Trackpad Gestures › uses pointer location as zoom anchor for trackpad pinch": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.viewport-seed.spec.ts › restores a seeded zoom despite an outgoing renderer persistence write": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.website-window.freeze.spec.ts › Workspace Canvas - Website Window › freezes website rendering during continuous canvas zoom": "Desktop: pre-restructure inventory; existing assertions retained",
+    "tests/e2e/workspace-canvas.website-window.project-switch.spec.ts › Website native presentation ownership › releases a failed page on project switch and resumes on return without a click": "Desktop: native WebContentsView attachment must end at project unmount and renderer document replacement, with automatic return through activation",
     "tests/e2e/workspace-canvas.window-plate.spec.ts › Workspace Canvas - Solid reading plate › the plate fades without a seam at any canvas zoom": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.worker-web-access-continuity.spec.ts › Web access settings preserve Worker, PTY, Renderer, xterm, history, and viewport identity": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.working-pixels.spec.ts › uses Cove by default and shows theme-adaptive, switchable Working rims from real Agent hooks": "Desktop: pre-restructure inventory; existing assertions retained",

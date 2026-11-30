@@ -26,6 +26,9 @@ export type WebsiteWindowRuntimeState = {
 
 type WebsiteWindowStoreState = {
   runtimeByNodeId: Record<string, WebsiteWindowRuntimeState | undefined>
+  resumeOnMountByNodeId: Record<string, true | undefined>
+  markResumeOnMount: (nodeId: string) => void
+  takeResumeOnMount: (nodeId: string) => boolean
   applyEvent: (event: WebsiteWindowEventPayload) => void
   clearNode: (nodeId: string) => void
   clearAll: () => void
@@ -52,6 +55,23 @@ function resolveDefaultRuntime(): WebsiteWindowRuntimeState {
 
 export const useWebsiteWindowStore = create<WebsiteWindowStoreState>(set => ({
   runtimeByNodeId: {},
+  resumeOnMountByNodeId: {},
+  markResumeOnMount: nodeId => {
+    set(state => ({ resumeOnMountByNodeId: { ...state.resumeOnMountByNodeId, [nodeId]: true } }))
+  },
+  takeResumeOnMount: nodeId => {
+    let resume = false
+    set(state => {
+      if (!state.resumeOnMountByNodeId[nodeId]) {
+        return state
+      }
+      resume = true
+      const resumeOnMountByNodeId = { ...state.resumeOnMountByNodeId }
+      delete resumeOnMountByNodeId[nodeId]
+      return { resumeOnMountByNodeId }
+    })
+    return resume
+  },
   applyEvent: event => {
     set(state => {
       const runtimeByNodeId = { ...state.runtimeByNodeId }
@@ -132,16 +152,18 @@ export const useWebsiteWindowStore = create<WebsiteWindowStoreState>(set => ({
     }
 
     set(state => {
-      if (!state.runtimeByNodeId[normalized]) {
+      if (!state.runtimeByNodeId[normalized] && !state.resumeOnMountByNodeId[normalized]) {
         return state
       }
 
       const runtimeByNodeId = { ...state.runtimeByNodeId }
+      const resumeOnMountByNodeId = { ...state.resumeOnMountByNodeId }
       delete runtimeByNodeId[normalized]
-      return { runtimeByNodeId }
+      delete resumeOnMountByNodeId[normalized]
+      return { runtimeByNodeId, resumeOnMountByNodeId }
     })
   },
   clearAll: () => {
-    set({ runtimeByNodeId: {} })
+    set({ runtimeByNodeId: {}, resumeOnMountByNodeId: {} })
   },
 }))

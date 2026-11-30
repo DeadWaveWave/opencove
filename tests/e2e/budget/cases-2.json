@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 173,
+  "count": 175,
   "entries": {
     "tests/e2e/agent-hook-relay.windows.spec.ts › claude-code executes Electron hooks through the real launch path and retains keyboard input": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/agent-hook-relay.windows.spec.ts › codex executes Electron hooks through the real launch path and retains keyboard input": "Desktop: pre-restructure inventory; existing assertions retained",
@@ -171,6 +171,8 @@
     "tests/e2e/workspace-canvas.terminal-paste-raw-tui.windows.spec.ts › Workspace Canvas - Terminal Paste Raw TUI (Windows) › Claude Code pastes clipboard text into a raw TUI process": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.terminal-theme.spec.ts › Workspace Canvas - Terminal Theme › keeps opencode agent terminal theme synchronized after switching ui theme": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.trackpad-gestures.spec.ts › Workspace Canvas - Trackpad Gestures › restores terminal wheel scrolling after a trackpad pan gesture gap": "Desktop: pre-restructure inventory; existing assertions retained",
+    "tests/e2e/workspace-canvas.website-window.project-switch.spec.ts › Website native presentation ownership › orders rapid A to B to A release and resume, including the occluding project switcher": "Desktop: native WebContentsView attachment must end at project unmount and renderer document replacement, with automatic return through activation",
+    "tests/e2e/workspace-canvas.website-window.project-switch.spec.ts › Website native presentation ownership › parks the native view when the host renderer reloads": "Desktop: native WebContentsView attachment must end at project unmount and renderer document replacement, with automatic return through activation",
     "tests/e2e/workspace-canvas.window-kind-colors.spec.ts › window kind colours colour the tile and can be turned off in Settings": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.window-seam.spec.ts › Workspace Canvas - Seamless window header › header and reading plate meet without a visible line in dark and light": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.worktree-archive.isolation.spec.ts › isolates the archive overlay in light theme through failure": "Desktop: pre-restructure inventory; existing assertions retained",

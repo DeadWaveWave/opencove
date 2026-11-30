@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useStoreApi } from '@xyflow/react'
 import type { WebsiteWindowLifecycle, WebsiteWindowSessionMode } from '@shared/contracts/dto'
 import {
@@ -8,6 +8,8 @@ import {
   viewportStateEqual,
   type WebsiteViewportState,
 } from './WebsiteNode.helpers'
+import { useWebsiteWindowStore } from '../store/useWebsiteWindowStore'
+import { deactivateWebsiteWindow } from '../websiteWindowApi'
 import { resolveCanvasLod } from './workspaceCanvas/view/canvasLod'
 
 const CANVAS_ZOOM_FREEZE_RELEASE_DELAY_MS = 260
@@ -147,6 +149,29 @@ export function useWebsiteNodeNativeView({
     },
     [enabled, nodeId, pinned, presentationHidden, profileId, sessionMode, viewportRef],
   )
+
+  const resumeOnMount = useEffectEvent(() => {
+    const resume = useWebsiteWindowStore.getState().takeResumeOnMount(nodeId)
+    const nextUrl = desiredUrl.trim()
+    if (resume && enabled && !presentationHidden && nextUrl.length > 0) {
+      activate(nextUrl)
+    }
+  })
+  const releaseOnUnmount = useEffectEvent(() => {
+    if (lifecycleRef.current !== 'active') {
+      return
+    }
+    if (!presentationHidden) {
+      useWebsiteWindowStore.getState().markResumeOnMount(nodeId)
+    }
+    void deactivateWebsiteWindow(nodeId).catch(() => undefined)
+  })
+  useEffect(() => {
+    // The DOM placeholder owns presentation. Resume after layout and release only
+    // when that owner leaves, independently of URL, occlusion and lifecycle updates.
+    resumeOnMount()
+    return () => releaseOnUnmount()
+  }, [nodeId])
 
   const lastSentViewportStateRef = useRef<WebsiteViewportState | null>(null)
   useEffect(() => {
