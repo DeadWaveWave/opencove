@@ -128,6 +128,22 @@ describe('WorkerSection', () => {
     expect(text).toContain('1.1.0')
   })
 
+  it('shows the literal zh-CN notice text', async () => {
+    await applyUiLanguage('zh-CN')
+    installWorkerApi('local')
+    vi.mocked(window.opencoveApi.worker.getStatus).mockResolvedValue({
+      status: 'running',
+      connection: cliConnection,
+      versionSkew: { workerAppVersion: '1.0.0', desktopAppVersion: '1.1.0' },
+    })
+
+    render(<WorkerSection />)
+
+    expect(await screen.findByTestId('settings-worker-local-version-skew')).toHaveTextContent(
+      '由 CLI 启动 · Worker 1.0.0 · 当前应用 1.1.0。请在运行它的终端重启该 Worker，以使用 1.1.0。',
+    )
+  })
+
   it('names an unknown Worker version in the notice', async () => {
     installWorkerApi('local')
     vi.mocked(window.opencoveApi.worker.getStatus).mockResolvedValue({

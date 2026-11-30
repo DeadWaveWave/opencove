@@ -30,6 +30,7 @@ const rows: Array<[Record<string, string>, string]> = [
   [{ OPENCOVE_DEV_USE_SHARED_USER_DATA: 'true' }, '/data/opencove'],
   [{ OPENCOVE_DEV_USE_SHARED_USER_DATA: '0' }, '/data/opencove-dev'],
   [{ OPENCOVE_DEV_USER_DATA_DIR: '/custom/dev' }, path.resolve('/custom/dev')],
+  [{ OPENCOVE_DEV_USER_DATA_DIR: 'relative/dev' }, path.resolve('relative/dev')],
   [
     { OPENCOVE_DEV_USER_DATA_DIR: '/custom/dev', OPENCOVE_DEV_USE_SHARED_USER_DATA: '1' },
     '/data/opencove',

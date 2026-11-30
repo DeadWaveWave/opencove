@@ -248,6 +248,16 @@ describe('main process lifecycle', () => {
     }
   })
 
+  it('creates no window on second-instance before the app is ready', async () => {
+    const { app, BrowserWindow } = await createLifecycleHarness()
+    BrowserWindow.windows = []
+    app.isReady.mockReturnValue(false)
+
+    app.emit('second-instance')
+
+    expect(BrowserWindow.windows).toHaveLength(0)
+  })
+
   it('ignores second-instance while quitting', async () => {
     const { app, BrowserWindow } = await createLifecycleHarness()
     const window = BrowserWindow.windows[0]

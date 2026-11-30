@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   healthy: vi.fn(),
+  version: vi.fn<() => string | null>(() => 'desktop-v2'),
   resolveInfo: vi.fn(),
 }))
 
@@ -13,7 +14,7 @@ vi.mock('../../../src/app/main/worker/localWorkerCompatibility', () => ({
   resolveLocalWorkerReusePolicy: () => ({ canReuse: true }),
 }))
 vi.mock('../../../src/app/main/controlSurface/runtimeAppVersion', () => ({
-  readRuntimeAppVersion: () => 'desktop-v2',
+  readRuntimeAppVersion: () => mocks.version(),
 }))
 vi.mock('../../../src/platform/process/workerOwnerLock', () => ({
   acquireWorkerOwnerLock: () => ({ status: 'acquired', release: () => {} }),
@@ -42,6 +43,7 @@ describe('local Worker version skew', () => {
   beforeEach(() => {
     mocks.healthy.mockReset().mockResolvedValue(true)
     mocks.resolveInfo.mockReset()
+    mocks.version.mockReset().mockReturnValue('desktop-v2')
   })
 
   it('reports skew for a CLI-started Worker built from another version', async () => {
@@ -67,6 +69,15 @@ describe('local Worker version skew', () => {
     ['a Worker of the same version', { appVersion: 'desktop-v2' }],
   ])('reports no skew for %s', async (_name, overrides) => {
     mocks.resolveInfo.mockResolvedValue(connection(overrides))
+
+    const status = await getLocalWorkerStatus()
+    expect(status.status).toBe('running')
+    expect(status).not.toHaveProperty('versionSkew')
+  })
+
+  it('reports no skew when the Desktop version is unknown', async () => {
+    mocks.version.mockReturnValue(null)
+    mocks.resolveInfo.mockResolvedValue(connection({}))
 
     const status = await getLocalWorkerStatus()
     expect(status.status).toBe('running')
