@@ -46,6 +46,11 @@ describe('session.stopNode is only the node-addressed process control', () => {
     expect(supportsAgentOnly(described.value.inputSchema)).toBe(false)
   })
 
+  it('stays an interact-scope command', () => {
+    expect(sessionStopNodeOperation.scope).toBe('interact')
+    expect(sessionStopNodeOperation.kind).toBe('command')
+  })
+
   it('keeps accepting exactly nodeId and sessionId, as plugins send them', () => {
     const input = { nodeId: 'node', sessionId: 'session' }
     expect(sessionStopNodeOperation.normalize(sessionStopNodeOperation.input.parse(input))).toEqual(

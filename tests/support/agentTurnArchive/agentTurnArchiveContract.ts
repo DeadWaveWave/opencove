@@ -160,6 +160,25 @@ export function agentTurnArchiveContract(
     }
   })
 
+  it('keeps a row until 30 days after it was recorded, then drops it', () => {
+    let now = 100
+    const day = 24 * 60 * 60 * 1000
+    const archive = create({ now: () => now })
+    try {
+      archive.append(endedTurn())
+      now = 100 + 30 * day - 1
+      archive.sweep(now)
+      expect(archive.getExact({ nodeId: 'node', turnId: 'turn' })).toMatchObject({
+        status: 'found',
+      })
+      now = 100 + 30 * day + 1
+      archive.sweep(now)
+      expect(archive.getExact({ nodeId: 'node', turnId: 'turn' })).toEqual({ status: 'absent' })
+    } finally {
+      archive.dispose()
+    }
+  })
+
   it('returns the newest row of one node from getLatest', () => {
     const archive = create({ now: () => 100 })
     try {

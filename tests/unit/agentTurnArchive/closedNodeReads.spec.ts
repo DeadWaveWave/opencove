@@ -138,3 +138,47 @@ it('keeps no_ended_turn for a member without a binding, even if the archive hold
     unavailable({ reason: 'no_ended_turn' }),
   )
 })
+
+// No restart in these three: the registry still holds the entry of the removed node's last
+// incarnation, which yields no_ended_turn and must not hide what the archive kept (or cleared).
+it('answers node.not_found after history clear even while the removed node’s entry lingers', () => {
+  const w = world()
+  const r = w.create()
+  endTurn(r)
+  w.members.delete('node')
+  r.clearHistory('node')
+  expect(() => r.finalMessage({ nodeId: 'node' })).toThrow(
+    expect.objectContaining({ code: 'node.not_found' }),
+  )
+})
+
+it('reads an older incarnation’s archived reply when the lingering entry ended no turn', () => {
+  const w = world()
+  const r = w.create()
+  endTurn(r) // s1 ends a turn and is archived
+  r.register({ sessionId: 's2', incarnation: 'i2', provider: 'claude-code', nodeId: 'node' })
+  w.members.delete('node')
+  expect(r.finalMessage({ nodeId: 'node' })).toMatchObject({
+    turnId: 'turn',
+    message: 'Initial stub reply',
+    persisted: true,
+    nodeClosed: true,
+  })
+})
+
+it('keeps no_ended_turn for a member whose entry ended no turn', () => {
+  const w = world()
+  const r = w.create()
+  r.register({ sessionId: 's', incarnation: 'i', provider: 'claude-code', nodeId: 'node' })
+  expect(() => r.finalMessage({ nodeId: 'node' })).toThrow(unavailable({ reason: 'no_ended_turn' }))
+})
+
+it('answers archive_unavailable, not node.not_found, for a closed node whose archive is down', () => {
+  const w = world()
+  endTurn(w.create())
+  w.members.delete('node')
+  w.archive.dispose()
+  expect(() => w.create().finalMessage({ nodeId: 'node' })).toThrow(
+    unavailable({ reason: 'archive_unavailable' }),
+  )
+})

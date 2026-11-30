@@ -11,6 +11,7 @@ function fixture(kind = 'agent', sessionId: string | null = 'session') {
   f.io.stderr.write = text => {
     stderr += text
   }
+  f.values['system.capabilities'] = { features: { agentHistoryAfterCloseV1: true } }
   f.values['node.get'] = { node: { ...node, kind, sessionId } }
   f.values['node.delete'] = {
     revision: 2,
@@ -133,4 +134,79 @@ it('requires --node, and its offline help says it closes the window and keeps re
   expect(help).not.toContain('not_running')
   expect(help).not.toContain('keeping the canvas node')
   expect(f.fetch).not.toHaveBeenCalled()
+})
+
+const skewNotice =
+  'Notice: this OpenCove Worker is older than the CLI; the closed window’s replies may not stay readable.\n'
+
+it.each([
+  ['advertises nothing', { features: {} }],
+  ['advertises the flag false', { features: { agentHistoryAfterCloseV1: false } }],
+])(
+  'says once, after the close, that an older Worker may not keep replies (%s)',
+  async (_n, caps) => {
+    const f = fixture()
+    f.values['system.capabilities'] = caps
+    expect(await run(stop, f.io)).toBe(0)
+    expect(JSON.parse(f.out())).toMatchObject({ closed: true })
+    expect(f.stderr()).toBe(skewNotice)
+    const ids = f.requests.map(r => r.id)
+    expect(ids.lastIndexOf('system.capabilities')).toBeGreaterThan(ids.indexOf('node.delete'))
+  },
+)
+
+it('prints both notices, cleanup first, when an older Worker also fails the cleanup', async () => {
+  const f = fixture()
+  f.values['system.capabilities'] = { features: {} }
+  f.values['node.delete'] = { nodeId: node.id, runtimeCleanup: { attempted: true, ok: false } }
+  expect(await run(stop, f.io)).toBe(0)
+  expect(f.stderr()).toBe(
+    'Notice: the window was closed, but OpenCove could not confirm that its agent process stopped.\n' +
+      skewNotice,
+  )
+})
+
+it('prints no skew notice when the Worker keeps replies after Close', async () => {
+  const f = fixture()
+  expect(await run(stop, f.io)).toBe(0)
+  expect(f.stderr()).toBe('')
+})
+
+it('never turns a failed capabilities read into a failed close', async () => {
+  const f = fixture()
+  const fetch = f.io.fetch
+  f.io.fetch = async (url, init) =>
+    JSON.parse(String(init?.body)).id === 'system.capabilities'
+      ? new Response(JSON.stringify({ ok: false, error: { code: 'common.unexpected' } }))
+      : fetch(url, init)
+  expect(await run(stop, f.io)).toBe(0)
+  expect(JSON.parse(f.out())).toMatchObject({ closed: true })
+  expect(f.stderr()).toBe('')
+})
+
+it('closes a remote agent window through node.delete like a local one (PQ3)', async () => {
+  const f = fixture()
+  f.values['node.get'] = {
+    node: {
+      ...node,
+      kind: 'agent',
+      sessionId: 'remote-session',
+      workerBinding: { endpointId: 'ssh-box', mountId: 'mount-1' },
+    },
+  }
+  expect(await run(stop, f.io)).toBe(0)
+  expect(JSON.parse(f.out())).toEqual({
+    nodeId: node.id,
+    sessionId: 'remote-session',
+    closed: true,
+    runtimeCleanup: cleanup,
+  })
+  expect(f.requests.find(r => r.id === 'node.delete')?.payload).toEqual({ nodeId: node.id })
+  expect(f.requests.some(r => r.id === 'session.stopNode')).toBe(false)
+})
+
+it('reads the node itself fresh, past the selector probe’s cached read', async () => {
+  const f = fixture()
+  expect(await run(stop, f.io)).toBe(0)
+  expect(f.requests.filter(r => r.id === 'node.get')).toHaveLength(2)
 })

@@ -40,6 +40,13 @@ const node = (kind: string, status: string, sessionId: string | null) => ({
 it.each([
   ['a live agent window', node('agent', 'running', 'pty-1')],
   ['an agent window that already exited', node('agent', 'exited', null)],
+  [
+    'a remote agent window',
+    {
+      ...node('agent', 'running', 'remote-pty'),
+      workerBinding: { endpointId: 'ssh-box', mountId: 'm' },
+    },
+  ],
   ['a terminal window', node('terminal', 'running', 'shell')],
 ])('agent stop on %s joins the CLI to the Worker’s Close', async (_name, target) => {
   const state = createMinimalState('/repo', 'project', 'space')
