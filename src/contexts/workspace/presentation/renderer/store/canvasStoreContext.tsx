@@ -5,6 +5,7 @@ import {
   useLayoutEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type ReactElement,
   type ReactNode,
 } from 'react'
@@ -15,15 +16,20 @@ import type { CanvasSelectionCommands, CanvasSelectionState } from './canvasStor
 import type { CanvasUiCommands, CanvasUiState } from './canvasStore.ui'
 import {
   DEFAULT_WORKSPACE_VIEWPORT,
+  type SpaceArchiveRecord,
   type WorkspaceSpaceState,
   type WorkspaceViewport,
 } from '../types'
 import type { WorkspaceDocument } from './workspaceDocument'
 import {
+  appendWorkspaceSpaceArchiveRecord,
   commitCanvasDocument,
   readWorkspaceDocument,
   requestWorkspaceDocumentPersistFlush,
+  setWorkspaceActiveSpace,
+  setWorkspaceMinimapVisible,
   setWorkspaceViewport,
+  subscribeWorkspaceDocument,
   type WorkspaceDocumentCommandResult,
 } from './workspaceDocumentCommands'
 
@@ -194,6 +200,21 @@ export function useReadCanvasDocument(): () => WorkspaceDocument {
   )
 }
 
+/**
+ * Subscribes to a part of this canvas's committed document, for a leaf that renders it. The
+ * selector must be a module-scope function that returns a value the document stores (`document.nodes`)
+ * or a primitive, never a new object or array: a new value is never equal to the last one, and the
+ * leaf would render on every write to the app store. `canvasUi.leafSubscribers.spec.ts` reads every
+ * caller. The document is the one of the workspace of this render: in the render that receives a
+ * new workspace the hook returns that workspace's value, and an empty document when it is gone.
+ */
+export function useCanvasDocument<T>(selector: (document: WorkspaceDocument) => T): T {
+  const { workspaceId } = useCanvasStoreEntry()
+  return useSyncExternalStore(subscribeWorkspaceDocument, () =>
+    selector(readWorkspaceDocument(workspaceId) ?? EMPTY_WORKSPACE_DOCUMENT),
+  )
+}
+
 export interface CanvasDocumentCommands {
   /**
    * Replaces the Spaces with the recipe's result, computed from the store's Spaces as they are
@@ -215,6 +236,15 @@ export interface CanvasDocumentCommands {
   ): WorkspaceDocumentCommandResult
   /** Persistence flush without a document write, for state persisted next to the document. */
   requestPersistFlush(): void
+  /**
+   * Makes a top-level Space of this canvas's workspace the active one, or none for `null` or an
+   * id that names no such Space. A write made after a switch still lands in the workspace it was
+   * made for.
+   */
+  setActiveSpace(spaceId: string | null): WorkspaceDocumentCommandResult
+  setMinimapVisible(isVisible: boolean): WorkspaceDocumentCommandResult
+  /** Appends the record to this canvas's workspace and requests the persistence flush. */
+  appendSpaceArchiveRecord(record: SpaceArchiveRecord): WorkspaceDocumentCommandResult
 }
 
 /** Document commands of this canvas's workspace; stable until the workspace changes. */
@@ -233,6 +263,9 @@ export function useCanvasDocumentCommands(): CanvasDocumentCommands {
         ),
       commitViewport: (viewport, options) => setWorkspaceViewport(workspaceId, viewport, options),
       requestPersistFlush: requestWorkspaceDocumentPersistFlush,
+      setActiveSpace: spaceId => setWorkspaceActiveSpace(workspaceId, spaceId),
+      setMinimapVisible: isVisible => setWorkspaceMinimapVisible(workspaceId, isVisible),
+      appendSpaceArchiveRecord: record => appendWorkspaceSpaceArchiveRecord(workspaceId, record),
     }),
     [workspaceId],
   )

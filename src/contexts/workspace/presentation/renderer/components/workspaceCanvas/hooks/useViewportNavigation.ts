@@ -14,7 +14,7 @@ export function useWorkspaceCanvasViewportNavigation({
   focusNodeInput,
   focusSpaceId,
   focusSequence,
-  nodes,
+  focusTargetExists,
   expandNode,
   focusSpaceInViewport,
   focusNodeTargetZoom,
@@ -26,7 +26,11 @@ export function useWorkspaceCanvasViewportNavigation({
   focusNodeInput?: boolean
   focusSpaceId?: string | null
   focusSequence?: number
-  nodes: Node<TerminalNodeData>[]
+  /**
+   * Whether the document has the window the focus request names. A request whose window has not
+   * arrived yet is retried when this turns true; the document itself is read when the request runs.
+   */
+  focusTargetExists: boolean
   expandNode: (id: string) => Node<TerminalNodeData> | undefined
   focusSpaceInViewport: (spaceId: string) => boolean
   focusNodeTargetZoom: number
@@ -141,7 +145,7 @@ export function useWorkspaceCanvasViewportNavigation({
     focusSequence,
     focusSpaceId,
     focusSpaceInViewport,
-    nodes,
+    focusTargetExists,
     reactFlow,
     expandNode,
     workspaceId,

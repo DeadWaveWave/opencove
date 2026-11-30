@@ -21,6 +21,12 @@ export interface CanvasUiState {
    * is recreated on a switch, and an id from another workspace never names a Space here.
    */
   readonly spaceNavigationAnchorId: string | null
+  /**
+   * The window a creator asked to focus once the canvas can take the camera. It is per workspace:
+   * the store is recreated on a switch, so a creation made in one workspace never focuses after
+   * the user left it and came back.
+   */
+  readonly pendingNodeFocusId: string | null
 }
 
 export type CanvasUiDialogKey =
@@ -53,6 +59,10 @@ export interface CanvasUiCommands {
   cancelSpaceRename(): void
   /** An equal id is a no-op. */
   setSpaceNavigationAnchor(spaceId: string | null): void
+  /** An equal id is a no-op. */
+  setPendingNodeFocus(nodeId: string | null): void
+  /** Clears the pending focus when it still names `nodeId`; a newer request stays. */
+  clearPendingNodeFocus(nodeId: string): void
 }
 
 export function createInitialCanvasUiState(): CanvasUiState {
@@ -65,6 +75,7 @@ export function createInitialCanvasUiState(): CanvasUiState {
     roleCreator: null,
     nodeDeleteConfirmation: null,
     spaceNavigationAnchorId: null,
+    pendingNodeFocusId: null,
   }
 }
 
@@ -107,5 +118,9 @@ export function createCanvasUiCommands(write: CanvasSliceWrite<CanvasUiState>): 
       write(ui =>
         ui.spaceNavigationAnchorId === spaceId ? ui : { ...ui, spaceNavigationAnchorId: spaceId },
       ),
+    setPendingNodeFocus: nodeId =>
+      write(ui => (ui.pendingNodeFocusId === nodeId ? ui : { ...ui, pendingNodeFocusId: nodeId })),
+    clearPendingNodeFocus: nodeId =>
+      write(ui => (ui.pendingNodeFocusId === nodeId ? { ...ui, pendingNodeFocusId: null } : ui)),
   }
 }

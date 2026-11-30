@@ -1,14 +1,18 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { act, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
+import type { AgentSettings } from '../../../src/contexts/settings/domain/agentSettings'
+import type { CanvasSelectionCommands } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStore.selection'
+import { useCanvasCollapseStore } from '../../../src/contexts/workspace/presentation/renderer/store/useCanvasCollapseStore'
+import {
+  applyRuntimeObservation,
+  commitCanvasDocument,
+} from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
 import { WorkspaceCanvas } from '../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
 import { ROW } from '../../support/nodeDragHarness'
 import { createRowNodes } from '../../support/canvasSelectionFixtures'
-import {
-  seedWorkspaceCanvasStore,
-  useWorkspaceCanvasStoreNodes,
-} from '../../support/workspaceCanvasStoreHarness'
+import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarness'
 import { agentSettingsProps } from '../../support/agentSettingsReader'
 
 // Inner calls the node store once per render and keeps calling it after S9, so its calls count
@@ -135,9 +139,24 @@ vi.mock('@xyflow/react', async importOriginal => {
   }
 })
 
+// Rendered inside the view, so inside the canvas store: it hands the test the selection commands
+// of the store that is shown, as a Space selection from the Space overlay would write them.
+const canvasProbe = vi.hoisted(() => ({
+  selection: null as null | CanvasSelectionCommands,
+}))
+
 vi.mock(
   '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/windowSignals/WorkspaceWindowSignals',
-  () => ({ WorkspaceWindowSignals: () => null }),
+  async () => {
+    const { useCanvasSelectionCommands: useSelectionCommands } =
+      await import('../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext')
+    return {
+      WorkspaceWindowSignals: () => {
+        canvasProbe.selection = useSelectionCommands()
+        return null
+      },
+    }
+  },
 )
 
 function stubOpencoveApi(): void {
@@ -160,20 +179,22 @@ function stubOpencoveApi(): void {
   })
 }
 
+const harnessControls = vi.hoisted(() => ({
+  setSettings: null as null | ((settings: AgentSettings) => void),
+}))
+
+// Stands in for `WorkspaceMain`: what it passes the canvas, and what changes the shell makes to it.
+// It passes no document: the canvas subscribes to it (S9 of #647).
 function CanvasHarness() {
-  const nodes = useWorkspaceCanvasStoreNodes()
+  const [settings, setSettings] = useState<AgentSettings>(DEFAULT_AGENT_SETTINGS)
+  harnessControls.setSettings = setSettings
   return (
     <WorkspaceCanvas
       workspaceId="workspace-1"
       workspacePath="/tmp/repo"
       worktreesRoot=""
-      nodes={nodes}
-      spaces={[]}
       activeSpaceId={null}
-      onActiveSpaceChange={() => undefined}
-      isMinimapVisible={false}
-      onMinimapVisibilityChange={() => undefined}
-      {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
+      {...agentSettingsProps(settings)}
     />
   )
 }
@@ -230,5 +251,115 @@ describe('WorkspaceCanvasInner render scope', () => {
     })
 
     expect(innerRenders.count - before).toBe(0)
+  })
+
+  async function mount(): Promise<void> {
+    stubOpencoveApi()
+    reactFlowStoreApi.setState({ width: 800, height: 600, minZoom: 0.1, maxZoom: 2 })
+    seedWorkspaceCanvasStore({ nodes: createRowNodes(['a', 'b']) })
+    render(<CanvasHarness />)
+    await act(async () => {})
+  }
+
+  async function innerCommitsFor(action: () => void | Promise<void>): Promise<number> {
+    const before = innerRenders.count
+    await act(async () => {
+      await action()
+    })
+    return innerRenders.count - before
+  }
+
+  // The document reaches the canvas by subscription (S9 of #647, Decision 2): a write renders the
+  // leaves that read it, not Inner and its 28 hooks. Each write below renders Inner once when the
+  // shell hands it the nodes as a prop.
+  it('renders no Inner commit for a runtime observation of a window', async () => {
+    await mount()
+
+    const commits = await innerCommitsFor(() => {
+      applyRuntimeObservation(workspaces => ({
+        nextWorkspaces: workspaces.map(workspace => ({
+          ...workspace,
+          nodes: workspace.nodes.map(node =>
+            node.id === 'a'
+              ? { ...node, data: { ...node.data, status: 'working' as never } }
+              : node,
+          ),
+        })),
+        didChange: true,
+        durableDidChange: false,
+      }))
+    })
+
+    expect(commits).toBe(0)
+  })
+
+  it('renders no Inner commit for a title edit', async () => {
+    await mount()
+
+    const commits = await innerCommitsFor(() => {
+      commitCanvasDocument('workspace-1', document => ({
+        ...document,
+        nodes: document.nodes.map(node =>
+          node.id === 'a' ? { ...node, data: { ...node.data, title: 'Renamed' } } : node,
+        ),
+      }))
+    })
+
+    expect(commits).toBe(0)
+  })
+
+  it('renders no Inner commit for a select batch', async () => {
+    await mount()
+
+    const commits = await innerCommitsFor(() => {
+      reactFlowHandlers.onNodesChange?.([{ type: 'select', id: 'a', selected: true }])
+    })
+
+    expect(commits).toBe(0)
+  })
+
+  // Guard: the Space selection never rendered Inner (the base subscribes to the node ids only).
+  it('renders no Inner commit for a Space selection', async () => {
+    await mount()
+
+    const commits = await innerCommitsFor(() => {
+      canvasProbe.selection?.setSpaceIds(['space-1'])
+    })
+
+    expect(commits).toBe(0)
+  })
+
+  it('renders no Inner commit for a collapse toggle', async () => {
+    await mount()
+
+    const commits = await innerCommitsFor(() => {
+      useCanvasCollapseStore.getState().update('workspace-1', current => ({
+        ...current,
+        collapsedNodeIds: { ...current.collapsedNodeIds, a: true },
+      }))
+    })
+
+    expect(commits).toBe(0)
+  })
+
+  it('renders no Inner commit for a canvas resize', async () => {
+    await mount()
+
+    const commits = await innerCommitsFor(() => {
+      reactFlowStoreApi.setState({ width: 1024, height: 768 })
+    })
+
+    expect(commits).toBe(0)
+  })
+
+  // Guard: a configuration change renders Inner, once.
+  it('renders one Inner commit for a settings change', async () => {
+    await mount()
+
+    const commits = await innerCommitsFor(() => {
+      harnessControls.setSettings?.({ ...DEFAULT_AGENT_SETTINGS, focusNodeTargetZoom: 0.4 })
+    })
+
+    expect(commits).toBe(1)
   })
 })

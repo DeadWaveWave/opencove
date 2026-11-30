@@ -4,10 +4,16 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Node } from '@xyflow/react'
 import { CanvasFlowHost } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/CanvasFlowHost'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
-import { renderWithCanvasStore } from '../../support/canvasStoreTestHarness'
+import {
+  CANVAS_STORE_TEST_WORKSPACE_ID,
+  renderWithCanvasStore,
+} from '../../support/canvasStoreTestHarness'
+import { commitCanvasDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
+import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarness'
 import { createRowNodes } from '../../support/canvasSelectionFixtures'
 
-// The host hands the canvas view what it renders: the committed nodes with the live overlay applied
+// The host hands the canvas view what it renders: the document's nodes (it subscribes to the
+// document, S9 of #647) with the live overlay applied
 // and the frame preview of the Space drag or, without one, of the node drag. Both previews come
 // from the `interaction` slice (#738, PR 6); the host takes no preview from its parent.
 
@@ -29,10 +35,10 @@ const rect = (x: number) => ({ x, y: 0, width: 100, height: 100 })
 
 function mountHost({ committedNodes }: { committedNodes: Node<TerminalNodeData>[] }) {
   seen.props.length = 0
+  seedWorkspaceCanvasStore({ workspaceId: CANVAS_STORE_TEST_WORKSPACE_ID, nodes: committedNodes })
   const props = {
     workspaceId: 'workspace-1',
     marker: 'passed through',
-    committedNodes,
   } as unknown as ComponentProps<typeof CanvasFlowHost>
   const view = renderWithCanvasStore(<CanvasFlowHost {...props} />)
   const last = () =>
@@ -41,6 +47,7 @@ function mountHost({ committedNodes }: { committedNodes: Node<TerminalNodeData>[
       spaceFramePreview: ReadonlyMap<string, ReturnType<typeof rect>> | null
       workspaceId: string
       marker: string
+      selectedNodeCount: number
     }
   return { view, last }
 }
@@ -51,7 +58,8 @@ describe('CanvasFlowHost', () => {
   it('renders the committed nodes themselves, and passes the other props on, when no gesture is live', () => {
     const { last } = mountHost({ committedNodes: committed })
 
-    expect(last().nodes).toBe(committed)
+    expect(last().nodes.map(node => node.id)).toEqual(['a', 'b'])
+    expect(last().nodes[0].data).toBe(committed[0].data)
     expect(last().spaceFramePreview).toBeNull()
     expect(last().workspaceId).toBe('workspace-1')
     expect(last().marker).toBe('passed through')
@@ -66,10 +74,11 @@ describe('CanvasFlowHost', () => {
     expect(last().nodes[0].position).toEqual({ x: 5, y: 30 })
     expect(last().nodes[0].dragging).toBe(true)
     expect(last().nodes[0].data).toBe(committed[0].data)
-    expect(last().nodes[1]).toBe(committed[1])
+    expect(last().nodes[1].data).toBe(committed[1].data)
 
     act(() => view.interaction.endLiveNodes())
-    expect(last().nodes).toBe(committed)
+    expect(last().nodes[0].position).toEqual(committed[0].position)
+    expect(last().nodes[0].dragging).toBeUndefined()
   })
 
   // Both previews are read from the slice. A host that read only the node drag's would show no
@@ -112,8 +121,8 @@ describe('CanvasFlowHost', () => {
   it('ignores a preview that its parent hands it as a prop', () => {
     seen.props.length = 0
     const stray = new Map([['s', rect(9)]])
+    seedWorkspaceCanvasStore({ workspaceId: CANVAS_STORE_TEST_WORKSPACE_ID, nodes: committed })
     const props = {
-      committedNodes: committed,
       spaceDragFramePreview: stray,
     } as unknown as ComponentProps<typeof CanvasFlowHost>
 
@@ -154,5 +163,23 @@ describe('CanvasFlowHost', () => {
     act(() => view.interaction.toggleMagneticSnapping())
 
     expect(seen.props).toHaveLength(rendersBefore)
+  })
+
+  // S9 of #647: the host subscribes to the document and to the selection, so Inner does not.
+  it('renders a write to the document, and decorates the nodes with the selection', () => {
+    const { view, last } = mountHost({ committedNodes: committed })
+    expect(last().nodes.map(node => node.selected)).toEqual([undefined, undefined].map(() => false))
+
+    act(() => view.selection.setNodeIds(['b']))
+    expect(last().nodes.map(node => node.selected)).toEqual([false, true])
+
+    act(() => {
+      commitCanvasDocument(CANVAS_STORE_TEST_WORKSPACE_ID, document => ({
+        ...document,
+        nodes: document.nodes.filter(node => node.id !== 'a'),
+      }))
+    })
+    expect(last().nodes.map(node => node.id)).toEqual(['b'])
+    expect(last().selectedNodeCount).toBe(1)
   })
 })

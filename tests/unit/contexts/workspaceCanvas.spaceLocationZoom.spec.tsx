@@ -23,8 +23,10 @@ vi.mock('@xyflow/react', () => {
       maxZoom: number,
       _padding: number,
     ) => ({ x: 0, y: 0, zoom: maxZoom }),
-    useStore: (selector: (state: unknown) => unknown) =>
-      selector({ width: 1440, height: 900, minZoom: 0.1, maxZoom: 2 }),
+    // The size and the zoom limits are read when a command runs (`useStoreApi().getState()`).
+    useStoreApi: () => ({
+      getState: () => ({ width: 1440, height: 900, minZoom: 0.1, maxZoom: 2 }),
+    }),
   }
 })
 

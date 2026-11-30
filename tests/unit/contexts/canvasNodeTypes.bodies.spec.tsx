@@ -13,10 +13,7 @@ import {
   useReadCanvasUi,
 } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
-import {
-  seedWorkspaceCanvasStore,
-  useWorkspaceCanvasStoreNodes,
-} from '../../support/workspaceCanvasStoreHarness'
+import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarness'
 import { agentNode, taskNode } from '../../support/agentRuntimeHarness'
 import { pixelNode } from './workspacePixelLayer.fixtures'
 
@@ -358,22 +355,15 @@ const onShowMessage = () => undefined
 function CanvasHarness() {
   const workspaceId = A
   const agentSettings = useAppStore(state => state.agentSettings)
-  const nodes = useWorkspaceCanvasStoreNodes(workspaceId)
   return (
     <WorkspaceCanvas
       workspaceId={workspaceId}
       workspacePath={`/tmp/${workspaceId}`}
       worktreesRoot=""
-      nodes={nodes}
-      spaces={[]}
       activeSpaceId={null}
-      onActiveSpaceChange={() => undefined}
       onShowMessage={onShowMessage}
-      isMinimapVisible={false}
-      onMinimapVisibilityChange={() => undefined}
       agentSettings={agentSettings}
       readAgentSettings={readAgentSettings}
-      onAppendSpaceArchiveRecord={() => undefined}
       onChangePreserveWindowSizesOnArrange={() => undefined}
     />
   )

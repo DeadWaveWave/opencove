@@ -78,9 +78,8 @@ describe('ReactFlow removal closure notifications', () => {
             clearAgentLaunchToken: vi.fn(),
             normalizePosition: (_id, desired) => desired,
             applyPendingScrollbacks: nodes => nodes,
-            nodes: [],
             nodeDragSession: dragSession(),
-          }),
+          }).applyChanges,
         {
           wrapper: ({ children }) => (
             <CanvasStoreTestProvider>

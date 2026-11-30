@@ -199,12 +199,7 @@ describe('WorkspaceCanvas terminal title mode (OpenCode agent renderer)', () => 
         workspaceId="workspace-opencode-theme"
         workspacePath="/tmp"
         worktreesRoot=""
-        nodes={initialNodes}
-        spaces={spaces}
         activeSpaceId={null}
-        onActiveSpaceChange={() => undefined}
-        isMinimapVisible={false}
-        onMinimapVisibilityChange={() => undefined}
         {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
       />,
     )

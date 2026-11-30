@@ -36,7 +36,6 @@ export interface UseApplyNodeChangesParams {
   onNodesCommit: (commit: NodesCommit) => void
   /** A release: one write of the gesture's windows and Space frames. */
   onNodesRelease: (release: NodesRelease) => void
-  onSelectedNodeIdsChange?: (nodeIds: string[]) => void
   clearAgentLaunchToken: (nodeId: string) => void
   normalizePosition: (
     nodeId: string,
@@ -44,8 +43,6 @@ export interface UseApplyNodeChangesParams {
     size: { width: number; height: number },
   ) => { x: number; y: number }
   applyPendingScrollbacks: (targetNodes: Node<TerminalNodeData>[]) => Node<TerminalNodeData>[]
-  /** The committed nodes: a drag whose grabbed window leaves them has been aborted. */
-  nodes: Node<TerminalNodeData>[]
   nodeDragSession: WorkspaceCanvasNodeDragSession
 }
 

@@ -41,7 +41,9 @@ describe('Inner hands the document writer of its context to the hooks that need 
   })
 
   it('hands the explorer and the Providers no writer', () => {
-    expect(callOf('useCanvasSpaceExplorer')).not.toMatch(/\b(setNodes|updateCanvasDocument)\b/)
+    expect(callOf('useWorkspaceCanvasSpaceExplorer')).not.toMatch(
+      /\b(setNodes|updateCanvasDocument)\b/,
+    )
     expect(propsOf('WorkspaceCanvasProviders')).not.toMatch(/\b(setNodes|updateCanvasDocument)\b/)
   })
 
@@ -51,8 +53,8 @@ describe('Inner hands the document writer of its context to the hooks that need 
 
   // The collapse actions write the nodes and the Spaces in one update and read the document
   // themselves (#702, PR 9).
-  it('passes useCanvasCollapse no writer and none of the retired channels', () => {
-    const call = callOf('useCanvasCollapse')
+  it('passes useCanvasCollapseCommands no writer and none of the retired channels', () => {
+    const call = callOf('useCanvasCollapseCommands')
     expect(call).not.toMatch(
       /\b(updateCanvasDocument|nodesRef|spacesRef|setNodes|onSpacesChange|onRequestPersistFlush)\b/,
     )
@@ -61,8 +63,11 @@ describe('Inner hands the document writer of its context to the hooks that need 
   // The menu actions (arrange, note to task) get the writer from the context and the settings
   // through the reader, so Inner passes neither (S7, PR 4).
   it('passes the menu actions the settings reader and no writer, setting or retired channel', () => {
-    const call = callOf('useWorkspaceCanvasMenuActions')
+    const call = callOf('useWorkspaceCanvasNoteToTaskConversion')
+    const arrange = callOf('useWorkspaceCanvasArrange')
     expect(call).toMatch(/\breadAgentSettings\b/)
+    expect(arrange).toMatch(/\breadAgentSettings\b/)
+    expect(arrange).not.toMatch(/\b(updateCanvasDocument|setNodes)\b/)
     expect(call).not.toMatch(
       /\b(updateCanvasDocument|standardWindowSizeBucket|focusNodeTargetZoom|nodesRef|spacesRef|setNodes|onSpacesChange|onRequestPersistFlush)\b/,
     )
@@ -86,9 +91,9 @@ describe('Inner hands the document writer of its context to the hooks that need 
     expect(callOf('useWorkspaceCanvasAgentLastMessageCopy')).toMatch(/onShowMessage/)
   })
 
-  it('passes the runtime integrations no action ref, message callback or writer', () => {
-    expect(callOf('useWorkspaceCanvasRuntimeIntegrations')).not.toMatch(
-      /\b(actionRefs|onShowMessage|setNodes)\b/,
+  it('passes the change path no action ref, message callback, writer or nodes', () => {
+    expect(callOf('useWorkspaceCanvasApplyNodeChanges')).not.toMatch(
+      /\b(actionRefs|onShowMessage|setNodes|nodes)\b/,
     )
   })
 
@@ -110,7 +115,7 @@ describe('Inner hands the document writer of its context to the hooks that need 
 
   // The agent support and the runtime integrations read the document through their own readers
   // and flush through the document commands (#702, PR 10).
-  it.each(['useWorkspaceCanvasAgentSupport', 'useWorkspaceCanvasRuntimeIntegrations'])(
+  it.each(['useWorkspaceCanvasAgentSupport', 'useWorkspaceCanvasApplyNodeChanges'])(
     'passes none of the retired channels to %s',
     name => {
       expect(callOf(name)).not.toMatch(
@@ -138,14 +143,14 @@ describe('Inner hands the document writer of its context to the hooks that need 
   // own readers and flush on their writes or through the document commands (#702, PR 12). Inner
   // hands them the node store for the writers and no ref or flush callback.
   it('passes none of the retired channels to the explorer', () => {
-    expect(callOf('useCanvasSpaceExplorer')).not.toMatch(
+    expect(callOf('useWorkspaceCanvasSpaceExplorer')).not.toMatch(
       /\b(nodesRef|spacesRef|onSpacesChange|onRequestPersistFlush)\b/,
     )
   })
 
   // The node store reads the nodes and Spaces it needs through its own reader and flushes on its
-  // writes or through the document commands (#702, PR 13). Inner hands it the canvas view's nodes
-  // for the commit path and no Spaces ref or flush callback.
+  // writes or through the document commands (#702, PR 13). Inner hands it no nodes (S9) and
+  // no Spaces ref or flush callback.
   it('passes the node store neither the Spaces ref nor the flush callback', () => {
     expect(callOf('useWorkspaceCanvasNodesStore')).not.toMatch(
       /\b(nodesRef|spacesRef|onSpacesChange|onRequestPersistFlush)\b/,
@@ -181,8 +186,10 @@ describe('Inner hands the document writer of its context to the hooks that need 
     )
   })
 
-  it('hands the whole node store to the explorer', () => {
-    expect(callOf('useCanvasSpaceExplorer')).toMatch(/[{,\s]nodeStore[,\s}]/)
+  it('hands the explorer the node creators it uses, not the whole node store', () => {
+    const call = callOf('useWorkspaceCanvasSpaceExplorer')
+    expect(call).toMatch(/createDocumentNode: nodeStore\.createDocumentNode/)
+    expect(call).not.toMatch(/[{,\s]nodeStore[,\s}]/)
   })
 
   it('hands the whole node store to the Providers', () => {
@@ -200,6 +207,26 @@ describe('Inner keeps no Space drag preview', () => {
   it('takes only the pointer handler from the Space drag hook', () => {
     expect(source).toMatch(
       /const \{ handleSpaceDragHandlePointerDown \} =\s+\w+\.useWorkspaceCanvasSpaceDrag\(/,
+    )
+  })
+})
+
+// S9 of #647: `CanvasEffects` is the host's later sibling, so its effects run after the host
+// subtree's, as Inner's own did; rendered before it, the entry would place the camera before React
+// Flow has its pan-zoom instance. Inner subscribes to nothing and renders no document reaction.
+describe('Inner composes the host and the effects in the order the camera needs', () => {
+  it('renders the effects after the host, and the selection sync before both', () => {
+    const sync = source.indexOf('<NodesSelectionActiveSync')
+    const host = source.indexOf('<CanvasFlowHost')
+    const effects = source.indexOf('<CanvasEffects')
+    expect(sync).toBeGreaterThan(-1)
+    expect(host).toBeGreaterThan(sync)
+    expect(effects).toBeGreaterThan(host)
+  })
+
+  it('names no subscription to the document, the selection or the ui slice', () => {
+    expect(source).not.toMatch(
+      /\b(useCanvasDocument|useCanvasSelection|useCanvasUi|useCanvasInteraction|useStore)\(/,
     )
   })
 })

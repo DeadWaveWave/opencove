@@ -3,10 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Node } from '@xyflow/react'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
-import type {
-  TerminalNodeData,
-  WorkspaceSpaceState,
-} from '../../../src/contexts/workspace/presentation/renderer/types'
+import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { WorkspaceCanvas } from '../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
 import {
   seedWorkspaceCanvasStore,
@@ -207,7 +204,6 @@ describe('WorkspaceCanvas terminal title mode', () => {
       },
     ]
 
-    const spaces: WorkspaceSpaceState[] = []
     let latestNodes = initialNodes
 
     seedWorkspaceCanvasStore({ nodes: initialNodes })
@@ -221,12 +217,7 @@ describe('WorkspaceCanvas terminal title mode', () => {
           workspaceId="workspace-1"
           workspacePath="/tmp"
           worktreesRoot=""
-          nodes={nodes}
-          spaces={spaces}
           activeSpaceId={null}
-          onActiveSpaceChange={() => undefined}
-          isMinimapVisible={false}
-          onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
         />
       )
@@ -326,7 +317,6 @@ describe('WorkspaceCanvas terminal title mode', () => {
       },
     ]
 
-    const spaces: WorkspaceSpaceState[] = []
     let latestNodes = initialNodes
 
     seedWorkspaceCanvasStore({ nodes: initialNodes })
@@ -340,12 +330,7 @@ describe('WorkspaceCanvas terminal title mode', () => {
           workspaceId="workspace-1"
           workspacePath="/tmp"
           worktreesRoot=""
-          nodes={nodes}
-          spaces={spaces}
           activeSpaceId={null}
-          onActiveSpaceChange={() => undefined}
-          isMinimapVisible={false}
-          onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
         />
       )
@@ -433,7 +418,6 @@ describe('WorkspaceCanvas terminal title mode', () => {
       },
     ]
 
-    const spaces: WorkspaceSpaceState[] = []
     let latestNodes = initialNodes
 
     seedWorkspaceCanvasStore({ nodes: initialNodes })
@@ -447,12 +431,7 @@ describe('WorkspaceCanvas terminal title mode', () => {
           workspaceId="workspace-1"
           workspacePath="/tmp"
           worktreesRoot=""
-          nodes={nodes}
-          spaces={spaces}
           activeSpaceId={null}
-          onActiveSpaceChange={() => undefined}
-          isMinimapVisible={false}
-          onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
         />
       )

@@ -4,26 +4,25 @@ import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import type { WorkspaceSpaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { WorkspaceCanvas } from '../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
-import {
-  seedWorkspaceCanvasStore,
-  useWorkspaceCanvasStoreNodes,
-} from '../../support/workspaceCanvasStoreHarness'
+import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarness'
 import { agentSettingsProps } from '../../support/agentSettingsReader'
 
 const canvasStateCalls = vi.hoisted(() => ({ count: 0 }))
 
 vi.mock(
-  '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasState',
+  '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore',
   async importOriginal => {
     const actual =
       await importOriginal<
-        typeof import('../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasState')
+        typeof import('../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore')
       >()
     return {
       ...actual,
-      useWorkspaceCanvasState: (...args: Parameters<typeof actual.useWorkspaceCanvasState>) => {
+      useWorkspaceCanvasNodesStore: (
+        ...args: Parameters<typeof actual.useWorkspaceCanvasNodesStore>
+      ) => {
         canvasStateCalls.count += 1
-        return actual.useWorkspaceCanvasState(...args)
+        return actual.useWorkspaceCanvasNodesStore(...args)
       },
     }
   },
@@ -152,25 +151,13 @@ const SPACE: WorkspaceSpaceState = {
   rect: { x: 0, y: 0, width: 600, height: 400 },
 }
 
-function CanvasHarness({
-  spaces = [],
-  workspaceId = 'workspace-1',
-}: {
-  spaces?: WorkspaceSpaceState[]
-  workspaceId?: string
-}) {
-  const nodes = useWorkspaceCanvasStoreNodes()
+function CanvasHarness({ workspaceId = 'workspace-1' }: { workspaceId?: string }) {
   return (
     <WorkspaceCanvas
       workspaceId={workspaceId}
       workspacePath="/tmp/repo"
       worktreesRoot=""
-      nodes={nodes}
-      spaces={spaces}
       activeSpaceId={null}
-      onActiveSpaceChange={() => undefined}
-      isMinimapVisible={false}
-      onMinimapVisibilityChange={() => undefined}
       {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
     />
   )
@@ -204,7 +191,7 @@ describe('WorkspaceCanvas menu render scope', () => {
       stubOpencoveApi(variant === 'with path openers' ? { listPathOpeners } : {})
       seedWorkspaceCanvasStore({ spaces: [SPACE] })
 
-      render(<CanvasHarness spaces={[SPACE]} />)
+      render(<CanvasHarness />)
       await act(async () => {})
       expect(screen.queryByTestId('workspace-space-action-menu')).toBeNull()
 

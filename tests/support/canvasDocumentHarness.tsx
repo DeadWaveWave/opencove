@@ -4,7 +4,7 @@ import React, { type ReactNode } from 'react'
 import { afterEach, vi, type Mock } from 'vitest'
 import { useAppStore } from '../../src/app/renderer/shell/store/useAppStore'
 import { useWorkspaceCanvasNodePublishers } from '../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasNodePublishers'
-import { useWorkspaceCanvasState } from '../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasState'
+import { useCanvasStateForTest } from './canvasStateForTest'
 import {
   useCanvasNodeWriter,
   type CanvasNodeWriter,
@@ -141,7 +141,7 @@ const EMPTY_SPACES: WorkspaceSpaceState[] = []
 
 export interface CanvasNodeStoreContext {
   workspaceId: string
-  canvasState: ReturnType<typeof useWorkspaceCanvasState>
+  canvasState: ReturnType<typeof useCanvasStateForTest>
   nodeStore: ReturnType<typeof useWorkspaceCanvasNodesStore>
   /** The canvas's node writer, from context: the node store returns none (S7, Decision 8). */
   writer: CanvasNodeWriter
@@ -187,7 +187,7 @@ export function renderCanvasNodeStore<Extra extends object = Record<never, never
           state.workspaces.find(workspace => workspace.id === harness.workspaceId)?.spaces ??
           EMPTY_SPACES,
       )
-      const canvasState = useWorkspaceCanvasState({
+      const canvasState = useCanvasStateForTest({
         nodes,
         spaces,
       })

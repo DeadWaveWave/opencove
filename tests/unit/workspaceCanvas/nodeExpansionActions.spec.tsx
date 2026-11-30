@@ -5,7 +5,12 @@ import {
   DEFAULT_AGENT_SETTINGS,
   type NodeExpandBehavior,
 } from '@contexts/settings/domain/agentSettings'
-import { useCanvasCollapse } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/useCanvasCollapse'
+import { useCanvasCollapseCommands } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/useCanvasCollapse'
+import {
+  EMPTY_CANVAS_COLLAPSE,
+  migrateLegacySpaceCollapse,
+} from '@contexts/workspace/presentation/renderer/utils/canvasCollapse'
+import { canRestoreCollapsedArrangement } from '@contexts/workspace/presentation/renderer/utils/canvasCollapseArrange'
 import { TERMINAL_LAYOUT_SYNC_EVENT } from '@contexts/workspace/presentation/renderer/components/terminalNode/constants'
 import { useCanvasSelectionCommands } from '@contexts/workspace/presentation/renderer/store/canvasStoreContext'
 
@@ -117,17 +122,29 @@ const setCenter = vi.fn()
 const reactFlow = { setCenter } as unknown as ReactFlowInstance<Node<TerminalNodeData>>
 let behavior: NodeExpandBehavior = DEFAULT_AGENT_SETTINGS.nodeExpandBehavior
 
+// The commands the canvas calls, and the read model its provider builds from the collapse store and
+// the document (`WorkspaceCollapseProvider`), here assembled the same way for the assertions.
 function useActions({ workspaceId, nodes, spaces }: CanvasNodeStoreContext) {
+  const commands = useCanvasCollapseCommands({
+    workspaceId,
+    reactFlow,
+    focusNodeTargetZoom: 0.85,
+    nodeExpandBehavior: behavior,
+  })
+  const stored = useCanvasCollapseStore(
+    store => store.workspaces[workspaceId] ?? EMPTY_CANVAS_COLLAPSE,
+  )
+  const state = migrateLegacySpaceCollapse(stored, spaces)
   return {
     selection: useCanvasSelectionCommands(),
-    collapse: useCanvasCollapse({
-      workspaceId,
-      nodes,
-      spaces,
-      reactFlow,
-      focusNodeTargetZoom: 0.85,
-      nodeExpandBehavior: behavior,
-    }),
+    collapse: {
+      ...commands,
+      ...state,
+      canUndoArrange: (id: string) => {
+        const snapshot = commands.undoHistory.get(id)
+        return Boolean(snapshot && canRestoreCollapsedArrangement(snapshot, nodes, spaces, state))
+      },
+    },
   }
 }
 

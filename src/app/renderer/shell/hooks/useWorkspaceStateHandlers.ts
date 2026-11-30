@@ -1,11 +1,9 @@
 import { useCallback } from 'react'
 import {
-  appendWorkspaceSpaceArchiveRecord,
   removeWorkspaceSpaceArchiveRecord,
   setWorkspaceActiveSpace,
   setWorkspaceMinimapVisible,
 } from '@contexts/workspace/presentation/renderer'
-import type { SpaceArchiveRecord } from '@contexts/workspace/presentation/renderer/types'
 import { useAppStore } from '../store/useAppStore'
 
 // Handlers that act for "the workspace the user is looking at" read it when they run.
@@ -16,7 +14,6 @@ export function useWorkspaceStateHandlers({
 }): {
   handleWorkspaceMinimapVisibilityChange: (isVisible: boolean) => void
   handleWorkspaceActiveSpaceChange: (spaceId: string | null) => void
-  handleWorkspaceSpaceArchiveRecordAppend: (record: SpaceArchiveRecord) => void
   handleWorkspaceSpaceArchiveRecordRemove: (recordId: string) => void
   handleAnyWorkspaceWorktreesRootChange: (workspaceId: string, worktreesRoot: string) => void
   handleAnyWorkspaceEnvironmentVariablesChange: (
@@ -37,16 +34,6 @@ export function useWorkspaceStateHandlers({
       setWorkspaceActiveSpace(activeWorkspaceId, spaceId)
     }
   }, [])
-
-  const handleWorkspaceSpaceArchiveRecordAppend = useCallback(
-    (record: SpaceArchiveRecord): void => {
-      const { activeWorkspaceId } = useAppStore.getState()
-      if (activeWorkspaceId) {
-        appendWorkspaceSpaceArchiveRecord(activeWorkspaceId, record)
-      }
-    },
-    [],
-  )
 
   const handleWorkspaceSpaceArchiveRecordRemove = useCallback((recordId: string): void => {
     const { activeWorkspaceId } = useAppStore.getState()
@@ -74,7 +61,6 @@ export function useWorkspaceStateHandlers({
   return {
     handleWorkspaceMinimapVisibilityChange,
     handleWorkspaceActiveSpaceChange,
-    handleWorkspaceSpaceArchiveRecordAppend,
     handleWorkspaceSpaceArchiveRecordRemove,
     handleAnyWorkspaceWorktreesRootChange,
     handleAnyWorkspaceEnvironmentVariablesChange,

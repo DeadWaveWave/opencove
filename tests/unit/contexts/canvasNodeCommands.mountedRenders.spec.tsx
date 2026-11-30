@@ -11,10 +11,7 @@ import type {
   TerminalNodeData,
   WorkspaceState,
 } from '../../../src/contexts/workspace/presentation/renderer/types'
-import {
-  seedWorkspaceCanvasStore,
-  useWorkspaceCanvasStoreNodes,
-} from '../../support/workspaceCanvasStoreHarness'
+import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarness'
 import { agentNode, taskNode } from '../../support/agentRuntimeHarness'
 import { terminalCalibration } from '../../support/terminalCalibration'
 import { commitCanvasDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
@@ -371,25 +368,18 @@ function CanvasHarness() {
     setOnShowMessage: fn => setOnShowMessage(() => fn),
   }
   const agentSettings = useAppStore(state => state.agentSettings)
-  const nodes = useWorkspaceCanvasStoreNodes(workspaceId)
   return (
     <WorkspaceCanvas
       workspaceId={workspaceId}
       workspacePath={path ?? `/tmp/${workspaceId}`}
       environmentVariables={env}
       worktreesRoot=""
-      nodes={nodes}
-      spaces={[]}
       activeSpaceId={null}
-      onActiveSpaceChange={() => undefined}
       onShowMessage={onShowMessage}
-      isMinimapVisible={false}
-      onMinimapVisibilityChange={() => undefined}
       agentSettings={agentSettings}
       readAgentSettings={readAgentSettings}
       terminalDisplayCalibration={calibration as never}
       readTerminalDisplayCalibration={readCalibration}
-      onAppendSpaceArchiveRecord={() => undefined}
       onChangePreserveWindowSizesOnArrange={() => undefined}
     />
   )

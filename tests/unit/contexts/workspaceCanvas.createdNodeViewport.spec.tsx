@@ -6,6 +6,9 @@ import {
   seedWorkspaceCanvasStore,
   useWorkspaceCanvasStoreNodes,
 } from '../../support/workspaceCanvasStoreHarness'
+import { useCreatedNodeFocus } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCreatedNodeFocus'
+import type { CanvasUiState } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStore.ui'
+import { useCanvasUi } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import { useWorkspaceCanvasNodesStore } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore'
 import { readDefaultAgentSettings } from '../../support/agentSettingsReader'
 
@@ -17,15 +20,18 @@ vi.mock('@xyflow/react', async importOriginal => ({
   useReactFlow: () => currentFlow.value,
 }))
 
+const selectPendingNodeFocusId = (ui: CanvasUiState) => ui.pendingNodeFocusId
+
 afterEach(() => vi.useRealTimers())
 
 function renderNodesStore() {
   seedWorkspaceCanvasStore()
   return renderInCanvasDocument(() => {
+    // The creator asks for the focus and `CanvasEffects` does it (S9 of #647).
+    useCreatedNodeFocus(useCanvasUi(selectPendingNodeFocusId), useWorkspaceCanvasStoreNodes())
     return useWorkspaceCanvasNodesStore({
       workspaceId: 'workspace-1',
       workspacePath: '',
-      nodes: useWorkspaceCanvasStoreNodes(),
       standardWindowSizeBucket: DEFAULT_AGENT_SETTINGS.standardWindowSizeBucket,
       browserDefaultMode: DEFAULT_AGENT_SETTINGS.browserDefaultMode,
       readAgentSettings: readDefaultAgentSettings,

@@ -3,20 +3,22 @@ import { MiniMap, useReactFlow, type Edge, type Node, type XYPosition } from '@x
 import { useTranslation } from '@app/renderer/i18n'
 import { MapIcon } from '@app/renderer/components/ui/pixelIcons'
 import type { TerminalNodeData } from '../../../types'
+import { useCanvasDocument, useCanvasDocumentCommands } from '../../../store/canvasStoreContext'
+import type { WorkspaceDocument } from '../../../store/workspaceDocument'
 import { centerFlowPositionInViewportPreservingZoom } from '../helpers'
+import { resolveWorkspaceMinimapNodeColor } from '../minimap'
 
-interface WorkspaceMinimapDockProps {
-  isMinimapVisible: boolean
-  minimapNodeColor: (node: Node<TerminalNodeData>) => string
-  onMinimapVisibilityChange: (isVisible: boolean) => void
-}
+const selectIsMinimapVisible = (document: WorkspaceDocument) => document.isMinimapVisible
 
-export function WorkspaceMinimapDock({
-  isMinimapVisible,
-  minimapNodeColor,
-  onMinimapVisibilityChange,
-}: WorkspaceMinimapDockProps): React.JSX.Element {
+/**
+ * The minimap and its toggle. The flag is a field of the document, so the dock subscribes to it
+ * and writes it through the command bound to this canvas's workspace (S9 of #647): the canvas
+ * takes neither the flag nor a callback from the shell.
+ */
+export function WorkspaceMinimapDock(): React.JSX.Element {
   const { t } = useTranslation()
+  const isMinimapVisible = useCanvasDocument(selectIsMinimapVisible)
+  const { setMinimapVisible } = useCanvasDocumentCommands()
   const reactFlow = useReactFlow<Node<TerminalNodeData>, Edge>()
 
   const handleMinimapClick = React.useCallback(
@@ -43,7 +45,7 @@ export function WorkspaceMinimapDock({
           pannable
           zoomable
           onClick={handleMinimapClick}
-          nodeColor={minimapNodeColor}
+          nodeColor={resolveWorkspaceMinimapNodeColor}
           nodeBorderRadius={6}
           maskColor="var(--cove-canvas-minimap-mask-surface)"
         />
@@ -61,7 +63,7 @@ export function WorkspaceMinimapDock({
         }
         onClick={event => {
           event.stopPropagation()
-          onMinimapVisibilityChange(!isMinimapVisible)
+          setMinimapVisible(!isMinimapVisible)
         }}
       >
         <MapIcon />
