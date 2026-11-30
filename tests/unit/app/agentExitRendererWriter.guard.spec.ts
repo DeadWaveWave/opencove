@@ -55,7 +55,7 @@ function findExitFieldWrites(source: string): FieldWrite[] {
 }
 
 // Writers of a failed node that are not PTY exits. A launch that never produced a session has no
-// exit to record, and a task history record is not a node.
+// exit to record.
 const NOT_A_PTY_EXIT: { file: string; fn: string; reason: string }[] = [
   {
     file: 'contexts/agent/presentation/renderer/hydrateAgentNode.ts',
@@ -66,11 +66,6 @@ const NOT_A_PTY_EXIT: { file: string; fn: string; reason: string }[] = [
     file: 'contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useAgentNodeLifecycle.ts',
     fn: 'setAgentNodeFailure',
     reason: 'Launch failure: the agent never produced a session, so no PTY exit exists.',
-  },
-  {
-    file: 'contexts/workspace/presentation/renderer/utils/agentSessionHistory.ts',
-    fn: 'createTaskAgentSessionRecord',
-    reason: 'Builds a task agent-session history record from a node, not a write to a node.',
   },
 ]
 

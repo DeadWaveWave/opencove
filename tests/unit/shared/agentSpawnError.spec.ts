@@ -34,3 +34,14 @@ it.each(['11111111-1111-4111-8111-111111111111', 'legacy-agent', 'node with spac
     expect(hint).toContain(`opencove agent stop --node ${shellWord(nodeId)}`)
   },
 )
+
+it('tells the caller that agent stop closes the occupying agent window', () => {
+  const { hint } = agentSpawnErrorPresentation({
+    code: 'agent.spawn_concurrency_limit',
+    details: {
+      nodes: [{ nodeId: 'child', title: 'Reviewer', kind: 'agent', depth: 2, state: 'running' }],
+    },
+  })!
+  expect(hint).toContain('close with opencove agent stop --node child (closes the window)')
+  expect(hint).not.toContain('stop with opencove agent stop')
+})

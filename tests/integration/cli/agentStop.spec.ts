@@ -3,112 +3,119 @@ import { expect, it, vi } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
 import type { CliIo } from '../../../src/app/cli/core/io'
 import { createControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
-import { registerSessionInputHandlers } from '../../../src/app/main/controlSurface/handlers/sessionInputHandlers'
-import { registerOperationIntrospectionHandlers } from '../../../src/app/main/controlSurface/handlers/operationIntrospectionHandlers'
-import type { PtyStreamHub } from '../../../src/app/main/controlSurface/ptyStream/ptyStreamHub'
+import { toNodeControlStateStore } from '../../../src/app/main/controlSurface/handlers/nodeControlStateStore'
+import { registerOperation } from '../../../src/app/main/controlSurface/registerOperation'
+import { deleteNodeForNodeControl } from '../../../src/contexts/workspace/application/nodeControl/nodeControlDelete'
+import { findNodeForNodeControl } from '../../../src/contexts/workspace/application/nodeControl/nodeDtos'
+import { nodeDeleteOperation } from '../../../src/shared/contracts/controlSurface/operations/domains/node'
+import { createAppError } from '../../../src/shared/errors/appError'
 import {
   createInMemoryPersistenceStore,
   createMinimalState,
 } from '../../contract/controlSurface/controlSurfaceHttpServer.sessionStreaming.testUtils'
 
-it.each(['idle', 'exited', 'exit-during-read'])(
-  'joins real schema negotiation to Worker eligibility: %s',
-  async scenario => {
-    const nodeId = '00000000-0000-4000-8000-000000000001'
-    const state = createMinimalState('/repo', 'project', 'space')
-    state.workspaces[0].nodes = [
-      {
-        id: nodeId,
-        kind: 'terminal',
-        sessionId: 'shell',
-        title: 'codex · Reviewer',
-        titlePinnedByUser: true,
-        titleIsLiteral: true,
-        position: { x: 0, y: 0 },
-        width: 400,
-        height: 300,
-        status: 'running',
-        startedAt: null,
-        endedAt: null,
-        exitCode: null,
-        lastError: null,
-        task: null,
-        agent: null,
-        scrollback: null,
-        labelColorOverride: null,
-      },
-    ]
-    const store = createInMemoryPersistenceStore()
-    await store.writeAppState(state)
-    let agentState = scenario === 'exited' ? 'exited' : 'idle'
-    const kill = vi.fn()
-    const surface = createControlSurface()
-    const observation = () => ({ nodeId, sessionId: 'shell', state: agentState })
-    surface.register('node.get', {
-      kind: 'query',
-      validate: value => value,
-      defaultErrorCode: 'node.not_found',
-      handle: () => ({
-        node: { ...state.workspaces[0].nodes[0], projectId: 'project', spaceId: 'space' },
+const nodeId = '00000000-0000-4000-8000-000000000001'
+const node = (kind: string, status: string, sessionId: string | null) => ({
+  id: nodeId,
+  kind,
+  sessionId,
+  title: 'codex · Reviewer',
+  titlePinnedByUser: true,
+  titleIsLiteral: true,
+  position: { x: 0, y: 0 },
+  width: 400,
+  height: 300,
+  status,
+  startedAt: null,
+  endedAt: null,
+  exitCode: null,
+  lastError: null,
+  task: null,
+  agent: null,
+  scrollback: null,
+  labelColorOverride: null,
+})
+
+/** The real CLI against the real node.delete use case; only node.get and the PTY are doubles. */
+it.each([
+  ['a live agent window', node('agent', 'running', 'pty-1')],
+  ['an agent window that already exited', node('agent', 'exited', null)],
+  ['a terminal window', node('terminal', 'running', 'shell')],
+])('agent stop on %s joins the CLI to the Worker’s Close', async (_name, target) => {
+  const state = createMinimalState('/repo', 'project', 'space')
+  state.workspaces[0].nodes = [target]
+  const store = createInMemoryPersistenceStore()
+  await store.writeAppState(state)
+  const killSession = vi.fn()
+  const surface = createControlSurface()
+  surface.register('node.get', {
+    kind: 'query',
+    validate: value => value,
+    defaultErrorCode: 'node.not_found',
+    handle: async () => {
+      const current = await toNodeControlStateStore(store).readAppState()
+      const found = current && findNodeForNodeControl(current.workspaces, nodeId)
+      if (!found) {
+        throw createAppError('node.not_found')
+      }
+      return { node: { ...found.node, projectId: 'project', spaceId: 'space' } }
+    },
+  })
+  registerOperation(surface, nodeDeleteOperation, {
+    defaultErrorCode: 'common.unexpected',
+    handle: async (ctx, input) =>
+      deleteNodeForNodeControl({
+        store: toNodeControlStateStore(store),
+        runtime: { killSession },
+        input,
+        now: ctx.now(),
       }),
-    })
-    surface.register('agent.get', {
-      kind: 'query',
-      validate: value => value,
-      defaultErrorCode: 'common.unexpected',
-      handle: observation,
-    })
-    registerSessionInputHandlers(surface, {
-      getPersistenceStore: async () => {
-        if (scenario === 'exit-during-read') {
-          agentState = 'exited'
-        }
-        return store
+  })
+  let output = '',
+    error = ''
+  const requests: string[] = []
+  const io: CliIo = {
+    env: { OPENCOVE_CONTROL_URL: 'http://in-memory', OPENCOVE_CONTROL_TOKEN: 'test' },
+    stdout: {
+      write: value => {
+        output += value
       },
-      ptyRuntime: { kill },
-      ptyStreamHub: {
-        isSessionActive: () => true,
-        observeAgentState: observation,
-      } as unknown as PtyStreamHub,
-    })
-    registerOperationIntrospectionHandlers(surface)
-    let output = '',
-      error = ''
-    const requests: string[] = []
-    const io: CliIo = {
-      env: { OPENCOVE_CONTROL_URL: 'http://in-memory', OPENCOVE_CONTROL_TOKEN: 'test' },
-      stdout: {
-        write: value => {
-          output += value
-        },
+    },
+    stderr: {
+      write: value => {
+        error += value
       },
-      stderr: {
-        write: value => {
-          error += value
-        },
-      },
-      readTextFile: vi.fn(),
-      readStdinText: vi.fn(),
-      now: Date.now,
-      fetch: async (_url, init) => {
-        const request = JSON.parse(String(init?.body))
-        requests.push(request.id)
-        return new Response(
-          JSON.stringify(await surface.invoke({ now: () => new Date() }, request)),
-        )
-      },
-    }
-    expect(await run(['agent', 'stop', '--node', nodeId], io), error).toBe(0)
-    expect(JSON.parse(output)).toEqual({
-      nodeId,
-      sessionId: 'shell',
-      stopped: scenario === 'idle',
-      ...(scenario === 'idle' ? {} : { reason: 'not_running' }),
-    })
-    expect(kill).toHaveBeenCalledTimes(scenario === 'idle' ? 1 : 0)
-    if (scenario !== 'exited') {
-      expect(requests).toContain('system.operation.describe')
-    }
-    expect(await store.readAppState()).toEqual(state)
-  },
-)
+    },
+    readTextFile: vi.fn(),
+    readStdinText: vi.fn(),
+    now: Date.now,
+    fetch: async (_url, init) => {
+      const request = JSON.parse(String(init?.body))
+      requests.push(request.id)
+      return new Response(JSON.stringify(await surface.invoke({ now: () => new Date() }, request)))
+    },
+  }
+  const code = await run(['agent', 'stop', '--node', nodeId], io)
+  if (target.kind === 'terminal') {
+    expect(code, error).toBe(1)
+    expect(JSON.parse(error.trim().split('\n').at(-1)!).error.code).toBe(
+      'node.unsupported_operation',
+    )
+    expect(requests).not.toContain('node.delete')
+    expect(killSession).not.toHaveBeenCalled()
+    expect((await store.readAppState()) as typeof state).toEqual(state)
+    return
+  }
+  expect(code, error).toBe(0)
+  expect(JSON.parse(output)).toEqual({
+    nodeId,
+    sessionId: target.sessionId,
+    closed: true,
+    runtimeCleanup: { attempted: target.sessionId !== null, ok: true },
+  })
+  expect(requests).toEqual(expect.arrayContaining(['node.get', 'node.delete']))
+  expect(requests).not.toContain('session.stopNode')
+  expect(killSession).toHaveBeenCalledTimes(target.sessionId ? 1 : 0)
+  const after = (await store.readAppState()) as typeof state
+  expect(after.workspaces[0].nodes).toEqual([])
+})

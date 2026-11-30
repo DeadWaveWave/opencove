@@ -9,7 +9,7 @@ import { terminalCommand, jsonOutput } from './cli.terminal.helpers'
 const projectId = 'cli-names-project'
 const spaceId = 'cli-names-space'
 
-test('CLI names survive session titles, rename by name and stop without removing the node', async () => {
+test('CLI names survive session titles, rename by name and close it with agent stop', async () => {
   test.setTimeout(120_000)
   const root = await mkdtemp(join(tmpdir(), 'opencove-cli-names-'))
   const workspace = join(root, 'project')
@@ -185,38 +185,22 @@ test('CLI names survive session titles, rename by name and stop without removing
     await expect(
       page.locator(`[data-id="${automatic.id}"] [data-testid="terminal-node-title-display"]`),
     ).toHaveText('Auto lead')
+    // agent stop is Close: the output says so, and the window leaves the canvas.
     expect(await cli('opencove agent stop --node "codex · Lead"', 'STOP_AGENT')).toEqual({
       nodeId: named.id,
       sessionId: named.sessionId,
-      stopped: true,
+      closed: true,
+      runtimeCleanup: { attempted: true, ok: true },
     })
-    await expect
-      .poll(
-        async () =>
-          await page.evaluate(
-            async nodeId =>
-              await window.opencoveApi.controlSurface.invoke<{ state: string }>({
-                kind: 'query',
-                id: 'agent.get',
-                payload: { nodeId },
-              }),
-            named.id,
-          ),
-        { timeout: 15_000 },
-      )
-      .toMatchObject({ state: 'exited' })
-    expect(await cli('opencove agent stop --node "codex · Lead"', 'STOP_AGAIN')).toEqual({
-      nodeId: named.id,
-      sessionId: named.sessionId,
-      stopped: false,
-      reason: 'not_running',
-    })
-    expect(
-      await cli('opencove node get --node "codex · Lead" --fields id,title', 'NODE_REMAINS'),
-    ).toEqual({
-      node: { id: named.id, title: 'codex · Lead' },
-    })
-    await expect(page.locator(`[data-id="${named.id}"] .terminal-node`)).toBeVisible()
+    await expect(page.locator(`[data-id="${named.id}"]`)).toHaveCount(0)
+    const again = await terminalCommand(
+      page,
+      binding,
+      'opencove agent stop --node "codex · Lead" -o json',
+      'STOP_AGAIN',
+    )
+    expect(again).toMatch(/\bexit=1\b/)
+    expect(again).toContain('node.not_found')
     expect(
       await cli(
         'opencove node update terminal --node Coordinator --title Console --fields id,title',
@@ -230,7 +214,8 @@ test('CLI names survive session titles, rename by name and stop without removing
       'REFUSE_SHELL',
     )
     expect(refused).toMatch(/\bexit=1\b/)
-    expect(refused).toContain('session kill')
+    expect(refused).toContain('node.unsupported_operation')
+    expect(refused).toContain('node delete')
     // A refused stop must leave the coordinator shell usable.
     expect(await cli('opencove node get --node @self --fields id', 'SHELL_SURVIVES')).toEqual({
       node: { id: binding.nodeId },
