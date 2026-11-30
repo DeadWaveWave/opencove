@@ -115,8 +115,44 @@ function describeStep(checker, type, index) {
   return `<${type.symbol.name}[${index}]>`
 }
 
+function libraryTypeArguments(checker, type) {
+  if (type.aliasTypeArguments) {
+    return type.aliasTypeArguments
+  }
+  if (type.objectFlags & ts.ObjectFlags.Mapped) {
+    // Internal fields of a resolved mapped type: what it maps over and what it copies modifiers from.
+    return [type.constraintType, type.modifiersType].filter(Boolean)
+  }
+  return typeArgumentsOf(checker, type) ?? []
+}
+
+// Whether a type is declared in `src/`, is a ref or a setter, or is built from one (union members,
+// type arguments, mapped sources).
+function involvesSource(context, type, location, depth) {
+  const { checker, root } = context
+  if (depth > MAX_DEPTH) {
+    return false
+  }
+  if (type.isUnionOrIntersection()) {
+    return type.types.some(member => involvesSource(context, member, location, depth))
+  }
+  if (!(type.flags & ts.TypeFlags.Object)) {
+    return false
+  }
+  if (
+    isDeclaredInSource(root, type) ||
+    isStateSetter(checker, type, location) ||
+    refCurrentType(checker, type, location)
+  ) {
+    return true
+  }
+  return libraryTypeArguments(checker, type).some(argument =>
+    involvesSource(context, argument, location, depth + 1),
+  )
+}
+
 function walk(context, type, path, depth, ancestors, location) {
-  const { checker, allowedTargets, root, found, reached } = context
+  const { checker, allowedTargets, root, found } = context
   if (depth > MAX_DEPTH || ancestors.includes(type)) {
     return
   }
@@ -175,14 +211,10 @@ function walk(context, type, path, depth, ancestors, location) {
   if (!(type.flags & ts.TypeFlags.Object) || isOpaqueLibraryType(root, type)) {
     return
   }
-  // Library shapes (DOM, props, mapped types over them) are huge and repeat: judge each once per
-  // target, at the shallowest depth it is reached. Types of ours are always walked in full, so
-  // every path to a channel is reported.
-  if (!isDeclaredInSource(root, type)) {
-    if ((reached.get(type) ?? Infinity) <= depth) {
-      return
-    }
-    reached.set(type, depth)
+  // A library shape (alias instantiation, mapped type) can only carry a channel of ours through
+  // its type arguments: walk it only when one of them involves `src/` or is a ref or a setter.
+  if (!isDeclaredInSource(root, type) && !involvesSource(context, type, location, 0)) {
+    return
   }
   for (const info of checker.getIndexInfosOfType(type)) {
     walk(
@@ -270,7 +302,7 @@ export function canvasHookChannelViolations({ root, config, files, relativeOf })
   const allowedTargets = (config.allowedRefTargets ?? [])
     .map(name => resolveGlobalType(checker, first, name))
     .filter(Boolean)
-  const context = { checker, allowedTargets, root, found: [], reached: new Map() }
+  const context = { checker, allowedTargets, root, found: [] }
   const violations = []
   const seen = new Set()
   const used = new Set()
@@ -299,7 +331,6 @@ export function canvasHookChannelViolations({ root, config, files, relativeOf })
         })
         for (const target of targets) {
           context.found = []
-          context.reached = new Map()
           walk(context, target.type, target.label, 0, [], subject.node)
           for (const hit of context.found) {
             const key = `${relativePath}|${subject.name}|${hit.path}`

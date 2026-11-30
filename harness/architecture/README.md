@@ -77,14 +77,14 @@ DEFERRED 只读例外按文件与最近的具名函数登记，每项须说明�
 
 - **检查对象**：`scope` 内每个 hook（名字匹配 `^use[A-Z0-9]`，导出与否都算）和每个导出函数（组件、helper）的每个参数类型与返回类型。
 - **遍历**：按结构遍历对象属性（含 mapped type：`Record`、`Partial`、`Readonly`、`Pick`、`Omit`）、索引签名的值类型、数组与元组元素、联合与交叉成员，以及 `Promise`、`Map`、`Set`、`ReadonlyMap`、`ReadonlySet` 的类型参数，深度 5，沿当前路径防环。类型参数按其约束解析（`<T extends RefObject<number>>` 会被发现；没有约束的 `T` 是 `unknown`，是叶子）。函数类型是叶子（回调不是通道）。
-- **不深入的类型**：只有“声明在 `src/` 之外的具名 interface 或 class”（`ReactFlowInstance`、DOM 类型）不再深入，只用来识别 ref 与 setter；其余类型一律遍历，包括库里的类型别名和对 `src/` 类型做变换的工具类型。库类型（声明在 `src/` 之外的）每个目标只判断一次，`src/` 内的类型每条路径都会报告。
+- **不深入的类型**：声明在 `src/` 之外的具名 interface 或 class（`ReactFlowInstance`、DOM 类型）不再深入，只用来识别 ref 与 setter。库里的类型别名实例和 mapped type（`Readonly`、`Partial`、`Pick`、`Omit`、`Record`、`ComponentProps`、`HTMLAttributes` 等）只在至少一个类型实参声明在 `src/`、是写在 `src/` 的匿名对象类型、或本身是 ref 或 setter 时才遍历，否则是叶子（通道总是经由 `src/` 的类型或 ref/setter 本身传递）。`src/` 内的类型每条路径都会遍历并报告。
 - **`architecture.canvasHookStateRef`**：唯一属性是 `current` 的对象类型（`RefObject`、`MutableRefObject`、结构类型 `{ current: T }` 在 checker 里没有区别），且 `NonNullable<T>` 不能赋给 `allowedRefTargets` 中的类型（目前只有全局 `Element`；`any`、`unknown`、`never` 一律不允许）。
 - **`architecture.canvasHookStateSetter`**：别名为 React `Dispatch<SetStateAction<…>>` 的类型，或唯一参数别名为 `SetStateAction` 的函数；`useState` 返回的元组和推断出的返回类型也包含在内。
 - **例外**：`exceptions` 的每一项是 `{ file, function, path, reason }`（`path` 如 `params.state.timerRef` 或 `return.timer`），起始为空。没有匹配任何发现的例外会以 `architecture.canvasHookStaleException`（`error`）失败。
 - 发现的 `found` 形如 `useX parameter params.fooRef: MutableRefObject<boolean>`，`at` 指向该参数（或函数名，对返回类型）所在行。
 - `pnpm arch:check` 对每条 error 级发现打印 `found`、`expected`（改成什么）和 `doc`（文档锚点）；任何规则的 error 发现只要带有这两项就会打印。
 
-这类规则的耗时随 program 大小增长：在本仓库的 `pnpm arch:check` 墙钟时间，基线（无该块）平均 7.4 秒，加该块后平均 18.7 秒（各 3 次，持锁串行，4 核机器，期间负载偏高），即约增加 11 秒。若超过预算（Ubuntu runner 上 15 秒），回退方案是把同一个块拆成 `pnpm arch:hooks`（`check.mjs --only canvasHookChannels`），保持配置与消息不变。
+这类规则的耗时随 program 大小增长：在本仓库的 `pnpm arch:check` 墙钟时间，基线（无该块）三次依次为 6.2、6.4、6.4 秒（平均 6.3 秒），加该块后为 8.6、8.7、8.9 秒（平均 8.8 秒），即约增加 2.5 秒（基线与分支交替运行，持锁串行，4 核机器，负载 2.9 到 3.7）。若超过预算（Ubuntu runner 上 15 秒），回退方案是把同一个块拆成 `pnpm arch:hooks`（`check.mjs --only canvasHookChannels`），保持配置与消息不变。
 
 ## Variant 规则
 
