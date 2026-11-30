@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- CLI: `opencove agent stop` now closes the agent's window, as Close in the app does, instead of only ending its process, and it refuses terminal windows (use `opencove node delete` for those). A closed agent window's replies stay readable with `opencove agent read --node <full id>`, each for 30 days after it was recorded, also after its Space is archived or its project removed. (#786, #804)
+
 ### Fixed
 
 - Space Archives: a record's menu now opens above the Archives window, so Delete can be clicked; a menu opened from any dialog now always appears above it. (#689, #801)
