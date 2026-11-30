@@ -614,6 +614,158 @@ describe('hooks do not take the node writer as a parameter', () => {
   })
 })
 
+// Carried item 9 of S9 (#647), PR 5: a hook takes the functions and values it uses, not another
+// hook's whole result. A whole result is what a hook returns, typed by its name (`Use…Result`, the
+// result types the canvas hooks declare, or `ReturnType<typeof useCanvas…>`); a parameter or a member of
+// a parameter type that names one lets the receiver reach everything the owner exposes, and hides
+// what it uses (the blind spot of the name-based counters). `Pick<Result, 'a' | 'b'>` and
+// `Result['a']` name what is used and stay allowed; a return annotation declares the result and is
+// not a parameter.
+const WHOLE_RESULT_TYPES = new Set([
+  'WorkspaceCanvasNodeDragSession',
+  'WorkspaceCanvasSpaceExplorerResult',
+])
+
+const isWholeResultName = (name: string): boolean =>
+  WHOLE_RESULT_TYPES.has(name) || /^Use\w+Result$/.test(name)
+
+/**
+ * The whole hook results that parameters of `source` name, as `<holder>:<type>`: the holder is the
+ * function and parameter (`useA(props)`), or the member (`nodeDragSession`) of a declared type.
+ */
+function wholeResultsTakenAsParameters(source: string, fileName = 'source.ts'): string[] {
+  const file = ts.createSourceFile(
+    fileName,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  )
+  const found = new Map<number, string>()
+  // The first holder that reaches a type is the one reported (a parameter, before the members of
+  // its type).
+  const record = (node: ts.Node, label: string): void => {
+    if (!found.has(node.getStart())) {
+      found.set(node.getStart(), label)
+    }
+  }
+  const visitType = (node: ts.Node, holder: string): void => {
+    if (ts.isIndexedAccessTypeNode(node)) {
+      // `Result['a']`: names a member, not the result.
+      visitType(node.indexType, holder)
+      return
+    }
+    if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName)) {
+      const name = node.typeName.text
+      if (name === 'Pick') {
+        // The picked members are named; nothing else of the first argument is reachable.
+        return
+      }
+      if (name === 'ReturnType') {
+        const query = node.typeArguments?.[0]
+        if (
+          query &&
+          ts.isTypeQueryNode(query) &&
+          ts.isIdentifier(query.exprName) &&
+          /^use(WorkspaceCanvas|Canvas|Composed)/.test(query.exprName.text)
+        ) {
+          record(node, `${holder}:ReturnType<typeof ${query.exprName.text}>`)
+          return
+        }
+      }
+      if (isWholeResultName(name)) {
+        record(node, `${holder}:${name}`)
+      }
+    }
+    ts.forEachChild(node, child => visitType(child, holder))
+  }
+  const nameOf = (node: ts.Node): string => {
+    if (
+      (ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node)) &&
+      node.name !== undefined
+    ) {
+      return node.name.text
+    }
+    const parent = node.parent
+    if (parent && ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name)) {
+      return parent.name.text
+    }
+    return '(anonymous)'
+  }
+  const visit = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node) && 'parameters' in node) {
+      for (const parameter of node.parameters) {
+        if (parameter.type) {
+          const parameterName = ts.isIdentifier(parameter.name) ? parameter.name.text : '{…}'
+          visitType(parameter.type, `${nameOf(node)}(${parameterName})`)
+        }
+      }
+    }
+    if (ts.isPropertySignature(node) && node.type) {
+      visitType(node.type, propertyNameText(node.name) ?? '(member)')
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return [...found.values()].sort()
+}
+
+// The files that take a whole result, as `<file>#<holder>:<type>` (`~/` stands for `workspaceCanvas/`).
+// Empty at the end of S9: every consumer names what it uses. Do not add a line.
+const WHOLE_RESULT_PARAMETERS: readonly string[] = []
+
+describe('hooks do not take another hook’s whole result', () => {
+  it('flags a parameter, a member of a parameter type and ReturnType of a hook', () => {
+    const flagged = (source: string) => wholeResultsTakenAsParameters(source)
+
+    expect(flagged('export function useA(store: UseNodesStoreResult) {}')).toEqual([
+      'useA(store):UseNodesStoreResult',
+    ])
+    expect(flagged('interface P { nodeDragSession: WorkspaceCanvasNodeDragSession }')).toEqual([
+      'nodeDragSession:WorkspaceCanvasNodeDragSession',
+    ])
+    expect(flagged('export function useA(p: ReturnType<typeof useCanvasOther>) {}')).toEqual([
+      'useA(p):ReturnType<typeof useCanvasOther>',
+    ])
+    expect(flagged('export const useA = ({ a }: { a: Omit<UseXResult, "b"> }) => {}')).toEqual([
+      'useA({…}):UseXResult',
+    ])
+    expect(flagged('type Args = { explorer: WorkspaceCanvasSpaceExplorerResult | null }')).toEqual([
+      'explorer:WorkspaceCanvasSpaceExplorerResult',
+    ])
+  })
+
+  it('allows a Pick, an indexed access and the return annotation that declares the result', () => {
+    const flagged = (source: string) => wholeResultsTakenAsParameters(source)
+
+    expect(flagged("export function useA(s: Pick<UseNodesStoreResult, 'a' | 'b'>) {}")).toEqual([])
+    expect(
+      flagged("export function useA(s: Pick<ReturnType<typeof useCanvasOther>, 'a'>) {}"),
+    ).toEqual([])
+    expect(flagged("export function useA(close: UseNodesStoreResult['closeNode']) {}")).toEqual([])
+    expect(
+      flagged(
+        "export function useA(): UseNodesStoreResult { return {} }\nexport function f(p: Parameters<Session['x']>[0]) {}",
+      ),
+    ).toEqual([])
+    expect(flagged('export function useA(p: ReturnType<typeof getThing>) {}')).toEqual([])
+  })
+
+  it('finds no parameter under the renderer tree that takes one', () => {
+    const files = trackedSourceFiles().filter(file => file.startsWith(RENDERER_DIR))
+    expect(files.length).toBeGreaterThan(300)
+
+    const taken = files.flatMap(file =>
+      wholeResultsTakenAsParameters(readFileSync(file, 'utf8'), file).map(
+        holder =>
+          `${file.startsWith(CANVAS_DIR) ? `~/${file.slice(CANVAS_DIR.length)}` : file}#${holder}`,
+      ),
+    )
+
+    expect(taken.sort()).toEqual([...WHOLE_RESULT_PARAMETERS].sort())
+  })
+})
+
 // Decision 7 of S7 (#647), Invariant 1: the document holds no canvas-only field. `selected`,
 // `dragHandle` and `dragging` exist only in the view handed to React Flow, which two files derive
 // from committed nodes: the decoration and the live overlay (`canvasLiveNodes.ts`) and the

@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { act, cleanup, render } from '@testing-library/react'
 import type { Node } from '@xyflow/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { I18nProvider } from '../../src/app/renderer/i18n'
 import { useAppStore } from '../../src/app/renderer/shell/store/useAppStore'
 import type { TerminalClientDisplayCalibration } from '../../src/contexts/settings/domain/terminalDisplayCalibration'
 import { WorkspaceCanvas } from '../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
@@ -179,13 +180,21 @@ export const seen: Seen[] = []
 
 // Rendered by the React Flow mock, so it renders whenever the canvas does, whether or not the
 // context value changed: what it records is the value the context holds on that render.
-function ParamsProbe(): null {
+function ParamsProbe(): React.JSX.Element {
   const params = useWorkspaceCanvasNodeTypeParameters()
   const readSelection = useReadCanvasSelection()
   const readUi = useReadCanvasUi()
   seen.push({ params, readSelection, readUi })
-  return null
+  return (
+    <>
+      {extraProbes.map(Extra => (
+        <Extra key={Extra.name} />
+      ))}
+    </>
+  )
 }
+/** Other probes a spec adds; they render under the same mocked React Flow, on the same renders. */
+export const extraProbes: React.ComponentType[] = []
 reactFlowState.Probe = ParamsProbe
 
 export const latest = (): Seen => seen[seen.length - 1]!
@@ -209,12 +218,15 @@ export let controls: {
   showWorkspace: (id: string) => void
   setCalibration: (calibration: TerminalClientDisplayCalibration | null) => void
   setEnv: (env: Record<string, string>) => void
+  /** Another path for the shown workspace (the same id): `null` returns to `/tmp/<id>`. */
+  setPath: (path: string | null) => void
 }
 
 function CanvasHarness() {
   const [workspaceId, setWorkspaceId] = useState(A)
   const [calibrationValue, setCalibration] = useState<TerminalClientDisplayCalibration | null>(null)
   const [env, setEnv] = useState<Record<string, string> | undefined>(undefined)
+  const [pathOverride, setPath] = useState<string | null>(null)
   controls = {
     showWorkspace: id => {
       useAppStore.setState({ activeWorkspaceId: id })
@@ -225,22 +237,25 @@ function CanvasHarness() {
       setCalibration(next)
     },
     setEnv,
+    setPath,
   }
   const agentSettings = useAppStore(state => state.agentSettings)
   return (
-    <WorkspaceCanvas
-      workspaceId={workspaceId}
-      workspacePath={`/tmp/${workspaceId}`}
-      worktreesRoot=""
-      activeSpaceId={null}
-      onShowMessage={onShowMessage}
-      agentSettings={agentSettings}
-      readAgentSettings={readAgentSettings}
-      environmentVariables={env}
-      terminalDisplayCalibration={calibrationValue}
-      readTerminalDisplayCalibration={readCalibration}
-      onChangePreserveWindowSizesOnArrange={() => undefined}
-    />
+    <I18nProvider>
+      <WorkspaceCanvas
+        workspaceId={workspaceId}
+        workspacePath={pathOverride ?? `/tmp/${workspaceId}`}
+        worktreesRoot=""
+        activeSpaceId={null}
+        onShowMessage={onShowMessage}
+        agentSettings={agentSettings}
+        readAgentSettings={readAgentSettings}
+        environmentVariables={env}
+        terminalDisplayCalibration={calibrationValue}
+        readTerminalDisplayCalibration={readCalibration}
+        onChangePreserveWindowSizesOnArrange={() => undefined}
+      />
+    </I18nProvider>
   )
 }
 
@@ -385,6 +400,7 @@ export function installCanvasHarnessHooks(): void {
   afterEach(() => {
     cleanup()
     seen.length = 0
+    extraProbes.length = 0
   })
 }
 
