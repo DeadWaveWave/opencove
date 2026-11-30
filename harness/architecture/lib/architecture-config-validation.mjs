@@ -16,6 +16,8 @@ function assertSeverities(config) {
     ['checks.fileRuntimeCycles', checks.fileRuntimeCycles, false],
     ['checks.rendererBridge', checks.rendererBridge, true],
     ['checks.sqliteTransactions', checks.sqliteTransactions, true],
+    ['checks.canvasHookChannels.stateRef', checks.canvasHookChannels?.stateRef, true],
+    ['checks.canvasHookChannels.stateSetter', checks.canvasHookChannels?.stateSetter, true],
     ...(checks.forbiddenImportSpecifiers ?? []).map((rule, index) => [
       `checks.forbiddenImportSpecifiers[${index}] (${rule.id})`,
       rule,
@@ -39,8 +41,41 @@ function assertSeverities(config) {
   }
 }
 
+const CANVAS_HOOK_CHANNEL_KEYS = new Set([
+  'doc',
+  'tsconfig',
+  'scope',
+  'stateRef',
+  'stateSetter',
+  'allowedRefTargets',
+  'exceptions',
+])
+
+function assertCanvasHookChannels(block) {
+  if (!block) {
+    return
+  }
+  for (const key of Object.keys(block)) {
+    if (!CANVAS_HOOK_CHANNEL_KEYS.has(key)) {
+      throw new Error(`checks.canvasHookChannels has an unknown key "${key}".`)
+    }
+  }
+  if (typeof block.tsconfig !== 'string' || !Array.isArray(block.scope) || !block.stateRef?.id) {
+    throw new Error('checks.canvasHookChannels requires tsconfig, scope, stateRef and stateSetter.')
+  }
+  if (!block.stateSetter?.id) {
+    throw new Error('checks.canvasHookChannels requires tsconfig, scope, stateRef and stateSetter.')
+  }
+  for (const entry of block.exceptions ?? []) {
+    if (!entry.file || !entry.function || !entry.path || !entry.reason?.trim()) {
+      throw new Error('canvasHookChannels exceptions require a file, function, path and reason.')
+    }
+  }
+}
+
 export function assertArchitectureChecksConfig(config) {
   assertSeverities(config)
+  assertCanvasHookChannels(config.checks?.canvasHookChannels)
   assertAllowedEdgeReasons(config)
   for (const entry of config.checks?.sqliteTransactions?.readOnly ?? []) {
     if (!entry.file || !entry.function || !entry.reason?.trim()) {

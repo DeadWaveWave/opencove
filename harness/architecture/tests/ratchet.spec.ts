@@ -133,6 +133,33 @@ describe('architecture ratchet baseline', () => {
     expect(result.output).toContain('src/contexts/workspace/domain/runtime.ts')
   })
 
+  it('prints what to do instead: the expected and doc lines of an error finding', async () => {
+    const { config } = await analyse(baseFiles)
+    const error = {
+      ruleId: 'architecture.canvasHookStateRef',
+      severity: 'error',
+      file: 'src/a.ts',
+      line: 7,
+      message: 'A hook exchanges a ref.',
+      found: 'useA parameter r: RefObject<number>',
+      expected: 'Keep the value with its owner.',
+      doc: 'docs/architecture/ARCHITECTURE.md#canvas-hook-state-channels',
+    }
+    const bare = { ...error, line: 9, expected: null, doc: null, found: null }
+    const result = evaluateRatchet({
+      report: { violations: [error, bare], summary: { warnings: 0 } },
+      config,
+      baseline: {},
+    })
+    expect(result.ok).toBe(false)
+    expect(result.output).toContain('  found: useA parameter r: RefObject<number>')
+    expect(result.output).toContain('  expected: Keep the value with its owner.')
+    expect(result.output).toContain(
+      '  doc: docs/architecture/ARCHITECTURE.md#canvas-hook-state-channels',
+    )
+    expect(result.output).not.toMatch(/null|undefined/)
+  })
+
   it('fails when the baseline names an unknown or an error-level rule', async () => {
     const { report, config } = await analyse(baseFiles)
     const unknown = evaluateRatchet({

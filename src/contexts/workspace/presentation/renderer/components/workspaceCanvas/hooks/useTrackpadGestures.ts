@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import {
   useStoreApi,
   type Node,
@@ -41,7 +41,7 @@ interface UseTrackpadGesturesParams {
   canvasInputModeSetting: 'mouse' | 'trackpad' | 'auto'
   canvasWheelBehaviorSetting: CanvasWheelBehavior
   canvasWheelZoomModifierSetting: CanvasWheelZoomModifier
-  canvasRef: MutableRefObject<HTMLDivElement | null>
+  canvasRef: RefObject<HTMLDivElement | null>
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>>
 }
 

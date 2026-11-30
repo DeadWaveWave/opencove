@@ -370,7 +370,9 @@ export function useSpaceExplorerOverlayModel({
     filter: {
       query: filterQuery,
       isActive: isFilterActive,
-      setQuery: setFilterQuery,
+      setQuery: (value: string) => {
+        setFilterQuery(value)
+      },
       clear: () => {
         setFilterQuery('')
       },

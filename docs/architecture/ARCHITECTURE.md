@@ -143,6 +143,12 @@ journal、快照和进程调用属于 infrastructure。CLI 只路由请求，不
 - `store` 是 renderer 内的展示状态 owner，不等于业务 durable truth owner。
 - UI 派生状态不得反向写成 durable fact。
 
+### Canvas hook state channels
+
+hook 与组件之间只交换 DOM 元素句柄、值、命名回调和命令，不交换另一个 owner 的 ref 或 state setter。
+两个 owner 共用的状态放进 canvas store 切片（用 `useReadCanvas…()` 读、用命名命令写）或文档；一个 hook 独有的状态是它私有的 `useRef` / `useState`。
+`checks.canvasHookChannels`（`harness/architecture/rules.json`）按类型强制：不是 `Element` 的 ref 与 `Dispatch<SetStateAction<…>>` 出现在 `workspaceCanvas/`、`WorkspaceCanvas.tsx`、`WorkspaceCanvasInner.tsx`、`store/` 下 hook 或导出函数的参数、返回类型中即为 error。
+
 ## 9. Main / IPC 规则
 
 - `main-ipc` 只做校验、映射、调用 usecase。
@@ -221,6 +227,7 @@ Web UI / Remote Worker 等浏览器或远端入口，都是同一套 Control Sur
 - 用持久化结构反向定义业务语义。
 - 让非 owner context 判定别人的 durable truth。
 - 通过跨 context 直接写 store/state 传递业务真相。
+- 让 canvas hook 或组件交换另一个 owner 的 ref（DOM 元素句柄除外）或 state setter（见 §8 Canvas hook state channels）。
 - 通过比较 variant 的 id（provider、node kind）来决定行为，而不是读取它的 registry 表项（见 Variants and registries）。
 - deep import 另一个 context 的内部文件（绕过它的公开入口），或让入口承载 `export *`、本地声明、跨 layer / 跨 context 的 re-export。
 - 在 `main` 进程内直接承载高风险 native/外部运行时（例如 PTY），导致单点崩溃/白屏，缺失故障隔离与可恢复语义。

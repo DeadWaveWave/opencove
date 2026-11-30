@@ -186,6 +186,20 @@
     }
   ],
   "checks": {
+    "canvasHookChannels": {
+      "doc": "docs/architecture/ARCHITECTURE.md#canvas-hook-state-channels",
+      "tsconfig": "tsconfig.web.json",
+      "scope": [
+        "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/**",
+        "src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas.tsx",
+        "src/contexts/workspace/presentation/renderer/components/WorkspaceCanvasInner.tsx",
+        "src/contexts/workspace/presentation/renderer/store/**"
+      ],
+      "stateRef": { "id": "architecture.canvasHookStateRef", "severity": "error" },
+      "stateSetter": { "id": "architecture.canvasHookStateSetter", "severity": "error" },
+      "allowedRefTargets": ["Element"],
+      "exceptions": []
+    },
     "sqliteTransactions": {
       "id": "architecture.sqliteWriteTransaction",
       "severity": "error",
