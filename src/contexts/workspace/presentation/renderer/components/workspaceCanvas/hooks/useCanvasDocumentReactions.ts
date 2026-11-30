@@ -16,11 +16,14 @@ const EMPTY_ID_SET: ReadonlySet<string> = new Set()
 /**
  * The selection names only nodes and Spaces that exist (Decision 8 of #692 for Spaces). The set of a
  * list is built only when that list is not empty. It reads the committed nodes, never the live
- * overlay of a gesture. `CanvasEffects` calls it with the document it subscribed to.
+ * overlay of a gesture. `CanvasEffects` calls it with the document it subscribed to, and with the
+ * selected ids it subscribed to, so that an id written without a window behind it is dropped at
+ * once, as on the base (the ids are the effect's key, the effect reads the selection itself).
  */
 export function useCanvasSelectionRetain(
   nodes: Node<TerminalNodeData>[],
   spaces: WorkspaceSpaceState[],
+  selectedNodeIds: readonly string[],
 ): void {
   const readSelection = useReadCanvasSelection()
   const selectionCommands = useCanvasSelectionCommands()
@@ -35,7 +38,7 @@ export function useCanvasSelectionRetain(
       nodeIds: current.nodeIds.length > 0 ? new Set(nodes.map(node => node.id)) : EMPTY_ID_SET,
       spaceIds: current.spaceIds.length > 0 ? new Set(spaces.map(space => space.id)) : EMPTY_ID_SET,
     })
-  }, [nodes, readSelection, selectionCommands, spaces])
+  }, [nodes, readSelection, selectedNodeIds, selectionCommands, spaces])
 }
 
 /**

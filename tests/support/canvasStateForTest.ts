@@ -49,7 +49,7 @@ export function useCanvasStateForTest({
   )
   // The document reaction `CanvasEffects` runs, so a spec that renders the selected view also has
   // the selection pruned to the document.
-  useCanvasSelectionRetain(nodes, spaces)
+  useCanvasSelectionRetain(nodes, spaces, selectedNodeIds)
   const flowNodes = useMemo(
     () => decorateFlowNodes(nodes, new Set(selectedNodeIds), isDragSurfaceSelectionMode),
     [nodes, isDragSurfaceSelectionMode, selectedNodeIds],

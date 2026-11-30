@@ -4,7 +4,8 @@ import type { AgentSessionSummary } from '@shared/contracts/dto'
 import type { TerminalNodeData } from '../../types'
 import type { CanvasUiState } from '../../store/canvasStore.ui'
 import type { WorkspaceDocument } from '../../store/workspaceDocument'
-import { useCanvasDocument, useCanvasUi } from '../../store/canvasStoreContext'
+import { selectNodeIds } from '../../store/canvasStore.selection'
+import { useCanvasDocument, useCanvasSelection, useCanvasUi } from '../../store/canvasStoreContext'
 import {
   useCanvasSelectionRetain,
   useCanvasTestStateSync,
@@ -22,6 +23,29 @@ import { useWorkspaceCanvasViewportNavigation } from './hooks/useViewportNavigat
 const selectNodes = (document: WorkspaceDocument) => document.nodes
 const selectSpaces = (document: WorkspaceDocument) => document.spaces
 const selectPendingNodeFocusId = (ui: CanvasUiState) => ui.pendingNodeFocusId
+
+/**
+ * Whether the document has what a focus request needs to be served: the window it names, or the
+ * Space it names with a rect or with one of its windows (the rect is computed from them). The
+ * navigation retries a request that is not served when this turns true.
+ */
+function isFocusTargetShown(
+  nodes: readonly { id: string }[],
+  spaces: readonly { id: string; rect?: unknown; nodeIds: readonly string[] }[],
+  focusNodeId: string | null | undefined,
+  focusSpaceId: string | null | undefined,
+): boolean {
+  if (focusNodeId) {
+    return nodes.some(node => node.id === focusNodeId)
+  }
+
+  const space = focusSpaceId ? spaces.find(candidate => candidate.id === focusSpaceId) : undefined
+  if (!space) {
+    return false
+  }
+
+  return Boolean(space.rect) || space.nodeIds.some(id => nodes.some(node => node.id === id))
+}
 
 export interface CanvasEffectsProps {
   workspaceId: string
@@ -73,7 +97,10 @@ export function CanvasEffects({
   const nodes = useCanvasDocument(selectNodes)
   const spaces = useCanvasDocument(selectSpaces)
   const pendingNodeFocusId = useCanvasUi(selectPendingNodeFocusId)
-  const focusTargetExists = Boolean(focusNodeId) && nodes.some(node => node.id === focusNodeId)
+  // The selected ids only key the retain below: a selection that names a window the document does
+  // not have is pruned when it is written. This component renders nothing, so it costs no paint.
+  const selectedNodeIds = useCanvasSelection(selectNodeIds)
+  const focusTargetExists = isFocusTargetShown(nodes, spaces, focusNodeId, focusSpaceId)
 
   useWorkspaceCanvasCreationActivation({ workspaceId, canvasRef })
   useCanvasViewportCommit({ suspended: isFocusNodeTargetZoomPreviewing })
@@ -97,7 +124,7 @@ export function CanvasEffects({
     isPreviewing: isFocusNodeTargetZoomPreviewing,
   })
 
-  useCanvasSelectionRetain(nodes, spaces)
+  useCanvasSelectionRetain(nodes, spaces, selectedNodeIds)
   useSpaceDocumentRepair(nodes, spaces)
   useWorkspaceCanvasPtyTaskCompletion({ workspaceId, nodes, listAgentSessions })
   useCanvasTestStateSync(nodes)

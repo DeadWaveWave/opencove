@@ -53,6 +53,20 @@ export function resolveNoteText(node: Node<TerminalNodeData> | undefined | null)
   return node.data.note.text
 }
 
+/**
+ * The text of the note window a menu offers to convert: empty for a note window without note data
+ * (the entry is shown, disabled), null for any other window.
+ */
+export function resolveNoteWindowText(
+  node: Node<TerminalNodeData> | undefined | null,
+): string | null {
+  if (!node || node.data.kind !== 'note') {
+    return null
+  }
+
+  return node.data.note?.text ?? ''
+}
+
 function resolveFallbackTaskTitle(requirement: string, fallbackTitle: string): string {
   const cleanedRequirement = requirement.replace(/\s+/g, ' ').trim()
   if (cleanedRequirement.length === 0) {

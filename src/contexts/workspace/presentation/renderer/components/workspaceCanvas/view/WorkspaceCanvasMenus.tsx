@@ -9,7 +9,7 @@ import {
   useCanvasUi,
   useCanvasUiCommands,
 } from '../../../store/canvasStoreContext'
-import { resolveNoteText } from '../hooks/useNoteToTaskConversion'
+import { resolveNoteWindowText } from '../hooks/useNoteToTaskConversion'
 import { useWorkspaceCanvasMenuDismissals } from './useCanvasMenuDismissals'
 import { useSpacePathOpeners } from './useSpacePathOpeners'
 import {
@@ -126,7 +126,7 @@ export function WorkspaceCanvasMenus({
   // A note can become a task when it is the only selected window; an empty note cannot.
   const soleSelectedNoteText = React.useMemo(
     () =>
-      resolveNoteText(
+      resolveNoteWindowText(
         soleSelectedNodeId === null ? null : nodes.find(node => node.id === soleSelectedNodeId),
       ),
     [nodes, soleSelectedNodeId],
