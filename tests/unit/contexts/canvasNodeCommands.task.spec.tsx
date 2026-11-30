@@ -495,20 +495,20 @@ describe('each task command has the effect of the function it is named for', () 
     expect(flushes).toHaveBeenCalledTimes(1)
   })
 
-  it('updateRequirement trims the text and flushes once, and an empty text changes nothing', async () => {
+  it('updateRequirement trims the text and flushes each edit, including clearing', async () => {
     const flushes = vi.fn()
     const unregister = registerWorkspaceDocumentPersistFlush(flushes)
     await mount()
     flushes.mockClear()
 
     act(() => commandsOf().task.updateRequirement('t', '   '))
-    expect(flushes).not.toHaveBeenCalled()
-    expect(taskOf(A)!.requirement).toBe('req A')
+    expect(flushes).toHaveBeenCalledTimes(1)
+    expect(taskOf(A)!.requirement).toBe('')
     act(() => commandsOf().task.updateRequirement('t', '  fresh  '))
     unregister()
 
     expect(taskOf(A)!.requirement).toBe('fresh')
-    expect(flushes).toHaveBeenCalledTimes(1)
+    expect(flushes).toHaveBeenCalledTimes(2)
   })
 
   it('removeAgentSessionRecord drops that record only, and flushes once', async () => {

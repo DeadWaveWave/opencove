@@ -156,16 +156,18 @@ describe('the task actions', () => {
     expect(rendered.flushes).toHaveLength(2)
   })
 
-  it('does not flush for a requirement that is empty', () => {
+  it.each(['', '  \n  '])('writes and flushes an empty requirement %j', requirement => {
     const rendered = renderTaskActions({ a: { nodes: [task()] } })
     settle(rendered)
 
     act(() => {
-      rendered.refs.requirement.ref.current('task-a', '   ')
+      rendered.refs.requirement.ref.current('task-a', requirement)
     })
 
-    expect(rendered.harness.notifications).not.toHaveBeenCalled()
-    expect(rendered.flushes).toHaveLength(0)
+    expect(taskOf(A, 'task-a').requirement).toBe('')
+    expect(rendered.harness.notifications).toHaveBeenCalledTimes(1)
+    expect(rendered.flushes).toHaveLength(1)
+    expect(rendered.flushes[0].document.nodes[0].data.task?.requirement).toBe('')
   })
 })
 

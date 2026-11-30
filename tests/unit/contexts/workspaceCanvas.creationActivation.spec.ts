@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createWorkspaceCreationActivation } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/creationActivation'
 import { focusPrimaryNodeContent } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/focusPrimaryNodeContent'
 import { pixelNode } from './workspacePixelLayer.fixtures'
+import { taskNodeWith } from '../../support/taskRoleHarness'
 
 describe('input activation after successful local creation', () => {
   let scope: HTMLDivElement
@@ -67,11 +68,19 @@ describe('input activation after successful local creation', () => {
       ['note', '<textarea data-testid="note-node-textarea"></textarea>', 'textarea'],
       ['role', '<textarea data-testid="role-node-input"></textarea>', 'textarea'],
       ['website', '<input class="website-node__address-input">', 'input'],
-      ['task', '<div class="task-node"></div>', '.task-node'],
+      [
+        'task',
+        '<div class="task-node"><textarea data-testid="task-node-inline-requirement-input">Existing content</textarea></div>',
+        '.task-node',
+      ],
       ['image', '<div class="image-node"></div>', '.image-node'],
     ] as const
     for (const [kind, html, selector] of cases) {
-      nodes.push({ ...pixelNode({ kind, sessionId: '' }), id: kind })
+      nodes.push(
+        kind === 'task'
+          ? taskNodeWith(kind, { requirement: 'Existing content' })
+          : { ...pixelNode({ kind, sessionId: '' }), id: kind },
+      )
       const node = mount(kind, html)
       activation.request(kind)
       flush()
@@ -102,6 +111,25 @@ describe('input activation after successful local creation', () => {
     mutation()
     flush()
     expect(document.activeElement).toBe(node.querySelector('textarea'))
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('focuses an empty requirement only on a local creation request, once', () => {
+    nodes = [taskNodeWith('task', { requirement: '' })]
+    const node = mount(
+      'task',
+      '<div class="task-node"><textarea data-testid="task-node-inline-requirement-input"></textarea></div>',
+    )
+    const input = node.querySelector('textarea')!
+    flush()
+    expect(document.activeElement).not.toBe(input)
+    activation.request('task')
+    flush()
+    expect(document.activeElement).toBe(input)
+    input.blur()
+    mutation()
+    flush()
+    expect(document.activeElement).not.toBe(input)
     expect(vi.getTimerCount()).toBe(0)
   })
 

@@ -10,6 +10,7 @@ const SHORTCUT_TARGETS = [
 
 const CREATION_TARGETS: Partial<Record<WorkspaceNodeKind, string>> = {
   note: '[data-testid="note-node-textarea"]',
+  task: '[data-testid="task-node-inline-requirement-input"]',
   document: '[data-testid="document-node-editor-input"]',
   role: '[data-testid="role-node-input"]',
   website: '.website-node__address-input',
@@ -26,7 +27,14 @@ export function focusPrimaryNodeContent(
   const frameKind = creationKind === 'task' || creationKind === 'image' ? creationKind : null
   const selector = creationKind ? CREATION_TARGETS[creationKind] : null
   const selectors = frameKind
-    ? [`.${frameKind}-node`]
+    ? [
+        // A local creation activates an empty editor; a filled task keeps frame focus.
+        // Hydration and ordinary requirement edits never request creation activation.
+        ...(selector && node.querySelector<HTMLTextAreaElement>(selector)?.value.trim() === ''
+          ? [selector]
+          : []),
+        `.${frameKind}-node`,
+      ]
     : creationKind
       ? selector
         ? [selector]
@@ -41,7 +49,7 @@ export function focusPrimaryNodeContent(
     if (style.display === 'none' || style.visibility === 'hidden') {
       continue
     }
-    if (frameKind && !target.hasAttribute('tabindex')) {
+    if (frameKind && target.matches(`.${frameKind}-node`) && !target.hasAttribute('tabindex')) {
       target.tabIndex = -1
     }
     target.focus({ preventScroll: true })
