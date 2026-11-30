@@ -257,9 +257,6 @@ export function SpaceArchiveRecordsWindow({
           }}
           dismissOnPointerDownOutside={true}
           dismissOnEscape={true}
-          style={{
-            zIndex: 25,
-          }}
         >
           <button
             type="button"

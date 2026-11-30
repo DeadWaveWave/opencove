@@ -3,42 +3,33 @@ import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 import { selectCoveOption } from './workspace-canvas.helpers'
 
-async function resolvePersistedActiveProject(window: Page) {
-  const readActiveProjectId = async (): Promise<string | null> =>
-    await window.evaluate(async () => {
-      const raw = await window.opencoveApi.persistence.readWorkspaceStateRaw()
-      if (!raw) {
-        return null
-      }
-      try {
-        const state = JSON.parse(raw) as {
-          activeWorkspaceId?: string | null
-          workspaces?: Array<{ id?: string }>
-        }
-        const activeWorkspaceId = state.activeWorkspaceId
-        return typeof activeWorkspaceId === 'string' &&
-          state.workspaces?.some(workspace => workspace.id === activeWorkspaceId)
-          ? activeWorkspaceId
-          : null
-      } catch {
-        return null
-      }
-    })
+// The shared state file no longer carries the window's active project (it moved to the
+// per-window view state), so the active project is the one the sidebar marks active.
+const activeProjectSelector = '.workspace-item.workspace-item--active'
 
-  await expect.poll(readActiveProjectId).not.toBeNull()
-  const activeProjectId = await readActiveProjectId()
-  if (!activeProjectId) {
-    throw new Error('Active project did not reach durable state')
-  }
-  const activeProject = window.locator(
-    `.workspace-item.workspace-item--active[data-testid="workspace-item-${activeProjectId}"]`,
-  )
+async function readActiveProjectTestId(window: Page): Promise<string | null> {
+  const active = window.locator(activeProjectSelector)
+  return (await active.count()) === 1 ? await active.getAttribute('data-testid') : null
+}
+
+async function resolveActiveProject(window: Page, previousActiveProjectTestId: string | null) {
+  await expect
+    .poll(async () => {
+      const testId = await readActiveProjectTestId(window)
+      return testId !== null && testId !== previousActiveProjectTestId
+    })
+    .toBe(true)
+  const activeProject = window.locator(activeProjectSelector)
   await expect(activeProject).toBeVisible()
   return activeProject
 }
 
-async function renameActiveProject(window: Page, projectName: string): Promise<void> {
-  const activeProject = await resolvePersistedActiveProject(window)
+async function renameActiveProject(
+  window: Page,
+  projectName: string,
+  previousActiveProjectTestId: string | null,
+): Promise<void> {
+  const activeProject = await resolveActiveProject(window, previousActiveProjectTestId)
   if ((await activeProject.textContent())?.includes(projectName)) {
     return
   }
@@ -63,6 +54,7 @@ export async function createLocalOnlyProjectViaWizard({
   projectName: string
   localRootPath: string
 }): Promise<void> {
+  const previousActiveProjectTestId = await readActiveProjectTestId(window)
   await window.locator('[data-testid="workspace-sidebar-add-project"]').click({ noWaitAfter: true })
   const projectWindow = window.locator('[data-testid="workspace-project-create-window"]')
   if ((await projectWindow.count()) > 0) {
@@ -73,7 +65,7 @@ export async function createLocalOnlyProjectViaWizard({
     await window.locator('[data-testid="workspace-project-create-confirm"]').click()
     await expect(projectWindow).toHaveCount(0)
   }
-  await renameActiveProject(window, projectName)
+  await renameActiveProject(window, projectName, previousActiveProjectTestId)
 }
 
 export async function createRemoteOnlyProjectViaWizard({
@@ -87,6 +79,7 @@ export async function createRemoteOnlyProjectViaWizard({
   remoteEndpointId: string
   remoteRootPath: string
 }): Promise<void> {
+  const previousActiveProjectTestId = await readActiveProjectTestId(window)
   await window.locator('[data-testid="workspace-sidebar-add-project"]').click({ noWaitAfter: true })
   await expect(window.locator('[data-testid="workspace-project-create-window"]')).toBeVisible()
   await window
@@ -116,7 +109,7 @@ export async function createRemoteOnlyProjectViaWizard({
 
   await window.locator('[data-testid="workspace-project-create-confirm"]').click()
   await expect(window.locator('[data-testid="workspace-project-create-window"]')).toHaveCount(0)
-  await renameActiveProject(window, projectName)
+  await renameActiveProject(window, projectName, previousActiveProjectTestId)
 }
 
 export async function createMultiMountProjectViaWizard({
@@ -134,6 +127,7 @@ export async function createMultiMountProjectViaWizard({
   remoteRootPath: string
   remoteMountName: string
 }): Promise<void> {
+  const previousActiveProjectTestId = await readActiveProjectTestId(window)
   await window.locator('[data-testid="workspace-sidebar-add-project"]').click({ noWaitAfter: true })
   await expect(window.locator('[data-testid="workspace-project-create-window"]')).toBeVisible()
   await window
@@ -142,9 +136,9 @@ export async function createMultiMountProjectViaWizard({
 
   await window.locator('[data-testid="workspace-project-create-confirm"]').click()
   await expect(window.locator('[data-testid="workspace-project-create-window"]')).toHaveCount(0)
-  await renameActiveProject(window, projectName)
+  await renameActiveProject(window, projectName, previousActiveProjectTestId)
 
-  const activeProject = await resolvePersistedActiveProject(window)
+  const activeProject = window.locator(activeProjectSelector)
   await activeProject.click({ button: 'right' })
   await window.locator('[data-testid^="workspace-project-manage-mounts-"]').click()
   await expect(

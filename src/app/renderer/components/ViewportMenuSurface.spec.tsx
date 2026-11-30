@@ -1,6 +1,7 @@
 import React from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Dialog } from './ui/Dialog'
 import { ViewportMenuSurface } from './ViewportMenuSurface'
 
 function MenuHarness() {
@@ -162,4 +163,37 @@ describe('ViewportMenuSurface navigation', () => {
       expect(document.activeElement).toBe(trigger)
     },
   )
+})
+
+describe('ViewportMenuSurface layer', () => {
+  function LayerMenu({ zIndex }: { zIndex?: number }) {
+    return (
+      <ViewportMenuSurface
+        open
+        className="workspace-context-menu"
+        data-testid="layer-menu"
+        placement={{ type: 'absolute', left: 10, top: 10 }}
+        style={zIndex === undefined ? undefined : { zIndex }}
+      >
+        <button>Delete</button>
+      </ViewportMenuSurface>
+    )
+  }
+
+  it('sits above the dialog it was opened from, whatever layer the caller asks for', () => {
+    render(
+      <Dialog open aria-label="Archives" onDismiss={() => undefined}>
+        <LayerMenu zIndex={25} />
+      </Dialog>,
+    )
+    expect(screen.getByTestId('layer-menu').style.zIndex).toBe('var(--cove-z-dialog-popover)')
+  })
+
+  it('keeps its own layer outside a dialog', () => {
+    render(<LayerMenu zIndex={25} />)
+    expect(screen.getByTestId('layer-menu').style.zIndex).toBe('25')
+    cleanup()
+    render(<LayerMenu />)
+    expect(screen.getByTestId('layer-menu').style.zIndex).toBe('')
+  })
 })
