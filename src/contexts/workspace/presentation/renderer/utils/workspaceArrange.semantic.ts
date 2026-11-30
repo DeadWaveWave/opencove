@@ -4,6 +4,7 @@ import type { Rect } from './workspaceArrange.flowPacking'
 import { stableRectSort } from './workspaceArrange.flowPacking'
 import type { WorkspaceArrangeOrder } from './workspaceArrange.ordering'
 import { resolveNodeCreatedAt, resolveNodeKindRank } from './workspaceArrange.ordering'
+import { resolvePresentedNodeKind } from './agentPresentation'
 export {
   createWorkspaceArrangeSemanticFlowItems,
   createWorkspaceArrangeSemanticGridItems,
@@ -89,15 +90,16 @@ export function isWorkspaceArrangePlanningGroup(group: WorkspaceArrangeSemanticG
 
 function createSingleSemanticGroup(node: Node<TerminalNodeData>): WorkspaceArrangeSemanticGroup {
   const rect = toNodeRect(node)
+  const kind = resolvePresentedNodeKind(node.data)
   const group: WorkspaceArrangeSemanticGroup = {
     key: `semantic:single:${node.id}`,
     kind: 'single',
     rect,
     laneRank: 0,
-    kindRank: resolveNodeKindRank(node.data.kind),
+    kindRank: resolveNodeKindRank(kind),
     createdAt: resolveNodeCreatedAt(node),
     area: node.data.width * node.data.height,
-    members: [{ node, kind: node.data.kind }],
+    members: [{ node, kind }],
   }
 
   return {
@@ -124,8 +126,8 @@ function createTaskAgentPairSemanticGroup({
     createdAt,
     area: taskNode.data.width * taskNode.data.height + agentNode.data.width * agentNode.data.height,
     members: [
-      { node: taskNode, kind: taskNode.data.kind },
-      { node: agentNode, kind: agentNode.data.kind },
+      { node: taskNode, kind: resolvePresentedNodeKind(taskNode.data) },
+      { node: agentNode, kind: resolvePresentedNodeKind(agentNode.data) },
     ],
   }
 

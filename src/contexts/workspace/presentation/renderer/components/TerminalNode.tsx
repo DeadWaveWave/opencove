@@ -275,11 +275,13 @@ export function TerminalNode({
     [cancelWebglCanvasTransformCleanup, kind, nodeId, sessionId, terminalProvider],
   )
 
+  const presentedKind = isAgentPresentation ? 'agent' : kind
   const applyTerminalTheme = useTerminalThemeApplier({
     terminalRef,
     containerRef,
     terminalThemeMode,
     terminalLifecycleKey: `${sessionId}:${terminalClientResetVersion}`,
+    presentedKind,
   })
   const { transcriptRef, scheduleTranscriptSync } = useTerminalTestTranscriptMirror({
     enabled: (isTestEnvironment || diagnosticsEnabled) && !transcriptMirrorDisabled,
@@ -436,7 +438,7 @@ export function TerminalNode({
       linkOptions={linkOptions}
       title={title}
       fixedTitlePrefix={fixedTitlePrefix}
-      kind={isAgentPresentation ? 'agent' : kind}
+      kind={presentedKind}
       agentProvider={terminalProvider}
       labelColor={labelColor}
       agentExecutionDirectory={agentExecutionDirectory}

@@ -1,6 +1,7 @@
 import type { Node } from '@xyflow/react'
 import type { WindowDisplayInfo } from '@shared/contracts/dto'
 import type { Size, TerminalNodeData } from '../types'
+import { resolvePresentedNodeKind } from './agentPresentation'
 export {
   WORKSPACE_CANONICAL_GUTTER_PX,
   resolveAgentNodeMinSize,
@@ -227,7 +228,10 @@ export function normalizeWorkspaceNodesToCanonicalSizing({
       return node
     }
 
-    const canonicalDesired = resolveCanonicalNodeSize({ kind: node.data.kind, bucket })
+    const canonicalDesired = resolveCanonicalNodeSize({
+      kind: resolvePresentedNodeKind(node.data),
+      bucket,
+    })
     const desired =
       node.data.kind === 'image'
         ? (() => {

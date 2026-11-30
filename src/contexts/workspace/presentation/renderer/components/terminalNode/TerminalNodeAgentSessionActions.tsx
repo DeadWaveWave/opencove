@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type JSX } from 'react'
-import { CheckIcon, HistoryIcon, UndoIcon } from '@app/renderer/components/ui/pixelIcons'
+import { CheckIcon, HistoryIcon, RefreshIcon } from '@app/renderer/components/ui/pixelIcons'
 import { PixelSpinner } from '@app/renderer/components/ui/PixelSpinner'
 import { useTranslation } from '@app/renderer/i18n'
 import { ViewportMenuSurface } from '@app/renderer/components/ViewportMenuSurface'
@@ -104,7 +104,7 @@ export function TerminalNodeAgentSessionActions({
           {isReloading ? (
             <PixelSpinner className="terminal-node__action-icon" />
           ) : (
-            <UndoIcon className="terminal-node__action-icon" />
+            <RefreshIcon className="terminal-node__action-icon" />
           )}
         </button>
       ) : null}

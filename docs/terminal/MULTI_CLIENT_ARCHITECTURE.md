@@ -62,6 +62,12 @@ provider hint while identity is unknown. Renderer hydration reconstructs the ove
 session-state watcher in either case. Watcher metadata may promote a hint to a verified binding, but it
 cannot replace a different verified durable identity.
 
+While the overlay is live, the window presents as an Agent wherever the renderer reads a kind for
+presentation: its colour family, the colour xterm paints, and arrange's canonical size, span and order.
+`resolvePresentedNodeKind` is that one derivation; it is never saved, and the window presents as a
+terminal again after drop-back. The same xterm keeps running across the flip, so the terminal theme
+re-resolves when the presented kind changes.
+
 Run-state replay (#337) and provider session resume solve different restart boundaries. Replaying
 `working` / `waiting` / `standby` is useful for renderer reload and live reattach, but it is runtime-only and
 does not survive a cold Worker restart. Cold resume is driven only by the durable verified binding: recovery

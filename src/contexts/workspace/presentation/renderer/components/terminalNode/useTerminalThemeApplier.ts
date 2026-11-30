@@ -19,11 +19,14 @@ export function useTerminalThemeApplier({
   containerRef,
   terminalThemeMode = 'sync-with-ui',
   terminalLifecycleKey,
+  presentedKind,
 }: {
   terminalRef: MutableRefObject<Terminal | null>
   containerRef: MutableRefObject<HTMLDivElement | null>
   terminalThemeMode?: TerminalThemeMode
   terminalLifecycleKey?: string | number
+  /** The kind the window presents as; its class picks the terminal colour (terminal-node.css). */
+  presentedKind?: string
 }): () => void {
   const coordinatorRef = useRef<{
     terminal: Terminal
@@ -115,6 +118,12 @@ export function useTerminalThemeApplier({
     })
     return () => observer.disconnect()
   }, [applyTerminalTheme])
+
+  useEffect(() => {
+    // A terminal that starts or stops running an Agent keeps its xterm while its window's kind
+    // class changes in this commit, so resolve the colour again from the class the probe copies.
+    applyTerminalTheme()
+  }, [applyTerminalTheme, presentedKind])
 
   return applyTerminalTheme
 }
