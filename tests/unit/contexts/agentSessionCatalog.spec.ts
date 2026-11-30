@@ -68,11 +68,14 @@ function createOpenHandle(contents: string): {
   let cursor = 0
 
   return {
-    read: async (buffer, offset, length) => {
-      const remaining = Math.max(0, source.length - cursor)
+    read: async (buffer, offset, length, position) => {
+      const from = position ?? cursor
+      const remaining = Math.max(0, source.length - from)
       const bytesRead = Math.min(length, remaining)
       if (bytesRead > 0) {
-        source.copy(buffer, offset, cursor, cursor + bytesRead)
+        source.copy(buffer, offset, from, from + bytesRead)
+      }
+      if (position === null) {
         cursor += bytesRead
       }
 
@@ -237,9 +240,15 @@ describe('listAgentSessions', () => {
       return directory === projectDir ? [createFileEntry('session-x.jsonl')] : []
     })
 
+    const contents = `${JSON.stringify({ type: 'user', content: 'Investigate restart recovery' })}\n${JSON.stringify(
+      { type: 'ai-title', aiTitle: 'Restart recovery investigation' },
+    )}\n`
     fsPromisesMock.stat.mockImplementation(async (target: string) => {
       if (target === filePath) {
-        return { mtimeMs: Date.parse('2026-04-28T10:00:00.000Z'), size: 2048 }
+        return {
+          mtimeMs: Date.parse('2026-04-28T10:00:00.000Z'),
+          size: Buffer.byteLength(contents),
+        }
       }
 
       throw new Error(`Unexpected stat ${target}`)
@@ -247,11 +256,7 @@ describe('listAgentSessions', () => {
 
     fsPromisesMock.open.mockImplementation(async (target: string) => {
       if (target === filePath) {
-        return createOpenHandle(
-          `${JSON.stringify({ type: 'user', content: 'Investigate restart recovery' })}\n${JSON.stringify(
-            { type: 'ai-title', aiTitle: 'Restart recovery investigation' },
-          )}\n`,
-        )
+        return createOpenHandle(contents)
       }
 
       throw new Error(`Unexpected open ${target}`)
@@ -318,9 +323,15 @@ describe('listAgentSessions', () => {
       return directory === projectDir ? [createFileEntry('session-p.jsonl')] : []
     })
 
+    const contents = `${JSON.stringify({ type: 'user', content: 'Investigate restart recovery' })}\n${JSON.stringify(
+      { type: 'ai-title', aiTitle: 'Restart recovery investigation' },
+    )}\n`
     fsPromisesMock.stat.mockImplementation(async (target: string) => {
       if (target === filePath) {
-        return { mtimeMs: Date.parse('2026-04-28T10:00:00.000Z'), size: 2048 }
+        return {
+          mtimeMs: Date.parse('2026-04-28T10:00:00.000Z'),
+          size: Buffer.byteLength(contents),
+        }
       }
 
       throw new Error(`Unexpected stat ${target}`)
@@ -328,11 +339,7 @@ describe('listAgentSessions', () => {
 
     fsPromisesMock.open.mockImplementation(async (target: string) => {
       if (target === filePath) {
-        return createOpenHandle(
-          `${JSON.stringify({ type: 'user', content: 'Investigate restart recovery' })}\n${JSON.stringify(
-            { type: 'ai-title', aiTitle: 'Restart recovery investigation' },
-          )}\n`,
-        )
+        return createOpenHandle(contents)
       }
 
       throw new Error(`Unexpected open ${target}`)
@@ -373,6 +380,51 @@ describe('listAgentSessions', () => {
       title: 'Restart recovery investigation',
       preview: 'Investigate restart recovery',
     })
+  })
+
+  it('recomputes a persisted Claude title written under older title rules', async () => {
+    const cwd = '/Users/tester/Development/cove'
+    const projectDir = toClaudeProjectDir(cwd)
+    const contents = `${JSON.stringify({ type: 'user', isMeta: true, content: '<local-command-caveat>Caveat</local-command-caveat>' })}\n${JSON.stringify(
+      { type: 'user', content: 'Fix the stray terminal characters' },
+    )}\n${JSON.stringify({ type: 'custom-title', customTitle: 'Renamed session', sessionId: 'session-l' })}\n`
+    const fingerprint = {
+      mtimeMs: Date.parse('2026-04-28T10:00:00.000Z'),
+      size: Buffer.byteLength(contents),
+    }
+
+    fsPromisesMock.readdir.mockImplementation(async (directory: string) => {
+      return directory === projectDir ? [createFileEntry('session-l.jsonl')] : []
+    })
+    fsPromisesMock.stat.mockImplementation(async () => fingerprint)
+    fsPromisesMock.open.mockImplementation(async () => createOpenHandle(contents))
+
+    // What the previous rules stored for this file: the caveat row as title and preview.
+    const legacyValue = {
+      title: '<local-command-caveat>Caveat',
+      preview: '<local-command-caveat>Caveat',
+    }
+    const written: unknown[] = []
+    const titleCache: AgentSessionTitleCacheStore = {
+      read: () => ({ value: legacyValue }),
+      write: ({ value }) => {
+        written.push(value)
+      },
+      pruneMissing: () => 0,
+      dispose: () => undefined,
+    }
+
+    const result = await listAgentSessions(
+      { provider: 'claude-code', cwd, limit: 10 },
+      { titleCache },
+    )
+
+    expect(result.sessions[0]).toMatchObject({
+      sessionId: 'session-l',
+      title: 'Renamed session',
+      preview: 'Fix the stray terminal characters',
+    })
+    expect(written).toHaveLength(1)
   })
 
   it('lists Codex sessions by scanning rollout metadata across date directories', async () => {

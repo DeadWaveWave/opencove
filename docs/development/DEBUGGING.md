@@ -173,6 +173,19 @@ Worker 的独立查询响应、CPU、内存和打开的文件数；不要仅凭�
 回归入口：`ptyTaskCompletion.lifecycle.spec.tsx`、`agentSessionCatalog.cache.concurrent.spec.ts`
 和 `agentSessionCatalog.scanBudget.spec.ts`。
 
+### Agent 窗口标题不对或不随 `/rename` 更新
+
+未被用户在 OpenCove 里改名、也不属于任务的 Agent 窗口（新建或恢复的都算）显示其 provider
+会话的标题。Claude 的标题按 Claude Code 自己的顺序取：transcript 里属于本会话的最新
+`custom-title`（`/rename`）优先于最新 `ai-title`，都没有时用第一条用户真正输入的 prompt；
+本地命令及其输出、`!` shell 命令、后台任务通知、`isMeta` 行和压缩摘要都不算 prompt。分叉会话
+（如 `/btw`）带着父会话的标题记录，按 `sessionId` 过滤。标题记录由 Claude Code 反复追加到文件
+末尾，所以从尾部倒读；transcript 只追加，所以每次刷新只读上次之后新增的字节，首条 prompt
+找到后不再重读。窗口在每轮结束（转入 standby）和 Agent 改终端标题（OSC 0/2，`/rename`
+不结束一轮）时重读标题；终端标题文本只作为“该重读了”的信号，不作为标题来源。
+回归入口：`agentSessionCatalog.claudeTitle.spec.ts`、`ptyTaskCompletion.titleRefresh.spec.tsx`
+和 `terminalTitleObserver.spec.ts`。
+
 ## 测试层级选择（策略）
 
 ### Agent 启动反复完成提醒或误显 Working

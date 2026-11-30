@@ -1,7 +1,6 @@
 // 会话标题/预览的解析缓存。
 //
-// 背景:列出会话时,需要逐个打开会话日志文件扫描出标题与预览。其中 Claude 的
-// 语义标题(ai-title)可能埋在长会话很靠后的位置,深度扫描代价不小;而会话列表
+// 背景:列出会话时,需要逐个打开会话日志文件扫描出标题与预览;而会话列表
 // 每次刷新都会重扫一遍,造成重复 I/O。
 //
 // 思路:会话日志写定后内容不再变化(其 mtime 与 size 也不变),因此以
@@ -15,6 +14,7 @@
 // 持久化 store(SQLite,跨重启)。L1 未命中时回落 L2,命中则顺带回填 L1。
 // L2 任何异常都被吞掉、降级为重新扫描,绝不影响会话列表本身。
 
+import { clearClaudeTranscriptMemo } from './AgentSessionCatalog.claudeTitle'
 import type {
   AgentSessionTitleCacheStore,
   SessionFileFingerprint,
@@ -23,6 +23,8 @@ import type {
 export interface SessionTitleL2 {
   store: AgentSessionTitleCacheStore
   provider: string
+  /** Rejects persisted values written under older parsing rules; a rejected row is recomputed. */
+  accepts?: (value: unknown) => boolean
 }
 
 interface CachedSessionFileEntry {
@@ -102,7 +104,7 @@ export async function readSessionFileWithCache<T>(
     if (l2) {
       try {
         const hit = l2.store.read(filePath, fingerprint)
-        if (hit) {
+        if (hit && (l2.accepts?.(hit.value) ?? true)) {
           if (pending) {
             pending.publisher = null
           }
@@ -150,4 +152,5 @@ export async function readSessionFileWithCache<T>(
 export function clearSessionFileCache(): void {
   pendingScans.clear()
   sessionFileCache.clear()
+  clearClaudeTranscriptMemo()
 }

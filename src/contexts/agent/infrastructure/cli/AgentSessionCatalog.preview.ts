@@ -5,11 +5,6 @@ const JSONL_SCAN_CHUNK_BYTES = 4096
 const JSONL_SCAN_MAX_BYTES = 64 * 1024
 const SESSION_PREVIEW_MAX_CHARS = 160
 
-// ai-title 这类语义标题行可能写在长会话很靠后的位置(实测可达数 MB),
-// 64KB 的默认上限会扫不到而漏读。深度扫描放宽到该上限;因为按 chunk 流式
-// 读取、命中即返回,内存始终受控,该上限只作为防御极端大文件的安全阀。
-export const JSONL_DEEP_SCAN_MAX_BYTES = 32 * 1024 * 1024
-
 function truncatePreview(value: string): string {
   if (value.length <= SESSION_PREVIEW_MAX_CHARS) {
     return value
@@ -110,22 +105,11 @@ export function parseCodexFirstUserPreview(parsed: unknown): string | null {
   return preview
 }
 
-export function parseClaudeAiTitle(parsed: unknown): string | null {
-  if (!parsed || typeof parsed !== 'object') {
-    return null
-  }
-
-  const record = parsed as {
-    type?: unknown
-    aiTitle?: unknown
-  }
-
-  if (record.type !== 'ai-title') {
-    return null
-  }
-
-  return normalizeSessionPreview(record.aiTitle)
-}
+// Rows Claude Code writes on the user's behalf start with one of these tags: local commands
+// and their output, `!` shell escapes, background-task notifications. Claude Code's own session
+// list skips them; older transcripts carry no structured marker for them.
+const CLAUDE_GENERATED_PROMPT_TAG =
+  /^<(?:local-command-caveat|local-command-stdout|local-command-stderr|command-name|command-message|command-args|bash-input|bash-stdout|bash-stderr|task-notification|system-reminder)>/u
 
 export function parseClaudeFirstUserPreview(parsed: unknown): string | null {
   if (!parsed || typeof parsed !== 'object') {
@@ -134,6 +118,9 @@ export function parseClaudeFirstUserPreview(parsed: unknown): string | null {
 
   const record = parsed as {
     type?: unknown
+    isMeta?: unknown
+    isCompactSummary?: unknown
+    promptSource?: unknown
     content?: unknown
     message?: {
       role?: unknown
@@ -141,14 +128,19 @@ export function parseClaudeFirstUserPreview(parsed: unknown): string | null {
     }
   }
 
-  if (record.type !== 'user') {
+  if (
+    record.type !== 'user' ||
+    record.isMeta === true ||
+    record.isCompactSummary === true ||
+    record.promptSource === 'system'
+  ) {
     return null
   }
 
-  return (
+  const preview =
     extractTextFromMessageContent(record.content) ??
     extractTextFromMessageContent(record.message?.content)
-  )
+  return preview && !CLAUDE_GENERATED_PROMPT_TAG.test(preview) ? preview : null
 }
 
 export function parseGeminiFirstUserPreview(parsed: unknown): string | null {
