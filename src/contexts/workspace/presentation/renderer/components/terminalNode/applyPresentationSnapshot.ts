@@ -47,8 +47,8 @@ export async function applyPresentationSnapshot({
     }
     // The queue fence itself is an async gap: validate AFTER it, immediately
     // before reset/resize/write, against current ACK/event truth.
-    // writeTerminalAsync intentionally skips empty strings; use xterm's actual
-    // callback fence here so previously queued mode writes have really drained.
+    // The replay writer skips empty strings; use xterm's actual callback fence
+    // here so previously queued mode writes have really drained.
     await new Promise<void>(resolve => terminal.write('', resolve))
     if (isDisposed()) {
       return false

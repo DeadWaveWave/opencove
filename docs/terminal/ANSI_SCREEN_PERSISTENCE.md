@@ -72,6 +72,18 @@ delivery; queries already answered during hydration are not answered again. Rest
 must preserve pending wrap: use SerializeAddon cell/style replay, never a CUP column beyond the grid.
 Reset SGR before cursor-row range replay; the range suffix restores the source's current rendition.
 
+Replayed history (presentation snapshots, raw PTY tails, placeholder scrollback) is written into the
+renderer xterm only through `writeTerminalReplayAsync` (`terminalNode/terminalReplayGate.ts`). It
+wraps the chunk in private OSC boundary markers with a per-terminal random token; whatever xterm
+emits on its input channel while parsing that chunk is dropped: query replies (DECRQM `$y`, DA, DSR,
+DECRQSS, colour reports) and reports triggered by restored modes (focus `ESC[O` after `?1004h`). The
+program that asked got its answer when the output first ran and may have exited, so a second answer
+would be typed into the shell. Each replay that dropped replies logs one
+`terminal-replay:replies-suppressed` line, with sequence shapes only, to `runtime-diagnostics.log`.
+`onTerminalLiveInput` is the only reader of xterm's input channel
+(`tests/unit/terminalNode/terminalReplayGate.channels.spec.ts`); live output, including probes that
+arrive during hydration, is still answered.
+
 1. Worker output path:
    - apply sequenced PTY output to `TerminalPresentationSession`
    - trailing-debounce a v11 current-epoch checkpoint and bounded raw tail

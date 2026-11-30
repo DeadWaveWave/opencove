@@ -5,7 +5,7 @@ import type { Terminal } from '@xterm/xterm'
 import type { WorkspaceNodeKind } from '../../types'
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import type { TerminalThemeMode } from './theme'
-import { writeTerminalAsync } from './writeTerminal'
+import { onTerminalLiveInput, writeTerminalReplayAsync } from './terminalReplayGate'
 import { createMountedXtermSession, type XtermSession } from './xtermSession'
 import type { TerminalRendererKind } from './useWebglCanvasTransformCleanupScheduler'
 import type { PreferredTerminalRendererMode } from './preferredRenderer'
@@ -15,7 +15,6 @@ import {
 } from './userInteractionWindow'
 import { shouldReusePreservedXtermSession } from './useTerminalRuntimeSession.support'
 import { fitTerminalNodeToMeasuredSize } from './syncTerminalNodeSize'
-import { suspendTerminalCwdObservation } from './links/terminalCwdObservation'
 
 export function useTerminalPlaceholderSession({
   nodeId,
@@ -177,11 +176,9 @@ export function useTerminalPlaceholderSession({
 
       pendingUserInputBufferRef.current.push({ data, encoding })
     }
-    const dataDisposable = session.terminal.onData(data => {
-      capturePlaceholderInput(data, 'utf8')
-    })
-    const binaryDisposable = session.terminal.onBinary(data => {
-      capturePlaceholderInput(data, 'binary')
+    const inputDisposable = onTerminalLiveInput(session.terminal, {
+      onData: data => capturePlaceholderInput(data, 'utf8'),
+      onBinary: data => capturePlaceholderInput(data, 'binary'),
     })
 
     let isDisposed = false
@@ -193,12 +190,7 @@ export function useTerminalPlaceholderSession({
           containerRef,
           isPointerResizingRef,
         })
-        const suspendedCwdObservation = suspendTerminalCwdObservation(session.terminal)
-        try {
-          await writeTerminalAsync(session.terminal, scrollback ?? '')
-        } finally {
-          suspendedCwdObservation.dispose()
-        }
+        await writeTerminalReplayAsync(session.terminal, scrollback ?? '', { sessionId })
       } catch {
         // placeholder is best-effort; treat write failures as hydrated to unblock UI
       }
@@ -225,8 +217,7 @@ export function useTerminalPlaceholderSession({
     window.addEventListener('opencove-theme-changed', handleThemeChange)
 
     const disposePlaceholderInputCapture = (): void => {
-      dataDisposable.dispose()
-      binaryDisposable.dispose()
+      inputDisposable.dispose()
       disposeInteractionWindow()
     }
 
