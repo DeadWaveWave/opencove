@@ -8,7 +8,7 @@ import {
   validateRiseSection,
 } from '../../../scripts/lib/ratchet.mjs'
 
-const PATH = 'scripts/canvas-state-ratchet.json'
+const PATH = 'scripts/example-ratchet.json'
 
 describe('ratchetTotals', () => {
   it('gives an empty map for a missing baseline', () => {

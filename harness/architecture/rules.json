@@ -390,6 +390,16 @@
           "src/**/presentation/renderer/**/testHarness.ts"
         ],
         "doc": "docs/architecture/ARCHITECTURE.md#windowopencoveapi"
+      },
+      {
+        "id": "architecture.workspaceStoreWriter",
+        "severity": "error",
+        "pattern": "\\bsetWorkspaces\\b|useAppStore\\s*\\.\\s*setState",
+        "allowedPatterns": [
+          "src/app/renderer/shell/hooks/workerSync/workerConnectionState.ts",
+          "src/contexts/workspace/presentation/renderer/utils/managedClaudeCompatibilityNotice.ts"
+        ],
+        "doc": "docs/architecture/ARCHITECTURE.md#workspace-store-writers"
       }
     ],
     "rendererBridge": {

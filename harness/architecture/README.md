@@ -70,6 +70,10 @@ type-only import 反向依赖任何 context。规则可用 `fromPatterns` / `all
 属性访问，并拒绝提取未调用的 `.transaction` 方法。规则按语法检查，字符串和注释不计入。
 DEFERRED 只读例外按文件与最近的具名函数登记，每项须说明理由。新增写事务必须选定写锁模式。
 
+## 禁止文本规则
+
+`checks.forbiddenText` 的每一项逐行匹配 `pattern`，`allowedPatterns` 里的文件除外；`severity` 为 `error` 时任何发现都会让 `pnpm arch:check` 失败。除 `architecture.windowOpenCoveApiBoundary`（`warn`，进入 ratchet）外，`architecture.workspaceStoreWriter`（`error`）接管了已退役的画布状态棘轮的 `workspace-writer` 计数器：`setWorkspaces` 与 `useAppStore.setState` 只允许出现在两个文件里，`workerConnectionState.ts`（写连接状态，不是 workspace）和 `managedClaudeCompatibilityNotice.ts`（`@compat-file`，写持久化提示）。每个例外都是一个具体文件路径，不是 glob，`tests/workspaceStoreWriter.spec.ts` 对此有断言。规则按行读取，所以跨行的写法会漏掉；`setWorkspaces` 已从 store 类型中删除，那种写法无法编译。
+
 ## 类型感知规则
 
 `checks.canvasHookChannels` 是第一条读取 TypeScript checker 的规则（共用的程序构建在 `lib/type-program.mjs`，分析器在 `lib/canvas-hook-channels.mjs`）。

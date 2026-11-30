@@ -113,40 +113,14 @@ const ALLOWED_FILES: Record<string, readonly string[]> = {
     'src/app/renderer/shell/components/useSpaceArchiveReplayWheelGestures.ts',
   ],
   setIsCanvasWheelGestureCaptureActive: ['~/hooks/useTrackpadGestures.ts'],
-  // Retired by S9 (PR 1): input state goes to its owner. The Shift key is private state of the
-  // view (`view/useShiftKeyHeld.ts`) and the pointer handlers read `event.shiftKey`; the Space
-  // navigation cursor is `ui.spaceNavigationAnchorId` of the canvas store, per workspace; the
-  // pane-click suppression is the private memory of `useIgnoredPaneClick`, which hands out only
-  // its two operations.
-  isShiftPressedRef: [],
-  setIsShiftPressed: [],
-  spaceNavigationAnchorIdRef: [],
-  ignoreNextPaneClickRef: ['~/hooks/useIgnoredPaneClick.ts'],
-  // Retired by S9 (PR 2): the marquee session, the node drag gesture's shared facts and the
-  // drag-surface mode live in the canvas store (`interaction.selectionDraft`, `interaction.nodeDrag`
-  // and `selection.dragSurfaceMode`), written by named commands. The pending scrollbacks are
-  // private to the node store, which no longer returns them.
-  selectionDraftRef: [],
-  exclusiveNodeDragAnchorIdRef: [],
-  isNodeDraggingRef: [],
-  nodeDragPointerAnchorRef: [],
-  dragBaselinePositionByIdRef: [],
-  dragBaselineSpaceRectByIdRef: [],
-  pendingScrollbackByNodeRef: [],
+  // Retired by S9 (PR 1 and 2): the Shift key, the Space navigation cursor, the marquee session,
+  // the node drag gesture's shared facts and the setters of the view's families left the hook and
+  // component boundaries. Their names are not pinned here any more: the type-aware rule
+  // `architecture.canvasHookStateRef` and `architecture.canvasHookStateSetter`
+  // (`harness/architecture/rules.json`, S9 PR 3) reads types and sees what a name cannot, and
+  // `hooks/retiredChannels.types.spec.ts` keeps the fields the canvas state and the hooks lost.
+  // The deleted hook that held the drag reset stays pinned:
   useWorkspaceCanvasWorkspaceReset: [],
-  // The setters S9 PR 1 and PR 2 removed from hook and component boundaries. What is left is the
-  // private `useState` of the one file that owns the state; the names appear in no other file, so a
-  // hook that takes one as a parameter again fails here until the type-aware rule (S9 PR 3) lands.
-  setOpenSubmenu: [
-    'src/contexts/workspace/presentation/renderer/components/NoteNodeActionsMenu.tsx',
-    '~/view/WorkspaceContextMenu.tsx',
-    '~/view/WorkspaceSpaceActionMenu.tsx',
-  ],
-  setBranchRename: ['~/view/WorkspaceSpaceRegionsOverlay.tsx'],
-  setExpandedDirectoryUris: ['~/view/WorkspaceSpaceExplorerOverlayBody.tsx'],
-  setDropTargetDirectoryUri: ['~/view/WorkspaceSpaceExplorerOverlay.actions.ts'],
-  setSelectionDraft: [],
-  setLabelColorFilter: ['~/hooks/useLabelColorFilter.ts'],
   // Retired by S9 (PR 4): the document reaches the canvas by subscription, and Inner subscribes to
   // nothing. The canvas state hook, the lifecycle, runtime, view model and menu action pass-throughs
   // and the explorer adapter are gone; their parts went to the leaves and to `CanvasEffects`. The
@@ -160,6 +134,8 @@ const ALLOWED_FILES: Record<string, readonly string[]> = {
   useWorkspaceCanvasRuntimeIntegrations: [],
   useWorkspaceCanvasViewModel: [],
   useWorkspaceCanvasMenuActions: [],
+  // Retired by S9 (PR 5): Inner calls the role actions; the leaves read the canvas commands.
+  useWorkspaceCanvasRoleUi: [],
   useCanvasSpaceExplorer: [],
   onActiveSpaceChange: [],
   onMinimapVisibilityChange: [

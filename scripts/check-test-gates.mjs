@@ -33,7 +33,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { listRepositoryFiles } from './lib/repo-files.mjs'
 import { guardRatchetUpdate, parseAcceptRises } from './lib/ratchet-git.mjs'
-import { totalOf } from './lib/canvas-state-ratchet.mjs'
+import { totalOf } from './lib/ratchet.mjs'
 import {
   compareTestGatesRatchet,
   evaluateTestGates,

@@ -18,8 +18,8 @@ afterEach(() => {
   removeFixtureDirectories()
 })
 
-const PATH = 'scripts/canvas-state-ratchet.json'
-const LABEL = 'canvas-state-ratchet'
+const PATH = 'scripts/example-ratchet.json'
+const LABEL = 'example-ratchet'
 
 function guard(
   root: string,
