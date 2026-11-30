@@ -18,10 +18,8 @@ import {
   setHomeWorkerWebUiSettings,
 } from '../../../contexts/settings/infrastructure/homeWorker/homeWorkerConfigMutations'
 import { invokeLocalWorkerConfiguration } from './localWorkerConfigurationClient'
-import {
-  createLeaseReleaseErrorReporter,
-  withHomeWorkerConfigLease,
-} from '../../../contexts/settings/infrastructure/homeWorker/homeWorkerConfigLease'
+import { withProfileOwnerLock } from './profileOwnerGate'
+import { ensureConfigUnderOwnerLock } from './ensureConfigUnderOwnerLock'
 import { resolveOwnedLocalWorkerConfigurationState } from './localWorkerManager'
 
 async function readLiveConfig(connection: WorkerConnectionInfoDto) {
@@ -74,23 +72,31 @@ export function createHomeWorkerConfigurationRouter(options: {
     if (connection) {
       return await mutateLiveOwner(connection)
     }
-    return await withHomeWorkerConfigLease(
-      options.userDataPath,
-      async () => {
-        const ownerConnection = await resolveMutationConnection()
-        return ownerConnection ? await mutateLiveOwner(ownerConnection) : await mutateOffline()
-      },
-      {
-        onReleaseError: createLeaseReleaseErrorReporter('opencove', text =>
-          process.stderr.write(text),
-        ),
-      },
-    )
+    const result = await withProfileOwnerLock(options.userDataPath, async () => {
+      // Defence against pre-#523 Workers, which do not hold the owner lock.
+      const ownerConnection = await resolveMutationConnection()
+      return ownerConnection ? await mutateLiveOwner(ownerConnection) : await mutateOffline()
+    })
+    if (result.status === 'acquired') {
+      return result.value
+    }
+    // Main never waits for the lock: a Worker owns the profile. It may have become ready meanwhile.
+    const ownerConnection = await resolveMutationConnection()
+    if (ownerConnection) {
+      return await mutateLiveOwner(ownerConnection)
+    }
+    throw createAppError('worker.unavailable', {
+      debugMessage:
+        'Another process owns this profile; the configuration cannot be changed offline.',
+    })
   }
 
   const readStoredConfig = async (): Promise<HomeWorkerConfigDto> =>
     options.ensureMissingConfig
-      ? await ensureHomeWorkerConfig(options.userDataPath, options.configOptions)
+      ? await ensureConfigUnderOwnerLock(options.userDataPath, {
+          ensure: () => ensureHomeWorkerConfig(options.userDataPath, options.configOptions),
+          read: () => readHomeWorkerConfig(options.userDataPath, options.configOptions),
+        })
       : await readHomeWorkerConfig(options.userDataPath, options.configOptions)
   const readSnapshot = async (): Promise<HomeWorkerConfigurationSnapshotDto> => {
     const owner = await resolveOwnedLocalWorkerConfigurationState()

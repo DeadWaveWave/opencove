@@ -31,6 +31,13 @@ vi.mock('../../../src/contexts/settings/infrastructure/homeWorker/homeWorkerConf
   readHomeWorkerConfig: (...args: unknown[]) => mocks.readHomeWorkerConfig(...args),
 }))
 
+vi.mock('../../../src/app/main/worker/profileOwnerGate', () => ({
+  withProfileOwnerLock: async (_path: string, operation: () => Promise<unknown>) => ({
+    status: 'acquired',
+    value: await operation(),
+  }),
+}))
+
 vi.mock('../../../src/app/main/worker/localWorkerManager', () => ({
   startLocalWorker: (...args: unknown[]) => mocks.startLocalWorker(...args),
 }))

@@ -126,7 +126,7 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
 | Managed SSH operation | runtime state | topology application operation owner | accepted prepare/repair + fenced phase/settlement | none; new prepare probes remote truth |
 | Endpoint overview/progress | UI projection | renderer endpoint overview projection owner | accepted overview + serialized queries | query Worker again |
 | endpoint/mount registry | durable fact | topology store | endpoint/mount commands | topology files |
-| Home Worker Web access intent | durable fact | serialized Home Worker config store | live Worker owner; Main only while Worker absent | `home-worker.json` |
+| Home Worker Web access intent | durable fact | serialized Home Worker config store | live Worker owner; Main only while holding the profile owner lock | `home-worker.json` |
 | Web listener/auth generation | runtime state | Worker Web access runtime | serialized apply/revoke | durable Web access intent |
 | task fields | durable fact | task/workspace model | task mutation | SQLite |
 | task-agent relation | durable fact | task/agent usecase | launch/bind/close mutation | SQLite |
@@ -314,9 +314,7 @@ runs the native gate separately.
 
 ## Local Worker persistence ownership
 
-- I1：一个 userData 最多只有一个 Worker 持有 persistence 写入权。Worker 在任何
-  userData 状态写入前获取 `opencove-worker-owner.lock.db` 的 SQLite EXCLUSIVE 锁；
-  连接保持打开直到 persistence 关闭，进程死亡由内核释放锁。
+- I1：一个 userData 最多只有一个进程持有该 profile 持久文件（`opencove.db`、`home-worker.json`）的写入权，即 `opencove-worker-owner.lock.db` SQLite EXCLUSIVE 锁的持有者。Worker 在任何读取或写入前获取并持有到退出；Main 只在修复过期文件或无 Worker 时离线修改 `home-worker.json` 时、经同一进程内闸门短暂获取，busy 时路由到活跃 Worker 或返回 `worker.unavailable`，从不等待。进程死亡由内核释放锁。旧版本 Desktop 仅凭旧的目录 lease 做离线写入时，不与新版本 Worker 的启动串行化（升级时应先停止旧版）。
 - I2：只有 owner 释放自己的锁。永久锁数据库不得删除；`opencove-worker.lock`
   仅是 discovery/upgrade metadata，包含 PID 和每次启动的 `instanceId`。
   release 仅在两者仍匹配时删除 metadata，且在删除完成后才关闭内核锁。

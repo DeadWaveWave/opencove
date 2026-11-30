@@ -101,6 +101,14 @@ describe('main process Wayland IME flags', () => {
         },
       }))
 
+      // First-run configuration creation takes the profile owner lock, a native SQLite handle.
+      vi.doMock('../../../src/app/main/worker/profileOwnerGate', () => ({
+        withProfileOwnerLock: async (_path: string, operation: () => Promise<unknown>) => ({
+          status: 'acquired',
+          value: await operation(),
+        }),
+      }))
+
       vi.doMock('../../../src/app/main/ipc/registerIpcHandlers', () => ({
         registerIpcHandlers: () => ({ dispose }),
       }))
