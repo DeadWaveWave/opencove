@@ -56,3 +56,24 @@ export function readRepeatedWorkerFlagValues(argv: readonly string[], flag: stri
 
   return values
 }
+
+export type WorkerStartedBy = 'cli' | 'desktop' | 'managed'
+
+export function resolveStartedBy(argv: readonly string[]): WorkerStartedBy {
+  const raw = readWorkerFlagValue(argv, '--started-by')
+  if (!raw) {
+    return 'cli'
+  }
+
+  if (raw === 'cli' || raw === 'desktop' || raw === 'managed') {
+    return raw
+  }
+
+  throw new Error(`[worker] invalid --started-by: ${raw}`)
+}
+
+export function selectWorkerComposition(
+  startedBy: WorkerStartedBy,
+): 'desktop-managed' | 'control-surface' {
+  return startedBy === 'desktop' ? 'desktop-managed' : 'control-surface'
+}

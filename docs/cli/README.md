@@ -82,7 +82,7 @@ Exit 5 also covers operations missing from an older Worker. Restart or update Op
 没有 URL 时，`--user-data` 优先于 `OPENCOVE_USER_DATA_DIR`；显式 profile 不回退到其他目录。
 未指定 profile 时搜索平台应用数据目录中的 `opencove-dev` 和 `opencove`。
 普通命令检查 `control-surface.json` 和 `worker-control-surface.json`，忽略无效/已退出 PID；多个有效连接记录返回歧义错误。
-`worker status/stop` 使用本地生命周期模块，仅检查 worker 记录；不接受 `--endpoint`。
+`worker status/stop` 使用本地生命周期模块，仅检查 worker 记录；不接受 `--endpoint`。`worker stop` 拒绝停止 `startedBy: "managed"` 的托管部署 Worker（需 `--force`）。
 Space locator 不推断 cwd：使用 `--space`、`--space-name` 或 `--worker` 与 `--branch`/`--path`，必要时用 `--project` 收窄。
 
 `node create` 支持 `--root-canvas`，在项目画布上创建、不加入任何 Space；外部调用需同时指定 `--project <selector>`。在 OpenCove 内不指定目标时，`node create` 使用调用者节点的当前 Space，或在调用者不属于任何 Space 时使用 root canvas。`node list` 在后一种情况下默认列整个项目；`node list --root-canvas` 仅列 root 节点。显式 `--project` 单独用于创建仍会报错，需补 Space 目标或 `--root-canvas`。未指定 x/y 时，在 OpenCove 内优先放在你的节点或所在 Space 旁边；调用者节点属于其他项目时从原点寻找空位，不保证可见；若会话绑定的节点已删除，需从有效节点继续；用 `--focus` 显示新节点。详见 [Canvas node control](CANVAS_NODE_CONTROL.md)。

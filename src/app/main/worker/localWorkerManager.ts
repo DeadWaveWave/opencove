@@ -58,7 +58,7 @@ function toDto(info: {
   token: string
   createdAt: string
   appVersion: string | null
-  startedBy?: 'cli' | 'desktop'
+  startedBy?: 'cli' | 'desktop' | 'managed'
 }): WorkerConnectionInfoDto {
   return {
     version: info.version,

@@ -25,7 +25,7 @@ export interface RegisterControlSurfaceHttpServerOptions {
   enableAgentTurnArchive?: boolean
   requestManagedShutdown?: () => void
   connectionFileName?: string
-  connectionStartedBy?: 'cli' | 'desktop'
+  connectionStartedBy?: 'cli' | 'desktop' | 'managed'
   approvedWorkspaces: ApprovedWorkspaceStore
   ptyRuntime: ControlSurfacePtyRuntime & { dispose?: () => void | Promise<void> }
   ownsPtyRuntime?: boolean

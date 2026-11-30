@@ -17,7 +17,9 @@ export function parseWorkerReadyPayload(value: unknown): WorkerConnectionInfoDto
       ? record.appVersion.trim()
       : null
   const startedBy =
-    record.startedBy === 'cli' || record.startedBy === 'desktop' ? record.startedBy : null
+    record.startedBy === 'cli' || record.startedBy === 'desktop' || record.startedBy === 'managed'
+      ? record.startedBy
+      : null
 
   if (!hostname || !port || !token || !pid || !version || !createdAt) {
     return null

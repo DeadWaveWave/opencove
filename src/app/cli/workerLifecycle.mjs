@@ -77,7 +77,7 @@ export function isProcessAlive(pid) {
 }
 
 function normalizeStartedBy(value) {
-  return value === 'cli' || value === 'desktop' ? value : 'unknown'
+  return value === 'cli' || value === 'desktop' || value === 'managed' ? value : 'unknown'
 }
 
 function normalizeConnectionInfo(value, userDataPath, processAlive) {
@@ -283,6 +283,13 @@ export async function stopWorkerLifecycle(options = {}) {
   }
 
   const force = options.force === true
+
+  if (target.startedBy === 'managed' && !force) {
+    throw new WorkerLifecycleError(
+      'managed_worker',
+      `[opencove] refusing to stop managed worker pid ${target.pid}: it belongs to a managed deployment; pass --force to override.`,
+    )
+  }
 
   if (target.startedBy !== 'cli' && !force) {
     throw new WorkerLifecycleError(

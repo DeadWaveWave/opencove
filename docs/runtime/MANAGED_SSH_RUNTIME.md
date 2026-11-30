@@ -66,6 +66,8 @@ The Worker grants maintenance only when no accepted operation or live/pending te
 An idle shell and a standby Agent are still live work. Admission freezes synchronously with the idle
 decision. Maintenance calls require the expected instance ID and operation lease. The Worker stops
 itself through its graceful disposal path; the controller does not kill a PID inferred from a port.
+Managed Workers publish `startedBy: managed` in their connection file, and `opencove worker stop`
+refuses them without `--force`; a managed launcher never reuses another Worker.
 
 After the old Worker releases its profile, the controller snapshots persistent files and uses the
 SQLite backup API to capture committed WAL content. Migration preflight uses a separate snapshot copy.

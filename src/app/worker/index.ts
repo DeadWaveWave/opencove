@@ -31,7 +31,12 @@ import {
   cleanupLegacyManagedHooksAtStartup,
   reportLegacyManagedHookCleanupFailures,
 } from '../../contexts/agent/infrastructure/cleanupLegacyManagedHooksAtStartup'
-import { readRepeatedWorkerFlagValues, readWorkerFlagValue } from './workerCliArguments'
+import {
+  readRepeatedWorkerFlagValues,
+  readWorkerFlagValue,
+  resolveStartedBy,
+  selectWorkerComposition,
+} from './workerCliArguments'
 import { createWorkerShutdown } from './workerShutdown'
 import { getRuntimeBuildIdentity } from '../../shared/runtime/runtimeBuildIdentity'
 import { configureWorkerEnvironment } from './environment'
@@ -70,19 +75,6 @@ function resolveParentPid(argv: string[]): number | null {
 
 function hasFlag(argv: string[], flag: string): boolean {
   return argv.includes(flag)
-}
-
-function resolveStartedBy(argv: string[]): 'cli' | 'desktop' {
-  const raw = readWorkerFlagValue(argv, '--started-by')
-  if (!raw) {
-    return 'cli'
-  }
-
-  if (raw === 'cli' || raw === 'desktop') {
-    return raw
-  }
-
-  throw new Error(`[worker] invalid --started-by: ${raw}`)
 }
 
 async function main(): Promise<void> {
@@ -230,7 +222,7 @@ async function main(): Promise<void> {
   }
   const startServer = async () => {
     const candidate =
-      startedBy === 'desktop'
+      selectWorkerComposition(startedBy) === 'desktop-managed'
         ? createDesktopManagedControlSurface({
             server: serverOptions,
             initialConfig: await readHomeWorkerConfigFile(userDataPath),
@@ -244,7 +236,7 @@ async function main(): Promise<void> {
   const info = await server.ready
   process.stdout.write(`${JSON.stringify(info)}\n`)
   process.stderr.write(
-    `[opencove-worker] ${startedBy === 'desktop' ? 'private control' : 'control surface'}: http://${info.hostname}:${info.port}/\n`,
+    `[opencove-worker] ${selectWorkerComposition(startedBy) === 'desktop-managed' ? 'private control' : 'control surface'}: http://${info.hostname}:${info.port}/\n`,
   )
   const desktopWebStatus =
     'getWebAccessStatus' in server

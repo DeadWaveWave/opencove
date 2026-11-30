@@ -6,7 +6,7 @@ export interface WorkerConnectionInfoDto {
   token: string
   createdAt: string
   appVersion: string | null
-  startedBy?: 'cli' | 'desktop'
+  startedBy?: 'cli' | 'desktop' | 'managed'
 }
 
 export interface WorkerStatusResult {

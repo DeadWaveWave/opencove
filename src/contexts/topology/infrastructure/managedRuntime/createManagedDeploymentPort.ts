@@ -113,7 +113,7 @@ export async function createManagedDeploymentPort(options: {
             `--port=${options.connection.port}`,
             `--token=${options.connection.token}`,
             `--user-data=${options.profile}`,
-            '--started-by=cli',
+            '--started-by=managed',
           ],
           {
             stdio: ['ignore', log.fd, log.fd],
