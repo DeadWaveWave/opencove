@@ -26,7 +26,9 @@ export interface CliIo {
   isProcessAlive?(pid: number): boolean
 }
 /** `channel` is the CLI runtime's channel (`source` checkout → `dev`, installed → `stable`). */
-export function createNodeCliIo(options: { channel?: ProfileChannel } = {}): CliIo {
+export function createNodeCliIo(
+  options: { channel?: ProfileChannel | (() => ProfileChannel) } = {},
+): CliIo {
   const controller = new AbortController()
   let cancelledOutput = false
   const interrupt = () => controller.abort(new CliError('cli.interrupted', 130, 'Interrupted'))
@@ -108,7 +110,8 @@ export function createNodeCliIo(options: { channel?: ProfileChannel } = {}): Cli
     defaultProfiles() {
       const appDataDirectory = resolveAppDataDirectory(process.platform, process.env, os.homedir())
       const primary = resolveDefaultProfileDirectory({
-        channel: options.channel ?? 'stable',
+        channel:
+          typeof options.channel === 'function' ? options.channel() : (options.channel ?? 'stable'),
         appDataDirectory,
         env: process.env,
       })

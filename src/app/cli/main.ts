@@ -1,8 +1,7 @@
 import { run } from './core/run'
-import { createNodeCliIo } from './core/io'
+import { createCliIoForRuntime } from './profileChannel'
 import { resolveCliRuntime } from './runtime.mjs'
-// A source checkout is the development channel; installed and standalone CLIs are stable.
-const io = createNodeCliIo({ channel: resolveCliRuntime().kind === 'source' ? 'dev' : 'stable' })
+const io = createCliIoForRuntime(resolveCliRuntime)
 try {
   process.exitCode = await run(process.argv.slice(2), io)
 } finally {
