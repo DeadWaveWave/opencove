@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { getPtyEventHub } from '@app/renderer/shell/utils/ptyEventHub'
 import { createRollingTextBuffer } from '../../utils/rollingTextBuffer'
 import { createRuntimeTerminalInputBridge } from './createRuntimeTerminalInputBridge'
+import { observeTerminalTitle } from './terminalTitleObserver'
 import {
   clearCachedTerminalScreenStateInvalidation,
   getCachedTerminalScreenState,
@@ -227,6 +228,7 @@ export function useTerminalRuntimeSession({
         return true
       },
     })
+    const titleObserver = observeTerminalTitle(terminal, sessionId)
     const openCodeThemeBridge = createOptionalOpenCodeThemeBridge({
       terminalProvider,
       terminal,
@@ -429,6 +431,7 @@ export function useTerminalRuntimeSession({
       runtimeInputBridge.dispose()
       pendingUserInputBuffer.length = 0
       openCodeThemeBridge?.dispose()
+      titleObserver.dispose()
       if (isInvalidated) {
         cancelScrollbackPublish()
         clearCachedTerminalScreenStateInvalidation(nodeId, sessionId)

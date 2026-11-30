@@ -47,12 +47,13 @@ function waitForRetry(delayMs: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
+// The window shows its provider session's title, new or resumed, until the user names the
+// window. Task agents keep the task's title.
 function isDirectAgentTitleTarget(node: Node<TerminalNodeData>, runtimeSessionId: string): boolean {
   return (
     node.data.kind === 'agent' &&
     node.data.agent !== null &&
     node.data.sessionId === runtimeSessionId &&
-    node.data.agent.launchMode === 'new' &&
     node.data.agent.taskId === null &&
     node.data.titlePinnedByUser !== true
   )

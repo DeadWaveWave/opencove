@@ -6,12 +6,12 @@ import type { AgentSessionSummary, TerminalSessionMetadataEvent } from '@shared/
 import type { TerminalNodeData } from '../../../types'
 import {
   applyAgentSessionTitleToNodes,
-  isAgentNodeAwaitingSessionTitle,
   isAgentSessionTitleSyncTargetCurrent,
   loadAgentSessionTitle,
   resolveAgentSessionTitleSyncTarget,
 } from '../../../utils/agentSessionTitleSync'
 import { projectAgentRuntimeObservation } from '../../../utils/agentRuntimeObservation'
+import { onTerminalTitleChanged } from '../../../utils/terminalTitleSignal'
 import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 
@@ -88,25 +88,19 @@ export function useWorkspaceCanvasPtyTaskCompletion({
     const metadataByRuntimeSessionId = new Map<string, TerminalSessionMetadataEvent>()
     let disposed = false
 
-    const startTitleSync = (event: TerminalSessionMetadataEvent, restart: boolean): void => {
+    // `refresh` re-reads the title of an already bound session: a turn ended, or the agent
+    // retitled its terminal (Claude Code's `/rename` ends no turn). The window follows the
+    // provider's title until the user names the window in OpenCove.
+    const startTitleSync = (event: TerminalSessionMetadataEvent, refresh: boolean): void => {
       const titleSyncTarget = resolveAgentSessionTitleSyncTarget(readDocument().nodes, event)
 
       if (!titleSyncTarget || !hasSessionCatalog) {
         return
       }
 
-      if (
-        restart &&
-        !readDocument().nodes.some(
-          node => node.id === titleSyncTarget.nodeId && isAgentNodeAwaitingSessionTitle(node),
-        )
-      ) {
-        return
-      }
-
       const syncKey = `${titleSyncTarget.runtimeSessionId}:${titleSyncTarget.resumeSessionId}`
       const previousSync = titleSyncByNodeId.get(titleSyncTarget.nodeId)
-      if (previousSync?.key === syncKey && !restart) {
+      if (previousSync?.key === syncKey && !refresh) {
         return
       }
 
@@ -136,14 +130,23 @@ export function useWorkspaceCanvasPtyTaskCompletion({
       })
     }
 
+    const refreshTitle = (sessionId: string): void => {
+      const metadata = metadataByRuntimeSessionId.get(sessionId)
+      if (metadata) {
+        startTitleSync(metadata, true)
+      }
+    }
+
+    // Standby can be re-broadcast while idle; only the transition into it ends a turn.
+    const lastStateBySessionId = new Map<string, string>()
     const unsubscribeState = ptyEventHub.onState(event => {
-      if (event.state === 'standby') {
-        const metadata = metadataByRuntimeSessionId.get(event.sessionId)
-        if (metadata) {
-          startTitleSync(metadata, true)
-        }
+      const previousState = lastStateBySessionId.get(event.sessionId)
+      lastStateBySessionId.set(event.sessionId, event.state)
+      if (event.state === 'standby' && previousState !== 'standby') {
+        refreshTitle(event.sessionId)
       }
     })
+    const unsubscribeTerminalTitle = onTerminalTitleChanged(refreshTitle)
 
     const unsubscribeMetadata = ptyEventHub.onMetadata(event => {
       metadataByRuntimeSessionId.set(event.sessionId, event)
@@ -160,7 +163,9 @@ export function useWorkspaceCanvasPtyTaskCompletion({
       titleSyncByNodeId.forEach(sync => sync.abortController.abort())
       titleSyncByNodeId.clear()
       metadataByRuntimeSessionId.clear()
+      lastStateBySessionId.clear()
       unsubscribeState()
+      unsubscribeTerminalTitle()
       unsubscribeMetadata()
     }
   }, [hasSessionCatalog, readDocument, workspaceId])

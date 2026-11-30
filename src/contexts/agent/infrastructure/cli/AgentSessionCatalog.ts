@@ -15,14 +15,8 @@ import { listCodexSessions } from './AgentSessionCatalog.codex'
 import { listPiSessions } from './AgentSessionCatalog.pi'
 import { readSessionFileWithCache } from './AgentSessionCatalog.cache'
 import type { AgentSessionTitleCacheStore } from './AgentSessionTitleCacheStore'
-import {
-  JSONL_DEEP_SCAN_MAX_BYTES,
-  normalizeSessionPreview,
-  parseClaudeAiTitle,
-  parseClaudeFirstUserPreview,
-  parseGeminiFirstUserPreview,
-  readFirstMatchingJsonlValue,
-} from './AgentSessionCatalog.preview'
+import { readClaudeFirstPrompt, readClaudeSessionTitle } from './AgentSessionCatalog.claudeTitle'
+import { normalizeSessionPreview, parseGeminiFirstUserPreview } from './AgentSessionCatalog.preview'
 import {
   isNonNull,
   normalizeOptionalString,
@@ -47,6 +41,15 @@ function normalizeSessionIdFromPath(filePath: string): string | null {
   }
 
   return normalizeOptionalString(basename(filePath, '.jsonl'))
+}
+
+// Bump when the Claude title rules change: persisted titles from older rules are recomputed.
+const CLAUDE_SESSION_TITLES_FORMAT = 2
+
+interface ClaudeSessionTitles {
+  format: typeof CLAUDE_SESSION_TITLES_FORMAT
+  title: string | null
+  preview: string | null
 }
 
 function toClaudeProjectDirs(cwd: string): string[] {
@@ -142,19 +145,30 @@ async function listClaudeSessions(
 
       try {
         const stats = await fs.stat(filePath)
-        const { title, preview } = await readSessionFileWithCache(
+        const { title, preview } = await readSessionFileWithCache<ClaudeSessionTitles>(
           filePath,
           { mtimeMs: stats.mtimeMs, size: stats.size },
           async () => {
-            // preview(首条用户消息)在文件开头,默认 64KB 上限足够;
-            // ai-title 可能埋得很深,需深度扫描(命中即停,内存仍受控)。
-            const [firstUserPreview, aiTitle] = await Promise.all([
-              readFirstMatchingJsonlValue(filePath, parseClaudeFirstUserPreview),
-              readFirstMatchingJsonlValue(filePath, parseClaudeAiTitle, JSONL_DEEP_SCAN_MAX_BYTES),
+            // The first prompt sits at the head of the file; titles are re-appended at its tail.
+            const [firstUserPreview, sessionTitle] = await Promise.all([
+              readClaudeFirstPrompt(filePath, stats.size),
+              readClaudeSessionTitle(filePath, stats.size, sessionId),
             ])
-            return { title: aiTitle ?? firstUserPreview, preview: firstUserPreview }
+            return {
+              format: CLAUDE_SESSION_TITLES_FORMAT,
+              title: sessionTitle ?? firstUserPreview,
+              preview: firstUserPreview,
+            }
           },
-          titleCache ? { store: titleCache, provider: 'claude-code' } : undefined,
+          titleCache
+            ? {
+                store: titleCache,
+                provider: 'claude-code',
+                accepts: value =>
+                  (value as Partial<ClaudeSessionTitles> | null)?.format ===
+                  CLAUDE_SESSION_TITLES_FORMAT,
+              }
+            : undefined,
         )
         return {
           sessionId,
