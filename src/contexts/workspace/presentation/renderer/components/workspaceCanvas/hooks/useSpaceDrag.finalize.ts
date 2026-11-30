@@ -22,7 +22,29 @@ export interface ProjectedSpaceDragLayout {
 export function projectWorkspaceSpaceDragLayout(
   input: SpaceDragLayoutInput,
 ): ProjectedSpaceDragLayout {
-  return projectSpaceDragWithCollapse(input, projectSpaceDragLayout)
+  return projectSpaceDragWithCollapse(withCommittedBaseline(input), projectSpaceDragLayout)
+}
+
+/**
+ * The drag's baseline of a window it does not hold is where `nodes` has it now: a window that
+ * something else moved during the drag is pushed from its new place (#760). The windows of the
+ * overlay keep the drag-start place; the ones the Space carries are planned from their own
+ * `initialNodePositions` anyway. One map per frame, O(n).
+ */
+function withCommittedBaseline(input: SpaceDragLayoutInput): SpaceDragLayoutInput {
+  const { heldNodeIds, dragState, nodes } = input
+  if (!heldNodeIds) {
+    return input
+  }
+
+  const allNodePositions = new Map(dragState.allNodePositions)
+  for (const node of nodes) {
+    if (allNodePositions.has(node.id) && !heldNodeIds.has(node.id)) {
+      allNodePositions.set(node.id, { x: node.position.x, y: node.position.y })
+    }
+  }
+
+  return { ...input, dragState: { ...dragState, allNodePositions } }
 }
 
 function projectSpaceDragLayout({
@@ -204,6 +226,7 @@ export function finalizeWorkspaceSpaceDrag({
   dragState,
   dx,
   dy,
+  heldNodeIds,
   resolveResizedRect,
   updateCanvasDocument,
   endLiveNodes,
@@ -212,6 +235,7 @@ export function finalizeWorkspaceSpaceDrag({
   dragState: SpaceDragState
   dx: number
   dy: number
+  heldNodeIds: ReadonlySet<string>
   resolveResizedRect: ResolveResizedRect
   updateCanvasDocument: UpdateCanvasDocument
   endLiveNodes: CanvasInteractionCommands['endLiveNodes']
@@ -229,6 +253,7 @@ export function finalizeWorkspaceSpaceDrag({
         nodes: prevNodes,
         spaces: prevSpaces,
         resolveResizedRect,
+        heldNodeIds,
       })
       let hasChanged = false
       const nextNodes = prevNodes.map(node => {

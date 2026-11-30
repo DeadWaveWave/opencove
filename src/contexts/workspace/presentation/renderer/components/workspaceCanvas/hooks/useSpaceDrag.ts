@@ -23,6 +23,7 @@ import {
   useReadCanvasInteraction,
   useReadCanvasSelection,
 } from '../../../store/canvasStoreContext'
+import { liveNodeIds } from '../../../utils/canvasLiveNodes'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 
 interface UseSpaceDragParams {
@@ -124,11 +125,12 @@ export function useWorkspaceCanvasSpaceDrag({ workspaceId, reactFlow }: UseSpace
         dx,
         dy,
         readDocument,
+        heldNodeIds: liveNodeIds(readInteraction().liveNodes),
         publishLiveNodes,
         setSpaceDragFramePreview,
       })
     },
-    [publishLiveNodes, readDocument, setSpaceDragFramePreview],
+    [publishLiveNodes, readDocument, readInteraction, setSpaceDragFramePreview],
   )
 
   const cancelScheduledSpaceDragPreview = useCallback(() => {
@@ -183,13 +185,14 @@ export function useWorkspaceCanvasSpaceDrag({ workspaceId, reactFlow }: UseSpace
         dragState,
         dx,
         dy,
+        heldNodeIds: liveNodeIds(readInteraction().liveNodes),
         resolveResizedRect: resolveResizedSpaceRect,
         updateCanvasDocument,
         endLiveNodes,
         setSpaceDragFramePreview,
       })
     },
-    [endLiveNodes, setSpaceDragFramePreview, updateCanvasDocument],
+    [endLiveNodes, readInteraction, setSpaceDragFramePreview, updateCanvasDocument],
   )
 
   const applySpaceClickSelection = useCallback(

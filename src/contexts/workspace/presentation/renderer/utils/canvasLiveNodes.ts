@@ -65,6 +65,11 @@ export function toLiveNodes(
   return entries
 }
 
+/** The ids the overlay holds: the windows a gesture owns. A fresh set; empty without an overlay. */
+export function liveNodeIds(overlay: LiveNodes | null): Set<string> {
+  return new Set(overlay ? overlay.keys() : [])
+}
+
 /** The same ids with the same positions and flags (`undefined` and `false` agree). */
 export function areLiveNodesEqual(left: LiveNodes | null, right: LiveNodes | null): boolean {
   if (left === right) {
