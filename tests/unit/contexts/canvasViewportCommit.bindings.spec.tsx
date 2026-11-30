@@ -207,7 +207,7 @@ async function mount(): Promise<void> {
   storeWrites = 0
 }
 
-describe('the commit point as the lifecycle bindings wire it', () => {
+describe('the commit point as CanvasEffects wires it', () => {
   it("commits B's focused camera when a switch carries a focus request that is placed instantly", async () => {
     // reduced motion: the entry places the target with duration 0, inside the switch commit
     Object.defineProperty(window, 'matchMedia', {

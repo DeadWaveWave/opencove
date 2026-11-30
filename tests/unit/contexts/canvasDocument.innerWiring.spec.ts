@@ -210,3 +210,23 @@ describe('Inner keeps no Space drag preview', () => {
     )
   })
 })
+
+// S9 of #647: `CanvasEffects` is the host's later sibling, so its effects run after the host
+// subtree's, as Inner's own did; rendered before it, the entry would place the camera before React
+// Flow has its pan-zoom instance. Inner subscribes to nothing and renders no document reaction.
+describe('Inner composes the host and the effects in the order the camera needs', () => {
+  it('renders the effects after the host, and the selection sync before both', () => {
+    const sync = source.indexOf('<NodesSelectionActiveSync')
+    const host = source.indexOf('<CanvasFlowHost')
+    const effects = source.indexOf('<CanvasEffects')
+    expect(sync).toBeGreaterThan(-1)
+    expect(host).toBeGreaterThan(sync)
+    expect(effects).toBeGreaterThan(host)
+  })
+
+  it('names no subscription to the document, the selection or the ui slice', () => {
+    expect(source).not.toMatch(
+      /\b(useCanvasDocument|useCanvasSelection|useCanvasUi|useCanvasInteraction|useStore)\(/,
+    )
+  })
+})
