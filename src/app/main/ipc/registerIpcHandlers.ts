@@ -7,6 +7,7 @@ import { registerTaskIpcHandlers } from '../../../contexts/task/presentation/mai
 import { registerClipboardIpcHandlers } from '../../../contexts/clipboard/presentation/main-ipc/register'
 import { registerWorkspaceIpcHandlers } from '../../../contexts/workspace/presentation/main-ipc/register'
 import { createApprovedWorkspaceStore } from '../../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
+import { createWorkerWorkspaceApproval } from '../../../contexts/workspace/infrastructure'
 import { resolve } from 'node:path'
 import { registerWorktreeIpcHandlers } from '../../../contexts/worktree/presentation/main-ipc/register'
 import { registerIntegrationIpcHandlers } from '../../../contexts/integration/presentation/main-ipc/register'
@@ -151,25 +152,18 @@ export function registerIpcHandlers(deps?: {
   }
 
   const workspaceApprovedWorkspaces = workerEndpointResolver
-    ? {
-        ...approvedWorkspaces,
-        registerRoot: async (rootPath: string): Promise<void> => {
-          await approvedWorkspaces.registerRoot(rootPath)
-          try {
-            const endpoint = await workerEndpointResolver()
-            if (endpoint) {
-              await invokeControlSurface(endpoint, {
-                kind: 'command',
-                id: 'workspace.approveRoot',
-                payload: { path: rootPath },
-              })
-            }
-          } catch {
-            // Worker may not be ready yet — the local store persists to the
-            // shared JSON file, so the worker picks it up on next cold load.
-          }
-        },
-      }
+    ? createWorkerWorkspaceApproval(approvedWorkspaces, async rootPath => {
+        const endpoint = await workerEndpointResolver()
+        if (!endpoint) {
+          return false
+        }
+        const response = await invokeControlSurface(endpoint, {
+          kind: 'command',
+          id: 'workspace.approveRoot',
+          payload: { path: rootPath },
+        })
+        return response.result?.ok === true
+      })
     : approvedWorkspaces
 
   const startupApprovalRoots =
@@ -202,7 +196,7 @@ export function registerIpcHandlers(deps?: {
     registerAppUpdateIpcHandlers(appUpdateService),
     registerReleaseNotesIpcHandlers(releaseNotesService),
     registerWorkspaceIpcHandlers(guardedApprovedWorkspaces),
-    registerFilesystemIpcHandlers(guardedApprovedWorkspaces, approvedWorkspaces),
+    registerFilesystemIpcHandlers(guardedApprovedWorkspaces, workspaceApprovedWorkspaces),
     registerPersistenceIpcHandlers(getPersistenceStore),
     registerWorktreeIpcHandlers(guardedApprovedWorkspaces),
     registerIntegrationIpcHandlers(guardedApprovedWorkspaces),

@@ -1,4 +1,6 @@
 import fs from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import type { Stats } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import process from 'node:process'
 
@@ -111,13 +113,34 @@ async function readSnapshot(filePath: string): Promise<ApprovedWorkspaceSnapshot
   }
 }
 
-async function writeSnapshot(filePath: string, roots: string[]): Promise<void> {
+function fileIdentity(stat: Stats): string {
+  return `${stat.mtimeMs}:${stat.size}:${stat.ino}`
+}
+
+async function readFileIdentity(filePath: string): Promise<string | null> {
+  try {
+    return fileIdentity(await fs.stat(filePath))
+  } catch {
+    return null
+  }
+}
+
+async function writeSnapshot(filePath: string, roots: string[]): Promise<string | null> {
+  const temporaryPath = `${filePath}.${randomUUID()}.tmp`
   try {
     await fs.mkdir(dirname(filePath), { recursive: true })
     const payload: ApprovedWorkspaceSnapshot = { version: STORE_VERSION, roots }
-    await fs.writeFile(filePath, `${JSON.stringify(payload)}\n`, 'utf8')
+    await fs.writeFile(temporaryPath, `${JSON.stringify(payload)}\n`, 'utf8')
+    // Stat our inode before publishing it: another process may replace the target
+    // immediately after rename, and its identity must not be mistaken for ours.
+    const identity = await readFileIdentity(temporaryPath)
+    await fs.rename(temporaryPath, filePath)
+    return identity
   } catch {
     // ignore persistence failures (permissions, read-only disks, etc.)
+    return null
+  } finally {
+    await fs.unlink(temporaryPath).catch(() => undefined)
   }
 }
 
@@ -126,38 +149,76 @@ export interface ApprovedWorkspaceStore {
   isPathApproved: (targetPath: string) => Promise<boolean>
 }
 
-export function createApprovedWorkspaceStoreForPath(storePath: string): ApprovedWorkspaceStore {
+// `persist: false` records a root another process has already persisted (the reachable Worker
+// is the file's writer), so this process only needs it in its cache.
+export interface CacheableApprovedWorkspaceStore extends ApprovedWorkspaceStore {
+  registerRoot: (rootPath: string, options?: { persist: boolean }) => Promise<void>
+}
+
+export function createApprovedWorkspaceStoreForPath(
+  storePath: string,
+): CacheableApprovedWorkspaceStore {
   const approvedRoots = new Set<string>()
   let loadPromise: Promise<void> | null = null
+  let lastReadIdentity: string | null = null
+  let pendingIo = Promise.resolve()
+
+  // The reachable Worker owns writes, including overlapping approval requests.
+  // Serialize this store's read/merge/replace operations across async gaps.
+  const enqueueIo = (operation: () => Promise<void>): Promise<void> => {
+    const next = pendingIo.then(operation)
+    pendingIo = next.catch(() => undefined)
+    return next
+  }
+
+  const mergeSnapshot = async (): Promise<void> => {
+    const snapshot = await readSnapshot(storePath)
+    if (snapshot) {
+      const normalizedRoots = await Promise.all(
+        snapshot.roots.map(root => normalizePathForComparison(root)),
+      )
+      normalizedRoots.forEach(root => approvedRoots.add(root))
+    }
+  }
+
+  const refreshIfChanged = (): Promise<void> =>
+    enqueueIo(async () => {
+      const identity = await readFileIdentity(storePath)
+      if (identity === lastReadIdentity) {
+        return
+      }
+      // Record the identity observed before the read. A concurrent replace can
+      // cause one extra refresh, but cannot hide a newer file behind an old cache.
+      await mergeSnapshot()
+      lastReadIdentity = identity
+    })
 
   const loadOnce = async (): Promise<void> => {
     if (loadPromise) {
       return await loadPromise
     }
 
-    loadPromise = (async () => {
-      const snapshot = await readSnapshot(storePath)
-      if (!snapshot) {
-        return
-      }
-
-      const normalizedRoots = await Promise.all(
-        snapshot.roots.map(root => normalizePathForComparison(root)),
-      )
-      normalizedRoots.forEach(root => {
-        approvedRoots.add(root)
-      })
-    })()
+    loadPromise = refreshIfChanged()
 
     return await loadPromise
   }
 
   const persist = async (): Promise<void> => {
-    await writeSnapshot(storePath, [...approvedRoots.values()])
+    await mergeSnapshot()
+    lastReadIdentity = await writeSnapshot(storePath, [...approvedRoots])
+  }
+
+  const contains = (targetPath: string): boolean => {
+    for (const root of approvedRoots) {
+      if (isPathWithinRoot(root, targetPath)) {
+        return true
+      }
+    }
+    return false
   }
 
   return {
-    registerRoot: async rootPath => {
+    registerRoot: async (rootPath, options) => {
       const trimmed = rootPath.trim()
       if (trimmed.length === 0) {
         return
@@ -166,12 +227,18 @@ export function createApprovedWorkspaceStoreForPath(storePath: string): Approved
       await loadOnce()
 
       const normalized = await normalizePathForComparison(trimmed)
-      if (approvedRoots.has(normalized)) {
+      if (options?.persist === false) {
+        approvedRoots.add(normalized)
         return
       }
 
-      approvedRoots.add(normalized)
-      await persist()
+      await enqueueIo(async () => {
+        if (approvedRoots.has(normalized)) {
+          return
+        }
+        approvedRoots.add(normalized)
+        await persist()
+      })
     },
     isPathApproved: async targetPath => {
       const trimmed = targetPath.trim()
@@ -182,24 +249,17 @@ export function createApprovedWorkspaceStoreForPath(storePath: string): Approved
       await loadOnce()
 
       const resolvedTarget = normalizeResolvedPathForComparison(trimmed)
-      for (const root of approvedRoots) {
-        if (isPathWithinRoot(root, resolvedTarget)) {
-          return true
-        }
+      if (contains(resolvedTarget)) {
+        return true
+      }
+
+      await refreshIfChanged()
+      if (contains(resolvedTarget)) {
+        return true
       }
 
       const canonicalTarget = await normalizePathForComparison(trimmed)
-      if (canonicalTarget === resolvedTarget) {
-        return false
-      }
-
-      for (const root of approvedRoots) {
-        if (isPathWithinRoot(root, canonicalTarget)) {
-          return true
-        }
-      }
-
-      return false
+      return canonicalTarget !== resolvedTarget && contains(canonicalTarget)
     },
   }
 }
