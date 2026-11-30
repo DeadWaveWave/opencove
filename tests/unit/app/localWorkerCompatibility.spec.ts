@@ -73,3 +73,28 @@ describe('local worker compatibility', () => {
     ).toEqual({ canReuse: false })
   })
 })
+
+describe('managed started-by label reuse', () => {
+  it('never lets a managed launcher reuse another Worker', () => {
+    for (const startedBy of ['cli', 'desktop', 'managed'] as const) {
+      expect(
+        resolveSharedLocalWorkerReusePolicy(
+          { startedBy, appVersion: 'test-version' },
+          { launcherStartedBy: 'managed', desktopAppVersion: 'test-version' },
+        ),
+      ).toEqual({ canReuse: false })
+    }
+  })
+
+  it('refuses a managed connection for a Desktop launcher and reuses it for a CLI launcher', () => {
+    expect(
+      resolveLocalWorkerReusePolicy({ startedBy: 'managed', appVersion: 'test-version' }),
+    ).toEqual({ canReuse: false })
+    expect(
+      resolveLocalWorkerReusePolicy(
+        { startedBy: 'managed', appVersion: 'test-version' },
+        { launcherStartedBy: 'cli' },
+      ),
+    ).toEqual({ canReuse: true, expectedAppVersion: null })
+  })
+})

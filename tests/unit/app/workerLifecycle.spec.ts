@@ -163,6 +163,61 @@ describe('CLI worker lifecycle', () => {
     expect(sendSignal).not.toHaveBeenCalled()
   })
 
+  it('reports managed local workers as managed', async () => {
+    const userDataPath = await createTempUserDataDir()
+    await writeWorkerConnection(userDataPath, { pid: 5555, startedBy: 'managed' })
+    installReachableWorkerFetch()
+
+    const status = await getWorkerLifecycleStatus({
+      userData: userDataPath,
+      isProcessAlive: pid => pid === 5555,
+      all: true,
+    })
+
+    expect(status.workers).toEqual([expect.objectContaining({ pid: 5555, startedBy: 'managed' })])
+  })
+
+  it('refuses to stop managed local workers without force and sends no signal', async () => {
+    const userDataPath = await createTempUserDataDir()
+    await writeWorkerConnection(userDataPath, { pid: 5556, startedBy: 'managed' })
+    installReachableWorkerFetch()
+    const sendSignal = vi.fn()
+
+    await expect(
+      stopWorkerLifecycle({
+        userData: userDataPath,
+        isProcessAlive: pid => pid === 5556,
+        sendSignal,
+      }),
+    ).rejects.toMatchObject({
+      code: 'managed_worker',
+      message:
+        '[opencove] refusing to stop managed worker pid 5556: it belongs to a managed deployment; pass --force to override.',
+    })
+    expect(sendSignal).not.toHaveBeenCalled()
+  })
+
+  it('force-stops managed local workers', async () => {
+    const userDataPath = await createTempUserDataDir()
+    await writeWorkerConnection(userDataPath, { pid: 5557, startedBy: 'managed' })
+    installReachableWorkerFetch()
+    let alive = true
+    const sendSignal = vi.fn(() => {
+      alive = false
+    })
+
+    await expect(
+      stopWorkerLifecycle({
+        userData: userDataPath,
+        force: true,
+        isProcessAlive: pid => pid === 5557 && alive,
+        sendSignal,
+        stopTimeoutMs: 20,
+      }),
+    ).resolves.toMatchObject({ stopped: true, pid: 5557, startedBy: 'managed', forced: true })
+    expect(sendSignal).toHaveBeenCalled()
+  })
+
   it('force-stops Desktop-started local workers without requiring reachability', async () => {
     const userDataPath = await createTempUserDataDir()
     await writeWorkerConnection(userDataPath, { pid: 4545, startedBy: 'desktop' })
