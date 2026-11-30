@@ -6,6 +6,7 @@ import { isAutomaticTerminalReply } from './inputClassification'
 import { createTerminalInputModeTracker } from './terminalInputModes'
 import { hasRecentTerminalUserInteraction } from './userInteractionWindow'
 import { createTerminalClipboardHandler } from './terminalClipboard'
+import { onTerminalLiveInput } from './terminalReplayGate'
 
 export interface RuntimeTerminalInputBridge {
   ptyWriteQueue: ReturnType<typeof createPtyWriteQueue>
@@ -241,7 +242,7 @@ export function createRuntimeTerminalInputBridge({
         }),
   )
 
-  const dataDisposable = terminal.onData(data => {
+  const handleTerminalData = (data: string): void => {
     if (suppressPtyResizeRef.current) {
       suppressPtyResizeRef.current = false
       syncTerminalSize()
@@ -258,9 +259,9 @@ export function createRuntimeTerminalInputBridge({
     }
 
     forwardUtf8UserInput(data)
-  })
+  }
 
-  const binaryDisposable = terminal.onBinary(data => {
+  const handleTerminalBinary = (data: string): void => {
     if (suppressPtyResizeRef.current) {
       suppressPtyResizeRef.current = false
       syncTerminalSize()
@@ -330,6 +331,12 @@ export function createRuntimeTerminalInputBridge({
 
     ptyWriteQueue.enqueue(data, 'binary')
     ptyWriteQueue.flush()
+  }
+
+  // Replies xterm emits while parsing replayed history never arrive here.
+  const inputDisposable = onTerminalLiveInput(terminal, {
+    onData: handleTerminalData,
+    onBinary: handleTerminalBinary,
   })
 
   return {
@@ -347,8 +354,7 @@ export function createRuntimeTerminalInputBridge({
     },
     dispose: () => {
       isDisposed = true
-      dataDisposable.dispose()
-      binaryDisposable.dispose()
+      inputDisposable.dispose()
       ptyWriteQueue.dispose()
     },
   }

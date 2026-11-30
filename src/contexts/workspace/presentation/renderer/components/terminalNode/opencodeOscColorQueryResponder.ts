@@ -1,6 +1,7 @@
 import type { Terminal } from '@xterm/xterm'
 import type { TerminalAppearanceSnapshot, TerminalAppearanceTheme } from './terminalAppearance'
 import { TERMINAL_ANSI_THEME_ENTRIES, type TerminalAnsiTheme } from './terminalAnsiTheme'
+import { isTerminalReplayParsing } from './terminalReplayGate'
 
 type PtyWriteQueue = {
   enqueue: (data: string, encoding?: 'utf8' | 'binary') => void
@@ -166,6 +167,11 @@ export function registerOpenCodeOscColorQueryResponder({
 
   disposables.push(
     registerOscHandler(4, data => {
+      // Replayed queries were answered when they first ran; xterm's own reply is dropped too.
+      if (isTerminalReplayParsing(terminal)) {
+        return false
+      }
+
       const match = data.match(/^(\d+);\?$/)
       if (!match) {
         return false
@@ -189,7 +195,7 @@ export function registerOpenCodeOscColorQueryResponder({
   const registerSpecialColorHandler = (identifier: number) => {
     disposables.push(
       registerOscHandler(identifier, data => {
-        if (data.trim() !== '?') {
+        if (isTerminalReplayParsing(terminal) || data.trim() !== '?') {
           return false
         }
 

@@ -11,30 +11,16 @@ import {
   resizeTerminalPreservingScrollState,
   type TerminalScrollStateSnapshot,
 } from './effectiveDevicePixelRatio'
-import { stripTerminalQuerySequences } from '@shared/terminal/automaticTerminalSequences'
-import { writeTerminalAsync } from './writeTerminal'
+import { writeTerminalReplayAsync } from './terminalReplayGate'
 import { applyPresentationSnapshot } from './applyPresentationSnapshot'
 import { containsMeaningfulTerminalDisplayContent } from './hydrationReplacement'
-import {
-  resetTerminalCwdObservation,
-  suspendTerminalCwdObservation,
-} from './links/terminalCwdObservation'
+import { resetTerminalCwdObservation } from './links/terminalCwdObservation'
 
 const ALT_BUFFER_ENTER_MARKER = '\u001b[?1049h'
 const ALT_BUFFER_EXIT_MARKER = '\u001b[?1049l'
 const PRESENTATION_SNAPSHOT_ATTACH_TIMEOUT_MS = 1_500
 
 export type TerminalHydrationResult = 'complete' | 'retryable' | 'disposed'
-
-async function writeHydrationSnapshotAsync(terminal: Terminal, data: string): Promise<void> {
-  const suspendedCwdObservation = suspendTerminalCwdObservation(terminal)
-  try {
-    // Replayed history: its queries were answered when it first ran.
-    await writeTerminalAsync(terminal, stripTerminalQuerySequences(data))
-  } finally {
-    suspendedCwdObservation.dispose()
-  }
-}
 
 async function awaitAttachForPresentationSnapshot(
   attachPromise: Promise<AttachTerminalResult | undefined>,
@@ -180,6 +166,8 @@ export async function hydrateTerminalFromSnapshot({
     },
   ) => void
 }): Promise<TerminalHydrationResult> {
+  // Everything written here is replayed history: xterm must not answer what it contains.
+  const writeReplay = (data: string) => writeTerminalReplayAsync(terminal, data, { sessionId })
   const rendererPlaceholderSnapshot = kind === 'agent' ? '' : persistedSnapshot
   const cachedSerializedScreen = kind === 'agent' ? '' : (cachedScreenState?.serialized ?? '')
   const placeholderPayload =
@@ -220,17 +208,17 @@ export async function hydrateTerminalFromSnapshot({
         const shouldArchivePreviousTerminalEpoch =
           runtimeEpochChanged && kind === 'terminal' && rendererPlaceholderSnapshot.length > 0
         if (shouldArchivePreviousTerminalEpoch) {
-          await writeHydrationSnapshotAsync(terminal, rendererPlaceholderSnapshot)
+          await writeReplay(rendererPlaceholderSnapshot)
           const epochTransition = createTerminalEpochTransition({
             terminal,
             previousSnapshot: rendererPlaceholderSnapshot,
             alternateScreenPreview: captureActiveScreenText(terminal),
           })
-          await writeHydrationSnapshotAsync(terminal, epochTransition)
-          await writeHydrationSnapshotAsync(terminal, candidate.serializedScreen)
+          await writeReplay(epochTransition)
+          await writeReplay(candidate.serializedScreen)
           return `${rendererPlaceholderSnapshot}${epochTransition}${candidate.serializedScreen}`
         }
-        await writeHydrationSnapshotAsync(terminal, candidate.serializedScreen)
+        await writeReplay(candidate.serializedScreen)
         return candidate.serializedScreen
       },
       onAccepted: (candidate, data) => {
@@ -249,7 +237,7 @@ export async function hydrateTerminalFromSnapshot({
   } else {
     onPresentationSnapshotGeometryApplied?.()
     if (!skipInitialPlaceholderWrite && placeholderPayload.length > 0) {
-      await writeHydrationSnapshotAsync(terminal, placeholderPayload)
+      await writeReplay(placeholderPayload)
       onHydratedWriteCommitted(rawSnapshot)
     }
   }
@@ -290,12 +278,12 @@ export async function hydrateTerminalFromSnapshot({
       }
       resetTerminalCwdObservation(terminal)
       terminal.reset()
-      await writeHydrationSnapshotAsync(terminal, mergedSnapshot)
+      await writeReplay(mergedSnapshot)
       return mergedSnapshot
     }
 
     const delta = liveDelta
-    await writeHydrationSnapshotAsync(terminal, delta)
+    await writeReplay(delta)
     return mergedSnapshot
   }
 
