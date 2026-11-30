@@ -58,6 +58,18 @@ describe('WorkspaceCanvasInner is composition', () => {
     )
   })
 
+  // A reader called while the root renders would read the document at that render and no later:
+  // Inner does not render for a write, so the value would go stale. Commands read when they run.
+  it.each([INNER, `${CANVAS_DIR}hooks/useCanvasCommands.ts`])(
+    'reads no document, selection or ui value while it renders (%s)',
+    file => {
+      const code = readFileSync(file, 'utf8')
+
+      expect(code).not.toMatch(/\buseRead\w+\(\)\(\)/)
+      expect(code).not.toMatch(/\bread(Document|Selection|Ui|Interaction)\(\)/)
+    },
+  )
+
   it('composes both command objects and renders the effects after the host', () => {
     expect(text).toMatch(/\buseComposedCanvasNodeCommands\b/)
     expect(text).toMatch(/\buseComposedCanvasCommands\b/)
