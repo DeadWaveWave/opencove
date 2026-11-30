@@ -105,14 +105,26 @@ export function useWorkspaceCanvasActionBar({
   createTaskAtPoint,
   createWebsiteAtPoint,
   createSpaceAtPoint,
-  createPluginAtPoint,
-}: Omit<Parameters<typeof useWorkspaceCanvasActionBarActions>[0], 'clearTransientUi'>) {
+  createPluginNode,
+}: Omit<
+  Parameters<typeof useWorkspaceCanvasActionBarActions>[0],
+  'clearTransientUi' | 'createPluginAtPoint'
+> & {
+  createPluginNode: (anchor: Point, pluginId: string) => unknown
+}) {
   const ui = useCanvasUiCommands()
 
   const clearTransientUi = useCallback(() => {
     ui.closeContextMenu()
     ui.cancelSpaceRename()
   }, [ui])
+  // The action bar creates a plugin window at a point and expects nothing back.
+  const createPluginAtPoint = useCallback(
+    (anchor: Point, pluginId: string): void => {
+      createPluginNode(anchor, pluginId)
+    },
+    [createPluginNode],
+  )
 
   return {
     ...useWorkspaceCanvasActionBarActions({

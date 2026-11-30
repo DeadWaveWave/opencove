@@ -5,6 +5,8 @@ import {
 import type { ReactNode } from 'react'
 import { useReactFlow, type Node } from '@xyflow/react'
 import type { TerminalNodeData } from '../../types'
+import type { CanvasCommands } from './canvasCommands'
+import { CanvasCommandsContext } from './canvasCommands.context'
 import { WorkspaceCollapseProvider } from './collapse/WorkspaceCollapseProvider'
 import type { CanvasCollapseCommands } from './collapse/useCanvasCollapse'
 import { WindowNodeContextMenuProvider } from './view/WindowNodeContextMenuContext'
@@ -15,6 +17,7 @@ import { useWorkspaceDocumentNavigation } from './hooks/useWorkspaceDocumentNavi
 
 export function WorkspaceCanvasProviders({
   collapse,
+  commands,
   nodeTypesParameters,
   children,
   openSpaceExplorer,
@@ -23,6 +26,7 @@ export function WorkspaceCanvasProviders({
 }: FilesystemNodesParams & {
   nodeTypesParameters: WorkspaceCanvasNodeTypesParams
   collapse: CanvasCollapseCommands
+  commands: CanvasCommands
   children: ReactNode
   openSpaceExplorer: (spaceId: string) => void
   openExplorerSpaceId: string | null
@@ -31,7 +35,6 @@ export function WorkspaceCanvasProviders({
   const reactFlow = useReactFlow<Node<TerminalNodeData>>()
   const documentNavigation = useWorkspaceDocumentNavigation({
     ...filesystemParams,
-    createDocumentNode: filesystemParams.nodeStore.createDocumentNode,
     reactFlow,
     expandNode: collapse.expandNode,
     openSpaceExplorer,
@@ -39,23 +42,25 @@ export function WorkspaceCanvasProviders({
   })
   return (
     <WorkspaceCanvasNodeTypesProvider value={nodeTypesParameters}>
-      <WindowNodeContextMenuProvider>
-        <WorkspaceCollapseProvider workspaceId={filesystemParams.workspaceId} commands={collapse}>
-          <FilesystemNodesContext value={filesystem.actions}>
-            <div
-              style={{ display: 'contents' }}
-              onDragOver={filesystem.handleDragOver}
-              onDrop={filesystem.handleDrop}
-              onDragOverCapture={filesystem.handleNativeDragOver}
-              onDropCapture={filesystem.handleNativeDrop}
-            >
-              <WorkspaceDocumentNavigationContext value={documentNavigation}>
-                {children}
-              </WorkspaceDocumentNavigationContext>
-            </div>
-          </FilesystemNodesContext>
-        </WorkspaceCollapseProvider>
-      </WindowNodeContextMenuProvider>
+      <CanvasCommandsContext value={commands}>
+        <WindowNodeContextMenuProvider>
+          <WorkspaceCollapseProvider workspaceId={filesystemParams.workspaceId} commands={collapse}>
+            <FilesystemNodesContext value={filesystem.actions}>
+              <div
+                style={{ display: 'contents' }}
+                onDragOver={filesystem.handleDragOver}
+                onDrop={filesystem.handleDrop}
+                onDragOverCapture={filesystem.handleNativeDragOver}
+                onDropCapture={filesystem.handleNativeDrop}
+              >
+                <WorkspaceDocumentNavigationContext value={documentNavigation}>
+                  {children}
+                </WorkspaceDocumentNavigationContext>
+              </div>
+            </FilesystemNodesContext>
+          </WorkspaceCollapseProvider>
+        </WindowNodeContextMenuProvider>
+      </CanvasCommandsContext>
     </WorkspaceCanvasNodeTypesProvider>
   )
 }

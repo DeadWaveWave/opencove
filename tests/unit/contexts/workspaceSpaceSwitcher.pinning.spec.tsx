@@ -3,6 +3,10 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { WorkspaceSpaceState } from '@contexts/workspace/presentation/renderer/types'
 import { CanvasStoreTestProvider } from '../../support/canvasStoreTestHarness'
+import {
+  CanvasCommandsProvider,
+  createCanvasCommandsStub,
+} from '../../support/canvasCommandsHarness'
 import { WorkspaceCanvasTopOverlays } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceCanvasTopOverlays'
 
 function createSpace(
@@ -25,23 +29,23 @@ function createSpace(
 
 function renderOverlays(
   spaces: WorkspaceSpaceState[],
-  onOpenSpaceContextMenu = vi.fn(),
-): ReturnType<typeof vi.fn> {
+): ReturnType<typeof createCanvasCommandsStub> {
+  // The overlays read the Space commands from context (S9 of #647).
+  const commands = createCanvasCommandsStub()
   render(
     <CanvasStoreTestProvider>
-      <WorkspaceCanvasTopOverlays
-        spaces={spaces}
-        activateSpace={vi.fn()}
-        activateAllSpaces={vi.fn()}
-        onOpenSpaceContextMenu={onOpenSpaceContextMenu}
-        usedLabelColors={[]}
-        activeLabelColorFilter={null}
-        onToggleLabelColorFilter={vi.fn()}
-        selectedNodeCount={0}
-      />
+      <CanvasCommandsProvider commands={commands}>
+        <WorkspaceCanvasTopOverlays
+          spaces={spaces}
+          usedLabelColors={[]}
+          activeLabelColorFilter={null}
+          onToggleLabelColorFilter={vi.fn()}
+          selectedNodeCount={0}
+        />
+      </CanvasCommandsProvider>
     </CanvasStoreTestProvider>,
   )
-  return onOpenSpaceContextMenu
+  return commands
 }
 
 describe('WorkspaceSpaceSwitcher pin projection', () => {
@@ -70,13 +74,13 @@ describe('WorkspaceSpaceSwitcher pin projection', () => {
   })
 
   it('opens the shared sidebar space menu from a pill context click', () => {
-    const onOpenSpaceContextMenu = renderOverlays([createSpace('pinned', { pinned: true })])
+    const commands = renderOverlays([createSpace('pinned', { pinned: true })])
 
     fireEvent.contextMenu(screen.getByTestId('workspace-space-switch-pinned'), {
       clientX: 42,
       clientY: 64,
     })
 
-    expect(onOpenSpaceContextMenu).toHaveBeenCalledWith('pinned', { x: 42, y: 64 })
+    expect(commands.spaces.openContextMenu).toHaveBeenCalledWith('pinned', { x: 42, y: 64 })
   })
 })

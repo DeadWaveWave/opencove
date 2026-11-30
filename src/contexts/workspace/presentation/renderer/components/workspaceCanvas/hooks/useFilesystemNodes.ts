@@ -36,19 +36,20 @@ import {
 export interface FilesystemNodesParams {
   workspaceId: string
   workspacePath?: string
-  nodeStore: Pick<UseWorkspaceCanvasNodesStoreResult, 'createDocumentNode' | 'createFolderNode'>
+  createDocumentNode: UseWorkspaceCanvasNodesStoreResult['createDocumentNode']
+  createFolderNode: UseWorkspaceCanvasNodesStoreResult['createFolderNode']
   onShowMessage?: ShowWorkspaceCanvasMessage
 }
 
 export function useFilesystemNodes({
   workspaceId,
   workspacePath,
-  nodeStore,
+  createDocumentNode,
+  createFolderNode,
   onShowMessage,
 }: FilesystemNodesParams) {
   const { t } = useTranslation()
   const reactFlow = useReactFlow()
-  const { createDocumentNode, createFolderNode } = nodeStore
   const { updateNodes, updateCanvasDocument } = useCanvasNodeWriter()
   const readDocument = useReadCanvasDocument()
   const { requestPersistFlush } = useCanvasDocumentCommands()

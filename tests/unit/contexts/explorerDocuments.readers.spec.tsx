@@ -407,6 +407,31 @@ describe('the explorer', () => {
     })
   }
 
+  // S9 PR 5: the explorer's commands read the preview when they run, so a preview that appears or
+  // goes away renews none of them (and with them the canvas commands' explorer family).
+  it('keeps the identity of the preview commands across a change of the preview', async () => {
+    const { view } = renderExplorer({ a: { spaces: [spaceAt('space-a')] } })
+    openExplorerOf(view)
+    const before = view.result.current
+
+    await act(async () => {
+      view.result.current.previewFileInSpace('space-a', URI)
+    })
+    await vi.waitFor(() => expect(view.result.current.quickPreview).not.toBeNull())
+    const shown = view.result.current
+    act(() => {
+      shown.dismissQuickPreview()
+    })
+
+    expect(view.result.current.quickPreview).toBeNull()
+    for (const current of [shown, view.result.current]) {
+      expect(current.previewFileInSpace).toBe(before.previewFileInSpace)
+      expect(current.openFileInSpace).toBe(before.openFileInSpace)
+      expect(current.materializeQuickPreview).toBe(before.materializeQuickPreview)
+      expect(current.beginQuickPreviewDrag).toBe(before.beginQuickPreviewDrag)
+    }
+  })
+
   it('reads the mount of a Space that a store write changed in the same act', async () => {
     const { view } = renderExplorer({ a: { spaces: [spaceAt('space-a')] } })
     openExplorerOf(view)

@@ -451,7 +451,6 @@
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceContextSubmenus.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceSpaceExplorerOverlay.layout.ts": 1,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/viewportSpace.ts": 1,
-    "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/WorkspaceCanvasView.types.ts": 1,
     "src/contexts/workspace/presentation/renderer/types.ts": 4,
     "src/contexts/workspace/presentation/renderer/utils/agentPresentation.ts": 1,
     "src/contexts/workspace/presentation/renderer/utils/agentResumeBinding.ts": 1,

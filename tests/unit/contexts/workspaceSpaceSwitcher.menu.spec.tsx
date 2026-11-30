@@ -5,6 +5,10 @@ import {
   CanvasStoreTestProvider,
   renderWithCanvasStore,
 } from '../../support/canvasStoreTestHarness'
+import {
+  CanvasCommandsProvider,
+  createCanvasCommandsStub,
+} from '../../support/canvasCommandsHarness'
 import { WorkspaceSpaceRegionsOverlay } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceSpaceRegionsOverlay'
 
 vi.mock('@xyflow/react', () => {
@@ -18,8 +22,23 @@ vi.mock('@xyflow/react', () => {
   }
 })
 
-function renderOverlay(ui: React.ReactElement): ReturnType<typeof render> {
-  return render(ui, { wrapper: CanvasStoreTestProvider })
+// The overlay reads its actions from the canvas commands (S9 of #647): stub commands unless a case
+// asserts on a call.
+const defaultCommands = createCanvasCommandsStub()
+
+function withCommands(ui: React.ReactElement, commands = defaultCommands): React.ReactElement {
+  return <CanvasCommandsProvider commands={commands}>{ui}</CanvasCommandsProvider>
+}
+
+function renderOverlay(
+  ui: React.ReactElement,
+  commands = defaultCommands,
+): ReturnType<typeof render> {
+  return render(ui, {
+    wrapper: ({ children }) => (
+      <CanvasStoreTestProvider>{withCommands(<>{children}</>, commands)}</CanvasStoreTestProvider>
+    ),
+  })
 }
 
 describe('WorkspaceSpaceRegionsOverlay space actions', () => {
@@ -28,7 +47,7 @@ describe('WorkspaceSpaceRegionsOverlay space actions', () => {
   })
 
   it('opens the space action menu via the ... pill', () => {
-    const onOpenSpaceMenu = vi.fn()
+    const commands = createCanvasCommandsStub()
 
     renderOverlay(
       <WorkspaceSpaceRegionsOverlay
@@ -43,15 +62,12 @@ describe('WorkspaceSpaceRegionsOverlay space actions', () => {
           },
         ]}
         spaceFramePreview={null}
-        handleSpaceDragHandlePointerDown={() => undefined}
-        commitSpaceRename={() => undefined}
-        activateSpaceTitle={() => undefined}
-        onOpenSpaceMenu={onOpenSpaceMenu}
       />,
+      commands,
     )
 
     fireEvent.click(screen.getByTestId('workspace-space-menu-space-1'))
-    expect(onOpenSpaceMenu).toHaveBeenCalledWith(
+    expect(commands.spaces.openActionMenu).toHaveBeenCalledWith(
       'space-1',
       expect.objectContaining({
         x: expect.any(Number),
@@ -82,9 +98,6 @@ describe('WorkspaceSpaceRegionsOverlay space actions', () => {
         ]}
         busyOperationBySpaceId={new Map([['space-1', 'Creating worktree…']])}
         spaceFramePreview={null}
-        handleSpaceDragHandlePointerDown={() => undefined}
-        commitSpaceRename={() => undefined}
-        activateSpaceTitle={() => undefined}
       />
     )
     const { rerender } = renderOverlay(view)
@@ -132,22 +145,21 @@ describe('WorkspaceSpaceRegionsOverlay space actions', () => {
 
   it('focuses the rename input and selects its whole text when a rename starts', async () => {
     const { commands } = renderWithCanvasStore(
-      <WorkspaceSpaceRegionsOverlay
-        workspacePath="/tmp"
-        spaceVisuals={[
-          {
-            id: 'space-1',
-            name: 'Infra',
-            directoryPath: '/tmp',
-            rect: { x: 0, y: 0, width: 200, height: 160 },
-            hasExplicitRect: true,
-          },
-        ]}
-        spaceFramePreview={null}
-        handleSpaceDragHandlePointerDown={() => undefined}
-        commitSpaceRename={() => undefined}
-        activateSpaceTitle={() => undefined}
-      />,
+      withCommands(
+        <WorkspaceSpaceRegionsOverlay
+          workspacePath="/tmp"
+          spaceVisuals={[
+            {
+              id: 'space-1',
+              name: 'Infra',
+              directoryPath: '/tmp',
+              rect: { x: 0, y: 0, width: 200, height: 160 },
+              hasExplicitRect: true,
+            },
+          ]}
+          spaceFramePreview={null}
+        />,
+      ),
     )
 
     act(() => commands.startSpaceRename('space-1', 'Infra'))
@@ -161,28 +173,28 @@ describe('WorkspaceSpaceRegionsOverlay space actions', () => {
   })
 
   it('keeps rename input mouse placement events away from the canvas', () => {
-    const handleSpaceDragHandlePointerDown = vi.fn()
+    const stub = createCanvasCommandsStub()
     const wrapperMouseDown = vi.fn()
 
     const { commands } = renderWithCanvasStore(
-      <div onMouseDown={wrapperMouseDown}>
-        <WorkspaceSpaceRegionsOverlay
-          workspacePath="/tmp"
-          spaceVisuals={[
-            {
-              id: 'space-1',
-              name: 'Infra',
-              directoryPath: '/tmp',
-              rect: { x: 0, y: 0, width: 200, height: 160 },
-              hasExplicitRect: true,
-            },
-          ]}
-          spaceFramePreview={null}
-          handleSpaceDragHandlePointerDown={handleSpaceDragHandlePointerDown}
-          commitSpaceRename={() => undefined}
-          activateSpaceTitle={() => undefined}
-        />
-      </div>,
+      withCommands(
+        <div onMouseDown={wrapperMouseDown}>
+          <WorkspaceSpaceRegionsOverlay
+            workspacePath="/tmp"
+            spaceVisuals={[
+              {
+                id: 'space-1',
+                name: 'Infra',
+                directoryPath: '/tmp',
+                rect: { x: 0, y: 0, width: 200, height: 160 },
+                hasExplicitRect: true,
+              },
+            ]}
+            spaceFramePreview={null}
+          />
+        </div>,
+        stub,
+      ),
     )
     act(() => commands.startSpaceRename('space-1', 'Infra'))
 
@@ -193,7 +205,7 @@ describe('WorkspaceSpaceRegionsOverlay space actions', () => {
     fireEvent.mouseDown(input)
 
     expect(wrapperMouseDown).not.toHaveBeenCalled()
-    expect(handleSpaceDragHandlePointerDown).not.toHaveBeenCalled()
+    expect(stub.spaces.dragHandlePointerDown).not.toHaveBeenCalled()
   })
 
   it('shows the branch badge when bound to a git worktree', async () => {
@@ -233,9 +245,6 @@ describe('WorkspaceSpaceRegionsOverlay space actions', () => {
           },
         ]}
         spaceFramePreview={null}
-        handleSpaceDragHandlePointerDown={() => undefined}
-        commitSpaceRename={() => undefined}
-        activateSpaceTitle={() => undefined}
       />,
     )
 
@@ -293,9 +302,6 @@ describe('WorkspaceSpaceRegionsOverlay space actions', () => {
           },
         ]}
         spaceFramePreview={null}
-        handleSpaceDragHandlePointerDown={() => undefined}
-        commitSpaceRename={() => undefined}
-        activateSpaceTitle={() => undefined}
       />,
     )
 
@@ -374,9 +380,6 @@ describe('WorkspaceSpaceRegionsOverlay space actions', () => {
           },
         ]}
         spaceFramePreview={null}
-        handleSpaceDragHandlePointerDown={() => undefined}
-        commitSpaceRename={() => undefined}
-        activateSpaceTitle={() => undefined}
       />,
     )
 
@@ -431,9 +434,6 @@ describe('WorkspaceSpaceRegionsOverlay space actions', () => {
             },
           ]}
           spaceFramePreview={null}
-          handleSpaceDragHandlePointerDown={() => undefined}
-          commitSpaceRename={() => undefined}
-          activateSpaceTitle={() => undefined}
         />,
       )
 

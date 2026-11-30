@@ -9,6 +9,11 @@ import {
   bindWorkspaceDocumentStore,
   registerWorkspaceDocumentPersistFlush,
 } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
+import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
+import {
+  CanvasCommandsProvider,
+  createCanvasCommandsStub,
+} from '../../support/canvasCommandsHarness'
 import { CanvasEffects } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/CanvasEffects'
 import type {
   TerminalNodeData,
@@ -61,6 +66,8 @@ const round = (value: number) => Math.round(value * 1000) / 1000
 let flowStoreRef: ReturnType<typeof useStoreApi> | null = null
 let storeWrites: number
 
+const commandsStub = createCanvasCommandsStub()
+
 function alwaysFalse(): boolean {
   return false
 }
@@ -88,21 +95,29 @@ function MiniCanvas({ workspaceId }: { workspaceId: string }): React.JSX.Element
         maxZoom={2}
       />
       {/* The host's later sibling, as in the canvas: its effects run after the flow's. */}
-      <CanvasEffects
-        workspaceId={workspaceId}
-        canvasRef={canvasRef}
-        focusNodeTargetZoom={c.targetZoom}
-        isFocusNodeTargetZoomPreviewing={c.preview}
-        focusNodeId={c.focusNodeId}
-        focusSequence={c.focusSequence}
-        expandNode={expandNode}
-        focusSpaceInViewport={alwaysFalse}
-        requestNodeDelete={noop}
-        listAgentSessions={async () => []}
-        abortDragIfGrabbedWindowGone={noop}
-        openExplorerSpaceId={null}
-        closeSpaceExplorer={noop}
-      />
+      <CanvasCommandsProvider commands={commandsStub}>
+        <CanvasEffects
+          workspaceId={workspaceId}
+          workspacePath={`/tmp/${workspaceId}`}
+          canvasRef={canvasRef}
+          shortcutsEnabled={true}
+          activeSpaceId={null}
+          agentSettings={DEFAULT_AGENT_SETTINGS}
+          terminalDisplayMetrics={{ fontSize: 13 }}
+          focusNodeTargetZoom={c.targetZoom}
+          isFocusNodeTargetZoomPreviewing={c.preview}
+          focusNodeId={c.focusNodeId}
+          focusSequence={c.focusSequence}
+          expandNode={expandNode}
+          focusSpaceInViewport={alwaysFalse}
+          requestNodeClose={async () => undefined}
+          requestNodeDelete={noop}
+          listAgentSessions={async () => []}
+          abortDragIfGrabbedWindowGone={noop}
+          openExplorerSpaceId={null}
+          closeSpaceExplorer={noop}
+        />
+      </CanvasCommandsProvider>
     </div>
   )
 }

@@ -113,40 +113,14 @@ const ALLOWED_FILES: Record<string, readonly string[]> = {
     'src/app/renderer/shell/components/useSpaceArchiveReplayWheelGestures.ts',
   ],
   setIsCanvasWheelGestureCaptureActive: ['~/hooks/useTrackpadGestures.ts'],
-  // Retired by S9 (PR 1): input state goes to its owner. The Shift key is private state of the
-  // view (`view/useShiftKeyHeld.ts`) and the pointer handlers read `event.shiftKey`; the Space
-  // navigation cursor is `ui.spaceNavigationAnchorId` of the canvas store, per workspace; the
-  // pane-click suppression is the private memory of `useIgnoredPaneClick`, which hands out only
-  // its two operations.
-  isShiftPressedRef: [],
-  setIsShiftPressed: [],
-  spaceNavigationAnchorIdRef: [],
-  ignoreNextPaneClickRef: ['~/hooks/useIgnoredPaneClick.ts'],
-  // Retired by S9 (PR 2): the marquee session, the node drag gesture's shared facts and the
-  // drag-surface mode live in the canvas store (`interaction.selectionDraft`, `interaction.nodeDrag`
-  // and `selection.dragSurfaceMode`), written by named commands. The pending scrollbacks are
-  // private to the node store, which no longer returns them.
-  selectionDraftRef: [],
-  exclusiveNodeDragAnchorIdRef: [],
-  isNodeDraggingRef: [],
-  nodeDragPointerAnchorRef: [],
-  dragBaselinePositionByIdRef: [],
-  dragBaselineSpaceRectByIdRef: [],
-  pendingScrollbackByNodeRef: [],
+  // Retired by S9 (PR 1 and 2): the Shift key, the Space navigation cursor, the marquee session,
+  // the node drag gesture's shared facts and the setters of the view's families left the hook and
+  // component boundaries. Their names are not pinned here any more: the type-aware rule
+  // `architecture.canvasHookStateRef` and `architecture.canvasHookStateSetter`
+  // (`harness/architecture/rules.json`, S9 PR 3) reads types and sees what a name cannot, and
+  // `hooks/retiredChannels.types.spec.ts` keeps the fields the canvas state and the hooks lost.
+  // The deleted hook that held the drag reset stays pinned:
   useWorkspaceCanvasWorkspaceReset: [],
-  // The setters S9 PR 1 and PR 2 removed from hook and component boundaries. What is left is the
-  // private `useState` of the one file that owns the state; the names appear in no other file, so a
-  // hook that takes one as a parameter again fails here until the type-aware rule (S9 PR 3) lands.
-  setOpenSubmenu: [
-    'src/contexts/workspace/presentation/renderer/components/NoteNodeActionsMenu.tsx',
-    '~/view/WorkspaceContextMenu.tsx',
-    '~/view/WorkspaceSpaceActionMenu.tsx',
-  ],
-  setBranchRename: ['~/view/WorkspaceSpaceRegionsOverlay.tsx'],
-  setExpandedDirectoryUris: ['~/view/WorkspaceSpaceExplorerOverlayBody.tsx'],
-  setDropTargetDirectoryUri: ['~/view/WorkspaceSpaceExplorerOverlay.actions.ts'],
-  setSelectionDraft: [],
-  setLabelColorFilter: ['~/hooks/useLabelColorFilter.ts'],
   // Retired by S9 (PR 4): the document reaches the canvas by subscription, and Inner subscribes to
   // nothing. The canvas state hook, the lifecycle, runtime, view model and menu action pass-throughs
   // and the explorer adapter are gone; their parts went to the leaves and to `CanvasEffects`. The
@@ -160,6 +134,8 @@ const ALLOWED_FILES: Record<string, readonly string[]> = {
   useWorkspaceCanvasRuntimeIntegrations: [],
   useWorkspaceCanvasViewModel: [],
   useWorkspaceCanvasMenuActions: [],
+  // Retired by S9 (PR 5): Inner calls the role actions; the leaves read the canvas commands.
+  useWorkspaceCanvasRoleUi: [],
   useCanvasSpaceExplorer: [],
   onActiveSpaceChange: [],
   onMinimapVisibilityChange: [
@@ -611,6 +587,195 @@ describe('hooks do not take the node writer as a parameter', () => {
     )
 
     expect(declared.sort()).toEqual([...HOOKS_WITH_WRITER_PARAMETERS].sort())
+  })
+})
+
+// Carried item 9 of S9 (#647), PR 5: a hook takes the functions and values it uses, not another
+// hook's whole result. A whole result is what a hook returns, typed by its name (`Use…Result`, the
+// result types the canvas hooks declare, or `ReturnType<typeof useCanvas…>`); a parameter or a member of
+// a parameter type that names one lets the receiver reach everything the owner exposes, and hides
+// what it uses (the blind spot of the name-based counters). `Pick<Result, 'a' | 'b'>` and
+// `Result['a']` name what is used and stay allowed; a return annotation declares the result and is
+// not a parameter.
+const WHOLE_RESULT_TYPES = new Set([
+  'WorkspaceCanvasNodeDragSession',
+  'WorkspaceCanvasSpaceExplorerResult',
+])
+
+const isWholeResultName = (name: string): boolean =>
+  WHOLE_RESULT_TYPES.has(name) || /^Use\w+Result$/.test(name)
+
+/**
+ * The whole hook results that parameters of `source` name, as `<holder>:<type>`: the holder is the
+ * function and parameter (`useA(props)`), or the member (`nodeDragSession`) of a declared type.
+ */
+function wholeResultsTakenAsParameters(source: string, fileName = 'source.ts'): string[] {
+  const file = ts.createSourceFile(
+    fileName,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  )
+  const found = new Map<number, string>()
+  // The first holder that reaches a type is the one reported (a parameter, before the members of
+  // its type).
+  const record = (node: ts.Node, label: string): void => {
+    if (!found.has(node.getStart())) {
+      found.set(node.getStart(), label)
+    }
+  }
+  // A local alias of a type is followed to its target: `type Store = UseXResult` is the result.
+  const localAliases = new Map<string, ts.TypeNode>()
+  for (const statement of file.statements) {
+    if (ts.isTypeAliasDeclaration(statement) && statement.typeParameters === undefined) {
+      localAliases.set(statement.name.text, statement.type)
+    }
+  }
+  const followed = new Set<string>()
+  const visitType = (node: ts.Node, holder: string): void => {
+    if (
+      ts.isTypeReferenceNode(node) &&
+      ts.isIdentifier(node.typeName) &&
+      localAliases.has(node.typeName.text) &&
+      !followed.has(`${holder}|${node.typeName.text}`)
+    ) {
+      followed.add(`${holder}|${node.typeName.text}`)
+      // Reported where the alias is used, at the position of the reference.
+      const target = localAliases.get(node.typeName.text)!
+      const before = new Map(found)
+      visitType(target, holder)
+      for (const [position, label] of [...found]) {
+        if (!before.has(position)) {
+          found.delete(position)
+          record(node, label)
+        }
+      }
+    }
+    if (ts.isIndexedAccessTypeNode(node)) {
+      // `Result['a']`: names a member, not the result.
+      visitType(node.indexType, holder)
+      return
+    }
+    if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName)) {
+      const name = node.typeName.text
+      if (name === 'Pick') {
+        // The picked members are named; nothing else of the first argument is reachable.
+        return
+      }
+      if (name === 'ReturnType') {
+        const query = node.typeArguments?.[0]
+        if (
+          query &&
+          ts.isTypeQueryNode(query) &&
+          ts.isIdentifier(query.exprName) &&
+          /^use(WorkspaceCanvas|Canvas|Composed)/.test(query.exprName.text)
+        ) {
+          record(node, `${holder}:ReturnType<typeof ${query.exprName.text}>`)
+          return
+        }
+      }
+      if (isWholeResultName(name)) {
+        record(node, `${holder}:${name}`)
+      }
+    }
+    ts.forEachChild(node, child => visitType(child, holder))
+  }
+  const nameOf = (node: ts.Node): string => {
+    if (
+      (ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node)) &&
+      node.name !== undefined
+    ) {
+      return node.name.text
+    }
+    const parent = node.parent
+    if (parent && ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name)) {
+      return parent.name.text
+    }
+    return '(anonymous)'
+  }
+  const visit = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node) && 'parameters' in node) {
+      for (const parameter of node.parameters) {
+        if (parameter.type) {
+          const parameterName = ts.isIdentifier(parameter.name) ? parameter.name.text : '{…}'
+          visitType(parameter.type, `${nameOf(node)}(${parameterName})`)
+        }
+      }
+    }
+    if (ts.isPropertySignature(node) && node.type) {
+      visitType(node.type, propertyNameText(node.name) ?? '(member)')
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return [...found.values()].sort()
+}
+
+// The files that take a whole result, as `<file>#<holder>:<type>` (`~/` stands for `workspaceCanvas/`).
+// Empty at the end of S9: every consumer names what it uses. Do not add a line.
+const WHOLE_RESULT_PARAMETERS: readonly string[] = []
+
+describe('hooks do not take another hook’s whole result', () => {
+  it('flags a parameter, a member of a parameter type and ReturnType of a hook', () => {
+    const flagged = (source: string) => wholeResultsTakenAsParameters(source)
+
+    expect(flagged('export function useA(store: UseNodesStoreResult) {}')).toEqual([
+      'useA(store):UseNodesStoreResult',
+    ])
+    expect(flagged('interface P { nodeDragSession: WorkspaceCanvasNodeDragSession }')).toEqual([
+      'nodeDragSession:WorkspaceCanvasNodeDragSession',
+    ])
+    expect(flagged('export function useA(p: ReturnType<typeof useCanvasOther>) {}')).toEqual([
+      'useA(p):ReturnType<typeof useCanvasOther>',
+    ])
+    expect(flagged('export const useA = ({ a }: { a: Omit<UseXResult, "b"> }) => {}')).toEqual([
+      'useA({…}):UseXResult',
+    ])
+    // A local alias is followed to its target.
+    expect(
+      flagged('type Store = UseNodesStoreResult\nexport function useA(store: Store) {}'),
+    ).toEqual(['useA(store):UseNodesStoreResult'])
+    expect(
+      flagged('type Session = WorkspaceCanvasNodeDragSession\ninterface P { session: Session }'),
+    ).toEqual(['session:WorkspaceCanvasNodeDragSession'])
+    expect(flagged('type Args = { explorer: WorkspaceCanvasSpaceExplorerResult | null }')).toEqual([
+      'explorer:WorkspaceCanvasSpaceExplorerResult',
+    ])
+  })
+
+  it('allows a Pick, an indexed access and the return annotation that declares the result', () => {
+    const flagged = (source: string) => wholeResultsTakenAsParameters(source)
+
+    expect(flagged("export function useA(s: Pick<UseNodesStoreResult, 'a' | 'b'>) {}")).toEqual([])
+    expect(
+      flagged("export function useA(s: Pick<ReturnType<typeof useCanvasOther>, 'a'>) {}"),
+    ).toEqual([])
+    expect(flagged("export function useA(close: UseNodesStoreResult['closeNode']) {}")).toEqual([])
+    expect(
+      flagged(
+        "export function useA(): UseNodesStoreResult { return {} }\nexport function f(p: Parameters<Session['x']>[0]) {}",
+      ),
+    ).toEqual([])
+    expect(flagged('export function useA(p: ReturnType<typeof getThing>) {}')).toEqual([])
+    // A Pick of an alias of a result names what it uses.
+    expect(
+      flagged("type Store = UseNodesStoreResult\nexport function useA(s: Pick<Store, 'a'>) {}"),
+    ).toEqual([])
+  })
+
+  it('finds no parameter under the renderer tree that takes one', () => {
+    const files = trackedSourceFiles().filter(file => file.startsWith(RENDERER_DIR))
+    expect(files.length).toBeGreaterThan(300)
+
+    const taken = files.flatMap(file =>
+      wholeResultsTakenAsParameters(readFileSync(file, 'utf8'), file).map(
+        holder =>
+          `${file.startsWith(CANVAS_DIR) ? `~/${file.slice(CANVAS_DIR.length)}` : file}#${holder}`,
+      ),
+    )
+
+    expect(taken.sort()).toEqual([...WHOLE_RESULT_PARAMETERS].sort())
   })
 })
 

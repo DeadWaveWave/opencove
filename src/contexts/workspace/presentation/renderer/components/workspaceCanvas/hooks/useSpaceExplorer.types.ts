@@ -12,7 +12,10 @@ export type WorkspaceCanvasSpaceExplorerArgs = {
   workspaceId: string
   canvasRef: React.RefObject<HTMLDivElement | null>
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
-  nodeDragSession: WorkspaceCanvasNodeDragSession
+  nodeDragSession: Pick<
+    WorkspaceCanvasNodeDragSession,
+    'clearNodeDragProjection' | 'projectNodeDrag' | 'endNodeDragSession' | 'beginNodeDragSession'
+  >
   finalizeDraggedNodeDrop: (input: {
     draggedNodeIds: string[]
     draggedNodePositionById: Map<string, { x: number; y: number }>

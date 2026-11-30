@@ -149,6 +149,11 @@ hook 与组件之间只交换 DOM 元素句柄、值、命名回调和命令，�
 两个 owner 共用的状态放进 canvas store 切片（用 `useReadCanvas…()` 读、用命名命令写）或文档；一个 hook 独有的状态是它私有的 `useRef` / `useState`。
 `checks.canvasHookChannels`（`harness/architecture/rules.json`）按类型强制：不是 `Element` 的 ref 与 `Dispatch<SetStateAction<…>>` 出现在 `workspaceCanvas/`、`WorkspaceCanvas.tsx`、`WorkspaceCanvasInner.tsx`、`store/` 下 hook 或导出函数的参数、返回类型中即为 error。
 
+### Workspace store writers
+
+workspace 列表和画布文档（节点、Space、活动 Space、归档记录、视口、小地图开关）只经 `src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands.ts` 的命令写入；不得用 `useAppStore.setState` 或 `setWorkspaces`（已从 store 类型中删除）直接写 `workspaces`。
+`architecture.workspaceStoreWriter`（`forbiddenText`，`error`）匹配这两个写能力，只放行两个文件：`workerConnectionState.ts`（写连接状态，不是 workspace）和 `managedClaudeCompatibilityNotice.ts`（`@compat-file`，写持久化提示）。规则只读代码（`codeOnly`：注释和字符串先被替换成空白），`useAppStore` 与 `.setState` 之间的换行也会被发现。
+
 ## 9. Main / IPC 规则
 
 - `main-ipc` 只做校验、映射、调用 usecase。
@@ -228,6 +233,7 @@ Web UI / Remote Worker 等浏览器或远端入口，都是同一套 Control Sur
 - 让非 owner context 判定别人的 durable truth。
 - 通过跨 context 直接写 store/state 传递业务真相。
 - 让 canvas hook 或组件交换另一个 owner 的 ref（DOM 元素句柄除外）或 state setter（见 §8 Canvas hook state channels）。
+- 在 renderer 里绕过文档命令直接写 workspace store（`useAppStore.setState`、`setWorkspaces`，见 §8 Workspace store writers）。
 - 通过比较 variant 的 id（provider、node kind）来决定行为，而不是读取它的 registry 表项（见 Variants and registries）。
 - deep import 另一个 context 的内部文件（绕过它的公开入口），或让入口承载 `export *`、本地声明、跨 layer / 跨 context 的 re-export。
 - 在 `main` 进程内直接承载高风险 native/外部运行时（例如 PTY），导致单点崩溃/白屏，缺失故障隔离与可恢复语义。

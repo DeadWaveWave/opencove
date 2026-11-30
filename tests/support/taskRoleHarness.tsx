@@ -4,7 +4,6 @@ import { vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '../../src/contexts/settings/domain/agentSettings'
 import { useWorkspaceCanvasNodeDeleteConfirmation } from '../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodeDeleteConfirmation'
 import { useWorkspaceCanvasRoleActions } from '../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useRoleActions'
-import { useWorkspaceCanvasRoleUi } from '../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasRoleUi'
 import { useWorkspaceCanvasTaskActions } from '../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useTaskActions'
 import { useWorkspaceCanvasTaskEditor } from '../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useTaskEditor'
 import { useWorkspaceCanvasTaskNodeCreation } from '../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useTaskNodeCreation'
@@ -384,29 +383,31 @@ export function renderConfirmation(documents?: Documents) {
 }
 
 /**
- * The role UI as the canvas wires it: it makes the document reader and hands it to the role
- * actions. Everything else it is given keeps its identity across a switch.
+ * The role actions as the canvas wires them: `WorkspaceCanvasInner` makes the document reader and
+ * hands it to the role actions. Everything else it is given keeps its identity across a switch.
  */
 export function renderRoleUi(documents?: Documents) {
   writerPin.stable = true
   const createRoleNode = vi.fn(() => roleNode('created-role'))
-  const nodeStore = {
-    createRoleNode,
-    createNodeForSession: createAgentNodeInA(),
-    updateRoleInput: vi.fn(),
-    appendRoleRunRecord: vi.fn(),
-  }
-  const agentSupport = { buildAgentNodeTitle: () => 'Agent' }
+  const createNodeForSession = createAgentNodeInA()
+  const updateRoleInput = vi.fn()
+  const appendRoleRunRecord = vi.fn()
+  const buildAgentNodeTitle = () => 'Agent'
   const rendered = renderInTwoWorkspaces(
     () => ({
       ui: useCanvasUiCommands(),
-      roleUi: useWorkspaceCanvasRoleUi({
+      roleUi: useWorkspaceCanvasRoleActions({
         workspaceId: 'workspace',
         workspacePath: '/repo',
         agentSettings: ROLE_SETTINGS,
         readAgentSettings: readRoleSettings,
-        nodeStore,
-        agentSupport,
+        readDocument: useReadCanvasDocument(),
+        standardWindowSizeBucket: ROLE_SETTINGS.standardWindowSizeBucket,
+        createRoleNode,
+        createNodeForSession,
+        updateRoleInput,
+        appendRoleRunRecord,
+        buildAgentNodeTitle,
       }),
     }),
     documents,

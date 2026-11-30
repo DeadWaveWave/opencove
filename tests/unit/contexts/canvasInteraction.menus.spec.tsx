@@ -7,6 +7,10 @@ import { WorkspaceCanvasMenus } from '../../../src/contexts/workspace/presentati
 import { useWorkspaceCanvasNodeDragSession } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodeDragSession'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { renderWithCanvasStore } from '../../support/canvasStoreTestHarness'
+import {
+  CanvasCommandsProvider,
+  createCanvasCommandsStub,
+} from '../../support/canvasCommandsHarness'
 import { useCanvasInteraction } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import type { CanvasInteractionState } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStore.interaction'
 import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarness'
@@ -16,45 +20,12 @@ import type { WorkspaceSnapGuide } from '../../../src/contexts/workspace/present
 type MenusProps = React.ComponentProps<typeof WorkspaceCanvasMenus>
 
 function menusProps(): MenusProps {
-  const noop = () => undefined
-  const asyncNoop = async () => undefined
   return {
     nodes: [],
-    workspacePath: '/tmp/repo',
-    createTerminalNode: async () => undefined,
-    createNoteNodeFromContextMenu: noop,
-    createWebsiteNodeFromContextMenu: noop,
-    createPluginNodeFromContextMenu: noop,
-    createTaskFromContextMenu: noop,
-    openRoleCreator: noop,
-    openAgentLauncher: noop,
-    openAgentLauncherForProvider: noop,
-    projectRoles: [],
-    runProjectRoleFromContextMenu: noop,
-    openRoleEditor: noop,
-    deleteProjectRole: noop,
-    runQuickCommand: asyncNoop,
-    insertQuickPhrase: asyncNoop,
-    openQuickMenuSettings: noop,
     spaces: [],
-    arrangeAll: noop,
-    arrangeCanvas: noop,
-    arrangeInSpace: noop,
-    createSpaceFromSelectedNodes: noop,
-    createChildSpaceInParent: () => null,
-    createEmptySpaceAtPoint: noop,
-    clearNodeSelection: noop,
-    canConvertSelectedNoteToTask: false,
-    isConvertSelectedNoteToTaskDisabled: false,
-    convertSelectedNoteToTask: noop,
-    setSelectedNodeLabelColorOverride: noop,
-    setSpaceLabelColor: noop,
-    openSpaceCreateWorktree: noop,
-    openSpaceArchive: noop,
-    copySpacePath: noop,
-    openSpacePath: noop,
+    workspaceId: 'menus-toggle',
+    workspacePath: '/tmp/repo',
     agentSettings: DEFAULT_AGENT_SETTINGS,
-    onChangePreserveWindowSizesOnArrange: noop,
   }
 }
 
@@ -98,7 +69,9 @@ describe('the context menu snapping toggle', () => {
     const holder: DragHolder = { session: null, guides: null }
     const view = renderWithCanvasStore(
       <>
-        <WorkspaceCanvasMenus {...menusProps()} />
+        <CanvasCommandsProvider commands={createCanvasCommandsStub()}>
+          <WorkspaceCanvasMenus {...menusProps()} />
+        </CanvasCommandsProvider>
         <DragSessionProbe holder={holder} />
       </>,
     )

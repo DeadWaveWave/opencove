@@ -8,13 +8,12 @@ import {
 } from '@contexts/workspace/domain/workspaceSpacePinning'
 import { LABEL_COLORS, type LabelColor } from '@shared/types/labelColor'
 import type { WorkspaceSpaceState } from '../../../types'
+import { useCanvasUiCommands } from '../../../store/canvasStoreContext'
+import { useCanvasCommands } from '../canvasCommands.context'
 import { WorkspaceSpaceSwitcher } from './WorkspaceSpaceSwitcher'
 
 interface WorkspaceCanvasTopOverlaysProps {
   spaces: WorkspaceSpaceState[]
-  activateSpace: (spaceId: string) => void
-  activateAllSpaces: () => void
-  onOpenSpaceContextMenu?: (spaceId: string, anchor: { x: number; y: number }) => void
   usedLabelColors: LabelColor[]
   activeLabelColorFilter: LabelColor | null
   onToggleLabelColorFilter: (color: LabelColor) => void
@@ -23,15 +22,14 @@ interface WorkspaceCanvasTopOverlaysProps {
 
 export function WorkspaceCanvasTopOverlays({
   spaces,
-  activateSpace,
-  activateAllSpaces,
-  onOpenSpaceContextMenu,
   usedLabelColors,
   activeLabelColorFilter,
   onToggleLabelColorFilter,
   selectedNodeCount,
 }: WorkspaceCanvasTopOverlaysProps): React.JSX.Element | null {
   const { t } = useTranslation()
+  const ui = useCanvasUiCommands()
+  const { activate, activateAll, openContextMenu } = useCanvasCommands().spaces
   const [isFilterMenuOpen, setIsFilterMenuOpen] = React.useState(false)
   const filterTriggerRef = React.useRef<HTMLButtonElement | null>(null)
 
@@ -81,9 +79,12 @@ export function WorkspaceCanvasTopOverlays({
       {pinnedTopLevelSpaces.length > 0 ? (
         <WorkspaceSpaceSwitcher
           spaces={pinnedTopLevelSpaces}
-          activateSpace={activateSpace}
-          activateAllSpaces={activateAllSpaces}
-          onOpenSpaceContextMenu={onOpenSpaceContextMenu}
+          activateSpace={activate}
+          activateAllSpaces={activateAll}
+          onOpenSpaceContextMenu={(spaceId, anchor) => {
+            ui.closeMenus()
+            openContextMenu?.(spaceId, anchor)
+          }}
         />
       ) : null}
 

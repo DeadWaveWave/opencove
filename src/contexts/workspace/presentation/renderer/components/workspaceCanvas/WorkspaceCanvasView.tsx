@@ -19,6 +19,7 @@ import {
   useCanvasUiCommands,
   useReadCanvasDocument,
 } from '../../store/canvasStoreContext'
+import { useCanvasCommands } from './canvasCommands.context'
 import { useWorkspaceCanvasLabelColorFilter } from './hooks/useLabelColorFilter'
 import { useViewportDprSnapping } from './hooks/useViewportDprSnapping'
 import { useSpaceWorktreeBusyLabels } from './hooks/useSpaceWorktreeBusyLabels'
@@ -55,10 +56,6 @@ export function WorkspaceCanvasView({
   handleCanvasPaste,
   handleCanvasDragOver,
   handleCanvasDrop,
-  createNodeAtViewportCenter,
-  createNodeAtPoint,
-  clearActionBarTransientUi,
-  resolveDropTargetLabel,
   nodes,
   edges,
   nodeTypes,
@@ -79,77 +76,14 @@ export function WorkspaceCanvasView({
   openExplorerSpaceId,
   explorerClipboard,
   quickPreview,
-  toggleSpaceExplorer,
-  closeSpaceExplorer,
-  setExplorerClipboard,
-  findBlockingOpenDocument,
-  previewFileInSpace,
-  openFileInSpace,
-  dismissQuickPreview,
-  materializeQuickPreview,
-  beginQuickPreviewDrag,
-  handleSpaceDragHandlePointerDown,
-  commitSpaceRename,
-  activateSpaceTitle,
-  setSpaceLabelColor,
   selectedNodeCount,
   spaces,
-  activateSpace,
-  activateAllSpaces,
-  onOpenSpaceContextMenu,
-  createTerminalNode,
-  createNoteNodeFromContextMenu,
-  createWebsiteNodeFromContextMenu,
-  createPluginNodeFromContextMenu,
-  arrangeAll,
-  arrangeCanvas,
-  arrangeInSpace,
-  createTaskFromContextMenu,
-  openRoleCreator,
-  openAgentLauncher,
-  openAgentLauncherForProvider,
-  projectRoles,
-  runProjectRoleFromContextMenu,
-  openRoleEditor,
-  deleteProjectRole,
-  runQuickCommand,
-  insertQuickPhrase,
-  openQuickMenuSettings,
-  createSpaceFromSelectedNodes,
-  createSpaceFromNodeDirectory,
-  createChildSpaceInParent,
-  createEmptySpaceAtPoint,
-  confirmSpaceTargetMountPicker,
-  cancelSpaceTargetMountPicker,
-  clearNodeSelection,
-  convertSelectedNoteToTask,
-  setSelectedNodeLabelColorOverride,
   taskTagOptions,
-  closeRoleCreator,
-  createRole,
-  closeTaskEditor,
-  generateTaskEditorTitle,
-  saveTaskEdits,
-  confirmNodeDelete,
   spaceWorktreeMismatchDropWarning,
-  cancelSpaceWorktreeMismatchDropWarning,
-  continueSpaceWorktreeMismatchDropWarning,
   agentSettings,
-  onChangePreserveWindowSizesOnArrange,
   workspacePath,
-  openSpaceActionMenu,
-  copySpacePath,
-  openSpacePath,
   spaceWorktreeOperations,
   worktreesRoot,
-  openSpaceCreateWorktree,
-  openSpaceArchive,
-  closeSpaceWorktree,
-  setSpaceWorktreeOperationPhase,
-  onShowMessage,
-  updateSpaceDirectory,
-  getSpaceBlockingNodes,
-  closeNodesById,
 }: WorkspaceCanvasViewProps): React.JSX.Element {
   const reactFlowStore = useStoreApi()
   const isShiftPressed = useShiftKeyHeld()
@@ -164,11 +98,13 @@ export function WorkspaceCanvasView({
   const busyOperationBySpaceId = useSpaceWorktreeBusyLabels(spaceWorktreeOperations)
 
   const ui = useCanvasUiCommands()
+  const commands = useCanvasCommands()
+  const { explorer } = commands
 
   useWorkspaceCanvasGlobalDismissals({
     canvasRef,
     selectedNodeCount,
-    clearNodeSelection,
+    clearNodeSelection: commands.selection.clear,
   })
 
   const { snapViewport } = useViewportDprSnapping(canvasRef)
@@ -268,11 +204,6 @@ export function WorkspaceCanvasView({
           busyOperationBySpaceId={busyOperationBySpaceId}
           spaceFramePreview={spaceFramePreview}
           openExplorerSpaceId={openExplorerSpaceId}
-          toggleExplorer={toggleSpaceExplorer}
-          handleSpaceDragHandlePointerDown={handleSpaceDragHandlePointerDown}
-          commitSpaceRename={commitSpaceRename}
-          activateSpaceTitle={activateSpaceTitle}
-          onOpenSpaceMenu={openSpaceActionMenu}
         />
         <WorkspaceFarView canvasRef={canvasRef} nodes={filteredNodes} />
         <WorkspaceMinimapDock />
@@ -298,109 +229,53 @@ export function WorkspaceCanvasView({
           rect={activeExplorerSpace.rect}
           agentSettings={agentSettings}
           explorerClipboard={explorerClipboard}
-          setExplorerClipboard={setExplorerClipboard}
-          findBlockingOpenDocument={findBlockingOpenDocument}
-          onShowMessage={onShowMessage}
-          onClose={closeSpaceExplorer}
-          onPreviewFile={(uri, options) => previewFileInSpace(activeExplorerSpace.id, uri, options)}
-          onOpenFile={(uri, options) => openFileInSpace(activeExplorerSpace.id, uri, options)}
-          onDismissQuickPreview={dismissQuickPreview}
+          setExplorerClipboard={explorer.setClipboard}
+          findBlockingOpenDocument={explorer.findBlockingOpenDocument}
+          onShowMessage={commands.shell.showMessage}
+          onClose={explorer.close}
+          onPreviewFile={(uri, options) => explorer.preview(activeExplorerSpace.id, uri, options)}
+          onOpenFile={(uri, options) => explorer.open(activeExplorerSpace.id, uri, options)}
+          onDismissQuickPreview={explorer.dismissQuickPreview}
         />
       ) : null}
       <WorkspaceSpaceQuickPreview
         preview={quickPreview}
-        onOpen={materializeQuickPreview}
-        onDragStart={beginQuickPreviewDrag}
+        onOpen={explorer.materializeQuickPreview}
+        onDragStart={explorer.beginQuickPreviewDrag}
       />
       <WorkspaceSnapGuidesOverlay />
       <WorkspaceSelectionDraftOverlay canvasRef={canvasRef} />
       <WorkspaceCanvasActionBar
         canvasRef={canvasRef}
         defaultAgentProvider={agentSettings.defaultProvider}
-        onCreateAtCenter={createNodeAtViewportCenter}
-        onCreateAtPoint={createNodeAtPoint}
-        onInteractionStart={clearActionBarTransientUi}
-        resolveDropTargetLabel={resolveDropTargetLabel}
       />
       <WorkspaceCanvasTopOverlays
         spaces={spaces}
-        activateSpace={activateSpace}
-        activateAllSpaces={activateAllSpaces}
-        onOpenSpaceContextMenu={(spaceId, anchor) => {
-          ui.closeMenus()
-          onOpenSpaceContextMenu?.(spaceId, anchor)
-        }}
         usedLabelColors={usedLabelColors}
         activeLabelColorFilter={labelColorFilter}
         onToggleLabelColorFilter={color => {
           ui.closeMenus()
-          clearNodeSelection()
+          commands.selection.clear()
           toggleLabelColorFilter(color)
         }}
         selectedNodeCount={selectedNodeCount}
       />
       <WorkspaceCanvasMenus
         nodes={nodes}
-        workspacePath={workspacePath}
-        createTerminalNode={createTerminalNode}
-        createNoteNodeFromContextMenu={createNoteNodeFromContextMenu}
-        createWebsiteNodeFromContextMenu={createWebsiteNodeFromContextMenu}
-        createPluginNodeFromContextMenu={createPluginNodeFromContextMenu}
-        createTaskFromContextMenu={createTaskFromContextMenu}
-        openRoleCreator={openRoleCreator}
-        openAgentLauncher={openAgentLauncher}
-        openAgentLauncherForProvider={openAgentLauncherForProvider}
-        projectRoles={projectRoles}
-        runProjectRoleFromContextMenu={runProjectRoleFromContextMenu}
-        openRoleEditor={openRoleEditor}
-        deleteProjectRole={deleteProjectRole}
-        runQuickCommand={runQuickCommand}
-        insertQuickPhrase={insertQuickPhrase}
-        openQuickMenuSettings={openQuickMenuSettings}
         spaces={spaces}
-        arrangeAll={arrangeAll}
-        arrangeCanvas={arrangeCanvas}
-        arrangeInSpace={arrangeInSpace}
-        createSpaceFromSelectedNodes={createSpaceFromSelectedNodes}
-        createSpaceFromNodeDirectory={createSpaceFromNodeDirectory}
-        createChildSpaceInParent={createChildSpaceInParent}
-        createEmptySpaceAtPoint={createEmptySpaceAtPoint}
-        clearNodeSelection={clearNodeSelection}
-        convertSelectedNoteToTask={convertSelectedNoteToTask}
-        setSelectedNodeLabelColorOverride={setSelectedNodeLabelColorOverride}
-        setSpaceLabelColor={setSpaceLabelColor}
-        openSpaceCreateWorktree={openSpaceCreateWorktree}
-        openSpaceArchive={openSpaceArchive}
-        copySpacePath={copySpacePath}
-        openSpacePath={openSpacePath}
+        workspaceId={workspaceId}
+        workspacePath={workspacePath}
         agentSettings={agentSettings}
-        onChangePreserveWindowSizesOnArrange={onChangePreserveWindowSizesOnArrange}
       />
       <WorkspaceCanvasWindows
         taskTagOptions={taskTagOptions}
-        closeRoleCreator={closeRoleCreator}
-        createRole={createRole}
-        closeTaskEditor={closeTaskEditor}
-        generateTaskEditorTitle={generateTaskEditorTitle}
-        saveTaskEdits={saveTaskEdits}
-        confirmSpaceTargetMountPicker={confirmSpaceTargetMountPicker}
-        cancelSpaceTargetMountPicker={cancelSpaceTargetMountPicker}
-        confirmNodeDelete={confirmNodeDelete}
         spaceWorktreeMismatchDropWarning={spaceWorktreeMismatchDropWarning}
-        cancelSpaceWorktreeMismatchDropWarning={cancelSpaceWorktreeMismatchDropWarning}
-        continueSpaceWorktreeMismatchDropWarning={continueSpaceWorktreeMismatchDropWarning}
         spaceWorktreeOperations={spaceWorktreeOperations}
         spaces={spaces}
         nodes={nodes}
         workspacePath={workspacePath}
         worktreesRoot={worktreesRoot}
         agentSettings={agentSettings}
-        closeSpaceWorktree={closeSpaceWorktree}
-        setSpaceWorktreeOperationPhase={setSpaceWorktreeOperationPhase}
-        onShowMessage={onShowMessage}
-        updateSpaceDirectory={updateSpaceDirectory}
-        getSpaceBlockingNodes={getSpaceBlockingNodes}
-        closeNodesById={closeNodesById}
       />
     </div>
   )

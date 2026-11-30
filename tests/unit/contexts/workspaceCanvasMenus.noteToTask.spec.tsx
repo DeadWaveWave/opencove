@@ -8,6 +8,10 @@ import {
   useCanvasSelectionCommands,
 } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
+import {
+  CanvasCommandsProvider,
+  createCanvasCommandsStub,
+} from '../../support/canvasCommandsHarness'
 import { createRowNodes } from '../../support/canvasSelectionFixtures'
 import { pixelNode } from './workspacePixelLayer.fixtures'
 
@@ -48,13 +52,16 @@ function mount(nodes: Node<TerminalNodeData>[]) {
   const props = {
     nodes,
     spaces: [],
+    workspaceId: 'workspace-1',
     workspacePath: '/tmp/repo',
     agentSettings: DEFAULT_AGENT_SETTINGS,
   } as unknown as React.ComponentProps<typeof WorkspaceCanvasMenus>
   return render(
     <CanvasStoreProvider workspaceId="workspace-1">
       <Probe />
-      <WorkspaceCanvasMenus {...props} />
+      <CanvasCommandsProvider commands={createCanvasCommandsStub()}>
+        <WorkspaceCanvasMenus {...props} />
+      </CanvasCommandsProvider>
     </CanvasStoreProvider>,
   )
 }

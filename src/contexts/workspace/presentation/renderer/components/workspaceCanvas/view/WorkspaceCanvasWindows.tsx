@@ -11,6 +11,7 @@ import {
   useCanvasUiCommands,
 } from '../../../store/canvasStoreContext'
 import type { WorkspaceCanvasViewProps } from '../WorkspaceCanvasView.types'
+import { useCanvasCommands } from '../canvasCommands.context'
 import { NodeDeleteConfirmationWindow } from '../windows/NodeDeleteConfirmationWindow'
 import { SpaceWorktreeMismatchDropWarningWindow } from '../windows/SpaceWorktreeMismatchDropWarningWindow'
 import { SpaceTargetMountPickerWindow } from '../windows/SpaceTargetMountPickerWindow'
@@ -20,60 +21,29 @@ import { TaskEditorWindow } from '../windows/TaskEditorWindow'
 
 export function WorkspaceCanvasWindows({
   taskTagOptions,
-  closeRoleCreator,
-  createRole,
-  closeTaskEditor,
-  generateTaskEditorTitle,
-  saveTaskEdits,
-  confirmSpaceTargetMountPicker,
-  cancelSpaceTargetMountPicker,
-  confirmNodeDelete,
   spaceWorktreeMismatchDropWarning,
-  cancelSpaceWorktreeMismatchDropWarning,
-  continueSpaceWorktreeMismatchDropWarning,
   spaceWorktreeOperations,
   spaces,
   nodes,
   workspacePath,
   worktreesRoot,
   agentSettings,
-  closeSpaceWorktree,
-  setSpaceWorktreeOperationPhase,
-  onShowMessage,
-  updateSpaceDirectory,
-  getSpaceBlockingNodes,
-  closeNodesById,
 }: Pick<
   WorkspaceCanvasViewProps,
   | 'taskTagOptions'
-  | 'closeRoleCreator'
-  | 'createRole'
-  | 'closeTaskEditor'
-  | 'generateTaskEditorTitle'
-  | 'saveTaskEdits'
-  | 'confirmSpaceTargetMountPicker'
-  | 'cancelSpaceTargetMountPicker'
-  | 'confirmNodeDelete'
   | 'spaceWorktreeMismatchDropWarning'
-  | 'cancelSpaceWorktreeMismatchDropWarning'
-  | 'continueSpaceWorktreeMismatchDropWarning'
   | 'spaceWorktreeOperations'
   | 'spaces'
   | 'nodes'
   | 'workspacePath'
   | 'worktreesRoot'
   | 'agentSettings'
-  | 'closeSpaceWorktree'
-  | 'setSpaceWorktreeOperationPhase'
-  | 'onShowMessage'
-  | 'updateSpaceDirectory'
-  | 'getSpaceBlockingNodes'
-  | 'closeNodesById'
 >): React.JSX.Element {
   const { t } = useTranslation()
   const taskTitleProviderLabel = AGENT_PROVIDER_LABEL[resolveTaskTitleProvider(agentSettings)]
   const taskTitleModelLabel = resolveTaskTitleModel(agentSettings) ?? t('common.defaultModel')
   const ui = useCanvasUiCommands()
+  const { roles, tasks, spaces: spaceCommands, worktrees, drops, shell } = useCanvasCommands()
   // The archive flow completes after several awaits. The command is bound to the workspace of
   // this render, so its record lands in the workspace the flow started in (S9 of #647).
   const { appendSpaceArchiveRecord } = useCanvasDocumentCommands()
@@ -87,8 +57,8 @@ export function WorkspaceCanvasWindows({
       <RoleCreatorWindow
         roleCreator={roleCreator}
         update={recipe => ui.updateDialog('roleCreator', recipe)}
-        closeRoleCreator={closeRoleCreator}
-        createRole={createRole}
+        closeRoleCreator={roles.closeCreator}
+        createRole={roles.create}
       />
 
       <TaskEditorWindow
@@ -97,28 +67,28 @@ export function WorkspaceCanvasWindows({
         taskTitleModelLabel={taskTitleModelLabel}
         taskTagOptions={taskTagOptions}
         update={recipe => ui.updateDialog('taskEditor', recipe)}
-        closeTaskEditor={closeTaskEditor}
-        generateTaskEditorTitle={generateTaskEditorTitle}
-        saveTaskEdits={saveTaskEdits}
+        closeTaskEditor={tasks.closeEditor}
+        generateTaskEditorTitle={tasks.generateEditorTitle}
+        saveTaskEdits={tasks.saveEdits}
       />
 
       <SpaceTargetMountPickerWindow
         picker={spaceTargetMountPicker}
         updatePicker={recipe => ui.updateDialog('spaceTargetMountPicker', recipe)}
-        onCancel={cancelSpaceTargetMountPicker}
-        onConfirm={confirmSpaceTargetMountPicker}
+        onCancel={spaceCommands.cancelMountPicker}
+        onConfirm={spaceCommands.confirmMountPicker}
       />
 
       <NodeDeleteConfirmationWindow
         nodeDeleteConfirmation={nodeDeleteConfirmation}
         close={() => ui.closeDialog('nodeDeleteConfirmation')}
-        confirmNodeDelete={confirmNodeDelete}
+        confirmNodeDelete={tasks.confirmDelete}
       />
 
       <SpaceWorktreeMismatchDropWarningWindow
         warning={spaceWorktreeMismatchDropWarning}
-        onCancel={cancelSpaceWorktreeMismatchDropWarning}
-        onContinue={continueSpaceWorktreeMismatchDropWarning}
+        onCancel={drops.cancelWorktreeMismatch}
+        onContinue={drops.continueWorktreeMismatch}
       />
 
       {spaceWorktreeOperations.map(operation => (
@@ -134,18 +104,18 @@ export function WorkspaceCanvasWindows({
           worktreesRoot={worktreesRoot}
           agentSettings={agentSettings}
           onClose={() => {
-            closeSpaceWorktree(operation.id)
+            worktrees.close(operation.id)
           }}
           onOperationPhaseChange={phase => {
-            setSpaceWorktreeOperationPhase(operation.id, phase)
+            worktrees.setPhase(operation.id, phase)
           }}
-          onShowMessage={onShowMessage}
+          onShowMessage={shell.showMessage}
           onAppendSpaceArchiveRecord={appendSpaceArchiveRecord}
           onUpdateSpaceDirectory={(spaceId, directoryPath, options) => {
-            updateSpaceDirectory(spaceId, directoryPath, options)
+            worktrees.updateDirectory(spaceId, directoryPath, options)
           }}
-          getBlockingNodes={spaceId => getSpaceBlockingNodes(spaceId)}
-          closeNodesById={nodeIds => closeNodesById(nodeIds)}
+          getBlockingNodes={spaceId => worktrees.getBlockingNodes(spaceId)}
+          closeNodesById={nodeIds => worktrees.closeNodes(nodeIds)}
         />
       ))}
     </>

@@ -59,6 +59,11 @@ export const RISE_CATEGORIES = ['merge-skew', 'detection', 'new-rule', 'rename',
 const CATEGORIES_NEEDING_REFERENCE = new Set(['merge-skew', 'debt'])
 const REASON_PLACEHOLDER = '<category>: <reason>'
 
+/** The sum of one rule's per-file counts. */
+export function totalOf(byFile = {}) {
+  return Object.values(byFile).reduce((sum, count) => sum + count, 0)
+}
+
 /** Rule id -> sum of its per-file counts. `null` (no baseline) has no rules. */
 export function ratchetTotals(baseline) {
   const totals = new Map()

@@ -46,8 +46,16 @@ export function useWorkspaceCanvasSpaceExplorer({
   const [openExplorerSpaceId, setOpenExplorerSpaceId] = React.useState<string | null>(null)
   // prettier-ignore
   const [explorerClipboard, setExplorerClipboardState] = React.useState<SpaceExplorerClipboardItem | null>(null)
-  // prettier-ignore
-  const [quickPreview, setQuickPreview] = React.useState<WorkspaceCanvasQuickPreviewState | null>(null)
+  const [quickPreview, setQuickPreviewState] =
+    React.useState<WorkspaceCanvasQuickPreviewState | null>(null)
+  // The one writer of the preview: the ref holds what the commands read when they run, the state is
+  // what renders. Nothing else writes either, so the ref is not a copy of anything.
+  const quickPreviewRef = React.useRef<WorkspaceCanvasQuickPreviewState | null>(null)
+  const setQuickPreview = React.useCallback((next: WorkspaceCanvasQuickPreviewState | null) => {
+    quickPreviewRef.current = next
+    setQuickPreviewState(next)
+  }, [])
+  const readQuickPreview = React.useCallback(() => quickPreviewRef.current, [])
   const transientRequestSequenceRef = React.useRef(0)
   const beginTransientRequest = React.useCallback(() => {
     const next = transientRequestSequenceRef.current + 1
@@ -61,7 +69,7 @@ export function useWorkspaceCanvasSpaceExplorer({
   const dismissQuickPreview = React.useCallback(() => {
     transientRequestSequenceRef.current += 1
     setQuickPreview(null)
-  }, [])
+  }, [setQuickPreview])
 
   // A Space that leaves the document closes its explorer: `CanvasEffects` watches the document and
   // calls `closeSpaceExplorer`.
@@ -330,7 +338,7 @@ export function useWorkspaceCanvasSpaceExplorer({
       isTransientRequestCurrent,
       resolveQuickPreviewState,
       materializePreviewState,
-      quickPreview,
+      readQuickPreview,
       setQuickPreview,
       reactFlow,
       nodeDragSession,

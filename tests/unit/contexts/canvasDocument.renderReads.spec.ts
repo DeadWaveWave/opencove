@@ -90,6 +90,82 @@ export function renderDocumentReads(source: string, fileName = 'source.tsx'): st
       }
     }
   })
+  // An alias of a reader is a reader: `const read = readDocument`, and a destructuring of an object
+  // or array literal that holds one (`const { read } = { read: readDocument }`). Followed until
+  // nothing new is found, so an alias of an alias counts.
+  const unwrap = (expression: ts.Expression): ts.Expression => {
+    let current = expression
+    while (
+      ts.isParenthesizedExpression(current) ||
+      ts.isAsExpression(current) ||
+      ts.isNonNullExpression(current) ||
+      ts.isSatisfiesExpression(current)
+    ) {
+      current = current.expression
+    }
+    return current
+  }
+  const readerNamed = (expression: ts.Expression, from: ts.Node): boolean => {
+    const target = unwrap(expression)
+    return (
+      ts.isIdentifier(target) &&
+      readers.some(
+        reader => reader.name === target.text && reader.owner === enclosingFunction(from),
+      )
+    )
+  }
+  const addAlias = (name: ts.Identifier, node: ts.Node): boolean => {
+    const owner = enclosingFunction(node)
+    if (readers.some(reader => reader.name === name.text && reader.owner === owner)) {
+      return false
+    }
+    readers.push({ name: name.text, owner })
+    return true
+  }
+  for (let changed = true; changed; ) {
+    changed = false
+    walk(file, node => {
+      if (!ts.isVariableDeclaration(node) || !node.initializer) {
+        return
+      }
+      if (ts.isIdentifier(node.name) && readerNamed(node.initializer, node)) {
+        changed = addAlias(node.name, node) || changed
+        return
+      }
+      const initializer = unwrap(node.initializer)
+      if (ts.isObjectBindingPattern(node.name) && ts.isObjectLiteralExpression(initializer)) {
+        for (const element of node.name.elements) {
+          const key = (element.propertyName ?? element.name).getText(file)
+          const property = initializer.properties.find(
+            candidate => candidate.name !== undefined && candidate.name.getText(file) === key,
+          )
+          const value = property
+            ? ts.isShorthandPropertyAssignment(property)
+              ? property.name
+              : ts.isPropertyAssignment(property)
+                ? property.initializer
+                : null
+            : null
+          if (ts.isIdentifier(element.name) && value && readerNamed(value, node)) {
+            changed = addAlias(element.name, node) || changed
+          }
+        }
+      }
+      if (ts.isArrayBindingPattern(node.name) && ts.isArrayLiteralExpression(initializer)) {
+        node.name.elements.forEach((element, index) => {
+          const value = initializer.elements[index]
+          if (
+            ts.isBindingElement(element) &&
+            ts.isIdentifier(element.name) &&
+            value &&
+            readerNamed(value, node)
+          ) {
+            changed = addAlias(element.name, node) || changed
+          }
+        })
+      }
+    })
+  }
   const flag = (call: ts.CallExpression, name: string, why: string) =>
     found.push(`${where(call)}: ${name}() ${why}`)
 
@@ -236,6 +312,31 @@ describe('render-time reads of the canvas document', () => {
         'a call on the hook result at render',
         'function useX() { return useReadCanvasDocument()().nodes }',
         1,
+      ],
+      [
+        'a read through an alias of the reader',
+        'function useX() { const read = useReadCanvasDocument(); const again = read; return again().nodes }',
+        1,
+      ],
+      [
+        'a read through an alias of an alias, as a cast',
+        'function useX() { const read = useReadCanvasDocument(); const a = read; const b = (a as () => unknown); return b() }',
+        1,
+      ],
+      [
+        'a read through a destructured object that holds the reader',
+        'function useX() { const read = useReadCanvasDocument(); const { reader } = { reader: read }; return reader().nodes }',
+        1,
+      ],
+      [
+        'a read through a destructured shorthand and an array',
+        'function useX() { const read = useReadCanvasDocument(); const { read: r } = { read }; const [q] = [r]; return q() }',
+        1,
+      ],
+      [
+        'an alias that is only called in a callback',
+        'function useX() { const read = useReadCanvasDocument(); const again = read; return useCallback(() => again().nodes, [again]) }',
+        0,
       ],
       [
         'a nested function that declares its own reader',

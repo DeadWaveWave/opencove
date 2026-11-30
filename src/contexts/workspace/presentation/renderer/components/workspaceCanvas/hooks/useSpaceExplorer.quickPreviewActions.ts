@@ -27,10 +27,14 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
   isTransientRequestCurrent: (sequence: number) => boolean
   resolveQuickPreviewState: ResolveQuickPreviewState
   materializePreviewState: MaterializePreviewState
-  quickPreview: WorkspaceCanvasQuickPreviewState | null
+  /** The preview as it is when a command runs: the commands do not close over the state. */
+  readQuickPreview: () => WorkspaceCanvasQuickPreviewState | null
   setQuickPreview: (next: WorkspaceCanvasQuickPreviewState | null) => void
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
-  nodeDragSession: WorkspaceCanvasNodeDragSession
+  nodeDragSession: Pick<
+    WorkspaceCanvasNodeDragSession,
+    'clearNodeDragProjection' | 'projectNodeDrag' | 'endNodeDragSession' | 'beginNodeDragSession'
+  >
   finalizeDraggedNodeDrop: (input: {
     draggedNodeIds: string[]
     draggedNodePositionById: Map<string, { x: number; y: number }>
@@ -55,6 +59,19 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
   materializeQuickPreview: () => void
   beginQuickPreviewDrag: (event: React.MouseEvent<HTMLElement>) => void
 } {
+  // Each callback below depends on the members it uses, not on the options object, which is a new
+  // one on every render: the explorer's commands keep their identity through a render of the canvas.
+  const {
+    beginTransientRequest,
+    isTransientRequestCurrent,
+    resolveQuickPreviewState,
+    materializePreviewState,
+    readQuickPreview,
+    setQuickPreview,
+    reactFlow,
+    nodeDragSession,
+    finalizeDraggedNodeDrop,
+  } = options
   const readDocument = useReadCanvasDocument()
   const readInteraction = useReadCanvasInteraction()
   const { updateNodes } = useCanvasNodeWriter()
@@ -66,16 +83,16 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
         explorerPlacementPx?: ExplorerPlacementPx
       },
     ) => {
-      const sequence = options.beginTransientRequest()
-      void options.resolveQuickPreviewState(spaceId, uri, inputOptions).then(preview => {
-        if (!options.isTransientRequestCurrent(sequence)) {
+      const sequence = beginTransientRequest()
+      void resolveQuickPreviewState(spaceId, uri, inputOptions).then(preview => {
+        if (!isTransientRequestCurrent(sequence)) {
           return
         }
 
-        options.setQuickPreview(preview)
+        setQuickPreview(preview)
       })
     },
-    [options],
+    [beginTransientRequest, isTransientRequestCurrent, resolveQuickPreviewState, setQuickPreview],
   )
 
   const openFileInSpace = React.useCallback(
@@ -86,53 +103,64 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
         explorerPlacementPx?: ExplorerPlacementPx
       },
     ) => {
+      const quickPreview = readQuickPreview()
       const existingPreview =
-        options.quickPreview &&
-        options.quickPreview.spaceId === spaceId &&
-        options.quickPreview.uri === uri.trim()
-          ? options.quickPreview
+        quickPreview && quickPreview.spaceId === spaceId && quickPreview.uri === uri.trim()
+          ? quickPreview
           : null
-      const sequence = options.beginTransientRequest()
-      options.setQuickPreview(null)
+      const sequence = beginTransientRequest()
+      setQuickPreview(null)
 
       void (async () => {
         const preview =
-          existingPreview ??
-          (await options.resolveQuickPreviewState(spaceId, uri, inputOptions)) ??
-          null
-        if (!preview || !options.isTransientRequestCurrent(sequence)) {
+          existingPreview ?? (await resolveQuickPreviewState(spaceId, uri, inputOptions)) ?? null
+        if (!preview || !isTransientRequestCurrent(sequence)) {
           return
         }
 
-        const created = await options.materializePreviewState(preview, {
+        const created = await materializePreviewState(preview, {
           focusViewportOnCreate: false,
-          isRequestCurrent: () => options.isTransientRequestCurrent(sequence),
+          isRequestCurrent: () => isTransientRequestCurrent(sequence),
         })
-        if (created && options.isTransientRequestCurrent(sequence)) {
-          options.setQuickPreview(null)
+        if (created && isTransientRequestCurrent(sequence)) {
+          setQuickPreview(null)
         }
       })()
     },
-    [options],
+    [
+      beginTransientRequest,
+      isTransientRequestCurrent,
+      materializePreviewState,
+      readQuickPreview,
+      resolveQuickPreviewState,
+      setQuickPreview,
+    ],
   )
 
   const materializeQuickPreview = React.useCallback(() => {
-    if (!options.quickPreview) {
+    const quickPreview = readQuickPreview()
+    if (!quickPreview) {
       return
     }
 
-    const sequence = options.beginTransientRequest()
-    options.setQuickPreview(null)
-    void options.materializePreviewState(options.quickPreview, {
+    const sequence = beginTransientRequest()
+    setQuickPreview(null)
+    void materializePreviewState(quickPreview, {
       focusViewportOnCreate: false,
-      isRequestCurrent: () => options.isTransientRequestCurrent(sequence),
+      isRequestCurrent: () => isTransientRequestCurrent(sequence),
       usePreviewRectAsAnchor: false,
     })
-  }, [options])
+  }, [
+    beginTransientRequest,
+    isTransientRequestCurrent,
+    materializePreviewState,
+    readQuickPreview,
+    setQuickPreview,
+  ])
 
   const beginQuickPreviewDrag = React.useCallback(
     (event: React.MouseEvent<HTMLElement>) => {
-      const preview = options.quickPreview
+      const preview = readQuickPreview()
       if (!preview) {
         return
       }
@@ -147,10 +175,10 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
       let released = false
       let cleanedUp = false
       let latestDraggedNodePositionById = new Map<string, { x: number; y: number }>()
-      const sequence = options.beginTransientRequest()
+      const sequence = beginTransientRequest()
 
       const clearDragProjection = () => {
-        options.nodeDragSession.clearNodeDragProjection()
+        nodeDragSession.clearNodeDragProjection()
       }
 
       const syncNodePosition = () => {
@@ -158,18 +186,18 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
           return
         }
 
-        const zoom = options.reactFlow.getZoom() || 1
+        const zoom = reactFlow.getZoom() || 1
         const dx = (latestClient.x - startClient.x) / zoom
         const dy = (latestClient.y - startClient.y) / zoom
         const desiredPosition = {
           x: preview.rect.x + dx,
           y: preview.rect.y + dy,
         }
-        const dropFlowPoint = options.reactFlow.screenToFlowPosition(latestClient)
+        const dropFlowPoint = reactFlow.screenToFlowPosition(latestClient)
 
         updateNodes(
           prevNodes => {
-            const projected = options.nodeDragSession.projectNodeDrag({
+            const projected = nodeDragSession.projectNodeDrag({
               currentNodes: prevNodes,
               draggedNodeIds: [materializedNodeId!],
               desiredDraggedPositionById: new Map([[materializedNodeId!, desiredPosition]]),
@@ -199,7 +227,7 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
         } = readInteraction().nodeDrag
         if (!materializedNodeId || !dragStartNodePositionById || !dragStartSpaceRectById) {
           clearDragProjection()
-          options.nodeDragSession.endNodeDragSession()
+          nodeDragSession.endNodeDragSession()
           cleanup()
           return
         }
@@ -207,23 +235,23 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
         const fallbackNode =
           readDocument().nodes.find(node => node.id === materializedNodeId) ?? null
 
-        options.finalizeDraggedNodeDrop({
+        finalizeDraggedNodeDrop({
           draggedNodeIds: [materializedNodeId],
           draggedNodePositionById: latestDraggedNodePositionById,
           dragStartNodePositionById,
           dragStartAllNodePositionById: dragStartNodePositionById,
           dragStartSpaceRectById,
-          dropFlowPoint: options.reactFlow.screenToFlowPosition(latestClient),
+          dropFlowPoint: reactFlow.screenToFlowPosition(latestClient),
           fallbackNodes: fallbackNode ? [fallbackNode] : [],
         })
-        options.nodeDragSession.endNodeDragSession()
+        nodeDragSession.endNodeDragSession()
         cleanup()
       }
 
       const materialize = async () => {
-        const created = await options.materializePreviewState(preview, {
+        const created = await materializePreviewState(preview, {
           focusViewportOnCreate: false,
-          isRequestCurrent: () => options.isTransientRequestCurrent(sequence),
+          isRequestCurrent: () => isTransientRequestCurrent(sequence),
           usePreviewRectAsAnchor: true,
         })
         if (!created) {
@@ -235,7 +263,7 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
         materializedNodeId = created.id
         const { nodes } = readDocument()
         const materializedNode = nodes.find(node => node.id === created.id) ?? created
-        options.nodeDragSession.beginNodeDragSession(nodes)
+        nodeDragSession.beginNodeDragSession(nodes)
         latestDraggedNodePositionById = new Map([
           [
             materializedNode.id,
@@ -245,8 +273,8 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
             },
           ],
         ])
-        if (options.isTransientRequestCurrent(sequence)) {
-          options.setQuickPreview(null)
+        if (isTransientRequestCurrent(sequence)) {
+          setQuickPreview(null)
         }
         syncNodePosition()
 
@@ -295,7 +323,19 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
       window.addEventListener('mousemove', handleMouseMove, true)
       window.addEventListener('mouseup', handleMouseUp, true)
     },
-    [options, readDocument, readInteraction, updateNodes],
+    [
+      beginTransientRequest,
+      finalizeDraggedNodeDrop,
+      isTransientRequestCurrent,
+      materializePreviewState,
+      nodeDragSession,
+      readQuickPreview,
+      reactFlow,
+      readDocument,
+      readInteraction,
+      setQuickPreview,
+      updateNodes,
+    ],
   )
 
   return {

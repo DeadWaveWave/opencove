@@ -39,7 +39,7 @@ import {
   useWorkspaceSpacePullRequests,
 } from './WorkspaceSpaceRegionsOverlay.pullRequests'
 import { useWorktreeInfoByPath } from '../../../worktreeInfo/useWorktreeInfo'
-import type { CanvasLod } from './canvasLod'
+import { useCanvasCommands } from '../canvasCommands.context'
 import {
   useCanvasSelection,
   useCanvasUi,
@@ -52,15 +52,6 @@ interface WorkspaceSpaceRegionsOverlayProps {
   busyOperationBySpaceId?: ReadonlyMap<string, string>
   spaceFramePreview: ReadonlyMap<string, WorkspaceSpaceRect> | null
   openExplorerSpaceId: string | null
-  toggleExplorer: (spaceId: string) => void
-  handleSpaceDragHandlePointerDown: (
-    event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
-    spaceId: string,
-    options?: { mode?: 'auto' | 'region' },
-  ) => void
-  commitSpaceRename: (spaceId: string) => void
-  activateSpaceTitle: (spaceId: string, lod: CanvasLod) => void
-  onOpenSpaceMenu?: (spaceId: string, anchor: { x: number; y: number }) => void
 }
 
 export function WorkspaceSpaceRegionsOverlay({
@@ -69,14 +60,17 @@ export function WorkspaceSpaceRegionsOverlay({
   busyOperationBySpaceId = new Map(),
   spaceFramePreview,
   openExplorerSpaceId,
-  toggleExplorer,
-  handleSpaceDragHandlePointerDown,
-  commitSpaceRename,
-  activateSpaceTitle,
-  onOpenSpaceMenu,
 }: WorkspaceSpaceRegionsOverlayProps): React.JSX.Element {
   const { t } = useTranslation()
   const ui = useCanvasUiCommands()
+  const commands = useCanvasCommands()
+  const {
+    commitRename: commitSpaceRename,
+    activateTitle: activateSpaceTitle,
+    dragHandlePointerDown: handleSpaceDragHandlePointerDown,
+    openActionMenu: onOpenSpaceMenu,
+  } = commands.spaces
+  const toggleExplorer = commands.explorer.toggle
   const editingSpaceId = useCanvasUi(state => state.spaceRename?.spaceId ?? null)
   const spaceRenameDraft = useCanvasUi(state => state.spaceRename?.draft ?? '')
   const selectedSpaceIds = useCanvasSelection(selection => selection.spaceIds)

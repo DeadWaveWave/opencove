@@ -3,6 +3,10 @@ import React from 'react'
 import { act } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithCanvasStore } from '../../support/canvasStoreTestHarness'
+import {
+  CanvasCommandsProvider,
+  createCanvasCommandsStub,
+} from '../../support/canvasCommandsHarness'
 import { WorkspaceSpaceRegionsOverlay } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceSpaceRegionsOverlay'
 
 vi.mock('@xyflow/react', () => {
@@ -21,29 +25,27 @@ const SPACE_ID = 'space-1'
 describe('the Space overlay reads the drag-surface mode of the selection slice', () => {
   it('draws the Space drag surface only for a selected Space while the mode is on', () => {
     const { selection } = renderWithCanvasStore(
-      <WorkspaceSpaceRegionsOverlay
-        workspacePath="/tmp"
-        spaceVisuals={[
-          {
-            id: SPACE_ID,
-            name: 'Infra',
-            directoryPath: '/tmp',
-            targetMountId: null,
-            parentSpaceId: null,
-            boundary: null,
-            sortOrder: 0,
-            labelColor: null,
-            rect: { x: 0, y: 0, width: 200, height: 160 },
-            hasExplicitRect: true,
-          },
-        ]}
-        spaceFramePreview={null}
-        openExplorerSpaceId={null}
-        toggleExplorer={() => undefined}
-        handleSpaceDragHandlePointerDown={() => undefined}
-        commitSpaceRename={() => undefined}
-        activateSpaceTitle={() => undefined}
-      />,
+      <CanvasCommandsProvider commands={createCanvasCommandsStub()}>
+        <WorkspaceSpaceRegionsOverlay
+          workspacePath="/tmp"
+          spaceVisuals={[
+            {
+              id: SPACE_ID,
+              name: 'Infra',
+              directoryPath: '/tmp',
+              targetMountId: null,
+              parentSpaceId: null,
+              boundary: null,
+              sortOrder: 0,
+              labelColor: null,
+              rect: { x: 0, y: 0, width: 200, height: 160 },
+              hasExplicitRect: true,
+            },
+          ]}
+          spaceFramePreview={null}
+          openExplorerSpaceId={null}
+        />
+      </CanvasCommandsProvider>,
     )
     const surface = () =>
       document.querySelector(`[data-testid="workspace-space-drag-surface-${SPACE_ID}"]`)

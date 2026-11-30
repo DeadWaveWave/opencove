@@ -11,7 +11,12 @@ import {
 } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import { commitCanvasDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
 import type { WorkspaceSpaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
+import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import { createRowNodes } from '../../support/canvasSelectionFixtures'
+import {
+  CanvasCommandsProvider,
+  createCanvasCommandsStub,
+} from '../../support/canvasCommandsHarness'
 import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarness'
 
 // What this spec isolates is the document reactions of `CanvasEffects` (S9 of #647): the heavy
@@ -62,6 +67,12 @@ vi.mock(
   '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useFocusTargetZoomPreview',
   () => ({
     useFocusTargetZoomPreview: recorder('preview'),
+  }),
+)
+vi.mock(
+  '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasShortcutActions',
+  () => ({
+    useWorkspaceCanvasShortcutActions: recorder('shortcuts'),
   }),
 )
 vi.mock(
@@ -134,6 +145,7 @@ function Probe(): null {
 }
 
 const closeSpaceExplorer = vi.fn()
+const commandsStub = createCanvasCommandsStub()
 
 interface EffectsOptions {
   openExplorerSpaceId?: string | null
@@ -146,23 +158,31 @@ function effects(workspaceId: string, options: EffectsOptions = {}): ReactNode {
   return (
     <CanvasStoreProvider workspaceId={workspaceId}>
       <Probe />
-      <CanvasEffects
-        workspaceId={workspaceId}
-        canvasRef={{ current: null }}
-        focusNodeTargetZoom={1}
-        isFocusNodeTargetZoomPreviewing={false}
-        focusNodeId={focusNodeId}
-        focusNodeInput={false}
-        focusSpaceId={focusSpaceId}
-        focusSequence={0}
-        expandNode={() => undefined}
-        focusSpaceInViewport={() => false}
-        requestNodeDelete={() => undefined}
-        listAgentSessions={async () => []}
-        abortDragIfGrabbedWindowGone={calls.abort}
-        openExplorerSpaceId={openExplorerSpaceId}
-        closeSpaceExplorer={closeSpaceExplorer}
-      />
+      <CanvasCommandsProvider commands={commandsStub}>
+        <CanvasEffects
+          workspaceId={workspaceId}
+          workspacePath="/tmp/repo"
+          canvasRef={{ current: null }}
+          shortcutsEnabled={true}
+          activeSpaceId={null}
+          agentSettings={DEFAULT_AGENT_SETTINGS}
+          terminalDisplayMetrics={{ fontSize: 13 }}
+          focusNodeTargetZoom={1}
+          isFocusNodeTargetZoomPreviewing={false}
+          focusNodeId={focusNodeId}
+          focusNodeInput={false}
+          focusSpaceId={focusSpaceId}
+          focusSequence={0}
+          expandNode={() => undefined}
+          focusSpaceInViewport={() => false}
+          requestNodeClose={async () => undefined}
+          requestNodeDelete={() => undefined}
+          listAgentSessions={async () => []}
+          abortDragIfGrabbedWindowGone={calls.abort}
+          openExplorerSpaceId={openExplorerSpaceId}
+          closeSpaceExplorer={closeSpaceExplorer}
+        />
+      </CanvasCommandsProvider>
     </CanvasStoreProvider>
   )
 }
@@ -223,6 +243,8 @@ describe.each([
       'deleteKey',
       'preview',
     ])
+    // The shortcuts come after the camera's five, from the commands in context (S9 PR 5).
+    expect(calls.order[5]).toBe('shortcuts')
     expect(calls.order).toContain('ptyCompletion')
   })
 

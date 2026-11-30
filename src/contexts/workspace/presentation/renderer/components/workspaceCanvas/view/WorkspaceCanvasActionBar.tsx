@@ -4,6 +4,7 @@ import { PluginIcon } from '@contexts/plugins/presentation/renderer/PluginIcon'
 import { AgentProviderIcon } from '@app/renderer/components/AgentProviderIcon'
 import { useTranslation } from '@app/renderer/i18n'
 import type { AgentNodeData } from '../../../types'
+import { useCanvasCommands } from '../canvasCommands.context'
 import { useLocalPluginContributions } from '@contexts/plugins/presentation/renderer/useLocalPluginContributions'
 
 export type WorkspaceCanvasActionKind =
@@ -18,13 +19,6 @@ export type WorkspaceCanvasActionKind =
 interface WorkspaceCanvasActionBarProps {
   canvasRef: React.RefObject<HTMLDivElement | null>
   defaultAgentProvider: AgentNodeData['provider']
-  onCreateAtCenter: (kind: WorkspaceCanvasActionKind) => void | Promise<void>
-  onCreateAtPoint: (
-    kind: WorkspaceCanvasActionKind,
-    point: { x: number; y: number },
-  ) => void | Promise<void>
-  onInteractionStart?: () => void
-  resolveDropTargetLabel?: (point: { x: number; y: number }) => string | null
 }
 
 interface DragState {
@@ -42,12 +36,14 @@ const DRAG_THRESHOLD = 6
 export function WorkspaceCanvasActionBar({
   canvasRef,
   defaultAgentProvider,
-  onCreateAtCenter,
-  onCreateAtPoint,
-  onInteractionStart,
-  resolveDropTargetLabel,
 }: WorkspaceCanvasActionBarProps): React.JSX.Element {
   const { t } = useTranslation()
+  const {
+    atViewportCenter: onCreateAtCenter,
+    atPoint: onCreateAtPoint,
+    clearTransientUi: onInteractionStart,
+    resolveDropTargetLabel,
+  } = useCanvasCommands().create
   const localPlugins = useLocalPluginContributions('actionBar')
   const dragRef = React.useRef<DragState | null>(null)
   const [dragState, setDragState] = React.useState<DragState | null>(null)
@@ -176,7 +172,7 @@ export function WorkspaceCanvasActionBar({
   const activeAction = actions.find(action => action.kind === dragState?.kind) ?? null
   const dropTargetLabel =
     dragState && previewInsideCanvas
-      ? (resolveDropTargetLabel?.({ x: dragState.clientX, y: dragState.clientY }) ??
+      ? (resolveDropTargetLabel({ x: dragState.clientX, y: dragState.clientY }) ??
         t('workspaceCanvas.actionBar.targetCanvas'))
       : null
 
@@ -204,7 +200,7 @@ export function WorkspaceCanvasActionBar({
                 }
                 event.preventDefault()
                 event.stopPropagation()
-                onInteractionStart?.()
+                onInteractionStart()
                 event.currentTarget.setPointerCapture?.(event.pointerId)
                 const next = {
                   kind: action.kind,
