@@ -150,6 +150,28 @@ test.describe('Workspace Canvas - Tasks (Card)', () => {
       await expect(status).toHaveValue('done')
       await expect(card).toHaveAttribute('data-task-status', 'done')
       await expect(card.locator('.task-node__step[data-filled="true"]')).toHaveCount(4)
+
+      // From the menu, opened from the shortest name's narrow trigger: the menu is as wide as its
+      // longest name, never narrower than the trigger, and on screen.
+      const trigger = card.getByTestId('task-node-status-select-trigger')
+      await trigger.click()
+      const menu = window.getByTestId('task-node-status-select-menu')
+      await expect(menu.getByRole('option')).toHaveCount(4)
+      const menuBox = await box(menu)
+      expect(menuBox.width).toBeGreaterThanOrEqual((await box(trigger)).width)
+      const viewportWidth = await window.evaluate(() => window.innerWidth)
+      expect(menuBox.x).toBeGreaterThanOrEqual(0)
+      expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(viewportWidth)
+      const clipped = await menu
+        .locator('.cove-select__option-label')
+        .evaluateAll(labels =>
+          labels
+            .filter(label => label.scrollWidth > label.clientWidth)
+            .map(label => label.textContent),
+        )
+      expect(clipped).toEqual([])
+      await menu.getByRole('option', { name: 'TODO' }).click()
+      await expect(status).toHaveValue('todo')
     } finally {
       await electronApp.close()
     }
