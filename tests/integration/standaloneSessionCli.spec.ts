@@ -115,7 +115,7 @@ async function fixture() {
     }),
   )
   f.io.readTextFile = profileReads
-  f.io.profileCandidates = () => ['/discoverable-profile']
+  f.io.defaultProfiles = () => ({ primary: '/discoverable-profile', others: [] })
   f.io.isProcessAlive = () => true
   const authKinds: string[] = []
   f.io.fetch = async (_url, init) => {

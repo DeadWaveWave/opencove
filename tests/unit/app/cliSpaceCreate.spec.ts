@@ -89,14 +89,14 @@ it.each([{}, { OPENCOVE_PROJECT_ID: 'stale-project' }, { OPENCOVE_ENV: '1' }])(
   async env => {
     const f = fixture(false)
     f.io.env = env
-    f.io.profileCandidates = vi.fn(() => ['/isolated/missing-profile'])
+    f.io.defaultProfiles = vi.fn(() => ({ primary: '/isolated/missing-profile', others: [] }))
     expect(await run(['space', 'create', '--name', 'Review'], f.io)).toBe(2)
     expect(f.error()).toMatchObject({
       code: 'cli.usage',
       message: expect.stringContaining('--project'),
     })
     expect(f.out()).toBe('')
-    expect(f.io.profileCandidates).not.toHaveBeenCalled()
+    expect(f.io.defaultProfiles).not.toHaveBeenCalled()
     expect(f.io.readTextFile).not.toHaveBeenCalled()
     expect(f.fetch).not.toHaveBeenCalled()
   },

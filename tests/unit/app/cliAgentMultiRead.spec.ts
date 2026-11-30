@@ -142,7 +142,7 @@ function discoveredFixture() {
   const f = fixture()
   f.io.env = {}
   f.values['system.whoami'] = { kind: 'bearer', scopeTier: 'admin' }
-  f.io.profileCandidates = () => ['/discovered-profile']
+  f.io.defaultProfiles = () => ({ primary: '/discovered-profile', others: [] })
   f.io.isProcessAlive = () => true
   f.io.readTextFile = async path => {
     if (path.endsWith('worker-control-surface.json')) {
