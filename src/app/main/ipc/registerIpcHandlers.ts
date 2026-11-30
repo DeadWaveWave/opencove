@@ -1,3 +1,5 @@
+import { normalizeAgentSettings } from '../../../contexts/settings/domain'
+import { normalizePersistedAppState } from '../../../platform/persistence/sqlite/normalize'
 import type { IpcRegistrationDisposable } from './types'
 import { registerAgentIpcHandlers } from '../../../contexts/agent/presentation/main-ipc/register'
 import { registerPtyIpcHandlers } from '../../../contexts/terminal/presentation/main-ipc/register'
@@ -196,7 +198,14 @@ export function registerIpcHandlers(deps?: {
     registerAppUpdateIpcHandlers(appUpdateService),
     registerReleaseNotesIpcHandlers(releaseNotesService),
     registerWorkspaceIpcHandlers(guardedApprovedWorkspaces),
-    registerFilesystemIpcHandlers(guardedApprovedWorkspaces, workspaceApprovedWorkspaces),
+    registerFilesystemIpcHandlers(
+      guardedApprovedWorkspaces,
+      workspaceApprovedWorkspaces,
+      async () => {
+        const state = normalizePersistedAppState(await (await getPersistenceStore()).readAppState())
+        return normalizeAgentSettings(state?.settings).language
+      },
+    ),
     registerPersistenceIpcHandlers(getPersistenceStore),
     registerWorktreeIpcHandlers(guardedApprovedWorkspaces),
     registerIntegrationIpcHandlers(guardedApprovedWorkspaces),

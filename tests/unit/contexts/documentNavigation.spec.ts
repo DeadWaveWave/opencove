@@ -30,9 +30,9 @@ describe('document navigation', () => {
     ).toBeNull()
   })
 
-  it('keeps an unmounted local source at workspace root when moved into a mounted Space', () => {
+  it('keeps an unmounted local document in its source Space', () => {
     expect(resolveDocumentNavigationDestination(spaces, 'terminal', null)).toEqual({
-      spaceId: null,
+      spaceId: 'local',
     })
   })
 

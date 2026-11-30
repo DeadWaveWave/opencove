@@ -164,6 +164,9 @@ export function toRendererAppErrorDescriptor(
       }
     }
     const params: Record<string, string> = {}
+    if (code === 'common.invalid_input') {
+      enumField(params, ownValue(error, 'params'), 'reason', ['outside_mount'])
+    }
     if (code.startsWith('filesystem.') || code === 'common.approved_path_required') {
       enumField(params, ownValue(error, 'params'), 'reason', filesystemReasons)
     }

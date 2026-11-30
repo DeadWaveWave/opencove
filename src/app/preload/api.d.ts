@@ -1,3 +1,4 @@
+import type { ApprovePathResult } from '../../shared/contracts/dto'
 import type {
   AttachTerminalInput,
   AttachTerminalResult,
@@ -209,6 +210,7 @@ export interface OpenCoveApi {
     readFileText: (payload: ReadFileTextInput) => Promise<ReadFileTextResult>
     writeFileText: (payload: WriteFileTextInput) => Promise<void>
     readDirectory: (payload: ReadDirectoryInput) => Promise<ReadDirectoryResult>
+    approvePath?: (payload: StatInput) => Promise<ApprovePathResult>
     stat: (payload: StatInput) => Promise<FileSystemStat>
   }
   persistence: {

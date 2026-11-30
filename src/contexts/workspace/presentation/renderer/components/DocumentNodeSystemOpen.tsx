@@ -12,7 +12,7 @@ function SystemOpenAction({ uri, mountId }: SystemFileReference): JSX.Element | 
   const { t } = useTranslation()
   const [available, setAvailable] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<'forbidden' | 'failed' | null>(null)
+  const [error, setError] = useState<'not_approved' | 'forbidden' | 'failed' | null>(null)
   const aliveRef = useRef(false)
   const requestRef = useRef(0)
   const inFlightRef = useRef(false)
@@ -60,10 +60,11 @@ function SystemOpenAction({ uri, mountId }: SystemFileReference): JSX.Element | 
       if (isCurrent()) {
         const descriptor = toAppErrorDescriptor(caught)
         setError(
-          descriptor.code === 'common.approved_path_required' ||
-            descriptor.params?.reason === 'forbidden'
-            ? 'forbidden'
-            : 'failed',
+          descriptor.code === 'common.approved_path_required'
+            ? 'not_approved'
+            : descriptor.params?.reason === 'forbidden'
+              ? 'forbidden'
+              : 'failed',
         )
       }
     } finally {
@@ -95,7 +96,13 @@ function SystemOpenAction({ uri, mountId }: SystemFileReference): JSX.Element | 
       </button>
       {error ? (
         <div className="document-node__save-error" role="alert">
-          {t(error === 'forbidden' ? 'terminalLink.forbidden' : 'terminalLink.openFailed')}
+          {t(
+            error === 'not_approved'
+              ? 'terminalLink.notApproved'
+              : error === 'forbidden'
+                ? 'terminalLink.forbidden'
+                : 'terminalLink.openFailed',
+          )}
         </div>
       ) : null}
     </div>

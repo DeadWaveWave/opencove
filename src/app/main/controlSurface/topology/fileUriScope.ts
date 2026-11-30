@@ -58,7 +58,10 @@ export function assertFileUriWithinRootUri(options: {
   const target = normalizeFileUriPathname(options.uri)
 
   if (root.host !== target.host) {
-    throw createAppError('common.invalid_input', { debugMessage: options.debugMessage })
+    throw createAppError('common.invalid_input', {
+      params: { reason: 'outside_mount' },
+      debugMessage: options.debugMessage,
+    })
   }
 
   if (root.pathname === '/') {
@@ -73,5 +76,8 @@ export function assertFileUriWithinRootUri(options: {
     return
   }
 
-  throw createAppError('common.invalid_input', { debugMessage: options.debugMessage })
+  throw createAppError('common.invalid_input', {
+    params: { reason: 'outside_mount' },
+    debugMessage: options.debugMessage,
+  })
 }

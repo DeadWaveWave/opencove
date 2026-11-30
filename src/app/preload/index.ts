@@ -1,3 +1,4 @@
+import type { ApprovePathResult } from '../../shared/contracts/dto'
 import type { OpenCoveApi } from './api'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC_CHANNELS } from '../../shared/contracts/ipc'
@@ -165,6 +166,8 @@ const opencoveApi: OpenCoveApi = {
       invokeIpc(IPC_CHANNELS.clipboardWriteText, { text }),
   },
   filesystem: {
+    approvePath: (payload: StatInput): Promise<ApprovePathResult> =>
+      invokeIpc(IPC_CHANNELS.filesystemApprovePath, payload),
     getPathForFile: (file: File): string => webUtils.getPathForFile(file),
     resolveDroppedFile,
     createDirectory: (payload: CreateDirectoryInput): Promise<void> =>

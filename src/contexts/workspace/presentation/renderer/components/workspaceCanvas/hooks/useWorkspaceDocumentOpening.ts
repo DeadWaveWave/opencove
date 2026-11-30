@@ -61,7 +61,8 @@ export function useWorkspaceDocumentOpening({
           activeWorkspaceRef.current === workspaceId &&
           request.isRequestCurrent?.() !== false &&
           (request.spaceId === null ||
-            (!!space?.rect && (space.targetMountId ?? null) === request.mountId))
+            (!!space?.rect &&
+              (request.mountId === null || (space.targetMountId ?? null) === request.mountId)))
         )
       }
       if (!isCurrent()) {

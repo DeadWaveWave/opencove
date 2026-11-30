@@ -100,11 +100,14 @@ export function useWorkspaceDocumentNavigation(
   const openFileLink = useCallback(
     async (sourceNodeId: string, request: TerminalFileLinkOpenRequest): Promise<boolean> => {
       const source = readDocument().nodes.find(node => node.id === sourceNodeId)
+      const sourceMountId = source?.data.workerBinding?.mountId ?? null
+      const sourceEndpointId = source?.data.workerBinding?.endpointId ?? 'local'
+      const localFallback = request.mountId === null && sourceEndpointId === 'local'
       if (
         !aliveRef.current ||
         activeWorkspaceRef.current !== workspaceId ||
         !source ||
-        (source.data.workerBinding?.mountId ?? null) !== request.mountId ||
+        (sourceMountId !== request.mountId && !localFallback) ||
         (source.data.workerBinding?.endpointId !== undefined &&
           source.data.workerBinding.endpointId !== 'local' &&
           !request.mountId)
@@ -121,7 +124,6 @@ export function useWorkspaceDocumentNavigation(
       }
       const requestId = ++nextRequestRef.current
       const sourceSessionId = source.data.sessionId
-      const sourceEndpointId = source.data.workerBinding?.endpointId ?? 'local'
       requestsBySource.current.set(sourceNodeId, requestId)
       const isRequestCurrent = () => {
         const document = readDocument()
@@ -137,7 +139,7 @@ export function useWorkspaceDocumentNavigation(
           requestsBySource.current.get(sourceNodeId) === requestId &&
           current?.data.sessionId === sourceSessionId &&
           (current?.data.workerBinding?.endpointId ?? 'local') === sourceEndpointId &&
-          (current?.data.workerBinding?.mountId ?? null) === request.mountId &&
+          (current?.data.workerBinding?.mountId ?? null) === sourceMountId &&
           currentDestination?.spaceId === destination.spaceId
         )
       }

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 176,
+  "count": 179,
   "entries": {
     "tests/e2e/agent-hook-relay.windows.spec.ts › claude-code executes Electron hooks through the real launch path and retains keyboard input": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/agent-hook-relay.windows.spec.ts › codex executes Electron hooks through the real launch path and retains keyboard input": "Desktop: pre-restructure inventory; existing assertions retained",
@@ -165,6 +165,9 @@
     "tests/e2e/workspace-canvas.terminal-image-paste.windows.spec.ts › Terminal image paste (Windows) › codex receives its native image binding for Alt+V and Ctrl+V": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.terminal-image-paste.windows.spec.ts › Terminal image paste (Windows) › pi receives its native image binding for Alt+V and Ctrl+V": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.terminal-links.binary.spec.ts › offers explicit system opening for PDF without creating a text editor in dark": "Desktop: pre-restructure inventory; existing assertions retained",
+    "tests/e2e/workspace-canvas.terminal-links.scope.spec.ts › terminal paths: approved-outside-mount": "Desktop: real terminal modifier clicks cross mount and approval IPC boundaries, retain source Space and local binding after restart, keep siblings unapproved, and cancel without opening.",
+    "tests/e2e/workspace-canvas.terminal-links.scope.spec.ts › terminal paths: consent-file": "Desktop: real terminal modifier clicks cross mount and approval IPC boundaries, retain source Space and local binding after restart, keep siblings unapproved, and cancel without opening.",
+    "tests/e2e/workspace-canvas.terminal-links.scope.spec.ts › terminal paths: inside-mount": "Desktop: real terminal modifier clicks cross mount and approval IPC boundaries, retain source Space and local binding after restart, keep siblings unapproved, and cancel without opening.",
     "tests/e2e/workspace-canvas.terminal-links.spec.ts › Workspace Canvas - Terminal Links › an OSC 8 label keeps its explicit destination after unrelated output": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.terminal-links.spec.ts › Workspace Canvas - Terminal Links › plain click offers actions and modifier click opens once in light theme": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.terminal-live-reattach-geometry.spec.ts › a live Desktop terminal reattach commits its measured frame without replacing the PTY": "Desktop: pre-restructure inventory; existing assertions retained",
