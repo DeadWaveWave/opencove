@@ -20,6 +20,11 @@ export interface SpaceDragLayoutInput {
   nodes: Node<TerminalNodeData>[]
   spaces: WorkspaceSpaceState[]
   resolveResizedRect: (state: SpaceDragState, dx: number, dy: number) => WorkspaceSpaceRect
+  /**
+   * The windows the drag holds in the overlay. Every other window is planned from where `nodes`
+   * has it, not from its drag-start place (#760). Without it, from the drag-start place.
+   */
+  heldNodeIds?: ReadonlySet<string> | null
 }
 
 /** Display geometry enters the layout algorithm; only canonical positions leave it. */

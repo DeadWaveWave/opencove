@@ -109,3 +109,38 @@ describe('the release of a Space drag and a window moved from elsewhere', () => 
     expect(stored(harness, 'n-pushed')).toEqual({ x: 710, y: 100 })
   })
 })
+
+// #760: the Space drag pushes a window it does not hold from where that window is now.
+describe('the push-away of a Space drag after a window moved from elsewhere', () => {
+  it('leaves a window that moved out of the way where it is, through the release', () => {
+    const { harness, view } = renderOpenSpace([nodeAt('n-pushed', 650, 100)])
+    press(view, 'space-a', INSIDE_A)
+    dragTo({ x: INSIDE_A.x + 20, y: INSIDE_A.y })
+    moveFromElsewhere(harness, 'n-pushed', 650, 900)
+    dragTo({ x: INSIDE_A.x + 100, y: INSIDE_A.y })
+    const shown = applyLiveNodes(
+      harness.readStoreDocument().nodes,
+      view.result.current.readInteraction().liveNodes,
+    ).find(node => node.id === 'n-pushed')?.position
+
+    release({ x: INSIDE_A.x + 100, y: INSIDE_A.y })
+
+    expect(shown).toEqual({ x: 650, y: 900 })
+    expect(stored(harness, 'n-pushed')).toEqual({ x: 650, y: 900 })
+  })
+
+  it('pushes a window that moved from elsewhere from its new place, on every later frame and at the release', () => {
+    const { harness, view } = renderOpenSpace([nodeAt('n-pushed', 650, 100)])
+    press(view, 'space-a', INSIDE_A)
+    dragTo({ x: INSIDE_A.x + 20, y: INSIDE_A.y })
+    moveFromElsewhere(harness, 'n-pushed', 620, 300)
+    dragTo({ x: INSIDE_A.x + 100, y: INSIDE_A.y })
+    dragTo({ x: INSIDE_A.x + 110, y: INSIDE_A.y })
+
+    release({ x: INSIDE_A.x + 110, y: INSIDE_A.y })
+
+    // Pushed out of the Space's way sideways, from y 300 where it was moved to, never from y 100.
+    expect(stored(harness, 'n-pushed')?.y).toBe(300)
+    expect(stored(harness, 'n-pushed')?.x).toBeGreaterThanOrEqual(710)
+  })
+})
