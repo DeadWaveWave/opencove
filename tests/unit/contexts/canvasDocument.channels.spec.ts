@@ -204,18 +204,15 @@ describe('canvas document channels', () => {
     expect(offenders).toEqual([])
   })
 
-  // The node types read the Spaces when they render and must not subscribe to them: a
-  // subscription would render every task card on each node commit, because sanitizing makes a new
-  // Spaces array. They read through the reader themselves, so the check above covers them; this
-  // case fails if a rewrite takes the reader out of those files and with it the check.
-  it('the node type files that read Spaces are among the files checked for a subscription', () => {
-    const readers = files.filter(file =>
-      /\buseReadCanvasDocument\(\)/.test(sources.get(file) ?? ''),
-    )
-
-    expect(readers).toEqual(
-      expect.arrayContaining([`${CANVAS_DIR}nodeTypes.tsx`, `${CANVAS_DIR}nodeTypes.task.tsx`]),
-    )
+  // #810: the node types subscribe to the mount and the directory they resolve from the Spaces, so
+  // a Space write that leaves their node data alone reaches them. The subscription is the one the
+  // leaf spec pins (a module-scope selector that returns a primitive); a reader in their place
+  // would show the Spaces of their last render.
+  it('the node type files that resolve from the Spaces subscribe and do not read at render', () => {
+    for (const file of [`${CANVAS_DIR}nodeTypes.tsx`, `${CANVAS_DIR}nodeTypes.task.tsx`]) {
+      expect(sources.get(file)).toMatch(/\buseCanvasDocument\(/)
+      expect(sources.get(file)).not.toMatch(/\buseReadCanvasDocument\b/)
+    }
   })
 
   // A hook that is handed a reader instead of calling `useReadCanvasDocument()` is outside the

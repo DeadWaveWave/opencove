@@ -20,6 +20,8 @@ const CANVAS_EFFECTS = 'CanvasEffects.tsx'
 const COLLAPSE_PROVIDER = 'collapse/WorkspaceCollapseProvider.tsx'
 const MINIMAP_DOCK = 'view/WorkspaceMinimapDock.tsx'
 const DOCUMENT_NAVIGATION = 'hooks/useWorkspaceDocumentNavigation.ts'
+const NODE_TYPES = 'nodeTypes.tsx'
+const TASK_NODE_TYPE = 'nodeTypes.task.tsx'
 const FLOW_HOST = 'CanvasFlowHost.tsx'
 const SNAP_GUIDES_OVERLAY = 'view/WorkspaceSnapGuidesOverlay.tsx'
 const STORE_DIR = 'src/contexts/workspace/presentation/renderer/store/'
@@ -107,7 +109,10 @@ function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
   ts.forEachChild(node, child => walk(child, visit))
 }
 
-/** The value exports of a module: functions, classes, variables and `export { }` names. */
+/**
+ * The value exports of a module: functions, classes, variables and `export { }` names, each once
+ * (an overloaded function is one export).
+ */
 function valueExports(file: ts.SourceFile): string[] {
   const names: string[] = []
   for (const statement of file.statements) {
@@ -141,7 +146,7 @@ function valueExports(file: ts.SourceFile): string[] {
       }
     }
   }
-  return names.sort()
+  return [...new Set(names)].sort()
 }
 
 // What a selector may be built of: reads, comparisons and primitives. An allow-list: a deny-list
@@ -189,6 +194,9 @@ function selectorViolations(
 ): string[] {
   const file = parse(source, fileName)
   const localNames = new Set<string>()
+  // Names a selector of the document may call: an import or a module-scope function declaration,
+  // which returns the primitive the overload of `useCanvasDocument` demands by type.
+  const callableNames = new Set<string>()
   const bindings = new Map<string, ts.Node[]>()
   const violations: string[] = []
   const where = (node: ts.Node) =>
@@ -206,6 +214,12 @@ function selectorViolations(
       ts.isIdentifier(node.name)
     ) {
       bindings.set(node.name.text, [...(bindings.get(node.name.text) ?? []), node])
+    }
+    if (ts.isImportSpecifier(node)) {
+      callableNames.add(node.name.text)
+    }
+    if (ts.isFunctionDeclaration(node) && node.name && node.parent === file) {
+      callableNames.add(node.name.text)
     }
     if (ts.isPropertyAccessExpression(node) && node.name.text === hookName) {
       violations.push(`${where(node)}: the hook is reached through a namespace`)
@@ -242,7 +256,21 @@ function selectorViolations(
     if (arrow.parameters.some(parameter => parameter.initializer)) {
       violations.push(`${where(node)}: a parameter default allocates`)
     }
+    // The inputs of a parameterised selector are passed as plain names or reads, never built.
+    for (const extra of node.arguments.slice(1)) {
+      if (!ts.isIdentifier(extra) && !ts.isPropertyAccessExpression(extra)) {
+        violations.push(`${where(node)}: ${ts.SyntaxKind[extra.kind]} as an input of the selector`)
+      }
+    }
     walk(arrow.body, child => {
+      if (
+        hookName === 'useCanvasDocument' &&
+        ts.isCallExpression(child) &&
+        ts.isIdentifier(child.expression) &&
+        callableNames.has(child.expression.text)
+      ) {
+        return
+      }
       if (!SELECTOR_NODE_KINDS.has(child.kind)) {
         violations.push(`${where(node)}: ${ts.SyntaxKind[child.kind]} in the selector`)
       }
@@ -425,6 +453,8 @@ const DOCUMENT_SUBSCRIBERS = [
   COLLAPSE_PROVIDER,
   MINIMAP_DOCK,
   DOCUMENT_NAVIGATION,
+  NODE_TYPES,
+  TASK_NODE_TYPE,
 ].map(file => `${CANVAS_DIR}${file}`)
 
 // Decision 2 of S9 (#647): the document reaches the canvas by subscription, and the subscribers are
@@ -436,7 +466,7 @@ const DOCUMENT_SUBSCRIBERS = [
 // are Inner's stable elements (`canvasProviders.renderCount.spec.tsx`). Inner and every other hook
 // read the document when they run (`useReadCanvasDocument`).
 describe('canvas document subscriptions', () => {
-  it('names useCanvasDocument only in the store context and the five subscribers', () => {
+  it('names useCanvasDocument only in the store context and the seven subscribers', () => {
     const mentioning = trackedSourceFiles().filter(file => {
       const text = readFileSync(file, 'utf8')
       if (!text.includes('useCanvasDocument')) {
@@ -486,6 +516,76 @@ describe('canvas document subscriptions', () => {
         'useCanvasDocument',
       ),
     ).toEqual([])
+  })
+
+  // #810: a window subscribes to the one value it resolves from the Spaces (its mount, its working
+  // directory), so a Space write renders the windows whose value it changes and no other. The
+  // inputs (the node id, its data, the workspace path) travel as arguments of the one module-scope
+  // selector.
+  it('the folder, file and task windows each subscribe to the one value they resolve', () => {
+    const nodeTypes = readFileSync(`${CANVAS_DIR}${NODE_TYPES}`, 'utf8')
+    const task = readFileSync(`${CANVAS_DIR}${TASK_NODE_TYPE}`, 'utf8')
+
+    expect(nodeTypes.match(/\buseCanvasDocument\(/g)).toHaveLength(1)
+    expect(nodeTypes).toMatch(/\buseCanvasDocument\(selectFilesystemNodeMountId, id, data\)/)
+    expect(task.match(/\buseCanvasDocument\(/g)).toHaveLength(1)
+    expect(task).toMatch(/\buseCanvasDocument\(selectTaskWorkingDirectory, id, workspacePath\)/)
+    expect(nodeTypes + task).not.toMatch(/\buseReadCanvasDocument\b/)
+  })
+
+  describe('the selector check for a parameterised selector', () => {
+    const header =
+      "import { useCanvasDocument } from '../store/canvasStoreContext'\nimport { resolve } from './resolve'\nfunction local(a, b) { return a }\n"
+    const violations = (body: string, hook = 'useCanvasDocument') =>
+      selectorViolations(`${header}${body}`, 'source.tsx', hook).length
+
+    it('accepts the call of an import or of a module function with plain inputs', () => {
+      expect(
+        violations(
+          'const pick = (d, id, data) => resolve(id, data, d.spaces)\nuseCanvasDocument(pick, id, data)',
+        ),
+      ).toBe(0)
+      expect(
+        violations('const pick = (d, id) => local(d.spaces, id)\nuseCanvasDocument(pick, id)'),
+      ).toBe(0)
+    })
+
+    it.each([
+      [
+        'a method call',
+        'const pick = (d, id) => d.spaces.find(Boolean)\nuseCanvasDocument(pick, id)',
+      ],
+      ['an object result', 'const pick = (d, id) => ({ id })\nuseCanvasDocument(pick, id)'],
+      [
+        'an object argument',
+        'const pick = (d, id) => resolve({ id })\nuseCanvasDocument(pick, id)',
+      ],
+      [
+        'an arrow argument',
+        'const pick = (d, id) => resolve(() => id)\nuseCanvasDocument(pick, id)',
+      ],
+      ['an inline selector', 'useCanvasDocument((d, id) => resolve(d.spaces, id), id)'],
+      [
+        'an input that is built',
+        'const pick = (d, id) => resolve(d.spaces, id)\nuseCanvasDocument(pick, { id })',
+      ],
+      [
+        'a call of an unknown name',
+        'const pick = (d, id) => unknown(d.spaces, id)\nuseCanvasDocument(pick, id)',
+      ],
+    ])('rejects %s', (_name, body) => {
+      expect(violations(body)).toBeGreaterThan(0)
+    })
+
+    it('does not extend the allowance to another slice', () => {
+      expect(
+        selectorViolations(
+          "import { useCanvasInteraction } from '../store/canvasStoreContext'\nimport { resolve } from './resolve'\nconst pick = (d) => resolve(d.x)\nuseCanvasInteraction(pick)",
+          'source.tsx',
+          'useCanvasInteraction',
+        ).length,
+      ).toBeGreaterThan(0)
+    })
   })
 
   // Hooks read what they need when they run: a subscription in a hook or in Inner renders Inner and

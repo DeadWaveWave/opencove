@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { act, cleanup, render } from '@testing-library/react'
 import { ReactFlowProvider } from '@xyflow/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -13,10 +13,10 @@ import { replaceSpacesInStore } from '../../support/workspaceCanvasStoreHarness'
 import { noopNodeCommands } from '../../support/nodeCommandsFixture'
 import { pixelNode } from './workspacePixelLayer.fixtures'
 
-// The node types read the Spaces of the document when they render (#702, PR 14): the mount of a
-// document or folder window and the directory of a task card. They read through the reader of the
-// canvas store provider, so the workspace of the render is the one that is read, and they do not
-// subscribe: a store write alone renders nothing.
+// The node types subscribe to the mount of a document or folder window and to the directory of a
+// task card (#810). They read through the canvas store provider, so the workspace of the render is
+// the one that is read, and a Spaces write reaches them without the canvas rendering again.
+// `canvasNodeTypes.spaceSubscription.spec.tsx` pins the render counts.
 
 const probe = vi.hoisted(() => ({
   documentMounts: [] as Array<string | null | undefined>,
@@ -98,13 +98,10 @@ const spaceOf = (id: string, mount: string | null, directoryPath: string): Works
 })
 
 let shown = A
-let tick: () => void = () => {}
 let renders = 0
 
 function Canvas() {
   renders += 1
-  const [, setTick] = useState(0)
-  tick = () => setTick(value => value + 1)
   const composed = useWorkspaceCanvasNodeTypes({
     workspacePath: '/repo',
     agentProviderOrder: DEFAULT_AGENT_SETTINGS.agentProviderOrder,
@@ -185,28 +182,16 @@ it('shows the mount and the directory of the Spaces the store holds when it rend
   expect(latest(probe.taskDirectories)).toBe('/repo/a')
 })
 
-it('renders nothing for a Spaces write alone, and shows the written Spaces when it renders again', () => {
+it('shows a Spaces write without the canvas rendering again (#810)', () => {
   renderCanvas()
-  const rendersBefore = {
-    document: probe.documentMounts.length,
-    task: probe.taskDirectories.length,
-  }
 
   act(() => {
     replaceSpacesInStore(A, [spaceOf('space-a', 'mount-new', '/repo/new')])
   })
 
-  expect(probe.documentMounts).toHaveLength(rendersBefore.document)
-  expect(probe.taskDirectories).toHaveLength(rendersBefore.task)
+  expect(latest(probe.documentMounts)).toBe('mount-new')
+  expect(latest(probe.taskDirectories)).toBe('/repo/new')
   expect(renders).toBe(1)
-
-  act(() => {
-    replaceSpacesInStore(A, [spaceOf('space-a', 'mount-newer', '/repo/newer')])
-    tick()
-  })
-
-  expect(latest(probe.documentMounts)).toBe('mount-newer')
-  expect(latest(probe.taskDirectories)).toBe('/repo/newer')
 })
 
 it('reads the workspace of the render that shows B, not the first one', () => {

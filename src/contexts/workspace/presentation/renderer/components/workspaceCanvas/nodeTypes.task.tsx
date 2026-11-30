@@ -3,10 +3,25 @@ import { useStore, type Node } from '@xyflow/react'
 import { TaskNode } from '../TaskNode'
 import { resolveTaskExecutionContext } from '@contexts/session/application/resolveTaskExecutionContext'
 import type { TerminalNodeData } from '../../types'
-import { useReadCanvasDocument } from '../../store/canvasStoreContext'
+import { useCanvasDocument } from '../../store/canvasStoreContext'
+import type { WorkspaceDocument } from '../../store/workspaceDocument'
 import type { LabelColor } from '@shared/types/labelColor'
 import { resolveAgentDisplayTitle } from '../../utils/agentTitle'
 import { useCanvasNodeCommands } from './nodeTypes.context'
+
+function resolveTaskWorkingDirectory(
+  spaces: WorkspaceDocument['spaces'],
+  taskNodeId: string,
+  workspacePath: string,
+): string {
+  return resolveTaskExecutionContext({ spaces, taskNodeId, workspacePath }).workingDirectory
+}
+
+const selectTaskWorkingDirectory = (
+  document: WorkspaceDocument,
+  taskNodeId: string,
+  workspacePath: string,
+) => resolveTaskWorkingDirectory(document.spaces, taskNodeId, workspacePath)
 
 export function WorkspaceCanvasTaskNodeType({
   data,
@@ -19,7 +34,9 @@ export function WorkspaceCanvasTaskNodeType({
   nodePosition: { x: number; y: number }
   workspacePath: string
 }): ReactElement | null {
-  const readDocument = useReadCanvasDocument()
+  // The directory this window resolves to, subscribed: a Space write that moves it renders the
+  // window, and one that leaves it alone does not.
+  const currentDirectory = useCanvasDocument(selectTaskWorkingDirectory, id, workspacePath)
   const commands = useCanvasNodeCommands()
   const windowCommands = commands.window
   const taskCommands = commands.task
@@ -50,14 +67,6 @@ export function WorkspaceCanvasTaskNodeType({
   if (!data.task) {
     return null
   }
-
-  const taskExecutionContext = resolveTaskExecutionContext({
-    // Read when this renders, not subscribed: the Spaces of the store as they are now.
-    spaces: readDocument().spaces,
-    taskNodeId: id,
-    workspacePath,
-  })
-  const currentDirectory = taskExecutionContext.workingDirectory
 
   const linkedAgentSummary =
     linkedAgentNode && linkedAgentNode.data.kind === 'agent' && linkedAgentNode.data.agent

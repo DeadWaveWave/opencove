@@ -213,22 +213,10 @@ function findings(): string[] {
   })
 }
 
-const NODE_TYPES = `${RENDERER_DIR}components/workspaceCanvas/nodeTypes`
-
-// Render-time reads that stay, one entry per file, with the reason. The list may only shrink: the
-// row after the scan fails for an entry that no longer matches a finding.
-const ALLOWED_RENDER_READS: ReadonlyArray<{ file: string; reason: string }> = [
-  {
-    file: `${NODE_TYPES}.tsx`,
-    reason:
-      'a document or folder window reads the Spaces to resolve its mount. It is memoised on its React Flow props, and neither Inner nor a document write rendered it before S9 PR 4 either: a Space write that leaves the node data alone never reached it. A per-window subscription to the Spaces would render every such window for each Space write.',
-  },
-  {
-    file: `${NODE_TYPES}.task.tsx`,
-    reason:
-      'a task window reads the Spaces to resolve its working directory, under the same rule as nodeTypes.tsx.',
-  },
-]
+// Render-time reads that stay, one entry per file, with the reason. The list is empty since #810
+// (the folder, file and task windows subscribe to what they resolve) and may only shrink: the row
+// after the scan fails for an entry that no longer matches a finding.
+const ALLOWED_RENDER_READS: ReadonlyArray<{ file: string; reason: string }> = []
 
 describe('render-time reads of the canvas document', () => {
   // `WorkspaceCanvasInner` renders for configuration only (S9 PR 4): what a component or hook reads
