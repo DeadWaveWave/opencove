@@ -1,7 +1,7 @@
 import React from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { TaskNode } from '../../../src/contexts/workspace/presentation/renderer/components/TaskNode'
 import type { TaskAgentSessionRecord } from '../../../src/contexts/workspace/presentation/renderer/types'
@@ -66,10 +66,23 @@ function renderTaskCard(
     onRemoveAgentSessionRecord: vi.fn(),
     ...overrides,
   }
+  function Card() {
+    const [requirement, setRequirement] = React.useState(props.requirement)
+    return (
+      <TaskNode
+        {...props}
+        requirement={requirement}
+        onQuickRequirementSave={value => {
+          props.onQuickRequirementSave(value)
+          setRequirement(value)
+        }}
+      />
+    )
+  }
   render(
     // Stands in for the canvas's node wrapper, which selects the window on click.
     <div onClick={onWindowClick}>
-      <TaskNode {...props} />
+      <Card />
     </div>,
   )
   return props
@@ -77,6 +90,45 @@ function renderTaskCard(
 
 afterEach(() => {
   useAppStore.setState({ focusRequest: null })
+})
+
+describe('Task card: empty requirement editing', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it.each(['', '  \n  '])('saves a cleared draft %j and leaves focus outside', draft => {
+    const { onQuickRequirementSave } = renderTaskCard()
+    const input = screen.getByTestId('task-node-inline-requirement-input')
+    act(() => input.focus())
+    fireEvent.change(input, { target: { value: draft } })
+    act(() => input.blur())
+    act(() => vi.advanceTimersByTime(100))
+
+    expect(onQuickRequirementSave).toHaveBeenCalledExactlyOnceWith('')
+    expect(input).toHaveValue('')
+    expect(document.activeElement).not.toBe(input)
+  })
+
+  it('restores the saved requirement on Escape without committing the cleared draft', () => {
+    const { onQuickRequirementSave, requirement } = renderTaskCard()
+    const input = screen.getByTestId('task-node-inline-requirement-input')
+    act(() => input.focus())
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.keyDown(input, { key: 'Escape' })
+    act(() => vi.advanceTimersByTime(100))
+
+    expect(onQuickRequirementSave).not.toHaveBeenCalled()
+    expect(input).toHaveValue(requirement)
+    expect(document.activeElement).not.toBe(input)
+  })
+
+  it('does not autofocus an empty task mounted from saved data', () => {
+    renderTaskCard({ requirement: '' })
+    act(() => vi.advanceTimersByTime(100))
+    expect(document.activeElement).not.toBe(
+      screen.getByTestId('task-node-inline-requirement-input'),
+    )
+  })
 })
 
 describe('Task card: status steps', () => {

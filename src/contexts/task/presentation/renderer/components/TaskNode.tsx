@@ -100,8 +100,7 @@ export function TaskNode({
 
   const [isRequirementEditing, setIsRequirementEditing] = useState(false)
   const [requirementDraft, setRequirementDraft] = useState(requirement)
-  const requirementInputRef = useRef<HTMLTextAreaElement | null>(null)
-  const hasFocusedEmptyRequirementRef = useRef(false)
+  const cancelRequirementCommitRef = useRef(false)
   const { draftFrame, handleResizePointerDown } = useNodeFrameResize({
     position,
     width,
@@ -120,21 +119,6 @@ export function TaskNode({
 
     setRequirementDraft(requirement)
   }, [isRequirementEditing, requirement])
-
-  useEffect(() => {
-    if (requirement.trim().length > 0 || hasFocusedEmptyRequirementRef.current) {
-      return
-    }
-
-    hasFocusedEmptyRequirementRef.current = true
-    const frame = window.requestAnimationFrame(() => {
-      requirementInputRef.current?.focus()
-      const length = requirementInputRef.current?.value.length ?? 0
-      requirementInputRef.current?.setSelectionRange(length, length)
-    })
-
-    return () => window.cancelAnimationFrame(frame)
-  }, [requirement])
 
   const insertFilePaths = useCallback(
     (input: HTMLTextAreaElement, files: FileList | null, uriList?: string): boolean => {
@@ -176,17 +160,14 @@ export function TaskNode({
 
   const commitRequirementDraft = useCallback(() => {
     const normalized = requirementDraft.trim()
-    if (normalized.length === 0) {
-      setRequirementDraft(requirement)
-      return
-    }
-
     if (normalized !== requirement) {
       onQuickRequirementSave(normalized)
     }
   }, [onQuickRequirementSave, requirement, requirementDraft])
 
   const cancelRequirementEdit = useCallback(() => {
+    // Escape's synchronous blur must not commit the draft from this render.
+    cancelRequirementCommitRef.current = true
     setRequirementDraft(requirement)
   }, [requirement])
 
@@ -335,13 +316,13 @@ export function TaskNode({
         <div className="task-node__content">
           <div className="task-node__inline-editor">
             <textarea
-              ref={requirementInputRef}
               className="task-node__requirement-input nodrag nowheel"
               data-testid="task-node-inline-requirement-input"
               aria-label={t('taskNode.requirement')}
               placeholder={t('taskNode.requirementPlaceholder')}
               value={requirementDraft}
               onFocus={() => {
+                cancelRequirementCommitRef.current = false
                 setIsRequirementEditing(true)
               }}
               onPointerDown={event => {
@@ -385,7 +366,9 @@ export function TaskNode({
                 setRequirementDraft(event.target.value)
               }}
               onBlur={() => {
-                commitRequirementDraft()
+                if (!cancelRequirementCommitRef.current) {
+                  commitRequirementDraft()
+                }
                 setIsRequirementEditing(false)
               }}
               onKeyDown={event => {

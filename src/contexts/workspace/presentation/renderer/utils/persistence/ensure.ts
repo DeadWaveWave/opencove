@@ -147,14 +147,12 @@ function ensurePersistedTaskData(value: unknown): TaskNodeData | null {
   }
 
   const record = value as Record<string, unknown>
-  const requirement = normalizeOptionalString(record.requirement)
-
-  if (!requirement) {
+  if (typeof record.requirement !== 'string') {
     return null
   }
 
   return {
-    requirement,
+    requirement: record.requirement.trim(),
     status: normalizeTaskRuntimeStatus(record.status),
     priority: normalizeTaskPriority(record.priority),
     tags: normalizeTaskTags(record.tags),

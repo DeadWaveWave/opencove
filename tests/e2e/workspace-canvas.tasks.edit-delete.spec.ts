@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { findEmptyPanePoint } from './workspace-canvas.pane.helpers'
 import {
   clearAndSeedWorkspace,
   clickHeaderDragSurface,
@@ -171,6 +172,29 @@ test.describe('Workspace Canvas - Tasks (Edit & Delete)', () => {
       expect(resizedTask?.title).toBe('Retry login workflow final')
       expect(resizedTask?.task?.requirement).toContain('capped exponential')
       expect(resizedTask?.task?.priority).toBe('urgent')
+
+      await inlineRequirementInput.click()
+      await inlineRequirementInput.press('ControlOrMeta+A')
+      await inlineRequirementInput.press('Backspace')
+      const pane = window.locator('.workspace-canvas .react-flow__pane')
+      await pane.click({ position: await findEmptyPanePoint(pane) })
+      await expect(inlineRequirementInput).toHaveValue('')
+      await expect.poll(async () => (await readResizedTask())?.task?.requirement).toBe('')
+      await expect(inlineRequirementInput).not.toBeFocused()
+
+      // Exercise the real save/hydration boundary: an empty requirement must not erase its task.
+      await window.reload()
+      await expect(taskNode).toBeVisible()
+      await expect(inlineRequirementInput).toHaveValue('')
+      await window.evaluate(
+        () =>
+          new Promise<void>(resolve =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      )
+      await expect(inlineRequirementInput).not.toBeFocused()
+      expect((await readResizedTask())?.task?.requirement).toBe('')
+      await expect(taskNode.getByTestId('task-node-priority')).toHaveText('URGENT')
 
       await taskNode.locator('[data-testid="task-node-close"]').click()
 

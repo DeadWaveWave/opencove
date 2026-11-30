@@ -46,6 +46,30 @@ test.describe('Workspace Canvas - Tasks (Create & Run)', () => {
       const requirementText = 'Implement login retry with exponential backoff and jitter'
       const taskNode = window.locator('.task-node').first()
       await expect(taskNode).toBeVisible()
+      await expect(taskNode.getByTestId('task-node-inline-requirement-input')).toBeFocused()
+      // A task left empty at creation must survive hydration without reactivating its editor.
+      await expect
+        .poll(() =>
+          window.evaluate(async () => {
+            const raw = await window.opencoveApi.persistence.readWorkspaceStateRaw()
+            const state = JSON.parse(raw ?? '{}') as {
+              workspaces?: Array<{ nodes: Array<{ kind: string; task?: { requirement: string } }> }>
+            }
+            return state.workspaces?.[0]?.nodes.find(node => node.kind === 'task')?.task
+              ?.requirement
+          }),
+        )
+        .toBe('')
+      await window.reload()
+      await expect(taskNode).toBeVisible()
+      await expect(taskNode.getByTestId('task-node-inline-requirement-input')).toHaveValue('')
+      await window.evaluate(
+        () =>
+          new Promise<void>(resolve =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      )
+      await expect(taskNode.getByTestId('task-node-inline-requirement-input')).not.toBeFocused()
       await taskNode
         .locator('[data-testid="task-node-inline-requirement-input"]')
         .fill(requirementText)

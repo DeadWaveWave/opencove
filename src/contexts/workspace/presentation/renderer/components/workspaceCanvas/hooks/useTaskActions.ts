@@ -238,10 +238,6 @@ export function useWorkspaceCanvasTaskActions({
   const quickUpdateTaskRequirement = useCallback(
     (taskNodeId: string, nextRequirement: string) => {
       const normalizedRequirement = nextRequirement.trim()
-      if (normalizedRequirement.length === 0) {
-        return
-      }
-
       const now = new Date().toISOString()
       updateNodes(
         prevNodes =>

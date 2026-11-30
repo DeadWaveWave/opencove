@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- Tasks: clearing a task's requirement now sticks when you click away, and tasks without a requirement keep their status, labels, and agent sessions after a reload.
 - Agents: a Claude Code window's title now follows the session's own title: a `/rename` shows up right away, a generated title replaces the first prompt when it arrives, and a session that starts with a command such as `/model` is no longer titled `<local-command-caveat>…`. Resumed windows follow their session too; a window you renamed in OpenCove keeps your name. (#811)
 - Worker: saving Worker settings while no Worker runs is guarded by the same lock the Worker holds, so a crashed OpenCove process can no longer leave a lock directory behind that blocks those saves, and a Worker no longer waits up to 5 seconds for it at start-up. Quit an older OpenCove before starting a newer one on the same profile. (#721, #802)
 - Terminal: switching projects no longer types text such as `1016;2$y2027;0$y` into a terminal whose history contains a TUI's startup probes; a restored terminal now answers nothing in replayed output, and each replay that dropped replies is logged to `runtime-diagnostics.log`. (#455, #806)
