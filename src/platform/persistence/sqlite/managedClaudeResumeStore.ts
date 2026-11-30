@@ -117,7 +117,7 @@ export function createManagedClaudeResumeStore(
           return { status: 'nodeGone' }
         }
         const row = readRow(input.nodeId)
-        // A competing explicit Stop cancels cold adoption, not an authorized UI relaunch.
+        // An abandoned conversation (recovery fallback) cancels cold adoption, not an authorized UI relaunch.
         if (
           !row &&
           input.requireRecoverable &&

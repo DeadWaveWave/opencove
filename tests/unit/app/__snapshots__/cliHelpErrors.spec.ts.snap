@@ -3,11 +3,11 @@
 exports[`documents named-window commands offline: "agent" 1`] = `
 "Usage: opencove agent stop --node <id> [options]
 
-Stop the agent session bound to a canvas node
+Close an agent window
 
-Stop an agent window, or a terminal that still hosts a live observed agent, while keeping the canvas node. A terminal’s entire session stops, including its shell. An exited agent is a no-op even if its shell is still running. Plain terminals are refused; use session kill --session <id> to stop a shell session. Remote targets are refused before dispatch because safe agent-only stopping is not supported there yet.
+Close an agent window, the same as Close in the app: the node and its process end and the next start does not resume it. Its replies stay readable by full node ID for 30 days (opencove agent read --node <id>). Terminals are refused: closing a terminal also ends its shell, so run opencove node delete --node <id> to do that on purpose.
 
-Returns {nodeId, sessionId, stopped: true} when the stop is requested. An already-exited session returns stopped: false and reason: not_running (exit 0). A changed node/session binding refuses the stop (exit 2); inspect the node again before deciding what to stop. Stopping never sends terminal input.
+Returns {nodeId, sessionId, closed: true, runtimeCleanup: {attempted, ok}}. An agent that already exited is closed too. If the process could not be confirmed stopped, a notice goes to stderr and the exit code stays 0, because the window is gone. Close only agents you started or were asked to close; read their reply first if you need it. Stopping never sends terminal input.
 
 Options:
   --node <id>         Select a canvas node by its ID; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters) (required)
@@ -15,11 +15,11 @@ Options:
   --project <id>      Narrow target lookup to a project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
 
 Table output (-o table): not supported.
-Projectable fields: nodeId, sessionId, stopped, reason
+Projectable fields: nodeId, sessionId, closed, runtimeCleanup, runtimeCleanup.attempted, runtimeCleanup.ok
 
 Projection example:
   opencove agent stop --node '<id>' --fields nodeId
-  {"nodeId":"node-123","sessionId":"session-123","stopped":true}
+  {"nodeId":"node-123","sessionId":"session-123","closed":true,"runtimeCleanup":{"attempted":true,"ok":true}}
 
 Examples:
   opencove agent stop --node "Lead"
@@ -208,7 +208,7 @@ exports[`lists real agent subcommands offline 1`] = `
 "Usage: opencove agent <command> [options]
 
 Commands:
-  stop             Stop the agent session bound to a canvas node
+  stop             Close an agent window
   delivery         Check retained delivery evidence; never resends input
   history <clear>  History canvas targets
   list             List live agent run states and node titles

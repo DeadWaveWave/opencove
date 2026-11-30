@@ -6,7 +6,7 @@ import { normalizePersistedAppState } from '../../../src/platform/persistence/sq
 import type { PersistenceStore } from '../../../src/platform/persistence/sqlite/PersistenceStore'
 import { deferred } from '../contexts/managedClaudeLaunchCompatibility.helpers'
 
-it.each(['stop', 'agent-stop', 'node-kill'] as const)(
+it.each(['stop', 'node-kill'] as const)(
   'revalidates the node association after an asynchronous binding read for %s',
   async route => {
     const control = createControlSurface()
@@ -61,11 +61,7 @@ it.each(['stop', 'agent-stop', 'node-kill'] as const)(
         : {
             kind: 'command',
             id: 'session.stopNode',
-            payload: {
-              nodeId: 'N',
-              sessionId: 'S',
-              ...(route === 'agent-stop' ? { agentOnly: true } : {}),
-            },
+            payload: { nodeId: 'N', sessionId: 'S' },
           },
     )
     await entered.promise

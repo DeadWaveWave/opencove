@@ -218,7 +218,7 @@ it('preserves standalone interact authority, connection and shims without canvas
         'call',
         'session.stopNode',
         '--input',
-        '{"nodeId":"target","sessionId":"agent-session","agentOnly":true}',
+        '{"nodeId":"target","sessionId":"agent-session"}',
       ]),
     ).toMatchObject({ code: 0, value: { stopped: true } })
     expect(await f.cli(['api', 'call', 'workspace.approveRoot', '--input', '{}'])).toMatchObject({

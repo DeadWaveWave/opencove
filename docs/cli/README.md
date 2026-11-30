@@ -177,8 +177,8 @@ unsupported by `agent read` for any target count (exit 2). Screen options and `-
 `{depth, maxDepth, liveInTree, maxLiveInTree}` from the admission census. Roots have depth 1;
 occupancy counts live/starting agent-created runtimes, excluding the user root. Older Workers or
 unavailable accounting omit quota. Refusal `details.nodes` list up to six nodeId/title/kind/depth/state
-occupants with kind-aware recovery hints (agent stop, or terminal session lookup then session kill).
-Stopping frees width on runtime exit, never the caller's depth.
+occupants with kind-aware recovery hints (agent stop closes an agent window, or terminal session lookup then session kill).
+Closing or stopping frees width on runtime exit, never the caller's depth.
 
 Start delegation with `whoami --tree` for the whole quota tree, remaining slots, work states and
 stop commands. Missing observations remain unknown; idle agents still occupy slots. Old Workers
@@ -196,14 +196,18 @@ Names are trimmed, saved and displayed literally, including any provider prefix 
 Pinned names also take precedence over pending renderer auto-titles during publication and guarded rebasing. Title and pin/literal flags are reconciled as one naming intent; competing explicit renames retain the existing three-way conflict rules.
 Agent/terminal updates accept a nonblank title and/or a frame and reject all data fields. A frame-only update preserves the existing title and pin.
 
-`opencove agent stop --node "Lead"` stops the bound session and keeps the canvas node.
-It supports agent windows and terminals with a live observed agent; for terminals it stops the entire session, including the shell.
-An exited terminal agent is an idempotent no-op: its surviving shell and unrelated foreground work are kept running. The Worker rechecks agent eligibility immediately before stopping.
-Remote agent-stop targets are refused before dispatch until the executing Worker can perform a conditional stop. No unconditional remote session kill is sent.
-Plain terminals are refused with a `session kill --session <id>` hint.
-The result is `{nodeId, sessionId, stopped: true}` when stopping is requested; process exit is asynchronous.
-An already-exited bound session returns `{nodeId, sessionId, stopped: false, reason: "not_running"}` with exit 0.
-A changed binding fails with exit 2; inspect the node again before deciding what to stop. A node with no session binding fails with exit 1.
+`opencove agent stop --node "Lead"` closes an agent window, the same as Close in the app: the node and its
+process end through the Worker's `node.delete`, and the next start does not resume it. Its replies stay
+readable by full node ID for 30 days (`opencove agent read --node <id>`). It works on remote agent windows
+too, like Close in the app. An agent that already exited is closed as well.
+The result is `{nodeId, sessionId, closed: true, runtimeCleanup: {attempted, ok}}` with exit 0; if the
+process could not be confirmed stopped, a notice goes to stderr and the exit code stays 0, because the
+window is gone. Terminals are refused (exit 1, `node.unsupported_operation`): closing one also ends its
+shell, so use `opencove node delete --node <id>` to do that on purpose. Close only agents you started or
+were asked to close, and read their reply first if you need it.
+The plugin `host.agents.stop` and `host.terminals.stop` are unchanged: they end the session and keep the
+window, which the next start resumes like any existing window. `session.stopNode` no longer takes `agentOnly`;
+`api ops` lists no dedicated command for it.
 
 For simple hand-offs, `agent prompt --wait --read` confirms delivery, waits for its exact turn
 and returns one JSON result with `outcome`, `endedAt` and the structured `reply`. A missing reply

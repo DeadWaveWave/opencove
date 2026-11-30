@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { DeleteNodeInput, DeleteNodeResult } from '../../../../shared/contracts/dto'
 import { createAppError } from '../../../../shared/errors/appError'
 import {
@@ -8,6 +9,10 @@ import {
   type NodeControlNode,
   type NodeControlWorkspace,
 } from './nodeControlState'
+import {
+  createTaskAgentSessionRecord,
+  type TaskAgentSessionRecordTarget,
+} from '../../domain/taskAgentSessionRecord'
 import { findNodeForNodeControl } from './nodeDtos'
 import type { NodeControlRuntimeDeps } from './nodeControlUseCases'
 
@@ -86,11 +91,19 @@ function removeNodeWithRelations(
       if (target.kind === 'agent' && node.id === agentTaskId(target) && node.kind === 'task') {
         const task =
           node.task && typeof node.task === 'object' ? (node.task as Record<string, unknown>) : {}
+        const sessions = Array.isArray(task.agentSessions) ? task.agentSessions : []
+        // The same history entry UI Close writes, so Close means one thing wherever it starts.
+        const record = createTaskAgentSessionRecord(
+          { ...target, agent: target.agent as TaskAgentSessionRecordTarget['agent'] },
+          nowIso,
+          randomUUID,
+        )
         return {
           ...node,
           task: {
             ...task,
             linkedAgentNodeId: null,
+            agentSessions: record ? [record, ...sessions].slice(0, 50) : sessions,
             status: task.status === 'doing' ? 'todo' : task.status,
             updatedAt: nowIso,
           },

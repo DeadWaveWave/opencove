@@ -228,15 +228,15 @@ Terminal:
 - 重命名要求非空 title，去除首尾空白后按字面保存和显示，调用者提供的 provider 前缀也保留；旧 UI 装饰和自动标题维持原展示规则；可同时更新 frame，也可只更新 frame 并保留名称和固定状态。
 - 标题与 pin/literal 标志是同一命名意图；未固定的 Renderer 自动标题不能在待发布状态合并或 guarded rebase 中覆盖它，其他本地编辑继续合并。
 - 固定名称由 Worker 持久化；会话标题同步和启动标题不能覆盖它，已有未固定节点保持自动标题行为。
-- `agent stop` 支持 agent 节点和当前会话中有存活 agent 观测的 terminal，停止整个会话但保留节点，不发送终端输入。
-- agent-only 远端停止暂不支持：请求在派发前拒绝，不会降级成无条件 session.kill。
-- 已退出 agent 的保留观测只返回 not_running，不停止仍存活的 shell 或后续无关工作；Worker 在真正停止前再次检查准入。
-- 返回 `{nodeId, sessionId, stopped: true}` 表示已请求停止，进程退出异步完成；已退出返回 `stopped: false, reason: "not_running"`，exit 0。
-- 绑定变化返回 exit 2；无绑定返回 exit 1。普通 terminal 会提示使用 `session kill --session <id>`。
+- `agent stop` 等同于界面里的 Close：只支持 agent 窗口，经 Worker 的 `node.delete` 删除节点并结束其进程，下次启动不会恢复它；已退出的 agent 窗口同样被关闭。远端 agent 窗口也允许，和界面 Close 一致。
+- 返回 `{nodeId, sessionId, closed: true, runtimeCleanup: {attempted, ok}}`，exit 0；进程无法确认停止时 stderr 给出提示，exit 仍为 0，因为窗口已不在。
+- terminal 被拒绝（exit 1，`node.unsupported_operation`）：关闭 terminal 也会结束其 shell，提示使用 `node delete --node <id>`；不发送终端输入。
+- 关闭后回复保留 30 天，可用完整 node ID 读取（`agent read --node <id>`），见 `agent history clear`。
+- 插件的 `host.agents.stop` / `host.terminals.stop` 不变：结束当前会话、保留窗口，下次启动照常恢复。
 
 Delete:
 
-- 删除 durable node，并从 Space membership 移除 node id。
+- 删除 durable node，并从 Space membership 移除 node id；关联任务的 agent session 历史追加一条记录（与界面 Close 相同的规则）。
 - Agent/Terminal runtime cleanup best-effort。
 - Website runtime close best-effort。
 
@@ -272,7 +272,7 @@ retain precedence; ambiguous names are refused with space names and note preview
 Lists accept `--limit <n>` and report cut-list totals in `truncated`; see the
 [CLI output and selector guide](README.md#selector-diagnostics-and-bounded-output).
 
-`session.stopNode` 不带 `agentOnly` 时保留通用清理语义：自然退出的 agent 仍可有受其拥有的子进程，清理请求继续交给 termination owner；这与 CLI `agent stop` 的 exited no-op 是两种明确用途。
+`session.stopNode` 只是按节点寻址的进程控制（插件 `stop` 使用）：自然退出的 agent 仍可有受其拥有的子进程，清理请求继续交给 termination owner。它不再有 `agentOnly`；CLI `agent stop` 改走 `node.delete`，与 Close 共用一条路径。
 
 ## Creation lineage and parent selectors
 

@@ -133,6 +133,8 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
 | agent session metadata | durable fact | agent/session owner | launch/resume/prepare | SQLite |
 | agent observed lifecycle (`status` exited/failed, `exitCode`, `endedAt`) | durable observation | Worker agent-exit recorder | PTY exit of the bound session, CAS on `sessionId` | SQLite; a Worker restart writes nothing and recovery publication replaces it |
 | abandoned conversation (`status = stopped`) | durable recovery outcome | Worker recovery | prepare fallback branch | SQLite; never resumed |
+| user's stop intent | durable fact | workspace owner | node deletion: UI Close (renderer) or `node.delete` (Worker; `opencove agent stop`) | SQLite; an absent node is never resumed |
+| turn history (ended-turn replies) | durable private data | executing Worker (registry + archive) | turn end of a member node | archive file; removed only by `agent history clear`, 30 days, 60 per node and the global caps. Close removes nothing |
 | terminal session metadata | durable fact | terminal/session owner | spawn/prepare/kill | SQLite/runtime registry |
 | terminal recovery generation/binding | durable fact | Worker terminal recovery owner | binding reconcile | `terminal_recovery_records` |
 | terminal presentation checkpoint/raw tail | durable fact | Worker terminal recovery owner | PTY output checkpoint + shutdown flush | `terminal_recovery_records` |
@@ -167,6 +169,8 @@ Watcher/metadata:
 Close/delete:
 
 - Node deletion removes durable node and space membership.
+- Close has one path: the app's Close and the Worker's `node.delete` (so `opencove agent stop`, which closes agent windows only) remove the node, clean up its runtime and write the same task agent-session record. Plugin `stop` ends the session and keeps the window.
+- Removal keeps the node's ended-turn replies readable by full node ID for 30 days (Space archive and project removal too); the archive never revokes on removal.
 - Runtime cleanup is best-effort and must not block durable removal forever.
 - Forget/archive semantics must be explicit.
 - Space archive must calculate a target subtree first, then remove only those Spaces and nodes from durable state.
@@ -360,7 +364,8 @@ An agent node's persisted lifecycle has one meaning per value and one writer per
   (`@compat agent-exit-renderer-writer`). Exits caused by Worker shutdown are not recorded.
 - **Close is the only stop.** Recovery resumes an agent iff its node exists, its binding is verified
   and its conversation was not abandoned. An exit, a kill or `session.stopNode` never changes that:
-  an exited agent left on the canvas is resumed at the next start. Closing the window ends it.
+  an exited agent left on the canvas is resumed at the next start. Closing the window ends it, and
+  `opencove agent stop` is that Close.
 - **`stopped` means "recovery abandoned this conversation; the window hosts a shell".** Only the
   recovery fallback writes it (`isAgentConversationAbandoned`). It is not a user stop intent.
 - Terminal windows persist no lifecycle status.

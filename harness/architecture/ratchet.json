@@ -802,7 +802,7 @@
     "src/app/cli/core/boundedAgentSpawning.ts": 2,
     "src/app/cli/core/selectors.ts": 2,
     "src/app/main/controlSurface/handlers/pluginCanvasHost.ts": 1,
-    "src/app/main/controlSurface/handlers/sessionInputHandlers.ts": 3,
+    "src/app/main/controlSurface/handlers/sessionInputHandlers.ts": 1,
     "src/app/main/controlSurface/handlers/sessionNodeResolver.ts": 4,
     "src/app/main/controlSurface/handlers/sessionPrepareOrReviveGeometry.ts": 1,
     "src/app/main/controlSurface/handlers/sessionPrepareOrReviveHandler.ts": 5,
