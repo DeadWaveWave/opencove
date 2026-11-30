@@ -67,7 +67,8 @@ function setup() {
   const createFolderNode = vi.fn(() => null)
   const onShowMessage = vi.fn()
   const params: Omit<FilesystemNodesParams, 'workspaceId'> = {
-    nodeStore: { createDocumentNode, createFolderNode },
+    createDocumentNode,
+    createFolderNode,
     onShowMessage,
   }
   let shown = 'one'

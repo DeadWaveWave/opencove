@@ -4,6 +4,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { WorkspaceCanvasProps } from '../types'
 import type { CanvasFlowHost } from '../CanvasFlowHost'
 import type { WorkspaceCanvasViewProps } from '../WorkspaceCanvasView.types'
+import type { CanvasCommands } from '../canvasCommands'
 import type { useWorkspaceCanvasSpaceDrag } from './useSpaceDrag'
 import type { useIgnoredPaneClick } from './useIgnoredPaneClick'
 import type { WorkspaceCanvasNodeDragSession } from './useNodeDragSession.types'
@@ -227,5 +228,40 @@ describe('the document props of the canvas', () => {
 
     // @ts-expect-error -- committedNodes is retired; the host subscribes to the document (#647 S9)
     expect(hostProps.committedNodes).toBeUndefined()
+  })
+})
+
+// The end of S9 (#647, PR 5): the chrome's actions are commands read from context, so the view's
+// props and the hooks that carried them are gone. The same rule as above: each directive fails
+// `pnpm check` the day its field or hook comes back.
+describe('the actions of the chrome, retired as props', () => {
+  it('are not props of the view any more (the leaves read them from the commands)', () => {
+    // @ts-expect-error -- the menus create through commands.create (#647 S9)
+    expectTypeOf<WorkspaceCanvasViewProps>().toHaveProperty('createTerminalNode')
+    // @ts-expect-error -- the windows confirm and cancel through commands.spaces (#647 S9)
+    expectTypeOf<WorkspaceCanvasViewProps>().toHaveProperty('confirmSpaceTargetMountPicker')
+    // @ts-expect-error -- the explorer overlay acts through commands.explorer (#647 S9)
+    expectTypeOf<WorkspaceCanvasViewProps>().toHaveProperty('previewFileInSpace')
+    // @ts-expect-error -- the worktree windows act through commands.worktrees (#647 S9)
+    expectTypeOf<WorkspaceCanvasViewProps>().toHaveProperty('updateSpaceDirectory')
+    // @ts-expect-error -- the shell's message callback is commands.shell.showMessage (#647 S9)
+    expectTypeOf<WorkspaceCanvasViewProps>().toHaveProperty('onShowMessage')
+    // @ts-expect-error -- the role UI is commands.roles (#647 S9)
+    expectTypeOf<WorkspaceCanvasViewProps>().toHaveProperty('openRoleCreator')
+    // @ts-expect-error -- the action bar creates through commands.create (#647 S9)
+    expectTypeOf<WorkspaceCanvasViewProps>().toHaveProperty('createNodeAtViewportCenter')
+    // @ts-expect-error -- the selection commands are commands.selection (#647 S9)
+    expectTypeOf<WorkspaceCanvasViewProps>().toHaveProperty('clearNodeSelection')
+    expectTypeOf<WorkspaceCanvasViewProps>().toHaveProperty('onNodesChange')
+  })
+
+  it('leave no role UI hook, and keep the shell callback as a command', () => {
+    const hooks = {} as typeof workspaceCanvasHooks
+
+    // @ts-expect-error -- useWorkspaceCanvasRoleUi is retired; Inner calls useWorkspaceCanvasRoleActions (#647 S9)
+    expect(hooks.useWorkspaceCanvasRoleUi).toBeUndefined()
+    expectTypeOf<WorkspaceCanvasProps['onShowMessage']>().toEqualTypeOf<
+      CanvasCommands['shell']['showMessage']
+    >()
   })
 })

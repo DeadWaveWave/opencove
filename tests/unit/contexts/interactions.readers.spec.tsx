@@ -316,7 +316,7 @@ describe('the action bar', () => {
           createTaskAtPoint: vi.fn(),
           createWebsiteAtPoint: vi.fn(),
           createSpaceAtPoint: vi.fn(),
-          createPluginAtPoint: vi.fn(),
+          createPluginNode: vi.fn(),
         }),
       invoke: async ({ hook }) => hook.resolveDropTargetLabel({ x: 400, y: 300 }),
     })

@@ -1,7 +1,9 @@
 import { useEffect, type RefObject } from 'react'
 import { useReactFlow, type Edge, type Node } from '@xyflow/react'
 import type { AgentSessionSummary } from '@shared/contracts/dto'
+import type { TerminalPtyGeometryDisplayMetrics } from '@contexts/workspace/domain/terminalPtyGeometry'
 import type { TerminalNodeData } from '../../types'
+import type { WorkspaceCanvasProps } from './types'
 import type { CanvasUiState } from '../../store/canvasStore.ui'
 import type { WorkspaceDocument } from '../../store/workspaceDocument'
 import { selectNodeIds } from '../../store/canvasStore.selection'
@@ -19,37 +21,23 @@ import { useFocusTargetZoomPreview } from './hooks/useFocusTargetZoomPreview'
 import { useWorkspaceCanvasPtyTaskCompletion } from './hooks/usePtyTaskCompletion'
 import { useWorkspaceCanvasCreationActivation } from './hooks/useCreationActivation'
 import { useWorkspaceCanvasViewportNavigation } from './hooks/useViewportNavigation'
+import { useWorkspaceCanvasShortcutActions } from './hooks/useCanvasShortcutActions'
+import { useCanvasCommands } from './canvasCommands.context'
+import { isFocusTargetShown } from './canvasEffects.helpers'
 
 const selectNodes = (document: WorkspaceDocument) => document.nodes
 const selectSpaces = (document: WorkspaceDocument) => document.spaces
 const selectPendingNodeFocusId = (ui: CanvasUiState) => ui.pendingNodeFocusId
 
-/**
- * Whether the document has what a focus request needs to be served: the window it names, or the
- * Space it names with a rect or with one of its windows (the rect is computed from them). The
- * navigation retries a request that is not served when this turns true.
- */
-function isFocusTargetShown(
-  nodes: readonly { id: string }[],
-  spaces: readonly { id: string; rect?: unknown; nodeIds: readonly string[] }[],
-  focusNodeId: string | null | undefined,
-  focusSpaceId: string | null | undefined,
-): boolean {
-  if (focusNodeId) {
-    return nodes.some(node => node.id === focusNodeId)
-  }
-
-  const space = focusSpaceId ? spaces.find(candidate => candidate.id === focusSpaceId) : undefined
-  if (!space) {
-    return false
-  }
-
-  return Boolean(space.rect) || space.nodeIds.some(id => nodes.some(node => node.id === id))
-}
-
 export interface CanvasEffectsProps {
   workspaceId: string
+  workspacePath: string
+  environmentVariables?: Record<string, string>
   canvasRef: RefObject<HTMLDivElement | null>
+  shortcutsEnabled: boolean
+  activeSpaceId: string | null
+  agentSettings: WorkspaceCanvasProps['agentSettings']
+  terminalDisplayMetrics: TerminalPtyGeometryDisplayMetrics
   focusNodeTargetZoom: number
   isFocusNodeTargetZoomPreviewing: boolean
   focusNodeId?: string | null
@@ -58,6 +46,7 @@ export interface CanvasEffectsProps {
   focusSequence?: number
   expandNode: (id: string) => Node<TerminalNodeData> | undefined
   focusSpaceInViewport: (spaceId: string) => boolean
+  requestNodeClose: (nodeId: string) => Promise<void>
   requestNodeDelete: (nodeIds: readonly string[]) => void
   listAgentSessions: (nodeId: string, limit?: number) => Promise<AgentSessionSummary[]>
   /** From the change path: ends a node drag whose grabbed window is not in the nodes any more. */
@@ -78,7 +67,13 @@ export interface CanvasEffectsProps {
  */
 export function CanvasEffects({
   workspaceId,
+  workspacePath,
+  environmentVariables,
   canvasRef,
+  shortcutsEnabled,
+  activeSpaceId,
+  agentSettings,
+  terminalDisplayMetrics,
   focusNodeTargetZoom,
   isFocusNodeTargetZoomPreviewing,
   focusNodeId,
@@ -87,6 +82,7 @@ export function CanvasEffects({
   focusSequence,
   expandNode,
   focusSpaceInViewport,
+  requestNodeClose,
   requestNodeDelete,
   listAgentSessions,
   abortDragIfGrabbedWindowGone,
@@ -94,6 +90,7 @@ export function CanvasEffects({
   closeSpaceExplorer,
 }: CanvasEffectsProps): null {
   const reactFlow = useReactFlow<Node<TerminalNodeData>, Edge>()
+  const { create, agents, spaces: spaceCommands, selection, shell } = useCanvasCommands()
   const nodes = useCanvasDocument(selectNodes)
   const spaces = useCanvasDocument(selectSpaces)
   const pendingNodeFocusId = useCanvasUi(selectPendingNodeFocusId)
@@ -124,6 +121,25 @@ export function CanvasEffects({
     isPreviewing: isFocusNodeTargetZoomPreviewing,
   })
 
+  useWorkspaceCanvasShortcutActions({
+    closeNode: requestNodeClose,
+    enabled: shortcutsEnabled,
+    workspaceId,
+    activeSpaceId,
+    agentSettings,
+    workspacePath,
+    environmentVariables,
+    canvasRef,
+    reactFlow,
+    nodeCreation: create,
+    launchAgentAtFlowPosition: agents.launchAtFlowPosition,
+    createSpaceFromSelectedNodes: spaceCommands.createFromSelection,
+    activateSpace: spaceCommands.activate,
+    setActiveSpaceIdFromNodeNavigation: spaceCommands.setActiveFromNavigation,
+    clearNodeSelection: selection.clear,
+    onShowMessage: shell.showMessage,
+    terminalDisplayMetrics,
+  })
   useCanvasSelectionRetain(nodes, spaces, selectedNodeIds)
   useSpaceDocumentRepair(nodes, spaces)
   useWorkspaceCanvasPtyTaskCompletion({ workspaceId, nodes, listAgentSessions })

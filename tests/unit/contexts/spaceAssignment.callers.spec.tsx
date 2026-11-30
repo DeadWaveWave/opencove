@@ -16,7 +16,6 @@ import { useWorkspaceCanvasShortcuts } from '../../../src/contexts/workspace/pre
 import { useWorkspaceCanvasTerminalCreation } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useInteractions.terminalCreation'
 import { createTerminalNodeAtFlowPosition } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useInteractions.paneNodeCreation'
 import { useWorkspaceCanvasAgentSupport } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasAgentSupport'
-import { useWorkspaceCanvasRoleUi } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasRoleUi'
 import { useWorkspaceCanvasTaskUi } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasTaskUi'
 import { useWorkspaceCanvasAgentLauncher } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useAgentLauncher'
 import { useWorkspaceCanvasTaskNodeCreation } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useTaskNodeCreation'
@@ -783,35 +782,6 @@ describe('the push-away of the task and role callers', () => {
 // The hooks that carry the writer from the canvas to the callers above: a carrier that passes a
 // writer that does nothing, none, or one of an earlier render fails here, not only in E2E.
 describe('the push-away through the carriers of the canvas', () => {
-  it('gives the role of the role UI its workspace writer', async () => {
-    const agentSupport = { buildAgentNodeTitle }
-    // The writer is the provider's (`useCanvasNodeWriter`), not the node store's (S7, PR 6).
-    await expectsWriterOfTheRender({
-      assign: assignMock,
-      useHook: () =>
-        useWorkspaceCanvasRoleUi({
-          workspaceId: 'workspace',
-          workspacePath: '/repo',
-          agentSettings: roleSettings,
-          readAgentSettings: () => roleSettings,
-          nodeStore: {
-            createRoleNode,
-            createNodeForSession,
-            updateRoleInput,
-            appendRoleRunRecord,
-          },
-          agentSupport,
-          onShowMessage,
-        } as never),
-      invoke: ({ hook, ui }) => {
-        ui.openContextMenu(PANE_MENU)
-        return hook.runProjectRoleFromContextMenu('role')
-      },
-      argsOf: assignArgs,
-      flush: 'document',
-    })
-  })
-
   describe('the task UI', () => {
     const useTaskUiUnderTest = () =>
       useWorkspaceCanvasTaskUi({

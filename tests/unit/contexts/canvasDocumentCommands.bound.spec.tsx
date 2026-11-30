@@ -35,6 +35,10 @@ vi.mock(
   }),
 )
 
+import {
+  CanvasCommandsProvider,
+  createCanvasCommandsStub,
+} from '../../support/canvasCommandsHarness'
 import { WorkspaceCanvasWindows } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceCanvasWindows'
 
 const A = 'ws-a'
@@ -140,37 +144,21 @@ describe('the canvas document commands of a workspace', () => {
       anchor: { x: 0, y: 0 },
       phase: 'draft' as const,
     }
+    const commands = createCanvasCommandsStub()
     const leaf = (workspaceId: string) => (
       <CanvasStoreProvider workspaceId={workspaceId}>
-        <WorkspaceCanvasWindows
-          {...({
-            taskTitleProviderLabel: '',
-            taskTitleModelLabel: '',
-            taskTagOptions: [],
-            closeRoleCreator: vi.fn(),
-            createRole: vi.fn(),
-            closeTaskEditor: vi.fn(),
-            generateTaskEditorTitle: vi.fn(),
-            saveTaskEdits: vi.fn(),
-            confirmSpaceTargetMountPicker: vi.fn(),
-            cancelSpaceTargetMountPicker: vi.fn(),
-            confirmNodeDelete: vi.fn(),
-            spaceWorktreeMismatchDropWarning: null,
-            cancelSpaceWorktreeMismatchDropWarning: vi.fn(),
-            continueSpaceWorktreeMismatchDropWarning: vi.fn(),
-            spaceWorktreeOperations: [operation],
-            spaces: [space('s1')],
-            nodes: [],
-            workspacePath: `/tmp/${workspaceId}`,
-            worktreesRoot: '',
-            agentSettings: DEFAULT_AGENT_SETTINGS,
-            closeSpaceWorktree: vi.fn(),
-            setSpaceWorktreeOperationPhase: vi.fn(),
-            updateSpaceDirectory: vi.fn(),
-            getSpaceBlockingNodes: vi.fn(),
-            closeNodesById: vi.fn(),
-          } as never)}
-        />
+        <CanvasCommandsProvider commands={commands}>
+          <WorkspaceCanvasWindows
+            taskTagOptions={[]}
+            spaceWorktreeMismatchDropWarning={null}
+            spaceWorktreeOperations={[operation]}
+            spaces={[space('s1')]}
+            nodes={[]}
+            workspacePath={`/tmp/${workspaceId}`}
+            worktreesRoot=""
+            agentSettings={DEFAULT_AGENT_SETTINGS}
+          />
+        </CanvasCommandsProvider>
       </CanvasStoreProvider>
     )
     const { rerender } = render(leaf(A))

@@ -43,22 +43,26 @@ vi.mock(
 
 vi.mock(
   '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/TerminalDisplayAlignedWorkspaceCanvasView',
-  () => ({
-    TerminalDisplayAlignedWorkspaceCanvasView: (props: {
-      nodes: Array<{ id: string; position: { x: number } }>
-      spaceFramePreview: ReadonlyMap<string, { x: number }> | null
-      handleSpaceDragHandlePointerDown: (event: unknown, spaceId: string) => void
-    }) => {
-      view.press = props.handleSpaceDragHandlePointerDown
-      view.renders.push({
-        nodes: props.nodes.map(node => ({ id: node.id, x: node.position.x })),
-        preview: props.spaceFramePreview
-          ? [...props.spaceFramePreview].map(([id, rect]) => [id, rect.x] as [string, number])
-          : null,
-      })
-      return null
-    },
-  }),
+  async () => {
+    const { useCanvasCommands } =
+      await import('../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/canvasCommands.context')
+    return {
+      TerminalDisplayAlignedWorkspaceCanvasView: (props: {
+        nodes: Array<{ id: string; position: { x: number } }>
+        spaceFramePreview: ReadonlyMap<string, { x: number }> | null
+      }) => {
+        // The press is a command (S9 PR 5): the real overlay reads it from context.
+        view.press = useCanvasCommands().spaces.dragHandlePointerDown as typeof view.press
+        view.renders.push({
+          nodes: props.nodes.map(node => ({ id: node.id, x: node.position.x })),
+          preview: props.spaceFramePreview
+            ? [...props.spaceFramePreview].map(([id, rect]) => [id, rect.x] as [string, number])
+            : null,
+        })
+        return null
+      },
+    }
+  },
 )
 
 vi.mock('@xyflow/react', () => ({

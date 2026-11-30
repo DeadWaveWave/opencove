@@ -43,7 +43,14 @@ export interface UseApplyNodeChangesParams {
     size: { width: number; height: number },
   ) => { x: number; y: number }
   applyPendingScrollbacks: (targetNodes: Node<TerminalNodeData>[]) => Node<TerminalNodeData>[]
-  nodeDragSession: WorkspaceCanvasNodeDragSession
+  nodeDragSession: Pick<
+    WorkspaceCanvasNodeDragSession,
+    | 'beginNodeDragSession'
+    | 'projectNodeDrag'
+    | 'applyPendingReleaseProjection'
+    | 'endNodeDragSession'
+    | 'clearDragStartSpaceSelection'
+  >
 }
 
 /** The Spaces with the rects of a released frame; the same array when no rect changes. */

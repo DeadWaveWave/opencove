@@ -4,6 +4,10 @@ import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import { WorkspaceCanvasView } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/WorkspaceCanvasView'
 import { renderWithCanvasStore } from '../../support/canvasStoreTestHarness'
+import {
+  CanvasCommandsProvider,
+  createCanvasCommandsStub,
+} from '../../support/canvasCommandsHarness'
 
 vi.mock('@xyflow/react', () => {
   return {
@@ -155,8 +159,10 @@ function createBaseProps(
   const canvasRef = React.createRef<HTMLDivElement>()
 
   return {
+    workspaceId: 'workspace',
     canvasRef,
     resolvedCanvasInputMode: 'mouse',
+    isCanvasWheelGestureCaptureActive: false,
     onCanvasClick: () => undefined,
     handleCanvasPointerDownCapture: () => undefined,
     handleCanvasPointerMoveCapture: () => undefined,
@@ -178,53 +184,35 @@ function createBaseProps(
     onSelectionDragStop: () => undefined,
     isTrackpadCanvasMode: false,
     useManualCanvasWheelGestures: false,
-    snapGuides: null,
     spaceVisuals: [],
     spaceFramePreview: null,
-    handleSpaceDragHandlePointerDown: () => undefined,
-    commitSpaceRename: () => undefined,
-    activateSpaceTitle: () => undefined,
+    openExplorerSpaceId: null,
+    explorerClipboard: null,
+    quickPreview: null,
     selectedNodeCount: 0,
-    isMinimapVisible: false,
-    minimapNodeColor: () => '#000000',
-    onMinimapVisibilityChange: () => undefined,
     spaces: [],
-    activateSpace: () => undefined,
-    activateAllSpaces: () => undefined,
-    createTerminalNode: async () => undefined,
-    createNoteNodeFromContextMenu: () => undefined,
-    arrangeAll: () => undefined,
-    arrangeCanvas: () => undefined,
-    arrangeInSpace: () => undefined,
-    createTaskFromContextMenu: () => undefined,
-    openAgentLauncher: () => undefined,
-    createSpaceFromSelectedNodes: () => undefined,
-    clearNodeSelection: () => undefined,
-    canConvertSelectedNoteToTask: false,
-    isConvertSelectedNoteToTaskDisabled: false,
-    convertSelectedNoteToTask: () => undefined,
-    taskTitleProviderLabel: '',
-    taskTitleModelLabel: '',
     taskTagOptions: [],
-    closeTaskEditor: () => undefined,
-    generateTaskEditorTitle: async () => undefined,
-    saveTaskEdits: async () => undefined,
-    confirmNodeDelete: async () => undefined,
+    spaceWorktreeMismatchDropWarning: null,
     agentSettings: DEFAULT_AGENT_SETTINGS,
     workspacePath: '/tmp',
-    openSpaceActionMenu: () => undefined,
-    copySpacePath: () => undefined,
-    openSpacePath: () => undefined,
     spaceWorktreeOperations: [],
     worktreesRoot: '',
-    openSpaceCreateWorktree: () => undefined,
-    openSpaceArchive: () => undefined,
-    closeSpaceWorktree: () => undefined,
-    setSpaceWorktreeOperationPhase: () => undefined,
-    updateSpaceDirectory: () => undefined,
-    getSpaceBlockingNodes: () => ({ agentNodeIds: [], terminalNodeIds: [] }),
-    closeNodesById: async () => undefined,
     ...overrides,
+  }
+}
+
+// The view reads its actions from the canvas commands (S9 of #647): stub commands, no callback props.
+function renderView(
+  props: React.ComponentProps<typeof WorkspaceCanvasView>,
+  commands = createCanvasCommandsStub(),
+) {
+  return {
+    commands,
+    ...renderWithCanvasStore(
+      <CanvasCommandsProvider commands={commands}>
+        <WorkspaceCanvasView {...props} />
+      </CanvasCommandsProvider>,
+    ),
   }
 }
 
@@ -239,9 +227,7 @@ describe('WorkspaceCanvasView global pointer/click handlers', () => {
   })
 
   it('closes the context menu when left-clicking outside of it', async () => {
-    const { commands, readUi } = renderWithCanvasStore(
-      <WorkspaceCanvasView {...createBaseProps({ spaces: [switcherSpace] })} />,
-    )
+    const { commands, readUi } = renderView(createBaseProps({ spaces: [switcherSpace] }))
     act(() => {
       commands.openContextMenu({ kind: 'selection', x: 12, y: 12 })
     })
@@ -258,9 +244,7 @@ describe('WorkspaceCanvasView global pointer/click handlers', () => {
   })
 
   it('leaves only the pane menu in the DOM after one act when it opens over the Space menu', async () => {
-    const { commands } = renderWithCanvasStore(
-      <WorkspaceCanvasView {...createBaseProps({ spaces: [switcherSpace] })} />,
-    )
+    const { commands } = renderView(createBaseProps({ spaces: [switcherSpace] }))
     act(() => {
       commands.openSpaceActionMenu({ spaceId: 'space-1', x: 20, y: 20 })
     })
@@ -275,17 +259,8 @@ describe('WorkspaceCanvasView global pointer/click handlers', () => {
   })
 
   it('clears selection when a node is selected and user clicks an editable target', async () => {
-    const clearNodeSelection = vi.fn()
-
-    renderWithCanvasStore(
-      <WorkspaceCanvasView
-        {...createBaseProps({
-          selectedNodeCount: 1,
-          clearNodeSelection,
-          spaces: [switcherSpace],
-        })}
-      />,
-    )
+    const stub = createCanvasCommandsStub()
+    renderView(createBaseProps({ selectedNodeCount: 1, spaces: [switcherSpace] }), stub)
 
     await act(async () => {})
 
@@ -294,20 +269,18 @@ describe('WorkspaceCanvasView global pointer/click handlers', () => {
       vi.runOnlyPendingTimers()
     })
 
-    expect(clearNodeSelection).toHaveBeenCalledTimes(1)
+    expect(stub.selection.clear).toHaveBeenCalledTimes(1)
   })
 
   it('registers a non-passive wheel capture listener when manual canvas wheel gestures are enabled', async () => {
     const addEventListenerSpy = vi.spyOn(HTMLDivElement.prototype, 'addEventListener')
 
-    renderWithCanvasStore(
-      <WorkspaceCanvasView
-        {...createBaseProps({
-          useManualCanvasWheelGestures: true,
-          handleCanvasWheelCapture: vi.fn(),
-          spaces: [switcherSpace],
-        })}
-      />,
+    renderView(
+      createBaseProps({
+        useManualCanvasWheelGestures: true,
+        handleCanvasWheelCapture: vi.fn(),
+        spaces: [switcherSpace],
+      }),
     )
 
     await act(async () => {})

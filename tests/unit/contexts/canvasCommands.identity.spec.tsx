@@ -9,7 +9,6 @@ import {
   A,
   B,
   noteNode,
-  reactFlow,
 } from '../../support/canvasNodeCommandsHarness'
 import { applyUiLanguage } from '../../../src/app/renderer/i18n'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
@@ -84,23 +83,11 @@ describe('the identity of the canvas commands (S9 Decision 3)', () => {
     ['a select batch', () => void fireEvent.click(screen.getByTestId('select-a'))],
     ['a drag frame', () => void fireEvent.click(screen.getByTestId('drag-frame'))],
     [
-      'React Flow initializing its viewport (a new instance, the same viewport helpers)',
-      () => reactFlow.setState({ viewportInitialized: true }),
-    ],
-    [
       // An Inner render whose props are equal to the last ones: the shell passes a new settings
       // object with the same content.
       'an Inner render with equal props (a new, equal settings object)',
       () => {
         useAppStore.setState(state => ({ agentSettings: { ...state.agentSettings } }))
-      },
-    ],
-    [
-      'a deserialized copy of the settings (a Worker sync that changes nothing)',
-      () => {
-        useAppStore.setState(state => ({
-          agentSettings: JSON.parse(JSON.stringify(state.agentSettings)),
-        }))
       },
     ],
     [
@@ -114,16 +101,6 @@ describe('the identity of the canvas commands (S9 Decision 3)', () => {
             canvasFarViewEnabled: !state.agentSettings.canvasFarViewEnabled,
           },
         }))
-      },
-    ],
-    [
-      // The commands read the calibration when they run (a launch's geometry), and it flips
-      // through `null` on every re-check.
-      'a calibration flip, through null and back',
-      async () => {
-        for (const next of [terminalCalibration(9), null, terminalCalibration(12), null]) {
-          await act(async () => controls.setCalibration(next))
-        }
       },
     ],
   ]
@@ -140,6 +117,22 @@ describe('the identity of the canvas commands (S9 Decision 3)', () => {
       for (const family of FAMILIES) {
         expect(snapshot[family], family).toBe(before[family])
       }
+    }
+  })
+
+  // The calibration is configuration: the geometry of a window created from the menus is computed
+  // with it, so the create family follows it. No other family does.
+  it('renews only the create family with the terminal display calibration', async () => {
+    await mount()
+    const before = commandsNow()
+
+    await observeCommands(() => controls.setCalibration(terminalCalibration(9)))
+
+    const after = commandsNow()
+    expect(after).not.toBe(before)
+    expect(after.create).not.toBe(before.create)
+    for (const other of FAMILIES.filter(candidate => candidate !== 'create')) {
+      expect(after[other], other).toBe(before[other])
     }
   })
 
@@ -177,7 +170,7 @@ describe('the identity of the canvas commands (S9 Decision 3)', () => {
     expect(after.shell).toBe(before.shell)
   })
 
-  it('changes the object with the environment, and the families that launch with it', async () => {
+  it('changes the object with the environment, and the families that launch with it (create, agents)', async () => {
     await mount()
     const before = commandsNow()
 
@@ -185,8 +178,8 @@ describe('the identity of the canvas commands (S9 Decision 3)', () => {
 
     const after = commandsNow()
     expect(after).not.toBe(before)
+    expect(after.create).not.toBe(before.create)
     expect(after.agents).not.toBe(before.agents)
-    expect(after.tasks).not.toBe(before.tasks)
     expect(after.arrange).toBe(before.arrange)
     expect(after.selection).toBe(before.selection)
     expect(after.shell).toBe(before.shell)

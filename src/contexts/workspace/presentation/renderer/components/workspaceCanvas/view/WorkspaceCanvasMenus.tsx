@@ -9,6 +9,7 @@ import {
   useCanvasUi,
   useCanvasUiCommands,
 } from '../../../store/canvasStoreContext'
+import { useCanvasCommands } from '../canvasCommands.context'
 import { resolveNoteWindowText } from '../hooks/useNoteToTaskConversion'
 import { useWorkspaceCanvasMenuDismissals } from './useCanvasMenuDismissals'
 import { useSpacePathOpeners } from './useSpacePathOpeners'
@@ -30,78 +31,24 @@ const selectSoleSelectedNodeId = (selection: CanvasSelectionState): string | nul
 
 export function WorkspaceCanvasMenus({
   nodes,
-  workspacePath,
-  createTerminalNode,
-  createNoteNodeFromContextMenu,
-  createWebsiteNodeFromContextMenu,
-  createPluginNodeFromContextMenu,
-  createTaskFromContextMenu,
-  openRoleCreator,
-  openAgentLauncher,
-  openAgentLauncherForProvider,
-  projectRoles,
-  runProjectRoleFromContextMenu,
-  openRoleEditor,
-  deleteProjectRole,
-  runQuickCommand,
-  insertQuickPhrase,
-  openQuickMenuSettings,
   spaces,
-  arrangeAll,
-  arrangeCanvas,
-  arrangeInSpace,
-  createSpaceFromSelectedNodes,
-  createSpaceFromNodeDirectory,
-  createChildSpaceInParent,
-  createEmptySpaceAtPoint,
-  clearNodeSelection,
-  convertSelectedNoteToTask,
-  setSelectedNodeLabelColorOverride,
-  setSpaceLabelColor,
-  openSpaceCreateWorktree,
-  openSpaceArchive,
-  copySpacePath,
-  openSpacePath,
+  workspaceId,
+  workspacePath,
   agentSettings,
-  onChangePreserveWindowSizesOnArrange,
 }: Pick<
   WorkspaceCanvasViewProps,
-  | 'nodes'
-  | 'workspacePath'
-  | 'createTerminalNode'
-  | 'createNoteNodeFromContextMenu'
-  | 'createWebsiteNodeFromContextMenu'
-  | 'createPluginNodeFromContextMenu'
-  | 'createTaskFromContextMenu'
-  | 'openRoleCreator'
-  | 'openAgentLauncher'
-  | 'openAgentLauncherForProvider'
-  | 'projectRoles'
-  | 'runProjectRoleFromContextMenu'
-  | 'openRoleEditor'
-  | 'deleteProjectRole'
-  | 'runQuickCommand'
-  | 'insertQuickPhrase'
-  | 'openQuickMenuSettings'
-  | 'spaces'
-  | 'arrangeAll'
-  | 'arrangeCanvas'
-  | 'arrangeInSpace'
-  | 'createSpaceFromSelectedNodes'
-  | 'createSpaceFromNodeDirectory'
-  | 'createChildSpaceInParent'
-  | 'createEmptySpaceAtPoint'
-  | 'clearNodeSelection'
-  | 'convertSelectedNoteToTask'
-  | 'setSelectedNodeLabelColorOverride'
-  | 'setSpaceLabelColor'
-  | 'openSpaceCreateWorktree'
-  | 'openSpaceArchive'
-  | 'copySpacePath'
-  | 'openSpacePath'
-  | 'agentSettings'
-  | 'onChangePreserveWindowSizesOnArrange'
+  'nodes' | 'spaces' | 'workspaceId' | 'workspacePath' | 'agentSettings'
 >): React.JSX.Element {
+  const {
+    create,
+    agents,
+    roles,
+    arrange,
+    spaces: spaceCommands,
+    worktrees,
+    selection,
+  } = useCanvasCommands()
+  const projectRoles = agentSettings.projectRolesByWorkspaceId[workspaceId] ?? []
   // The menus' leaf owns the subscriptions: opening a menu re-renders this component only.
   const contextMenu = useCanvasUi(state => state.contextMenu)
   const spaceActionMenu = useCanvasUi(state => state.spaceActionMenu)
@@ -145,46 +92,46 @@ export function WorkspaceCanvasMenus({
       <WorkspaceContextMenu
         contextMenu={contextMenu}
         closeContextMenu={ui.closeMenus}
-        createTerminalNode={createTerminalNode}
-        createNoteNodeFromContextMenu={createNoteNodeFromContextMenu}
-        createWebsiteNodeFromContextMenu={createWebsiteNodeFromContextMenu}
-        createPluginNodeFromContextMenu={createPluginNodeFromContextMenu}
+        createTerminalNode={create.terminalFromMenu}
+        createNoteNodeFromContextMenu={create.noteFromMenu}
+        createWebsiteNodeFromContextMenu={create.websiteFromMenu}
+        createPluginNodeFromContextMenu={create.pluginFromMenu}
         websiteWindowsEnabled={agentSettings.websiteWindowPolicy.enabled}
-        createTaskFromContextMenu={createTaskFromContextMenu}
-        openRoleCreator={openRoleCreator}
-        openAgentLauncher={openAgentLauncher}
+        createTaskFromContextMenu={create.taskFromMenu}
+        openRoleCreator={roles.openCreator}
+        openAgentLauncher={agents.openLauncher}
         agentProviderOrder={agentSettings.agentProviderOrder}
         agentExecutablePathOverrideByProvider={agentSettings.agentExecutablePathOverrideByProvider}
-        openAgentLauncherForProvider={openAgentLauncherForProvider}
+        openAgentLauncherForProvider={agents.openLauncherForProvider}
         projectRoles={projectRoles}
-        runProjectRoleFromContextMenu={runProjectRoleFromContextMenu}
-        openRoleEditor={openRoleEditor}
-        deleteProjectRole={deleteProjectRole}
+        runProjectRoleFromContextMenu={roles.runFromMenu}
+        openRoleEditor={roles.openEditor}
+        deleteProjectRole={roles.deleteRole}
         quickCommands={agentSettings.quickCommands}
         quickPhrases={agentSettings.quickPhrases}
-        runQuickCommand={runQuickCommand}
-        insertQuickPhrase={insertQuickPhrase}
-        openQuickMenuSettings={openQuickMenuSettings}
+        runQuickCommand={create.runQuickCommand}
+        insertQuickPhrase={create.insertQuickPhrase}
+        openQuickMenuSettings={create.openQuickMenuSettings}
         keybindings={agentSettings.keybindings}
         spaces={spaces}
         magneticSnappingEnabled={magneticSnappingEnabled}
         onToggleMagneticSnapping={toggleMagneticSnapping}
         arrangePreserveWindowSizes={arrangePreserveWindowSizes}
-        onChangeArrangePreserveWindowSizes={onChangePreserveWindowSizesOnArrange}
+        onChangeArrangePreserveWindowSizes={arrange.setPreserveSizes}
         canArrangeAll={canArrangeAll}
         canArrangeCanvas={canArrangeCanvas}
-        arrangeAll={arrangeAll}
-        arrangeCanvas={arrangeCanvas}
-        arrangeInSpace={arrangeInSpace}
-        createSpaceFromSelectedNodes={createSpaceFromSelectedNodes}
-        createSpaceFromNodeDirectory={createSpaceFromNodeDirectory}
-        createChildSpaceInParent={createChildSpaceInParent}
-        createEmptySpaceAtPoint={createEmptySpaceAtPoint}
-        clearNodeSelection={clearNodeSelection}
+        arrangeAll={arrange.all}
+        arrangeCanvas={arrange.canvas}
+        arrangeInSpace={arrange.inSpace}
+        createSpaceFromSelectedNodes={spaceCommands.createFromSelection}
+        createSpaceFromNodeDirectory={spaceCommands.createFromDirectory}
+        createChildSpaceInParent={spaceCommands.createChild}
+        createEmptySpaceAtPoint={spaceCommands.createEmptyAtPoint}
+        clearNodeSelection={selection.clear}
         canConvertSelectedNoteToTask={canConvertSelectedNoteToTask}
         isConvertSelectedNoteToTaskDisabled={isConvertSelectedNoteToTaskDisabled}
-        convertSelectedNoteToTask={convertSelectedNoteToTask}
-        setSelectedNodeLabelColorOverride={setSelectedNodeLabelColorOverride}
+        convertSelectedNoteToTask={selection.convertSelectedNote}
+        setSelectedNodeLabelColorOverride={selection.setLabelColorOverride}
       />
       <WorkspaceSpaceActionMenu
         menu={spaceActionMenu}
@@ -194,28 +141,28 @@ export function WorkspaceCanvasMenus({
         canArchive={activeMenuSpace !== null}
         currentLabelColor={activeMenuSpace?.labelColor ?? null}
         closeMenu={ui.closeSpaceActionMenu}
-        setSpaceLabelColor={setSpaceLabelColor}
+        setSpaceLabelColor={spaceCommands.setLabelColor}
         preserveWindowSizes={arrangePreserveWindowSizes}
-        onChangePreserveWindowSizes={onChangePreserveWindowSizesOnArrange}
-        onArrange={spaceId => arrangeInSpace(spaceId, arrangeStyle)}
+        onChangePreserveWindowSizes={arrange.setPreserveSizes}
+        onArrange={spaceId => arrange.inSpace(spaceId, arrangeStyle)}
         onCreateWorktree={anchor => {
           if (activeMenuSpace) {
-            openSpaceCreateWorktree(activeMenuSpace.id, anchor)
+            worktrees.openCreate(activeMenuSpace.id, anchor)
           }
         }}
         onArchive={anchor => {
           if (activeMenuSpace) {
-            openSpaceArchive(activeMenuSpace.id, anchor)
+            worktrees.openArchive(activeMenuSpace.id, anchor)
           }
         }}
         onCopyPath={() => {
           if (activeMenuSpace) {
-            return copySpacePath(activeMenuSpace.id)
+            return spaceCommands.copyPath(activeMenuSpace.id)
           }
         }}
         onOpenPath={openerId => {
           if (activeMenuSpace) {
-            return openSpacePath(activeMenuSpace.id, openerId)
+            return spaceCommands.openPath(activeMenuSpace.id, openerId)
           }
         }}
       />

@@ -2,6 +2,10 @@ import React from 'react'
 import { act } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithCanvasStore } from '../../support/canvasStoreTestHarness'
+import {
+  CanvasCommandsProvider,
+  createCanvasCommandsStub,
+} from '../../support/canvasCommandsHarness'
 import { WorkspaceSpaceRegionsOverlay } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceSpaceRegionsOverlay'
 import { useCanvasSelection } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 
@@ -32,29 +36,27 @@ describe('canvas selection render scope', () => {
     const { selection } = renderWithCanvasStore(
       <>
         <NodeIdsSubscriber renders={renders} />
-        <WorkspaceSpaceRegionsOverlay
-          workspacePath="/tmp"
-          spaceVisuals={[
-            {
-              id: SPACE_ID,
-              name: 'Infra',
-              directoryPath: '/tmp',
-              targetMountId: null,
-              parentSpaceId: null,
-              boundary: null,
-              sortOrder: 0,
-              labelColor: null,
-              rect: { x: 0, y: 0, width: 200, height: 160 },
-              hasExplicitRect: true,
-            },
-          ]}
-          spaceFramePreview={null}
-          openExplorerSpaceId={null}
-          toggleExplorer={() => undefined}
-          handleSpaceDragHandlePointerDown={() => undefined}
-          commitSpaceRename={() => undefined}
-          activateSpaceTitle={() => undefined}
-        />
+        <CanvasCommandsProvider commands={createCanvasCommandsStub()}>
+          <WorkspaceSpaceRegionsOverlay
+            workspacePath="/tmp"
+            spaceVisuals={[
+              {
+                id: SPACE_ID,
+                name: 'Infra',
+                directoryPath: '/tmp',
+                targetMountId: null,
+                parentSpaceId: null,
+                boundary: null,
+                sortOrder: 0,
+                labelColor: null,
+                rect: { x: 0, y: 0, width: 200, height: 160 },
+                hasExplicitRect: true,
+              },
+            ]}
+            spaceFramePreview={null}
+            openExplorerSpaceId={null}
+          />
+        </CanvasCommandsProvider>
       </>,
     )
     expect(document.querySelector('.workspace-space-region')).not.toBeNull()

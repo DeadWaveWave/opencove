@@ -66,10 +66,8 @@ function setup({ twoSpaces = [] as WorkspaceSpaceState[] } = {}) {
     ],
   }))
   const params: Omit<FilesystemNodesParams, 'workspaceId'> = {
-    nodeStore: {
-      createDocumentNode,
-      createFolderNode,
-    },
+    createDocumentNode,
+    createFolderNode,
     onShowMessage,
   }
   let shown = 'one'

@@ -1,9 +1,6 @@
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
-import { describe, expect, expectTypeOf, it } from 'vitest'
-import type { WorkspaceCanvasProps } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/types'
-import type { WorkspaceCanvasViewProps } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/WorkspaceCanvasView.types'
-import type { CanvasCommands } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/canvasCommands'
+import { describe, expect, it } from 'vitest'
 
 // S9 of #647, Decision 3 (PR 5): the view's props are render values and the handlers of React Flow
 // and of the DOM; every action of the chrome is a command read from context. The type is read from
@@ -106,33 +103,5 @@ describe('the props of the canvas view', () => {
     const functions = fields.filter(field => isFunctionType(field.type)).map(field => field.name)
 
     expect(functions.sort()).toEqual([...HANDLER_FIELDS].sort())
-  })
-
-  it('no longer carry the actions of the chrome (they are commands)', () => {
-    // Each of these is a command now: `@ts-expect-error` fails as an unused directive while the
-    // prop exists.
-    // @ts-expect-error the menus create through `commands.create`
-    expectTypeOf<WorkspaceCanvasViewProps>().toHaveProperty('createTerminalNode')
-    // @ts-expect-error the windows confirm and cancel through `commands.spaces`
-    expectTypeOf<WorkspaceCanvasViewProps>().toHaveProperty('confirmSpaceTargetMountPicker')
-    // @ts-expect-error the explorer overlay acts through `commands.explorer`
-    expectTypeOf<WorkspaceCanvasViewProps>().toHaveProperty('previewFileInSpace')
-    // @ts-expect-error the worktree windows act through `commands.worktrees`
-    expectTypeOf<WorkspaceCanvasViewProps>().toHaveProperty('updateSpaceDirectory')
-    // @ts-expect-error the shell's message callback is `commands.shell.showMessage`
-    expectTypeOf<WorkspaceCanvasViewProps>().toHaveProperty('onShowMessage')
-    // @ts-expect-error the role UI is `commands.roles`
-    expectTypeOf<WorkspaceCanvasViewProps>().toHaveProperty('openRoleCreator')
-    expectTypeOf<WorkspaceCanvasViewProps>().toHaveProperty('onNodesChange')
-  })
-})
-
-describe('the canvas commands', () => {
-  it('keep the shell callback of the canvas as a command', () => {
-    expectTypeOf<CanvasCommands>().toHaveProperty('create')
-    expectTypeOf<CanvasCommands['shell']>().toHaveProperty('showMessage')
-    expectTypeOf<WorkspaceCanvasProps['onShowMessage']>().toEqualTypeOf<
-      CanvasCommands['shell']['showMessage']
-    >()
   })
 })

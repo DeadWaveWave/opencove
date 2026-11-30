@@ -210,6 +210,8 @@ export const PREFERENCE_KEYS = [
 ] as const
 
 export const onShowMessage = vi.fn()
+// One function, as the shell's handler is: a new one per render would renew the commands.
+const preserveWindowSizes = (): void => undefined
 const readAgentSettings = () => useAppStore.getState().agentSettings
 let appliedCalibration: TerminalClientDisplayCalibration | null = null
 const readCalibration = () => appliedCalibration
@@ -253,7 +255,7 @@ function CanvasHarness() {
         environmentVariables={env}
         terminalDisplayCalibration={calibrationValue}
         readTerminalDisplayCalibration={readCalibration}
-        onChangePreserveWindowSizesOnArrange={() => undefined}
+        onChangePreserveWindowSizesOnArrange={preserveWindowSizes}
       />
     </I18nProvider>
   )

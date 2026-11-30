@@ -301,7 +301,9 @@ describe('the push-away of a document opened from a terminal link, through the P
           openExplorerSpaceId={null}
           workspaceId="workspace"
           workspacePath="/repo"
-          nodeStore={{ createDocumentNode, createFolderNode }}
+          createDocumentNode={createDocumentNode}
+          createFolderNode={createFolderNode}
+          commands={{} as never}
           onShowMessage={onShowMessage}
         >
           <NavigationProbe capture={capture} />
@@ -374,7 +376,8 @@ describe('the push-away of the filesystem nodes', () => {
         useFilesystemNodes({
           workspaceId: 'workspace',
           workspacePath: '/repo',
-          nodeStore: { createDocumentNode, createFolderNode },
+          createDocumentNode,
+          createFolderNode,
           onShowMessage,
         } as never),
       invoke: async ({ hook }) => {

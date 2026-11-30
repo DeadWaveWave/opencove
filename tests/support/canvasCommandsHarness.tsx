@@ -1,3 +1,4 @@
+import React from 'react'
 import type { ReactNode } from 'react'
 import { vi, type Mock } from 'vitest'
 import { CanvasCommandsContext } from '../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/canvasCommands.context'

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { Node } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceSpaceRect } from '../../../types'
 import { WORKSPACE_ARRANGE_GRID_PX } from '../../../utils/workspaceArrange.shared'
@@ -441,14 +441,28 @@ export function useWorkspaceCanvasNodeDragSession({
     clearNodeDragProjection()
   }, [clearNodeDragProjection, workspaceId])
 
-  return {
-    beginNodeDragSession,
-    projectNodeDrag,
-    applyPendingReleaseProjection,
-    endNodeDragSession,
-    clearNodeDragProjection,
-    captureDragStartSpaceSelection,
-    getDragStartSpaceSelection,
-    clearDragStartSpaceSelection,
-  }
+  // One object for as long as its functions are: the consumers that take the session (the change
+  // path, the explorer's quick preview) keep their own functions through a render of the canvas.
+  return useMemo(
+    () => ({
+      beginNodeDragSession,
+      projectNodeDrag,
+      applyPendingReleaseProjection,
+      endNodeDragSession,
+      clearNodeDragProjection,
+      captureDragStartSpaceSelection,
+      getDragStartSpaceSelection,
+      clearDragStartSpaceSelection,
+    }),
+    [
+      applyPendingReleaseProjection,
+      beginNodeDragSession,
+      captureDragStartSpaceSelection,
+      clearDragStartSpaceSelection,
+      clearNodeDragProjection,
+      endNodeDragSession,
+      getDragStartSpaceSelection,
+      projectNodeDrag,
+    ],
+  )
 }

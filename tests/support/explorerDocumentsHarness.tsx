@@ -235,10 +235,8 @@ export function renderFilesystemNodes(documents?: Documents, options: ExplorerRe
     return useFilesystemNodes({
       workspaceId,
       workspacePath: `/tmp/${workspaceId}`,
-      nodeStore: {
-        createDocumentNode: createDocumentNode,
-        createFolderNode,
-      },
+      createDocumentNode,
+      createFolderNode,
       onShowMessage,
     })
   }, documents)
