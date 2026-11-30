@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- Canvas: after a Space is re-mounted or its folder changes, its folder, file and task windows show the new mount or working directory right away, instead of the old one until something else redraws them. (#810, #822)
 - Tasks: clearing a task's requirement now sticks when you click away, and tasks without a requirement keep their status, labels, and agent sessions after a reload. (#815)
 - Notes: a note longer than its window scrolls with the mouse wheel and trackpad again; so do plugin windows whose content overflows. (#817)
 - Agents: a Claude Code window's title now follows the session's own title: a `/rename` shows up right away, a generated title replaces the first prompt when it arrives, and a session that starts with a command such as `/model` is no longer titled `<local-command-caveat>…`. Resumed windows follow their session too; a window you renamed in OpenCove keeps your name. (#811)
