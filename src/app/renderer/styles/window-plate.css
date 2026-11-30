@@ -1,7 +1,8 @@
 /*
  * Reading plate: window content sits on a plate inset 6px from the frame, flush under the
  * header. Generated themes make it a solid, faintly tinted colour (the one the contrast matrix
- * checks); hand-written themes fall back to their node surface and border.
+ * checks); hand-written themes fall back to their node surface and border. Each body's own
+ * stylesheet owns overflow: the plate must not disable scrolling on bodies that scroll themselves.
  */
 :root {
   --cove-reading-plate: var(--cove-node-surface);
@@ -18,7 +19,6 @@
     linear-gradient(180deg, var(--cove-reading-plate-glare), transparent 40%),
     var(--cove-reading-plate);
   box-shadow: var(--cove-reading-plate-edge);
-  overflow: hidden;
 }
 
 /* Generated families paint the plate on its own layer (below); elsewhere the body paints it. */
