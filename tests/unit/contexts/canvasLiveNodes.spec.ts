@@ -5,6 +5,7 @@ import {
   applyReleasedPositions,
   areLiveNodesEqual,
   decorateFlowNodes,
+  liveNodeIds,
   toLiveNodes,
 } from '../../../src/contexts/workspace/presentation/renderer/utils/canvasLiveNodes'
 import { NODE_DRAG_HANDLE_SELECTOR } from '../../../src/contexts/workspace/presentation/renderer/utils/nodeFrameResize'
@@ -132,6 +133,18 @@ describe('toLiveNodes', () => {
 
   it('returns nothing for an empty array', () => {
     expect(toLiveNodes([], BASELINE).size).toBe(0)
+  })
+})
+
+describe('liveNodeIds', () => {
+  it('names the windows the overlay holds, and none without an overlay', () => {
+    const overlay = new Map([
+      ['a', { position: { x: 1, y: 2 } }],
+      ['c', { position: { x: 3, y: 4 }, dragging: true }],
+    ])
+
+    expect([...liveNodeIds(overlay)]).toEqual(['a', 'c'])
+    expect(liveNodeIds(null).size).toBe(0)
   })
 })
 

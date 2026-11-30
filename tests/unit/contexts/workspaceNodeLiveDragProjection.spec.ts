@@ -5,6 +5,10 @@ import {
   projectWorkspaceNodePrimaryDragLayout,
 } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceOwnership.projectLayout'
 import { projectWorkspaceNodeLiveDropLayout } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceOwnership.projectDropLayout'
+import { buildDragBaselineNodes } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useApplyNodeChanges.helpers'
+import { projectWorkspaceSpaceDragLayout } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceDrag.finalize'
+import { resolveResizedSpaceRect } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceDrag.preview'
+import type { SpaceDragState } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/types'
 import { shouldResolveLiveDragSecondaryProjection } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodeDragSession.liveProjection'
 import {
   createNode,
@@ -315,5 +319,144 @@ describe('workspace node live drag projection', () => {
       childRect,
       'child live after a 2px pointer transition',
     )
+  })
+})
+
+// #760: the push-away of a drag starts from where a window is now. Every window the drag does not
+// hold is re-baselined to its committed position each frame; a window the drag holds (the overlay's
+// ids, and the dragged ones) keeps the drag-start baseline, so a window it pushed is pushed again
+// from where the drag put it. Rows 2 and 3 of each table are the guards against over-reaching.
+const byId = (nodes: ReturnType<typeof createNode>[]) =>
+  new Map(nodes.map(node => [node.id, node] as const))
+
+describe('drag baseline of a window the drag does not hold (#760)', () => {
+  const OLD = { x: 800, y: 0 }
+  const MOVED = { x: 800, y: 500 }
+  const PUSHED = { x: 1000, y: 0 }
+
+  it('re-baselines a window that something else moved during the drag to where it is now', () => {
+    const live = [createNode({ id: 'w', position: OLD })]
+    const committed = [createNode({ id: 'w', position: MOVED })]
+
+    const result = buildDragBaselineNodes({
+      nodes: live,
+      baselinePositionById: new Map([['w', OLD]]),
+      shiftNodeIds: null,
+      committedById: byId(committed),
+      heldNodeIds: new Set(['drag']),
+    })
+
+    expect(result[0].position).toEqual(MOVED)
+  })
+
+  it('keeps the drag-start baseline of a window the drag already pushed, also after a move from elsewhere', () => {
+    const live = [createNode({ id: 'w', position: PUSHED })]
+    const committed = [createNode({ id: 'w', position: MOVED })]
+
+    const result = buildDragBaselineNodes({
+      nodes: live,
+      baselinePositionById: new Map([['w', OLD]]),
+      shiftNodeIds: null,
+      committedById: byId(committed),
+      heldNodeIds: new Set(['w']),
+    })
+
+    expect(result[0].position).toEqual(OLD)
+  })
+
+  it('keeps the dragged window at its baseline, and an untouched window as it is', () => {
+    const drag = createNode({ id: 'drag', position: { x: 0, y: 0 } })
+    const still = createNode({ id: 'still', position: OLD })
+    const committed = [{ ...drag }, { ...still }]
+
+    const result = buildDragBaselineNodes({
+      nodes: [createNode({ id: 'drag', position: { x: 300, y: 40 } }), still],
+      baselinePositionById: new Map([
+        ['drag', { x: 0, y: 0 }],
+        ['still', OLD],
+      ]),
+      shiftNodeIds: null,
+      committedById: byId(committed),
+      heldNodeIds: new Set(['drag']),
+    })
+
+    expect(result[0].position).toEqual({ x: 0, y: 0 })
+    expect(result[1]).toBe(still)
+  })
+
+  it('falls back to the baseline for a window the document no longer holds, and ignores a window with no baseline', () => {
+    const gone = createNode({ id: 'gone', position: PUSHED })
+    const fresh = createNode({ id: 'fresh', position: MOVED })
+
+    const result = buildDragBaselineNodes({
+      nodes: [gone, fresh],
+      baselinePositionById: new Map([['gone', OLD]]),
+      shiftNodeIds: null,
+      committedById: byId([fresh]),
+      heldNodeIds: new Set(),
+    })
+
+    expect(result[0].position).toEqual(OLD)
+    expect(result[1]).toBe(fresh)
+  })
+
+  it('is the baseline of today without a committed view', () => {
+    const live = [createNode({ id: 'w', position: PUSHED })]
+
+    const result = buildDragBaselineNodes({
+      nodes: live,
+      baselinePositionById: new Map([['w', OLD]]),
+      shiftNodeIds: null,
+    })
+
+    expect(result[0].position).toEqual(OLD)
+  })
+})
+
+describe('Space drag baseline of a window the drag does not hold (#760)', () => {
+  const SPACE_RECT: WorkspaceSpaceRect = { x: 0, y: 0, width: 600, height: 400 }
+  const OLD = { x: 650, y: 100 }
+
+  function dragStateFor(): SpaceDragState {
+    return {
+      pointerId: 1,
+      spaceId: 'space',
+      startFlow: { x: 0, y: 0 },
+      startClient: { x: 0, y: 0 },
+      shiftKey: false,
+      initialRect: SPACE_RECT,
+      allNodePositions: new Map([['w', OLD]]),
+      initialNodePositions: new Map(),
+      ownedBounds: null,
+      handle: { kind: 'move' },
+    }
+  }
+
+  function positionOfW(nodePosition: { x: number; y: number }, heldNodeIds: ReadonlySet<string>) {
+    const projected = projectWorkspaceSpaceDragLayout({
+      dragState: dragStateFor(),
+      dx: 100,
+      dy: 0,
+      nodes: [createNode({ id: 'w', position: nodePosition })],
+      spaces: [createSpace({ id: 'space', rect: SPACE_RECT, nodeIds: [] })],
+      resolveResizedRect: resolveResizedSpaceRect,
+      heldNodeIds,
+    })
+    return projected.nextNodePositionById.get('w')
+  }
+
+  it('leaves a window that something else moved out of the way where it is now', () => {
+    expect(positionOfW({ x: 650, y: 900 }, new Set())).toEqual({ x: 650, y: 900 })
+  })
+
+  it('pushes a window the drag already holds from the drag-start place, wherever it is now', () => {
+    const pushed = positionOfW(OLD, new Set(['w']))
+
+    expect(pushed?.x).toBeGreaterThan(OLD.x)
+    expect(positionOfW({ x: 650, y: 900 }, new Set(['w']))).toEqual(pushed)
+  })
+
+  it('pushes an untouched window as today', () => {
+    expect(positionOfW(OLD, new Set())?.x).toBeGreaterThan(OLD.x)
   })
 })

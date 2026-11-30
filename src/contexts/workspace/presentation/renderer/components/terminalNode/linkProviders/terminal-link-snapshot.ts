@@ -1,3 +1,5 @@
+import type { TerminalLinkTargetInput } from '@contexts/terminal/application'
+import { isTerminalHardWrapBoundary } from './hard-wrap-boundary'
 import type { IBuffer, IBufferLine, IBufferRange, Terminal } from '@xterm/xterm'
 
 export const MAX_TERMINAL_LINK_ROWS = 200
@@ -19,6 +21,8 @@ export interface TerminalLinkSnapshot {
   cols: number
   bufferType: IBuffer['type']
   fingerprint: string
+  joinHardBreaks: boolean
+  hardBreaks: number[]
 }
 
 export type TerminalLinkTarget =
@@ -26,6 +30,7 @@ export type TerminalLinkTarget =
   | {
       kind: 'file'
       path: string
+      fallback?: TerminalLinkTargetInput['fallback']
       line?: number
       column?: number
       lineEnd?: number
@@ -48,6 +53,7 @@ function readRow(
   row: number,
   startIndex: number,
   continuation: IBufferLine | undefined,
+  charactersRead: number,
 ): TerminalLinkRow | null {
   let text = ''
   const starts: number[] = []
@@ -69,7 +75,7 @@ function readRow(
       continue
     }
     const value = chars || ' '
-    if (startIndex + text.length + value.length > MAX_TERMINAL_LINK_CHARACTERS) {
+    if (charactersRead + text.length + value.length > MAX_TERMINAL_LINK_CHARACTERS) {
       return null
     }
     text += value
@@ -95,6 +101,7 @@ function readRow(
 export function readTerminalLinkSnapshot(
   terminal: Terminal,
   bufferLineNumber: number,
+  joinHardBreaks = false,
 ): TerminalLinkSnapshot | null {
   const buffer = terminal.buffer.active
   let start = bufferLineNumber - 1
@@ -102,13 +109,17 @@ export function readTerminalLinkSnapshot(
   if (!buffer.getLine(start)) {
     return null
   }
-  while (start > 0 && buffer.getLine(start)?.isWrapped) {
+  const continues = (row: number) =>
+    buffer.getLine(row)?.isWrapped ||
+    (joinHardBreaks &&
+      isTerminalHardWrapBoundary(buffer.getLine(row - 1), buffer.getLine(row), terminal.cols))
+  while (start > 0 && continues(start)) {
     if (end - start + 1 >= MAX_TERMINAL_LINK_ROWS) {
       return null
     }
     start--
   }
-  while (buffer.getLine(end + 1)?.isWrapped) {
+  while (continues(end + 1)) {
     if (end - start + 1 >= MAX_TERMINAL_LINK_ROWS) {
       return null
     }
@@ -119,7 +130,10 @@ export function readTerminalLinkSnapshot(
   }
 
   let text = ''
+  let charactersRead = 0
   const rows: TerminalLinkRow[] = []
+  const hardBreaks: number[] = []
+  const rowFingerprints: unknown[] = []
   for (let index = start; index <= end; index++) {
     const line = buffer.getLine(index)
     if (!line) {
@@ -129,10 +143,20 @@ export function readTerminalLinkSnapshot(
       line,
       index + 1,
       text.length,
-      index < end ? buffer.getLine(index + 1) : undefined,
+      buffer.getLine(index + 1)?.isWrapped ? buffer.getLine(index + 1) : undefined,
+      charactersRead,
     )
     if (!row) {
       return null
+    }
+    charactersRead += row.text.length
+    rowFingerprints.push([line.isWrapped, row.text, row.starts, row.ends])
+    if (index > start && !line.isWrapped) {
+      hardBreaks.push(text.length)
+      const indentation = row.text.length - row.text.trimStart().length
+      row.text = row.text.slice(indentation)
+      row.starts = row.starts.slice(indentation)
+      row.ends = row.ends.slice(indentation)
     }
     rows.push(row)
     text += row.text
@@ -144,12 +168,9 @@ export function readTerminalLinkSnapshot(
     endRow: end + 1,
     cols: terminal.cols,
     bufferType: buffer.type,
-    fingerprint: JSON.stringify([
-      buffer.type,
-      terminal.cols,
-      start,
-      rows.map(row => [row.text, row.starts, row.ends]),
-    ]),
+    joinHardBreaks,
+    hardBreaks,
+    fingerprint: JSON.stringify([buffer.type, terminal.cols, start, rowFingerprints]),
   }
 }
 
@@ -176,5 +197,8 @@ export function isTerminalLinkSnapshotCurrent(
   terminal: Terminal,
   snapshot: TerminalLinkSnapshot,
 ): boolean {
-  return readTerminalLinkSnapshot(terminal, snapshot.startRow)?.fingerprint === snapshot.fingerprint
+  return (
+    readTerminalLinkSnapshot(terminal, snapshot.startRow, snapshot.joinHardBreaks)?.fingerprint ===
+    snapshot.fingerprint
+  )
 }

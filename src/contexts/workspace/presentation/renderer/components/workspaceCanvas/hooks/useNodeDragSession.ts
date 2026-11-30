@@ -7,12 +7,17 @@ import {
   resolveWorkspaceNodeSnapCandidateRects,
   unionWorkspaceNodeRects,
 } from '../../../utils/workspaceSnap.nodes'
-import { areSpaceRectsEqual, buildDragBaselineNodes } from './useApplyNodeChanges.helpers'
+import {
+  areSpaceRectsEqual,
+  buildDragBaselineNodes,
+  collectPushedWindowBaselines,
+} from './useApplyNodeChanges.helpers'
 import { projectWorkspaceSpaceDominantLayout } from './useApplyNodeChanges.spaceDominant'
 import {
   projectCanvasInteractionDrop,
   readCanvasInteractionState,
 } from './useNodeDragSession.collapse'
+import { liveNodeIds } from '../../../utils/canvasLiveNodes'
 import { projectCanvasInteractionLayout } from '../../../utils/canvasInteractionLayout'
 import { resolveSpaceAtPoint } from './useSpaceOwnership.drop.helpers'
 import {
@@ -86,7 +91,7 @@ export function useWorkspaceCanvasNodeDragSession({
       const dragDy = baselineAnchor && desiredAnchor ? desiredAnchor.y - baselineAnchor.y : 0
       const activeSelectedSpaceIds = dragStartSpaceIdsRef.current ?? readSelection().spaceIds
       // One read for the whole frame: nothing writes the store between the branches.
-      const { spaces } = readDocument()
+      const { spaces, nodes: committedNodes } = readDocument()
 
       const shouldUseSpaceDominantProjection =
         dragSpaceDominantRef.current &&
@@ -133,10 +138,15 @@ export function useWorkspaceCanvasNodeDragSession({
       // Ordinary node previews are visual-only and can never be committed as a
       // Space-dominant frame, even if selection changes during the drag.
       committableSpaceFramePreviewRef.current = null
+      // #760: a window the drag does not hold (the overlay holds the dragged ones, from the first frame
+      // on) starts from where the document has it now.
+      const heldNodeIds = liveNodeIds(readInteraction().liveNodes)
       const baselineNodes = buildDragBaselineNodes({
         nodes: currentNodes,
         baselinePositionById,
         shiftNodeIds: null,
+        committedById: new Map(committedNodes.map(node => [node.id, node])),
+        heldNodeIds,
       })
 
       const projected = projectCanvasInteractionDrop(
@@ -157,6 +167,23 @@ export function useWorkspaceCanvasNodeDragSession({
         const nextPosition = projected.nextNodePositionById.get(node.id)
         return nextPosition ? { ...node, position: nextPosition } : node
       })
+
+      // A window that something else moved and this frame pushes enters the overlay: from the next
+      // frame it is held, and its baseline is the place it was pushed from.
+      const pushedBaselines = baselinePositionById
+        ? collectPushedWindowBaselines({
+            committedNodes,
+            baselinePositionById,
+            projectedPositionById: projected.nextNodePositionById,
+            isHeld: nodeId => heldNodeIds.has(nodeId),
+          })
+        : null
+      if (pushedBaselines && baselinePositionById && baselineSpaceRectById) {
+        setNodeDragBaseline({
+          positions: new Map([...baselinePositionById, ...pushedBaselines]),
+          spaceRects: baselineSpaceRectById,
+        })
+      }
 
       const currentRectsById = new Map(
         spaces.filter(space => Boolean(space.rect)).map(space => [space.id, space.rect!] as const),
@@ -201,7 +228,14 @@ export function useWorkspaceCanvasNodeDragSession({
         nextSpaceFramePreview,
       }
     },
-    [readDocument, readInteraction, readSelection, setNodeDragFramePreview, workspaceId],
+    [
+      readDocument,
+      readInteraction,
+      readSelection,
+      setNodeDragBaseline,
+      setNodeDragFramePreview,
+      workspaceId,
+    ],
   )
 
   const clearNodeDragProjection = useCallback(() => {

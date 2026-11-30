@@ -18,6 +18,8 @@ export interface TerminalLinkTargetInput extends TerminalLinkSelection {
   kind: 'file' | 'url'
   /** A filesystem name or URI with the already-parsed editor suffix removed. */
   rawTarget: string
+  /** Original clicked fragment; tried only if the joined file is missing. */
+  fallback?: TerminalLinkSelection & { kind: 'file'; rawTarget: string }
 }
 
 export interface TerminalLinkFileReference {
@@ -56,7 +58,7 @@ export interface TerminalUnresolvedLinkTarget {
   reason: TerminalLinkUnresolvedReason
 }
 
-export type TerminalLinkTargetResolution =
+type TerminalLinkResolution =
   | { status: 'resolved'; target: TerminalResolvedFileTarget | TerminalResolvedUrlTarget }
   | {
       status: 'confirmation_required'
@@ -64,3 +66,8 @@ export type TerminalLinkTargetResolution =
       target: TerminalResolvedFileTarget
     }
   | TerminalUnresolvedLinkTarget
+
+// Keep the selected fragment identity even for unresolved results (notably consent).
+export type TerminalLinkTargetResolution = TerminalLinkResolution & {
+  fallback?: TerminalLinkTargetInput['fallback']
+}
