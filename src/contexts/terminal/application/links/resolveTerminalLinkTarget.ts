@@ -15,7 +15,7 @@ export type { TerminalResolvedFileTarget } from '../../domain/links/terminalLink
 
 export type TerminalLinkStatResult =
   | { kind: 'file' | 'directory' | 'unknown' }
-  | { reason: 'not_found' | 'forbidden' | 'unavailable' }
+  | { reason: 'not_found' | 'forbidden' | 'unavailable' | 'outside_mount' | 'not_approved' }
   | null
 
 export type TerminalLinkStatPort = (
@@ -50,7 +50,7 @@ export async function resolveTerminalLinkTarget(
   if (prepared.status === 'unresolved') {
     return prepared
   }
-  const reference: TerminalLinkFileReference = {
+  let reference: TerminalLinkFileReference = {
     uri: prepared.uri,
     ...(source.mountId ? { mountId: source.mountId } : {}),
     ...(source.endpointId ? { endpointId: source.endpointId } : {}),
@@ -58,6 +58,16 @@ export async function resolveTerminalLinkTarget(
   let entry: TerminalLinkStatResult
   try {
     entry = await stat(reference)
+    if (
+      entry &&
+      'reason' in entry &&
+      entry.reason === 'outside_mount' &&
+      reference.mountId &&
+      (source.endpointId ?? 'local') === 'local'
+    ) {
+      reference = { uri: reference.uri, endpointId: 'local' }
+      entry = await stat(reference)
+    }
   } catch {
     return { status: 'unresolved', reason: 'unavailable' }
   }

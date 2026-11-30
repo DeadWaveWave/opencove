@@ -67,6 +67,17 @@ describe('Control Surface HTTP server (multi-endpoint orchestration)', () => {
       })
       expect(mountA0.status, JSON.stringify(mountA0.data)).toBe(200)
       expect(mountA0.data.value.mount.sortOrder).toBe(0)
+      await approvedWorkspaces.registerRoot('/tmp')
+      const outside = await invoke(baseUrl, 'home-token', {
+        kind: 'query',
+        id: 'filesystem.statInMount',
+        payload: { mountId: mountA0.data.value.mount.mountId, uri: toFileUri('/tmp/b/file.txt') },
+      })
+      expect(outside.status).toBe(200)
+      expect(outside.data).toMatchObject({
+        ok: false,
+        error: { code: 'common.invalid_input', params: { reason: 'outside_mount' } },
+      })
 
       const mountB0 = await invoke(baseUrl, 'home-token', {
         kind: 'command',

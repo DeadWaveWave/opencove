@@ -38,6 +38,8 @@ export interface TerminalResolvedUrlTarget {
 }
 
 export type TerminalLinkUnresolvedReason =
+  | 'outside_mount'
+  | 'not_approved'
   | 'not_found'
   | 'forbidden'
   | 'unavailable'

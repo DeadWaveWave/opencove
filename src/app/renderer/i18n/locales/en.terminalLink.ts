@@ -16,8 +16,12 @@ export const enTerminalLink = {
   resolving: 'Checking target…',
   confirmDirectory:
     'This path uses the terminal launch directory. Confirm the target before opening.',
+  confirmOpen: '{{action}}…',
+  notApproved: 'This file is outside the approved folders. Confirm to open it.',
+  notApprovedNoConsent: 'This file is outside the approved folders.',
+  outsideMount: "This path is outside the Worker's mounted folder and can't be opened here.",
   notFound: 'The target was not found.',
-  forbidden: 'The target is outside the allowed filesystem scope.',
+  forbidden: 'The operating system denied access to this target.',
   unavailable: 'This target cannot be opened in the current environment.',
   openFailed: 'Could not open this target. Please try again.',
 } as const

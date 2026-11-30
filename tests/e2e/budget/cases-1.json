@@ -1,6 +1,5 @@
 {
   "version": 1,
-  "count": 173,
   "entries": {
     "tests/e2e/agent-hook-relay.spec.ts › codex executes Electron hooks through the real launch path and retains keyboard input": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/agent.prompt.real-codex.daemon.spec.ts › Codex orchestration beside a shared app-server daemon › default hooks complete prompts while the daemon stays healthy; delete reaps the agent tree": "Desktop: pre-restructure inventory; existing assertions retained",
@@ -102,6 +101,7 @@
     "tests/e2e/workspace-canvas.minimap-zoom.spec.ts › Workspace Canvas - Minimap & Zoom › normalizes canvas zoom and centers clicked terminal": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.node-chrome-unified.spec.ts › Workspace Canvas - Unified Node Chrome › edits titles only from the title hit area, which fills each title bar": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.note-focus.spec.ts › Workspace Canvas - Note Focus › normalizes canvas zoom for clicked note textarea without selecting the note": "Desktop: pre-restructure inventory; existing assertions retained",
+    "tests/e2e/workspace-canvas.note-focus.spec.ts › Workspace Canvas - Note Focus › scrolls overflowing note text with the wheel without moving the canvas in every input mode": "Desktop: native Electron wheel input must scroll overflowing window bodies without moving the canvas; Chromium cascade disables user scrolling under overflow hidden.",
     "tests/e2e/workspace-canvas.note-to-task.spec.ts › Workspace Canvas - Note to Task › converts selected note to task via context menu": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.pi-hook.real.spec.ts › Pi real-model acceptance › terminal launch reaches native settled state with a real model": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.pi-hook.spec.ts › Pi native hook UI integration › terminal launch follows native states, reload and explicit new-session binding": "Desktop: pre-restructure inventory; existing assertions retained",

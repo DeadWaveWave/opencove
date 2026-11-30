@@ -19,10 +19,11 @@ import type {
 } from '../../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
 import { registerHandledIpc } from '../../../../app/main/ipc/handle'
-import type { ApprovedWorkspaceStore } from '../../../workspace/infrastructure/approval/ApprovedWorkspaceStore'
+import type { ApprovedWorkspaceStore } from './nativePathAccess'
 import { createAppError } from '../../../../shared/errors/appError'
 import { createLocalFileSystemPort } from '../../infrastructure/localFileSystemPort'
 import { deleteEntryWithTrashFallback } from '../../application/deleteEntryWithTrashFallback'
+import { approvePath } from './approvePath'
 import { resolveDroppedPath } from './droppedPath'
 import {
   copyEntryUseCase,
@@ -51,8 +52,15 @@ import {
 export function registerFilesystemIpcHandlers(
   approvedWorkspaces: ApprovedWorkspaceStore,
   nativeDroppedPathsStore: ApprovedWorkspaceStore = approvedWorkspaces,
+  readLanguage: () => Promise<string> = async () => 'en',
 ): IpcRegistrationDisposable {
   const port = createLocalFileSystemPort()
+
+  registerHandledIpc(
+    IPC_CHANNELS.filesystemApprovePath,
+    (event, payload: unknown) => approvePath(event, payload, approvedWorkspaces, { readLanguage }),
+    { defaultErrorCode: 'filesystem.stat_failed' },
+  )
 
   registerHandledIpc(
     IPC_CHANNELS.filesystemResolveDroppedPath,
@@ -221,6 +229,7 @@ export function registerFilesystemIpcHandlers(
       ipcMain.removeHandler(IPC_CHANNELS.filesystemReadFileBytes)
       ipcMain.removeHandler(IPC_CHANNELS.filesystemReadFileText)
       ipcMain.removeHandler(IPC_CHANNELS.filesystemWriteFileText)
+      ipcMain.removeHandler(IPC_CHANNELS.filesystemApprovePath)
       ipcMain.removeHandler(IPC_CHANNELS.filesystemStat)
       ipcMain.removeHandler(IPC_CHANNELS.filesystemResolveDroppedPath)
       ipcMain.removeHandler(IPC_CHANNELS.filesystemReadDirectory)

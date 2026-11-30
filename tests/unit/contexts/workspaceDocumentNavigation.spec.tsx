@@ -95,6 +95,46 @@ function fixture(workspaceId = 'workspace') {
 }
 
 describe('workspace document navigation', () => {
+  it('accepts an unmounted local fallback in the source Space and only reuses a local document', async () => {
+    const { options, uri, createDocumentNode } = fixture()
+    options.nodesRef.current = options.nodesRef.current.map(entry =>
+      entry.id === 'terminal'
+        ? {
+            ...entry,
+            data: { ...entry.data, workerBinding: { endpointId: 'local', mountId: 'local-mount' } },
+          }
+        : entry,
+    )
+    const local = node('fallback-document', uri)
+    local.data.workerBinding = { endpointId: 'local', mountId: null }
+    options.nodesRef.current = [...options.nodesRef.current, local]
+    options.spacesRef.current = options.spacesRef.current.map(space =>
+      space.id === 'local-space' ? { ...space, nodeIds: [...space.nodeIds, local.id] } : space,
+    )
+    const { result } = renderInCanvasDocument(() => useWorkspaceDocumentNavigation(options), {
+      workspaceId: options.workspaceId,
+    })
+    await act(async () => {
+      expect(await result.current.openFileLink('terminal', { uri, mountId: null, line: 7 })).toBe(
+        true,
+      )
+    })
+    expect(result.current.navigationByNode.get(local.id)).toMatchObject({
+      uri,
+      mountId: null,
+      line: 7,
+    })
+    expect(createDocumentNode).not.toHaveBeenCalled()
+  })
+
+  it('rejects an unmounted fallback from a remote source', async () => {
+    const { options, uri, createDocumentNode } = fixture()
+    const { result } = renderInCanvasDocument(() => useWorkspaceDocumentNavigation(options), {
+      workspaceId: options.workspaceId,
+    })
+    expect(await result.current.openFileLink('terminal', { uri, mountId: null })).toBe(false)
+    expect(createDocumentNode).not.toHaveBeenCalled()
+  })
   it('creates a local document at workspace root and reuses it on the next request', async () => {
     const { options, uri, createDocumentNode, terminal } = fixture()
     terminal.data.workerBinding = { endpointId: 'local', mountId: null }

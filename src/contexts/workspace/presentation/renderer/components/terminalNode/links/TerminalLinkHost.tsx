@@ -1,21 +1,26 @@
 import { isTerminalLoopbackHost } from '@contexts/terminal/domain/links/terminalLoopbackHost'
 import React, { useEffect, useRef, useState } from 'react'
 import { TerminalLinkSurface } from './TerminalLinkSurface'
-import { toAppErrorDescriptor } from '@shared/errors/appError'
+import {
+  approveTerminalLink,
+  canApproveTerminalLink,
+  terminalLinkFileUri,
+  openFileTarget,
+  openError,
+  terminalLinkOpenErrorMessages,
+} from './terminalLinkOpening'
 import { useTranslation } from '@app/renderer/i18n'
 import { resolveDocumentNodeMediaDescriptor } from '../../DocumentNode.media'
 import {
   resolveTerminalLinkTarget,
   type TerminalLinkSourceContext,
   type TerminalLinkTargetResolution,
-  type TerminalResolvedFileTarget,
 } from '@contexts/terminal/application/links/resolveTerminalLinkTarget'
 import type { NodeWorkerBinding } from '@shared/types/nodeWorkerBinding'
 import type { TerminalFileLinkOpenRequest } from '@shared/types/terminalLinkNavigation'
 import {
   copyTerminalLink,
   canOpenTerminalTargetWithSystem,
-  openTerminalTargetWithSystem,
   getTerminalLinkEnvironment,
   getTerminalSystemOpenCapability,
   openTerminalUrl,
@@ -35,34 +40,9 @@ export interface TerminalLinkHostOptions {
 interface LinkView {
   intent: TerminalLinkIntent
   resolution?: TerminalLinkTargetResolution
-  error?: 'open_failed' | 'destination' | 'forbidden'
+  error?: keyof typeof terminalLinkOpenErrorMessages
+  source?: TerminalLinkSourceContext
   hasLocalSystemAccess?: boolean
-}
-
-async function openFileTarget(
-  target: TerminalResolvedFileTarget,
-  options: TerminalLinkHostOptions,
-  hasLocalSystemAccess: boolean,
-  preferSystem = false,
-): Promise<boolean> {
-  if (
-    (preferSystem || target.kind === 'directory') &&
-    canOpenTerminalTargetWithSystem(target, hasLocalSystemAccess)
-  ) {
-    return openTerminalTargetWithSystem(target, hasLocalSystemAccess)
-  }
-  if (preferSystem) {
-    return false
-  }
-  return options.onOpenFileLink?.({ ...target, mountId: target.mountId ?? null }) ?? false
-}
-
-function openError(error: unknown): NonNullable<LinkView['error']> {
-  const descriptor = toAppErrorDescriptor(error)
-  return descriptor.code === 'common.approved_path_required' ||
-    descriptor.params?.reason === 'forbidden'
-    ? 'forbidden'
-    : 'open_failed'
 }
 
 export function TerminalLinkHost({
@@ -204,7 +184,7 @@ export function TerminalLinkHost({
           if (target.kind !== 'file') {
             return
           }
-          const resolution = await resolveTerminalLinkTarget(
+          let resolution = await resolveTerminalLinkTarget(
             { ...target, rawTarget: target.path },
             source,
             statTerminalLink,
@@ -212,10 +192,32 @@ export function TerminalLinkHost({
           if (!alive || id !== requestId.current || !intent.isCurrent()) {
             return
           }
+          if (
+            intent.action === 'open' &&
+            resolution.status === 'unresolved' &&
+            resolution.reason === 'not_approved' &&
+            canApproveTerminalLink(source)
+          ) {
+            const approved = await approveTerminalLink(
+              intent,
+              source,
+              () => alive && id === requestId.current && intent.isCurrent(),
+            )
+            if (!alive || id !== requestId.current || !intent.isCurrent() || !approved) {
+              return
+            }
+            if (approved.status === 'cancelled') {
+              setView(null)
+              intent.focusTerminal()
+              return
+            }
+            resolution = approved
+            intent.focusTerminal()
+          }
           if (intent.action === 'open' && resolution.status === 'resolved') {
             await execute(resolution, intent, id, hasLocalSystemAccess)
           } else {
-            setView({ intent, resolution, hasLocalSystemAccess })
+            setView({ intent, resolution, hasLocalSystemAccess, source })
           }
         })
         .catch(error => {
@@ -307,33 +309,33 @@ export function TerminalLinkHost({
     : intent.target.kind === 'url'
       ? intent.target.uri
       : intent.target.path
-  const failure = resolution?.status === 'unresolved' ? resolution.reason : null
-  const message = view.error
-    ? t(
-        view.error === 'forbidden'
-          ? 'terminalLink.forbidden'
-          : view.error === 'destination'
-            ? 'terminalLink.noDestination'
-            : 'terminalLink.openFailed',
-      )
-    : failure === 'not_found'
-      ? t('terminalLink.notFound')
-      : failure === 'forbidden'
-        ? t('terminalLink.forbidden')
-        : failure
-          ? t('terminalLink.unavailable')
-          : resolution?.status === 'confirmation_required'
-            ? t('terminalLink.confirmDirectory')
-            : !resolution && !hover
-              ? t('terminalLink.resolving')
-              : null
+  const failure = view.error ?? (resolution?.status === 'unresolved' ? resolution.reason : null)
+  const needsConsent = failure === 'not_approved' && canApproveTerminalLink(view.source)
+  const message =
+    failure === 'not_approved'
+      ? t(needsConsent ? 'terminalLink.notApproved' : 'terminalLink.notApprovedNoConsent')
+      : failure === 'outside_mount'
+        ? t('terminalLink.outsideMount')
+        : view.error
+          ? t(terminalLinkOpenErrorMessages[view.error])
+          : failure === 'not_found'
+            ? t('terminalLink.notFound')
+            : failure === 'forbidden'
+              ? t('terminalLink.forbidden')
+              : failure
+                ? t('terminalLink.unavailable')
+                : resolution?.status === 'confirmation_required'
+                  ? t('terminalLink.confirmDirectory')
+                  : !resolution && !hover
+                    ? t('terminalLink.resolving')
+                    : null
   const open = async (preferSystem = false) => {
-    if (!target || !intent.isCurrent()) {
+    if ((!target && !needsConsent) || !intent.isCurrent()) {
       close()
       return
     }
     const id = ++requestId.current
-    if (target.kind === 'url') {
+    if (target?.kind === 'url') {
       try {
         close(true)
         openTerminalUrl(target.uri)
@@ -343,12 +345,52 @@ export function TerminalLinkHost({
       return
     }
     try {
+      if (needsConsent && view.source) {
+        const approved = await approveTerminalLink(
+          intent,
+          view.source,
+          () => id === requestId.current && intent.isCurrent(),
+        )
+        if (id !== requestId.current || !intent.isCurrent() || !approved) {
+          return
+        }
+        if (approved.status === 'cancelled') {
+          close(true)
+          return
+        }
+        if (approved.status === 'unresolved') {
+          setView({ ...view, resolution: approved, error: undefined })
+          return
+        }
+        setView(null)
+        intent.focusTerminal()
+        const opened =
+          approved.target.kind === 'url'
+            ? false
+            : await openFileTarget(
+                approved.target,
+                latest.current,
+                view.hasLocalSystemAccess === true,
+                preferSystem,
+              )
+        if (id === requestId.current && intent.isCurrent()) {
+          setView(opened ? null : { ...view, resolution: approved, error: 'destination' })
+        }
+        return
+      }
+      if (!target) {
+        return
+      }
       const verified = await statTerminalLink(target)
       if (id !== requestId.current || !intent.isCurrent()) {
         return
       }
       if (verified && 'reason' in verified) {
-        setView({ ...view, resolution: { status: 'unresolved', reason: verified.reason } })
+        setView(
+          verified.reason === 'not_approved'
+            ? { ...view, error: 'not_approved' }
+            : { ...view, resolution: { status: 'unresolved', reason: verified.reason } },
+        )
         return
       }
       if (!verified || verified.kind !== target.kind) {
@@ -373,7 +415,12 @@ export function TerminalLinkHost({
     }
   }
   const kind = target?.kind ?? intent.target.kind
-  const media = target?.kind === 'file' ? resolveDocumentNodeMediaDescriptor(target.uri) : null
+  const media =
+    target?.kind === 'file'
+      ? resolveDocumentNodeMediaDescriptor(target.uri)
+      : needsConsent && intent.target.kind === 'file'
+        ? resolveDocumentNodeMediaDescriptor(terminalLinkFileUri(intent, view.source) ?? '')
+        : null
   const system =
     target &&
     target.kind !== 'url' &&
@@ -404,9 +451,11 @@ export function TerminalLinkHost({
       container={containerRef.current}
       destination={label}
       kind={media?.kind ?? kind}
-      primaryLabel={primaryLabel}
+      primaryLabel={
+        needsConsent ? t('terminalLink.confirmOpen', { action: primaryLabel }) : primaryLabel
+      }
       message={message}
-      disabled={!target || !!view.error}
+      disabled={!needsConsent && (!target || !!view.error)}
       systemAlternate={!!system && kind === 'file'}
       onOpen={preferSystem => void open(preferSystem)}
       onCopy={() => {

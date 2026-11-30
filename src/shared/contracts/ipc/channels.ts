@@ -17,6 +17,7 @@ export const IPC_CHANNELS = {
   filesystemRenameEntry: 'filesystem:rename-entry',
   filesystemDeleteEntry: 'filesystem:delete-entry',
   filesystemReadDirectory: 'filesystem:read-directory',
+  filesystemApprovePath: 'filesystem:approve-path',
   filesystemStat: 'filesystem:stat',
   filesystemResolveDroppedPath: 'filesystem:resolve-dropped-path',
   workspaceSelectDirectory: 'workspace:select-directory',

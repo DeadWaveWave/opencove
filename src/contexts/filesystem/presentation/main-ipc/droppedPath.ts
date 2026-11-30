@@ -1,34 +1,10 @@
-import { isAbsolute, resolve } from 'node:path'
+import { isAbsolute } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, type IpcMainInvokeEvent } from 'electron'
+import type { IpcMainInvokeEvent } from 'electron'
+import { assertDesktopSender } from './desktopSender'
 import type { FileSystemStat } from '../../../../shared/contracts/dto'
 import { createAppError } from '../../../../shared/errors/appError'
-import {
-  isAllowedNavigationTarget,
-  resolveDevRendererOrigin,
-} from '../../../../app/main/navigationGuards'
-import type { ApprovedWorkspaceStore } from '../../../workspace/infrastructure/approval/ApprovedWorkspaceStore'
-import { createLocalFileSystemPort } from '../../infrastructure/localFileSystemPort'
-import { statUseCase } from '../../application/usecases'
-
-function assertDesktopSender(event: IpcMainInvokeEvent): void {
-  const owner = BrowserWindow.fromWebContents(event.sender)
-  if (
-    !owner ||
-    owner.webContents !== event.sender ||
-    !event.senderFrame ||
-    event.senderFrame !== event.sender.mainFrame ||
-    !isAllowedNavigationTarget(
-      event.senderFrame.url,
-      app.isPackaged ? null : resolveDevRendererOrigin(),
-      resolve(__dirname, '../renderer'),
-    )
-  ) {
-    throw createAppError('common.invalid_input', {
-      debugMessage: 'Native dropped paths require the desktop application main frame.',
-    })
-  }
-}
+import { statNativePath, type ApprovedWorkspaceStore } from './nativePathAccess'
 
 /** Native preload supplies the path of an explicitly dropped OS file, never a browser name. */
 export async function resolveDroppedPath(
@@ -44,7 +20,7 @@ export async function resolveDroppedPath(
     })
   }
   const uri = pathToFileURL(path).href
-  const stat = await statUseCase(createLocalFileSystemPort(), { uri })
+  const stat = await statNativePath({ uri })
   if (stat.kind !== 'file' && stat.kind !== 'directory') {
     throw createAppError('common.invalid_input', {
       debugMessage: 'Only existing files and directories can be dropped onto the canvas.',

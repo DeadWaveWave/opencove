@@ -14,15 +14,19 @@ const environment = vi.fn()
 const copy = vi.fn()
 const systemOpen = vi.fn()
 const canSystemOpen = vi.fn()
-vi.mock('../../src/contexts/workspace/presentation/renderer/utils/terminalLinkApi', () => ({
-  statTerminalLink: (...args: unknown[]) => stat(...args),
-  openTerminalUrl: (...args: unknown[]) => open(...args),
-  getTerminalLinkEnvironment: (...args: unknown[]) => environment(...args),
-  getTerminalSystemOpenCapability: () => Promise.resolve(true),
-  copyTerminalLink: (...args: unknown[]) => copy(...args),
-  openTerminalTargetWithSystem: (...args: unknown[]) => systemOpen(...args),
-  canOpenTerminalTargetWithSystem: (...args: unknown[]) => canSystemOpen(...args),
-}))
+vi.mock(
+  '../../src/contexts/workspace/presentation/renderer/utils/terminalLinkApi',
+  async importOriginal => ({
+    ...(await importOriginal<object>()),
+    statTerminalLink: (...args: unknown[]) => stat(...args),
+    openTerminalUrl: (...args: unknown[]) => open(...args),
+    getTerminalLinkEnvironment: (...args: unknown[]) => environment(...args),
+    getTerminalSystemOpenCapability: () => Promise.resolve(true),
+    copyTerminalLink: (...args: unknown[]) => copy(...args),
+    openTerminalTargetWithSystem: (...args: unknown[]) => systemOpen(...args),
+    canOpenTerminalTargetWithSystem: (...args: unknown[]) => canSystemOpen(...args),
+  }),
+)
 let container: HTMLDivElement
 function intent(overrides: Partial<TerminalLinkIntent> = {}): TerminalLinkIntent {
   return {
@@ -305,7 +309,7 @@ describe('terminal link action boundary', () => {
     await screen.findByText('/repo/a.ts')
     stat.mockResolvedValue({ reason: 'forbidden' })
     fireEvent.click(screen.getByRole('button', { name: /Open file/ }))
-    await screen.findByText(/outside the allowed/i)
+    await screen.findByText(/operating system denied/i)
     expect(onOpenFileLink).not.toHaveBeenCalled()
     fireEvent.keyDown(document, { key: 'Tab' })
     expect(screen.getByRole('button', { name: 'Copy', exact: true })).toHaveFocus()

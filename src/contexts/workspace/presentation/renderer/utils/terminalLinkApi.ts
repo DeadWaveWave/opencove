@@ -1,3 +1,4 @@
+import type { ApprovePathResult } from '@shared/contracts/dto'
 import type { TerminalLinkStatPort } from '@contexts/terminal/application/links/resolveTerminalLinkTarget'
 import type {
   TerminalLinkFileReference,
@@ -26,11 +27,16 @@ export const statTerminalLink: TerminalLinkStatPort = async ({ uri, mountId, end
   } catch (error) {
     const descriptor = toAppErrorDescriptor(error)
     const reason = descriptor.params?.reason
-    if (reason === 'not_found' || reason === 'forbidden' || reason === 'unavailable') {
+    if (
+      reason === 'not_found' ||
+      reason === 'forbidden' ||
+      reason === 'unavailable' ||
+      reason === 'outside_mount'
+    ) {
       return { reason }
     }
     if (descriptor.code === 'common.approved_path_required') {
-      return { reason: 'forbidden' }
+      return { reason: 'not_approved' }
     }
     return { reason: 'unavailable' }
   }
@@ -112,4 +118,12 @@ async function fetchTerminalLinkEnvironment(
   } catch {
     return null
   }
+}
+
+export function hasTerminalPathConsent(): boolean {
+  return typeof window.opencoveApi.filesystem?.approvePath === 'function'
+}
+
+export async function approveTerminalPath(uri: string): Promise<ApprovePathResult> {
+  return window.opencoveApi.filesystem.approvePath?.({ uri }) ?? { status: 'cancelled' }
 }
