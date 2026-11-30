@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- Worker: saving Worker settings while no Worker runs is guarded by the same lock the Worker holds, so a crashed OpenCove process can no longer leave a lock directory behind that blocks those saves, and a Worker no longer waits up to 5 seconds for it at start-up. Quit an older OpenCove before starting a newer one on the same profile. (#721, #802)
 - Terminal: switching projects no longer types text such as `1016;2$y2027;0$y` into a terminal whose history contains a TUI's startup probes; a restored terminal now answers nothing in replayed output, and each replay that dropped replies is logged to `runtime-diagnostics.log`. (#455, #806)
 - Space Archives: a record's menu now opens above the Archives window, so Delete can be clicked; a menu opened from any dialog now always appears above it. (#689, #801)
 - Agents: when an agent's process ends, the Worker records it as exited or failed with its exit code and time, also when no OpenCove window is open; `opencove node list` and `node get` report `exitCode` and `endedAt`, so the CLI no longer shows a finished agent as running. (#786, #799)

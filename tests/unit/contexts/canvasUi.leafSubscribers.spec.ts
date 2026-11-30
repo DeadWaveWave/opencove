@@ -19,6 +19,7 @@ const SELECTION_SYNC = 'view/NodesSelectionActiveSync.tsx'
 const CANVAS_EFFECTS = 'CanvasEffects.tsx'
 const COLLAPSE_PROVIDER = 'collapse/WorkspaceCollapseProvider.tsx'
 const MINIMAP_DOCK = 'view/WorkspaceMinimapDock.tsx'
+const DOCUMENT_NAVIGATION = 'hooks/useWorkspaceDocumentNavigation.ts'
 const FLOW_HOST = 'CanvasFlowHost.tsx'
 const SNAP_GUIDES_OVERLAY = 'view/WorkspaceSnapGuidesOverlay.tsx'
 const STORE_DIR = 'src/contexts/workspace/presentation/renderer/store/'
@@ -418,16 +419,24 @@ describe('canvas interaction subscriptions', () => {
 })
 
 const INNER = 'src/contexts/workspace/presentation/renderer/components/WorkspaceCanvasInner.tsx'
-const DOCUMENT_SUBSCRIBERS = [FLOW_HOST, CANVAS_EFFECTS, COLLAPSE_PROVIDER, MINIMAP_DOCK].map(
-  file => `${CANVAS_DIR}${file}`,
-)
+const DOCUMENT_SUBSCRIBERS = [
+  FLOW_HOST,
+  CANVAS_EFFECTS,
+  COLLAPSE_PROVIDER,
+  MINIMAP_DOCK,
+  DOCUMENT_NAVIGATION,
+].map(file => `${CANVAS_DIR}${file}`)
 
 // Decision 2 of S9 (#647): the document reaches the canvas by subscription, and the subscribers are
 // leaves: the flow host (the nodes and the Spaces it draws), `CanvasEffects` (the document
-// reactions), the collapse provider (the collapse read models) and the minimap dock (its flag).
-// Inner and every hook it calls read the document when they run (`useReadCanvasDocument`).
+// reactions), the collapse provider (the collapse read models) and the minimap dock (its flag),
+// and one hook, `useWorkspaceDocumentNavigation`, which the providers call: its two pruning effects
+// compare a navigation intent and a directory target with the nodes and the Spaces, and nothing
+// renders for a write unless the hook subscribes. The providers render for it and their children
+// are Inner's stable elements (`canvasProviders.renderCount.spec.tsx`). Inner and every other hook
+// read the document when they run (`useReadCanvasDocument`).
 describe('canvas document subscriptions', () => {
-  it('names useCanvasDocument only in the store context and the four subscribers', () => {
+  it('names useCanvasDocument only in the store context and the five subscribers', () => {
     const mentioning = trackedSourceFiles().filter(file => {
       const text = readFileSync(file, 'utf8')
       if (!text.includes('useCanvasDocument')) {
@@ -512,15 +521,34 @@ describe('canvas document subscriptions', () => {
     // `useNodesSelectionActive` is the one hook under `hooks/` that subscribes to React Flow's flags.
     // The exemption is narrower than the file: the next row pins its two reads and its one caller,
     // the selection sync leaf.
+    // `useWorkspaceDocumentNavigation` may subscribe to the document, and to nothing else: the row
+    // after this one pins its two subscriptions and its one caller.
     const offenders = [...hooks, INNER]
       .filter(file => !file.endsWith('hooks/useNodesSelectionActive.ts'))
       .filter(file =>
-        /\buseCanvasDocument\(|\buseCanvasSelection\(|\buseCanvasUi\(|\buseStore\(/.test(
-          readFileSync(file, 'utf8'),
-        ),
+        (file.endsWith(`/${DOCUMENT_NAVIGATION}`)
+          ? /\buseCanvasSelection\(|\buseCanvasUi\(|\buseStore\(/
+          : /\buseCanvasDocument\(|\buseCanvasSelection\(|\buseCanvasUi\(|\buseStore\(/
+        ).test(readFileSync(file, 'utf8')),
       )
 
     expect(offenders).toEqual([])
+  })
+
+  // The hook subscribes for its pruning effects, and the providers are its one caller: the render
+  // it costs is the providers' own, and the contexts keep their identities (see the render-count row).
+  it('the document navigation hook subscribes to the nodes and the Spaces only, and only the providers call it', () => {
+    const hookFile = `${CANVAS_DIR}${DOCUMENT_NAVIGATION}`
+    const source = readFileSync(hookFile, 'utf8')
+
+    expect(source.match(/\buseCanvasDocument\(/g)).toHaveLength(2)
+    expect(source).toMatch(/\buseCanvasDocument\(selectNodes\)/)
+    expect(source).toMatch(/\buseCanvasDocument\(selectSpaces\)/)
+
+    const callers = trackedSourceFiles().filter(file =>
+      /\buseWorkspaceDocumentNavigation\(/.test(readFileSync(file, 'utf8')),
+    )
+    expect(callers.sort()).toEqual([hookFile, `${CANVAS_DIR}WorkspaceCanvasProviders.tsx`].sort())
   })
 })
 
