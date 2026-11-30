@@ -1,7 +1,7 @@
 # Electron E2E budgets
 
 `pnpm e2e:budget` enumerates every declaration with Playwright `--list --reporter=json`.
-It does not launch Electron. `cases-*.json` owns the accepted count and IDs, including
+It does not launch Electron. `cases-*.json` owns the accepted IDs, including
 skipped and platform-specific cases. Use `test.skip` for platform gating, never conditional
 declaration. IDs use the owning spec file and full title path, including parameters;
 source line numbers, helper locations, project names and machine paths are excluded.
@@ -21,7 +21,9 @@ so an old entry cannot silently be reused. Same-file removed/added titles are sh
 as possible renames; that is a review hint, not a claim of assertion equivalence.
 
 The four stable SHA-256 partitions keep generated JSON within the repository line limit.
-Do not edit generated baselines by hand. Counts are per partition; their sum is the budget.
+Do not edit generated baselines by hand. A partition stores its entries only, with no total:
+the budget is the set of IDs. A stored total would merge to one side's value when two pull
+requests add to the same partition, and break the file on `main`.
 The initial 717 cases retain every existing assertion; inventory acceptance does not imply
 that every legacy case belongs at the E2E layer forever.
 
