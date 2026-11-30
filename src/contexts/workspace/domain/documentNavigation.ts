@@ -24,7 +24,10 @@ export function resolveDocumentNavigationDestination(
   mountId: string | null,
 ): { spaceId: string | null } | null {
   const containingSpace = spaces.find(space => space.nodeIds.includes(sourceNodeId))
-  if (containingSpace && (containingSpace.targetMountId ?? null) === mountId) {
+  if (
+    containingSpace &&
+    (mountId === null || (containingSpace.targetMountId ?? null) === mountId)
+  ) {
     return { spaceId: containingSpace.id }
   }
   if (mountId === null) {

@@ -129,3 +129,7 @@ export interface RenameEntryInMountInput extends MountAwareInput {
   sourceUri: string
   targetUri: string
 }
+
+export type ApprovePathResult =
+  | { status: 'approved'; stat: FileSystemStat }
+  | { status: 'cancelled' }

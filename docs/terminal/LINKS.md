@@ -20,10 +20,20 @@ owner, and OSC 8 hover shows the target address rather than trusting its visible
 
 ## Source context and resolution
 
-The terminal's worker binding determines endpoint and mount. The current visual Space never
-changes the identity of a path emitted by another runtime. Files are verified through the
-existing filesystem Control Surface, preserving approved-root and mount-root checks. A missing
-remote transport cannot fall back to the local filesystem.
+A link's identity is its source endpoint and path; the terminal's mount is a route. The current
+visual Space never changes that identity. Files within the source mount use the mounted
+filesystem Control Surface. A local endpoint path outside that mount falls back to the local
+unscoped filesystem and its approved-root checks; its resolved target has no mount. Remote
+sources never fall back to the local filesystem, including mount-scope and transport failures.
+
+Unresolved links distinguish outside the Worker mount (`outside_mount`), missing approval
+(`not_approved`), missing entries (`not_found`), OS permissions (`forbidden`) and unavailable
+transport. Desktop local links requiring approval offer an Open action with an ellipsis.
+The action, or a direct modifier-click, requests a main-owned native confirmation showing the
+absolute path. A file can be approved alone (siblings remain unapproved) or with its containing
+folder; a directory can be approved itself. Cancellation closes the card and restores terminal
+focus. Approval re-resolves the link before opening. Renderer requests alone cannot grant access;
+Web and remote sources have no local consent action.
 
 OSC 7 directory observations are scoped to normal-buffer markers and the source host/platform.
 They are runtime observations of the displayed stream, not durable cwd facts. Historical rows
@@ -69,9 +79,13 @@ not silently opened on the viewer's machine when no forwarding route is availabl
 
 ## Workspace destinations
 
-Files open through the same document materialization path as Space Explorer. A matching
-source mount is required even when the terminal has moved between Spaces. Existing documents
-are reused within the matching scope. On Electron, verified local directories open in the system
+Files open through the same document materialization path as Space Explorer. Mounted targets
+require a matching source mount even when the terminal has moved between Spaces. Local unmounted
+targets, including fallback from a source mount, open in the source's containing Space or at
+workspace root if there is none. Their document nodes carry an explicit
+`{ endpointId: 'local', mountId: null }` binding that survives persistence and never inherits the
+Space's mount. Reuse requires the same URI, destination Space and resolved mount. Pending
+navigation checks the source terminal's own binding, independently of the target's route. On Electron, verified local directories open in the system
 file manager through the existing approved-path boundary; they do not require a matching Space.
 This requires a confirmed local Home Worker, because its `local` endpoint name alone does not
 prove that files are on the viewing Desktop.

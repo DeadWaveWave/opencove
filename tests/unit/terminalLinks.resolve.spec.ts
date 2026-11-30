@@ -10,6 +10,63 @@ const observed = {
 }
 
 describe('terminal link target resolution', () => {
+  it.each([undefined, 'local'])(
+    'falls back outside a local mount (endpoint=%s)',
+    async endpointId => {
+      const stat = vi
+        .fn()
+        .mockResolvedValueOnce({ reason: 'outside_mount' })
+        .mockResolvedValueOnce({ kind: 'file' })
+      const result = await resolveTerminalLinkTarget(
+        { kind: 'file', rawTarget: '/other/a.ts', line: 7 },
+        { ...observed, endpointId },
+        stat,
+      )
+      expect(stat).toHaveBeenCalledTimes(2)
+      expect(stat).toHaveBeenNthCalledWith(2, { uri: 'file:///other/a.ts', endpointId: 'local' })
+      expect(result).toEqual({
+        status: 'resolved',
+        target: {
+          kind: 'file',
+          uri: 'file:///other/a.ts',
+          path: '/other/a.ts',
+          endpointId: 'local',
+          line: 7,
+        },
+      })
+    },
+  )
+
+  it('retains the approval requirement after local fallback', async () => {
+    const stat = vi
+      .fn()
+      .mockResolvedValueOnce({ reason: 'outside_mount' })
+      .mockResolvedValueOnce({ reason: 'not_approved' })
+    expect(
+      await resolveTerminalLinkTarget(
+        { kind: 'file', rawTarget: '/other/a.ts' },
+        { ...observed, endpointId: 'local' },
+        stat,
+      ),
+    ).toEqual({ status: 'unresolved', reason: 'not_approved' })
+    expect(stat).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps a local inside-mount reference mounted', async () => {
+    const stat = vi.fn().mockResolvedValue({ kind: 'file' })
+    expect(
+      await resolveTerminalLinkTarget(
+        { kind: 'file', rawTarget: 'src/a.ts' },
+        { ...observed, endpointId: 'local' },
+        stat,
+      ),
+    ).toMatchObject({
+      status: 'resolved',
+      target: { mountId: 'source-mount', endpointId: 'local' },
+    })
+    expect(stat).toHaveBeenCalledTimes(1)
+  })
+
   it('verifies exactly the source route and carries the full editor selection', async () => {
     const stat = vi.fn().mockResolvedValue({ kind: 'file' })
     const result = await resolveTerminalLinkTarget(
@@ -79,7 +136,7 @@ describe('terminal link target resolution', () => {
     expect(stat).not.toHaveBeenCalled()
   })
 
-  it.each(['not_found', 'forbidden', 'unavailable'] as const)(
+  it.each(['not_found', 'forbidden', 'unavailable', 'not_approved', 'outside_mount'] as const)(
     'keeps %s explicit and never retries another mount or local root',
     async reason => {
       const stat = vi.fn().mockResolvedValue({ reason })

@@ -15,8 +15,12 @@ export const zhCNTerminalLink = {
   copy: '复制',
   resolving: '正在检查目标…',
   confirmDirectory: '此路径基于终端启动目录，请确认目标后打开。',
+  confirmOpen: '{{action}}…',
+  notApproved: '此文件不在已授权的目录中，打开前需要你确认。',
+  notApprovedNoConsent: '此文件不在已授权的目录中。',
+  outsideMount: '此路径不在 Worker 的挂载目录内，无法在这里打开。',
   notFound: '未找到目标。',
-  forbidden: '目标超出允许访问的文件范围。',
+  forbidden: '操作系统拒绝访问此目标。',
   unavailable: '当前环境无法打开此目标。',
   openFailed: '未能打开此目标，请重试。',
 } as const

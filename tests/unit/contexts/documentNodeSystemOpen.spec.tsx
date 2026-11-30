@@ -112,7 +112,11 @@ describe('DocumentNode system opening', () => {
   })
 
   it.each([
-    [createAppError('common.approved_path_required'), 'outside the allowed filesystem scope'],
+    [createAppError('common.approved_path_required'), 'outside the approved folders'],
+    [
+      createAppError('filesystem.stat_failed', { params: { reason: 'forbidden' } }),
+      'operating system denied access',
+    ],
     [new Error('Native opening failed'), 'Could not open this target'],
   ])('shows an inline action failure and permits an explicit retry', async (failure, message) => {
     open.mockRejectedValueOnce(failure)
