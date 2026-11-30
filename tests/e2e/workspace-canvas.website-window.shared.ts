@@ -10,6 +10,7 @@ const WEBSITE_WINDOW_TEST_POLICY = {
 } as const
 
 interface WebsiteRuntimeState {
+  hostAttachedToWindow: boolean
   lifecycle: string
   viewBounds: {
     x: number
@@ -40,10 +41,14 @@ export async function readWebsiteRuntimeState(
       return null
     }
 
+    const hostAttachedToWindow = runtime.hostView
+      ? win.contentView.children.includes(runtime.hostView)
+      : false
     const hostBounds = runtime.hostView ? runtime.hostView.getBounds() : null
     if (!runtime.view || runtime.view.webContents.isDestroyed()) {
       return runtime
         ? {
+            hostAttachedToWindow,
             lifecycle: runtime.lifecycle,
             viewBounds: runtime.bounds,
             hostBounds,
@@ -57,6 +62,7 @@ export async function readWebsiteRuntimeState(
 
     const innerWidth = await runtime.view.webContents.executeJavaScript('window.innerWidth')
     return {
+      hostAttachedToWindow,
       lifecycle: runtime.lifecycle,
       viewBounds: runtime.view.getBounds(),
       hostBounds,

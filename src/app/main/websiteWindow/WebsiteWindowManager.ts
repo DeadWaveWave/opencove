@@ -20,6 +20,7 @@ import type { WebsiteWindowRuntime } from './websiteWindowRuntime'
 import { countActiveWebsiteWindowRuntimes } from './websiteWindowActiveCount'
 import {
   applyWebsiteWindowManagerOcclusionState,
+  registerWebsiteWindowRendererLifecycle,
   transitionAllWebsiteWindowRuntimesToCold,
 } from './websiteWindowManagerOps'
 import { ensureWebsiteWindowRuntime } from './websiteWindowRuntimeFactory'
@@ -61,6 +62,7 @@ export class WebsiteWindowManager {
   private pendingSnapshotQualityByNodeId = new Map<string, number>()
   private configuredSessions = new WeakSet<Session>()
   private readonly browserIntegration: WebsiteWindowBrowserIntegration
+  private readonly disposeRendererListeners: () => void
   private isOccluded = false
   constructor(
     private window: BrowserWindow,
@@ -71,8 +73,12 @@ export class WebsiteWindowManager {
       getRuntimes: () => this.runtimeByNodeId.values(),
       emit: payload => this.emit(payload),
     })
+    this.disposeRendererListeners = registerWebsiteWindowRendererLifecycle(window.webContents, () =>
+      this.runtimeByNodeId.forEach(runtime => this.deactivate(runtime.nodeId)),
+    )
   }
   dispose(): void {
+    this.disposeRendererListeners()
     for (const runtime of this.runtimeByNodeId.values()) {
       disposeWebsiteWindowRuntime(runtime, this.window)
     }

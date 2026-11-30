@@ -6,6 +6,19 @@ afterEach(() => {
 })
 
 describe('useWebsiteWindowStore', () => {
+  it('takes wake intent once per node and clears intent even without a runtime', () => {
+    const store = useWebsiteWindowStore.getState()
+    store.markResumeOnMount('web-1')
+    store.markResumeOnMount('web-2')
+    expect(store.takeResumeOnMount('web-1')).toBe(true)
+    expect(store.takeResumeOnMount('web-1')).toBe(false)
+    store.clearNode('web-2')
+    expect(store.takeResumeOnMount('web-2')).toBe(false)
+    store.markResumeOnMount('web-3')
+    store.clearAll()
+    expect(store.takeResumeOnMount('web-3')).toBe(false)
+  })
+
   it('applies state events with favicon metadata', () => {
     useWebsiteWindowStore.getState().applyEvent({
       type: 'state',

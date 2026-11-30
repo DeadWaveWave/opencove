@@ -15,7 +15,7 @@ describe('collapsed native Website presentation', () => {
   it('hides native bounds without destroying or resizing the browser viewport and restores them', () => {
     const setBounds = vi.fn()
     const close = vi.fn()
-    const deactivate = vi.fn()
+    const deactivate = vi.fn().mockResolvedValue(undefined)
     const activate = vi.fn().mockResolvedValue(undefined)
     window.opencoveApi = { websiteWindow: { setBounds, close, deactivate, activate } } as never
     vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1)
