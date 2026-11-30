@@ -194,8 +194,9 @@ function selectorViolations(
 ): string[] {
   const file = parse(source, fileName)
   const localNames = new Set<string>()
-  // Names a selector of the document may call: an import or a module-scope function declaration,
-  // which returns the primitive the overload of `useCanvasDocument` demands by type.
+  // Names a parameterised selector of the document may call: an import or a module-scope function
+  // declaration. Only the parameterised overload of `useCanvasDocument` demands a primitive result by
+  // type; a selector without inputs may return an object, so a call there could allocate per read.
   const callableNames = new Set<string>()
   const bindings = new Map<string, ts.Node[]>()
   const violations: string[] = []
@@ -265,6 +266,7 @@ function selectorViolations(
     walk(arrow.body, child => {
       if (
         hookName === 'useCanvasDocument' &&
+        node.arguments.length > 1 &&
         ts.isCallExpression(child) &&
         ts.isIdentifier(child.expression) &&
         callableNames.has(child.expression.text)
@@ -572,6 +574,10 @@ describe('canvas document subscriptions', () => {
       [
         'a call of an unknown name',
         'const pick = (d, id) => unknown(d.spaces, id)\nuseCanvasDocument(pick, id)',
+      ],
+      [
+        'a call in a selector without inputs, whose result is not a primitive by type',
+        'const pick = (d) => resolve(d.spaces)\nuseCanvasDocument(pick)',
       ],
     ])('rejects %s', (_name, body) => {
       expect(violations(body)).toBeGreaterThan(0)
