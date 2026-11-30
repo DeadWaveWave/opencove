@@ -3,14 +3,12 @@ export function normalizeStopNode(value: unknown) {
   if (typeof input?.nodeId !== 'string' || typeof input.sessionId !== 'string') {
     throw new Error('Stopping a node requires its exact nodeId and sessionId.')
   }
-  if (input.agentOnly !== undefined && input.agentOnly !== true) {
-    throw new Error('agentOnly must be true when provided.')
+  // agent stop is Close (node.delete) now. A caller that still asks for the agent-only guard must
+  // not have it silently dropped: that would kill a shell it meant to spare.
+  if (input.agentOnly !== undefined) {
+    throw new Error('agentOnly is no longer supported; agent stop closes the window (node.delete).')
   }
-  return {
-    nodeId: input.nodeId,
-    sessionId: input.sessionId,
-    ...(input.agentOnly === true ? { agentOnly: true as const } : {}),
-  }
+  return { nodeId: input.nodeId, sessionId: input.sessionId }
 }
 export function normalizeWriteNode(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {

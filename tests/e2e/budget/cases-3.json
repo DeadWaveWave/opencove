@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 191,
+  "count": 192,
   "entries": {
     "tests/e2e/agent-hook-relay.spec.ts › claude-code executes Electron hooks through the real launch path and retains keyboard input": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/agent-launch.path-resolution.spec.ts › Agent launch resolves the provider on PATH › codex starts the real executable found by name": "Desktop: pre-restructure inventory; existing assertions retained",
@@ -22,6 +22,7 @@
     "tests/e2e/cli.note-append.spec.ts › inline, file, stdin and concurrent granted appends reach the canvas and survive restart": "Desktop: granted CLI note appends (inline, file, stdin, concurrent) render in the canvas note and survive renderer saves and restart",
     "tests/e2e/cli.output-boundary.spec.ts › projects the CLI coordinator, output terminal and agent as ready canvas terminals": "Desktop: CLI-created coordinator, output terminal and agent project onto the canvas as ready, focusable terminals",
     "tests/e2e/cli.skill.spec.ts › a canvas terminal reads the bundled core and every skill topic through its CLI shim": "Desktop: pre-restructure inventory; existing assertions retained",
+    "tests/e2e/cli.terminal-agent-stop.spec.ts › agent stop refuses a terminal and leaves its shell and unrelated foreground work alive": "Desktop: agent stop closes the window (renamed cases)",
     "tests/e2e/command-center.spec.ts › Command Center › fits mobile large text and opens project search without a soft keyboard": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/command-center.spec.ts › Command Center › opens and closes via keyboard shortcuts": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/context-bridge.app-errors.spec.ts › does not repair or launch a second session after managed commit uncertainty": "Desktop: pre-restructure inventory; existing assertions retained",

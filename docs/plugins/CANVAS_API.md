@@ -110,7 +110,7 @@ Both `host.terminals` and `host.agents` expose:
 | `read` | `{ nodeId }` | output tail with `{ nodeId, sessionId, output, truncated, fromSeq, toSeq }` |
 | `write` | `{ nodeId, data }` | writes exact text; no automatic newline or escaping |
 | `interrupt` | `{ nodeId }` | writes Ctrl-C to the current running session |
-| `stop` | `{ nodeId }` | requests session termination, retaining the window |
+| `stop` | `{ nodeId }` | ends the current session and keeps the window; like any existing window it is resumed at the next start |
 
 Calls check that the node has the requested kind. Input is limited to 32 KiB and
 uses the session's mutation queue, without stealing the UI's terminal geometry

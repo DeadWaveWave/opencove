@@ -129,8 +129,7 @@ and 140–260 high. `fs write` returns `{uri, bytes}` after success; bytes count
 ## Names and lifecycle
 
 A nonblank agent/terminal title pins its name; omit it to keep automatic titles. Rename with node
-update agent or node update terminal. Only stop nodes you own or were explicitly asked to stop.
-Stopping an agent hosted in a terminal stops the entire terminal session, including its shell.
+update agent or node update terminal. Only close agents you started or were asked to close.
 
 ```sh
 opencove node create agent --title "Reviewer" --prompt "Review the implementation"
@@ -139,9 +138,10 @@ opencove node update terminal --node terminal-123 --title "Build"
 opencove agent stop --node "Lead"
 ```
 
-Stop keeps the canvas node; an already exited session returns not_running, exit 0. An exited
-observed terminal agent is also a no-op: its surviving shell is kept running. Plain terminals and
-remote agent-stop targets are refused; inspect before choosing another action.
+`agent stop` is Close: the node and its process end and the next start does not resume it. It returns
+`{nodeId, sessionId, closed: true, runtimeCleanup}` (exit 0; also for an exited or remote agent), and
+replies stay readable by full node ID for 30 days after each was recorded (`agent read --node <id>`). A terminal is refused
+(exit 1): use `node delete --node <id>` to end its shell on purpose.
 
 ## Creation lineage and parent selectors
 
@@ -173,8 +173,8 @@ show `{depth, maxDepth, liveInTree, maxLiveInTree}` from the same Worker census 
 A user-started root has depth 1; liveInTree counts live/starting agent-created runtimes, excluding
 that root. Older Workers or unavailable accounting omit the quota. Depth/width refusal details
 include up to six occupying nodes (nodeId, title, kind, depth, state), with concrete
-`opencove agent stop --node <id>` hints for agent occupants. For terminals, read the current
+`opencove agent stop --node <id>` hints (they close the window) for agent occupants. For terminals, read the current
 `node.sessionId` with `opencove node get --node <id> --fields sessionId`, then use
-`opencove session kill --session <sessionId>` to stop the entire terminal, including its shell.
+`opencove session kill --session <sessionId>` to stop the entire terminal session, including its shell.
 Stopping cannot reduce a caller's depth: depth-three callers must ask the user to start a new root.
 `canvasReachable: false` in `whoami` means canvas commands exit 4 (`canvas_unreachable`); see `opencove skill access`.

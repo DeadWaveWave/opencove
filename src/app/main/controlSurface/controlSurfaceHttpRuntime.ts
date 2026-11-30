@@ -59,7 +59,6 @@ export function createControlSurfaceHttpRuntime(
     enabled: options.enableAgentTurnArchive === true,
     userDataPath: options.userDataPath,
     getPersistenceStore: () => persistence.getPersistenceStore(),
-    onNodesRemoved: ids => agentRuns.registry.revokeNodes(ids, false),
   })
   const agentRuns = createWorkerAgentRunState(
     instanceId,

@@ -78,7 +78,7 @@ function spawnRecoveryHint(node: SpawnQuotaNode): string {
   const target = shellWord(node.nodeId)
   return node.kind === 'terminal'
     ? `read its current node.sessionId with opencove node get --node ${target} --fields sessionId, then stop the whole terminal with opencove session kill --session <sessionId>`
-    : `stop with opencove agent stop --node ${target}`
+    : `close with opencove agent stop --node ${target} (closes the window)`
 }
 export interface SpawnLimitDetails {
   nodes?: SpawnQuotaNode[]

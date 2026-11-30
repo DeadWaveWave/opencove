@@ -244,7 +244,7 @@ it.each(targets)(
     const f = identityFixture()
     if (command.path.join(' ') === 'agent stop') {
       f.values['node.get'] = { node: { ...node, kind: 'agent', sessionId: 's' } }
-      f.values['session.stopNode'] = { stopped: true }
+      f.values['node.delete'] = { runtimeCleanup: { attempted: true, ok: true } }
     }
     if (command.path.join(' ') === 'agent get') {
       f.values['node.get'] = { node: { ...node, kind: 'agent' } }

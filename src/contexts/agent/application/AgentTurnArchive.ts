@@ -36,6 +36,7 @@ export type AgentTurnArchiveAppendResult =
         | 'unbound'
         | 'remote'
         | 'write_failed'
+        // Produced only by Workers older than closed-window history; still valid on the wire.
         | 'deleted'
         | 'retention_backlog'
     }
@@ -54,10 +55,11 @@ export interface AgentTurnArchive {
   append(record: AgentTurnArchiveInput): AgentTurnArchiveAppendResult
   getExact(input: { nodeId: string; turnId: string }): AgentTurnArchiveReadResult
   getExactBySession(input: { sessionId: string; turnId: string }): AgentTurnArchiveReadResult
+  /** The newest retained row of a node, member or closed. Unavailable while membership is unknown. */
+  getLatest(nodeId: string): AgentTurnArchiveReadResult
   clearNode(nodeId: string): ArchiveClearResult
-  revokeNodes(nodeIds: readonly string[]): void
-  captureWatermark(): number | null
-  sweep(now: number, existingNodeIds?: ReadonlySet<string>, throughSeq?: number): ArchiveSweepResult
+  /** Age and caps only. Leaving the workspace never removes a row: only clearNode does. */
+  sweep(now: number): ArchiveSweepResult
   checkpoint(): void
   dispose(): void
 }
@@ -69,5 +71,4 @@ export const AGENT_TURN_ARCHIVE_LIMITS = {
   ageMs: 30 * 24 * 60 * 60 * 1000,
   sweepBatch: 256,
   appendEvictions: 64,
-  revokedNodes: 20_000,
 } as const

@@ -4,7 +4,7 @@ exports[`agent  help is offline and complete 1`] = `
 "Usage: opencove agent <command> [options]
 
 Commands:
-  stop             Stop the agent session bound to a canvas node
+  stop             Close an agent window
   delivery         Check retained delivery evidence; never resends input
   history <clear>  History canvas targets
   list             List live agent run states and node titles
@@ -96,7 +96,7 @@ Read an agent reply or inspect its current terminal screen
 
 Read the latest ended reply, or exactly --turn <turnId>. Single-target output defaults to plain text; -o json includes outcome and durability. Exact reads never fall back to another turn or transcript.
 
-Loop: prompt → delivery status → wait --turn <turnId> → read --turn <turnId> -o json. Check outcome; never resend because reading fails. Local archived exact reads survive restart.
+Loop: prompt → delivery status → wait --turn <turnId> → read --turn <turnId> -o json. Check outcome; never resend because reading fails. Local archived exact reads survive restart. A closed window’s replies stay readable by full node ID, each for 30 days after it was recorded (nodeClosed: true in JSON; a notice on stderr).
 
 Repeat --node for up to 10 targets: always a JSON array in input order, {node, ok, ...reply} or {node, ok:false, error}. Failures are independent. --turn requires one target; --expect-turn is unsupported; --last and screen options apply to all.
 
@@ -117,7 +117,7 @@ Options:
   --project <id>                                  Narrow target lookup to a project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
 
 Table output (-o table): not supported.
-Projectable fields: nodeId, sessionId, turnId, promptId, deliveryIds, promptIds, outcome, persisted, memoryOnlyReason, message, messageKind, truncated, source, provider, startedAt, cwd, resumeSessionId
+Projectable fields: nodeId, sessionId, turnId, promptId, deliveryIds, promptIds, outcome, persisted, memoryOnlyReason, nodeClosed, message, messageKind, truncated, source, provider, startedAt, cwd, resumeSessionId
 
 Projection example:
   opencove agent read --node '<node-id-(repeat-for-up-to-10-targets)>' --fields nodeId

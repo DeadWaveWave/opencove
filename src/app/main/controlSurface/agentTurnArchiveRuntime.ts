@@ -1,7 +1,4 @@
-import type {
-  AgentTurnArchive,
-  AgentTurnArchiveReadResult,
-} from '../../../contexts/agent/application/AgentTurnArchive'
+import type { AgentTurnArchive } from '../../../contexts/agent/application/AgentTurnArchive'
 import { createAgentTurnArchive } from '../../../contexts/agent/application/createAgentTurnArchive'
 import { normalizePersistedAppState } from '../../../platform/persistence/sqlite/normalize'
 import type { PersistenceStore } from '../../../platform/persistence/sqlite/PersistenceStore'
@@ -11,7 +8,6 @@ export function createWorkerAgentTurnArchiveRuntime(options: {
   enabled: boolean
   userDataPath: string
   getPersistenceStore: () => Promise<PersistenceStore>
-  onNodesRemoved?: (ids: readonly string[]) => void
   open?: (options: {
     userDataPath: string
     membership: (nodeId?: string) => 'member' | 'absent' | 'unknown'
@@ -48,25 +44,10 @@ export function createWorkerAgentTurnArchiveRuntime(options: {
     }
     let wrapper = wrappers.get(store)
     if (!wrapper) {
+      // Removing a node revokes nothing: its replies stay until age, caps or history clear.
       const committed = (raw: unknown) => {
-        const previous = members
         membershipGeneration++
         project(raw)
-        if (previous && members) {
-          const removed = [...previous].filter(id => !members!.has(id))
-          if (removed.length) {
-            try {
-              archive.revokeNodes(removed)
-            } catch {
-              /* Optional archive failure cannot undo a workspace commit. */
-            }
-            try {
-              options.onNodesRemoved?.(removed)
-            } catch {
-              /* Release durable write result even if a memory consumer fails. */
-            }
-          }
-        }
       }
       wrapper = {
         ...store,
@@ -130,9 +111,8 @@ export function createWorkerAgentTurnArchiveRuntime(options: {
     maintenanceRequested = false
     sweeping = (async () => {
       try {
-        const throughSeq = archive.captureWatermark() // Before every asynchronous membership read.
         await refreshMembership()
-        if (throughSeq === null || stopped) {
+        if (stopped) {
           return
         }
         let result
@@ -140,7 +120,7 @@ export function createWorkerAgentTurnArchiveRuntime(options: {
           if (stopped) {
             return
           }
-          result = archive.sweep(Date.now(), members ?? undefined, throughSeq)
+          result = archive.sweep(Date.now())
           if (result.status === 'more') {
             // Each batch depends on the previous cursor; yield instead of parallelizing deletions.
             await new Promise<void>(resolve => setImmediate(resolve))
@@ -162,14 +142,6 @@ export function createWorkerAgentTurnArchiveRuntime(options: {
     })
     return sweeping
   }
-  const filter = (result: AgentTurnArchiveReadResult): AgentTurnArchiveReadResult => {
-    if (members === null) {
-      return { status: 'unavailable' }
-    }
-    return result.status === 'found' && !members.has(result.record.nodeId)
-      ? { status: 'absent' }
-      : result
-  }
   const port: AgentTurnArchive = {
     append: input => {
       const result = archive.append(input)
@@ -178,18 +150,13 @@ export function createWorkerAgentTurnArchiveRuntime(options: {
       }
       return result
     },
-    getExact: input =>
-      members === null
-        ? { status: 'unavailable' }
-        : !members.has(input.nodeId)
-          ? { status: 'absent' }
-          : filter(archive.getExact(input)),
+    // The archive also answers unavailable while membership is unknown; this keeps the gate local.
+    getExact: input => (members === null ? { status: 'unavailable' } : archive.getExact(input)),
     getExactBySession: input =>
-      members === null ? { status: 'unavailable' } : filter(archive.getExactBySession(input)),
+      members === null ? { status: 'unavailable' } : archive.getExactBySession(input),
+    getLatest: nodeId => (members === null ? { status: 'unavailable' } : archive.getLatest(nodeId)),
     clearNode: nodeId => archive.clearNode(nodeId),
-    revokeNodes: ids => archive.revokeNodes(ids),
-    captureWatermark: () => archive.captureWatermark(),
-    sweep: (now, existing, through) => archive.sweep(now, existing, through),
+    sweep: now => archive.sweep(now),
     checkpoint: () => archive.checkpoint(),
     dispose: () => archive.dispose(),
   }

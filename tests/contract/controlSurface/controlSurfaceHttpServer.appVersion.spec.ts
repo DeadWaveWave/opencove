@@ -75,7 +75,7 @@ describe('Control Surface HTTP server app version metadata', () => {
         ok: true,
         value: {
           appVersion: 'test-version',
-          features: { agentExitObservationV1: true },
+          features: { agentExitObservationV1: true, agentHistoryAfterCloseV1: true },
         },
       })
     } finally {

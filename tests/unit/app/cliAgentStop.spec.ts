@@ -3,109 +3,102 @@ import { expect, it } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
 import { identityFixture, node } from './cliIdentity.helpers'
 
+const cleanup = { attempted: true, ok: true }
+
 function fixture(kind = 'agent', sessionId: string | null = 'session') {
   const f = identityFixture()
+  let stderr = ''
+  f.io.stderr.write = text => {
+    stderr += text
+  }
+  f.values['system.capabilities'] = { features: { agentHistoryAfterCloseV1: true } }
   f.values['node.get'] = { node: { ...node, kind, sessionId } }
-  f.values['agent.get'] = { nodeId: node.id, sessionId, state: 'idle' }
-  f.values['session.stopNode'] = { nodeId: node.id, sessionId, requested: true, stopped: true }
-  return f
+  f.values['node.delete'] = {
+    revision: 2,
+    projectId: node.projectId,
+    spaceId: node.spaceId,
+    nodeId: node.id,
+    runtimeCleanup: cleanup,
+  }
+  return {
+    ...f,
+    stderr: () => stderr,
+    error: () => JSON.parse(stderr.trim().split('\n').at(-1)!).error,
+  }
 }
+const stop = ['agent', 'stop', '--node', 'Shell']
 
-it.each(['agent', 'terminal'])(
-  'stops a named %s using its captured session binding',
-  async kind => {
-    const f = fixture(kind)
-    expect(await run(['agent', 'stop', '--node', 'Shell'], f.io)).toBe(0)
-    expect(JSON.parse(f.out())).toEqual({ nodeId: node.id, sessionId: 'session', stopped: true })
-    expect(f.requests.find(r => r.id === 'session.stopNode')).toMatchObject({
-      payload: { nodeId: node.id, sessionId: 'session' },
-    })
-    expect(
-      f.requests.some(r => ['session.kill', 'session.writeNode', 'node.delete'].includes(r.id)),
-    ).toBe(false)
-  },
-)
-
-it('returns an idempotent result from the session owner', async () => {
+it('closes an agent window with node.delete, never with session.stopNode', async () => {
   const f = fixture()
-  f.values['session.stopNode'] = { requested: false, stopped: false, reason: 'not_running' }
-  expect(await run(['agent', 'stop', '--node', 'Shell'], f.io)).toBe(0)
+  expect(await run(stop, f.io)).toBe(0)
+  const ids = f.requests.map(r => r.id).filter(id => ['node.get', 'node.delete'].includes(id))
+  expect(ids).toContain('node.get')
+  expect(ids.filter(id => id === 'node.delete')).toHaveLength(1)
+  expect(ids.at(-1)).toBe('node.delete') // The window is read first and only then closed.
+  expect(f.requests.find(r => r.id === 'node.delete')?.payload).toEqual({ nodeId: node.id })
+  expect(
+    f.requests.some(r =>
+      [
+        'session.stopNode',
+        'session.kill',
+        'session.writeNode',
+        'system.operation.describe',
+      ].includes(r.id),
+    ),
+  ).toBe(false)
+})
+
+it('returns the node, its session, closed: true and the runtime cleanup', async () => {
+  const f = fixture()
+  expect(await run(stop, f.io)).toBe(0)
   expect(JSON.parse(f.out())).toEqual({
     nodeId: node.id,
     sessionId: 'session',
-    stopped: false,
-    reason: 'not_running',
+    closed: true,
+    runtimeCleanup: cleanup,
   })
+  expect(f.stderr()).toBe('')
 })
 
-it.each([null])('refuses a terminal without a matching observed agent: %j', async snapshot => {
-  const f = fixture('terminal')
-  f.values['agent.get'] = snapshot
-  expect(await run(['agent', 'stop', '--node', 'Shell'], f.io)).toBe(1)
-  expect(f.out()).toBe('')
-  expect(f.error().hint).toContain('session kill')
-  expect(f.requests.some(r => r.id === 'session.stopNode')).toBe(false)
+it('closes an agent window that has no session, such as one that already exited', async () => {
+  const f = fixture('agent', null)
+  expect(await run(stop, f.io)).toBe(0)
+  expect(JSON.parse(f.out())).toMatchObject({ sessionId: null, closed: true })
 })
 
-it('preserves a binding change error instead of reporting not_running', async () => {
+it('prints a notice and still exits 0 when the runtime cleanup could not be confirmed', async () => {
   const f = fixture()
-  const fetch = f.io.fetch
-  f.io.fetch = async (url, init) =>
-    JSON.parse(String(init?.body)).id === 'session.stopNode'
-      ? new Response(
-          JSON.stringify({
-            ok: false,
-            error: {
-              code: 'common.invalid_input',
-              debugMessage: 'Node session changed before stop; read it again.',
-            },
-          }),
-        )
-      : fetch(url, init)
-  expect(await run(['agent', 'stop', '--node', 'Shell'], f.io)).toBe(2)
-  expect(f.out()).toBe('')
-  expect(f.error().message).toContain('changed')
-})
-
-it('requires --node and provides offline help', async () => {
-  const f = fixture()
-  expect(await run(['agent', 'stop'], f.io)).toBe(2)
-  expect(f.fetch).not.toHaveBeenCalled()
-  expect(await run(['agent', 'stop', '--help'], f.io)).toBe(0)
-  expect(f.out()).toContain('not_running')
-  expect(f.fetch).not.toHaveBeenCalled()
-})
-
-it('reports a terminal rebind as exit 2 with an inspect hint, never a shell-kill hint', async () => {
-  const f = fixture('terminal')
-  f.values['agent.get'] = { nodeId: node.id, sessionId: 'replacement', state: 'idle' }
-  expect(await run(['agent', 'stop', '--node', 'Shell'], f.io)).toBe(2)
-  expect(f.out()).toBe('')
-  expect(f.error().code).toBe('common.invalid_input')
-  expect(f.error().hint).toContain('node get')
-  expect(f.error().hint).not.toContain('session kill')
-  expect(f.requests.some(r => r.id === 'session.stopNode')).toBe(false)
-})
-
-it('does not send a stop request for an exited terminal agent retained on a surviving shell', async () => {
-  const f = fixture('terminal')
-  f.values['agent.get'] = { nodeId: node.id, sessionId: 'session', state: 'exited' }
-  expect(await run(['agent', 'stop', '--node', 'Shell'], f.io)).toBe(0)
-  expect(JSON.parse(f.out())).toEqual({
+  f.values['node.delete'] = {
     nodeId: node.id,
-    sessionId: 'session',
-    stopped: false,
-    reason: 'not_running',
+    runtimeCleanup: { attempted: true, ok: false },
+  }
+  expect(await run(stop, f.io)).toBe(0)
+  expect(JSON.parse(f.out())).toMatchObject({
+    closed: true,
+    runtimeCleanup: { attempted: true, ok: false },
   })
-  expect(f.requests.some(r => r.id === 'session.stopNode')).toBe(false)
+  expect(f.stderr()).toBe(
+    'Notice: the window was closed, but OpenCove could not confirm that its agent process stopped.\n',
+  )
 })
 
-it('requires the Worker to check agent eligibility on every live stop', async () => {
+it('refuses a terminal with the node delete hint and deletes nothing', async () => {
   const f = fixture('terminal')
-  expect(await run(['agent', 'stop', '--node', 'Shell'], f.io)).toBe(0)
-  expect(f.requests.find(r => r.id === 'session.stopNode')?.payload).toMatchObject({
-    agentOnly: true,
+  expect(await run(stop, f.io)).toBe(1)
+  expect(f.out()).toBe('')
+  expect(f.error()).toMatchObject({
+    code: 'node.unsupported_operation',
+    message: expect.stringContaining('terminal'),
+    hint: `To close it anyway, run "opencove node delete --node ${node.id}".`,
   })
+  expect(f.requests.some(r => ['node.delete', 'session.stopNode'].includes(r.id))).toBe(false)
+})
+
+it('answers agent.not_found for a window that is neither an agent nor a terminal', async () => {
+  const f = fixture('note')
+  expect(await run(stop, f.io)).toBe(1)
+  expect(f.error().code).toBe('agent.not_found')
+  expect(f.requests.some(r => r.id === 'node.delete')).toBe(false)
 })
 
 it('resolves the full literal name that the canvas displays', async () => {
@@ -114,18 +107,108 @@ it('resolves the full literal name that the canvas displays', async () => {
   f.values['node.list'] = { nodes: [named] }
   f.values['node.get'] = { node: named }
   expect(await run(['agent', 'stop', '--node', 'codex · Reviewer'], f.io)).toBe(0)
-  expect(f.requests.find(r => r.id === 'session.stopNode')?.payload).toMatchObject({
-    nodeId: node.id,
-    sessionId: 'session',
-  })
+  expect(f.requests.find(r => r.id === 'node.delete')?.payload).toEqual({ nodeId: node.id })
 })
 
-it('refuses an older Worker that cannot enforce agent-only stopping', async () => {
-  const f = fixture('terminal')
-  f.values['system.operation.describe'] = {
-    inputSchema: { anyOf: [{ properties: { nodeId: {}, sessionId: {} } }] },
+it('reads the node fresh and does not close it after the Worker refuses the delete', async () => {
+  const f = fixture()
+  const fetch = f.io.fetch
+  f.io.fetch = async (url, init) =>
+    JSON.parse(String(init?.body)).id === 'node.delete'
+      ? new Response(JSON.stringify({ ok: false, error: { code: 'node.not_found' } }))
+      : fetch(url, init)
+  expect(await run(stop, f.io)).toBe(1)
+  expect(f.out()).toBe('')
+  expect(f.error().code).toBe('node.not_found')
+})
+
+it('requires --node, and its offline help says it closes the window and keeps replies', async () => {
+  const f = fixture()
+  expect(await run(['agent', 'stop'], f.io)).toBe(2)
+  expect(f.fetch).not.toHaveBeenCalled()
+  expect(await run(['agent', 'stop', '--help'], f.io)).toBe(0)
+  const help = f.out()
+  expect(help).toContain('the same as Close in the app')
+  expect(help).toContain('30 days')
+  expect(help).toContain('Terminals are refused')
+  expect(help).not.toContain('not_running')
+  expect(help).not.toContain('keeping the canvas node')
+  expect(f.fetch).not.toHaveBeenCalled()
+})
+
+const skewNotice =
+  'Notice: this OpenCove Worker is older than the CLI; the closed window’s replies may not stay readable.\n'
+
+it.each([
+  ['advertises nothing', { features: {} }],
+  ['advertises the flag false', { features: { agentHistoryAfterCloseV1: false } }],
+])(
+  'says once, after the close, that an older Worker may not keep replies (%s)',
+  async (_n, caps) => {
+    const f = fixture()
+    f.values['system.capabilities'] = caps
+    expect(await run(stop, f.io)).toBe(0)
+    expect(JSON.parse(f.out())).toMatchObject({ closed: true })
+    expect(f.stderr()).toBe(skewNotice)
+    const ids = f.requests.map(r => r.id)
+    expect(ids.lastIndexOf('system.capabilities')).toBeGreaterThan(ids.indexOf('node.delete'))
+  },
+)
+
+it('prints both notices, cleanup first, when an older Worker also fails the cleanup', async () => {
+  const f = fixture()
+  f.values['system.capabilities'] = { features: {} }
+  f.values['node.delete'] = { nodeId: node.id, runtimeCleanup: { attempted: true, ok: false } }
+  expect(await run(stop, f.io)).toBe(0)
+  expect(f.stderr()).toBe(
+    'Notice: the window was closed, but OpenCove could not confirm that its agent process stopped.\n' +
+      skewNotice,
+  )
+})
+
+it('prints no skew notice when the Worker keeps replies after Close', async () => {
+  const f = fixture()
+  expect(await run(stop, f.io)).toBe(0)
+  expect(f.stderr()).toBe('')
+})
+
+it('never turns a failed capabilities read into a failed close', async () => {
+  const f = fixture()
+  const fetch = f.io.fetch
+  f.io.fetch = async (url, init) =>
+    JSON.parse(String(init?.body)).id === 'system.capabilities'
+      ? new Response(JSON.stringify({ ok: false, error: { code: 'common.unexpected' } }))
+      : fetch(url, init)
+  expect(await run(stop, f.io)).toBe(0)
+  expect(JSON.parse(f.out())).toMatchObject({ closed: true })
+  expect(f.stderr()).toBe('')
+})
+
+it('closes a remote agent window through node.delete like a local one (PQ3)', async () => {
+  const f = fixture()
+  f.values['node.get'] = {
+    node: {
+      ...node,
+      kind: 'agent',
+      sessionId: 'remote-session',
+      workerBinding: { endpointId: 'ssh-box', mountId: 'mount-1' },
+    },
   }
-  expect(await run(['agent', 'stop', '--node', 'Shell'], f.io)).toBe(5)
+  expect(await run(stop, f.io)).toBe(0)
+  expect(JSON.parse(f.out())).toEqual({
+    nodeId: node.id,
+    sessionId: 'remote-session',
+    closed: true,
+    runtimeCleanup: cleanup,
+  })
+  expect(f.requests.find(r => r.id === 'node.delete')?.payload).toEqual({ nodeId: node.id })
   expect(f.requests.some(r => r.id === 'session.stopNode')).toBe(false)
-  expect(f.error().hint).toContain('Update')
+})
+
+it('reads the node itself fresh, past the cached read of the selector’s exact-ID probe', async () => {
+  const f = fixture()
+  const id = '3f2b8c1e-9d4a-4e6b-8a57-0c1d2e3f4a5b'
+  f.values['node.get'] = { node: { ...node, id, kind: 'agent', sessionId: 'session' } }
+  expect(await run(['agent', 'stop', '--node', id], f.io)).toBe(0)
+  expect(f.requests.filter(r => r.id === 'node.get')).toHaveLength(2)
 })

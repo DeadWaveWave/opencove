@@ -42,6 +42,11 @@ export function presentAgentTurnError(error: CliError, context: AgentTurnErrorCo
       hint = commands(`opencove agent wait --node ${node} --turn ${turn}`)
       break
     case 'turn_not_found':
+      if (details.nodeClosed === true) {
+        message = `${label} is not among the replies OpenCove kept for this closed window.`
+        hint = `Read the newest reply it kept:\n${commands(`opencove agent read --node ${node}`)}`
+        break
+      }
       message = `${label} is not in retained OpenCove history; it may have expired, been evicted, belonged to another node, or never been archived.`
       hint = commands(get)
       break

@@ -14,10 +14,9 @@ export interface AgentTurnArchiveStorage {
   append(record: StoredAgentTurnInput): 'persisted' | 'retention_backlog'
   getExact(nodeId: string, turnId: string): ArchivedAgentTurn | undefined
   getExactBySession(sessionId: string, turnId: string): ArchivedAgentTurn | undefined
+  getLatest(nodeId: string): ArchivedAgentTurn | undefined
   clearNode(nodeId: string): number
-  revokeNodes(nodeIds: readonly string[]): void
-  captureWatermark(): number
-  sweep(now: number, existingNodeIds?: ReadonlySet<string>, throughSeq?: number): boolean
+  sweep(now: number): boolean
   checkpoint(): void
   dispose(): void
 }
@@ -29,9 +28,6 @@ export function createAgentTurnArchive(
 ): AgentTurnArchive {
   let enabled = storage !== null
   let entered = false
-  // UUID node IDs are never reused. Never evict a revocation and allow a late end to resurrect it:
-  // exhausting this bounded run-local fence disables all archive access for this Worker run.
-  const revoked = new Set<string>()
   const dispose = (): void => {
     enabled = false
     try {
@@ -51,10 +47,8 @@ export function createAgentTurnArchive(
         return { status: 'unavailable' }
       }
       const record = get()
-      return record &&
-        membership(record.nodeId) === 'member' &&
-        !revoked.has(record.nodeId) &&
-        record.archivedAt >= now() - limits.ageMs
+      // A node that left the workspace keeps its rows until age, caps or clearNode remove them.
+      return record && record.archivedAt >= now() - limits.ageMs
         ? { status: 'found', record: { ...record } }
         : { status: 'absent' }
     } catch {
@@ -66,9 +60,6 @@ export function createAgentTurnArchive(
   }
   return {
     append(input: AgentTurnArchiveInput) {
-      if (input.nodeId && revoked.has(input.nodeId)) {
-        return { status: 'memory_only', reason: 'deleted' }
-      }
       if (input.remote) {
         return { status: 'memory_only', reason: 'remote' }
       }
@@ -115,6 +106,7 @@ export function createAgentTurnArchive(
     getExact: input => read(() => storage!.getExact(input.nodeId, input.turnId)),
     getExactBySession: input =>
       read(() => storage!.getExactBySession(input.sessionId, input.turnId)),
+    getLatest: nodeId => read(() => storage!.getLatest(nodeId)),
     clearNode(nodeId) {
       if (!enabled || entered) {
         return { status: 'unavailable' }
@@ -129,53 +121,13 @@ export function createAgentTurnArchive(
         entered = false
       }
     },
-    revokeNodes(nodeIds) {
-      let overflow = false
-      try {
-        for (const id of nodeIds) {
-          if (revoked.size < limits.revokedNodes) {
-            revoked.add(id)
-          } else if (!revoked.has(id)) {
-            overflow = true
-          }
-        }
-        if (!enabled || entered) {
-          dispose()
-          return
-        }
-        entered = true
-        // Even an exhausted run-local fence must perform durable deletion first.
-        storage!.revokeNodes(nodeIds)
-        if (overflow) {
-          dispose()
-        }
-      } catch {
-        dispose()
-      } finally {
-        entered = false
-      }
-    },
-    captureWatermark() {
-      if (!enabled || entered) {
-        return null
-      }
-      entered = true
-      try {
-        return storage!.captureWatermark()
-      } catch {
-        dispose()
-        return null
-      } finally {
-        entered = false
-      }
-    },
-    sweep(time, existingNodeIds, throughSeq) {
+    sweep(time) {
       if (!enabled || entered) {
         return { status: 'unavailable' }
       }
       entered = true
       try {
-        return { status: storage!.sweep(time, existingNodeIds, throughSeq) ? 'more' : 'complete' }
+        return { status: storage!.sweep(time) ? 'more' : 'complete' }
       } catch {
         dispose()
         return { status: 'unavailable' }

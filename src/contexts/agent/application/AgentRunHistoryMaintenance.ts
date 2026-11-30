@@ -27,22 +27,3 @@ export function clearAgentRunHistory(
     ports.isRemote?.({ nodeId }) === true
   return { nodeId, memoryRemoved, archive, ...(remote ? { remote } : {}) }
 }
-
-export function revokeAgentRunHistory(
-  entries: Iterable<Entry>,
-  nodeIds: readonly string[],
-  archive: AgentTurnArchive | undefined,
-  revokeArchive: boolean,
-): void {
-  const ids = new Set(nodeIds)
-  for (const entry of entries) {
-    entry.history.revokeNodes(ids)
-  }
-  try {
-    if (revokeArchive) {
-      archive?.revokeNodes(nodeIds)
-    }
-  } catch {
-    /* Runtime history remains usable. */
-  }
-}

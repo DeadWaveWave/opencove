@@ -13,6 +13,7 @@ import {
 import {
   AGENT_TURN_ARCHIVE_LIMITS as limits,
   type AgentTurnArchive,
+  type ArchiveMembership,
 } from '../../../src/contexts/agent/application/AgentTurnArchive'
 import {
   agentTurnArchiveContract,
@@ -28,8 +29,12 @@ describeWithElectronNativeModules('ended-turn archive SQLite', () => {
     roots.push(dir)
     return dir
   }
-  const open = (userDataPath: string, now: () => number = () => 100) => {
-    const archive = createSqliteAgentTurnArchive({ userDataPath, now, membership: () => 'member' })
+  const open = (
+    userDataPath: string,
+    now: () => number = () => 100,
+    membership: ArchiveMembership = () => 'member',
+  ) => {
+    const archive = createSqliteAgentTurnArchive({ userDataPath, now, membership })
     archives.push(archive)
     return archive
   }
@@ -49,7 +54,7 @@ describeWithElectronNativeModules('ended-turn archive SQLite', () => {
     })
     roots.splice(0).forEach(dir => rmSync(dir, { recursive: true, force: true }))
   })
-  agentTurnArchiveContract(({ now }) => open(root(), now))
+  agentTurnArchiveContract(({ now, membership }) => open(root(), now, membership))
 
   it('reopens original identity, metadata and content without runtime hydration', () => {
     const dir = root()
@@ -173,32 +178,45 @@ describeWithElectronNativeModules('ended-turn archive SQLite', () => {
     expect(count(db)).toBe(0)
   })
 
-  it('bounds orphan scanning and eventually reaches orphans beyond surviving rows', () => {
+  it('never deletes by membership: rows of closed nodes survive every sweep until their age', () => {
     const dir = root()
-    const archive = open(dir)
-    const survivors = new Set<string>()
+    const archive = open(
+      dir,
+      () => 100,
+      () => 'absent',
+    )
     for (let i = 0; i < limits.sweepBatch + 10; i++) {
-      const nodeId = `n${i}`
-      if (i < limits.sweepBatch) {
-        survivors.add(nodeId)
-      }
-      archive.append(endedTurn({ nodeId }))
+      archive.append(endedTurn({ nodeId: `n${i}` }))
     }
     const db = connect(dir)
-    archive.sweep(100, survivors)
+    for (let i = 0; i < 3; i++) {
+      expect(archive.sweep(100)).toEqual({ status: 'complete' })
+    }
     expect(count(db)).toBe(limits.sweepBatch + 10)
-    archive.sweep(100, survivors)
-    expect(count(db)).toBe(limits.sweepBatch)
-    archive.sweep(100, new Set()) // Cursor resets after reaching the end.
-    archive.sweep(100, new Set())
-    expect(count(db)).toBe(0)
+    expect(archive.getLatest('n0')).toMatchObject({ status: 'found', record: { nodeId: 'n0' } })
   })
 
-  it('deletes revoked rows durably and fails closed if revocation cannot commit', () => {
+  it('getLatest reads the newest row of a node through the node_seq index', () => {
+    const dir = root()
+    const archive = open(dir)
+    archive.append(endedTurn({ turnId: 'a' }))
+    archive.append(endedTurn({ nodeId: 'other', turnId: 'x' }))
+    archive.append(endedTurn({ turnId: 'b' }))
+    expect(archive.getLatest('node')).toMatchObject({ status: 'found', record: { turnId: 'b' } })
+    expect(archive.getLatest('missing')).toEqual({ status: 'absent' })
+    const plan = connect(dir)
+      .prepare(
+        'EXPLAIN QUERY PLAN SELECT seq FROM ended_turns WHERE node_id = ? ORDER BY seq DESC LIMIT 1',
+      )
+      .all('node') as { detail: string }[]
+    expect(plan.map(row => row.detail).join(' ')).toContain('ended_turns_node_seq')
+  })
+
+  it('clearNode deletes durably, and fails closed if the delete cannot commit', () => {
     const dir = root()
     const archive = open(dir)
     archive.append(endedTurn())
-    archive.revokeNodes(['node'])
+    expect(archive.clearNode('node')).toEqual({ status: 'cleared', removed: 1 })
     expect(count(connect(dir))).toBe(0)
     archive.dispose()
     const reopened = open(dir)
@@ -209,13 +227,9 @@ describeWithElectronNativeModules('ended-turn archive SQLite', () => {
     const locker = connect(dir)
     locker.exec('BEGIN IMMEDIATE')
     try {
-      reopened.revokeNodes(['other'])
-      expect(reopened.getExactBySession({ sessionId: 'original-session', turnId: 'turn' })).toEqual(
-        { status: 'unavailable' },
-      )
-      expect(reopened.append(endedTurn({ nodeId: 'other' }))).toEqual({
-        status: 'memory_only',
-        reason: 'deleted',
+      expect(reopened.clearNode('other')).toEqual({ status: 'unavailable' })
+      expect(reopened.getExact({ nodeId: 'other', turnId: 'turn' })).toEqual({
+        status: 'unavailable',
       })
     } finally {
       locker.exec('ROLLBACK')

@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createWorkerAgentTurnArchiveRuntime } from '../../../src/app/main/controlSurface/agentTurnArchiveRuntime'
-import { createAgentTurnArchive } from '../../../src/contexts/agent/application/createAgentTurnArchive'
 import { validateArchiveBookkeeping } from '../../../src/contexts/agent/infrastructure/turnArchive/archiveSchema'
 import type Database from 'better-sqlite3'
 import type { PersistenceStore } from '../../../src/platform/persistence/sqlite/PersistenceStore'
@@ -51,7 +50,7 @@ describe('archive review regressions', () => {
     runtime.dispose()
   })
 
-  it('rejects unknown and deleted durable ownership on both exact selectors', () => {
+  it('rejects unknown ownership, and keeps a closed node’s rows readable on both exact selectors', () => {
     let membership: ReadonlySet<string> | null = null
     const fake = new InMemoryAgentTurnArchive({
       membership: id =>
@@ -62,20 +61,11 @@ describe('archive review regressions', () => {
     membership = new Set(['node'])
     expect(fake.getExact({ nodeId: 'node', turnId: 'turn' })).toMatchObject({ status: 'found' })
     membership = new Set()
-    expect(fake.getExact({ nodeId: 'node', turnId: 'turn' })).toEqual({ status: 'absent' })
-    expect(fake.getExactBySession({ sessionId: 'original-session', turnId: 'turn' })).toEqual({
-      status: 'absent',
-    })
+    expect(fake.getExact({ nodeId: 'node', turnId: 'turn' })).toMatchObject({ status: 'found' })
+    expect(fake.getExactBySession({ sessionId: 'original-session', turnId: 'turn' })).toMatchObject(
+      { status: 'found' },
+    )
     fake.dispose()
-  })
-
-  it('still deletes storage rows when the run-local revocation fence overflows', () => {
-    const revokeNodes = vi.fn()
-    const storage = { revokeNodes, dispose: vi.fn() } as never
-    const archive = createAgentTurnArchive(storage)
-    const ids = Array.from({ length: 20_001 }, (_, i) => `n${i}`)
-    archive.revokeNodes(ids)
-    expect(revokeNodes).toHaveBeenCalledWith(ids)
   })
 
   it.each([{ id: 2 }, { next_seq: 1 }, { record_count: 0 }, { message_bytes: 0 }])(
@@ -138,18 +128,22 @@ it('updates read authority only after successful durable writes, including raw w
     status: 'found',
   })
   await store.writeAppState(snapshot([]))
-  expect(runtime.port.getExactBySession({ sessionId: 'original-session', turnId: 'turn' })).toEqual(
-    { status: 'absent' },
-  )
+  expect(runtime.membership('node')).toBe('absent')
+  expect(
+    runtime.port.getExactBySession({ sessionId: 'original-session', turnId: 'turn' }),
+  ).toMatchObject({ status: 'found' }) // Removal revokes nothing.
   await store.writeWorkspaceStateRaw(JSON.stringify(snapshot(['node'])))
-  expect(runtime.port.getExact({ nodeId: 'node', turnId: 'turn' })).toEqual({ status: 'absent' }) // UUID reuse does not restore deleted rows.
+  expect(runtime.membership('node')).toBe('member') // A raw write updates the projection too.
+  expect(runtime.port.getExact({ nodeId: 'node', turnId: 'turn' })).toMatchObject({
+    status: 'found',
+  })
   runtime.dispose()
 })
 
-it('finishes startup orphan cleanup in yielding batches before the periodic interval', async () => {
+it('does not delete the rows of nodes that are absent at startup', async () => {
   const archive = new InMemoryAgentTurnArchive()
   const survivors = Array.from({ length: 256 }, (_, i) => `survivor-${i}`)
-  for (const nodeId of [...survivors, 'deleted']) {
+  for (const nodeId of [...survivors, 'closed']) {
     archive.append(endedTurn({ nodeId }))
   }
   const sweep = vi.spyOn(archive, 'sweep')
@@ -161,8 +155,8 @@ it('finishes startup orphan cleanup in yielding batches before the periodic inte
     open: () => archive,
   })
   await runtime.start()
-  expect(sweep).toHaveBeenCalledTimes(2)
-  expect(archive.getExact({ nodeId: 'deleted', turnId: 'turn' })).toEqual({ status: 'absent' })
+  expect(sweep).toHaveBeenCalledOnce()
+  expect(archive.getExact({ nodeId: 'closed', turnId: 'turn' })).toMatchObject({ status: 'found' })
   runtime.dispose()
 })
 

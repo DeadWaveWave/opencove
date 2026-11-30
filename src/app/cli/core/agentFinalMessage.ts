@@ -18,6 +18,8 @@ export interface HookFinalMessage {
   messageKind?: 'intermediate'
   persisted: boolean
   memoryOnlyReason?: string
+  /** The node no longer exists; this reply is one OpenCove kept after its window was closed. */
+  nodeClosed?: true
   source: 'hook'
 }
 type TranscriptFinalMessage = GetSessionFinalMessageResult & {

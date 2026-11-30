@@ -7,7 +7,7 @@ import { launchApp, removePathWithRetry, seedWorkspaceState } from './workspace-
 import { createAgentCommandPath } from './workspace-canvas.terminal-agent-overlay.helpers'
 import { terminalCommand, jsonOutput } from './cli.terminal.helpers'
 
-test('agent stop preserves a surviving shell and its unrelated foreground work', async () => {
+test('agent stop refuses a terminal and leaves its shell and unrelated foreground work alive', async () => {
   test.skip(process.platform === 'win32', 'Uses the existing POSIX terminal-agent command shim')
   test.setTimeout(120_000)
   const root = await mkdtemp(join(tmpdir(), 'opencove-cli-terminal-stop-'))
@@ -117,15 +117,19 @@ test('agent stop preserves a surviving shell and its unrelated foreground work',
         node.id,
       )
     await expect.poll(run).toMatchObject({ state: 'exited' })
-    const cliStop = async (label: string) =>
-      jsonOutput(await terminalCommand(page, caller, 'opencove agent stop --node Target', label))
-    const noOp = {
-      nodeId: node.id,
-      sessionId: node.sessionId,
-      stopped: false,
-      reason: 'not_running',
+    // PQ1: a terminal is not an agent window. Closing it would end the shell, so agent stop refuses.
+    const refuseStop = async (label: string) => {
+      const output = await terminalCommand(
+        page,
+        caller,
+        'opencove agent stop --node Target -o json',
+        label,
+      )
+      expect(output).toMatch(/\bexit=1\b/)
+      expect(output).toContain('node.unsupported_operation')
+      expect(output).toContain(`opencove node delete --node ${node.id}`)
     }
-    expect(await cliStop('STOP_EXITED_AGENT')).toEqual(noOp)
+    await refuseStop('STOP_EXITED_AGENT')
     // The shell now runs work unrelated to the exited agent. Assemble the marker so echo cannot pass.
     const accepted = await page.evaluate(
       async binding =>
@@ -138,7 +142,7 @@ test('agent stop preserves a surviving shell and its unrelated foreground work',
     )
     expect(accepted.accepted).toBe(true)
     await expect.poll(transcript).toContain('unrelated-work')
-    expect(await cliStop('STOP_DURING_OTHER_WORK')).toEqual(noOp)
+    await refuseStop('STOP_DURING_OTHER_WORK')
     // End only this test's foreground sleep, then prove the same shell binding is still usable.
     await page.evaluate(
       async binding =>

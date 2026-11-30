@@ -5,6 +5,8 @@ import type { CallerIdentity } from './identity'
 export type OperationId = (typeof CONTROL_SURFACE_OPERATIONS)[number]['id']
 export interface OptionSpec {
   selector?: 'node' | 'space' | 'project'
+  /** A full UUID that no node has any more is passed through: the Worker still keeps its replies. */
+  acceptClosedNodeIds?: true
   defaultSelf?: boolean
   defaultSelfUnless?: string[]
   short?: string

@@ -13,7 +13,7 @@ import {
 import type { AgentRunSnapshot } from '../../src/shared/contracts/dto/agentRunState'
 
 // Deliberately independent of all real-provider helpers. This scenario uses only the strict stub.
-test('exact turn read and wait survive a complete Worker restart, then disappear on node deletion', async () => {
+test('exact turn read and wait survive a complete Worker restart, then stay readable after Close until history clear', async () => {
   test.setTimeout(120_000)
   const root = await mkdtemp(join(tmpdir(), 'opencove-archive-e2e-'))
   const userDataDir = join(root, 'profile')
@@ -209,30 +209,38 @@ test('exact turn read and wait survive a complete Worker restart, then disappear
     })
     const deleted = await cli(['node', 'delete', '--node', nodeId])
     expect(deleted.code, deleted.stderr).toBe(0)
-    // Query by original session bypasses selector resolution and proves content was revoked too.
+    // Close keeps replies readable by full node ID for 30 days (owner decision on #786).
+    const kept = await cli(['agent', 'read', '--node', nodeId, '--turn', turnId])
+    expect(kept.code, kept.stderr).toBe(0)
+    expect(JSON.parse(kept.stdout)).toMatchObject({
+      turnId,
+      sessionId,
+      persisted: true,
+      message: 'Strict reply 2',
+      nodeClosed: true,
+    })
+    const latest = await cli(['agent', 'read', '--node', nodeId])
+    expect(latest.code, latest.stderr).toBe(0)
+    expect(JSON.parse(latest.stdout)).toMatchObject({ message: 'Strict reply 2', nodeClosed: true })
+    // Query by original session bypasses selector resolution and proves the content itself stays.
     const info = await connection()
-    const revoked = await Promise.all(
-      [
-        { sessionId, turnId },
-        { nodeId, turnId },
-      ].map(async payload => {
-        const response = await fetch(`http://${info.hostname}:${info.port}/invoke`, {
-          method: 'POST',
-          headers: { authorization: `Bearer ${info.token}`, 'content-type': 'application/json' },
-          body: JSON.stringify({ kind: 'query', id: 'agent.finalMessage', payload }),
-        })
-        return await response.json()
+    const bySession = await fetch(`http://${info.hostname}:${info.port}/invoke`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${info.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'query',
+        id: 'agent.finalMessage',
+        payload: { sessionId, turnId },
       }),
-    )
-    for (const result of revoked) {
-      expect(result).toMatchObject({
-        ok: false,
-        error: { code: 'agent.final_message_unavailable', details: { reason: 'turn_not_found' } },
-      })
-    }
+    })
+    expect(await bySession.json()).toMatchObject({ ok: true, value: { message: 'Strict reply 2' } })
+    const cleared = await cli(['agent', 'history', 'clear', '--node', nodeId])
+    expect(cleared.code, cleared.stderr).toBe(0)
+    expect(JSON.parse(cleared.stdout).archive.removed).toBeGreaterThanOrEqual(1)
     const gone = await cli(['agent', 'read', '--node', nodeId, '--turn', turnId])
     expect(gone.code).toBe(1)
     expect(gone.stdout).toBe('')
+    expect(JSON.parse(gone.stderr.split('\n')[0]).error.code).toBe('node.not_found')
   } finally {
     await app?.close()
     await rm(root, { recursive: true, force: true })
