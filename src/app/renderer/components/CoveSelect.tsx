@@ -1,4 +1,12 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDownIcon } from '@app/renderer/components/ui/pixelIcons'
 import {
@@ -18,9 +26,13 @@ export interface CoveSelectOption {
 interface MenuPosition {
   top: number
   left: number
-  width: number
+  minWidth: number
+  maxWidth: number
   maxHeight: number
 }
+
+/** The menu keeps this far from the window's edges. */
+const VIEWPORT_MARGIN = 8
 
 export function CoveSelect({
   id,
@@ -129,8 +141,16 @@ export function CoveSelect({
     const shouldOpenAbove =
       availableBelow < Math.min(preferredHeight, 180) && availableAbove > availableBelow
     const maxHeight = Math.max(120, shouldOpenAbove ? availableAbove : availableBelow)
-    const width = Math.min(rect.width, viewportWidth - 16)
-    const left = Math.min(rect.left, viewportWidth - width - 8)
+    // As a native select's: the menu is as wide as its longest option, never narrower than the
+    // trigger, and never wider than the window. Its drawn width (known once it is open) keeps it
+    // on screen when the trigger sits near the right edge.
+    const maxWidth = viewportWidth - VIEWPORT_MARGIN * 2
+    const minWidth = Math.min(rect.width, maxWidth)
+    const width = Math.min(Math.max(menuRef.current?.offsetWidth ?? 0, minWidth), maxWidth)
+    const left = Math.max(
+      VIEWPORT_MARGIN,
+      Math.min(rect.left, viewportWidth - width - VIEWPORT_MARGIN),
+    )
     const top = shouldOpenAbove
       ? Math.max(8, rect.top - Math.min(preferredHeight, maxHeight) - 6)
       : Math.min(viewportHeight - maxHeight - 8, rect.bottom + 6)
@@ -138,7 +158,8 @@ export function CoveSelect({
     setMenuPosition({
       top,
       left,
-      width,
+      minWidth,
+      maxWidth,
       maxHeight,
     })
   }, [options.length])
@@ -174,6 +195,14 @@ export function CoveSelect({
       window.removeEventListener('scroll', handleWindowChange, true)
     }
   }, [closeMenu, isOpen, updateMenuPosition])
+
+  // The first placement cannot know the menu's width; once it is drawn, place it again.
+  const isMenuPlaced = menuPosition !== null
+  useLayoutEffect(() => {
+    if (isMenuPlaced) {
+      updateMenuPosition()
+    }
+  }, [isMenuPlaced, updateMenuPosition])
 
   useEffect(() => {
     if (!isOpen) {
@@ -364,7 +393,8 @@ export function CoveSelect({
               style={{
                 top: menuPosition.top,
                 left: menuPosition.left,
-                width: menuPosition.width,
+                minWidth: menuPosition.minWidth,
+                maxWidth: menuPosition.maxWidth,
                 maxHeight: menuPosition.maxHeight,
               }}
             >

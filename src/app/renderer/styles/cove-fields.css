@@ -109,6 +109,9 @@
 .cove-select__menu {
   position: fixed;
   z-index: var(--cove-z-popover);
+  /* Sized to the longest option wherever it sits; CoveSelect bounds it by the trigger and the
+     window. */
+  width: max-content;
   overflow-y: auto;
   border: 1px solid var(--cove-border);
   border-radius: var(--cove-radius-lg);
