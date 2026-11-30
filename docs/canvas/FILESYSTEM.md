@@ -6,7 +6,7 @@ OpenCove 文件系统能力以 `uri + provider + guardrails` 建模。Desktop、
 
 - **URI-first**：边界层传递 `file:` URI，不传裸 `string path` 作为业务身份。
 - **Provider port**：application 层通过 `FileSystemPort` 读写文件；本地实现位于 `src/contexts/filesystem/infrastructure/localFileSystemPort.ts`。
-- **Approved roots**：本机文件访问必须位于 approved roots 内。
+- **Approved roots**：本机文件访问必须位于 approved roots 内。Main 和 Worker 各有一份内存缓存，共用 `<userData>/approved-workspaces.json` 这一份记录：任一进程批准的 root，另一进程无需重启即生效（缓存未命中且文件已变化时重读并合并，批准只增不减）；Worker 可达时只有 Worker 写这个文件，Main 只更新自己的缓存，Worker 不可达时 Main 才写；每次写入先合并磁盘上已有的 roots，再以临时文件加 rename 原子替换（`ApprovedWorkspaceStoreCore.ts`、`WorkerWorkspaceApproval.ts`）。
 - **Mount root**：mount-aware 文件访问必须位于对应 mount root 内。
 - **Structured errors**：调用方依赖 `AppErrorDescriptor.code`，不得解析错误字符串。
 
