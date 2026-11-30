@@ -27,7 +27,8 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
   isTransientRequestCurrent: (sequence: number) => boolean
   resolveQuickPreviewState: ResolveQuickPreviewState
   materializePreviewState: MaterializePreviewState
-  quickPreview: WorkspaceCanvasQuickPreviewState | null
+  /** The preview as it is when a command runs: the commands do not close over the state. */
+  readQuickPreview: () => WorkspaceCanvasQuickPreviewState | null
   setQuickPreview: (next: WorkspaceCanvasQuickPreviewState | null) => void
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
   nodeDragSession: Pick<
@@ -65,7 +66,7 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
     isTransientRequestCurrent,
     resolveQuickPreviewState,
     materializePreviewState,
-    quickPreview,
+    readQuickPreview,
     setQuickPreview,
     reactFlow,
     nodeDragSession,
@@ -102,6 +103,7 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
         explorerPlacementPx?: ExplorerPlacementPx
       },
     ) => {
+      const quickPreview = readQuickPreview()
       const existingPreview =
         quickPreview && quickPreview.spaceId === spaceId && quickPreview.uri === uri.trim()
           ? quickPreview
@@ -129,13 +131,14 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
       beginTransientRequest,
       isTransientRequestCurrent,
       materializePreviewState,
-      quickPreview,
+      readQuickPreview,
       resolveQuickPreviewState,
       setQuickPreview,
     ],
   )
 
   const materializeQuickPreview = React.useCallback(() => {
+    const quickPreview = readQuickPreview()
     if (!quickPreview) {
       return
     }
@@ -151,13 +154,13 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
     beginTransientRequest,
     isTransientRequestCurrent,
     materializePreviewState,
-    quickPreview,
+    readQuickPreview,
     setQuickPreview,
   ])
 
   const beginQuickPreviewDrag = React.useCallback(
     (event: React.MouseEvent<HTMLElement>) => {
-      const preview = quickPreview
+      const preview = readQuickPreview()
       if (!preview) {
         return
       }
@@ -326,7 +329,7 @@ export function useWorkspaceCanvasSpaceExplorerQuickPreviewActions(options: {
       isTransientRequestCurrent,
       materializePreviewState,
       nodeDragSession,
-      quickPreview,
+      readQuickPreview,
       reactFlow,
       readDocument,
       readInteraction,

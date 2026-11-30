@@ -10,31 +10,25 @@ import { useCanvasCollapseCommands } from './workspaceCanvas/collapse/useCanvasC
 import { WorkspaceCanvasProviders } from './workspaceCanvas/WorkspaceCanvasProviders'
 import { useWorkspaceCanvasActionBar } from './workspaceCanvas/hooks/useCanvasActionBarActions'
 import { useComposedCanvasCommands } from './workspaceCanvas/hooks/useCanvasCommands'
-import { useReadCanvasDocument } from '../store/canvasStoreContext'
+import { useWorkspaceCanvasLaunchFeatures } from './workspaceCanvas/hooks/useCanvasLaunchFeatures'
+import { useWorkspaceCanvasSpaceFeatures } from './workspaceCanvas/hooks/useCanvasSpaceFeatures'
+import { useCanvasNodeCommandsFromSources } from './workspaceCanvas/hooks/useCanvasNodeCommandSources'
 import { useCanvasCommitProbe } from './shared/windowCommitProbe'
 
-function readNoCalibration(): null {
-  return null
-}
-
 /**
- * The composition root of the canvas (S9 of #647). It calls the feature hooks, composes the two
- * command objects (the windows', S7, and the chrome's) and renders the providers, the flow host
- * and the effects. It subscribes to no store and takes no document: it renders for configuration
- * (its props) and for the local state of the hooks it calls, never for a document write, a
- * selection change, a gesture frame or the camera.
+ * The composition root of the canvas (S9 of #647): the feature hooks, the two command objects, the
+ * providers, the host and the effects. It subscribes to nothing and takes no document, so it renders
+ * for configuration and the local state of its hooks, never for a write, a selection or a frame.
  */
 export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
   const { workspaceId, workspacePath, environmentVariables, worktreesRoot, activeSpaceId } = props
   const { agentSettings, readAgentSettings, onShowMessage, terminalDisplayMetrics } = props
-  const { terminalDisplayCalibration = null, readTerminalDisplayCalibration = readNoCalibration } =
-    props
+  const { terminalDisplayCalibration = null } = props
   const { shortcutsEnabled = true, isFocusNodeTargetZoomPreviewing = false } = props
   const { standardWindowSizeBucket, focusNodeTargetZoom, browserDefaultMode } = agentSettings
   useCanvasCommitProbe('WorkspaceCanvasInner', props)
   const reactFlow = useReactFlow<Node<TerminalNodeData>, Edge>()
   const canvasRef = useRef<HTMLDivElement>(null)
-  const readDocument = useReadCanvasDocument()
   const nodePublishers = hooks.useWorkspaceCanvasNodePublishers({ workspaceId })
   const nodeStore = hooks.useWorkspaceCanvasNodesStore({
     workspaceId,
@@ -45,34 +39,6 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     readAgentSettings,
   })
   const nodeDragSession = hooks.useWorkspaceCanvasNodeDragSession({ workspaceId })
-  const directoryOps = hooks.useWorkspaceCanvasSpaceDirectoryOps({
-    workspacePath,
-    closeNode: nodeStore.closeNode,
-  })
-  const spacesApi = hooks.useWorkspaceCanvasSpaces({
-    workspaceId,
-    activeSpaceId,
-    workspacePath,
-    focusNodeTargetZoom,
-    standardWindowSizeBucket,
-    reactFlow,
-    onShowMessage,
-  })
-  const spaceDrag = hooks.useWorkspaceCanvasSpaceDrag({ workspaceId, reactFlow })
-  const ownership = hooks.useWorkspaceCanvasSpaceOwnership({
-    workspaceId,
-    workspacePath,
-    reactFlow,
-    nodeDragSession,
-    onShowMessage,
-    hideWorktreeMismatchDropWarning: agentSettings.hideWorktreeMismatchDropWarning,
-  })
-  // prettier-ignore
-  const agentSupport = hooks.useWorkspaceCanvasAgentSupport({ bumpAgentLaunchToken: nodeStore.bumpAgentLaunchToken, isAgentLaunchTokenCurrent: nodeStore.isAgentLaunchTokenCurrent, createNodeForSession: nodeStore.createNodeForSession, readAgentSettings, readTerminalDisplayCalibration, workspaceId, workspacePath, environmentVariables, onShowMessage })
-  // prettier-ignore
-  const taskUi = hooks.useWorkspaceCanvasTaskUi({ agentTaskTagOptions: agentSettings.taskTagOptions, readAgentSettings, readTerminalDisplayCalibration, createNodeForSession: nodeStore.createNodeForSession, buildAgentNodeTitle: agentSupport.buildAgentNodeTitle, launchAgentInNode: agentSupport.launchAgentInNode, workspaceId, workspacePath, environmentVariables, standardWindowSizeBucket, createTaskNode: nodeStore.createTaskNode, closeNode: nodeStore.closeNode })
-  // prettier-ignore
-  const roleActions = hooks.useWorkspaceCanvasRoleActions({ workspaceId, workspacePath, environmentVariables, agentSettings, readAgentSettings, readDocument, onShowMessage, standardWindowSizeBucket, createRoleNode: nodeStore.createRoleNode, createNodeForSession: nodeStore.createNodeForSession, updateRoleInput: nodeStore.updateRoleInput, appendRoleRunRecord: nodeStore.appendRoleRunRecord, buildAgentNodeTitle: agentSupport.buildAgentNodeTitle })
   const inputMode = hooks.useWorkspaceCanvasInputMode({
     workspaceId,
     canvasInputModeSetting: agentSettings.canvasInputMode,
@@ -90,24 +56,56 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     focusNodeTargetZoom,
     nodeExpandBehavior: agentSettings.nodeExpandBehavior,
   })
+  const { agentSupport, taskUi, roleActions } = useWorkspaceCanvasLaunchFeatures({
+    config: props,
+    nodeStore,
+  })
+  const { directoryOps, spacesApi, spaceDrag, ownership, explorer } =
+    useWorkspaceCanvasSpaceFeatures({
+      config: props,
+      canvasRef,
+      reactFlow,
+      nodeDragSession,
+      nodeStore,
+      expandNode: collapse.expandNode,
+    })
   const noteToTask = hooks.useWorkspaceCanvasNoteToTaskConversion({
     onShowMessage,
     readAgentSettings,
   })
   const arrange = hooks.useWorkspaceCanvasArrange({ reactFlow, readAgentSettings, onShowMessage })
-  // prettier-ignore
-  const interactions = hooks.useWorkspaceCanvasInteractions({ canvasRef, reactFlow, workspaceId, workspacePath, environmentVariables, onShowMessage, terminalDisplayMetrics, standardWindowSizeBucket, browserDefaultMode, focusNodeTargetZoom, isTrackpadCanvasMode: inputMode.isTrackpadCanvasMode, focusNodeOnClick: agentSettings.focusNodeOnClick, websiteWindowsEnabled: agentSettings.websiteWindowPolicy.enabled, websiteWindowPasteEnabled: agentSettings.experimentalWebsiteWindowPasteEnabled, defaultTerminalProfileId: agentSettings.defaultTerminalProfileId, terminalFontSize: agentSettings.terminalFontSize, createNodeForSession: nodeStore.createNodeForSession, createNoteNode: nodeStore.createNoteNode, createImageNode: nodeStore.createImageNode, createWebsiteNode: nodeStore.createWebsiteNode })
-  const selectNode = hooks.useWorkspaceCanvasSelectNode()
-  const copyLastAgentMessage = hooks.useWorkspaceCanvasAgentLastMessageCopy({ onShowMessage })
-  // prettier-ignore
-  const nodeCommands = hooks.useComposedCanvasNodeCommands({
-    reactFlow, readAgentSettings, selectNode, copyLastAgentMessage, clearNodeSelection: interactions.clearNodeSelection, requestNodeClose: taskUi.requestNodeClose, requestNodeDelete: taskUi.requestNodeDelete,
-    resizeNode: nodeStore.resizeNode, setNodeLabelColorOverride: nodeStore.setNodeLabelColorOverride, updateScrollback: nodeStore.updateNodeScrollback, recordCommandRun: nodeStore.updateTerminalTitle, clearAgentOverlay: nodeStore.clearTerminalAgentOverlay,
-    renameTerminalTitle: nodeStore.renameTerminalTitle, reloadAgentSession: agentSupport.reloadAgentNode, listAgentSessions: agentSupport.listAgentSessionsForNode, switchAgentSession: agentSupport.switchAgentNodeSession,
-    updateNoteText: nodeStore.updateNoteText, renameNoteTitle: nodeStore.renameNoteTitle, convertNoteToTask: noteToTask.convertNoteToTask, updateWebsiteUrl: nodeStore.updateWebsiteUrl, setWebsitePinned: nodeStore.setWebsitePinned,
-    setWebsiteSession: nodeStore.setWebsiteSession, setWebsiteMode: nodeStore.setWebsiteMode, setWebsiteFullscreen: nodeStore.setWebsiteFullscreen, updateRoleInput: nodeStore.updateRoleInput, updateRoleProvider: nodeStore.updateRoleProvider,
-    runRole: roleActions.runRole, runTaskAgent: taskUi.runTaskAgent, resumeTaskAgentSession: taskUi.resumeTaskAgentSession, removeTaskAgentSessionRecord: taskUi.removeTaskAgentSessionRecord, openTaskEditor: taskUi.openTaskEditor,
-    updateTaskTitle: taskUi.quickUpdateTaskTitle, updateTaskRequirement: taskUi.quickUpdateTaskRequirement, updateTaskStatus: taskUi.updateTaskStatus,
+  const interactions = hooks.useWorkspaceCanvasInteractions({
+    canvasRef,
+    reactFlow,
+    workspaceId,
+    workspacePath,
+    environmentVariables,
+    onShowMessage,
+    terminalDisplayMetrics,
+    standardWindowSizeBucket,
+    browserDefaultMode,
+    focusNodeTargetZoom,
+    isTrackpadCanvasMode: inputMode.isTrackpadCanvasMode,
+    focusNodeOnClick: agentSettings.focusNodeOnClick,
+    websiteWindowsEnabled: agentSettings.websiteWindowPolicy.enabled,
+    websiteWindowPasteEnabled: agentSettings.experimentalWebsiteWindowPasteEnabled,
+    defaultTerminalProfileId: agentSettings.defaultTerminalProfileId,
+    terminalFontSize: agentSettings.terminalFontSize,
+    createNodeForSession: nodeStore.createNodeForSession,
+    createNoteNode: nodeStore.createNoteNode,
+    createImageNode: nodeStore.createImageNode,
+    createWebsiteNode: nodeStore.createWebsiteNode,
+  })
+  const nodeCommands = useCanvasNodeCommandsFromSources({
+    reactFlow,
+    readAgentSettings,
+    onShowMessage,
+    interactions,
+    nodeStore,
+    agentSupport,
+    taskUi,
+    roleActions,
+    noteToTask,
   })
   const { nodeTypes, nodeTypesParameters } = hooks.useWorkspaceCanvasComposedNodeTypes({
     workspacePath,
@@ -145,19 +143,24 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     handleNodeContextMenu: interactions.handleNodeContextMenu,
     handleSelectionContextMenu: interactions.handleSelectionContextMenu,
   })
-  const explorer = hooks.useWorkspaceCanvasSpaceExplorer({
-    workspaceId,
-    canvasRef,
-    reactFlow,
-    nodeDragSession,
-    finalizeDraggedNodeDrop: ownership.finalizeDraggedNodeDrop,
-    createDocumentNode: nodeStore.createDocumentNode,
-    createImageNode: nodeStore.createImageNode,
-    expandNode: collapse.expandNode,
-    standardWindowSizeBucket,
+  const commands = useComposedCanvasCommands({
+    actionBar,
+    interactions,
+    createPluginNodeFromContextMenu,
+    nodeStore,
+    agentSupport,
+    roleActions,
+    arrange,
+    spacesApi,
+    spaceDrag,
+    spaceUi,
+    directoryOps,
+    explorer,
+    noteToTask,
+    taskUi,
+    ownership,
+    shell: props,
   })
-  // prettier-ignore
-  const commands = useComposedCanvasCommands({ actionBar, interactions, createPluginNodeFromContextMenu, nodeStore, agentSupport, roleActions, arrange, spacesApi, spaceDrag, spaceUi, directoryOps, explorer, noteToTask, taskUi, ownership, shell: props })
   return (
     <WorkspaceCanvasProviders
       nodeTypesParameters={nodeTypesParameters}

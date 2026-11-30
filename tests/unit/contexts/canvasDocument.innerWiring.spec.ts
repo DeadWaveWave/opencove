@@ -7,10 +7,17 @@ import { describe, expect, it } from 'vitest'
 // below need much more setup, so they are pinned by the source: the shortcut actions take the
 // writer as an argument, the explorer and the Providers take the whole node store.
 const INNER = 'src/contexts/workspace/presentation/renderer/components/WorkspaceCanvasInner.tsx'
-const source = readFileSync(INNER, 'utf8')
+// Inner and the hooks that group its feature calls (S9 PR 5): the wiring rows read them together.
+const FEATURE_FILES = [
+  'hooks/useCanvasLaunchFeatures.ts',
+  'hooks/useCanvasSpaceFeatures.ts',
+  'hooks/useCanvasNodeCommandSources.ts',
+].map(file => `src/contexts/workspace/presentation/renderer/components/workspaceCanvas/${file}`)
+const source = [INNER, ...FEATURE_FILES].map(file => readFileSync(file, 'utf8')).join('\n')
 
 const CANVAS_DIR = 'src/contexts/workspace/presentation/renderer/components/workspaceCanvas/'
 const effectsSource = readFileSync(`${CANVAS_DIR}CanvasEffects.tsx`, 'utf8')
+const launchSource = readFileSync(`${CANVAS_DIR}hooks/useCanvasLaunchFeatures.ts`, 'utf8')
 const commandsSource = readFileSync(`${CANVAS_DIR}hooks/useCanvasCommands.ts`, 'utf8')
 
 function callOf(name: string, text = source): string {
@@ -257,5 +264,39 @@ describe('Inner composes the host and the effects in the order the camera needs'
     )
     expect(props).toMatch(/\bopenExplorerSpaceId=\{explorer\.openExplorerSpaceId\}/)
     expect(props).toMatch(/\bcloseSpaceExplorer=\{explorer\.closeSpaceExplorer\}/)
+  })
+})
+
+// S9 PR 5 review: the arguments that a swap or a literal would corrupt without any other row
+// noticing. The creators of the action bar are the interactions' and the tasks' and Spaces' own;
+// the role actions size a new window with the bucket of the settings, not a constant.
+describe('Inner and the launch features wire their arguments to their owners', () => {
+  it('maps each creator of the action bar to the function of its kind', () => {
+    const call = callOf('useWorkspaceCanvasActionBar')
+
+    expect(call).toMatch(/createAgentAtPoint: agentSupport\.launchAgentAtFlowPosition/)
+    expect(call).toMatch(/createTerminalAtPoint: interactions\.createTerminalNodeAtFlowPoint/)
+    expect(call).toMatch(/createNoteAtPoint: interactions\.createNoteNodeAtFlowPoint/)
+    expect(call).toMatch(/createTaskAtPoint: taskUi\.createTaskAtPoint/)
+    expect(call).toMatch(/createWebsiteAtPoint: interactions\.createWebsiteNodeAtFlowPoint/)
+    expect(call).toMatch(/createSpaceAtPoint: spacesApi\.createEmptySpaceAtPoint/)
+    expect(call).toMatch(/createPluginNode: nodeStore\.createPluginNode/)
+  })
+
+  it('gives the role actions the window size bucket of the settings', () => {
+    const call = callOf('useWorkspaceCanvasRoleActions', launchSource)
+
+    expect(call).toMatch(/\bstandardWindowSizeBucket,/)
+    expect(launchSource).toMatch(/const \{ standardWindowSizeBucket \} = agentSettings/)
+    expect(call).not.toMatch(/standardWindowSizeBucket: ['"]/)
+  })
+
+  it('gives the role actions and the tasks the workspace environment, path and readers', () => {
+    for (const name of ['useWorkspaceCanvasRoleActions', 'useWorkspaceCanvasTaskUi']) {
+      const call = callOf(name, launchSource)
+      expect(call, name).toMatch(/\benvironmentVariables,/)
+      expect(call, name).toMatch(/\bworkspacePath,/)
+      expect(call, name).toMatch(/\breadAgentSettings,/)
+    }
   })
 })

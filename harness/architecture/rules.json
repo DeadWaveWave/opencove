@@ -394,6 +394,7 @@
       {
         "id": "architecture.workspaceStoreWriter",
         "severity": "error",
+        "codeOnly": true,
         "pattern": "\\bsetWorkspaces\\b|useAppStore\\s*\\.\\s*setState",
         "allowedPatterns": [
           "src/app/renderer/shell/hooks/workerSync/workerConnectionState.ts",

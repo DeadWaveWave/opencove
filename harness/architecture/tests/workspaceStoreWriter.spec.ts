@@ -56,7 +56,7 @@ describe('architecture.workspaceStoreWriter', () => {
     expect(rule.doc).toContain('ARCHITECTURE.md')
   })
 
-  it('flags a new writer of the workspace store in a workspace file, however it is spelled', async () => {
+  it('flags a writer in code, with a line break or spaces around the dot', async () => {
     const found = await audit({
       'src/contexts/workspace/presentation/renderer/components/A.ts':
         'export const a = () => useAppStore.setState({ x: 1 })\n',
@@ -65,14 +65,27 @@ describe('architecture.workspaceStoreWriter', () => {
       'src/contexts/workspace/presentation/renderer/components/C.ts':
         'export const c = (set: Fn) => set.setWorkspaces\n',
       'src/app/renderer/shell/hooks/useD.ts': 'const { setWorkspaces } = store\n',
+      'src/app/renderer/shell/hooks/useE.ts': 'useAppStore . setState({})\n',
     })
 
     expect(found.map((item: { file: string }) => item.file).sort()).toEqual([
       'src/app/renderer/shell/hooks/useD.ts',
+      'src/app/renderer/shell/hooks/useE.ts',
       'src/contexts/workspace/presentation/renderer/components/A.ts',
+      'src/contexts/workspace/presentation/renderer/components/B.ts',
       'src/contexts/workspace/presentation/renderer/components/C.ts',
     ])
     expect(found.every((item: { severity: string }) => item.severity === 'error')).toBe(true)
+    expect(found.find((item: { file: string }) => item.file.endsWith('B.ts'))?.line).toBe(1)
+  })
+
+  it('does not flag a comment or a string that mentions a writer', async () => {
+    const found = await audit({
+      'src/contexts/workspace/presentation/renderer/components/F.ts':
+        "// never call useAppStore.setState here\n/* setWorkspaces */\nexport const note = 'useAppStore.setState and setWorkspaces'\nexport const t = `useAppStore\n.setState`\n",
+    })
+
+    expect(found).toEqual([])
   })
 
   it('allows the two files it names, and reading the store', async () => {

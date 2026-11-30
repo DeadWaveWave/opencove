@@ -625,7 +625,33 @@ function wholeResultsTakenAsParameters(source: string, fileName = 'source.ts'): 
       found.set(node.getStart(), label)
     }
   }
+  // A local alias of a type is followed to its target: `type Store = UseXResult` is the result.
+  const localAliases = new Map<string, ts.TypeNode>()
+  for (const statement of file.statements) {
+    if (ts.isTypeAliasDeclaration(statement) && statement.typeParameters === undefined) {
+      localAliases.set(statement.name.text, statement.type)
+    }
+  }
+  const followed = new Set<string>()
   const visitType = (node: ts.Node, holder: string): void => {
+    if (
+      ts.isTypeReferenceNode(node) &&
+      ts.isIdentifier(node.typeName) &&
+      localAliases.has(node.typeName.text) &&
+      !followed.has(`${holder}|${node.typeName.text}`)
+    ) {
+      followed.add(`${holder}|${node.typeName.text}`)
+      // Reported where the alias is used, at the position of the reference.
+      const target = localAliases.get(node.typeName.text)!
+      const before = new Map(found)
+      visitType(target, holder)
+      for (const [position, label] of [...found]) {
+        if (!before.has(position)) {
+          found.delete(position)
+          record(node, label)
+        }
+      }
+    }
     if (ts.isIndexedAccessTypeNode(node)) {
       // `Result['a']`: names a member, not the result.
       visitType(node.indexType, holder)
@@ -706,6 +732,13 @@ describe('hooks do not take another hook’s whole result', () => {
     expect(flagged('export const useA = ({ a }: { a: Omit<UseXResult, "b"> }) => {}')).toEqual([
       'useA({…}):UseXResult',
     ])
+    // A local alias is followed to its target.
+    expect(
+      flagged('type Store = UseNodesStoreResult\nexport function useA(store: Store) {}'),
+    ).toEqual(['useA(store):UseNodesStoreResult'])
+    expect(
+      flagged('type Session = WorkspaceCanvasNodeDragSession\ninterface P { session: Session }'),
+    ).toEqual(['session:WorkspaceCanvasNodeDragSession'])
     expect(flagged('type Args = { explorer: WorkspaceCanvasSpaceExplorerResult | null }')).toEqual([
       'explorer:WorkspaceCanvasSpaceExplorerResult',
     ])
@@ -725,6 +758,10 @@ describe('hooks do not take another hook’s whole result', () => {
       ),
     ).toEqual([])
     expect(flagged('export function useA(p: ReturnType<typeof getThing>) {}')).toEqual([])
+    // A Pick of an alias of a result names what it uses.
+    expect(
+      flagged("type Store = UseNodesStoreResult\nexport function useA(s: Pick<Store, 'a'>) {}"),
+    ).toEqual([])
   })
 
   it('finds no parameter under the renderer tree that takes one', () => {

@@ -170,6 +170,36 @@ describe('the identity of the canvas commands (S9 Decision 3)', () => {
     expect(after.shell).toBe(before.shell)
   })
 
+  // A family is renewed when any member is, so a member that lost its dependency hides behind its
+  // siblings in the rows above. These members read the path and the environment of the workspace
+  // when they run: a stale capture of either is a command that acts on the previous path.
+  it('renews the members that read the path of the workspace, one by one', async () => {
+    await mount()
+    const before = commandsNow()
+
+    await observeCommands(() => controls.setPath('/tmp/moved'))
+
+    const after = commandsNow()
+    expect(after.worktrees.updateDirectory).not.toBe(before.worktrees.updateDirectory)
+    expect(after.spaces.copyPath).not.toBe(before.spaces.copyPath)
+    expect(after.spaces.openPath).not.toBe(before.spaces.openPath)
+    expect(after.spaces.createFromDirectory).not.toBe(before.spaces.createFromDirectory)
+    expect(after.create.terminalFromMenu).not.toBe(before.create.terminalFromMenu)
+    expect(after.agents.openLauncher).not.toBe(before.agents.openLauncher)
+  })
+
+  it('renews the members that launch with the environment, one by one', async () => {
+    await mount()
+    const before = commandsNow()
+
+    await observeCommands(() => controls.setEnv({ EDITED: '1' }))
+
+    const after = commandsNow()
+    expect(after.create.terminalFromMenu).not.toBe(before.create.terminalFromMenu)
+    expect(after.agents.openLauncher).not.toBe(before.agents.openLauncher)
+    expect(after.agents.launchAtFlowPosition).not.toBe(before.agents.launchAtFlowPosition)
+  })
+
   it('changes the object with the environment, and the families that launch with it (create, agents)', async () => {
     await mount()
     const before = commandsNow()

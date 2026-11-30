@@ -72,7 +72,7 @@ DEFERRED 只读例外按文件与最近的具名函数登记，每项须说明�
 
 ## 禁止文本规则
 
-`checks.forbiddenText` 的每一项逐行匹配 `pattern`，`allowedPatterns` 里的文件除外；`severity` 为 `error` 时任何发现都会让 `pnpm arch:check` 失败。除 `architecture.windowOpenCoveApiBoundary`（`warn`，进入 ratchet）外，`architecture.workspaceStoreWriter`（`error`）接管了已退役的画布状态棘轮的 `workspace-writer` 计数器：`setWorkspaces` 与 `useAppStore.setState` 只允许出现在两个文件里，`workerConnectionState.ts`（写连接状态，不是 workspace）和 `managedClaudeCompatibilityNotice.ts`（`@compat-file`，写持久化提示）。每个例外都是一个具体文件路径，不是 glob，`tests/workspaceStoreWriter.spec.ts` 对此有断言。规则按行读取，所以跨行的写法会漏掉；`setWorkspaces` 已从 store 类型中删除，那种写法无法编译。
+`checks.forbiddenText` 的每一项逐行匹配 `pattern`，`allowedPatterns` 里的文件除外；`severity` 为 `error` 时任何发现都会让 `pnpm arch:check` 失败。除 `architecture.windowOpenCoveApiBoundary`（`warn`，进入 ratchet）外，`architecture.workspaceStoreWriter`（`error`）接管了已退役的画布状态棘轮的 `workspace-writer` 计数器：`setWorkspaces` 与 `useAppStore.setState` 只允许出现在两个文件里，`workerConnectionState.ts`（写连接状态，不是 workspace）和 `managedClaudeCompatibilityNotice.ts`（`@compat-file`，写持久化提示）。每个例外都是一个具体文件路径，不是 glob，`tests/workspaceStoreWriter.spec.ts` 对此有断言。该规则设置了 `codeOnly: true`：先用 TypeScript 解析器把注释、字符串、模板文本和正则字面量替换成空白（换行保留），再对整个文件匹配 `pattern`，所以 `useAppStore` 与 `.setState` 之间可以有任意空白和换行，而注释或字符串里提到它不算发现（其他 `forbiddenText` 规则仍按行匹配）。
 
 ## 类型感知规则
 

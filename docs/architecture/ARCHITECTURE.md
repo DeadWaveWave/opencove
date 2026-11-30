@@ -152,7 +152,7 @@ hook 与组件之间只交换 DOM 元素句柄、值、命名回调和命令，�
 ### Workspace store writers
 
 workspace 列表和画布文档（节点、Space、活动 Space、归档记录、视口、小地图开关）只经 `src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands.ts` 的命令写入；不得用 `useAppStore.setState` 或 `setWorkspaces`（已从 store 类型中删除）直接写 `workspaces`。
-`architecture.workspaceStoreWriter`（`forbiddenText`，`error`）逐行匹配这两个写能力，只放行两个文件：`workerConnectionState.ts`（写连接状态，不是 workspace）和 `managedClaudeCompatibilityNotice.ts`（`@compat-file`，写持久化提示）。规则按行读取，跨行的写法会漏掉，但 `setWorkspaces` 已不在 store 类型里，该写法无法编译。
+`architecture.workspaceStoreWriter`（`forbiddenText`，`error`）匹配这两个写能力，只放行两个文件：`workerConnectionState.ts`（写连接状态，不是 workspace）和 `managedClaudeCompatibilityNotice.ts`（`@compat-file`，写持久化提示）。规则只读代码（`codeOnly`：注释和字符串先被替换成空白），`useAppStore` 与 `.setState` 之间的换行也会被发现。
 
 ## 9. Main / IPC 规则
 
