@@ -66,6 +66,7 @@
 }
 
 .note-node__textarea {
+  overflow: auto;
   flex: 1;
   align-self: stretch;
   min-height: 0;

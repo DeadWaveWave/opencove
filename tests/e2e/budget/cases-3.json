@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 193,
+  "count": 194,
   "entries": {
     "tests/e2e/agent-hook-relay.spec.ts › claude-code executes Electron hooks through the real launch path and retains keyboard input": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/agent-launch.path-resolution.spec.ts › Agent launch resolves the provider on PATH › codex starts the real executable found by name": "Desktop: pre-restructure inventory; existing assertions retained",
@@ -115,6 +115,7 @@
     "tests/e2e/workspace-canvas.minimap-zoom.spec.ts › Workspace Canvas - Minimap & Zoom › normalizes canvas zoom for clicked task but not header drag": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.minimap-zoom.spec.ts › Workspace Canvas - Minimap & Zoom › renders subdued canvas controls and collapsible minimap": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.node-chrome-unified.spec.ts › Workspace Canvas - Unified Node Chrome › uses the same compact header height and button chrome across terminal, task, and note nodes": "Desktop: pre-restructure inventory; existing assertions retained",
+    "tests/e2e/workspace-canvas.note-focus.spec.ts › Workspace Canvas - Note Focus › scrolls a generic window body when its unavailable-plugin content overflows": "Desktop: native Electron wheel input must scroll overflowing window bodies without moving the canvas; Chromium cascade disables user scrolling under overflow hidden.",
     "tests/e2e/workspace-canvas.persistence.spec.ts › Workspace Canvas - Persistence › keeps arrow-key history recall working after restoring a terminal that exited raw mode while inactive": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.persistence.spec.ts › Workspace Canvas - Persistence › preserves terminal history after workspace switch": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.pi-hook.spec.ts › Pi native hook UI integration › agent launch follows native states, reload and explicit new-session binding": "Desktop: pre-restructure inventory; existing assertions retained",

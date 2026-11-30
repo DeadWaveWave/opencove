@@ -166,6 +166,7 @@
 }
 
 .task-node__plate {
+  overflow: hidden;
   flex: 1;
   min-height: 0;
   display: flex;

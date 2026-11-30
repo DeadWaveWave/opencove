@@ -262,6 +262,7 @@
 }
 
 .workspace-space-explorer__body {
+  overflow: hidden;
   flex: 1;
   min-height: 0;
   display: flex;
