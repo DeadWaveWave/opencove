@@ -21,6 +21,16 @@ const SIGNALS = {
     state: 'done',
     hookEventName: 'Stop',
   },
+  '<test-hook-compact-start>': {
+    version: 1,
+    state: 'working',
+    hookEventName: 'PreCompact',
+  },
+  '<test-hook-compact-end>': {
+    version: 1,
+    state: 'done',
+    hookEventName: 'PostCompact',
+  },
 }
 
 import { randomUUID } from 'node:crypto'

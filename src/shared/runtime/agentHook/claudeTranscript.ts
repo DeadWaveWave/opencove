@@ -1,7 +1,7 @@
 /** Private same-process evidence. Never serialized into run-state DTOs or events. */
 export type ClaudeTranscriptRecord =
   | { kind: 'queue'; operation: 'enqueue' | 'remove' | 'dequeue' | 'unknown'; key?: string }
-  | { kind: 'user'; promptId: string; promptSource: string; uuid?: string }
+  | { kind: 'user'; promptId: string; promptSource: string; uuid?: string; taskNotification?: true }
   | { kind: 'invalid_user'; input?: false }
   | { kind: 'assistant'; parentUuid?: string; promptId?: string; final: boolean }
   | { kind: 'checkpoint'; promptId?: string; queueEmpty: boolean; final: boolean }

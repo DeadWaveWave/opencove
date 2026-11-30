@@ -13,6 +13,7 @@ type Item = {
   hook: boolean
   transcript: boolean
   key?: string
+  unmatched?: true
   state: 'queued' | 'dequeued' | 'resolved'
 }
 
@@ -204,9 +205,16 @@ export class ClaudeTurnContinuation {
               : candidate.state === 'queued') &&
             (!value.key || candidate.key === value.key),
         )
-        if (!item) {
+        if (!item && value.operation === 'dequeue') {
+          // Enqueue may have been read while idle, before this hook-observed turn existed.
+          // Only its identified system user can account for that missing local queue context.
+          this.items.push({ hook: false, transcript: false, state: 'dequeued', unmatched: true })
+        } else if (!item) {
           this.uncertain = true
         } else {
+          if (item.unmatched) {
+            this.uncertain = true
+          }
           item.state = value.operation === 'dequeue' ? 'dequeued' : 'resolved'
         }
         if (this.stopped && !this.pending().length) {
@@ -217,8 +225,8 @@ export class ClaudeTurnContinuation {
       this.uncertain = true
     } else if (
       value.kind === 'user' &&
-      value.promptSource === 'queued' &&
-      !history.hasPrompt(value.promptId)
+      (value.promptSource === 'queued' || value.taskNotification) &&
+      (!history.hasPrompt(value.promptId) || value.taskNotification)
     ) {
       const item = this.items.find(candidate => candidate.state === 'dequeued') ?? this.pending()[0]
       if (!item) {
@@ -226,7 +234,17 @@ export class ClaudeTurnContinuation {
         return
       }
       item.state = 'resolved'
-      if (this.stopped) {
+      const current = history.hasCurrentPrompt({
+        promptId: value.promptId,
+        providerSessionId: record.providerSessionId,
+      })
+      if (item.unmatched && !(value.taskNotification && current)) {
+        this.uncertain = true
+      }
+      if (current) {
+        // This dequeue delivered the current hook-observed turn, not a follow-up awaiting Stop.
+        return
+      } else if (this.stopped) {
         this.attach(value.promptId, history)
       } else {
         this.earlyUser = value.promptId

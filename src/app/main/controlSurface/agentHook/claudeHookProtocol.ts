@@ -173,7 +173,12 @@ function resolveState(
     return WORKING_NOTIFICATION_TYPES.has(notificationType) ? 'working' : undefined
   }
 
-  if (eventName === 'Stop' || eventName === 'StopFailure' || eventName === 'SessionEnd') {
+  if (
+    eventName === 'Stop' ||
+    eventName === 'StopFailure' ||
+    eventName === 'SessionEnd' ||
+    eventName === 'PostCompact'
+  ) {
     return 'done'
   }
 
@@ -185,6 +190,7 @@ function resolveState(
 
   if (
     eventName === 'UserPromptSubmit' ||
+    eventName === 'PreCompact' ||
     eventName === 'PostToolUse' ||
     eventName === 'PostToolUseFailure' ||
     eventName === 'PermissionDenied'

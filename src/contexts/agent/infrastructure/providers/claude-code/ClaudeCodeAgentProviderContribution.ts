@@ -143,6 +143,8 @@ function createClaudeHooks(command: string, args: readonly string[]) {
     PermissionRequest: [handler],
     PostToolUse: [handler],
     PostToolUseFailure: [handler],
+    PreCompact: [handler],
+    PostCompact: [handler],
     PreToolUse: [handler],
     SessionEnd: [handler],
     Stop: [handler],

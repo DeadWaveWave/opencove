@@ -230,7 +230,8 @@ observations cannot infer or upgrade it. Missing legacy metadata remains unsuppo
 
 Codex reports lifecycle only when its trusted lifecycle configuration is passed;
 trust failure reports notify_only, and opt-in daemon reuse, Windows and absent hooks report
-none. Claude Code reports lifecycle when its hook settings are installed. Installation
+none. Claude Code reports lifecycle when its hook settings are installed, including
+PreCompact/PostCompact for maintenance work distinct from prompt turns. Installation
 and coverage are separate: installed notify may inform run state but cannot establish
 promptability. Codex daemon reuse is disabled by default; enable
 `codexReuseRunningAppServer` in Agent → Codex settings to accept degraded observation and

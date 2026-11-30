@@ -158,6 +158,13 @@ test.describe('Workspace Canvas - Claude hook channel', () => {
       await expect(sidebarStatus).toHaveText('Standby')
       await expect(headerActivity).toHaveCount(0)
       await expect(agentNode).toHaveAttribute('data-agent-hook-install-state', 'installed')
+      await writeToPty(window, { sessionId, data: '<test-hook-compact-start>\r' })
+      await expect(status).toHaveText('Working')
+      await expect(agentNode.getByTestId('agent-hook-degraded')).toHaveCount(0)
+      await writeToPty(window, { sessionId, data: '<test-hook-compact-end>\r' })
+      await expect(status).toHaveText('Standby')
+      await expect(agentNode.getByTestId('agent-hook-degraded')).toHaveCount(0)
+      await expect(completion).toHaveCount(0)
     } finally {
       await electronApp.close()
     }

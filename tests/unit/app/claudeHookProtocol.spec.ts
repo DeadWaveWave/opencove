@@ -16,6 +16,16 @@ function input(overrides: Partial<ClaudeHookInput>): ClaudeHookInput {
 }
 
 describe('Claude hook protocol', () => {
+  it('retains only the compaction boundary, never its summary or instructions', () => {
+    const envelope = normalizeClaudeHookEnvelope({
+      ...input({ hook_event_name: 'PostCompact' }),
+      trigger: 'auto',
+      compact_summary: 'private summary',
+      custom_instructions: 'private instructions',
+    })
+    expect(envelope).toMatchObject({ hookEventName: 'PostCompact', state: 'done' })
+    expect(JSON.stringify(envelope)).not.toMatch(/private|compact_summary|custom_instructions/)
+  })
   it.each(['startup', 'resume', 'clear', 'compact', undefined])(
     'keeps SessionStart identity separate from turn activity (source=%s)',
     source => {
@@ -51,6 +61,8 @@ describe('Claude hook protocol', () => {
 
   it.each([
     ['UserPromptSubmit', undefined, 'working'],
+    ['PreCompact', undefined, 'working'],
+    ['PostCompact', undefined, 'done'],
     ['PermissionRequest', 'Bash', 'waiting'],
     ['PreToolUse', 'AskUserQuestion', 'waiting'],
     ['PreToolUse', 'ExitPlanMode', 'waiting'],
