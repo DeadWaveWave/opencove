@@ -1,6 +1,5 @@
 {
   "version": 1,
-  "count": 183,
   "entries": {
     "tests/e2e/add-project-wizard.inline-endpoint.spec.ts › Add project wizard inline endpoint registration › preserves the parent wizard across Escape, cancel, and successful registration": 4020,
     "tests/e2e/agent-process-reaping.real-codex.spec.ts › managed Agent tool process reaping with real Codex › delete reaps a running tool across process groups": 0,

@@ -51,12 +51,24 @@ export function collectCases(report, { allowErrors = false, mergeRepeats = false
 }
 
 // Stable hash partitions keep generated JSON reviewable and below the source line limit.
+// A partition stores its entries only. A stored total is derived data: when two pull requests
+// each add an entry to one partition, git merges both entries cleanly but keeps one side's total,
+// and the merged file is invalid on `main`. The budget is the set of IDs.
 export function readBaselineParts(directory, name) {
   const entries = {}
   for (let part = 0; part < PARTS; part++) {
     const data = JSON.parse(readFileSync(resolve(directory, `${name}-${part}.json`), 'utf8'))
-    if (data.version !== 1 || !data.entries || data.count !== Object.keys(data.entries).length) {
-      throw new Error(`Invalid baseline: ${name}-${part}.json`)
+    const keys = Object.keys(data ?? {}).sort()
+    if (
+      data?.version !== 1 ||
+      keys.join(',') !== 'entries,version' ||
+      typeof data.entries !== 'object' ||
+      data.entries === null ||
+      Array.isArray(data.entries)
+    ) {
+      throw new Error(
+        `Invalid baseline: ${name}-${part}.json (expected { version: 1, entries }; regenerate it with its update command)`,
+      )
     }
     for (const [id, value] of Object.entries(data.entries)) {
       if (Object.hasOwn(entries, id)) {
@@ -78,7 +90,7 @@ export async function writeBaselineParts(directory, name, entries) {
   mkdirSync(directory, { recursive: true })
   const contents = await Promise.all(
     partitions.map(values =>
-      format(JSON.stringify({ version: 1, count: Object.keys(values).length, entries: values }), {
+      format(JSON.stringify({ version: 1, entries: values }), {
         parser: 'json',
         printWidth: 100,
       }),
