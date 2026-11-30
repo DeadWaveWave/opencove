@@ -11,6 +11,7 @@ import {
   isTruthyEnv,
   resolveE2EWindowMode,
 } from './appRuntimeConfig'
+import { enforceSingleInstance } from './singleInstance'
 import { setRuntimeIconTestState } from './iconTestHarness'
 import { installSystemNotificationTestHarness } from '../../contexts/system/presentation/main-ipc/systemNotifications'
 import { boundDockIconImage, resolveRuntimeIconPath } from './runtimeIcon'
@@ -80,6 +81,29 @@ function activateMainWindow(): void {
   }
 }
 
+// A second launch on this profile only brings the first window forward; E2E modes never steal focus.
+function focusPrimaryWindow(): void {
+  // A launch during our own start-up needs no help: the first window is about to appear.
+  if (isAppQuitInProgress || !app.isReady()) {
+    return
+  }
+
+  activateMainWindow()
+  const window = BrowserWindow.getAllWindows().find(candidate => !candidate.isDestroyed())
+  if (!window) {
+    return
+  }
+
+  if (window.isMinimized()) {
+    window.restore()
+  }
+
+  if (resolveE2EWindowMode() === 'normal') {
+    window.show()
+    window.focus()
+  }
+}
+
 app.commandLine.appendSwitch('force-color-profile', 'srgb')
 
 if (process.env['NODE_ENV'] === 'test') {
@@ -98,6 +122,8 @@ app.on('before-quit', () => {
 
 configureAppCommandLine()
 configureAppUserDataPath()
+// After the profile is chosen (the lock is keyed on userData) and before any start-up work runs.
+const isPrimaryInstance = enforceSingleInstance(app, focusPrimaryWindow)
 startTestCrashReporter()
 
 const E2E_OFFSCREEN_COORDINATE = -50_000
@@ -311,6 +337,10 @@ function resolveAppUserModelId(): string {
 
 // Electron ready: create browser windows & IPC.
 app.whenReady().then(async () => {
+  if (!isPrimaryInstance) {
+    return
+  }
+
   // @compat legacy-cli-launchers
   // Best effort and non-blocking: launcher migration must never delay or break startup.
   void repairLegacyCliLaunchers().catch(() => undefined)

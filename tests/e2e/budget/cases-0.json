@@ -19,6 +19,7 @@
     "tests/e2e/app-header.primary-sidebar-toggle.spec.ts › Primary Sidebar Toggle › hides the entire sidebar and persists header and shortcut toggles": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/app-shell.pixel-icons.spec.ts › App shell - Pixel icons › every icon is pixel art drawn on its grid": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/app-shell.preload-sandbox.spec.ts › App Shell - Sandboxed Preload › renders the shell when the renderer sandbox is enabled": "Desktop: pre-restructure inventory; existing assertions retained",
+    "tests/e2e/app.single-instance.spec.ts › Desktop single instance › a second Desktop on the same profile exits and signals the first": "Desktop: the Electron single-instance lock is a native boundary; a second process on the same userData must exit and signal the first",
     "tests/e2e/application-shortcuts.mac.spec.ts › macOS application shortcuts › close shortcut closes a terminal while typing without canvas selection": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/cli.agent-lineage.spec.ts › CLI creation from a session grant links a task and updates its canvas card": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/cli.agent-wait-attention.spec.ts › parent CLI attention for a real Claude child › reports a child question to the parent, resumes the same turn after a TUI answer, and retains PTY exit": "Desktop: pre-restructure inventory; existing assertions retained",

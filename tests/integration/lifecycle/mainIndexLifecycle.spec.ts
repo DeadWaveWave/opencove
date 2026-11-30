@@ -9,6 +9,9 @@ function createMockApp() {
 
   return {
     isPackaged: false,
+    requestSingleInstanceLock: vi.fn(() => true),
+    exit: vi.fn(),
+    isReady: vi.fn(() => true),
     whenReady: vi.fn(() => ({
       then: (start: () => Promise<void>) => {
         startup = Promise.resolve().then(start)
@@ -37,10 +40,11 @@ function createMockApp() {
   }
 }
 
-async function createLifecycleHarness() {
+async function createLifecycleHarness(options: { primary?: boolean } = {}) {
   vi.resetModules()
 
   const app = createMockApp()
+  app.requestSingleInstanceLock.mockReturnValue(options.primary ?? true)
   const dispose = vi.fn()
 
   class BrowserWindow extends EventEmitter {
@@ -83,7 +87,15 @@ async function createLifecycleHarness() {
       BrowserWindow.windows.push(this)
     }
 
-    public show(): void {}
+    public minimized = false
+    public restore = vi.fn(() => {
+      this.minimized = false
+    })
+    public focus = vi.fn()
+    public isMinimized(): boolean {
+      return this.minimized
+    }
+    public show = vi.fn()
     public setContentSize(): void {}
     public loadURL(): void {}
     public loadFile(): void {}
@@ -196,6 +208,55 @@ describe('main process lifecycle', () => {
 
     app.emit('will-quit')
     expect(dispose).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips every start-up step in a second process that did not get the lock', async () => {
+    const { app, BrowserWindow } = await createLifecycleHarness({ primary: false })
+
+    expect(app.exit).toHaveBeenCalledExactlyOnceWith(0)
+    expect(BrowserWindow.windows).toHaveLength(0)
+    app.emit('second-instance')
+    expect(BrowserWindow.windows).toHaveLength(0)
+  })
+
+  it('restores a minimized window on second-instance without taking focus in E2E modes', async () => {
+    const { app, BrowserWindow } = await createLifecycleHarness()
+    const window = BrowserWindow.windows[0]
+    window.minimized = true
+
+    app.emit('second-instance')
+
+    expect(window.restore).toHaveBeenCalledOnce()
+    expect(window.show).not.toHaveBeenCalled()
+    expect(window.focus).not.toHaveBeenCalled()
+    expect(BrowserWindow.windows).toHaveLength(1)
+  })
+
+  it('shows and focuses the window on second-instance outside E2E modes', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    try {
+      const { app, BrowserWindow } = await createLifecycleHarness()
+      const window = BrowserWindow.windows[0]
+      window.show.mockClear()
+
+      app.emit('second-instance')
+
+      expect(window.show).toHaveBeenCalledOnce()
+      expect(window.focus).toHaveBeenCalledOnce()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('ignores second-instance while quitting', async () => {
+    const { app, BrowserWindow } = await createLifecycleHarness()
+    const window = BrowserWindow.windows[0]
+    window.minimized = true
+    app.emit('before-quit')
+
+    app.emit('second-instance')
+
+    expect(window.restore).not.toHaveBeenCalled()
   })
 
   it.each(['flush', 'renderer teardown'] as const)(
