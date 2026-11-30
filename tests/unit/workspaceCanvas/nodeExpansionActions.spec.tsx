@@ -1,11 +1,17 @@
-import { act } from '@testing-library/react'
-import type { Node, ReactFlowInstance } from '@xyflow/react'
+import React from 'react'
+import { act, render } from '@testing-library/react'
+import { ReactFlowProvider, type Node, type ReactFlowInstance } from '@xyflow/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_AGENT_SETTINGS,
   type NodeExpandBehavior,
 } from '@contexts/settings/domain/agentSettings'
-import { useCanvasCollapse } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/useCanvasCollapse'
+import { useCanvasCollapseCommands } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/useCanvasCollapse'
+import { WorkspaceCollapseProvider } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/WorkspaceCollapseProvider'
+import {
+  useWorkspaceCollapse,
+  type WorkspaceCollapseValue,
+} from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/WorkspaceCollapseContext'
 import { TERMINAL_LAYOUT_SYNC_EVENT } from '@contexts/workspace/presentation/renderer/components/terminalNode/constants'
 import { useCanvasSelectionCommands } from '@contexts/workspace/presentation/renderer/store/canvasStoreContext'
 
@@ -19,8 +25,8 @@ import {
   createCanvasDocumentHarness,
   renderCanvasNodeStore,
   type CanvasDocumentHarness,
-  type CanvasNodeStoreContext,
 } from '../../support/canvasDocumentHarness'
+import { CanvasStoreTestProvider } from '../../support/canvasStoreTestHarness'
 import { setDocumentNodes } from '../../support/documentNodes'
 
 // A collapse action plans from the committed document and writes the nodes and the Spaces in one
@@ -117,18 +123,33 @@ const setCenter = vi.fn()
 const reactFlow = { setCenter } as unknown as ReactFlowInstance<Node<TerminalNodeData>>
 let behavior: NodeExpandBehavior = DEFAULT_AGENT_SETTINGS.nodeExpandBehavior
 
-function useActions({ workspaceId, nodes, spaces }: CanvasNodeStoreContext) {
-  return {
-    selection: useCanvasSelectionCommands(),
-    collapse: useCanvasCollapse({
-      workspaceId,
-      nodes,
-      spaces,
-      reactFlow,
-      focusNodeTargetZoom: 0.85,
-      nodeExpandBehavior: behavior,
-    }),
-  }
+// The canvas's collapse as it is mounted: Inner's commands hook, and the real provider that
+// subscribes to the collapse store and the document and builds the context the leaves read. The
+// assertions read the context value and call the commands through it, as the leaves do.
+const mounted = { context: null as null | WorkspaceCollapseValue, expandNode: null as unknown }
+
+function CollapseValue(): null {
+  mounted.context = useWorkspaceCollapse()
+  return null
+}
+
+function CollapseUnderTest({ workspaceId }: { workspaceId: string }): React.JSX.Element {
+  const commands = useCanvasCollapseCommands({
+    workspaceId,
+    reactFlow,
+    focusNodeTargetZoom: 0.85,
+    nodeExpandBehavior: behavior,
+  })
+  mounted.expandNode = commands.expandNode
+  return (
+    <WorkspaceCollapseProvider workspaceId={workspaceId} commands={commands}>
+      <CollapseValue />
+    </WorkspaceCollapseProvider>
+  )
+}
+
+function useActions() {
+  return { selection: useCanvasSelectionCommands() }
 }
 
 function renderActions({
@@ -149,12 +170,24 @@ function renderActions({
   motion.readStoreNodes = () => harness.readStoreDocument().nodes
   seedCollapsed(collapsed, collapsedSpaces)
   const view = renderCanvasNodeStore(harness, { extend: useActions })
+  const collapseTree = () => (
+    <CanvasStoreTestProvider workspaceId={harness.workspaceId}>
+      <ReactFlowProvider>
+        <CollapseUnderTest workspaceId={harness.workspaceId} />
+      </ReactFlowProvider>
+    </CanvasStoreTestProvider>
+  )
+  const collapseView = render(collapseTree())
   harness.notifications.mockClear()
   return {
     harness,
     view,
+    rerenderCollapse: () => collapseView.rerender(collapseTree()),
     originalNodes: nodes,
-    collapse: () => view.result.current.collapse,
+    collapse: () => ({
+      ...mounted.context!,
+      expandNode: mounted.expandNode as (id: string) => Node<TerminalNodeData> | undefined,
+    }),
     stored: () => harness.readStoreDocument(),
     storedNode: (id: string) => harness.readStoreDocument().nodes.find(node => node.id === id)!,
   }
@@ -259,6 +292,7 @@ describe('collapsed window expansion actions', () => {
     const actions = renderActions()
     behavior = 'find-space'
     actions.view.rerender()
+    act(() => actions.rerenderCollapse())
     const canvasPeer = actions.view.result.current.canvasState.flowNodes[1]
     act(() => actions.collapse().toggleNode('target'))
     const [target, peer] = actions.stored().nodes

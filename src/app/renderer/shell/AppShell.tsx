@@ -252,7 +252,6 @@ export default function App(): React.JSX.Element {
   const {
     handleWorkspaceMinimapVisibilityChange,
     handleWorkspaceActiveSpaceChange,
-    handleWorkspaceSpaceArchiveRecordAppend,
     handleWorkspaceSpaceArchiveRecordRemove,
     handleAnyWorkspaceWorktreesRootChange,
     handleAnyWorkspaceEnvironmentVariablesChange,
@@ -353,10 +352,7 @@ export default function App(): React.JSX.Element {
             }
             onAddWorkspace={handleAddWorkspace}
             onShowMessage={handleShowMessage}
-            onAppendSpaceArchiveRecord={handleWorkspaceSpaceArchiveRecordAppend}
-            onMinimapVisibilityChange={handleWorkspaceMinimapVisibilityChange}
             onChangePreserveWindowSizesOnArrange={handleChangePreserveWindowSizesOnArrange}
-            onActiveSpaceChange={handleWorkspaceActiveSpaceChange}
             onOpenProjectContextMenu={setProjectContextMenu}
           />
 

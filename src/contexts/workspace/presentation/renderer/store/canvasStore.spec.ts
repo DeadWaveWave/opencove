@@ -69,6 +69,7 @@ describe('canvas store', () => {
       roleCreator: null,
       nodeDeleteConfirmation: null,
       spaceNavigationAnchorId: null,
+      pendingNodeFocusId: null,
     }
     const { api } = createCanvasStore()
 
@@ -138,6 +139,26 @@ describe('canvas store', () => {
     first.commands.ui.setSpaceNavigationAnchor('space-a')
 
     expect(createCanvasStore().api.getState().ui.spaceNavigationAnchorId).toBeNull()
+  })
+
+  // #647 S9 (PR 4): the created-window focus waits in the `ui` slice, so it is per workspace.
+  it('keeps the pending created-window focus per store, and clears only the id it names', () => {
+    const { api, commands } = createCanvasStore()
+    const listener = vi.fn()
+    api.subscribe(listener)
+
+    commands.ui.setPendingNodeFocus('node-a')
+    commands.ui.setPendingNodeFocus('node-a')
+    expect(api.getState().ui.pendingNodeFocusId).toBe('node-a')
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    commands.ui.clearPendingNodeFocus('node-b')
+    expect(api.getState().ui.pendingNodeFocusId).toBe('node-a')
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    commands.ui.clearPendingNodeFocus('node-a')
+    expect(api.getState().ui.pendingNodeFocusId).toBeNull()
+    expect(createCanvasStore().api.getState().ui.pendingNodeFocusId).toBeNull()
   })
 
   it('never has both menus open: each opener clears the other in the same update', () => {

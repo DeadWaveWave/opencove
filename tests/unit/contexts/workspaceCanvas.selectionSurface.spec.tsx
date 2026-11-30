@@ -1,9 +1,10 @@
 import React from 'react'
-import { act, render, renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { ReactFlowProvider, useStoreApi } from '@xyflow/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useWorkspaceCanvasNodesSelectionActive } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesSelectionActive'
 import { NodesSelectionActiveSync } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/view/NodesSelectionActiveSync'
+import { renderWithCanvasStore } from '../../support/canvasStoreTestHarness'
 import { pixelNode } from './workspacePixelLayer.fixtures'
 
 function renderSelectionSurface(selectedNodeCount = 0) {
@@ -54,22 +55,22 @@ describe('NodesSelectionActiveSync', () => {
       store = useStoreApi()
       return null
     }
-    const mount = (count: number) => (
+    // The leaf subscribes to the selected count itself (S9 of #647): the spec drives the selection.
+    const view = renderWithCanvasStore(
       <ReactFlowProvider>
         <Capture />
-        <NodesSelectionActiveSync selectedNodeCount={count} />
-      </ReactFlowProvider>
+        <NodesSelectionActiveSync />
+      </ReactFlowProvider>,
     )
-    const view = render(mount(0))
     expect(store.getState().nodesSelectionActive).toBe(false)
 
-    view.rerender(mount(2))
+    act(() => view.selection.setNodeIds(['a', 'b']))
     expect(store.getState().nodesSelectionActive).toBe(true)
-    view.rerender(mount(0))
+    act(() => view.selection.setNodeIds([]))
     expect(store.getState().nodesSelectionActive).toBe(false)
 
     act(() => store.setState({ userSelectionActive: true }))
-    view.rerender(mount(1))
+    act(() => view.selection.setNodeIds(['a']))
     expect(store.getState().nodesSelectionActive).toBe(false)
     act(() => store.setState({ userSelectionActive: false }))
     expect(store.getState().nodesSelectionActive).toBe(true)

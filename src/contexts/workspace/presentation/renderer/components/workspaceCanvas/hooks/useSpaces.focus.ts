@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { getViewportForBounds, useStore, type Node, type ReactFlowInstance } from '@xyflow/react'
+import { getViewportForBounds, useStoreApi, type Node, type ReactFlowInstance } from '@xyflow/react'
 import type { FocusNodeTargetZoom } from '@contexts/settings/domain/agentSettings'
 import type { TerminalNodeData } from '../../../types'
 import { computeSpaceRectFromNodes } from '../../../utils/spaceLayout'
@@ -8,7 +8,11 @@ import { useCanvasCollapseStore } from '../../../store/useCanvasCollapseStore'
 import { EMPTY_CANVAS_COLLAPSE } from '../../../utils/canvasCollapse'
 import { resolveSpaceDisplayRect } from '../collapse/spacePresentation'
 import { fitCanvasPresentation } from '../collapse/fitCanvasPresentation'
-import { useCanvasUiCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import {
+  useCanvasDocumentCommands,
+  useCanvasUiCommands,
+  useReadCanvasDocument,
+} from '../../../store/canvasStoreContext'
 
 const DEFAULT_VIEWPORT_WIDTH = 1440
 const DEFAULT_VIEWPORT_HEIGHT = 900
@@ -16,13 +20,11 @@ const DEFAULT_VIEWPORT_HEIGHT = 900
 export function useWorkspaceCanvasSpaceFocus({
   workspaceId,
   activeSpaceId,
-  onActiveSpaceChange,
   focusNodeTargetZoom,
   reactFlow,
 }: {
   workspaceId: string
   activeSpaceId: string | null
-  onActiveSpaceChange: (spaceId: string | null) => void
   focusNodeTargetZoom: FocusNodeTargetZoom
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>>
 }): {
@@ -34,13 +36,13 @@ export function useWorkspaceCanvasSpaceFocus({
 } {
   const ui = useCanvasUiCommands()
   const readDocument = useReadCanvasDocument()
+  const { setActiveSpace } = useCanvasDocumentCommands()
+  // The size of the canvas and its zoom limits are read when a command runs, never subscribed to:
+  // a resize renders no hook of `WorkspaceCanvasInner` (S9 of #647).
+  const flowStore = useStoreApi()
   const lastAppliedWorkspaceIdRef = useRef<string | null>(null)
   const lastAppliedActiveSpaceIdRef = useRef<string | null | undefined>(undefined)
   const skipNextActiveSpaceViewportFocusRef = useRef(false)
-  const viewportWidth = useStore(state => state.width)
-  const viewportHeight = useStore(state => state.height)
-  const viewportMinZoom = useStore(state => state.minZoom)
-  const viewportMaxZoom = useStore(state => state.maxZoom)
 
   const focusSpaceInViewport = useCallback(
     (spaceId: string): boolean => {
@@ -76,6 +78,12 @@ export function useWorkspaceCanvasSpaceFocus({
         return false
       }
 
+      const {
+        width: viewportWidth,
+        height: viewportHeight,
+        minZoom: viewportMinZoom,
+        maxZoom: viewportMaxZoom,
+      } = flowStore.getState()
       const width = viewportWidth > 0 ? viewportWidth : DEFAULT_VIEWPORT_WIDTH
       const height = viewportHeight > 0 ? viewportHeight : DEFAULT_VIEWPORT_HEIGHT
       const maxZoom = Math.max(viewportMinZoom, Math.min(viewportMaxZoom, focusNodeTargetZoom))
@@ -96,16 +104,7 @@ export function useWorkspaceCanvasSpaceFocus({
       })
       return true
     },
-    [
-      focusNodeTargetZoom,
-      readDocument,
-      reactFlow,
-      viewportHeight,
-      viewportMaxZoom,
-      viewportMinZoom,
-      viewportWidth,
-      workspaceId,
-    ],
+    [flowStore, focusNodeTargetZoom, readDocument, reactFlow, workspaceId],
   )
 
   const focusAllInViewport = useCallback((): void => {
@@ -139,9 +138,9 @@ export function useWorkspaceCanvasSpaceFocus({
         return
       }
 
-      onActiveSpaceChange(spaceId)
+      setActiveSpace(spaceId)
     },
-    [activeSpaceId, focusSpaceInViewport, onActiveSpaceChange, readDocument, ui],
+    [activeSpaceId, focusSpaceInViewport, readDocument, setActiveSpace, ui],
   )
 
   const activateAllSpaces = useCallback((): void => {
@@ -151,8 +150,8 @@ export function useWorkspaceCanvasSpaceFocus({
       return
     }
 
-    onActiveSpaceChange(null)
-  }, [activeSpaceId, focusAllInViewport, onActiveSpaceChange, ui])
+    setActiveSpace(null)
+  }, [activeSpaceId, focusAllInViewport, setActiveSpace, ui])
 
   const setActiveSpaceIdFromNodeNavigation = useCallback(
     (spaceId: string | null): void => {
@@ -165,9 +164,9 @@ export function useWorkspaceCanvasSpaceFocus({
       }
 
       skipNextActiveSpaceViewportFocusRef.current = true
-      onActiveSpaceChange(nextSpaceId)
+      setActiveSpace(nextSpaceId)
     },
-    [activeSpaceId, onActiveSpaceChange, readDocument],
+    [activeSpaceId, readDocument, setActiveSpace],
   )
 
   useEffect(() => {

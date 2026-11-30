@@ -84,7 +84,7 @@ function commitViewport(workspaceId: string, viewport: Viewport): void {
 
 // The hook's effect lists `expandNode` and `focusSpaceInViewport`: a new function on every render
 // would rerun it on every render and hide an input that is missing from that list, such as
-// `nodes` (the "retries a delayed node" case relies on `nodes` alone to rerun it).
+// `focusTargetExists` (the "retries a delayed node" case relies on it alone to rerun it).
 const NO_SPACE_FOCUS = (): boolean => false
 
 function ViewportNavigation({
@@ -119,7 +119,7 @@ function ViewportNavigation({
     focusNodeInput,
     focusSpaceId,
     focusSequence,
-    nodes,
+    focusTargetExists: Boolean(focusNodeId) && nodes.some(node => node.id === focusNodeId),
     expandNode,
     focusSpaceInViewport,
     focusNodeTargetZoom: 1,

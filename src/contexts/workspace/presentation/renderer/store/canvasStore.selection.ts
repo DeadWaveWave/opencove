@@ -14,6 +14,9 @@ export interface CanvasSelectionState {
 }
 
 /** Selector of the drag-surface mode, for `useCanvasSelection`. */
+export const selectNodeIds = (selection: CanvasSelectionState): readonly string[] =>
+  selection.nodeIds
+
 export const selectDragSurfaceMode = (selection: CanvasSelectionState): boolean =>
   selection.dragSurfaceMode
 

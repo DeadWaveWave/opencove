@@ -117,7 +117,7 @@ describe('useWorkspaceCanvasApplyNodeChanges', () => {
         workspaceId: 'workspace-remove',
       })
 
-      const apply = useWorkspaceCanvasApplyNodeChanges({
+      const { applyChanges: apply } = useWorkspaceCanvasApplyNodeChanges({
         ...changePathIntoState(setNodes),
         clearAgentLaunchToken: () => undefined,
         normalizePosition: (_nodeId, desired) => desired,
@@ -236,7 +236,7 @@ describe('useWorkspaceCanvasApplyNodeChanges', () => {
       })
 
       // The release is the real write: the Space frame reaches the document with a flush.
-      const apply = useWorkspaceCanvasApplyNodeChanges({
+      const { applyChanges: apply } = useWorkspaceCanvasApplyNodeChanges({
         ...changePathIntoState(setNodes, publishers.commitNodesRelease),
         clearAgentLaunchToken: () => undefined,
         normalizePosition: (_nodeId, desired) => desired,
@@ -365,7 +365,7 @@ describe('useWorkspaceCanvasApplyNodeChanges', () => {
         workspaceId: 'workspace-snap',
       })
 
-      const apply = useWorkspaceCanvasApplyNodeChanges({
+      const { applyChanges: apply } = useWorkspaceCanvasApplyNodeChanges({
         ...changePathIntoState(setNodes),
         clearAgentLaunchToken: () => undefined,
         normalizePosition: (_nodeId, desired) => desired,

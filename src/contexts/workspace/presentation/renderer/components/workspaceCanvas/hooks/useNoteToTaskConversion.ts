@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback } from 'react'
 import type { Node } from '@xyflow/react'
 import { useTranslation } from '@app/renderer/i18n'
 import type { AgentSettings } from '@contexts/settings/domain/agentSettings'
@@ -45,12 +45,26 @@ function toTaskNode(
 }
 
 // The text of a window that can be converted, or null for any other window.
-function resolveNoteText(node: Node<TerminalNodeData> | undefined | null): string | null {
+export function resolveNoteText(node: Node<TerminalNodeData> | undefined | null): string | null {
   if (!node || node.data.kind !== 'note' || !node.data.note) {
     return null
   }
 
   return node.data.note.text
+}
+
+/**
+ * The text of the note window a menu offers to convert: empty for a note window without note data
+ * (the entry is shown, disabled), null for any other window.
+ */
+export function resolveNoteWindowText(
+  node: Node<TerminalNodeData> | undefined | null,
+): string | null {
+  if (!node || node.data.kind !== 'note') {
+    return null
+  }
+
+  return node.data.note?.text ?? ''
 }
 
 function resolveFallbackTaskTitle(requirement: string, fallbackTitle: string): string {
@@ -67,19 +81,13 @@ function resolveFallbackTaskTitle(requirement: string, fallbackTitle: string): s
 }
 
 export function useWorkspaceCanvasNoteToTaskConversion({
-  selectedNodeIds,
-  flowNodes,
   onShowMessage,
   readAgentSettings,
 }: {
-  selectedNodeIds: readonly string[]
-  flowNodes: Node<TerminalNodeData>[]
   onShowMessage?: ShowWorkspaceCanvasMessage
   /** The app's settings as they are when it is called: a command does not close over them. */
   readAgentSettings: () => AgentSettings
 }): {
-  canConvertSelectedNoteToTask: boolean
-  isConvertSelectedNoteToTaskDisabled: boolean
   convertSelectedNoteToTask: () => void
   convertNoteToTask: (nodeId: string) => boolean
 } {
@@ -89,21 +97,6 @@ export function useWorkspaceCanvasNoteToTaskConversion({
   const { updateCanvasDocument } = useCanvasNodeWriter()
 
   const { t } = useTranslation()
-  const selectedNoteMeta = useMemo(() => {
-    if (selectedNodeIds.length !== 1) {
-      return { canConvert: false, isDisabled: false }
-    }
-
-    const selectedId = selectedNodeIds[0]
-    const selected = flowNodes.find(node => node.id === selectedId) ?? null
-
-    if (!selected || selected.data.kind !== 'note') {
-      return { canConvert: false, isDisabled: false }
-    }
-
-    const text = selected.data.note?.text ?? ''
-    return { canConvert: true, isDisabled: text.trim().length === 0 }
-  }, [flowNodes, selectedNodeIds])
 
   // Validates against the committed document, then converts and lays out in one store write that
   // is computed from the nodes and the Spaces of the document when it runs.
@@ -182,8 +175,6 @@ export function useWorkspaceCanvasNoteToTaskConversion({
   }, [convertNoteToTask, readSelection, ui])
 
   return {
-    canConvertSelectedNoteToTask: selectedNoteMeta.canConvert,
-    isConvertSelectedNoteToTaskDisabled: selectedNoteMeta.isDisabled,
     convertSelectedNoteToTask,
     convertNoteToTask,
   }

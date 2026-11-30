@@ -191,12 +191,7 @@ describe('WorkspaceCanvas run default agent', () => {
           workspaceId="workspace-1"
           workspacePath="/tmp/repo"
           worktreesRoot=""
-          nodes={nodes}
-          spaces={spaces}
           activeSpaceId={null}
-          onActiveSpaceChange={() => undefined}
-          isMinimapVisible={false}
-          onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({
             ...DEFAULT_AGENT_SETTINGS,
             defaultProvider: 'codex',
@@ -330,24 +325,15 @@ describe('WorkspaceCanvas run default agent', () => {
       },
     })
 
-    const spaces: WorkspaceSpaceState[] = []
-
     seedWorkspaceCanvasStore()
 
     function Harness() {
-      const nodes = useWorkspaceCanvasStoreNodes()
-
       return (
         <WorkspaceCanvas
           workspaceId="workspace-1"
           workspacePath="/tmp/repo"
           worktreesRoot=""
-          nodes={nodes}
-          spaces={spaces}
           activeSpaceId={null}
-          onActiveSpaceChange={() => undefined}
-          isMinimapVisible={false}
-          onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({
             ...DEFAULT_AGENT_SETTINGS,
             defaultProvider: 'codex',
@@ -441,24 +427,15 @@ describe('WorkspaceCanvas run default agent', () => {
       },
     })
 
-    const spaces: WorkspaceSpaceState[] = []
-
     seedWorkspaceCanvasStore()
 
     function Harness() {
-      const nodes = useWorkspaceCanvasStoreNodes()
-
       return (
         <WorkspaceCanvas
           workspaceId="workspace-1"
           workspacePath="/tmp/repo"
           worktreesRoot=""
-          nodes={nodes}
-          spaces={spaces}
           activeSpaceId={null}
-          onActiveSpaceChange={() => undefined}
-          isMinimapVisible={false}
-          onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps({
             ...DEFAULT_AGENT_SETTINGS,
             agentProviderOrder: ['codex', 'claude-code', 'opencode', 'gemini'],

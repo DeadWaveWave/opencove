@@ -21,10 +21,7 @@ import { useScrollbackStore } from '../../../src/contexts/workspace/presentation
 import type { WorkspaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { terminalCalibration } from '../../support/terminalCalibration'
 import { agentNode } from '../../support/agentRuntimeHarness'
-import {
-  seedWorkspaceCanvasStore,
-  useWorkspaceCanvasStoreNodes,
-} from '../../support/workspaceCanvasStoreHarness'
+import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarness'
 import { pixelNode } from './workspacePixelLayer.fixtures'
 
 // S7 of #647, PR 5: the terminal family, called through the real canvas on the identity spec's
@@ -206,24 +203,17 @@ function CanvasHarness() {
     },
   }
   const agentSettings = useAppStore(state => state.agentSettings)
-  const nodes = useWorkspaceCanvasStoreNodes(workspaceId)
   return (
     <WorkspaceCanvas
       workspaceId={workspaceId}
       workspacePath={`/tmp/${workspaceId}`}
       worktreesRoot=""
-      nodes={nodes}
-      spaces={[]}
       activeSpaceId={null}
-      onActiveSpaceChange={() => undefined}
       onShowMessage={onShowMessage}
-      isMinimapVisible={false}
-      onMinimapVisibilityChange={() => undefined}
       agentSettings={agentSettings}
       readAgentSettings={readAgentSettings}
       terminalDisplayCalibration={calibration}
       readTerminalDisplayCalibration={readCalibration}
-      onAppendSpaceArchiveRecord={() => undefined}
       onChangePreserveWindowSizesOnArrange={() => undefined}
     />
   )

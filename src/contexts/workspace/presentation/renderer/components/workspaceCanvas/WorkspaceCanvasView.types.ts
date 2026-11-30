@@ -107,9 +107,6 @@ export interface WorkspaceCanvasViewProps {
   activateSpaceTitle: (spaceId: string, lod: CanvasLod) => void
   setSpaceLabelColor: (spaceId: string, labelColor: LabelColor | null) => void
   selectedNodeCount: number
-  isMinimapVisible: boolean
-  minimapNodeColor: (node: Node<TerminalNodeData>) => string
-  onMinimapVisibilityChange: (isVisible: boolean) => void
   spaces: WorkspaceSpaceState[]
   activateSpace: (spaceId: string) => void
   activateAllSpaces: () => void
@@ -141,12 +138,8 @@ export interface WorkspaceCanvasViewProps {
   confirmSpaceTargetMountPicker: () => void
   cancelSpaceTargetMountPicker: () => void
   clearNodeSelection: () => void
-  canConvertSelectedNoteToTask: boolean
-  isConvertSelectedNoteToTaskDisabled: boolean
   convertSelectedNoteToTask: () => void
   setSelectedNodeLabelColorOverride: (labelColorOverride: NodeLabelColorOverride) => void
-  taskTitleProviderLabel: string
-  taskTitleModelLabel: string
   taskTagOptions: string[]
   closeRoleCreator: () => void
   createRole: () => void
@@ -170,7 +163,6 @@ export interface WorkspaceCanvasViewProps {
   closeSpaceWorktree: (operationId: string) => void
   setSpaceWorktreeOperationPhase: (operationId: string, phase: SpaceWorktreeOperationPhase) => void
   onShowMessage?: WorkspaceCanvasProps['onShowMessage']
-  onAppendSpaceArchiveRecord: WorkspaceCanvasProps['onAppendSpaceArchiveRecord']
   updateSpaceDirectory: (
     spaceId: string,
     directoryPath: string,

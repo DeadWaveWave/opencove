@@ -1,13 +1,7 @@
 import type { UseWorkspaceCanvasNodesStoreResult } from './useNodesStore.types'
 import React from 'react'
 import type { Edge, Node, ReactFlowInstance } from '@xyflow/react'
-import type {
-  ImageNodeData,
-  Point,
-  TerminalNodeData,
-  WorkspaceSpaceRect,
-  WorkspaceSpaceState,
-} from '../../../types'
+import type { ImageNodeData, Point, TerminalNodeData, WorkspaceSpaceRect } from '../../../types'
 import type { NodeCreationPlacementOptions, WorkspaceCanvasQuickPreviewState } from '../types'
 import type { SpaceExplorerClipboardItem } from '../view/WorkspaceSpaceExplorerOverlay.operations'
 import type { WorkspaceCanvasNodeDragSession } from './useNodeDragSession'
@@ -17,7 +11,6 @@ import type { SpaceExplorerOpenDocumentBlock } from './useSpaceExplorer.guards'
 export type WorkspaceCanvasSpaceExplorerArgs = {
   workspaceId: string
   canvasRef: React.RefObject<HTMLDivElement | null>
-  spaces: WorkspaceSpaceState[]
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
   nodeDragSession: WorkspaceCanvasNodeDragSession
   finalizeDraggedNodeDrop: (input: {

@@ -4,10 +4,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { Node } from '@xyflow/react'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import type { AgentSessionSummary } from '../../../src/shared/contracts/dto'
-import type {
-  TerminalNodeData,
-  WorkspaceSpaceState,
-} from '../../../src/contexts/workspace/presentation/renderer/types'
+import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import {
   readWorkspaceDocument,
   registerWorkspaceDocumentPersistFlush,
@@ -247,7 +244,6 @@ describe('WorkspaceCanvas agent session switch', () => {
       },
     })
 
-    const spaces: WorkspaceSpaceState[] = []
     let latestNodes = createInitialNodes()
 
     seedWorkspaceCanvasStore({ nodes: createInitialNodes() })
@@ -261,12 +257,7 @@ describe('WorkspaceCanvas agent session switch', () => {
           workspaceId="workspace-1"
           workspacePath="/tmp/repo"
           worktreesRoot=""
-          nodes={nodes}
-          spaces={spaces}
           activeSpaceId={null}
-          onActiveSpaceChange={() => undefined}
-          isMinimapVisible={false}
-          onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
         />
       )
@@ -349,18 +340,12 @@ describe('WorkspaceCanvas agent session switch', () => {
     seedWorkspaceCanvasStore({ nodes: createInitialNodes() })
 
     function Harness() {
-      const nodes = useWorkspaceCanvasStoreNodes()
       return (
         <WorkspaceCanvas
           workspaceId="workspace-1"
           workspacePath="/tmp/repo"
           worktreesRoot=""
-          nodes={nodes}
-          spaces={[]}
           activeSpaceId={null}
-          onActiveSpaceChange={() => undefined}
-          isMinimapVisible={false}
-          onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
         />
       )
@@ -407,7 +392,6 @@ describe('WorkspaceCanvas agent session switch', () => {
       },
     })
 
-    const spaces: WorkspaceSpaceState[] = []
     let latestNodes = createInitialNodes()
 
     seedWorkspaceCanvasStore({ nodes: createInitialNodes() })
@@ -421,12 +405,7 @@ describe('WorkspaceCanvas agent session switch', () => {
           workspaceId="workspace-1"
           workspacePath="/tmp/repo"
           worktreesRoot=""
-          nodes={nodes}
-          spaces={spaces}
           activeSpaceId={null}
-          onActiveSpaceChange={() => undefined}
-          isMinimapVisible={false}
-          onMinimapVisibilityChange={() => undefined}
           {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
         />
       )

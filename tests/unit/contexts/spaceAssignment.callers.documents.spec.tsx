@@ -11,7 +11,6 @@ import {
 } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/WorkspaceDocumentNavigationContext'
 import { resolveSpaceExplorerPreviewDisplay } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceExplorer.helpers'
 import { resolveFlowRectPlacement } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceExplorer.placement'
-import { useCanvasSpaceExplorer } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasSpaceExplorer'
 import { useWorkspaceCanvasSpaceExplorer } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceExplorer'
 import { useWorkspaceDocumentOpening } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useWorkspaceDocumentOpening'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
@@ -330,20 +329,15 @@ describe('the push-away through the explorer carrier of the canvas', () => {
     mocks.resolveFilesystem.mockReturnValue({
       readFileBytes: vi.fn(async () => ({ bytes: new Uint8Array(3) })),
     })
-    const canvasState = { canvasRef }
-    const agentSettings = { standardWindowSizeBucket: 'regular' }
     await expectsWriterOfTheRender({
       assign: assignMock,
       useHook: () =>
-        useCanvasSpaceExplorer({
+        useWorkspaceCanvasSpaceExplorer({
           workspaceId: 'workspace',
-          canvasState,
-          nodeStore: {
-            createDocumentNode,
-            createImageNode,
-          },
-          agentSettings,
-          spaces: [TARGET],
+          canvasRef,
+          createDocumentNode,
+          createImageNode,
+          standardWindowSizeBucket: 'regular',
           reactFlow,
           nodeDragSession: {},
           finalizeDraggedNodeDrop: vi.fn(),

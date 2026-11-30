@@ -116,7 +116,7 @@ describe('useWorkspaceCanvasApplyNodeChanges live and commit publishing', () => 
         workspaceId: 'workspace-live-commit',
       })
 
-      const apply = useWorkspaceCanvasApplyNodeChanges({
+      const { applyChanges: apply } = useWorkspaceCanvasApplyNodeChanges({
         onNodesChange: next => {
           liveNodesChange(next)
           setNodes(current => applyLiveNodes(current, next))

@@ -93,9 +93,6 @@ export function WorkspaceCanvasView({
   activateSpaceTitle,
   setSpaceLabelColor,
   selectedNodeCount,
-  isMinimapVisible,
-  minimapNodeColor,
-  onMinimapVisibilityChange,
   spaces,
   activateSpace,
   activateAllSpaces,
@@ -125,12 +122,8 @@ export function WorkspaceCanvasView({
   confirmSpaceTargetMountPicker,
   cancelSpaceTargetMountPicker,
   clearNodeSelection,
-  canConvertSelectedNoteToTask,
-  isConvertSelectedNoteToTaskDisabled,
   convertSelectedNoteToTask,
   setSelectedNodeLabelColorOverride,
-  taskTitleProviderLabel,
-  taskTitleModelLabel,
   taskTagOptions,
   closeRoleCreator,
   createRole,
@@ -154,7 +147,6 @@ export function WorkspaceCanvasView({
   closeSpaceWorktree,
   setSpaceWorktreeOperationPhase,
   onShowMessage,
-  onAppendSpaceArchiveRecord,
   updateSpaceDirectory,
   getSpaceBlockingNodes,
   closeNodesById,
@@ -283,11 +275,7 @@ export function WorkspaceCanvasView({
           onOpenSpaceMenu={openSpaceActionMenu}
         />
         <WorkspaceFarView canvasRef={canvasRef} nodes={filteredNodes} />
-        <WorkspaceMinimapDock
-          isMinimapVisible={isMinimapVisible}
-          minimapNodeColor={minimapNodeColor}
-          onMinimapVisibilityChange={onMinimapVisibilityChange}
-        />
+        <WorkspaceMinimapDock />
         <WorkspaceCanvasControls />
         <WorkspaceEdgeBeacons nodes={filteredNodes} canvasRef={canvasRef} />
         <WorkspaceCanvasHud
@@ -378,8 +366,6 @@ export function WorkspaceCanvasView({
         createChildSpaceInParent={createChildSpaceInParent}
         createEmptySpaceAtPoint={createEmptySpaceAtPoint}
         clearNodeSelection={clearNodeSelection}
-        canConvertSelectedNoteToTask={canConvertSelectedNoteToTask}
-        isConvertSelectedNoteToTaskDisabled={isConvertSelectedNoteToTaskDisabled}
         convertSelectedNoteToTask={convertSelectedNoteToTask}
         setSelectedNodeLabelColorOverride={setSelectedNodeLabelColorOverride}
         setSpaceLabelColor={setSpaceLabelColor}
@@ -391,8 +377,6 @@ export function WorkspaceCanvasView({
         onChangePreserveWindowSizesOnArrange={onChangePreserveWindowSizesOnArrange}
       />
       <WorkspaceCanvasWindows
-        taskTitleProviderLabel={taskTitleProviderLabel}
-        taskTitleModelLabel={taskTitleModelLabel}
         taskTagOptions={taskTagOptions}
         closeRoleCreator={closeRoleCreator}
         createRole={createRole}
@@ -414,7 +398,6 @@ export function WorkspaceCanvasView({
         closeSpaceWorktree={closeSpaceWorktree}
         setSpaceWorktreeOperationPhase={setSpaceWorktreeOperationPhase}
         onShowMessage={onShowMessage}
-        onAppendSpaceArchiveRecord={onAppendSpaceArchiveRecord}
         updateSpaceDirectory={updateSpaceDirectory}
         getSpaceBlockingNodes={getSpaceBlockingNodes}
         closeNodesById={closeNodesById}

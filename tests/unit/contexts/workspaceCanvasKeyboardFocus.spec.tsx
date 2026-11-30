@@ -93,12 +93,7 @@ describe('WorkspaceCanvas keyboard focus behavior', () => {
         workspaceId="workspace-1"
         workspacePath="/tmp"
         worktreesRoot=""
-        nodes={nodes}
-        spaces={spaces}
         activeSpaceId={null}
-        onActiveSpaceChange={() => undefined}
-        isMinimapVisible={false}
-        onMinimapVisibilityChange={() => undefined}
         {...agentSettingsProps(DEFAULT_AGENT_SETTINGS)}
       />,
     )

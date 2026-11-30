@@ -2,7 +2,7 @@ import React, { type ReactNode } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { ReactFlowProvider } from '@xyflow/react'
 import { describe, expect, it } from 'vitest'
-import { useWorkspaceCanvasState } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useCanvasState'
+import { useCanvasStateForTest } from '../../support/canvasStateForTest'
 import {
   useCanvasSelectionCommands,
   useReadCanvasSelection,
@@ -37,7 +37,7 @@ describe('canvas selection prune', () => {
     const nodes = [{ ...pixelNode({ kind: 'note', sessionId: '', note: { text: 'n' } }), id: 'n1' }]
     const { result, rerender } = renderHook(
       ({ spaces }: { spaces: WorkspaceSpaceState[] }) => {
-        useWorkspaceCanvasState({
+        useCanvasStateForTest({
           nodes,
           spaces,
         })
@@ -59,7 +59,7 @@ describe('canvas selection prune', () => {
     const nodes = [{ ...pixelNode({ kind: 'note', sessionId: '', note: { text: 'n' } }), id: 'n1' }]
     const { result, rerender } = renderHook(
       ({ spaces }: { spaces: WorkspaceSpaceState[] }) => {
-        useWorkspaceCanvasState({
+        useCanvasStateForTest({
           nodes,
           spaces,
         })
@@ -80,7 +80,7 @@ describe('canvas selection prune', () => {
     const spaces = [space('a')]
     const { result, rerender } = renderHook(
       () => {
-        useWorkspaceCanvasState({
+        useCanvasStateForTest({
           nodes,
           spaces,
         })
@@ -106,7 +106,7 @@ describe('canvas selection prune of removed nodes', () => {
   function setup(initialNodes: ReturnType<typeof noteNode>[], spaces: WorkspaceSpaceState[]) {
     return renderHook(
       ({ nodes }: { nodes: ReturnType<typeof noteNode>[] }) => {
-        useWorkspaceCanvasState({
+        useCanvasStateForTest({
           nodes,
           spaces,
         })

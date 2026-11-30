@@ -1,12 +1,15 @@
 import React from 'react'
 import type { WorkspaceCanvasViewProps } from '../WorkspaceCanvasView.types'
 import type { CanvasInteractionState } from '../../../store/canvasStore.interaction'
+import type { CanvasSelectionState } from '../../../store/canvasStore.selection'
 import {
   useCanvasInteraction,
   useCanvasInteractionCommands,
+  useCanvasSelection,
   useCanvasUi,
   useCanvasUiCommands,
 } from '../../../store/canvasStoreContext'
+import { resolveNoteWindowText } from '../hooks/useNoteToTaskConversion'
 import { useWorkspaceCanvasMenuDismissals } from './useCanvasMenuDismissals'
 import { useSpacePathOpeners } from './useSpacePathOpeners'
 import {
@@ -19,6 +22,11 @@ import { WorkspaceSpaceActionMenu } from './WorkspaceSpaceActionMenu'
 
 const selectMagneticSnappingEnabled = (interaction: CanvasInteractionState) =>
   interaction.magneticSnappingEnabled
+
+// The one selected window, or none: the menus render for a change of this, not for every
+// selection change.
+const selectSoleSelectedNodeId = (selection: CanvasSelectionState): string | null =>
+  selection.nodeIds.length === 1 ? selection.nodeIds[0] : null
 
 export function WorkspaceCanvasMenus({
   nodes,
@@ -47,8 +55,6 @@ export function WorkspaceCanvasMenus({
   createChildSpaceInParent,
   createEmptySpaceAtPoint,
   clearNodeSelection,
-  canConvertSelectedNoteToTask,
-  isConvertSelectedNoteToTaskDisabled,
   convertSelectedNoteToTask,
   setSelectedNodeLabelColorOverride,
   setSpaceLabelColor,
@@ -86,8 +92,6 @@ export function WorkspaceCanvasMenus({
   | 'createChildSpaceInParent'
   | 'createEmptySpaceAtPoint'
   | 'clearNodeSelection'
-  | 'canConvertSelectedNoteToTask'
-  | 'isConvertSelectedNoteToTaskDisabled'
   | 'convertSelectedNoteToTask'
   | 'setSelectedNodeLabelColorOverride'
   | 'setSpaceLabelColor'
@@ -102,6 +106,7 @@ export function WorkspaceCanvasMenus({
   const contextMenu = useCanvasUi(state => state.contextMenu)
   const spaceActionMenu = useCanvasUi(state => state.spaceActionMenu)
   const ui = useCanvasUiCommands()
+  const soleSelectedNodeId = useCanvasSelection(selectSoleSelectedNodeId)
   const magneticSnappingEnabled = useCanvasInteraction(selectMagneticSnappingEnabled)
   const { toggleMagneticSnapping } = useCanvasInteractionCommands()
   const availablePathOpeners = useSpacePathOpeners(spaceActionMenu)
@@ -118,6 +123,17 @@ export function WorkspaceCanvasMenus({
         : CLOSED_CANVAS_ARRANGE_FLAGS,
     [activeMenuSpace, isAnyMenuOpen, nodes, spaces],
   )
+  // A note can become a task when it is the only selected window; an empty note cannot.
+  const soleSelectedNoteText = React.useMemo(
+    () =>
+      resolveNoteWindowText(
+        soleSelectedNodeId === null ? null : nodes.find(node => node.id === soleSelectedNodeId),
+      ),
+    [nodes, soleSelectedNodeId],
+  )
+  const canConvertSelectedNoteToTask = soleSelectedNoteText !== null
+  const isConvertSelectedNoteToTaskDisabled =
+    soleSelectedNoteText !== null && soleSelectedNoteText.trim().length === 0
   const arrangePreserveWindowSizes = agentSettings.preserveWindowSizesOnArrange
   const arrangeStyle = React.useMemo(
     () => ({ alignCanonicalSizes: !arrangePreserveWindowSizes }),
