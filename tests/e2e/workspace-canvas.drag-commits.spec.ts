@@ -104,7 +104,11 @@ test('the app shell commits nothing at idle: the performance samplers do not ren
 
     const idle = await window.evaluate(async () => {
       const api = window.__opencoveWorkspaceCanvasTestApi!
-      // Startup commits are not idle's: let every probed component go quiet for 500 ms, then count.
+      // A fresh profile calibrates its terminal across animation frames. At CI's slower cadence
+      // it can be quiet for 500 ms while still measuring, then legitimately commit its result.
+      // Require that startup work to finish as well as every probed component going quiet.
+      const readCalibration = (): string | null =>
+        localStorage.getItem('opencove:terminal-display-calibration:v1')
       // Positive control: `App` committed while the app started, so the probe is wired. Without it
       // an absent probe also reads 0 below.
       const startupAppCommits = api.getCanvasCommitCounts?.().App ?? 0
@@ -112,19 +116,35 @@ test('the app shell commits nothing at idle: the performance samplers do not ren
         Object.values(api.getCanvasCommitCounts?.() ?? {}).reduce((sum, n) => sum + n, 0)
       let quietSince = performance.now()
       let seen = commitTotal()
+      let calibration = readCalibration()
       const deadline = performance.now() + 8000
-      while (performance.now() - quietSince < 500 && performance.now() < deadline) {
+      while (
+        (!calibration || performance.now() - quietSince < 500) &&
+        performance.now() < deadline
+      ) {
         await new Promise(resolve => setTimeout(resolve, 50))
         const now = commitTotal()
-        if (now !== seen) {
+        const nextCalibration = readCalibration()
+        if (now !== seen || nextCalibration !== calibration) {
           seen = now
+          calibration = nextCalibration
           quietSince = performance.now()
         }
+      }
+      const startup = {
+        calibration: JSON.parse(calibration ?? 'null'),
+        quietMs: performance.now() - quietSince,
       }
       api.resetWindowCommitCounts()
       // Three seconds is three DOM, trend and frame samples of the shell's samplers (1 Hz each).
       await new Promise(resolve => setTimeout(resolve, 3000))
-      return { startupAppCommits, counts: api.getCanvasCommitCounts?.() ?? {} }
+      return {
+        startupAppCommits,
+        startup,
+        counts: api.getCanvasCommitCounts?.() ?? {},
+        records: api.getCanvasCommitRecords?.() ?? [],
+        environment: { focused: document.hasFocus(), visibility: document.visibilityState },
+      }
     })
 
     // eslint-disable-next-line no-console -- retain the counts if this bound regresses.
@@ -135,6 +155,8 @@ test('the app shell commits nothing at idle: the performance samplers do not ren
     })
     // Before the samplers moved out of App it committed about three times a second (about 9 here).
     expect(idle.startupAppCommits).toBeGreaterThan(0)
+    expect(idle.startup.calibration).not.toBeNull()
+    expect(idle.startup.quietMs).toBeGreaterThanOrEqual(500)
     expect(idle.counts.App ?? 0).toBe(0)
   } finally {
     await electronApp.close()
