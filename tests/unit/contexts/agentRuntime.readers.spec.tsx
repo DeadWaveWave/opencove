@@ -93,11 +93,7 @@ describe('the agent session controls', () => {
   // `stable` pins the reader's place in the dependency list: the writer then keeps its identity.
   function renderControls({ stable = true } = {}) {
     writerPin.stable = stable
-    return renderInTwoWorkspaces(({ nodeStore }) =>
-      useAgentNodeSessionControls({
-        bumpAgentLaunchToken: nodeStore.bumpAgentLaunchToken,
-      }),
-    )
+    return renderInTwoWorkspaces(() => useAgentNodeSessionControls())
   }
 
   it('lists the sessions of an agent the store gained in the same call, in the shown workspace', async () => {
@@ -135,29 +131,6 @@ describe('the agent session controls', () => {
     })
 
     expect(listSessions).toHaveBeenCalledWith({ provider: 'codex', cwd: '/dir-a', limit: 20 })
-  })
-
-  it('stops an agent the store gained in the same call, and marks it stopped in its own workspace', async () => {
-    const kill = vi.fn(async () => undefined)
-    stubOpencoveApi({ pty: { kill } })
-    const { view, showB } = renderControls({ stable: false })
-
-    await act(async () => {
-      setDocumentNodes(A, [agentNode('agent-a')])
-      await view.result.current.stopAgentNode('agent-a')
-    })
-    expect(kill).toHaveBeenLastCalledWith({ sessionId: 'agent-a-runtime' })
-    expect(nodeOf(A, 'agent-a').data.status).toBe('stopped')
-
-    showB()
-    await act(async () => {
-      setDocumentNodes(B, [agentNode('agent-b')])
-      await view.result.current.stopAgentNode('agent-b')
-    })
-    expect(kill).toHaveBeenLastCalledWith({ sessionId: 'agent-b-runtime' })
-    expect(nodeOf(B, 'agent-b').data.status).toBe('stopped')
-    expect(nodeOf(A, 'agent-a').data.status).toBe('stopped')
-    expect(kill).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -495,13 +468,7 @@ describe('a render of workspace A while workspace B is displayed', () => {
   it('lists the sessions of an agent of A', async () => {
     const listSessions = vi.fn(async () => ({ sessions: [] }))
     stubOpencoveApi({ agent: { listSessions } })
-    const { view } = renderInTwoWorkspaces(
-      ({ nodeStore }) =>
-        useAgentNodeSessionControls({
-          bumpAgentLaunchToken: nodeStore.bumpAgentLaunchToken,
-        }),
-      inA,
-    )
+    const { view } = renderInTwoWorkspaces(() => useAgentNodeSessionControls(), inA)
     displayB()
 
     await act(async () => {
@@ -608,24 +575,6 @@ describe('a render of workspace A while workspace B is displayed', () => {
     operationId: 'operation-1',
     status: 'reexecuted' as const,
   }))
-
-  it('stops an agent of A', async () => {
-    const kill = vi.fn(async () => undefined)
-    stubOpencoveApi({ pty: { kill } })
-    const { view } = renderInTwoWorkspaces(
-      ({ nodeStore }) =>
-        useAgentNodeSessionControls({
-          bumpAgentLaunchToken: nodeStore.bumpAgentLaunchToken,
-        }),
-      { a: { nodes: [agentNode('agent-a')] } },
-    )
-    displayB()
-    await act(async () => {
-      await view.result.current.stopAgentNode('agent-a')
-    })
-    expect(kill).toHaveBeenCalledWith({ sessionId: 'agent-a-runtime' })
-    expect(nodeOf(A, 'agent-a').data.status).toBe('stopped')
-  })
 
   it('reloads a terminal of A', async () => {
     reexecuted.mockClear()

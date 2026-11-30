@@ -72,7 +72,6 @@ export interface WorkspaceCanvasViewProps {
   onSelectionDragStop: (event: React.MouseEvent, nodes: Node<TerminalNodeData>[]) => void
   isTrackpadCanvasMode: boolean
   useManualCanvasWheelGestures: boolean
-  isShiftPressed: boolean
   spaceVisuals: SpaceVisual[]
   spaceFramePreview: ReadonlyMap<string, WorkspaceSpaceRect> | null
   openExplorerSpaceId: string | null

@@ -402,6 +402,43 @@ to revocation; SSE membership is removed synchronously and sockets are terminate
 bodies and persistence preparation are followed by authoritative liveness checks before dispatch.
 Project scoping remains a follow-up; a scope tier is not a project isolation boundary.
 
+### Delegated sessions (D7)
+
+A session whose grant is `delegated` runs on a Worker that does not own its canvas: Home forwarded
+its project, Space and node IDs when it spawned the PTY on a remote Worker. The hosting Worker has
+no reverse path to Home (managed SSH is `-L` only), so it can answer nothing true about those IDs.
+D7 is the rule that such a session gets **explicit answers, never a misleading one**:
+
+- Every operation declares a reach in `OPERATION_REACH`
+  (`src/shared/contracts/controlSurface/operationReach.ts`): `canvas` (state owned by the canvas
+  owner: projects, Spaces, nodes, notes, tasks, agents by node, sessions, mounts, plugin windows) or
+  `host` (the Worker that serves the call). The table is a `Record` over the operation ID union, so
+  a new operation without a declared reach fails `pnpm check`; an ID with no entry is `canvas`.
+- A delegated grant is refused every `canvas` operation at each grant admission point (HTTP
+  `/invoke`, internal invoke, operation introspection) and refused outright on both long-lived
+  streams that take a grant: `/events` (all three forms) and the `/pty` WebSocket upgrade (403 with
+  the same envelope, `operationId` `events` or `pty`). `hello` and `attach` there expose every agent's
+  run state and any session's output on the Worker. The plugin lifecycle socket takes a view
+  resource token, never a grant, and a delegated grant cannot open a plugin view. The refusal
+  is a normal grant-policy refusal: `common.forbidden` with `details.reason: canvas_unreachable`,
+  `details.operationId`, `details.message` and `details.hint`; the CLI exits 4. It is never
+  `not_found`, and it is also what `system.operations` reports (`access: denied`). A denial the
+  policy already gave (`operation_denied`) keeps its own reason.
+- That Worker's own canvases are never reachable from such a session, even with explicit IDs.
+- `host` operations stay: `system.*`, `filesystem.*` and `gitWorktree.*` without `InMount`,
+  `integration.github.resolvePullRequests`, `pty.listProfiles`, `agent.listSessions`, the read-only
+  `endpoint.*` and `plugin.*` queries. Every `session.*` operation is `canvas`, because it accepts
+  node addresses and acts on canvas runtime.
+- `system.whoami` reports `canvasReachable` for grant callers (`false` when delegated) and skips the
+  lineage census for them. `SESSION_GRANT_POLICY_VERSION` is `s1d-v5`.
+
+Making canvas calls work from a remote session is a later design: they would go to the hosting
+Worker, which forwards them to Home over a Home-initiated connection, with Home re-authorizing them
+under its own grant policy. Turn history of remote agents (#784) stays deferred under D7: the
+executing Worker would own it and Home would proxy reads; mirroring reply content to Home is
+rejected. Until then OpenCove keeps no turn history for agents that run on another Worker.
+This adds a table and an admission check within existing boundaries; no executable-rule impact.
+
 ### Prompt delivery
 
 `agent.prompt` is a schema-backed **interact** command composed once per executing Worker.
@@ -430,7 +467,7 @@ expected ID 仅为身份 mismatch fence，parent 始终由 verified grant 推导
 
 ### Bounded grant runtime creation
 
-Policy `s1d-v4` permits grant runtime creation only through `node.create` with a current,
+Policy `s1d-v5` permits grant runtime creation only through `node.create` with a current,
 locally owned agent/terminal caller bound to the authenticated session. The existing node mutation
 queue owns admission through launch and commit settlement. Depth is at most 3 (user root = 1),
 with at most six distinct live or pending grant-created runtime descendants per immutable root.

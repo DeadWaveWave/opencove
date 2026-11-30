@@ -118,6 +118,7 @@ it.each([
       'messageKind: intermediate',
       'current-incarnation',
       'remote_history_unavailable',
+      'keeps no turn history for agents on another Worker',
       'normal/alternate',
       'CJK/emoji',
       'row-end spaces',
@@ -140,6 +141,8 @@ it.each([
       'Codex skills',
       'remove NUL',
       'Project isolation is not yet enforced',
+      'canvas_unreachable',
+      'canvasReachable',
     ],
   ],
 ] as const)('topic %s owns its operational guidance', async (topic, facts) => {
@@ -153,6 +156,16 @@ it.each([
     correlations(guide)
   }
 })
+it.each(['read', 'wait', 'canvas', 'access'])(
+  'topic %s no longer sends remote turn history to the Worker that runs the agent',
+  async topic => {
+    const f = identityFixture(false)
+    expect(await run(['skill', topic], f.io)).toBe(0)
+    const guide = f.out().replace(/\s+/g, ' ')
+    expect(guide).not.toContain('Worker that runs them')
+    expect(guide).not.toContain('older remote history')
+  },
+)
 it('mirrored prompt skill explains the same correlation limits', () => {
   correlations(readFileSync('docs/cli/skills/opencove-agent-prompt/SKILL.md', 'utf8'))
 })

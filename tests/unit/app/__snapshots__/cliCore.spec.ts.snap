@@ -105,7 +105,7 @@ Options:
   -q, --quiet           Print only the created object identifier followed by a newline
 
 Table output (-o table): not supported.
-Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, spawnedBy, lineageDepth, lineageStatus, data, data.kind, data.text
+Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, exitCode, endedAt, spawnedBy, lineageDepth, lineageStatus, data, data.kind, data.text
 
 Field descriptions:
   spawnedBy      ID of the node that created this node; null for a root or unavailable lineage
@@ -168,7 +168,7 @@ Options:
   --agent <selector>  Select an existing agent; session grants can select their own agent or agents they started; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters)
 
 Table output (-o table): not supported.
-Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, data, data.kind, data.requirement, data.status, data.priority, data.tags, data.linkedAgentNodeId, revision, changed
+Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, exitCode, endedAt, data, data.kind, data.requirement, data.status, data.priority, data.tags, data.linkedAgentNodeId, revision, changed
 
 Projection example:
   opencove task claim --task '<selector>' --fields id,title
@@ -194,7 +194,7 @@ Options:
   --status <todo|ai_done|done>  Set the task status after release; defaults to todo
 
 Table output (-o table): not supported.
-Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, data, data.kind, data.requirement, data.status, data.priority, data.tags, data.linkedAgentNodeId, revision, changed
+Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, exitCode, endedAt, data, data.kind, data.requirement, data.status, data.priority, data.tags, data.linkedAgentNodeId, revision, changed
 
 Projection example:
   opencove task release --task '<selector>' --fields id,title

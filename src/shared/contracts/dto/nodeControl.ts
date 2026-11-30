@@ -67,6 +67,8 @@ export interface CanvasNodeSummaryDto extends NodeLineageProjection {
   frame: CanvasNodeFrameDto
   status?: string | null
   sessionId?: string | null
+  exitCode?: number
+  endedAt?: string
 }
 
 export type CanvasNodeDetailDataDto =

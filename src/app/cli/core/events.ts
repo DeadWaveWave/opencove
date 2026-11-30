@@ -1,3 +1,4 @@
+import { canvasUnreachableStreamError } from './eventStreamRefusal'
 import { loadEventCheckpoint, saveEventCheckpoint } from './eventCheckpoint'
 import { resolveEventSelection } from './eventSelection'
 import { eachTurnCompletion } from './eventTurnCompletion'
@@ -126,7 +127,12 @@ export async function runEvents(ctx: CommandContext): Promise<number> {
       !response.body ||
       !response.headers.get('content-type')?.startsWith('text/event-stream')
     ) {
-      await response.body?.cancel()
+      const refusal = await canvasUnreachableStreamError(response)
+      // The refusal check may have consumed the body; cancelling a drained stream is not an error.
+      await response.body?.cancel().catch(() => undefined)
+      if (refusal) {
+        throw refusal
+      }
       throw new CliError(
         'events.connection_failed',
         [401, 403].includes(response.status)

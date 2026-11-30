@@ -40,6 +40,7 @@ export interface ControlSurfaceCapabilitiesResult {
   protocolVersion: number
   appVersion: string | null
   features: {
+    agentExitObservationV1?: boolean
     managedClaudeResumeBindingV1?: boolean
     managedClaudeResumeBindingDeliveryV1?: boolean
     managedClaudeResumeBindingWritesEnabled?: boolean

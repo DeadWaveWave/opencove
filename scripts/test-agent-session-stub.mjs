@@ -20,6 +20,7 @@ import {
   runJsonlStdinSubmitTurnLifecycleScenario,
 } from './test-agent-session-stub/codex.mjs'
 import { runStdinEchoScenario } from './test-agent-session-stub/stdinEcho.mjs'
+import { runExitCodeOnInputScenario } from './test-agent-session-stub/exitCodeOnInput.mjs'
 import { runTwoStageCtrlCFixture } from './test-agent-session-stub/twoStageCtrlC.mjs'
 import {
   runCodexHookFallbackScenario,
@@ -56,6 +57,7 @@ function isLikelyScenarioArg(value) {
 
   return (
     value === 'stdin-echo' ||
+    value === 'exit-code-on-input' ||
     value.startsWith('raw-') ||
     value.startsWith('jsonl-stdin-submit-') ||
     value.startsWith('codex-') ||
@@ -237,6 +239,11 @@ async function main() {
       effectiveMode,
       resumeSessionId.length > 0 ? resumeSessionId : null,
     )
+    return
+  }
+
+  if (scenario === 'exit-code-on-input') {
+    await runExitCodeOnInputScenario()
     return
   }
 

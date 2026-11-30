@@ -18,13 +18,13 @@ export interface BranchRenameState {
 export function WorkspaceSpaceBranchRenameDialog({
   branchRename,
   branchRenameInputRef,
-  setBranchRename,
+  onBranchNameChange,
   closeBranchRename,
   submitBranchRename,
 }: {
   branchRename: BranchRenameState | null
   branchRenameInputRef: React.RefObject<HTMLInputElement | null>
-  setBranchRename: React.Dispatch<React.SetStateAction<BranchRenameState | null>>
+  onBranchNameChange: (value: string) => void
   closeBranchRename: () => void
   submitBranchRename: () => Promise<void>
 }): React.JSX.Element | null {
@@ -57,15 +57,7 @@ export function WorkspaceSpaceBranchRenameDialog({
           value={branchRename.nextName}
           disabled={branchRename.isSubmitting}
           onChange={event => {
-            setBranchRename(previous =>
-              previous
-                ? {
-                    ...previous,
-                    nextName: event.target.value,
-                    error: null,
-                  }
-                : previous,
-            )
+            onBranchNameChange(event.target.value)
           }}
           onKeyDown={event => {
             if (event.key === 'Enter') {

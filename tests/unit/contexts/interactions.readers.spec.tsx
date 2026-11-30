@@ -15,6 +15,7 @@ import { useWorkspaceCanvasShortcuts } from '../../../src/contexts/workspace/pre
 import {
   useCanvasSelectionCommands,
   useCanvasUiCommands,
+  useReadCanvasInteraction,
   useReadCanvasSelection,
   useReadCanvasUi,
 } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
@@ -22,7 +23,6 @@ import type {
   TerminalNodeData,
   WorkspaceSpaceState,
 } from '../../../src/contexts/workspace/presentation/renderer/types'
-import type { SelectionDraftState } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/types'
 import {
   createCanvasDocumentHarness,
   renderInCanvasDocument,
@@ -205,8 +205,6 @@ describe('the node creation callbacks of the interactions', () => {
     focusNodeTargetZoom: 1,
     websiteWindowsEnabled: true,
     websiteWindowPasteEnabled: true,
-    isShiftPressedRef: { current: false },
-    selectionDraftRef: { current: null },
     reactFlow,
     workspaceId: 'workspace',
     workspacePath: '/repo',
@@ -338,7 +336,6 @@ describe('the shortcuts that create a node', () => {
     workspacePath: '/repo',
     canvasRef,
     reactFlow,
-    spaceNavigationAnchorIdRef: { current: null },
     nodeCreation: { createNodeForSession, createNoteNode },
     launchAgentAtFlowPosition: vi.fn(),
     createSpaceFromSelectedNodes: vi.fn(),
@@ -400,17 +397,15 @@ describe('the selection hooks', () => {
     screenToFlowPosition: (point: { x: number; y: number }) => point,
     getNodes: () => marqueeNodes,
   } as unknown as ReactFlowInstance<Node<TerminalNodeData>>
-  const marqueeShift = { current: false }
-  function useMarquee(draftRef: { current: SelectionDraftState | null }) {
+  function useMarquee() {
     return {
       draft: useWorkspaceCanvasSelectionDraft({
         workspaceId: 'writers',
         isTrackpadCanvasMode: true,
-        isShiftPressedRef: marqueeShift,
-        selectionDraftRef: draftRef,
         reactFlow: marqueeFlow,
       }),
       readSelection: useReadCanvasSelection(),
+      readInteraction: useReadCanvasInteraction(),
     }
   }
   const marqueePane = document.createElement('div')
@@ -429,13 +424,11 @@ describe('the selection hooks', () => {
 
   it('starts a marquee inside the Space of the workspace of the render', async () => {
     document.body.append(marqueePane)
-    const draftRef: { current: SelectionDraftState | null } = { current: null }
     const found = await observeInBothWorkspaces({
-      useHook: () => useMarquee(draftRef),
+      useHook: () => useMarquee(),
       invoke: async ({ hook }) => {
-        draftRef.current = null
         hook.draft.handleCanvasPointerDownCapture(pointerDown(400, 300))
-        return (draftRef.current as SelectionDraftState | null)?.startSpaceId
+        return hook.readInteraction().selectionDraft?.startSpaceId
       },
     })
     expect(found).toEqual(['space-a', 'space-b'])
@@ -444,12 +437,10 @@ describe('the selection hooks', () => {
 
   it('selects the Space a marquee touches in the workspace of the render', async () => {
     document.body.append(marqueePane)
-    const draftRef: { current: SelectionDraftState | null } = { current: null }
     const touched = (id: string) => createSpace(id, { x: 0, y: 0, width: 360, height: 260 }, ['a'])
     const found = await observeInBothWorkspaces({
-      useHook: () => useMarquee(draftRef),
+      useHook: () => useMarquee(),
       invoke: async ({ hook }) => {
-        draftRef.current = null
         hook.draft.handleCanvasPointerDownCapture(pointerDown(-50, -50))
         hook.draft.handleCanvasPointerUpCapture({ clientX: 350, clientY: 250 })
         return hook.readSelection().spaceIds

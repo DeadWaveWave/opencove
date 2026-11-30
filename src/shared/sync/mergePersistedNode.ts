@@ -35,13 +35,42 @@ export function mergeNodeNaming(
   }
 }
 
+/**
+ * The lifecycle of a session travels with that session: `status`, `endedAt` and `exitCode` describe
+ * the run of `sessionId`, so they are never merged apart from it. A relaunch (local session) keeps
+ * its own lifecycle even when the other side recorded the old session's exit; a recorded exit of
+ * the merged session wins (the Worker is its single writer).
+ */
+function mergeSessionLifecycle(
+  latest: NormalizedPersistedNodeContract,
+  local: NormalizedPersistedNodeContract,
+  merged: NormalizedPersistedNodeContract,
+): Pick<NormalizedPersistedNodeContract, 'status' | 'endedAt' | 'exitCode'> | null {
+  if (merged.sessionId !== latest.sessionId && merged.sessionId === local.sessionId) {
+    return { status: local.status, endedAt: local.endedAt, exitCode: local.exitCode }
+  }
+  const sessionId = merged.sessionId
+  if (
+    sessionId &&
+    latest.sessionId === sessionId &&
+    (latest.status === 'exited' || latest.status === 'failed') &&
+    typeof latest.endedAt === 'string'
+  ) {
+    return { status: latest.status, endedAt: latest.endedAt, exitCode: latest.exitCode }
+  }
+  return null
+}
+
 export function mergePersistedNode(
   latest: NormalizedPersistedNodeContract,
   local: NormalizedPersistedNodeContract,
   ancestor: NormalizedPersistedNodeContract | null = null,
 ): NormalizedPersistedNodeContract {
+  const merged = ancestor ? mergeValue(latest, local, ancestor) : local
+  const lifecycle = ancestor ? mergeSessionLifecycle(latest, local, merged) : null
   return projectOwnedManagedClaudeNode(latest, {
-    ...(ancestor ? mergeValue(latest, local, ancestor) : local),
+    ...merged,
+    ...lifecycle,
     ...mergeNodeNaming(latest, local, ancestor),
   })
 }

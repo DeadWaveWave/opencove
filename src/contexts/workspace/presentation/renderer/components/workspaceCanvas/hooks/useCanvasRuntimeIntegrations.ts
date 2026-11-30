@@ -14,7 +14,6 @@ export function useWorkspaceCanvasRuntimeIntegrations({
   canvasState,
   nodePublishers,
   nodeDragSession,
-  exclusiveNodeDragAnchorIdRef,
 }: {
   workspaceId: string
   nodeStore: ReturnType<typeof useWorkspaceCanvasNodesStore>
@@ -22,7 +21,6 @@ export function useWorkspaceCanvasRuntimeIntegrations({
   canvasState: ReturnType<typeof useWorkspaceCanvasState>
   nodePublishers: ReturnType<typeof useWorkspaceCanvasNodePublishers>
   nodeDragSession: NodeChanges['nodeDragSession']
-  exclusiveNodeDragAnchorIdRef: NodeChanges['exclusiveNodeDragAnchorIdRef']
 }) {
   useWorkspaceCanvasRuntimeBindings({
     workspaceId,
@@ -38,8 +36,6 @@ export function useWorkspaceCanvasRuntimeIntegrations({
     normalizePosition: nodeStore.normalizePosition,
     applyPendingScrollbacks: nodeStore.applyPendingScrollbacks,
     nodes: canvasState.flowNodes,
-    isNodeDraggingRef: nodeStore.isNodeDraggingRef,
-    exclusiveNodeDragAnchorIdRef,
     nodeDragSession,
   })
   return applyChanges

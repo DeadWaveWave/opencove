@@ -258,9 +258,12 @@ describe('the change path and the render share one view per committed node', () 
   it('keeps the view object of a selected window across a write in the drag-surface mode', () => {
     const harness = createCanvasDocumentHarness({ nodes: ROW() })
     const view = renderCanvasNodeStore(harness, { extend: useDragWithFlowStore })
-    act(() => view.result.current.selection.select({ nodeIds: ['c'], spaceIds: [] }))
     act(() =>
-      view.result.current.flowStore.setState({ coveDragSurfaceSelectionMode: true } as never),
+      view.result.current.selection.select({
+        nodeIds: ['c'],
+        spaceIds: [],
+        dragSurfaceMode: true,
+      }),
     )
     const before = view.result.current.shown.find(node => node.id === 'c')!
     expect(before.dragHandle).toBeUndefined()

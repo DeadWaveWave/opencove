@@ -162,10 +162,13 @@ export function renderCanvasNodeStore<Extra extends object = Record<never, never
     workspacePath = `/tmp/${harness.workspaceId}`,
     nodeStoreOptions,
     magneticSnapping,
+    shownWorkspaceId,
     extend,
   }: {
     workspacePath?: string
     magneticSnapping?: boolean
+    /** The workspace whose canvas store the provider shows, read on every render. */
+    shownWorkspaceId?: () => string
     /** Further parameters of the node store, such as `onShowMessage`. */
     nodeStoreOptions?: Partial<
       Pick<
@@ -210,6 +213,6 @@ export function renderCanvasNodeStore<Extra extends object = Record<never, never
       }
       return { ...context, ...(extend ? extend(context) : ({} as Extra)) }
     },
-    { workspaceId: harness.workspaceId, magneticSnapping },
+    { workspaceId: shownWorkspaceId ?? harness.workspaceId, magneticSnapping },
   )
 }

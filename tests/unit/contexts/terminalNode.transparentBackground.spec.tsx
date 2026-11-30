@@ -1,10 +1,11 @@
 import React from 'react'
-import { render, waitFor } from '@testing-library/react'
+import { waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   installTerminalThemePtyApiMock,
   installTerminalThemeResizeObserverMock,
 } from './terminalNode.theme.testHarness'
+import { renderWithCanvasStore as render } from '../../support/canvasStoreTestHarness'
 
 describe('terminal transparent background', () => {
   beforeAll(async () => {

@@ -123,6 +123,8 @@ function toNodeSummaryBase(options: {
     },
     ...(options.node.status !== null ? { status: options.node.status } : {}),
     ...(options.node.sessionId !== null ? { sessionId: options.node.sessionId } : {}),
+    ...(typeof options.node.exitCode === 'number' ? { exitCode: options.node.exitCode } : {}),
+    ...(options.node.endedAt ? { endedAt: options.node.endedAt } : {}),
   }
 }
 

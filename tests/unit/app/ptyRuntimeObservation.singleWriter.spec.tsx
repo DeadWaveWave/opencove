@@ -164,3 +164,98 @@ describe('one PTY event is one store write', () => {
     expect(listener).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('the renderer writes agent exit fields only for a Worker that does not record them', () => {
+  const originalApi = window.opencoveApi
+  let source: ReturnType<typeof createPtySource>
+
+  const agentLifecycle = () => {
+    const { status, endedAt, exitCode } = useAppStore.getState().workspaces[0].nodes[0].data
+    return { status, endedAt, exitCode }
+  }
+  const advertise = (features: Record<string, unknown> | undefined) => {
+    const invoke = vi.fn(async () => ({ ok: true, features }))
+    window.opencoveApi = {
+      pty: source.api,
+      controlSurface: { invoke },
+    } as never
+    return invoke
+  }
+  const exitAgent = async () => {
+    await act(async () => {
+      source.emitExit({ sessionId: 'session-1', exitCode: 3 })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+  }
+
+  beforeEach(() => {
+    source = createPtySource()
+    useAppStore.setState({ workspaces: [agentWorkspace()], activeWorkspaceId: 'workspace-1' })
+  })
+
+  afterEach(() => {
+    cleanup()
+    window.opencoveApi = originalApi
+    useAppStore.setState({ workspaces: [], activeWorkspaceId: null })
+  })
+
+  it('leaves status, endedAt and exitCode to the Worker when it advertises agentExitObservationV1', async () => {
+    const invoke = advertise({ agentExitObservationV1: true })
+    renderObservers()
+
+    await exitAgent()
+
+    expect(agentLifecycle()).toEqual({ status: 'running', endedAt: null, exitCode: null })
+    expect(invoke).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'query', id: 'system.capabilities' }),
+    )
+  })
+
+  it.each([
+    ['without the flag', { managedClaudeResumeBindingV1: true }],
+    ['with the flag false', { agentExitObservationV1: false }],
+    ['without any features', undefined],
+  ])('keeps the legacy renderer write for a Worker %s', async (_name, features) => {
+    advertise(features)
+    renderObservers()
+
+    await exitAgent()
+
+    expect(agentLifecycle()).toMatchObject({ status: 'failed', exitCode: 3 })
+    expect(agentLifecycle().endedAt).toEqual(expect.any(String))
+  })
+
+  it('keeps the legacy renderer write when the capability query fails', async () => {
+    window.opencoveApi = {
+      pty: source.api,
+      controlSurface: {
+        invoke: vi.fn(async () => {
+          throw new Error('Worker unavailable')
+        }),
+      },
+    } as never
+    renderObservers()
+
+    await exitAgent()
+
+    expect(agentLifecycle()).toMatchObject({ status: 'failed', exitCode: 3 })
+  })
+
+  it('asks the Worker once per hook lifetime, however many agents exit', async () => {
+    const invoke = advertise({ agentExitObservationV1: true })
+    renderObservers()
+
+    await exitAgent()
+    await exitAgent()
+    await exitAgent()
+
+    // The store, not only the query count: no exit after the first may reach the renderer's write.
+    expect(agentLifecycle()).toEqual({ status: 'running', endedAt: null, exitCode: null })
+    expect(
+      (invoke.mock.calls as unknown as { id: string }[][]).filter(
+        ([request]) => request.id === 'system.capabilities',
+      ),
+    ).toHaveLength(1)
+  })
+})

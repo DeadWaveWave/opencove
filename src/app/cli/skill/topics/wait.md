@@ -66,9 +66,9 @@ resending.
 
 An exact result may include persisted, memoryOnlyReason, deliveryIds and promptIds. Waiting never
 returns message content. Archived local turns return their original session without requiring a live
-agent; older remote history requires the executing Worker (remote_history_unavailable).
+agent; OpenCove keeps no turn history for agents on another Worker (remote_history_unavailable).
 `archive_unavailable` differs from missing/evicted history. Home's stream cursor cannot certify that
-a remote mirror is ready; inspect on the executing Worker if observations are uncertain. Timeout and
+a remote mirror is ready; inspect the remote agent with `agent get` and `agent read --screen` if observations are uncertain. Timeout and
 Ctrl-C close subscriptions; they never stop the agent. There is no polling input or automatic prompt
 retry.
 

@@ -164,7 +164,6 @@ describe('the shortcut actions', () => {
         setCenter: vi.fn(),
         setViewport: vi.fn(),
       },
-      spaceNavigationAnchorIdRef: { current: null },
       nodeCreation: { createNodeForSession: vi.fn(), createNoteNode: vi.fn() },
       launchAgentAtFlowPosition: vi.fn(),
       createSpaceFromSelectedNodes: vi.fn(),

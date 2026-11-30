@@ -13,3 +13,4 @@ export {
   setWorkspaceMinimapVisible,
 } from './store/workspaceDocumentCommands'
 export { useCanvasCommitProbe } from './components/shared/windowCommitProbe'
+export { createWorkerCapabilitiesReader } from './utils/workerCapabilitiesApi'

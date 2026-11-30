@@ -228,8 +228,7 @@ describe('the node writer: what it writes besides the recipe', () => {
     const { view } = renderWriter()
     const seen: Array<string | undefined> = []
     act(() => {
-      view.result.current.selection.setNodeIds(['b'])
-      view.result.current.reactFlow.setState({ coveDragSurfaceSelectionMode: true } as never)
+      view.result.current.selection.setNodeIds(['b'], { dragSurfaceMode: true })
     })
 
     act(() =>

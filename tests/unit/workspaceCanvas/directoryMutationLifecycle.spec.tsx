@@ -42,8 +42,8 @@ function setup(clipboard: SpaceExplorerClipboardItem | null = null) {
     onShowMessage: vi.fn(),
     selectEntry: vi.fn(),
     refresh: vi.fn(),
-    setExpandedDirectoryUris: vi.fn(),
-    setDropTargetDirectoryUri: vi.fn(),
+    expandDirectory: vi.fn(),
+    setDropTarget: vi.fn(),
   }
   const initialProps = { rootUri: ROOT, mountId: null as string | null, clipboard }
   const hook = renderHook(
@@ -70,7 +70,7 @@ function setup(clipboard: SpaceExplorerClipboardItem | null = null) {
     hook.rerender({ rootUri, mountId, clipboard })
     effects.selectEntry.mockClear()
     effects.refresh.mockClear()
-    effects.setExpandedDirectoryUris.mockClear()
+    effects.expandDirectory.mockClear()
   }
   return { ...hook, effects, navigate }
 }
@@ -125,7 +125,7 @@ describe('directory mutation scope', () => {
       })
       expect(view.effects.selectEntry).not.toHaveBeenCalled()
       expect(view.effects.refresh).not.toHaveBeenCalled()
-      expect(view.effects.setExpandedDirectoryUris).not.toHaveBeenCalled()
+      expect(view.effects.expandDirectory).not.toHaveBeenCalled()
       await act(async () => {
         current.resolve()
         await currentPending

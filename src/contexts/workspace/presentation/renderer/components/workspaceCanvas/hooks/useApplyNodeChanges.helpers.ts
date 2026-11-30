@@ -1,4 +1,3 @@
-import type { MutableRefObject } from 'react'
 import type { Node } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceSpaceRect, WorkspaceSpaceState } from '../../../types'
 import type { LiveNodes } from '../../../utils/canvasLiveNodes'
@@ -47,8 +46,6 @@ export interface UseApplyNodeChangesParams {
   applyPendingScrollbacks: (targetNodes: Node<TerminalNodeData>[]) => Node<TerminalNodeData>[]
   /** The committed nodes: a drag whose grabbed window leaves them has been aborted. */
   nodes: Node<TerminalNodeData>[]
-  isNodeDraggingRef: MutableRefObject<boolean>
-  exclusiveNodeDragAnchorIdRef?: MutableRefObject<string | null>
   nodeDragSession: WorkspaceCanvasNodeDragSession
 }
 

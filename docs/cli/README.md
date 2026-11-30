@@ -125,7 +125,10 @@ The live agent.list operation excludes exited sessions; use agent get for a know
 exited node's snapshot. Context reports unknown when that run is absent from list.
 
 `node list` preserves `status` (session lifecycle) and adds `sessionStatus` as its
-explicit alias on agents and terminals. Both node list and context add
+explicit alias on agents and terminals. For an agent window the Worker that saw its process
+end records `status` `exited` (code 0) or `failed` (non-zero) with `exitCode` and `endedAt`,
+also when no renderer was connected; both fields appear in `node list` and `node get` once
+set. `stopped` means recovery could not resume the agent and the window hosts a shell. Both node list and context add
 `agentState: {state, quality, turnId}` for agent nodes and observed agents inside
 terminal nodes. `agentState.state: working` means **the agent is working**;
 `sessionStatus: running` only means the session is alive. Missing or displaced
@@ -363,7 +366,14 @@ Launcher 使用本 Worker 的 runtime executable；CLI 从环境读取 endpoint/
 `node.create` 和 UI 创建流程在 spawn 前预留 node ID；Worker 校验已有节点的所属记录，
 恢复使用 Worker 保存的身份。远端由实际 hosting Worker 签发 grant。凭证在 spawn 注册完成后
 激活，失败、退出、kill、hosting Worker shutdown 时失效。`system.whoami` 返回 caller identity、
-scopeTier、instanceId 和 appVersion，不返回 token/hash。
+scopeTier、instanceId 和 appVersion，不返回 token/hash；对 grant 调用者还返回
+`canvasReachable`。
+
+在远端 Worker 上运行的终端（delegated grant）持有 Home 的 project/Space/node ID，但 canvas 在
+Home 上，hosting Worker 无法访问：`whoami` 显示 `canvasReachable: false`，所有 canvas 与 agent
+命令以 exit 4、`common.forbidden`、`details.reason: canvas_unreachable` 明确拒绝，绝不返回
+`not_found`；文件和 Git 等 host 操作仍可用，`api ops` 将被拒绝的操作标为 `denied`。规则见
+[Control Surface](../architecture/CONTROL_SURFACE.md) 的 “Delegated sessions (D7)”。
 
 Windows 直接以 `wsl.exe` 启动 canvas PTY 暂时明确拒绝 scoped identity：Windows shim 路径与
 loopback URL 不能保证在 WSL 中可用。应在 WSL 内运行 hosting Worker，并通过 mount 使用它。

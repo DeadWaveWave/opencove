@@ -49,7 +49,6 @@ export function useWorkspaceCanvasAgentSupport({
   const {
     buildAgentNodeTitle,
     launchAgentInNode,
-    stopAgentNode,
     reloadAgentNode: reloadLifecycleAgent,
     listAgentSessionsForNode: listLifecycleAgentSessions,
     switchAgentNodeSession: switchLifecycleAgentSession,
@@ -99,7 +98,6 @@ export function useWorkspaceCanvasAgentSupport({
     reloadAgentNode,
     listAgentSessionsForNode,
     switchAgentNodeSession,
-    stopAgentNode,
     openAgentLauncher,
     openAgentLauncherForProvider,
     launchAgentAtFlowPosition,

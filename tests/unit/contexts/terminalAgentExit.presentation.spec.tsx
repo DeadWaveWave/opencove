@@ -1,14 +1,15 @@
 import React from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto'
 import { WorkspaceCanvasTerminalNodeType } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/nodeTypes.terminal'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { buildSidebarAgentItems } from '../../../src/app/renderer/shell/utils/sidebarAgents'
 import { updateWorkspacesWithTerminalAgentActivityMetadata } from '../../../src/app/renderer/shell/hooks/usePtyWorkspaceRuntimeSync.terminalAgentActivity'
-import { updateWorkspacesWithAgentExit } from '../../../src/app/renderer/shell/hooks/usePtyWorkspaceRuntimeSync'
+import { updateWorkspacesWithAgentExit } from '../../../src/app/renderer/shell/hooks/legacyAgentExitWriter'
 import { createTerminalAgentWorkspace, invocationEvent } from './terminalAgentExit.testSupport'
 import { installTerminalThemePtyApiMock } from './terminalNode.theme.testHarness'
+import { renderWithCanvasStore as render } from '../../support/canvasStoreTestHarness'
 import { NodeCommandsProvider, withTerminalCommands } from '../../support/nodeCommandsFixture'
 
 vi.mock('@xyflow/react', () => ({

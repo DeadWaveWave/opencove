@@ -1,4 +1,6 @@
 import { createManagedClaudeClearRuntime } from './managedClaudeClearRuntime'
+import { createAgentExitRecorder } from './agentExitRecorder'
+import { toNodeControlStateStore } from './handlers/nodeControlStateStore'
 import { createAgentSpawnRuntime } from './agentSpawnRuntime'
 import { createCanvasSpawnRunner } from './createCanvasSpawnRunner'
 import { createManagedClaudeDeliveryRuntime } from './managedClaudeDeliveryRuntime'
@@ -209,9 +211,20 @@ export function createControlSurfaceHttpRuntime(
     createPersistenceStore: options.createPersistenceStore,
   })
   const agentClients = new Set<ServerResponse>()
+  // The Worker that observed a PTY exit is the single writer of an agent's exit fields.
+  const exitRecorder = createAgentExitRecorder({
+    getStore: async () => toNodeControlStateStore(await getPersistenceStore()),
+    now: ctx.now,
+    log: line => {
+      process.stderr.write(line)
+    },
+  })
+  const disposeExitRecording = ptyRuntime.onExit(event => exitRecorder.observe(event))
   const { syncClients, syncEventBuffer, commitPublisher, managedClaude, getPersistenceStore } =
     createManagedClaudeDeliveryRuntime({
-      getStore: withAgentRunBindings(turnArchive.getPersistenceStore, agentRuns),
+      getStore: withAgentRunBindings(turnArchive.getPersistenceStore, agentRuns, state =>
+        exitRecorder.reconcile(state),
+      ),
       killExactRuntime: async id => {
         ptyRuntime.kill(id)
       },
@@ -334,6 +347,8 @@ export function createControlSurfaceHttpRuntime(
       return
     }
     closed = true
+    // Shutdown kills every PTY; those deaths are not agent outcomes (R8).
+    exitRecorder.close()
     clientLifetime.abort()
     const deadlineAt = performance.now() + 5000
     managedDrain = managedClaude
@@ -477,6 +492,8 @@ export function createControlSurfaceHttpRuntime(
         } catch {
           // ignore
         }
+        disposeExitRecording()
+        await exitRecorder.drain()
         try {
           await managedSshOperations.dispose()
           await managedSshRuntime.dispose()

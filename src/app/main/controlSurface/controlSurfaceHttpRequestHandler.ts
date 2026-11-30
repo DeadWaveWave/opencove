@@ -12,6 +12,7 @@ import { CONTROL_SURFACE_PROTOCOL_VERSION } from '../../../shared/contracts/cont
 import type { PluginInstallationManager } from '../../../contexts/plugins/application/PluginInstallationManager'
 import { tryHandlePluginAssetRoute } from './pluginAssetRoutes'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { canvasUnreachableDetails } from '../../../shared/errors/canvasReachError'
 import { createAppErrorDescriptor } from '../../../shared/errors/appError'
 import type { PersistenceStore } from '../../../platform/persistence/sqlite/PersistenceStore'
 import type { ControlSurface } from './controlSurface'
@@ -178,6 +179,17 @@ export function createControlSurfaceHttpRequestHandler(
           sendJson(res, 401, buildUnauthorizedResult())
           return
         }
+        // Canvas and agent streams describe the canvas owner's state; a delegated session has none here.
+        if (auth.kind === 'session-grant' && auth.grant.delegated) {
+          sendJson(res, 403, {
+            __opencoveControlEnvelope: true,
+            ok: false,
+            error: createAppErrorDescriptor('common.forbidden', {
+              details: canvasUnreachableDetails('events'),
+            }),
+          })
+          return
+        }
 
         let disposeStream: (() => void) | undefined
         let streamRevoked = false
@@ -212,7 +224,7 @@ export function createControlSurfaceHttpRequestHandler(
             if (
               auth.kind === 'session-grant' &&
               !['agent.list', 'agent.get', 'node.get'].every(id =>
-                sessionGrantAllowsOperation(id, auth.grant.tier),
+                sessionGrantAllowsOperation(id, auth.grant),
               )
             ) {
               sendForbidden(res)
@@ -344,14 +356,11 @@ export function createControlSurfaceHttpRequestHandler(
         sendJson(res, 401, buildUnauthorizedResult())
         return
       }
-      if (
-        auth.kind === 'session-grant' &&
-        !sessionGrantAllowsOperation(request.id, auth.grant.tier)
-      ) {
+      if (auth.kind === 'session-grant' && !sessionGrantAllowsOperation(request.id, auth.grant)) {
         sendJson(res, 403, {
           __opencoveControlEnvelope: true,
           ok: false,
-          error: sessionGrantDeniedError(request.id, auth.grant.tier),
+          error: sessionGrantDeniedError(request.id, auth.grant),
         })
         return
       }

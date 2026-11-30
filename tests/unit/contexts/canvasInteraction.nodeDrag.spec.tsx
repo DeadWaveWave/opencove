@@ -548,7 +548,7 @@ describe('a gesture across a workspace switch', () => {
 
   // A release that reaches the callback of A after the switch still lands in A, where the drag
   // began: the dragged window is stored at the release position and B is untouched. The switch
-  // resets `isNodeDraggingRef` (S6, PR 5), so this batch is a settled move, not a release: the
+  // resets the dragging flag (S6, PR 5), so this batch is a settled move, not a release: the
   // overlay of A, which lives in A's own store and which nothing reads after the switch, is not
   // ended by it. (PR 4 pinned "A's overlay ends"; that part is gone with the reset.)
   it('lands a release delivered to the callback of A after the switch in A', () => {

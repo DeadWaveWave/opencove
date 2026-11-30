@@ -184,7 +184,6 @@ function createBaseProps(
     onSelectionDragStop: () => undefined,
     isTrackpadCanvasMode: false,
     useManualCanvasWheelGestures: false,
-    isShiftPressed: false,
     spaceVisuals: [],
     spaceFramePreview: null,
     handleSpaceDragHandlePointerDown: () => undefined,
@@ -263,5 +262,22 @@ describe('the view reads defaultViewport from the document once (S8 PR 3)', () =
     view.rerender(<WorkspaceCanvasView {...createBaseProps()} />)
     expect(seen.defaultViewports.at(-1)).toEqual({ x: -321, y: 54, zoom: 0.8 })
     useAppStore.setState(useAppStore.getInitialState(), true)
+  })
+})
+
+// The drag-surface CSS of selected windows keys on this attribute of the view root (S9 of #647:
+// the mode is the selection slice's, and a new store starts with it off).
+describe('the view root carries the drag-surface mode of the selection', () => {
+  it('follows the slice: off, on with a selection that sets it, off after a clear', async () => {
+    const view = renderWithCanvasStore(<WorkspaceCanvasView {...createBaseProps()} />)
+    await act(async () => {})
+    const root = () => document.querySelector('.workspace-canvas')
+    expect(root()?.getAttribute('data-cove-drag-surface-selection-mode')).toBe('false')
+
+    act(() => view.selection.select({ nodeIds: ['a', 'b'], spaceIds: [], dragSurfaceMode: true }))
+    expect(root()?.getAttribute('data-cove-drag-surface-selection-mode')).toBe('true')
+
+    act(() => view.selection.clear())
+    expect(root()?.getAttribute('data-cove-drag-surface-selection-mode')).toBe('false')
   })
 })

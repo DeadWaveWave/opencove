@@ -1,14 +1,7 @@
-import type { MutableRefObject } from 'react'
 import type { Node } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceSpaceRect } from '../../../types'
 
 export interface WorkspaceCanvasNodeDragSession {
-  nodeDragPointerAnchorRef: MutableRefObject<{
-    nodeId: string
-    offset: { x: number; y: number }
-  } | null>
-  dragBaselinePositionByIdRef: MutableRefObject<Map<string, { x: number; y: number }> | null>
-  dragBaselineSpaceRectByIdRef: MutableRefObject<Map<string, WorkspaceSpaceRect> | null>
   beginNodeDragSession: (currentNodes: Node<TerminalNodeData>[]) => void
   projectNodeDrag: (options: {
     currentNodes: Node<TerminalNodeData>[]

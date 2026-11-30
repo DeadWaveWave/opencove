@@ -3,7 +3,6 @@ import {
   PanOnScrollMode,
   ReactFlow,
   SelectionMode,
-  useStore,
   useStoreApi,
   type Edge,
   type Node,
@@ -15,7 +14,11 @@ import { MAX_CANVAS_ZOOM, MIN_CANVAS_ZOOM } from './constants'
 import type { WorkspaceCanvasViewProps } from './WorkspaceCanvasView.types'
 import { useActiveExplorerSpace } from './hooks/useActiveExplorerSpace'
 import { useWorkspaceCanvasGlobalDismissals } from './hooks/useGlobalDismissals'
-import { useCanvasUiCommands, useReadCanvasDocument } from '../../store/canvasStoreContext'
+import {
+  useCanvasSelection,
+  useCanvasUiCommands,
+  useReadCanvasDocument,
+} from '../../store/canvasStoreContext'
 import { useWorkspaceCanvasLabelColorFilter } from './hooks/useLabelColorFilter'
 import { useViewportDprSnapping } from './hooks/useViewportDprSnapping'
 import { useSpaceWorktreeBusyLabels } from './hooks/useSpaceWorktreeBusyLabels'
@@ -33,8 +36,10 @@ import { WorkspaceSpaceExplorerOverlay } from './view/WorkspaceSpaceExplorerOver
 import { WorkspaceSpaceQuickPreview } from './view/WorkspaceSpaceQuickPreview'
 import { WorkspaceSpaceRegionsOverlay } from './view/WorkspaceSpaceRegionsOverlay'
 import { WorkspaceCanvasActionBar } from './view/WorkspaceCanvasActionBar'
+import { useShiftKeyHeld } from './view/useShiftKeyHeld'
 import { useCanvasViewPointerEvents } from './hooks/useCanvasViewPointerEvents'
-import { selectDragSurfaceSelectionMode } from '../terminalNode/reactFlowState'
+import { writeViewportInteractionActive } from '../terminalNode/reactFlowState'
+import { selectDragSurfaceMode } from '../../store/canvasStore.selection'
 
 export function WorkspaceCanvasView({
   workspaceId,
@@ -69,7 +74,6 @@ export function WorkspaceCanvasView({
   onSelectionDragStop,
   isTrackpadCanvasMode,
   useManualCanvasWheelGestures,
-  isShiftPressed,
   spaceVisuals,
   spaceFramePreview,
   openExplorerSpaceId,
@@ -156,9 +160,15 @@ export function WorkspaceCanvasView({
   closeNodesById,
 }: WorkspaceCanvasViewProps): React.JSX.Element {
   const reactFlowStore = useStoreApi()
-  const isDragSurfaceSelectionMode = useStore(selectDragSurfaceSelectionMode)
-  const { labelColorFilter, setLabelColorFilter, usedLabelColors, filteredNodes, filteredEdges } =
-    useWorkspaceCanvasLabelColorFilter({ nodes, edges, spaces })
+  const isShiftPressed = useShiftKeyHeld()
+  const isDragSurfaceSelectionMode = useCanvasSelection(selectDragSurfaceMode)
+  const {
+    labelColorFilter,
+    toggleLabelColorFilter,
+    usedLabelColors,
+    filteredNodes,
+    filteredEdges,
+  } = useWorkspaceCanvasLabelColorFilter({ nodes, edges, spaces })
   const busyOperationBySpaceId = useSpaceWorktreeBusyLabels(spaceWorktreeOperations)
 
   const ui = useCanvasUiCommands()
@@ -230,14 +240,10 @@ export function WorkspaceCanvasView({
         onNodeDragStop={onNodeDragStop}
         onSelectionDragStop={onSelectionDragStop}
         onMoveStart={() => {
-          reactFlowStore.setState({
-            coveViewportInteractionActive: true,
-          } as unknown as Parameters<typeof reactFlowStore.setState>[0])
+          writeViewportInteractionActive(reactFlowStore, true)
         }}
         onMoveEnd={() => {
-          reactFlowStore.setState({
-            coveViewportInteractionActive: false,
-          } as unknown as Parameters<typeof reactFlowStore.setState>[0])
+          writeViewportInteractionActive(reactFlowStore, false)
           snapViewport()
         }}
         selectionMode={SelectionMode.Partial}
@@ -341,7 +347,7 @@ export function WorkspaceCanvasView({
         onToggleLabelColorFilter={color => {
           ui.closeMenus()
           clearNodeSelection()
-          setLabelColorFilter(previous => (previous === color ? null : color))
+          toggleLabelColorFilter(color)
         }}
         selectedNodeCount={selectedNodeCount}
       />

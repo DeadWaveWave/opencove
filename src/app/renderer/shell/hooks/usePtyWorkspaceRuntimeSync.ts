@@ -9,10 +9,14 @@ import type { AgentHookInstallState, TerminalSessionStateSource } from '@shared/
 import { truncateScrollback } from '@contexts/workspace/presentation/renderer/components/terminalNode/scrollback'
 import { useScrollbackStore } from '@contexts/workspace/presentation/renderer/store/useScrollbackStore'
 import { scheduleNodeScrollbackWrite } from '@contexts/workspace/presentation/renderer/utils/persistence/scrollbackSchedule'
-import { applyRuntimeObservation } from '@contexts/workspace/presentation/renderer'
+import {
+  applyRuntimeObservation,
+  createWorkerCapabilitiesReader,
+} from '@contexts/workspace/presentation/renderer'
 import { getPtyEventHub } from '../utils/ptyEventHub'
 import { useAppStore } from '../store/useAppStore'
 import { isAgentTreatedNode } from '@contexts/workspace/presentation/renderer/utils/terminalAgentOverlay'
+import { createLegacyAgentExitWriter } from './legacyAgentExitWriter'
 import { createTerminalAgentWatcherOwner } from '../utils/terminalAgentWatcherOwner'
 import { createTerminalAgentOverlayReconciliationOwner } from '../utils/terminalAgentOverlayReconciliationOwner'
 import {
@@ -139,55 +143,6 @@ export function updateWorkspacesWithTerminalGeometry({
         data: {
           ...node.data,
           terminalGeometry: { cols, rows },
-        },
-      }
-    })
-
-    if (!workspaceDidChange) {
-      return workspace
-    }
-
-    didChange = true
-    return { ...workspace, nodes: nextNodes }
-  })
-
-  return { nextWorkspaces, didChange }
-}
-
-export function updateWorkspacesWithAgentExit({
-  workspaces,
-  sessionId,
-  exitCode,
-  now,
-}: {
-  workspaces: readonly WorkspaceState[]
-  sessionId: string
-  exitCode: number
-  now: string
-}): { nextWorkspaces: WorkspaceState[]; didChange: boolean } {
-  let didChange = false
-
-  const nextWorkspaces = workspaces.map(workspace => {
-    let workspaceDidChange = false
-
-    const nextNodes = workspace.nodes.map(node => {
-      if (node.data.kind !== 'agent' || node.data.sessionId !== sessionId) {
-        return node
-      }
-
-      if (node.data.status === 'stopped') {
-        return node
-      }
-
-      workspaceDidChange = true
-
-      return {
-        ...node,
-        data: {
-          ...node.data,
-          status: exitCode === 0 ? ('exited' as const) : ('failed' as const),
-          endedAt: now,
-          exitCode,
         },
       }
     })
@@ -376,22 +331,18 @@ export function usePtyWorkspaceRuntimeSync(): void {
       })
     })
 
+    // @compat agent-exit-renderer-writer
+    const exitWriter = createLegacyAgentExitWriter({
+      readCapabilities: createWorkerCapabilitiesReader(),
+    })
     const unsubscribeExit = ptyEventHub.onExit(event => {
       appendInactiveTerminalChunk(
         event.sessionId,
         `\r\n[process exited with code ${event.exitCode}]\r\n`,
       )
 
-      const now = new Date().toISOString()
-      applyRuntimeObservation(workspaces => {
-        const result = updateWorkspacesWithAgentExit({
-          workspaces,
-          sessionId: event.sessionId,
-          exitCode: event.exitCode,
-          now,
-        })
-        return { ...result, durableDidChange: result.didChange }
-      })
+      // The Worker records the exit; only a Worker that cannot gets the renderer's write.
+      void exitWriter.onExit(event)
     })
 
     return () => {

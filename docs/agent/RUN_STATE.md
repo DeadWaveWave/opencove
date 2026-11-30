@@ -14,11 +14,14 @@ reuses `resolveAgentRunStateAuthority`; transport and consumers do not choose be
 | Event epoch and sequence                          | Executing Worker registry       | Accepted snapshot/turn transition                           | New Worker epoch; re-query                 |
 | Session-to-node/project/Space association         | Registry binding projection     | Initial durable read and successful workspace writes        | Durable session binding, never node status |
 | Durable node metadata                             | Existing workspace owner        | Existing workspace mutations                                | Existing persistence                       |
-| Badges and node status                            | Existing UI projection          | Decided runtime snapshots and existing lifecycle projection | Not a run-state authority                  |
+| Badges                                            | UI projection                   | Decided runtime snapshots and the persisted lifecycle       | Not a run-state authority                  |
 
-This change does not alter how `node.status` is persisted. Runtime observations stay separate; unknown
-remains explicit in the Control Surface snapshot, not a new UI label or durable node status.
-An unknown snapshot leaves the legacy UI observation/node-status projection unchanged. Persisted nodes alone do not create live
+Run state does not write `node.status`. The persisted lifecycle (`running`/`standby` while the process
+runs, `exited`/`failed` with `exitCode` and `endedAt` after it ends) is recorded by the Worker that
+observed the PTY exit, separately from the run state; see
+[Agent runtime state](../architecture/RECOVERY_MODEL.md#agent-runtime-state). Unknown remains explicit
+in the Control Surface snapshot, not a new UI label or durable node status.
+An unknown snapshot leaves the UI observation/node-status projection unchanged. Persisted nodes alone do not create live
 agent sessions. A session needs live provider metadata or a provider observation before registration.
 
 ## Invariants
@@ -281,8 +284,8 @@ remains useful for observation but never authorizes prompting.
 `agent.finalMessage` (interact scope) reads private per-incarnation ended history;
 `agent.get/list` and `agent.state_changed` / `agent.turn_completed` remain content-free.
 The registry inserts history synchronously before notifying fences or publishing the
-completion. Remote wait --turn uses mirrored snapshots/events only; older remote
-turns must be checked on the Worker that runs them. Exact remote history requests
+completion. Remote wait --turn uses mirrored snapshots/events only; OpenCove keeps
+no turn history for agents that run on another Worker. Exact remote history requests
 report `remote_history_unavailable`, without implying eviction or restart. No
 cross-Worker history routing is added. Local memory retains up to 60 ends and 512 KiB per
 incarnation, evicting whole records. Replacement/retirement/disposal release that cache;
@@ -358,7 +361,7 @@ memory-only (`retention_backlog`) while bounded cleanup makes room for future re
 Deleting the node removes queryable OpenCove history, including caches; it does not
 erase provider transcripts, existing backups or forensic remnants.
 `opencove agent history clear --node <selector>` (`agent.history.clear`, interact scope) deletes the node’s archived and in-memory replies across retained incarnations, leaving the node, provider transcripts, backups, run state, active turns and delivery records unchanged; later ends store normally, and archive unavailability clears memory but exits 1. Unqualified reads, prompt-ID selectors and labelled transcript fallback
-retain current-incarnation semantics. Remote history is not routed across Workers.
+retain current-incarnation semantics. OpenCove keeps no turn history for agents on another Worker, and history is not routed across Workers.
 
 Live prompt readiness after a new-ID Claude `/clear` belongs to the executing Worker's
 volatile conversation owner, independently of the saved restart target. Clear creates no
