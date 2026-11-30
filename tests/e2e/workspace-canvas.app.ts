@@ -289,6 +289,48 @@ async function closeElectronAppAndCleanup(
   }
 }
 
+async function prepareAppProfileDirectories(userDataDir: string): Promise<void> {
+  const profileDirectories = ['home', 'config', 'cache', 'runtime']
+  for (const name of profileDirectories) {
+    await mkdir(path.join(userDataDir, name), {
+      recursive: true,
+      ...(name === 'runtime' ? { mode: 0o700 } : {}),
+    })
+  }
+}
+
+/** The environment `launchApp` gives Electron; a test that spawns the app itself must use the same. */
+export function resolveAppLaunchEnvironment(options: {
+  userDataDir: string
+  launchMode: E2EWindowMode
+  env?: Record<string, string | undefined>
+}): Record<string, string> {
+  const { userDataDir } = options
+  const testHomeDir = path.join(userDataDir, 'home')
+  return {
+    ...INITIAL_E2E_PROCESS_ENV,
+    NODE_ENV: 'test',
+    HOME: testHomeDir,
+    USERPROFILE: testHomeDir,
+    XDG_CONFIG_HOME: path.join(userDataDir, 'config'),
+    XDG_CACHE_HOME: path.join(userDataDir, 'cache'),
+    XDG_RUNTIME_DIR: path.join(userDataDir, 'runtime'),
+    OPENCOVE_TEST_WORKSPACE: testWorkspacePath,
+    OPENCOVE_TEST_USER_DATA_DIR: userDataDir,
+    OPENCOVE_TEST_AGENT_STUB_SCRIPT: testAgentStubScriptPath,
+    OPENCOVE_TEST_NODE_EXECUTABLE: process.execPath,
+    OPENCOVE_TEST_CLAUDE_HOOK_INSTALL_FAILURE: '1',
+    OPENCOVE_E2E_WINDOW_MODE: options.launchMode,
+    ...(shouldDisableElectronSandboxForLinuxCi() ? { ELECTRON_DISABLE_SANDBOX: '1' } : {}),
+    ...copyDefinedEnv(options.env ?? {}),
+  }
+}
+
+/** Arguments for spawning the app directly (the Electron binary comes from `require('electron')`). */
+export function resolveAppLaunchArguments(): string[] {
+  return resolveElectronLaunchArgs()
+}
+
 async function launchAppInMode(
   launchMode: E2EWindowMode,
   options: {
@@ -305,14 +347,7 @@ async function launchAppInMode(
   // The complete launch owns the profile until an app is ready. Failed attempts
   // must close their processes without deleting state needed by the next attempt.
   let cleanupUserDataDir = false
-  const testHomeDir = path.join(userDataDir, 'home')
-  const testConfigDir = path.join(userDataDir, 'config')
-  const testCacheDir = path.join(userDataDir, 'cache')
-  const testRuntimeDir = path.join(userDataDir, 'runtime')
-  await mkdir(testHomeDir, { recursive: true })
-  await mkdir(testConfigDir, { recursive: true })
-  await mkdir(testCacheDir, { recursive: true })
-  await mkdir(testRuntimeDir, { recursive: true, mode: 0o700 })
+  await prepareAppProfileDirectories(userDataDir)
   let electronApp: ElectronApplication | null = null
   const attachCrashDumps = await captureElectronCrashDumps(userDataDir)
 
@@ -326,21 +361,7 @@ async function launchAppInMode(
       args: resolveElectronLaunchArgs(options.deviceScaleFactor),
       recordVideo: options.recordVideo,
       env: {
-        ...INITIAL_E2E_PROCESS_ENV,
-        NODE_ENV: 'test',
-        HOME: testHomeDir,
-        USERPROFILE: testHomeDir,
-        XDG_CONFIG_HOME: testConfigDir,
-        XDG_CACHE_HOME: testCacheDir,
-        XDG_RUNTIME_DIR: testRuntimeDir,
-        OPENCOVE_TEST_WORKSPACE: testWorkspacePath,
-        OPENCOVE_TEST_USER_DATA_DIR: userDataDir,
-        OPENCOVE_TEST_AGENT_STUB_SCRIPT: testAgentStubScriptPath,
-        OPENCOVE_TEST_NODE_EXECUTABLE: process.execPath,
-        OPENCOVE_TEST_CLAUDE_HOOK_INSTALL_FAILURE: '1',
-        OPENCOVE_E2E_WINDOW_MODE: launchMode,
-        ...(shouldDisableElectronSandboxForLinuxCi() ? { ELECTRON_DISABLE_SANDBOX: '1' } : {}),
-        ...envOverrides,
+        ...resolveAppLaunchEnvironment({ userDataDir, launchMode, env: envOverrides }),
         ...coreLimitLaunch?.env,
       },
     })
