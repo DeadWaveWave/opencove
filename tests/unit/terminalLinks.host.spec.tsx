@@ -315,3 +315,35 @@ describe('terminal link action boundary', () => {
     expect(screen.getByRole('button', { name: 'Copy', exact: true })).toHaveFocus()
   })
 })
+
+it('discards a fallback result when any joined row has gone stale', async () => {
+  let finish!: (value: { kind: 'file' }) => void
+  let current = true
+  stat.mockResolvedValueOnce({ reason: 'not_found' }).mockReturnValueOnce(
+    new Promise(resolve => {
+      finish = resolve
+    }),
+  )
+  const onOpenFileLink = vi.fn()
+  render(
+    <TerminalLinkHost
+      containerRef={{ current: container }}
+      sessionId="one"
+      options={{ onOpenFileLink }}
+    />,
+  )
+  dispatch(
+    intent({
+      target: {
+        kind: 'file',
+        path: '/repo/Sources/a.ts',
+        fallback: { kind: 'file', rawTarget: '/repo/ources/a.ts' },
+      },
+      isCurrent: () => current,
+    }),
+  )
+  await waitFor(() => expect(stat).toHaveBeenCalledTimes(2))
+  current = false
+  await act(async () => finish({ kind: 'file' }))
+  expect(onOpenFileLink).not.toHaveBeenCalled()
+})

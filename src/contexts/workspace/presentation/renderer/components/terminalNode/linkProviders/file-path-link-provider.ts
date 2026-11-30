@@ -1,4 +1,4 @@
-import type { ILink, ILinkProvider, Terminal } from '@xterm/xterm'
+import type { IBufferRange, ILink, ILinkProvider, Terminal } from '@xterm/xterm'
 import {
   detectLinks,
   detectLinkSuffixes,
@@ -16,6 +16,7 @@ import {
   type TerminalDetectedLink,
   type TerminalLinkProviderOptions,
   type TerminalLinkTarget,
+  type TerminalLinkSnapshot,
 } from './terminal-link-snapshot'
 import { CJK_LINK_BOUNDARY_PUNCTUATION, CJK_LINK_TRAILING_PUNCTUATION } from './link-boundaries'
 
@@ -135,6 +136,40 @@ export function detectTerminalFilePaths(text: string, os: OperatingSystem): File
   return matches.sort((left, right) => left.startIndex - right.startIndex)
 }
 
+function bufferRangesOverlap(left: IBufferRange, right: IBufferRange): boolean {
+  const before = (a: IBufferRange['end'], b: IBufferRange['start']) =>
+    a.y < b.y || (a.y === b.y && a.x < b.x)
+  return !before(left.end, right.start) && !before(right.end, left.start)
+}
+
+function fileLinksInSnapshot(
+  snapshot: TerminalLinkSnapshot,
+  bufferLineNumber: number,
+  os: OperatingSystem,
+  crossingOnly = false,
+): TerminalDetectedLink[] {
+  return detectTerminalFilePaths(snapshot.text, os).flatMap(match => {
+    if (
+      crossingOnly &&
+      !snapshot.hardBreaks.some(index => match.startIndex < index && index < match.endIndex)
+    ) {
+      return []
+    }
+    const range = terminalLinkRange(snapshot, match.startIndex, match.endIndex)
+    if (!range || bufferLineNumber < range.start.y || bufferLineNumber > range.end.y) {
+      return []
+    }
+    return [
+      {
+        text: snapshot.text.slice(match.startIndex, match.endIndex),
+        range,
+        target: match.target,
+        snapshot,
+      },
+    ]
+  })
+}
+
 export class FilePathLinkProvider implements ILinkProvider {
   constructor(
     private readonly terminal: Terminal,
@@ -150,25 +185,33 @@ export class FilePathLinkProvider implements ILinkProvider {
   ) {}
 
   getLinks(bufferLineNumber: number): TerminalDetectedLink[] {
-    const snapshot = readTerminalLinkSnapshot(this.terminal, bufferLineNumber)
-    if (!snapshot) {
+    const original = readTerminalLinkSnapshot(this.terminal, bufferLineNumber)
+    if (!original) {
       return []
     }
     const os = this.options.getSourceOS?.() ?? getCurrentOS()
-    return detectTerminalFilePaths(snapshot.text, os).flatMap(match => {
-      const range = terminalLinkRange(snapshot, match.startIndex, match.endIndex)
-      if (!range || bufferLineNumber < range.start.y || bufferLineNumber > range.end.y) {
-        return []
+    const fragments = fileLinksInSnapshot(original, bufferLineNumber, os)
+    // Joining across hard newlines is speculative: a chain over the scan budget (null) or with no
+    // hard break leaves exactly the links the row has without joining.
+    const joined = readTerminalLinkSnapshot(this.terminal, bufferLineNumber, true)
+    if (!joined || joined.hardBreaks.length === 0) {
+      return fragments
+    }
+    const candidates = fileLinksInSnapshot(joined, bufferLineNumber, os, true).map(link => {
+      const fragment = fragments.find(candidate => bufferRangesOverlap(candidate.range, link.range))
+      if (fragment?.target.kind !== 'file' || link.target.kind !== 'file') {
+        return link
       }
-      return [
-        {
-          text: snapshot.text.slice(match.startIndex, match.endIndex),
-          range,
-          target: match.target,
-          snapshot,
-        },
-      ]
+      const { path, ...selection } = fragment.target
+      return { ...link, target: { ...link.target, fallback: { ...selection, rawTarget: path } } }
     })
+    return [
+      ...candidates,
+      ...fragments.filter(
+        fragment =>
+          !candidates.some(candidate => bufferRangesOverlap(fragment.range, candidate.range)),
+      ),
+    ]
   }
 
   provideLinks(bufferLineNumber: number, callback: (links: ILink[] | undefined) => void): void {

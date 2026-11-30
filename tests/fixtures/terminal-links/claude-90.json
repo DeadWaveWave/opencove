@@ -1,0 +1,68 @@
+{
+  "provider": "claude",
+  "version": "2.1.331",
+  "cols": 90,
+  "raw": "⏺\u001b[3GPROSE_BEGIN\u001b[15G说明（Sources/a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a\r\u001b[2C\u001b[1B中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b\r\u001b[2C\u001b[1B文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a\r\u001b[2C\u001b[1B中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文/ACPClient.swift:2963）。\u001b[82GPROSE_END\r\u001b[2C\u001b[2B-\u001b[5GLIST_BEGIN\u001b[16G说明（Sources/a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a\r\u001b[4C\u001b[1B中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中\r\u001b[4C\u001b[1Bb文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b\r\u001b[4C\u001b[1B文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文/ACPClient.swift:2963）。\r\u001b[4C\u001b[1BLIST_END",
+  "rows": [
+    {
+      "text": "⏺ PROSE_BEGIN 说明（Sources/a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a",
+      "isWrapped": false,
+      "lastFilled": 89,
+      "indent": 0
+    },
+    {
+      "text": "  中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b",
+      "isWrapped": false,
+      "lastFilled": 89,
+      "indent": 2
+    },
+    {
+      "text": "  文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a",
+      "isWrapped": false,
+      "lastFilled": 89,
+      "indent": 2
+    },
+    {
+      "text": "  中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文/ACPClient.swift:2963）。 PROSE_END",
+      "isWrapped": false,
+      "lastFilled": 90,
+      "indent": 2
+    },
+    {
+      "text": "",
+      "isWrapped": false,
+      "lastFilled": 0,
+      "indent": 0
+    },
+    {
+      "text": "  - LIST_BEGIN 说明（Sources/a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a",
+      "isWrapped": false,
+      "lastFilled": 90,
+      "indent": 2
+    },
+    {
+      "text": "    中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中",
+      "isWrapped": false,
+      "lastFilled": 90,
+      "indent": 4
+    },
+    {
+      "text": "    b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b",
+      "isWrapped": false,
+      "lastFilled": 89,
+      "indent": 4
+    },
+    {
+      "text": "    文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文a中b文/ACPClient.swift:2963）。",
+      "isWrapped": false,
+      "lastFilled": 85,
+      "indent": 4
+    },
+    {
+      "text": "    LIST_END",
+      "isWrapped": false,
+      "lastFilled": 12,
+      "indent": 4
+    }
+  ]
+}
