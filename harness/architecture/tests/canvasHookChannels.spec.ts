@@ -312,6 +312,22 @@ export function useDeep(p: Deep): void {
   void p
 }`,
   },
+  'mapReadonlyAnonymous.ts': {
+    ruleId: REF_ID,
+    found: 'useReadonlyAnonymous parameter p.r: ',
+    source: `import type { RefObject } from 'react'
+export function useReadonlyAnonymous(p: Readonly<{ r: RefObject<number> }>): void {
+  void p
+}`,
+  },
+  'mapPartialSrc.ts': {
+    ruleId: REF_ID,
+    found: 'usePartialSrc parameter p.held: ',
+    source: `import type { SrcProps } from './srcProps'
+export function usePartialSrc(p: Partial<SrcProps>): void {
+  void p
+}`,
+  },
 }
 
 const ALLOWED: Record<string, string> = {
@@ -354,6 +370,23 @@ type Dispatch<T> = (value: T) => void
 export function useLocalDispatch(set: Dispatch<SetStateAction<number>>): void {
   void set
 }`,
+  'libReadonlyCss.ts': `import type { CSSProperties } from 'react'
+export function useCss(style: Readonly<CSSProperties>): void {
+  void style
+}`,
+  'libComponentProps.ts': `import type { ComponentProps } from 'react'
+export function useDivProps(props: ComponentProps<'div'>): void {
+  void props
+}`,
+  'libPartialAttributes.ts': `import type { HTMLAttributes } from 'react'
+export function useAttributes(attributes: Partial<HTMLAttributes<HTMLDivElement>>): void {
+  void attributes
+}`,
+  'libOnlyShape.ts': `import type { LibProps } from 'fixture-lib'
+export function useLibShape(a: Readonly<LibProps>, b: Partial<Pick<LibProps, 'held'>>): void {
+  void a
+  void b
+}`,
   'useThing.spec.ts': `import type { MutableRefObject } from 'react'
 export function useSpecOnly(ref: MutableRefObject<boolean>): void {
   void ref
@@ -362,6 +395,14 @@ export function useSpecOnly(ref: MutableRefObject<boolean>): void {
 
 function fixtureFiles() {
   const files: Record<string, string> = {
+    [`${HOOKS}/srcProps.ts`]: `import type { RefObject } from 'react'
+export type SrcProps = { held: RefObject<number> }`,
+    'node_modules/fixture-lib/package.json': JSON.stringify({
+      name: 'fixture-lib',
+      types: 'index.d.ts',
+    }),
+    'node_modules/fixture-lib/index.d.ts':
+      'export interface LibProps { held: { current: number } }',
     'src/contexts/workspace/presentation/renderer/components/other/useOutside.ts': `import type { MutableRefObject } from 'react'
 export function useOutside(ref: MutableRefObject<boolean>): void {
   void ref
@@ -476,6 +517,20 @@ export function useTwin(p: { a: Inner; b: Inner }): void {
     expect(hits.map(item => item.found.replace(/: .*/, '')).sort()).toEqual([
       'useTwin parameter p.a.r',
       'useTwin parameter p.b.r',
+    ])
+  }, 60_000)
+
+  it('reports both paths of one library-instantiated type used twice', async () => {
+    const hits = await audit({
+      [`${HOOKS}/mapTwoPaths.ts`]: `import type { RefObject } from 'react'
+type Props = { r: RefObject<number> }
+export function useTwoPaths(p: { a: Readonly<Props>; b: Readonly<Props> }): void {
+  void p
+}`,
+    })
+    expect(hits.map(item => item.found.replace(/: .*/, '')).sort()).toEqual([
+      'useTwoPaths parameter p.a.r',
+      'useTwoPaths parameter p.b.r',
     ])
   }, 60_000)
 
