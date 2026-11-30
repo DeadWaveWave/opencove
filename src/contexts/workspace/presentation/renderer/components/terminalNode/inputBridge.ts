@@ -284,6 +284,16 @@ export function handleTerminalCustomKeyEvent({
   isBracketedPasteMode?: () => boolean
   terminal: TerminalClipboardController
 }): boolean {
+  const consumeKeyInput = (data: string): false => {
+    // Returning false only skips xterm processing; native textarea edits would corrupt IME offsets.
+    event.preventDefault()
+    if (event.type === 'keydown') {
+      ptyWriteQueue.enqueue(data)
+      ptyWriteQueue.flush()
+    }
+    return false
+  }
+
   if (
     event.key === 'Enter' &&
     event.shiftKey &&
@@ -291,20 +301,13 @@ export function handleTerminalCustomKeyEvent({
     !event.ctrlKey &&
     !event.metaKey
   ) {
-    if (event.type === 'keydown') {
-      ptyWriteQueue.enqueue('\u001b\r')
-      ptyWriteQueue.flush()
-    }
-
-    return false
+    return consumeKeyInput('\u001b\r')
   }
 
   if (event.type === 'keydown') {
     const macRemap = getMacKeyboardRemap(event, platformInfo)
     if (macRemap !== null) {
-      ptyWriteQueue.enqueue(macRemap)
-      ptyWriteQueue.flush()
-      return false
+      return consumeKeyInput(macRemap)
     }
   }
 

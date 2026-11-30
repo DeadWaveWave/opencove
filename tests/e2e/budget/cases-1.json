@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 172,
+  "count": 173,
   "entries": {
     "tests/e2e/agent-hook-relay.spec.ts › codex executes Electron hooks through the real launch path and retains keyboard input": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/agent.prompt.real-codex.daemon.spec.ts › Codex orchestration beside a shared app-server daemon › default hooks complete prompts while the daemon stays healthy; delete reaps the agent tree": "Desktop: pre-restructure inventory; existing assertions retained",
@@ -154,6 +154,7 @@
     "tests/e2e/workspace-canvas.terminal-device-pixel-ratio.spec.ts › Workspace Canvas - Terminal effective DPR › keeps terminal DPR and layout native while changing raster scale on zoom": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.terminal-enter-focus.spec.ts › Workspace Canvas - Terminal Enter Focus › keeps terminal input focused after pressing Enter": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.terminal-find.spec.ts › Workspace Canvas - Terminal Find › opens terminal find via Cmd/Ctrl+F when terminal is focused": "Desktop: pre-restructure inventory; existing assertions retained",
+    "tests/e2e/workspace-canvas.terminal-ime.mac.spec.ts › Terminal IME caret (macOS) › sends composed Chinese after Option+Left instead of the previous line tail": "Desktop: macOS native textarea caret editing and real IME composition must preserve the exact PTY input bytes",
     "tests/e2e/workspace-canvas.terminal-links.documents.spec.ts › opens an existing local file URI directory with the system file manager without a Space": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.terminal-links.fixture-readiness.spec.ts › waits for fixture output when the old prompt contains the same path prefix": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.terminal-links.spec.ts › Workspace Canvas - Terminal Links › modifier link navigation does not also send a mouse gesture to a child TUI": "Desktop: pre-restructure inventory; existing assertions retained",
