@@ -11,8 +11,8 @@ import {
   readCanvasViewport,
   seededWorkspaceId,
   testWorkspacePath,
-  viewStateStorageKey,
 } from './workspace-canvas.helpers'
+import { seedWorkspaceViewport } from './workspace-canvas.viewState'
 import {
   createMaterialFixture,
   MATERIAL_NODE_KINDS,
@@ -367,25 +367,12 @@ test.describe('Workspace Canvas - Spatial Pixel Materials', () => {
           activeSpaceId: 'far-main',
         },
       )
-      await window.evaluate(
-        ({ key, id }) => {
-          window.localStorage.setItem(
-            key,
-            JSON.stringify({
-              activeWorkspaceId: id,
-              workspaces: {
-                [id]: {
-                  viewport: { x: 180, y: 170, zoom: 0.2 },
-                  isMinimapVisible: false,
-                  activeSpaceId: 'far-main',
-                },
-              },
-            }),
-          )
-        },
-        { key: viewStateStorageKey, id: seededWorkspaceId },
+      await seedWorkspaceViewport(
+        window,
+        seededWorkspaceId,
+        { x: 180, y: 170, zoom: 0.2 },
+        { isMinimapVisible: false, activeSpaceId: 'far-main' },
       )
-      await window.reload({ waitUntil: 'domcontentloaded' })
       await expect.poll(async () => (await readCanvasViewport(window)).zoom).toBeCloseTo(0.2, 2)
       const spaces = window.locator('.workspace-space-region')
       await expect(spaces).toHaveCount(4)

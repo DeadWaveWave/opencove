@@ -9,8 +9,8 @@ import {
   seededWorkspaceId,
   selectCoveOption,
   testWorkspacePath,
-  viewStateStorageKey,
 } from './workspace-canvas.helpers'
+import { seedWorkspaceViewport } from './workspace-canvas.viewState'
 import { findEmptyPanePoint } from './workspace-canvas.pane.helpers'
 
 import { copyPluginFixture, installPlugin } from './plugins.local.helpers'
@@ -205,29 +205,16 @@ test.describe('Installed plugin window standard', () => {
       const canvas = await readLocatorClientRect(page.locator('.workspace-canvas .react-flow'))
       // This test covers resize under a transformed canvas, not wheel behavior.
       // Restore a deterministic zoom with enough room around every resize edge.
-      await page.evaluate(
-        ({ key, projectId, viewport }) => {
-          window.localStorage.setItem(
-            key,
-            JSON.stringify({
-              activeWorkspaceId: projectId,
-              workspaces: {
-                [projectId]: { viewport, isMinimapVisible: false, activeSpaceId: null },
-              },
-            }),
-          )
-        },
+      await seedWorkspaceViewport(
+        page,
+        seededWorkspaceId,
         {
-          key: viewStateStorageKey,
-          projectId: seededWorkspaceId,
-          viewport: {
-            x: canvas.width / 2 - (initial.position.x + initial.width / 2) * 0.7,
-            y: canvas.height / 2 - (initial.position.y + initial.height / 2) * 0.7,
-            zoom: 0.7,
-          },
+          x: canvas.width / 2 - (initial.position.x + initial.width / 2) * 0.7,
+          y: canvas.height / 2 - (initial.position.y + initial.height / 2) * 0.7,
+          zoom: 0.7,
         },
+        { isMinimapVisible: false },
       )
-      await page.reload({ waitUntil: 'domcontentloaded' })
       await expect(node.frameLocator('iframe').locator('#invoke')).toBeEnabled()
       await expect.poll(async () => (await readCanvasViewport(page)).zoom).toBe(0.7)
       const zoom = (await readCanvasViewport(page)).zoom
