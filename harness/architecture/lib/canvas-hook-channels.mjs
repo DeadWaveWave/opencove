@@ -72,10 +72,26 @@ function isAllowedRefTarget(checker, current, allowedTargets) {
 
 function isDeclaredInSource(root, type) {
   const symbol = type.aliasSymbol ?? type.symbol
-  return (symbol?.declarations ?? []).some(declaration => {
-    const path = relative(root, declaration.getSourceFile().fileName).replaceAll('\\', '/')
-    return path.startsWith('src/')
-  })
+  return (symbol?.declarations ?? []).some(declaration =>
+    relative(root, declaration.getSourceFile().fileName).replaceAll('\\', '/').startsWith('src/'),
+  )
+}
+
+// Opaque: a named interface or class declared outside `src/` (ReactFlowInstance, DOM types). Every
+// other type is walked, including library aliases and mapped types (Record, Partial, Readonly,
+// Pick, Omit), which transform a type of ours.
+function isOpaqueLibraryType(root, type) {
+  const declarations = type.symbol?.declarations ?? []
+  return (
+    declarations.length > 0 &&
+    declarations.every(
+      declaration =>
+        (ts.isInterfaceDeclaration(declaration) || ts.isClassDeclaration(declaration)) &&
+        !relative(root, declaration.getSourceFile().fileName)
+          .replaceAll('\\', '/')
+          .startsWith('src/'),
+    )
+  )
 }
 
 function typeArgumentsOf(checker, type) {
@@ -100,13 +116,30 @@ function describeStep(checker, type, index) {
 }
 
 function walk(context, type, path, depth, ancestors, location) {
-  const { checker, allowedTargets, root, found } = context
+  const { checker, allowedTargets, root, found, reached } = context
   if (depth > MAX_DEPTH || ancestors.includes(type)) {
+    return
+  }
+  // Primitives, literals and enums cannot hold a channel; large literal unions stay cheap.
+  if (
+    !(
+      type.flags &
+      (ts.TypeFlags.Object | ts.TypeFlags.UnionOrIntersection | ts.TypeFlags.TypeParameter)
+    )
+  ) {
     return
   }
   if (type.isUnionOrIntersection()) {
     for (const member of type.types) {
       walk(context, member, path, depth, ancestors, location)
+    }
+    return
+  }
+  if (type.flags & ts.TypeFlags.TypeParameter) {
+    // A type parameter is what its constraint allows; an unconstrained one is unknown, a leaf.
+    const constraint = checker.getBaseConstraintOfType(type)
+    if (constraint && constraint !== type) {
+      walk(context, constraint, path, depth, ancestors, location)
     }
     return
   }
@@ -139,8 +172,27 @@ function walk(context, type, path, depth, ancestors, location) {
     })
     return
   }
-  if (!(type.flags & ts.TypeFlags.Object) || !isDeclaredInSource(root, type)) {
+  if (!(type.flags & ts.TypeFlags.Object) || isOpaqueLibraryType(root, type)) {
     return
+  }
+  // Library shapes (DOM, props, mapped types over them) are huge and repeat: judge each once per
+  // target, at the shallowest depth it is reached. Types of ours are always walked in full, so
+  // every path to a channel is reported.
+  if (!isDeclaredInSource(root, type)) {
+    if ((reached.get(type) ?? Infinity) <= depth) {
+      return
+    }
+    reached.set(type, depth)
+  }
+  for (const info of checker.getIndexInfosOfType(type)) {
+    walk(
+      context,
+      info.type,
+      `${path}[${checker.typeToString(info.keyType)}]`,
+      depth + 1,
+      nextAncestors,
+      location,
+    )
   }
   for (const property of checker.getPropertiesOfType(type)) {
     walk(
@@ -174,7 +226,14 @@ function collectSubjects(checker, sourceFile) {
       candidate => candidate.getSourceFile() === sourceFile,
     )
     if (declaration && symbol.flags & ts.SymbolFlags.Value) {
-      add(exported.name === 'default' ? symbol.name : exported.name, declaration, symbol)
+      const own = ts.getNameOfDeclaration(declaration)
+      const name =
+        exported.name !== 'default'
+          ? exported.name
+          : own && ts.isIdentifier(own)
+            ? own.text
+            : symbol.name
+      add(name, declaration, symbol)
     }
   }
   const visit = node => {
@@ -211,7 +270,7 @@ export function canvasHookChannelViolations({ root, config, files, relativeOf })
   const allowedTargets = (config.allowedRefTargets ?? [])
     .map(name => resolveGlobalType(checker, first, name))
     .filter(Boolean)
-  const context = { checker, allowedTargets, root, found: [] }
+  const context = { checker, allowedTargets, root, found: [], reached: new Map() }
   const violations = []
   const seen = new Set()
   const used = new Set()
@@ -240,6 +299,7 @@ export function canvasHookChannelViolations({ root, config, files, relativeOf })
         })
         for (const target of targets) {
           context.found = []
+          context.reached = new Map()
           walk(context, target.type, target.label, 0, [], subject.node)
           for (const hit of context.found) {
             const key = `${relativePath}|${subject.name}|${hit.path}`

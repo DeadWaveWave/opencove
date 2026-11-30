@@ -380,7 +380,11 @@ describe('canvasHookChannels', () => {
   it('flags every dodge and no allowed form, reading types and not names', async () => {
     const violations = await audit(fixtureFiles())
     const byFile = new Map(violations.map(item => [item.file, item]))
-    expect(violations).toHaveLength(Object.keys(FLAGGED).length)
+    expect(violations.map(item => item.file).sort()).toEqual(
+      Object.keys(FLAGGED)
+        .map(name => `${HOOKS}/${name}`)
+        .sort(),
+    )
     for (const [name, entry] of Object.entries(FLAGGED)) {
       const hit = byFile.get(`${HOOKS}/${name}`)
       expect(hit, name).toBeDefined()
@@ -458,6 +462,20 @@ export function useTwo(first: RefObject<number>, second: RefObject<string>) {
       'useTwo return.again',
       'useTwo return.x',
       'useTwo return.y',
+    ])
+  }, 60_000)
+
+  it('reports every path to a channel through types of ours, even when a type repeats', async () => {
+    const hits = await audit({
+      [`${HOOKS}/twin.ts`]: `import type { RefObject } from 'react'
+type Inner = { r: RefObject<number> }
+export function useTwin(p: { a: Inner; b: Inner }): void {
+  void p
+}`,
+    })
+    expect(hits.map(item => item.found.replace(/: .*/, '')).sort()).toEqual([
+      'useTwin parameter p.a.r',
+      'useTwin parameter p.b.r',
     ])
   }, 60_000)
 

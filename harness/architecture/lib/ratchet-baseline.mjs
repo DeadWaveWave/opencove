@@ -121,6 +121,12 @@ export function evaluateRatchet({ report, config, baseline }) {
       if (error.found) {
         lines.push(`  found: ${error.found}`)
       }
+      if (error.expected) {
+        lines.push(`  expected: ${error.expected}`)
+      }
+      if (error.doc) {
+        lines.push(`  doc: ${error.doc}`)
+      }
     }
     sections.push(`${lines.join('\n')}\n`)
   }
