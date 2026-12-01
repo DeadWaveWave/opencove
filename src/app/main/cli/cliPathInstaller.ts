@@ -114,9 +114,9 @@ ELECTRON_RUN_AS_NODE=1 "$ELECTRON_BIN" "$CLI_SCRIPT" "$@"
 /**
  * The extensionless launcher Git Bash and other MSYS shells run by name (a shell does not run a
  * `.cmd` file bare), as npm's cmd-shim writes beside `name.cmd`. Its paths are Windows paths in a
- * UTF-8 script, so no sidecar or variable is needed. The existence checks go through `cygpath`,
- * the run does not: the stand-in is a Windows program and takes the Windows form. Messages use
- * printf, as a backslash path must not meet an `echo` that expands escapes.
+ * UTF-8 script, so no sidecar or variable is needed, and Git Bash tests and runs them as they are
+ * (measured on windows-2022; cmd-shim's `cygpath` is for a path it builds from its own folder).
+ * Messages use printf, as a backslash path must not meet an `echo` that expands escapes.
  *
  * WSL appends the Windows PATH, so a WSL shell can see and execute this file. There it is not a
  * launcher: it prints where the Windows install is and exits 127, as a missing command does.
@@ -141,9 +141,7 @@ case "$(uname -s 2>/dev/null)" in
     ;;
 esac
 
-native() { cygpath -u "$1" 2>/dev/null || printf '%s\\n' "$1"; }
-
-if [ ! -x "$(native "$ELECTRON_BIN")" ]; then
+if [ ! -x "$ELECTRON_BIN" ]; then
   printf '%s\\n' "[opencove] OpenCove executable not found: $ELECTRON_BIN" >&2
   exit 1
 fi
@@ -151,7 +149,7 @@ fi
 case "$CLI_SCRIPT" in
   *.asar/*|*.asar\\\\*) ;;
   *)
-    if [ ! -f "$(native "$CLI_SCRIPT")" ]; then
+    if [ ! -f "$CLI_SCRIPT" ]; then
       printf '%s\\n' "[opencove] CLI entry not found: $CLI_SCRIPT" >&2
       exit 1
     fi

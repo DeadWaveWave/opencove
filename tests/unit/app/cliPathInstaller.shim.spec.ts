@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -38,7 +38,7 @@ exit "\${STANDIN_EXIT:-0}"
 
   function setup(
     name: string,
-    options: { cygpath?: boolean; electron?: 'present' | 'missing'; script?: string } = {},
+    options: { electron?: 'present' | 'missing'; script?: string } = {},
   ): { shim: string; electron: string; script: string; path: string } {
     const root = join(scratch, `${(counter += 1)}-${name}`)
     mkdirSync(join(root, 'app'), { recursive: true })
@@ -54,18 +54,7 @@ exit "\${STANDIN_EXIT:-0}"
     const shim = join(root, 'opencove')
     writeFileSync(shim, buildWindowsShellShim(electron, script))
     chmodSync(shim, 0o755)
-    let path = `${fakeBin}:/usr/bin:/bin`
-    if (options.cygpath) {
-      // A stand-in for MSYS's cygpath: it records that the shim asked, and returns the path.
-      const bin = join(root, 'cygpath-bin')
-      mkdirSync(bin)
-      writeFileSync(
-        join(bin, 'cygpath'),
-        `#!/bin/sh\necho "$2" >> "${root}/cygpath.log"\necho "$2"\n`,
-      )
-      chmodSync(join(bin, 'cygpath'), 0o755)
-      path = `${bin}:${path}`
-    }
+    const path = `${fakeBin}:/usr/bin:/bin`
     return { shim, electron, script, path }
   }
 
@@ -121,17 +110,6 @@ exit "\${STANDIN_EXIT:-0}"
     expect(result.stdout.trim().split('\n').at(-1)).toBe('[unset]')
   })
 
-  it('asks cygpath for the existence checks and runs the paths it was given', () => {
-    const target = setup('cygpath', { cygpath: true })
-
-    const result = run(target, ['ping'])
-
-    expect(result.status).toBe(0)
-    expect(result.stdout).toContain(`arg:${target.script}`)
-    const asked = readFileSync(join(target.shim, '..', 'cygpath.log'), 'utf8')
-    expect(asked.trim().split('\n')).toEqual([target.electron, target.script])
-  })
-
   it.each([
     '/mnt/c/Program Files/OpenCove/app.asar/out/cli/opencove.mjs',
     String.raw`C:\Program Files\OpenCove\resources\app.asar\out\cli\opencove.mjs`,
@@ -184,19 +162,24 @@ exit "\${STANDIN_EXIT:-0}"
   it('prints a Windows path with backslashes as it is, outside MSYS and inside it', () => {
     const electron = String.raw`C:\Users\a\new\AppData\Local\bin\OpenCove.exe`
     const script = String.raw`C:\Users\a\temp\resources\cli.mjs`
-    const shim = join(scratch, 'backslashes')
-    writeFileSync(shim, buildWindowsShellShim(electron, script))
+    // A file whose name holds backslashes, so the executable check passes on this platform.
+    const present = join(scratch, String.raw`back\new\OpenCove.exe`)
+    writeFileSync(present, '')
+    chmodSync(present, 0o755)
 
-    for (const [uname, expected] of [
-      ['Linux', `OpenCove for Windows is installed at: ${electron}\n`],
-      ['MINGW64_NT-10.0', `OpenCove executable not found: ${electron}\n`],
+    for (const [uname, exe, expected] of [
+      ['Linux', electron, `OpenCove for Windows is installed at: ${electron}\n`],
+      ['MINGW64_NT-10.0', electron, `OpenCove executable not found: ${electron}\n`],
+      ['MINGW64_NT-10.0', present, `CLI entry not found: ${script}\n`],
     ]) {
+      const shim = join(scratch, 'backslashes')
+      writeFileSync(shim, buildWindowsShellShim(exe, script))
       const result = spawnSync('/bin/sh', [shim], {
         encoding: 'utf8',
         env: { PATH: `${fakeBin}:/usr/bin:/bin`, FAKE_UNAME: uname },
       })
 
-      expect(result.stderr, uname).toContain(expected)
+      expect(result.stderr, `${uname} ${exe}`).toContain(expected)
     }
   })
 
