@@ -1,6 +1,10 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import {
+  CHANGELOG_PLACEHOLDER,
+  readReleaseSection,
+} from '../../../scripts/lib/release-changelog.mjs'
 
 const rootDir = resolve(import.meta.dirname, '../../..')
 const stableNotesDir = resolve(rootDir, 'build/release-notes/stable')
@@ -18,6 +22,10 @@ describe('curated stable release notes', () => {
     expect(manifest.channel).toBe('stable')
     const changelog = await readFile(resolve(rootDir, 'CHANGELOG.md'), 'utf8')
     expect(changelog).toContain(`## [${version}] - `)
+    // `pnpm release:*` writes CHANGELOG_PLACEHOLDER into every template line it adds.
+    expect(readReleaseSection(changelog, version)).not.toMatch(
+      new RegExp(`\\b${CHANGELOG_PLACEHOLDER}\\b`),
+    )
   })
 
   it('remain concise, localized, and limited to user-facing change kinds', async () => {
