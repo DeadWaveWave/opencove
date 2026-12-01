@@ -315,7 +315,7 @@ describe('CLI worker lifecycle', () => {
           if (request.id !== 'worker.shutdown') {
             return await reachable(input, init)
           }
-          requests.push({ request, authorization: init?.headers?.authorization })
+          requests.push({ request, authorization: init?.headers?.authorization, at: Date.now() })
           if (options.reject) {
             throw new Error('connection refused')
           }
@@ -522,22 +522,22 @@ describe('CLI worker lifecycle', () => {
         ackingWorker(() => {
           ackedAt = Date.now()
         })
-        let signalledAfter = -1
+        let signalledAt = -1
         let alive = true
-        const t0 = Date.now()
         await runOnFakeClock(() =>
           stopWorkerLifecycle({
             userData: userData2,
             isProcessAlive: pid => pid === 7103 && alive,
             sendSignal: () => {
-              signalledAfter = Date.now() - t0
+              signalledAt = Date.now()
               alive = false
             },
           }),
         )
         expect(ackedAt).toBeGreaterThan(0)
         expect(startedAt).toBeGreaterThan(0)
-        expect(signalledAfter).toBeGreaterThanOrEqual(CONTROL_SURFACE_SHUTDOWN_WATCHDOG_MS)
+        // Counted from the acknowledgement, as the Worker's watchdog is.
+        expect(signalledAt - ackedAt).toBeGreaterThanOrEqual(CONTROL_SURFACE_SHUTDOWN_WATCHDOG_MS)
       })
 
       it('--force keeps its old bound when the Worker acknowledges and stays alive', async () => {
@@ -607,20 +607,23 @@ describe('CLI worker lifecycle', () => {
       it('treats a refused request as undelivered and signals at once, not after the budget', async () => {
         const userDataPath = await createTempUserDataDir()
         await writeWorkerConnection(userDataPath, { pid: 7106, startedBy: 'cli' })
-        installStopAwareFetch({ envelopeError: true })
-        let signalledAfter = -1
+        const requests = installStopAwareFetch({ envelopeError: true })
+        let signalledAt = -1
         let alive = true
-        const t0 = Date.now()
         await runOnFakeClock(() =>
           stopWorkerLifecycle({
             userData: userDataPath,
             isProcessAlive: pid => pid === 7106 && alive,
             sendSignal: () => {
-              signalledAfter = Date.now() - t0
+              signalledAt = Date.now()
               alive = false
             },
           }),
         )
+        // Counted from the request, not from the start: the fake clock also moves while the CLI
+        // reads the profile from disk, which takes longer on a loaded CI runner.
+        expect(requests).toHaveLength(1)
+        const signalledAfter = signalledAt - requests[0].at
         expect(signalledAfter).toBeGreaterThanOrEqual(0)
         expect(signalledAfter).toBeLessThan(10_000)
       })
