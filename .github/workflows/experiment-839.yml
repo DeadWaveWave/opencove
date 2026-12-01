@@ -1,0 +1,46 @@
+name: experiment-839
+on:
+  push:
+    branches: [claude/experiment-839-gitbash]
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.6.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare WSL guest
+        timeout-minutes: 10
+        shell: pwsh
+        run: ./scripts/prepare-wsl-native-arguments.ps1
+      - name: Probe Git Bash facts
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $bash = 'C:\Program Files\Git\bin\bash.exe'
+          & $bash -lc 'uname -s; uname -r; command -v cygpath; locale; echo "PATH=$PATH" | head -c 400'
+          & $bash -lc 'printf "%s" "Ünï 日本" | od -An -tx1'
+          & wsl.exe --distribution $env:OPENCOVE_TEST_WSL_DISTRO --exec /bin/bash -c 'uname -s; uname -r; echo "PATH=$PATH" | head -c 600; ls -ld /mnt/c/Windows'
+      - name: Windows-only Vitest files (as ci.yml runs them)
+        if: ${{ !cancelled() }}
+        run: pnpm exec vitest run --pool=forks --maxWorkers=1 ".windows.spec." --exclude tests/integration/terminal/windowsNativeArguments.windows.spec.ts --exclude tests/unit/app/cliPathInstaller.wsl.windows.spec.ts
+      - name: Verify the Git Bash launcher from WSL (#839)
+        if: ${{ !cancelled() }}
+        run: pnpm exec vitest run tests/unit/app/cliPathInstaller.wsl.windows.spec.ts --pool=forks --maxWorkers=1
+      - name: Windows mutations
+        if: ${{ !cancelled() }}
+        env:
+          PYTHONUTF8: '1'
+        run: python experiment-839-mut.py
+      - name: Remove CI-owned WSL guest
+        timeout-minutes: 2
+        if: always()
+        shell: pwsh
+        run: ./scripts/remove-wsl-native-arguments.ps1
