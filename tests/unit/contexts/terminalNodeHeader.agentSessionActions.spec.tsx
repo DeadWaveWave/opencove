@@ -87,4 +87,20 @@ describe('TerminalNodeHeader agent session actions', () => {
     expect(screen.getByTestId('terminal-node-reload-session')).toBeDisabled()
     expect(screen.getByTestId('terminal-node-session-list')).toBeDisabled()
   })
+
+  it('marks reload with the reload icon, not undo', () => {
+    render(
+      <TerminalNodeHeader
+        title="codex · model"
+        kind="agent"
+        status="standby"
+        onClose={() => undefined}
+        onReloadSession={async () => undefined}
+      />,
+    )
+
+    expect(
+      screen.getByTestId('terminal-node-reload-session').querySelector('[data-cove-pixel-icon]'),
+    ).toHaveAttribute('data-cove-pixel-icon', 'refresh')
+  })
 })

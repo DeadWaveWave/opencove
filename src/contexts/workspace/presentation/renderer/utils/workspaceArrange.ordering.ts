@@ -1,6 +1,7 @@
 import type { Node } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceSpaceState } from '../types'
 import { stableRectSort, type Rect } from './workspaceArrange.flowPacking'
+import { resolvePresentedNodeKind } from './agentPresentation'
 
 export type WorkspaceArrangeOrder = 'position' | 'createdAt'
 
@@ -50,7 +51,7 @@ function createNodeArrangeItem(node: Node<TerminalNodeData>): WorkspaceArrangeIt
       height: node.data.height,
     },
     createdAt: resolveNodeCreatedAt(node),
-    kindRank: resolveNodeKindRank(node.data.kind),
+    kindRank: resolveNodeKindRank(resolvePresentedNodeKind(node.data)),
     area: node.data.width * node.data.height,
   }
 }
@@ -195,7 +196,7 @@ export function createArrangeItemsForSpaceNodes({
       height: node.data.height,
     },
     createdAt: resolveNodeCreatedAt(node),
-    kindRank: resolveNodeKindRank(node.data.kind),
+    kindRank: resolveNodeKindRank(resolvePresentedNodeKind(node.data)),
     area: node.data.width * node.data.height,
   }))
 
