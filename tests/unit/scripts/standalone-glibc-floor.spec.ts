@@ -208,7 +208,7 @@ describe('native module rebuild command', () => {
     const command = resolveNativeModuleRebuildCommand(base)
 
     expect(command.command).toBe(base.nodeExecutable)
-    expect(command.args).toEqual([base.nodeGypScript, 'rebuild', '--release'])
+    expect(command.args).toEqual([base.nodeGypScript, 'rebuild', '--release', '--force_build=1'])
     expect(command.cwd).toBe(base.moduleCwd)
   })
 
@@ -230,9 +230,14 @@ describe('native module rebuild command', () => {
     // Must not write root-owned files into the mounted workspace.
     expect(command.args).toContain('--user')
     expect(command.args).toContain('1001:1001')
-    expect(command.args.slice(-3)).toEqual([base.nodeGypScript, 'rebuild', '--release'])
+    expect(command.args.slice(-4)).toEqual([
+      base.nodeGypScript,
+      'rebuild',
+      '--release',
+      '--force_build=1',
+    ])
     // The bundled Node must still be what executes node-gyp inside the container.
-    expect(command.args.at(-4)).toBe(base.nodeExecutable)
+    expect(command.args.at(-5)).toBe(base.nodeExecutable)
   })
 
   it('puts the bundled Node on PATH for binding.gyp actions that shell out to a bare `node`', () => {
