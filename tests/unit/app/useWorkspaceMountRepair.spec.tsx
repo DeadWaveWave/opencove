@@ -208,6 +208,7 @@ describe('useWorkspaceMountRepair under writes meanwhile', () => {
   })
   afterEach(() => {
     vi.useRealTimers()
+    vi.restoreAllMocks()
     Object.defineProperty(window, 'opencoveApi', {
       configurable: true,
       writable: true,
@@ -377,6 +378,43 @@ describe('useWorkspaceMountRepair under writes meanwhile', () => {
       'mount-a',
       'mount-b',
     ])
+  })
+
+  it('does not retry on a write that is not a document write', async () => {
+    install(() => true)
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    renderHook(() => useWorkspaceMountRepair({ enabled: true }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(61_000)
+    })
+    const calls = (): number =>
+      vi.mocked(window.opencoveApi.controlSurface.invoke).mock.calls.length
+    const callsBefore = calls()
+    act(() => useAppStore.setState({ isProjectCreatorOpen: true }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000)
+    })
+    expect(calls()).toBe(callsBefore)
+  })
+
+  it('drops its retry watch when it unmounts', async () => {
+    const watches: Array<ReturnType<typeof vi.fn>> = []
+    const subscribe = useAppStore.subscribe
+    vi.spyOn(useAppStore, 'subscribe').mockImplementation(listener => {
+      const stop = vi.fn(subscribe(listener))
+      watches.push(stop)
+      return stop
+    })
+    install(() => true)
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const view = renderHook(() => useWorkspaceMountRepair({ enabled: true }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(61_000)
+    })
+    expect(watches.length).toBeGreaterThan(0)
+    view.unmount()
+    expect(watches.every(stop => stop.mock.calls.length > 0)).toBe(true)
+    vi.mocked(useAppStore.subscribe).mockRestore()
   })
 
   it('stops watching for a retry when it unmounts', async () => {

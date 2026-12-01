@@ -181,19 +181,13 @@ function resolveEffectiveLabelColor(node: Node<TerminalNodeData>): LabelColor | 
   return null
 }
 
-const projectSignatures = new WeakMap<
-  WorkspaceState,
-  { needsYou: ReadonlyMap<string, number>; signature: string }
->()
+const projectSignatures = new WeakMap<WorkspaceState, string>()
 
-function projectSignature(
-  workspace: WorkspaceState,
-  needsYou: ReadonlyMap<string, number>,
-): string {
+function projectSignature(workspace: WorkspaceState): string {
   // A write replaces only the project it touches, so the others keep their signature.
   const cached = projectSignatures.get(workspace)
-  if (cached?.needsYou === needsYou) {
-    return cached.signature
+  if (cached !== undefined) {
+    return cached
   }
   const signature = JSON.stringify([
     workspace.id,
@@ -204,7 +198,7 @@ function projectSignature(
     // A Space's frame is drawn by its minimap, and the windows it holds are only read through each
     // agent's owning Space below.
     workspace.spaces.map(({ rect: _rect, nodeIds: _nodeIds, ...space }) => space),
-    buildSidebarAgentItems(workspace, needsYou).map(item => [
+    buildSidebarAgentItems(workspace).map(item => [
       item.node.id,
       item.displayTitle,
       item.effectiveLabelColor,
@@ -217,19 +211,17 @@ function projectSignature(
       [resolveAgentTreatedProvider(item.node), resolveAgentPresentationProvider(item.node.data)],
     ]),
   ])
-  projectSignatures.set(workspace, { needsYou, signature })
+  projectSignatures.set(workspace, signature)
   return signature
 }
 
 /**
  * Everything the sidebar tree reads of the documents, as a string: each project's identity and
  * Spaces (all of a Space but its frame and its window list) and, for each agent, what its row
- * shows, derived by the code that builds the rows. Window geometry, a plain window's title and
+ * shows, derived by the code that builds the rows. Which agents wait for you is not in it: the
+ * sidebar reads that itself, from the attention store, each time it renders. Window geometry, a plain window's title and
  * terminal output are not in it, so a write to them leaves it as it was.
  */
-export function sidebarSignature(
-  workspaces: readonly WorkspaceState[],
-  needsYou: ReadonlyMap<string, number>,
-): string {
-  return workspaces.map(workspace => projectSignature(workspace, needsYou)).join('\n')
+export function sidebarSignature(workspaces: readonly WorkspaceState[]): string {
+  return workspaces.map(projectSignature).join('\n')
 }

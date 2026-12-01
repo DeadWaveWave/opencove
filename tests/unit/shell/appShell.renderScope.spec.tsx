@@ -465,6 +465,11 @@ describe('the app shell renders only for what it shows', () => {
     expect(counts.Minimap - before.Minimap).toBeGreaterThan(0)
     expect(counts.Sidebar).toBe(before.Sidebar)
     expect(appCommits()).toBe(appBefore)
+
+    // A write that moves no window leaves the card alone: the minimap is compared by value.
+    const minimapBefore = counts.Minimap
+    act(() => void setWorkspaceViewport('a', { x: 10, y: 20, zoom: 0.8 }))
+    expect(counts.Minimap).toBe(minimapBefore)
     view.unmount()
   })
 
@@ -497,6 +502,8 @@ describe('the app shell renders only for what it shows', () => {
     const after = readCounts()
     expect(after.Sidebar - before.Sidebar).toBeGreaterThan(0)
     expect(after.AppHeader - before.AppHeader).toBeGreaterThan(0)
+    expect(screen.getByTestId('app-header-agent-activity')).toHaveAttribute('data-tone', 'waiting')
+    expect(screen.getByTestId('workspace-project-attention-a')).toHaveTextContent('1')
     act(() => useAgentAttentionStore.getState().setNotifications([]))
     view.unmount()
   })
@@ -530,6 +537,21 @@ describe('the app shell renders only for what it shows', () => {
     })
 
     act(() => {
+      useAppStore.setState({
+        workspaces: useAppStore.getState().workspaces.map(item =>
+          item.id === 'a'
+            ? {
+                ...item,
+                spaces: [...item.spaces, { ...item.spaces[0], id: 'a-two', name: 'Space two' }],
+              }
+            : item,
+        ),
+      })
+      useViewportSpaceStore.getState().report('a', 'a-two')
+    })
+    expect(screen.getByTestId('app-header-active-space')).toHaveTextContent('Space two')
+
+    act(() => {
       useAppStore.getState().setActiveWorkspaceId('b')
     })
     expect(document.title).toBe('Project b — OpenCove')
@@ -549,6 +571,12 @@ describe('the app shell renders only for what it shows', () => {
     })
     expect(screen.getByTestId('app-header-active-space')).toHaveTextContent('Space b2')
     view.unmount()
+
+    // Nothing follows the store once the shell is gone.
+    act(() => {
+      useAppStore.getState().setWorkspaceName('b', 'After unmount')
+    })
+    expect(document.title).toBe('Project b — OpenCove')
   })
 
   it.each(VISIBLE_WRITES)('%s renders what shows it', async (_name, write, shown) => {

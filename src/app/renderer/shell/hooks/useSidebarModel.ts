@@ -11,12 +11,8 @@ import { isDeepEqual } from '../utils/isDeepEqual'
  * it shows and not for every document write. Its Spaces' minimaps read the documents themselves.
  */
 export function useSidebarWorkspaces(): AppStoreState['workspaces'] {
-  const needsYou = useAgentsNeedingYou()
   return useAppStoreSelection(
-    state => ({
-      workspaces: state.workspaces,
-      signature: sidebarSignature(state.workspaces, needsYou),
-    }),
+    state => ({ workspaces: state.workspaces, signature: sidebarSignature(state.workspaces) }),
     (left, right) => left.signature === right.signature,
   ).workspaces
 }
