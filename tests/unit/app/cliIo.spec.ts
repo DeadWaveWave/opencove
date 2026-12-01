@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { getEventListeners } from 'node:events'
+import { homedir } from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import { setImmediate as nextTurn } from 'node:timers/promises'
@@ -8,6 +9,7 @@ import { createNodeCliIo, type CliIo } from '../../../src/app/cli/core/io'
 import { run } from '../../../src/app/cli/core/run'
 import { runWithTargetFixtures as runPrompt } from './cliTargetFixtures.helpers'
 import { promptUnknownRecovery } from '../../../src/shared/errors/agentPromptError'
+import { resolveAppDataDirectory } from '../../../src/shared/runtime/profileDirectories'
 
 let io: CliIo | undefined
 let stdin: PassThrough | undefined
@@ -143,10 +145,11 @@ it.each([
   vi.stubEnv('OPENCOVE_DEV_USER_DATA_DIR', '')
   const nodeIo = createNodeCliIo(channel ? { channel } : {})
   try {
+    const appData = resolveAppDataDirectory(process.platform, process.env, homedir())
     const other = name === 'opencove' ? 'opencove-dev' : 'opencove'
     expect(nodeIo.defaultProfiles?.()).toEqual({
-      primary: path.join('/channels', name),
-      others: [path.join('/channels', other)],
+      primary: path.join(appData, name),
+      others: [path.join(appData, other)],
     })
   } finally {
     nodeIo.dispose?.()

@@ -1,9 +1,11 @@
 // @vitest-environment node
+import { homedir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { channelForRuntimeKind, createCliIoForRuntime } from '../../../src/app/cli/profileChannel'
 import { run } from '../../../src/app/cli/core/run'
+import { resolveAppDataDirectory } from '../../../src/shared/runtime/profileDirectories'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -35,7 +37,12 @@ describe('createCliIoForRuntime', () => {
     stubProfileEnvironment()
     const io = createCliIoForRuntime(() => ({ kind }))
     try {
-      expect(io.defaultProfiles?.().primary).toBe(path.join('/channels', name))
+      const appData = resolveAppDataDirectory(process.platform, process.env, homedir())
+      const other = name === 'opencove' ? 'opencove-dev' : 'opencove'
+      expect(io.defaultProfiles?.()).toEqual({
+        primary: path.join(appData, name),
+        others: [path.join(appData, other)],
+      })
     } finally {
       io.dispose?.()
     }
