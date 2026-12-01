@@ -11,7 +11,9 @@ export function useSettingsPageNavigation({
   closeSidebar: () => void
   flushPersistNow: () => void
 }) {
-  const { isSettingsOpen, setIsSettingsOpen, setSettingsOpenPageId } = useAppStore()
+  const isSettingsOpen = useAppStore(state => state.isSettingsOpen)
+  const setIsSettingsOpen = useAppStore(state => state.setIsSettingsOpen)
+  const setSettingsOpenPageId = useAppStore(state => state.setSettingsOpenPageId)
   const [isFocusNodeTargetZoomPreviewing, setFocusNodeZoomPreviewing] = useState(false)
   const [settingsInitialPageId, setSettingsInitialPageId] = useState<SettingsPageId | null>(null)
   const wasOpenRef = useRef(isSettingsOpen)

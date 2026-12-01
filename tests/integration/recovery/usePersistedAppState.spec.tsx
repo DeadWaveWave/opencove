@@ -100,9 +100,6 @@ describe('usePersistedAppState', () => {
 
     function Harness() {
       usePersistedAppState({
-        workspaces: [],
-        activeWorkspaceId: null,
-        agentSettings: DEFAULT_AGENT_SETTINGS,
         isHydrated: true,
         producePersistedState: () => ({
           formatVersion: 0,
@@ -151,9 +148,6 @@ describe('usePersistedAppState', () => {
       let flushPersistNow: () => void = () => {}
       function Harness() {
         flushPersistNow = usePersistedAppState({
-          workspaces: [],
-          activeWorkspaceId: null,
-          agentSettings: DEFAULT_AGENT_SETTINGS,
           isHydrated: true,
           producePersistedState: produce,
         }).flushPersistNow
@@ -222,9 +216,6 @@ describe('usePersistedAppState', () => {
     })
     function Harness() {
       usePersistedAppState({
-        workspaces: [],
-        activeWorkspaceId: null,
-        agentSettings: DEFAULT_AGENT_SETTINGS,
         isHydrated: true,
         producePersistedState: () => ({
           formatVersion: 0,
@@ -300,9 +291,6 @@ describe('usePersistedAppState', () => {
 
     function Harness() {
       usePersistedAppState({
-        workspaces: [],
-        activeWorkspaceId: null,
-        agentSettings: DEFAULT_AGENT_SETTINGS,
         isHydrated: true,
         producePersistedState: () => ({
           formatVersion: 0,
@@ -341,9 +329,6 @@ describe('usePersistedAppState', () => {
     })
     function Harness() {
       usePersistedAppState({
-        workspaces: [],
-        activeWorkspaceId: null,
-        agentSettings: DEFAULT_AGENT_SETTINGS,
         isHydrated: true,
         producePersistedState: () => ({
           formatVersion: 0,
@@ -417,9 +402,6 @@ describe('usePersistedAppState', () => {
       }
       function HydratingHarness({ isHydrated }: { isHydrated: boolean }) {
         usePersistedAppState({
-          workspaces: [],
-          activeWorkspaceId: null,
-          agentSettings: DEFAULT_AGENT_SETTINGS,
           isHydrated,
           producePersistedState,
         })
@@ -457,9 +439,6 @@ describe('usePersistedAppState', () => {
       }
       function MountingHarness() {
         usePersistedAppState({
-          workspaces: [],
-          activeWorkspaceId: null,
-          agentSettings: DEFAULT_AGENT_SETTINGS,
           isHydrated: true,
           producePersistedState: () => ({
             formatVersion: 0,

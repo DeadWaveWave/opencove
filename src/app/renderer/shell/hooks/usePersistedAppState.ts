@@ -2,11 +2,7 @@ import { registerWorkspaceDocumentPersistFlush } from '@contexts/workspace/prese
 import { currentManagedClaudeCompatibilityNotice } from '@contexts/workspace/presentation/renderer/utils/managedClaudeCompatibilityNotice'
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
-import type { AgentSettings } from '@contexts/settings/domain/agentSettings'
-import type {
-  PersistedAppState,
-  WorkspaceState,
-} from '@contexts/workspace/presentation/renderer/types'
+import type { PersistedAppState } from '@contexts/workspace/presentation/renderer/types'
 import {
   flushScheduledPersistedStateWrite,
   type PersistWriteResult,
@@ -29,15 +25,9 @@ function flushTerminalScrollback(): void {
 }
 
 export function usePersistedAppState({
-  workspaces,
-  activeWorkspaceId,
-  agentSettings,
   isHydrated,
   producePersistedState,
 }: {
-  workspaces: WorkspaceState[]
-  activeWorkspaceId: string | null
-  agentSettings: AgentSettings
   isHydrated: boolean
   producePersistedState: () => PersistedAppState
 }): {
@@ -112,6 +102,14 @@ export function usePersistedAppState({
       schedulePersistedStateWrite(producePersistedState, {
         onResult: handlePersistWriteResult,
       })
+      // Every requested flush runs here, once the caller's synchronous work is done, whether or
+      // not that work wrote the store: the flush then sees all of the turn's writes.
+      queueMicrotask(() => {
+        if (persistFlushRequestedRef.current) {
+          persistFlushRequestedRef.current = false
+          flushScheduledPersistedStateWrite()
+        }
+      })
     }
   }, [handlePersistWriteResult, isHydrated, producePersistedState])
 
@@ -167,14 +165,29 @@ export function usePersistedAppState({
       persistFlushRequestedRef.current = false
       flushScheduledPersistedStateWrite()
     }
-  }, [
-    activeWorkspaceId,
-    agentSettings,
-    handlePersistWriteResult,
-    isHydrated,
-    producePersistedState,
-    workspaces,
-  ])
+  }, [handlePersistWriteResult, isHydrated, producePersistedState])
+
+  // What is persisted is read from the store when a write runs, so a change to any of its parts
+  // schedules one. The hook subscribes outside React: the shell does not render for a document
+  // write only because that write has to be saved. A layout effect subscribes before any passive
+  // effect of the commit where hydration flips, so a write a child's effect makes in that commit is
+  // seen. The listener only schedules: a requested flush runs in the microtask
+  // `requestPersistFlush` queued, after its caller's synchronous work.
+  useLayoutEffect(() => {
+    if (!isHydrated) {
+      return undefined
+    }
+    return useAppStore.subscribe((state, previous) => {
+      if (
+        state.workspaces === previous.workspaces &&
+        state.activeWorkspaceId === previous.activeWorkspaceId &&
+        state.agentSettings === previous.agentSettings
+      ) {
+        return
+      }
+      schedulePersistedStateWrite(producePersistedState, { onResult: handlePersistWriteResult })
+    })
+  }, [handlePersistWriteResult, isHydrated, producePersistedState])
 
   const flushPersistNow = useCallback(() => {
     schedulePersistedStateWrite(producePersistedState, {

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { createAgentSettingsReader } from '../../support/agentSettingsReader'
 import { DEFAULT_AGENT_ENV_BY_PROVIDER } from '../../../src/contexts/settings/domain/agentEnv'
-import { createElement, useCallback, useLayoutEffect, useMemo, useState } from 'react'
+import { createElement, useCallback, useLayoutEffect, useState } from 'react'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { CanvasStoreTestProvider } from '../../support/canvasStoreTestHarness'
@@ -186,13 +186,12 @@ describeWithElectronNativeModules('UI Claude relaunch during normal persistence'
       const hook = renderHook(
         () => {
           // The lifecycle writes the store through its own writer, so the persisted view follows the store.
-          const nodes = useWorkspaceCanvasStoreNodes(workspace.id)
+          useWorkspaceCanvasStoreNodes(workspace.id)
           const [spaces, setSpaces] = useState(workspace.spaces)
           const onSpacesChange = (next: typeof spaces) => {
             spacesRef.current = next
             setSpaces(next)
           }
-          const workspaces = useMemo(() => [{ ...workspace, nodes, spaces }], [nodes, spaces])
           const produce = useCallback(
             () =>
               toPersistedState(
@@ -202,9 +201,6 @@ describeWithElectronNativeModules('UI Claude relaunch during normal persistence'
             [],
           )
           const persistence = usePersistedAppState({
-            workspaces,
-            activeWorkspaceId: workspace.id,
-            agentSettings: DEFAULT_AGENT_SETTINGS,
             isHydrated: true,
             producePersistedState: produce,
           })

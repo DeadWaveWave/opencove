@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/types'
 import { resolveAgentPresentation } from '@contexts/workspace/presentation/renderer/utils/agentPresentation'
+import { useAppStore } from '../store/useAppStore'
 import { getWorkspaceAgents } from '../utils/sidebarAgents'
 import {
   advanceWaitingSince,
@@ -28,19 +29,26 @@ export const useAgentWaitingSinceStore = create<AgentWaitingSinceStore>(set => (
 }))
 
 /** Mounted once by the shell so waits are timed even while the sidebar is collapsed. */
-export function useAgentWaitingSinceTracker(workspaces: readonly WorkspaceState[]): void {
+export function useAgentWaitingSinceTracker(): void {
   const observe = useAgentWaitingSinceStore(state => state.observe)
   useEffect(() => {
-    observe(
-      workspaces.flatMap(workspace =>
-        getWorkspaceAgents(workspace).map(node => ({
-          nodeId: node.id,
-          status: resolveAgentPresentation(node.data).status,
-        })),
-      ),
-      Date.now(),
-    )
-  }, [observe, workspaces])
+    const observeWorkspaces = (workspaces: readonly WorkspaceState[]): void =>
+      observe(
+        workspaces.flatMap(workspace =>
+          getWorkspaceAgents(workspace).map(node => ({
+            nodeId: node.id,
+            status: resolveAgentPresentation(node.data).status,
+          })),
+        ),
+        Date.now(),
+      )
+    observeWorkspaces(useAppStore.getState().workspaces)
+    return useAppStore.subscribe((state, previous) => {
+      if (state.workspaces !== previous.workspaces) {
+        observeWorkspaces(state.workspaces)
+      }
+    })
+  }, [observe])
 }
 
 /** Wall-clock time that advances only while a caller shows elapsed time. */

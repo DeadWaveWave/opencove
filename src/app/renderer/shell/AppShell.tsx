@@ -1,10 +1,10 @@
 import { subscribePluginCommandFeedback } from '@contexts/plugins/presentation/renderer/pluginCommandFeedback'
-import React, { useCallback, useEffect, useMemo, useRef } from 'react'
+import React, { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import { toPersistedState } from '@contexts/workspace/presentation/renderer/utils/persistence'
 import { useCanvasCommitProbe } from '@contexts/workspace/presentation/renderer'
 import { EndpointOverviewProvider } from './components/EndpointOverviewProvider'
-import { AppHeader } from './components/AppHeader'
+import { ConnectedAppHeader } from './components/ConnectedAppHeader'
 import { AppShellBootBoundary } from './components/AppShellBootBoundary'
 import { AppShellFrame } from './components/AppShellFrame'
 import { AppShellOverlays } from './components/AppShellOverlays'
@@ -13,7 +13,7 @@ import { WhatsNewDialog } from './components/WhatsNewDialog'
 import { AppShellPopups } from './components/AppShellPopups'
 import { AppPrimarySidebar } from './components/AppPrimarySidebar'
 import { WorkspaceDirectoryPickerBridge } from './components/WorkspaceDirectoryPickerBridge'
-import { WorkspaceMain } from './components/WorkspaceMain'
+import { ConnectedWorkspaceMain } from './components/WorkspaceMain'
 import { WorkspaceSearchOverlay } from './components/WorkspaceSearchOverlay'
 import { useHydrateAppState } from './hooks/useHydrateAppState'
 import { useApplyUiFontScale } from './hooks/useApplyUiFontScale'
@@ -25,7 +25,6 @@ import { usePersistedAppState } from './hooks/usePersistedAppState'
 import { useProjectContextMenuDismiss } from './hooks/useProjectContextMenuDismiss'
 import { useProviderModelCatalog } from './hooks/useProviderModelCatalog'
 import { useAppKeybindings } from './hooks/useAppKeybindings'
-import { useAppHeaderActivity } from './hooks/useAppHeaderActivity'
 import { useAgentStandbyNotifications } from './hooks/useAgentStandbyNotifications'
 import { useFloatingMessage } from './hooks/useFloatingMessage'
 import { useQuitShortcutHint } from './hooks/useQuitShortcutHint'
@@ -41,6 +40,9 @@ import { usePrimarySidebar } from './hooks/usePrimarySidebar'
 import { useWebsiteWindowOcclusionSync } from './hooks/useWebsiteWindowOcclusionSync'
 import { useCommandCenterShortcutHint } from './hooks/useCommandCenterShortcutHint'
 import { useAppStore } from './store/useAppStore'
+import { selectWorkspaceIds, useAppStoreSelection } from './store/appStoreSelectors'
+import { useAgentWaitingSinceTracker } from './hooks/useAgentWaitingSince'
+import { shallow } from 'zustand/shallow'
 import { useSettingsPageNavigation } from './hooks/useSettingsPageNavigation'
 import { useIssueReportUiDiagnostics } from './hooks/useIssueReportUiDiagnostics'
 
@@ -49,22 +51,21 @@ export default function App(): React.JSX.Element {
   const { t } = useTranslation()
   useRendererDiagnosticsEngine()
   useCanvasCommitProbe('App')
-  const {
-    workspaces,
-    activeWorkspaceId,
-    projectContextMenu,
-    projectMountManager,
-    projectDeleteConfirmation,
-    isRemovingProject,
-    agentSettings,
-    isSettingsOpen,
-    settingsOpenPageId,
-    focusRequest,
-    setProjectContextMenu,
-    setProjectMountManager,
-    setProjectDeleteConfirmation,
-    setAgentSettings,
-  } = useAppStore()
+  // Only what the shell shows. The workspaces' documents are read where they are shown (the
+  // header, the sidebar, the canvas host, the open dialogs) and by handlers when they run.
+  const activeWorkspaceId = useAppStore(state => state.activeWorkspaceId)
+  const workspaceIds = useAppStoreSelection(selectWorkspaceIds, shallow)
+  const projectContextMenu = useAppStore(state => state.projectContextMenu)
+  const projectMountManager = useAppStore(state => state.projectMountManager)
+  const projectDeleteConfirmation = useAppStore(state => state.projectDeleteConfirmation)
+  const agentSettings = useAppStore(state => state.agentSettings)
+  const isSettingsOpen = useAppStore(state => state.isSettingsOpen)
+  const settingsOpenPageId = useAppStore(state => state.settingsOpenPageId)
+  const focusRequest = useAppStore(state => state.focusRequest)
+  const setProjectContextMenu = useAppStore(state => state.setProjectContextMenu)
+  const setProjectMountManager = useAppStore(state => state.setProjectMountManager)
+  const setProjectDeleteConfirmation = useAppStore(state => state.setProjectDeleteConfirmation)
+  const setAgentSettings = useAppStore(state => state.setAgentSettings)
 
   const { isPersistReady } = useHydrateAppState({
     activeWorkspaceId,
@@ -86,10 +87,7 @@ export default function App(): React.JSX.Element {
     return toPersistedState(state.workspaces, state.activeWorkspaceId, state.agentSettings)
   }, [])
 
-  const { persistNotice, requestPersistFlush, flushPersistNow } = usePersistedAppState({
-    workspaces,
-    activeWorkspaceId,
-    agentSettings,
+  const { requestPersistFlush, flushPersistNow } = usePersistedAppState({
     isHydrated: isPersistReady,
     producePersistedState,
   })
@@ -102,17 +100,13 @@ export default function App(): React.JSX.Element {
 
   const terminalDisplayCalibration = useAppShellRuntimeLifecycles({
     isPersistReady,
-    workspaces,
     requestPersistFlush,
     agentSettings,
     setAgentSettings,
   })
 
-  const activeWorkspace = useMemo(
-    () => workspaces.find(workspace => workspace.id === activeWorkspaceId) ?? null,
-    [activeWorkspaceId, workspaces],
-  )
-  useAppDocumentChrome(activeWorkspace?.name ?? null)
+  useAppDocumentChrome()
+  useAgentWaitingSinceTracker()
 
   const isPrimarySidebarCollapsed = agentSettings.isPrimarySidebarCollapsed === true
   const sidebarTriggerRef = useRef<HTMLButtonElement | null>(null)
@@ -208,7 +202,7 @@ export default function App(): React.JSX.Element {
       handleCloseSettings()
       openWorkspaceSearch()
     },
-    workspaceIds: workspaces.map(workspace => workspace.id),
+    workspaceIds,
     onSelectWorkspace: workspaceId => handleSelectWorkspace(workspaceId),
   })
 
@@ -227,7 +221,6 @@ export default function App(): React.JSX.Element {
   }, [agentSettings.performanceMonitorHeaderButtonEnabled, closePerformanceMonitor])
 
   const commandCenterShortcutHint = useCommandCenterShortcutHint(agentSettings.keybindings)
-  const headerActivity = useAppHeaderActivity(workspaces, activeWorkspace)
 
   const { updateState, checkForUpdates, downloadUpdate, installUpdate } = useAppUpdates({
     policy: agentSettings.updatePolicy,
@@ -280,14 +273,11 @@ export default function App(): React.JSX.Element {
     <AppShellBootBoundary isBootReady={isPersistReady}>
       <EndpointOverviewProvider>
         <AppShellFrame isSidebarCollapsed={isPrimarySidebarCollapsed} sidebar={sidebar}>
-          <AppHeader
+          <ConnectedAppHeader
             sidebarTriggerRef={sidebarTriggerRef}
             sidebarIsDrawer={sidebar.isMobile}
             isSidebarOpen={sidebar.isOpen}
             onToggleSidebar={sidebar.toggle}
-            activeWorkspaceName={activeWorkspace?.name ?? null}
-            activeWorkspacePath={activeWorkspace?.path ?? null}
-            {...headerActivity}
             onFocusAgentNode={handleSelectAgentNode}
             isAgentActivityOpen={isAgentActivityOpen}
             onAgentActivityOpenChange={setAgentActivityOpen}
@@ -315,9 +305,6 @@ export default function App(): React.JSX.Element {
             controller={sidebar}
             isMenuOpen={projectContextMenu !== null}
             triggerRef={sidebarTriggerRef}
-            workspaces={workspaces}
-            activeWorkspaceId={activeWorkspaceId}
-            persistNotice={persistNotice}
             onAddProject={handleAddWorkspace}
             onOpenSettings={handleOpenSettings}
             onSelectWorkspace={handleSelectWorkspace}
@@ -340,8 +327,7 @@ export default function App(): React.JSX.Element {
             onReorderWorkspaceSidebarAgents={handleReorderWorkspaceSidebarAgents}
           />
 
-          <WorkspaceMain
-            activeWorkspace={activeWorkspace}
+          <ConnectedWorkspaceMain
             agentSettings={agentSettings}
             terminalDisplayCalibration={terminalDisplayCalibration}
             focusRequest={focusRequest}
@@ -363,7 +349,6 @@ export default function App(): React.JSX.Element {
             settings={agentSettings}
             updateState={updateState}
             modelCatalogByProvider={providerModelCatalog}
-            workspaces={workspaces}
             onWorkspaceWorktreesRootChange={handleAnyWorkspaceWorktreesRootChange}
             onWorkspaceEnvironmentVariablesChange={handleAnyWorkspaceEnvironmentVariablesChange}
             isFocusNodeTargetZoomPreviewing={isFocusNodeTargetZoomPreviewing}
@@ -377,7 +362,6 @@ export default function App(): React.JSX.Element {
 
           <WorkspaceSearchOverlay
             isOpen={isWorkspaceSearchOpen}
-            activeWorkspace={activeWorkspace}
             onClose={closeWorkspaceSearch}
             onSelectSpace={handleWorkspaceActiveSpaceChange}
             panelWidth={agentSettings.workspaceSearchPanelWidth}
@@ -393,7 +377,6 @@ export default function App(): React.JSX.Element {
         <AppShellOverlays
           floatingMessage={floatingMessage}
           notifications={agentAttention.notifications}
-          agentActivity={headerActivity.agentActivity}
           agentPillRef={agentPillRef}
           isAgentListOpen={isAgentActivityOpen}
           dismissNotification={agentAttention.dismiss}
@@ -401,7 +384,6 @@ export default function App(): React.JSX.Element {
           onFocusAgentNode={handleSelectAgentNode}
           agentSettings={agentSettings}
           setAgentSettings={setAgentSettings}
-          activeWorkspace={activeWorkspace}
           isControlCenterOpen={isControlCenterOpen}
           controlCenterAnchorRef={controlCenterButtonRef}
           onCloseControlCenter={closeControlCenter}
@@ -410,8 +392,6 @@ export default function App(): React.JSX.Element {
         />
         <AppShellPopups
           isCommandCenterOpen={isCommandCenterOpen}
-          activeWorkspace={activeWorkspace}
-          workspaces={workspaces}
           isPrimarySidebarCollapsed={isPrimarySidebarCollapsed}
           remoteWorkersEnabled
           onCloseCommandCenter={closeCommandCenter}
@@ -450,7 +430,6 @@ export default function App(): React.JSX.Element {
           onRequestOpenProjectInFileManager={handleRequestOpenProjectInFileManager}
           onRequestRemoveProject={handleRequestRemoveProject}
           projectDeleteConfirmation={projectDeleteConfirmation}
-          isRemovingProject={isRemovingProject}
           onCancelProjectDelete={() => {
             setProjectDeleteConfirmation(null)
           }}

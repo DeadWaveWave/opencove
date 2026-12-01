@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useAppStore, type AppStoreState } from '../store/useAppStore'
 import { repairWorkspaceSpaces } from '@contexts/workspace/presentation/renderer'
 import type {
   WorkspaceSpaceState,
@@ -131,13 +132,69 @@ function resolveMountIdForSpace(options: {
   return best?.mountId ?? options.mounts[0].mountId
 }
 
+/**
+ * A repair is computed from the documents as they were when it started, and it runs for a while.
+ * The repair only fills a Space's mount and directory, so it is applied to the Spaces as they are
+ * now: a Space that was edited meanwhile, or a project that is gone, keeps what it has.
+ */
+function rebaseRepairedSpaces(
+  started: readonly WorkspaceState[],
+  repaired: ReadonlyMap<string, WorkspaceSpaceState[]>,
+): { rebased: Map<string, WorkspaceSpaceState[]>; needsAnotherRun: boolean } {
+  const current = useAppStore.getState().workspaces
+  const rebased = new Map<string, WorkspaceSpaceState[]>()
+  // Set when a Space with no mount was left alone because it changed or arrived meanwhile: the
+  // next run sees it as it is now. A Space the user gave a mount meanwhile is not one.
+  let needsAnotherRun = false
+  for (const before of started) {
+    const now = current.find(workspace => workspace.id === before.id)
+    if (!now) {
+      continue
+    }
+    const repairedSpaces = repaired.get(before.id) ?? []
+    let didRepair = false
+    const spaces = now.spaces.map(space => {
+      const startedSpace = before.spaces.find(candidate => candidate.id === space.id)
+      const repairedSpace = repairedSpaces.find(candidate => candidate.id === space.id)
+      if (!startedSpace) {
+        needsAnotherRun ||= !space.targetMountId
+        return space
+      }
+      if (!repairedSpace || repairedSpace === startedSpace) {
+        return space
+      }
+      if (
+        space.targetMountId !== startedSpace.targetMountId ||
+        space.directoryPath !== startedSpace.directoryPath
+      ) {
+        needsAnotherRun ||= !space.targetMountId
+        return space
+      }
+      didRepair = true
+      return {
+        ...space,
+        targetMountId: repairedSpace.targetMountId,
+        directoryPath: repairedSpace.directoryPath,
+      }
+    })
+    if (didRepair) {
+      rebased.set(before.id, spaces)
+    }
+  }
+  return { rebased, needsAnotherRun }
+}
+
+// The list of projects, as the key a repair is run for: it changes when a project is added,
+// removed or reordered, not when a document inside one is written.
+function selectWorkspaceIdKey(state: AppStoreState): string {
+  return state.workspaces.map(workspace => workspace.id).join('|')
+}
+
 export function useWorkspaceMountRepair({
   enabled,
-  workspaces,
   requestPersistFlush,
 }: {
   enabled: boolean
-  workspaces: WorkspaceState[]
   requestPersistFlush?: () => void
 }): void {
   const [topologyRevision, setTopologyRevision] = useState(0)
@@ -154,10 +211,7 @@ export function useWorkspaceMountRepair({
     }
   }, [])
 
-  const workspaceKey = useMemo(
-    () => workspaces.map(workspace => workspace.id).join('|'),
-    [workspaces],
-  )
+  const workspaceKey = useAppStore(selectWorkspaceIdKey)
   const repairKey = useMemo(
     () => `${workspaceKey}::${String(topologyRevision)}::${String(repairKick)}`,
     [repairKick, topologyRevision, workspaceKey],
@@ -166,6 +220,8 @@ export function useWorkspaceMountRepair({
   const runningRef = useRef(false)
   const runningKeyRef = useRef<string | null>(null)
   const rerunRequestedRef = useRef(false)
+  const retryStopRef = useRef<(() => void) | null>(null)
+  useEffect(() => () => retryStopRef.current?.(), [])
 
   useEffect(() => {
     if (!enabled) {
@@ -191,11 +247,15 @@ export function useWorkspaceMountRepair({
       return
     }
 
+    retryStopRef.current?.()
+    retryStopRef.current = null
     const runKey = repairKey
+    const workspaces = useAppStore.getState().workspaces
     runningRef.current = true
     runningKeyRef.current = runKey
     let cancelled = false
     let repairCompleted = false
+    let runAgain = false
 
     void (async () => {
       const ready = await waitForControlSurfaceReady({ timeoutMs: 60_000 })
@@ -331,24 +391,43 @@ export function useWorkspaceMountRepair({
         notifyTopologyChanged()
       }
 
-      if (!cancelled && repairedSpacesByWorkspaceId.size > 0) {
-        repairWorkspaceSpaces(repairedSpacesByWorkspaceId)
-        requestPersistFlush?.()
+      if (!cancelled) {
+        const { rebased, needsAnotherRun } = rebaseRepairedSpaces(
+          workspaces,
+          repairedSpacesByWorkspaceId,
+        )
+        if (rebased.size > 0) {
+          repairWorkspaceSpaces(rebased)
+          requestPersistFlush?.()
+        }
+        runAgain = needsAnotherRun
       }
 
       repairCompleted = true
     })()
       .catch(() => undefined)
       .finally(() => {
-        if (!cancelled && repairCompleted) {
+        if (!cancelled && repairCompleted && !runAgain) {
           lastRepairedKeyRef.current = runKey
         }
         runningRef.current = false
         runningKeyRef.current = null
 
-        if (!cancelled && rerunRequestedRef.current) {
+        if (!cancelled && (rerunRequestedRef.current || runAgain)) {
           rerunRequestedRef.current = false
           setRepairKick(previous => previous + 1)
+        } else if (!cancelled && !repairCompleted) {
+          // A run that did not finish (the control surface was not ready, or it threw) tries
+          // again on the next write to the documents, as it did when every write restarted it.
+          retryStopRef.current?.()
+          const stop = useAppStore.subscribe((state, previous) => {
+            if (state.workspaces !== previous.workspaces) {
+              stop()
+              retryStopRef.current = null
+              setRepairKick(count => count + 1)
+            }
+          })
+          retryStopRef.current = stop
         }
       })
 
@@ -357,5 +436,5 @@ export function useWorkspaceMountRepair({
       runningRef.current = false
       runningKeyRef.current = null
     }
-  }, [enabled, repairKey, requestPersistFlush, workspaces])
+  }, [enabled, repairKey, requestPersistFlush])
 }

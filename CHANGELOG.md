@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- Performance: moving, resizing or renaming a window, and terminal or agent activity on the canvas, no longer redraw the sidebar, the header and the open panels; only the part that shows the change redraws. (#821, #840)
 - CLI: outside OpenCove, the installed `opencove` command now acts only on the installed app's profile, and a source checkout only on the development profile. It no longer starts or connects to a Worker of the other profile; when only that one runs, the error says so. Pass `--user-data` to choose a profile. Inside OpenCove nothing changes. (#783, #833)
 - Desktop: opening OpenCove a second time on the same profile now brings the open window to the front instead of starting a second copy. (#783, #833)
 - CLI: `opencove worker stop` refuses to stop a Worker that belongs to a managed (SSH) deployment unless you pass `--force`. (#783, #833)

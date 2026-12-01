@@ -53,18 +53,21 @@ export function useCommandCenterSections({
   isOpen,
   activeWorkspace,
   workspaces,
+  projectIds,
   isPrimarySidebarCollapsed,
   actions,
 }: {
   isOpen: boolean
   activeWorkspace: WorkspaceState | null
   workspaces: WorkspaceState[]
+  /** The project ids while `workspaces` is withheld (closed): their mount details stay loaded. */
+  projectIds?: readonly string[]
   isPrimarySidebarCollapsed: boolean
   actions: CommandCenterActions
 }): CommandCenterSection[] {
   const { t } = useTranslation()
   const showcase = useShowcaseMode()
-  const mountDetails = useWorkspaceMountDetails({ workspaces })
+  const mountDetails = useWorkspaceMountDetails({ workspaces, projectIds })
   const keybindings = useAppStore(state => state.agentSettings.keybindings)
   const observations = useAgentWaitingSinceStore(state => state.observations)
   const waitingAgents = useMemo(() => summarizeAgentActivity(workspaces).waiting, [workspaces])

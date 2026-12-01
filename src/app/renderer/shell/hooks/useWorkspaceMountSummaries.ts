@@ -40,11 +40,14 @@ function summarizeMounts(
 
 export function useWorkspaceMountDetails({
   workspaces,
+  projectIds,
 }: {
   workspaces: WorkspaceState[]
+  /** The projects to load, when the caller holds their ids and not (yet) their documents. */
+  projectIds?: readonly string[]
 }): Record<string, WorkspaceMountDetails> {
   const workspaceKey = JSON.stringify(
-    [...new Set(workspaces.map(workspace => workspace.id))].sort(),
+    [...new Set(projectIds ?? workspaces.map(workspace => workspace.id))].sort(),
   )
   const [details, setDetails] = useState<Record<string, WorkspaceMountDetails>>({})
   const [refreshToken, setRefreshToken] = useState(0)

@@ -1,5 +1,8 @@
 import type { Node } from '@xyflow/react'
-import { resolveAgentPresentation } from '@contexts/workspace/presentation/renderer/utils/agentPresentation'
+import {
+  resolveAgentPresentation,
+  resolveAgentPresentationProvider,
+} from '@contexts/workspace/presentation/renderer/utils/agentPresentation'
 import { isLabelColor, type LabelColor } from '@shared/types/labelColor'
 import type {
   TerminalNodeData,
@@ -176,4 +179,49 @@ function resolveEffectiveLabelColor(node: Node<TerminalNodeData>): LabelColor | 
   }
 
   return null
+}
+
+const projectSignatures = new WeakMap<WorkspaceState, string>()
+
+function projectSignature(workspace: WorkspaceState): string {
+  // A write replaces only the project it touches, so the others keep their signature.
+  const cached = projectSignatures.get(workspace)
+  if (cached !== undefined) {
+    return cached
+  }
+  const signature = JSON.stringify([
+    workspace.id,
+    workspace.name,
+    workspace.iconId ?? null,
+    workspace.path,
+    workspace.activeSpaceId,
+    // A Space's frame is drawn by its minimap, and the windows it holds are only read through each
+    // agent's owning Space below.
+    workspace.spaces.map(({ rect: _rect, nodeIds: _nodeIds, ...space }) => space),
+    buildSidebarAgentItems(workspace).map(item => [
+      item.node.id,
+      item.displayTitle,
+      item.effectiveLabelColor,
+      item.owningSpace?.id ?? null,
+      item.status,
+      item.blockedReason ?? null,
+      item.needsYouSinceMs ?? null,
+      item.node.data.startedAt,
+      // The two providers coincide for every row today; both are read, so both are signed.
+      [resolveAgentTreatedProvider(item.node), resolveAgentPresentationProvider(item.node.data)],
+    ]),
+  ])
+  projectSignatures.set(workspace, signature)
+  return signature
+}
+
+/**
+ * Everything the sidebar tree reads of the documents, as a string: each project's identity and
+ * Spaces (all of a Space but its frame and its window list) and, for each agent, what its row
+ * shows, derived by the code that builds the rows. Which agents wait for you is not in it: the
+ * sidebar reads that itself, from the attention store, each time it renders. Window geometry, a plain window's title and
+ * terminal output are not in it, so a write to them leaves it as it was.
+ */
+export function sidebarSignature(workspaces: readonly WorkspaceState[]): string {
+  return workspaces.map(projectSignature).join('\n')
 }

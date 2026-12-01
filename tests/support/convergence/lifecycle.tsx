@@ -1,6 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
 import { vi } from 'vitest'
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
 import { usePersistedAppState } from '@app/renderer/shell/hooks/usePersistedAppState'
 import { drainPersistedStateAtQuit } from '@contexts/workspace/presentation/renderer/utils/persistence/drain'
 import type { Client } from './client'
@@ -8,11 +7,7 @@ import type { Client } from './client'
 /** Mount the real autosave consumer, including the hydration skip and settings dependency. */
 export function autosave(client: Client) {
   return renderHook(() => {
-    const { workspaces, activeWorkspaceId, agentSettings } = useAppStore()
     usePersistedAppState({
-      workspaces,
-      activeWorkspaceId,
-      agentSettings,
       isHydrated: true,
       producePersistedState: client.state,
     })
