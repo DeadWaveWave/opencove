@@ -79,6 +79,9 @@ test('dragging commits only the moving window and persists its final geometry on
     // release and the writes around them may commit it twice at most; the attachment above holds
     // `canvasCommitCauses` (which inputs changed) if this ever grows.
     expect(result.canvasCommits?.WorkspaceCanvasInner ?? 0).toBeLessThanOrEqual(2)
+    // #821 item 3: the shell holds no workspace document, so a drag renders neither App nor
+    // anything it holds. The window above is the whole drag, its frames and the writes around it.
+    expect(result.canvasCommits?.App ?? 0).toBe(0)
     await test
       .info()
       .attach('settled-drag-windows', { body: await window.screenshot(), contentType: 'image/png' })
