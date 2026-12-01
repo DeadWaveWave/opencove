@@ -337,7 +337,6 @@ export function createPtyRuntime(deps: {
           })
         }
       }
-try { (process as any).getBuiltinModule('node:fs').appendFileSync((process as any).getBuiltinModule('node:path').join((process as any).getBuiltinModule('node:os').tmpdir(), 'probe795-hops.log'), `runtime-write pid=${process.pid} enc=${String(encoding)} head=${Buffer.from(String(data).slice(0, 8), 'latin1').toString('hex')}\n`) } catch { /* probe */ }
       processEngine.write(sessionId, data, encoding)
       if (provenance) {
         sessionStateWatcher.noteInteraction(sessionId, data, provenance)

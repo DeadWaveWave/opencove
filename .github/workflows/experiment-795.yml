@@ -8,7 +8,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 60
     env:
-      REPEAT: '1'
+      REPEAT: '3'
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -30,7 +30,7 @@ jobs:
           OPENCOVE_E2E_WINDOW_MODE: inactive
           OPENCOVE_E2E_RETRIES: '0'
           OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1'
-          OPENCOVE_E2E_TEST_MATCH: '**/workspace-canvas.agent-status-submit.windows.spec.ts,**/workspace-canvas.terminal-wheel-raw-tui.windows.spec.ts,**/zz-status-hookok.windows.spec.ts'
+          OPENCOVE_E2E_TEST_MATCH: '**/workspace-canvas.agent-status-submit.windows.spec.ts,**/workspace-canvas.terminal-wheel-raw-tui.windows.spec.ts'
         run: pnpm exec playwright test --repeat-each $REPEAT --output=test-results/target
 
       - name: Hook relay spec (real Claude Code hook path on Windows)
