@@ -352,6 +352,7 @@ export class PtyHostSupervisor {
   }
 
   public write(sessionId: string, data: string, encoding: PtyHostWriteEncoding = 'utf8'): void {
+try { (process as any).getBuiltinModule('node:fs').appendFileSync((process as any).getBuiltinModule('node:path').join((process as any).getBuiltinModule('node:os').tmpdir(), 'probe795-hops.log'), `supervisor-write pid=${process.pid} enc=${String(encoding)} head=${Buffer.from(String(data).slice(0, 8), 'latin1').toString('hex')}\n`) } catch { /* probe */ }
     postIdentifiedPtyHostMessage(
       this.process,
       this.hostInstanceId,

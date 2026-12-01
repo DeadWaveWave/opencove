@@ -7,7 +7,7 @@ import { clearAndSeedWorkspace, launchApp, testWorkspacePath } from './workspace
 test.skip(process.platform !== 'win32', 'Windows only')
 
 const probeDir = path.join(testWorkspacePath, 'scripts', 'probe795')
-const variants = ['raw', 'vt', 'records'] as const
+const variants = ['raw'] as const
 const x10High = '\u001b[M' + String.fromCharCode(32 + 64, 32 + 120, 32 + 120)
 const x10Low = '\u001b[M' + String.fromCharCode(32 + 64, 32 + 10, 32 + 10)
 const sgr = '\u001b[<64;10;10M'
@@ -19,6 +19,7 @@ const cases: Array<[string, string]> = [
 
 for (const variant of variants) {
   test(`probe stdin variant ${variant}`, async () => {
+    fs.rmSync(path.join(os.tmpdir(), 'probe795-hops.log'), { force: true })
     const out = path.join(os.tmpdir(), `probe795-${variant}-${Date.now()}.log`)
     const nodeId = `probe-${variant}`
     const { electronApp, window } = await launchApp({ cleanupUserDataDir: false })
@@ -49,6 +50,8 @@ for (const variant of variants) {
       }
       await window.keyboard.type('zz')
       await window.waitForTimeout(1500)
+      const hops = path.join(os.tmpdir(), 'probe795-hops.log')
+      console.log(`PROBE795HOPS\n${fs.existsSync(hops) ? fs.readFileSync(hops, 'utf8') : 'no hops file'}`)
       console.log(`PROBE795 ${variant}\n${fs.readFileSync(out, 'utf8')}`)
     } finally {
       await electronApp.close()

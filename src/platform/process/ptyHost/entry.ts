@@ -267,6 +267,7 @@ function writeToSession(request: PtyHostWriteRequest): void {
     return
   }
 
+try { (process as any).getBuiltinModule('node:fs').appendFileSync((process as any).getBuiltinModule('node:path').join((process as any).getBuiltinModule('node:os').tmpdir(), 'probe795-hops.log'), `ptyhost-write pid=${process.pid} enc=${String(request.encoding)} head=${Buffer.from(String(request.data).slice(0, 8), 'latin1').toString('hex')}\n`) } catch { /* probe */ }
   if (request.encoding === 'binary') {
     if (process.platform === 'win32') {
       pty.pty.write(convertHighByteX10MouseReportsToSgr(request.data))
