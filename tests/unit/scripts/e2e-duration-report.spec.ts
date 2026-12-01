@@ -239,11 +239,11 @@ describe('informational E2E duration report', () => {
       }
     }
 
-    it('reads four Ubuntu and three macOS reports without a warning and totals them', () => {
+    it('reads five Ubuntu and three macOS reports without a warning and totals them', () => {
       withDirectory(dir => {
         writeAll(dir)
         const { reports, warnings } = readShardReports(dir, E2E_SHARD_COUNTS)
-        expect(reports).toHaveLength(7)
+        expect(reports).toHaveLength(8)
         expect(warnings).toEqual([])
         const summary = summarizeDurations(reports, {}, warnings, E2E_SHARD_COUNTS)
         expect(summary).toContain(`| ubuntu | ${ubuntu}/${ubuntu} |`)
@@ -261,7 +261,7 @@ describe('informational E2E duration report', () => {
         writeAll(dir, ['ubuntu'])
         const expected = { ubuntu: E2E_SHARD_COUNTS.ubuntu }
         const { reports, warnings } = readShardReports(dir, expected)
-        expect(reports).toHaveLength(4)
+        expect(reports).toHaveLength(5)
         expect(warnings).toEqual([])
         const summary = summarizeDurations(reports, {}, warnings, expected)
         expect(summary).not.toContain('missing or broken report')
@@ -281,7 +281,7 @@ describe('informational E2E duration report', () => {
     it('ignores a macOS file in a run that does not expect macOS', () => {
       withDirectory(dir => {
         writeAll(dir)
-        const { reports } = readShardReports(dir, { ubuntu: 4 })
+        const { reports } = readShardReports(dir, { ubuntu: 5 })
         expect(reports.map((r: { os: string }) => r.os)).not.toContain('macos')
       })
     })
@@ -291,7 +291,7 @@ describe('informational E2E duration report', () => {
         writeAll(dir)
         rmSync(join(dir, 'ubuntu-3.json'))
         const { reports, warnings } = readShardReports(dir, E2E_SHARD_COUNTS)
-        expect(reports).toHaveLength(6)
+        expect(reports).toHaveLength(7)
         expect(warnings).toHaveLength(1)
         expect(warnings[0]).toContain('ubuntu-3.json: missing or broken report')
       })
@@ -353,9 +353,9 @@ describe('informational E2E duration report', () => {
 
     it('parses --expect: absent means every platform, a list narrows, unknown names are refused', () => {
       expect(parseExpect(undefined)).toEqual(E2E_SHARD_COUNTS)
-      expect(parseExpect('ubuntu')).toEqual({ ubuntu: 4 })
-      expect(parseExpect('ubuntu,macos')).toEqual({ ubuntu: 4, macos: 3 })
-      expect(parseExpect(' macos , ubuntu ')).toEqual({ ubuntu: 4, macos: 3 })
+      expect(parseExpect('ubuntu')).toEqual({ ubuntu: 5 })
+      expect(parseExpect('ubuntu,macos')).toEqual({ ubuntu: 5, macos: 3 })
+      expect(parseExpect(' macos , ubuntu ')).toEqual({ ubuntu: 5, macos: 3 })
       for (const bad of ['windows', 'ubuntu,windows', '', 'ubuntu,,macos']) {
         expect(() => parseExpect(bad)).toThrow(/--expect.*ubuntu, macos/)
       }
