@@ -140,26 +140,34 @@ function resolveMountIdForSpace(options: {
 function rebaseRepairedSpaces(
   started: readonly WorkspaceState[],
   repaired: ReadonlyMap<string, WorkspaceSpaceState[]>,
-): Map<string, WorkspaceSpaceState[]> {
+): { rebased: Map<string, WorkspaceSpaceState[]>; needsAnotherRun: boolean } {
   const current = useAppStore.getState().workspaces
   const rebased = new Map<string, WorkspaceSpaceState[]>()
-  for (const [workspaceId, repairedSpaces] of repaired) {
-    const before = started.find(workspace => workspace.id === workspaceId)
-    const now = current.find(workspace => workspace.id === workspaceId)
-    if (!before || !now) {
+  // Set when a Space with no mount was left alone because it changed or arrived meanwhile: the
+  // next run sees it as it is now. A Space the user gave a mount meanwhile is not one.
+  let needsAnotherRun = false
+  for (const before of started) {
+    const now = current.find(workspace => workspace.id === before.id)
+    if (!now) {
       continue
     }
+    const repairedSpaces = repaired.get(before.id) ?? []
     let didRepair = false
     const spaces = now.spaces.map(space => {
       const startedSpace = before.spaces.find(candidate => candidate.id === space.id)
       const repairedSpace = repairedSpaces.find(candidate => candidate.id === space.id)
+      if (!startedSpace) {
+        needsAnotherRun ||= !space.targetMountId
+        return space
+      }
+      if (!repairedSpace || repairedSpace === startedSpace) {
+        return space
+      }
       if (
-        !startedSpace ||
-        !repairedSpace ||
-        repairedSpace === startedSpace ||
         space.targetMountId !== startedSpace.targetMountId ||
         space.directoryPath !== startedSpace.directoryPath
       ) {
+        needsAnotherRun ||= !space.targetMountId
         return space
       }
       didRepair = true
@@ -170,10 +178,10 @@ function rebaseRepairedSpaces(
       }
     })
     if (didRepair) {
-      rebased.set(workspaceId, spaces)
+      rebased.set(before.id, spaces)
     }
   }
-  return rebased
+  return { rebased, needsAnotherRun }
 }
 
 // The list of projects, as the key a repair is run for: it changes when a project is added,
@@ -212,6 +220,8 @@ export function useWorkspaceMountRepair({
   const runningRef = useRef(false)
   const runningKeyRef = useRef<string | null>(null)
   const rerunRequestedRef = useRef(false)
+  const retryStopRef = useRef<(() => void) | null>(null)
+  useEffect(() => () => retryStopRef.current?.(), [])
 
   useEffect(() => {
     if (!enabled) {
@@ -237,12 +247,15 @@ export function useWorkspaceMountRepair({
       return
     }
 
+    retryStopRef.current?.()
+    retryStopRef.current = null
     const runKey = repairKey
     const workspaces = useAppStore.getState().workspaces
     runningRef.current = true
     runningKeyRef.current = runKey
     let cancelled = false
     let repairCompleted = false
+    let runAgain = false
 
     void (async () => {
       const ready = await waitForControlSurfaceReady({ timeoutMs: 60_000 })
@@ -378,27 +391,43 @@ export function useWorkspaceMountRepair({
         notifyTopologyChanged()
       }
 
-      const rebased = cancelled
-        ? new Map<string, WorkspaceSpaceState[]>()
-        : rebaseRepairedSpaces(workspaces, repairedSpacesByWorkspaceId)
-      if (rebased.size > 0) {
-        repairWorkspaceSpaces(rebased)
-        requestPersistFlush?.()
+      if (!cancelled) {
+        const { rebased, needsAnotherRun } = rebaseRepairedSpaces(
+          workspaces,
+          repairedSpacesByWorkspaceId,
+        )
+        if (rebased.size > 0) {
+          repairWorkspaceSpaces(rebased)
+          requestPersistFlush?.()
+        }
+        runAgain = needsAnotherRun
       }
 
       repairCompleted = true
     })()
       .catch(() => undefined)
       .finally(() => {
-        if (!cancelled && repairCompleted) {
+        if (!cancelled && repairCompleted && !runAgain) {
           lastRepairedKeyRef.current = runKey
         }
         runningRef.current = false
         runningKeyRef.current = null
 
-        if (!cancelled && rerunRequestedRef.current) {
+        if (!cancelled && (rerunRequestedRef.current || runAgain)) {
           rerunRequestedRef.current = false
           setRepairKick(previous => previous + 1)
+        } else if (!cancelled && !repairCompleted) {
+          // A run that did not finish (the control surface was not ready, or it threw) tries
+          // again on the next write to the documents, as it did when every write restarted it.
+          retryStopRef.current?.()
+          const stop = useAppStore.subscribe((state, previous) => {
+            if (state.workspaces !== previous.workspaces) {
+              stop()
+              retryStopRef.current = null
+              setRepairKick(count => count + 1)
+            }
+          })
+          retryStopRef.current = stop
         }
       })
 

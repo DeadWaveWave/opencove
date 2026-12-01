@@ -19,6 +19,7 @@ export function CommandCenter({
   isOpen,
   activeWorkspace,
   workspaces,
+  projectIds,
   isPrimarySidebarCollapsed,
   onClose,
   onOpenSettings,
@@ -33,6 +34,7 @@ export function CommandCenter({
   isOpen: boolean
   activeWorkspace: WorkspaceState | null
   workspaces: WorkspaceState[]
+  projectIds?: readonly string[]
   isPrimarySidebarCollapsed: boolean
   onClose: () => void
   onOpenSettings: () => void
@@ -84,6 +86,7 @@ export function CommandCenter({
     isOpen,
     activeWorkspace,
     workspaces,
+    projectIds,
     isPrimarySidebarCollapsed,
     actions,
   })

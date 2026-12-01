@@ -5,7 +5,12 @@ import type {
   CanvasWheelZoomModifier,
 } from '@contexts/settings/domain/agentSettings'
 import type { ProjectContextMenuState, ProjectMountManagerState } from '../types'
-import { useAppStoreWhileActive } from '../store/appStoreSelectors'
+import { shallow } from 'zustand/shallow'
+import {
+  selectWorkspaceIds,
+  useAppStoreSelection,
+  useAppStoreWhileActive,
+} from '../store/appStoreSelectors'
 import { CommandCenter } from './CommandCenter'
 import { AddProjectWizardWindow } from './AddProjectWizardWindow'
 import { DeleteProjectDialog } from './DeleteProjectDialog'
@@ -103,6 +108,9 @@ export function AppShellPopups({
     state => state.activeWorkspaceId,
     null,
   )
+  // Only the ids while closed: the command center's mount details stay loaded, so its remote
+  // badge and mount keywords are there in the tick it opens.
+  const projectIds = useAppStoreSelection(selectWorkspaceIds, shallow)
   const activeWorkspace = workspaces.find(workspace => workspace.id === activeWorkspaceId) ?? null
   const isRemovingProject = useAppStoreWhileActive(
     projectDeleteConfirmation !== null,
@@ -115,6 +123,7 @@ export function AppShellPopups({
         isOpen={isCommandCenterOpen}
         activeWorkspace={activeWorkspace}
         workspaces={workspaces}
+        projectIds={projectIds}
         isPrimarySidebarCollapsed={isPrimarySidebarCollapsed}
         onClose={() => {
           onCloseCommandCenter()

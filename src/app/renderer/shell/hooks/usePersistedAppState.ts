@@ -102,9 +102,8 @@ export function usePersistedAppState({
       schedulePersistedStateWrite(producePersistedState, {
         onResult: handlePersistWriteResult,
       })
-      // The flush waits for the write this call accompanies, which the store listener below
-      // sees and flushes on. A call that made no write of its own flushes here, once its
-      // caller's synchronous work is done.
+      // Every requested flush runs here, once the caller's synchronous work is done, whether or
+      // not that work wrote the store: the flush then sees all of the turn's writes.
       queueMicrotask(() => {
         if (persistFlushRequestedRef.current) {
           persistFlushRequestedRef.current = false
@@ -170,8 +169,11 @@ export function usePersistedAppState({
 
   // What is persisted is read from the store when a write runs, so a change to any of its parts
   // schedules one. The hook subscribes outside React: the shell does not render for a document
-  // write only because that write has to be saved.
-  useEffect(() => {
+  // write only because that write has to be saved. A layout effect subscribes before any passive
+  // effect of the commit where hydration flips, so a write a child's effect makes in that commit is
+  // seen. The listener only schedules: a requested flush runs in the microtask
+  // `requestPersistFlush` queued, after its caller's synchronous work.
+  useLayoutEffect(() => {
     if (!isHydrated) {
       return undefined
     }
@@ -184,10 +186,6 @@ export function usePersistedAppState({
         return
       }
       schedulePersistedStateWrite(producePersistedState, { onResult: handlePersistWriteResult })
-      if (persistFlushRequestedRef.current) {
-        persistFlushRequestedRef.current = false
-        flushScheduledPersistedStateWrite()
-      }
     })
   }, [handlePersistWriteResult, isHydrated, producePersistedState])
 

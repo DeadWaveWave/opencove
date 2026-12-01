@@ -181,36 +181,55 @@ function resolveEffectiveLabelColor(node: Node<TerminalNodeData>): LabelColor | 
   return null
 }
 
+const projectSignatures = new WeakMap<
+  WorkspaceState,
+  { needsYou: ReadonlyMap<string, number>; signature: string }
+>()
+
+function projectSignature(
+  workspace: WorkspaceState,
+  needsYou: ReadonlyMap<string, number>,
+): string {
+  // A write replaces only the project it touches, so the others keep their signature.
+  const cached = projectSignatures.get(workspace)
+  if (cached?.needsYou === needsYou) {
+    return cached.signature
+  }
+  const signature = JSON.stringify([
+    workspace.id,
+    workspace.name,
+    workspace.iconId ?? null,
+    workspace.path,
+    workspace.activeSpaceId,
+    // A Space's frame is drawn by its minimap, and the windows it holds are only read through each
+    // agent's owning Space below.
+    workspace.spaces.map(({ rect: _rect, nodeIds: _nodeIds, ...space }) => space),
+    buildSidebarAgentItems(workspace, needsYou).map(item => [
+      item.node.id,
+      item.displayTitle,
+      item.effectiveLabelColor,
+      item.owningSpace?.id ?? null,
+      item.status,
+      item.blockedReason ?? null,
+      item.needsYouSinceMs ?? null,
+      item.node.data.startedAt,
+      // The two providers coincide for every row today; both are read, so both are signed.
+      [resolveAgentTreatedProvider(item.node), resolveAgentPresentationProvider(item.node.data)],
+    ]),
+  ])
+  projectSignatures.set(workspace, { needsYou, signature })
+  return signature
+}
+
 /**
- * Everything the sidebar tree reads of the documents, as a string: the project's identity and
- * Spaces (all of a Space but its frame, which only the Space's minimap draws) and, for each agent,
- * what its row shows, derived by the code that builds the rows. Window geometry, a plain window's
- * title and terminal output are not in it, so a write to them leaves it as it was.
+ * Everything the sidebar tree reads of the documents, as a string: each project's identity and
+ * Spaces (all of a Space but its frame and its window list) and, for each agent, what its row
+ * shows, derived by the code that builds the rows. Window geometry, a plain window's title and
+ * terminal output are not in it, so a write to them leaves it as it was.
  */
 export function sidebarSignature(
   workspaces: readonly WorkspaceState[],
   needsYou: ReadonlyMap<string, number>,
 ): string {
-  return JSON.stringify(
-    workspaces.map(workspace => [
-      workspace.id,
-      workspace.name,
-      workspace.iconId ?? null,
-      workspace.path,
-      workspace.activeSpaceId,
-      workspace.spaces.map(({ rect: _rect, ...space }) => space),
-      buildSidebarAgentItems(workspace, needsYou).map(item => [
-        item.node.id,
-        item.displayTitle,
-        item.effectiveLabelColor,
-        item.owningSpace?.id ?? null,
-        item.status,
-        item.blockedReason ?? null,
-        item.needsYouSinceMs ?? null,
-        item.node.data.startedAt,
-        resolveAgentTreatedProvider(item.node),
-        resolveAgentPresentationProvider(item.node.data),
-      ]),
-    ]),
-  )
+  return workspaces.map(workspace => projectSignature(workspace, needsYou)).join('\n')
 }
