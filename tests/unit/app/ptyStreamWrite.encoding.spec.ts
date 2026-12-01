@@ -49,7 +49,7 @@ describe('terminal write encoding across the Worker hops', () => {
     await vi.waitFor(() => {
       expect(runtimeWrite).toHaveBeenCalledTimes(2)
     })
-    expect(runtimeWrite.mock.calls).toEqual([
+    expect(runtimeWrite.mock.calls).toStrictEqual([
       ['session-encoding', '\u001b[M`\u0098\u0098', 'binary'],
       ['session-encoding', 'ls\r'],
     ])

@@ -258,6 +258,26 @@ describe('Control Surface HTTP server (session streaming integration)', () => {
       )
       expect(writes.find(write => write.data === writePayload)?.encoding).toBeUndefined()
 
+      // An encoding this Worker does not know drops that write with a per-session error. It is
+      // neither text (bytes above 0x7f would be corrupted) nor a reason to close the socket, which
+      // every terminal of the desktop shares.
+      const viewerErrorsBefore = viewerMessages.filter(message => message.type === 'error').length
+      sendJson(viewer, { type: 'write', sessionId, data: 'dropped\r', encoding: 'base64' })
+      await waitForCondition(
+        async () =>
+          viewerMessages.filter(message => message.type === 'error').length > viewerErrorsBefore,
+      )
+      expect(viewerMessages.filter(message => message.type === 'error').at(-1)).toMatchObject({
+        code: 'session.invalid_write_encoding',
+        sessionId,
+      })
+      sendJson(viewer, { type: 'write', sessionId, data: 'after\r', encoding: 'utf8' })
+      await waitForCondition(async () =>
+        writes.some(write => write.data === 'after\r' && write.encoding === undefined),
+      )
+      expect(writes.some(write => write.data === 'dropped\r')).toBe(false)
+      expect(viewer.readyState).toBe(WebSocket.OPEN)
+
       sendJson(controller, {
         type: 'resize',
         sessionId,

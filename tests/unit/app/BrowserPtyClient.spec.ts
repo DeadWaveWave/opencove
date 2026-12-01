@@ -74,6 +74,37 @@ describe('BrowserPtyClient', () => {
     vi.unstubAllGlobals()
   })
 
+  it('sends the binary write encoding on the wire and nothing extra for text', async () => {
+    installWindow()
+    const client = new BrowserPtyClient()
+    const internals = getInternals(client)
+    const lease = createLease()
+    const send = prepareSocket(internals, lease)
+    await attachClient({ client, internals, lease, sessionId: 'session-write' })
+
+    await client.write({
+      sessionId: 'session-write',
+      data: '\u001b[M`\u0098\u0098',
+      encoding: 'binary',
+    })
+    await client.write({ sessionId: 'session-write', data: 'ls\r' })
+    await client.write({ sessionId: 'session-write', data: 'pwd\r', encoding: 'utf8' })
+
+    const writes = send.mock.calls
+      .map(([, payload]) => payload as Record<string, unknown>)
+      .filter(payload => payload.type === 'write')
+    expect(writes).toStrictEqual([
+      {
+        type: 'write',
+        sessionId: 'session-write',
+        data: '\u001b[M`\u0098\u0098',
+        encoding: 'binary',
+      },
+      { type: 'write', sessionId: 'session-write', data: 'ls\r' },
+      { type: 'write', sessionId: 'session-write', data: 'pwd\r' },
+    ])
+  })
+
   it('preserves authenticated terminal activity metadata', async () => {
     installWindow()
     const client = new BrowserPtyClient()
