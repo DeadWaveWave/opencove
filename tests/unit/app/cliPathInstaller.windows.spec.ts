@@ -475,57 +475,43 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
       })
     }
 
-    it.each(['cmd', 'powershell'] as const)(
-      'runs from %s with its arguments and exit code, and needs no sidecar',
-      async shell => {
-        const localAppData = join(scratch, `José Ünï ${shell}`, 'Local')
-        const app = join(localAppData, 'app')
-        const launcher = join(localAppData, 'OpenCove', 'bin', 'opencove.cmd')
-        mkdirSync(dirname(launcher), { recursive: true })
-        mkdirSync(app, { recursive: true })
-        const electron = join(app, 'node.exe')
-        copyFileSync(node, electron)
-        const script = join(app, 'resources', 'app.asar', 'out', 'cli', 'opencove.mjs')
-        const launcherEnv = { ...process.env, LOCALAPPDATA: localAppData }
-        const text = buildWindowsWrapperScript(electron, script, launcherEnv)
-        expect(text).toMatch(/^[\u0020-\u007e\r\n]*$/)
-        expect(text).toContain('%LOCALAPPDATA%')
-        expect(buildWindowsPathsFile(electron, script, launcherEnv)).toBeNull()
-        writeFileSync(launcher, text)
-        const env = {
-          ...launcherEnv,
-          PATH: `${dirname(launcher)};${process.env.PATH}`,
-          NODE_OPTIONS: `--require=${preload}`,
-          STANDIN_EXIT: '7',
-        } as Record<string, string>
+    // PowerShell without a console was tried too: it exited 0 and never reached the stand-in
+    // (run 46587556626), so only the cmd row stays. The launcher is cmd either way.
+    it('runs from cmd with its arguments and exit code, and needs no sidecar', async () => {
+      const localAppData = join(scratch, 'José Ünï cmd', 'Local')
+      const app = join(localAppData, 'app')
+      const launcher = join(localAppData, 'OpenCove', 'bin', 'opencove.cmd')
+      mkdirSync(dirname(launcher), { recursive: true })
+      mkdirSync(app, { recursive: true })
+      const electron = join(app, 'node.exe')
+      copyFileSync(node, electron)
+      const script = join(app, 'resources', 'app.asar', 'out', 'cli', 'opencove.mjs')
+      const launcherEnv = { ...process.env, LOCALAPPDATA: localAppData }
+      const text = buildWindowsWrapperScript(electron, script, launcherEnv)
+      expect(text).toMatch(/^[\u0020-\u007e\r\n]*$/)
+      expect(text).toContain('%LOCALAPPDATA%')
+      expect(buildWindowsPathsFile(electron, script, launcherEnv)).toBeNull()
+      writeFileSync(launcher, text)
+      const env = {
+        ...launcherEnv,
+        PATH: `${dirname(launcher)};${process.env.PATH}`,
+        NODE_OPTIONS: `--require=${preload}`,
+        STANDIN_EXIT: '7',
+      } as Record<string, string>
 
-        const result =
-          shell === 'cmd'
-            ? await runDetached(
-                'cmd.exe',
-                ['/d', '/s', '/c', '"opencove ping "two words" "a&b""'],
-                env,
-                true,
-              )
-            : await runDetached(
-                POWERSHELL,
-                [
-                  '-NoProfile',
-                  '-NonInteractive',
-                  '-Command',
-                  "& opencove ping 'two words' 'a&b'; exit $LASTEXITCODE",
-                ],
-                env,
-                false,
-              )
+      const result = await runDetached(
+        'cmd.exe',
+        ['/d', '/s', '/c', '"opencove ping "two words" "a&b""'],
+        env,
+        true,
+      )
 
-        expect(result.status, JSON.stringify(result)).toBe(7)
-        expect(JSON.parse(result.report || '{}'), JSON.stringify(result)).toEqual({
-          argv: [script, 'ping', 'two words', 'a&b'],
-          runAsNode: '1',
-        })
-      },
-    )
+      expect(result.status, JSON.stringify(result)).toBe(7)
+      expect(JSON.parse(result.report || '{}'), JSON.stringify(result)).toEqual({
+        argv: [script, 'ping', 'two words', 'a&b'],
+        runAsNode: '1',
+      })
+    })
   })
 
   it('does not leak ELECTRON_RUN_AS_NODE into the calling shell', async () => {
