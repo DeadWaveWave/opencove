@@ -12,6 +12,7 @@ import {
   printTerminalLinkFixture,
   terminalLinkCellPoint,
 } from './workspace-canvas.terminal-links.helpers'
+import { recordTerminalLinkEvents } from './workspace-canvas.terminal-links.diagnostics'
 
 test('opens both halves of an edge-filled hard-wrapped path and keeps non-edge rows separate', async ({
   browserName: _browserName,
@@ -22,6 +23,8 @@ test('opens both halves of an edge-filled hard-wrapped path and keeps non-edge r
   await writeFile(filePath, 'hard wrap destination\n')
   const { electronApp, window } = await launchApp()
   const nodeId = 'terminal-hard-wrap'
+  let finishDiagnostics: Awaited<ReturnType<typeof recordTerminalLinkEvents>> | undefined
+  let failed = false
   try {
     await clearAndSeedWorkspace(
       window,
@@ -37,6 +40,7 @@ test('opens both halves of an edge-filled hard-wrapped path and keeps non-edge r
       ],
       { settings: { language: 'en', canvasInputMode: 'mouse' } },
     )
+    finishDiagnostics = await recordTerminalLinkEvents(window, nodeId)
     await expect(window.locator(`[data-id="${nodeId}"] .terminal-node__terminal`)).toHaveAttribute(
       'aria-busy',
       'false',
@@ -93,8 +97,10 @@ test('opens both halves of an edge-filled hard-wrapped path and keeps non-edge r
       [5, upperRows + 1],
       [cols, upperRows],
     ]) {
-      // Document placement / Fit View can still move the screen after a sampled point.
-      // Like locator.hover's stability wait, remeasure the hit until the actual hover agrees.
+      // Fit View is queued for a render frame. Hovering before it moves the screen can
+      // enter then leave this cell; xterm ignores subsequent moves to that same cell.
+      // Wait for actionability without hovering a link, then measure the stable screen.
+      await window.locator(`[data-id="${nodeId}"] .xterm-screen`).hover({ trial: true })
       await expect
         .poll(async () => {
           const hit = await terminalLinkCellPoint(window, nodeId, column!, row!)
@@ -124,8 +130,15 @@ test('opens both halves of an edge-filled hard-wrapped path and keeps non-edge r
       body: await window.screenshot(),
       contentType: 'image/png',
     })
+  } catch (error) {
+    failed = true
+    throw error
   } finally {
-    await electronApp.close()
-    await removePathWithRetry(directory)
+    try {
+      await finishDiagnostics?.(testInfo, failed)
+    } finally {
+      await electronApp.close()
+      await removePathWithRetry(directory)
+    }
   }
 })

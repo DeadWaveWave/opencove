@@ -12,7 +12,9 @@ export async function recordTerminalLinkEvents(window: Page, nodeId: string) {
         point,
         hit: hit?.className,
         hitNode: hit?.closest('[data-id]')?.getAttribute('data-id'),
+        size: api?.getSize(id),
         buffer: api?.getBufferText(id, 'UNRELATED_OUTPUT'),
+        viewport: document.querySelector('.react-flow__viewport')?.getAttribute('style'),
         selection: api?.hasSelection(id),
         focused: document.activeElement?.className,
         visibility: document.visibilityState,
@@ -32,11 +34,14 @@ export async function recordTerminalLinkEvents(window: Page, nodeId: string) {
         type: event.type,
         action: intent?.action,
         text: intent?.text,
+        target: intent?.target,
         current: intent?.isCurrent?.(),
         pointer:
           event instanceof MouseEvent
             ? { x: event.clientX, y: event.clientY, detail: event.detail }
-            : undefined,
+            : intent
+              ? { x: intent.clientX, y: intent.clientY }
+              : undefined,
         ...snapshot(),
       })
       if (events.length > 80) {

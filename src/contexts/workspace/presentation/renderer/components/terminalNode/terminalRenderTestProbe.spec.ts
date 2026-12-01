@@ -31,6 +31,12 @@ describe('readTerminalBufferTextForTest', () => {
     ])
 
     expect(readTerminalBufferTextForTest(terminal, 'VISIBLE_END')?.markerAbsoluteLine).toBe(1)
+    expect(readTerminalBufferTextForTest(terminal, 'VISIBLE_END')?.viewportWrapped).toEqual([
+      false,
+      false,
+      true,
+      false,
+    ])
   })
 
   it('reports a marker on a wrapped continuation by its own row, as before', () => {

@@ -137,6 +137,7 @@ export type TerminalBufferTextTestProjection = {
   bufferLength: number
   markerAbsoluteLine: number | null
   viewportLines: Array<string | null>
+  viewportWrapped: Array<boolean | null>
 }
 
 export type TerminalRendererDprTestProjection = {
@@ -338,6 +339,10 @@ export function readTerminalBufferTextForTest(
     bufferLength,
     markerAbsoluteLine,
     viewportLines,
+    viewportWrapped: Array.from(
+      { length: viewportLineCount },
+      (_, index) => buffer.getLine?.(viewportY + index)?.isWrapped ?? null,
+    ),
   }
 }
 
