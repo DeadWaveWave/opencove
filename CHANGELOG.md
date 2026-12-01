@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- Windows: Settings → Install CLI now adds the command's folder to your user PATH, keeping the entries already there as they are, and the installed `opencove` command finds the app wherever it is installed, including paths with spaces, `(x86)`, `&` or non-English letters such as a Chinese user name. Before, the PATH step always failed with "Something went wrong", and the command reported "CLI entry not found". (#766, #841)
 - Canvas: a terminal running an agent (for example after typing `claude` in it) now takes the agent colour inside the window, not only in its header, and Arrange sizes and orders it as an agent; it goes back to the terminal colour and size after the agent exits. The agent window's Reload session button now shows the reload icon instead of an undo arrow. (#818)
 - Canvas: when someone else (another client, or an agent) moves a window while you drag a different one past it, the window is pushed away from where it is now, instead of jumping back toward where it was when your drag started. (#760, #831)
 - Canvas: switching projects while the "worktree mismatch" warning of a window drop is open now closes the warning as a Cancel and puts the window back, instead of losing the drop. (#774, #831)
