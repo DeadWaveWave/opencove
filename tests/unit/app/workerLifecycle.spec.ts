@@ -248,7 +248,12 @@ describe('CLI worker lifecycle', () => {
       startedBy: 'desktop',
       forced: true,
     })
-    expect(fetch).not.toHaveBeenCalled()
+    // A forced stop skips the reachability probe; it may still ask the Worker to stop itself.
+    const probed = vi
+      .mocked(fetch)
+      .mock.calls.map(([, init]) => JSON.parse(String(init?.body ?? '{}')).id)
+      .filter(id => id === 'system.ping' || id === 'system.capabilities')
+    expect(probed).toEqual([])
     expect(sendSignal).toHaveBeenCalledWith(4545, 'SIGTERM')
   })
 
@@ -289,5 +294,137 @@ describe('CLI worker lifecycle', () => {
         isProcessAlive: pid => pid === 5555 || pid === 6666,
       }),
     ).rejects.toBeInstanceOf(WorkerLifecycleError)
+  })
+  describe('stop request', () => {
+    function installStopAwareFetch(options) {
+      const requests = []
+      installReachableWorkerFetch()
+      const reachable = globalThis.fetch
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input, init) => {
+          const request = JSON.parse(String(init?.body ?? '{}'))
+          if (request.id !== 'worker.shutdown') {
+            return await reachable(input, init)
+          }
+          requests.push({ request, authorization: init?.headers?.authorization })
+          if (options.reject) {
+            throw new Error('connection refused')
+          }
+          if (options.envelopeError) {
+            return new Response(
+              JSON.stringify({
+                __opencoveControlEnvelope: true,
+                ok: false,
+                error: { code: 'common.invalid_input' },
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            )
+          }
+          options.onDelivered?.()
+          return new Response(
+            JSON.stringify({ __opencoveControlEnvelope: true, ok: true, value: { ok: true } }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          )
+        }),
+      )
+      return requests
+    }
+
+    it('asks the Worker to dispose itself with the owner token and sends no signal when it exits', async () => {
+      const userDataPath = await createTempUserDataDir()
+      await writeWorkerConnection(userDataPath, {
+        pid: 7001,
+        startedBy: 'cli',
+        token: 'owner-7001',
+      })
+      let alive = true
+      const requests = installStopAwareFetch({
+        onDelivered: () => {
+          setTimeout(() => {
+            alive = false
+          }, 30)
+        },
+      })
+      const sendSignal = vi.fn()
+
+      await expect(
+        stopWorkerLifecycle({
+          userData: userDataPath,
+          isProcessAlive: pid => pid === 7001 && alive,
+          sendSignal,
+          stopTimeoutMs: 2_000,
+        }),
+      ).resolves.toMatchObject({ stopped: true, pid: 7001, forced: false })
+      expect(requests).toHaveLength(1)
+      expect(requests[0].request).toMatchObject({ kind: 'command', id: 'worker.shutdown' })
+      expect(requests[0].authorization).toBe('Bearer owner-7001')
+      expect(sendSignal).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['the request cannot be delivered', { reject: true }],
+      ['the Worker refuses the request', { envelopeError: true }],
+    ])('falls back to SIGTERM when %s', async (_name, options) => {
+      const userDataPath = await createTempUserDataDir()
+      await writeWorkerConnection(userDataPath, { pid: 7002, startedBy: 'cli' })
+      installStopAwareFetch(options)
+      let alive = true
+      const sendSignal = vi.fn(() => {
+        alive = false
+      })
+
+      await expect(
+        stopWorkerLifecycle({
+          userData: userDataPath,
+          isProcessAlive: pid => pid === 7002 && alive,
+          sendSignal,
+          stopTimeoutMs: 20,
+        }),
+      ).resolves.toMatchObject({ stopped: true, pid: 7002 })
+      expect(sendSignal).toHaveBeenCalledWith(7002, 'SIGTERM')
+    })
+
+    it('falls back to SIGTERM, then SIGKILL under --force, when the Worker takes the request but does not exit', async () => {
+      const userDataPath = await createTempUserDataDir()
+      await writeWorkerConnection(userDataPath, { pid: 7003, startedBy: 'cli' })
+      const requests = installStopAwareFetch({})
+      let alive = true
+      const signals = []
+
+      await expect(
+        stopWorkerLifecycle({
+          userData: userDataPath,
+          force: true,
+          isProcessAlive: pid => pid === 7003 && alive,
+          sendSignal: (_pid, signal) => {
+            signals.push(signal)
+            if (signal === 'SIGKILL') {
+              alive = false
+            }
+          },
+          stopTimeoutMs: 20,
+        }),
+      ).resolves.toMatchObject({ stopped: true, pid: 7003, forced: true })
+      expect(requests).toHaveLength(1)
+      expect(signals).toEqual(['SIGTERM', 'SIGKILL'])
+    })
+
+    it('does not send a stop request, or any signal, to a Desktop-started Worker without --force', async () => {
+      const userDataPath = await createTempUserDataDir()
+      await writeWorkerConnection(userDataPath, { pid: 7004, startedBy: 'desktop' })
+      const requests = installStopAwareFetch({})
+      const sendSignal = vi.fn()
+
+      await expect(
+        stopWorkerLifecycle({
+          userData: userDataPath,
+          isProcessAlive: pid => pid === 7004,
+          sendSignal,
+        }),
+      ).rejects.toMatchObject({ code: 'not_cli_owned' })
+      expect(requests).toEqual([])
+      expect(sendSignal).not.toHaveBeenCalled()
+    })
   })
 })
