@@ -2,7 +2,7 @@ import { median } from './e2e-report.mjs'
 
 // The only place that holds a shard count. The workflow matrices, the planner, the duration
 // report and their tests all read it; a matrix that disagrees fails ci-e2e-budget.spec.ts.
-export const E2E_SHARD_COUNTS = Object.freeze({ ubuntu: 4, macos: 3 })
+export const E2E_SHARD_COUNTS = Object.freeze({ ubuntu: 5, macos: 3 })
 
 // `override` is the optional local `--shards` value (a string); CI never passes it.
 export function shardCountFor(os, override) {

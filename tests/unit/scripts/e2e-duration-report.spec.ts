@@ -303,7 +303,7 @@ describe('informational E2E duration report', () => {
         write(dir, 'ubuntu', 2, 3)
         write(dir, 'macos', 2, 4)
         const { reports, warnings } = readShardReports(dir, E2E_SHARD_COUNTS)
-        expect(reports).toHaveLength(5)
+        expect(reports).toHaveLength(6)
         expect(warnings.map((w: string) => w.split(':')[0]).sort()).toEqual([
           'macos-2.json',
           'ubuntu-2.json',
