@@ -1,6 +1,3 @@
 {
-  "unconditional-skip": {
-    "tests/e2e/workspace-canvas.agent-status-submit.windows.spec.ts": 1,
-    "tests/e2e/workspace-canvas.terminal-wheel-raw-tui.windows.spec.ts": 1
-  }
+  "unconditional-skip": {}
 }

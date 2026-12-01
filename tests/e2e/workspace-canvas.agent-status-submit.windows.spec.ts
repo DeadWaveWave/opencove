@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { clearAndSeedWorkspace, launchApp } from './workspace-canvas.helpers'
 
+// Both run under the E2E profile's default, where the Claude hook install fails: the session file is
+// the only evidence and the Worker decides unknown, so the Claude Code case checks that the label
+// still follows the file back to Standby (#795). The working-hook path on Windows is covered by
+// agent-hook-relay.windows.spec.ts, and the label delivery by agentRunStateLegacyLabel.spec.ts.
 const providerCases = [
   { provider: 'codex' as const, model: 'gpt-5.2-codex' },
   { provider: 'claude-code' as const, model: 'claude-sonnet-4-5' },
@@ -8,7 +12,7 @@ const providerCases = [
 
 for (const providerCase of providerCases) {
   test.describe(`Workspace Canvas - Agent Status Submit (${providerCase.provider})`, () => {
-    test.skip('switches to working immediately after submit on Windows', async () => {
+    test('switches to working immediately after submit on Windows', async () => {
       const { electronApp, window } = await launchApp({
         windowMode: 'offscreen',
         env: {

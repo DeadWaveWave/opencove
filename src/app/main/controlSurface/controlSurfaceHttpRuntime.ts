@@ -58,15 +58,7 @@ export function createControlSurfaceHttpRuntime(
   const { turnArchive, agentRuns } = createWorkerAgentRuntime(instanceId, options, () =>
     persistence.getPersistenceStore(),
   )
-  agentRuns.registry.subscribe(
-    { epoch: instanceId, afterSeq: 0 },
-    { types: ['agent.state_changed'] },
-    event => {
-      if (event.type !== 'resync_required') {
-        options.desktopPtyStateSink?.(agentRuns.project(event.snapshot))
-      }
-    },
-  )
+  agentRuns.subscribeProjections(projection => options.desktopPtyStateSink?.(projection))
   const appVersion = normalizeControlSurfaceAppVersion(options.appVersion)
   const pluginFiles = new LocalPluginFiles(options.userDataPath, process.platform, appVersion)
   const plugins = new PluginInstallationManager({

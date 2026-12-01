@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- Terminal: the mouse wheel now scrolls full-screen terminal programs such as Codex on Windows, and in wide terminals on every platform; mouse input that has to arrive as raw bytes is no longer re-encoded on its way to the program. (#795, #847)
+- Agents: when the Claude Code hook install fails, an agent's status now goes back to Standby after each turn instead of staying on Working. (#795, #847)
 - CLI: `opencove worker stop` now asks the Worker to shut down, so it saves its state and cleans up on Windows too instead of being cut off; a signal is only the fallback. Two `opencove worker start` calls in quick succession no longer fail: the second waits up to 3 seconds for the first to come up and uses it. (#788, #844)
 
 ## [0.5.3] - 2026-12-01

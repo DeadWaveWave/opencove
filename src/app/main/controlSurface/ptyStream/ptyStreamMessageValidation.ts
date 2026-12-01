@@ -17,6 +17,14 @@ export function normalizePtyStreamWriteData(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
+/** Absent or 'utf8' is text (no field); 'binary' is kept; anything else is unsupported (null). */
+export function normalizePtyStreamWriteEncoding(value: unknown): { encoding?: 'binary' } | null {
+  if (value === undefined || value === 'utf8') {
+    return {}
+  }
+  return value === 'binary' ? { encoding: 'binary' } : null
+}
+
 export function normalizePtyStreamAfterSeq(value: unknown): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     return null

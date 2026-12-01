@@ -43,6 +43,10 @@ The legacy PTY state field retains working/waiting/standby for compatibility. Ne
 legacy working placeholder as a decision. Completion cues consume `lastEndedTurn.id` once per session,
 never UI working/standby edges. Cached delivery seeds deduplication without a cue. Exit is explicit in
 the snapshot and existing PTY lifecycle. Reconnect caches retain the latest decided projection.
+When a Claude Code hook install failed, the session file is the only evidence and the decision stays
+unknown with `observationUnavailable: false`: the legacy label follows the file's working and standby
+reports. No `agent.state_changed` fires between them, so `AgentRunStateRuntime.subscribeProjections`
+publishes each change of that label once, to the PtyStreamHub and the desktop sink (#795).
 
 ## Blocking dialogs
 

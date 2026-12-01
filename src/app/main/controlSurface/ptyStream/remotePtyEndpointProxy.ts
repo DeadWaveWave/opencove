@@ -16,6 +16,7 @@ import type {
 import { createRemoteGeometryAckCoordinator } from '../remote/remoteGeometryAckCoordinator'
 import { TerminalAgentReexecResultCoordinator } from '../../../../shared/runtime/terminalAgentReexecResultCoordinator'
 import type { TerminalAgentReexecRuntimeInput } from '../handlers/sessionPtyRuntime'
+import type { TerminalWriteEncoding } from '../../../../shared/contracts/dto'
 import {
   createRemotePtyEndpointAttachedSessionState,
   createRemotePtyEndpointProxyMessageHandler,
@@ -433,14 +434,19 @@ export class RemotePtyEndpointProxy {
     this.agentMirror.forget(remoteSessionId)
   }
 
-  public write(remoteSessionId: string, data: string): void {
+  public write(remoteSessionId: string, data: string, encoding?: TerminalWriteEncoding): void {
     void this.ensureSocket()
       .then(() => {
         const ws = this.socket
         if (!ws) {
           return
         }
-        trySendRemotePtyWs(ws, { type: 'write', sessionId: remoteSessionId, data })
+        trySendRemotePtyWs(ws, {
+          type: 'write',
+          sessionId: remoteSessionId,
+          data,
+          ...(encoding === 'binary' ? { encoding } : {}),
+        })
       })
       .catch(() => undefined)
   }

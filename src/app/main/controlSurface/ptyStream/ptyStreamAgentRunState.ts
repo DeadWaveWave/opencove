@@ -40,19 +40,10 @@ export function connectAgentRunStateTransport(
   ensureSession: (id: string) => SessionState,
   broadcast: (event: TerminalSessionStateEvent) => void,
 ): void {
-  const baseline = runtime.registry.list()
-  runtime.registry.subscribe(
-    { epoch: baseline.epoch, afterSeq: baseline.seq },
-    { types: ['agent.state_changed'] },
-    event => {
-      if (event.type === 'resync_required') {
-        return
-      }
-      const session = ensureSession(event.snapshot.sessionId)
-      const projection = runtime.project(event.snapshot)
-      session.agentStateBySource.clear()
-      session.agentStateBySource.set(projection.source!, projection)
-      broadcast(projection)
-    },
-  )
+  runtime.subscribeProjections(projection => {
+    const session = ensureSession(projection.sessionId)
+    session.agentStateBySource.clear()
+    session.agentStateBySource.set(projection.source!, projection)
+    broadcast(projection)
+  })
 }
