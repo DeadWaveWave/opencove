@@ -92,7 +92,7 @@ function createGateway() {
         index: 0,
         delta: { type: "text_delta", text },
       });
-      await new Promise((resolve) => setTimeout(resolve, 32));
+      await new Promise((resolve) => setTimeout(resolve, 75));
     }
     send("content_block_stop", { index: 0 });
     send("message_delta", {
@@ -267,6 +267,23 @@ test("diagnose #765 using the real Claude Code TUI with fixture responses", asyn
         await write(sessionIds[i]!, command + "\r");
       }),
     );
+    // Accept only the specific, newly created empty fixture folder, never the repo.
+    for (const id of ids) {
+      const trustLabel = "Yes, I trust this folder";
+      const trustRows = () => window.evaluate(({ id, trustLabel }) =>
+        window.__opencoveTerminalSelectionTestApi?.getBufferText(id, trustLabel)?.viewportLines ?? [],
+      { id, trustLabel });
+      await expect.poll(async () => (await trustRows()).some(row => row?.includes(trustLabel)), {
+        timeout: 15_000,
+      }).toBe(true);
+      const terminalInput = window.locator('[data-id="' + id + '"] .xterm-helper-textarea');
+      await terminalInput.focus();
+      await window.keyboard.press("ArrowDown");
+      await expect.poll(async () => (await trustRows()).some(row =>
+        row?.includes("❯") && row.includes(trustLabel),
+      )).toBe(true);
+      await window.keyboard.press("Enter");
+    }
     await expect
       .poll(gateway.completed, { timeout: 30_000 })
       .toBeGreaterThanOrEqual(2);
