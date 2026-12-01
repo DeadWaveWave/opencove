@@ -567,6 +567,17 @@ describe('cliPathInstaller', () => {
       expect(script).not.toContain("SetEnvironmentVariable('Path'")
     })
 
+    it('reports a failure as plain text with exit code 1 and compares quoted and slash spellings', async () => {
+      accept()
+      await installOnWindows()
+
+      const { script } = lastCall()
+      expect(script).toContain('catch {')
+      expect(script).toContain('[Console]::Error.WriteLine($_.Exception.Message)')
+      expect(script).toContain('exit 1')
+      expect(script).toContain(".Trim().Trim('\"').Replace('/', '\\')")
+    })
+
     it('tells new processes about the change', async () => {
       accept()
       await installOnWindows()
