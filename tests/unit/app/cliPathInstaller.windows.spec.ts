@@ -9,7 +9,7 @@ vi.mock('electron', () => ({
   app: { getPath: () => '', getAppPath: () => '', isPackaged: true },
 }))
 
-const { buildWindowsWrapperScript, updateWindowsUserPath } =
+const { buildWindowsWrapperScript, publishWindowsPathsFile, updateWindowsUserPath } =
   await import('../../../src/app/main/cli/cliPathInstaller')
 
 const POWERSHELL = join(
@@ -229,6 +229,11 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
 
   afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
+  async function publish(launcher: string, electron: string, script: string): Promise<void> {
+    await publishWindowsPathsFile(launcher, electron, script)
+    writeFileSync(launcher, buildWindowsWrapperScript(electron, script))
+  }
+
   function install(name: string): { launcher: string; electron: string; root: string } {
     const root = join(scratch, name)
     mkdirSync(join(root, 'bin'), { recursive: true })
@@ -271,10 +276,10 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
 
   it.each(LOCATIONS)(
     'runs the stand-in with its arguments for a script inside a missing app.asar: %s',
-    (_label, name) => {
+    async (_label, name) => {
       const { launcher, electron, root } = install(name)
       const script = join(root, 'app', 'resources', 'app.asar', 'out', 'cli', 'opencove.mjs')
-      writeFileSync(launcher, buildWindowsWrapperScript(electron, script))
+      await publish(launcher, electron, script)
 
       const result = run(launcher, `ping "two words" it's "say \\"hi\\"" "a&b"`, {
         STANDIN_EXIT: '7',
@@ -291,10 +296,10 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
 
   it.each(LOCATIONS)(
     'reports a missing script outside any archive and does not run the stand-in: %s',
-    (_label, name) => {
+    async (_label, name) => {
       const { launcher, electron, root } = install(name)
       const script = join(root, 'app', 'app.asar.bak', 'out', 'cli', 'opencove.mjs')
-      writeFileSync(launcher, buildWindowsWrapperScript(electron, script))
+      await publish(launcher, electron, script)
 
       const result = run(launcher, 'ping')
 
@@ -304,25 +309,25 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
     },
   )
 
-  it.each(LOCATIONS)('reports a missing executable with the whole path: %s', (_label, name) => {
-    const { launcher, root } = install(name)
-    const electron = join(root, 'app', 'missing.exe')
-    writeFileSync(
-      launcher,
-      buildWindowsWrapperScript(electron, join(root, 'app', 'app.asar', 'opencove.mjs')),
-    )
+  it.each(LOCATIONS)(
+    'reports a missing executable with the whole path: %s',
+    async (_label, name) => {
+      const { launcher, root } = install(name)
+      const electron = join(root, 'app', 'missing.exe')
+      await publish(launcher, electron, join(root, 'app', 'app.asar', 'opencove.mjs'))
 
-    const result = run(launcher, 'ping')
+      const result = run(launcher, 'ping')
 
-    expect(result.status).toBe(1)
-    expect(result.stderr).toContain(`[opencove] OpenCove executable not found: ${electron}`)
-  })
+      expect(result.status).toBe(1)
+      expect(result.stderr).toContain(`[opencove] OpenCove executable not found: ${electron}`)
+    },
+  )
 
-  it('runs a script that exists outside an archive', () => {
+  it('runs a script that exists outside an archive', async () => {
     const { launcher, electron, root } = install('plain')
     const script = join(root, 'app', 'opencove.mjs')
     writeFileSync(script, '')
-    writeFileSync(launcher, buildWindowsWrapperScript(electron, script))
+    await publish(launcher, electron, script)
 
     const result = run(launcher, 'ping')
 
@@ -330,11 +335,11 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
     expect(JSON.parse(result.stdout).argv).toEqual([script, 'ping'])
   })
 
-  it('does not leak ELECTRON_RUN_AS_NODE into the calling shell', () => {
+  it('does not leak ELECTRON_RUN_AS_NODE into the calling shell', async () => {
     const { launcher, electron, root } = install('leak')
     const script = join(root, 'app', 'opencove.mjs')
     writeFileSync(script, '')
-    writeFileSync(launcher, buildWindowsWrapperScript(electron, script))
+    await publish(launcher, electron, script)
 
     const { ELECTRON_RUN_AS_NODE: _inherited, ...env } = process.env
     const result = spawnSync(

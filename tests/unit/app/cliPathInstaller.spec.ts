@@ -586,10 +586,9 @@ describe('cliPathInstaller', () => {
       expect(wrapper).toContain('echo [opencove] OpenCove executable not found: !ELECTRON_BIN!')
     })
 
-    it('keeps a non-ASCII launcher ASCII where cmd reads it and loads the paths as UTF-8', async () => {
-      const { buildWindowsWrapperScript } =
+    it('keeps a non-ASCII launcher pure ASCII and loads the paths from a UTF-8 sidecar', async () => {
+      const { buildWindowsPathsFile, buildWindowsWrapperScript } =
         await import('../../../src/app/main/cli/cliPathInstaller')
-      const nonAscii = (line: string): boolean => /[^\u0020-\u007e]/.test(line)
 
       const ascii = buildWindowsWrapperScript('C:\\a\\Open.exe', 'C:\\a\\app.asar\\cli.mjs')
       const accented = buildWindowsWrapperScript(
@@ -597,20 +596,57 @@ describe('cliPathInstaller', () => {
         'C:\\Jos\u00e9\\app.asar\\cli.mjs',
       )
 
-      expect(ascii).not.toContain('chcp')
-      expect(ascii).not.toContain('OPENCOVE_UTF8_PATHS')
-      expect(ascii).toContain('set "ELECTRON_BIN=C:\\a\\Open.exe"')
-      const lines = accented.split('\n')
-      // cmd misreads every line after a byte above 0x7F, so none may precede the last exit.
-      const lastExit = lines.findLastIndex(line => line.startsWith('exit /b'))
-      expect(lines.findIndex(nonAscii)).toBeGreaterThan(lastExit)
+      // cmd misreads a batch file with any byte above 0x7F, so the launcher itself must have none.
+      expect(accented).toMatch(/^[\u0020-\u007e\r\n]*$/)
+      expect(accented).toContain('rem OPENCOVE_PATHS_FILE=opencove.cmd.paths')
       expect(accented).toContain('chcp 65001 >nul')
-      expect(lines.filter(line => line.startsWith('chcp %OPENCOVE_CODE_PAGE%'))).toHaveLength(3)
-      expect(accented).toContain(
-        'rem OPENCOVE_UTF8_PATHS=C:\\Jos\u00e9\\Open.exe|C:\\Jos\u00e9\\app.asar',
+      expect(accented.match(/^chcp %OPENCOVE_CODE_PAGE% >nul$/gm)).toHaveLength(3)
+      expect(accented).not.toContain('rem OPENCOVE_ELECTRON_BIN=')
+      expect(ascii).not.toContain('chcp')
+      expect(ascii).not.toContain('OPENCOVE_PATHS_FILE')
+      expect(ascii).toContain('set "ELECTRON_BIN=C:\\a\\Open.exe"')
+      expect(buildWindowsPathsFile('C:\\a\\Open.exe', 'C:\\a\\app.asar\\cli.mjs')).toBeNull()
+      expect(buildWindowsPathsFile('C:\\Jos\u00e9\\Open.exe', 'C:\\Jos\u00e9\\cli.mjs')).toBe(
+        'C:\\Jos\u00e9\\Open.exe|C:\\Jos\u00e9\\cli.mjs\n',
       )
-      expect(accented).toContain('rem OPENCOVE_ELECTRON_BIN=C:\\Jos\u00e9\\Open.exe')
-      expect(accented).not.toContain('set "ELECTRON_BIN=C:')
+    })
+
+    it('installs, reports and uninstalls a launcher whose paths are non-ASCII', async () => {
+      setPlatform('win32')
+      execFileMock.mockImplementation((_file, _args, options, callback) => {
+        const cb = typeof options === 'function' ? options : callback
+        cb?.(null, '', '')
+        return {} as ReturnType<typeof execFileMock>
+      })
+      const originalExecPath = Object.getOwnPropertyDescriptor(process, 'execPath')!
+      const executable = join(mockRootDir, 'Jos\u00e9', 'Electron.exe')
+      const resources = join(mockRootDir, 'Jos\u00e9', 'resources')
+      await mkdir(resolve(executable, '..'), { recursive: true })
+      await writeFile(executable, '', { mode: 0o755 })
+      Object.defineProperty(process, 'execPath', { configurable: true, value: executable })
+      Object.defineProperty(process, 'resourcesPath', { configurable: true, value: resources })
+      process.env.LOCALAPPDATA = mockHomeDir
+      try {
+        const cli = await createPackagedCli(resources)
+        const { installCliToPath, resolveCliPathStatus, uninstallCliFromPath } =
+          await import('../../../src/app/main/cli/cliPathInstaller')
+
+        const status = await installCliToPath()
+
+        expect(status).toMatchObject({ installed: true, healthy: true })
+        expect(await readFile(`${status.path}.paths`, 'utf8')).toBe(`${executable}|${cli}\n`)
+        expect(await resolveCliPathStatus()).toEqual(status)
+
+        await unlink(cli)
+        expect(await resolveCliPathStatus()).toMatchObject({ installed: true, healthy: false })
+
+        await uninstallCliFromPath()
+        await expect(readFile(`${status.path}.paths`, 'utf8')).rejects.toMatchObject({
+          code: 'ENOENT',
+        })
+      } finally {
+        Object.defineProperty(process, 'execPath', originalExecPath)
+      }
     })
   })
 })
