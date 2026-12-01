@@ -46,7 +46,7 @@ describe('Control Surface HTTP server (session streaming integration)', () => {
       }) => void
     >()
 
-    const writes: Array<{ sessionId: string; data: string }> = []
+    const writes: Array<{ sessionId: string; data: string; encoding?: string }> = []
     const resizes: Array<{
       sessionId: string
       cols: number
@@ -70,8 +70,8 @@ describe('Control Surface HTTP server (session streaming integration)', () => {
 
     const ptyRuntime: TestPtyRuntime = {
       spawnSession: async () => ({ sessionId: spawnSessionId() }),
-      write: (sessionId: string, data: string) => {
-        writes.push({ sessionId, data })
+      write: (sessionId: string, data: string, encoding?: 'utf8' | 'binary') => {
+        writes.push({ sessionId, data, ...(encoding === undefined ? {} : { encoding }) })
       },
       resize: async input => {
         resizes.push({
@@ -248,6 +248,15 @@ describe('Control Surface HTTP server (session streaming integration)', () => {
       expect(
         writes.some(write => write.sessionId === sessionId && write.data === writePayload),
       ).toBe(true)
+
+      // A wheel report past column 95 reaches the Worker as 'binary'; dropping the encoding writes
+      // its bytes above 0x7f as UTF-8 (#795).
+      const binaryPayload = '\u001b[M`\u0098\u0098'
+      sendJson(viewer, { type: 'write', sessionId, data: binaryPayload, encoding: 'binary' })
+      await waitForCondition(async () =>
+        writes.some(write => write.data === binaryPayload && write.encoding === 'binary'),
+      )
+      expect(writes.find(write => write.data === writePayload)?.encoding).toBeUndefined()
 
       sendJson(controller, {
         type: 'resize',
