@@ -13,6 +13,7 @@ import {
 import {
   applyRuntimeObservation,
   commitCanvasDocument,
+  setWorkspaceMinimapVisible,
 } from '../../../src/contexts/workspace/presentation/renderer'
 import { setWorkspaceViewport } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
 import { I18nProvider } from '../../../src/app/renderer/i18n'
@@ -46,32 +47,40 @@ vi.mock('../../../src/app/renderer/shell/components/Sidebar', async importOrigin
   const original = await importOriginal<Record<string, React.ComponentType<object>>>()
   return { ...original, Sidebar: counted('Sidebar', original.Sidebar) }
 })
-vi.mock('../../../src/app/renderer/shell/components/AppShellOverlays', async importOriginal => {
+// The overlays, popups, settings page and search subscribe themselves while they are open, so they
+// are counted where they show: the component each renders at all times, which renders whenever
+// its parent does.
+vi.mock('../../../src/app/renderer/shell/components/ControlCenter', async importOriginal => {
   const original = await importOriginal<Record<string, React.ComponentType<object>>>()
-  return { ...original, AppShellOverlays: counted('Overlays', original.AppShellOverlays) }
+  return { ...original, ControlCenter: counted('Overlays', original.ControlCenter) }
 })
 vi.mock('../../../src/app/renderer/shell/components/AgentIsland', async importOriginal => {
   const original = await importOriginal<Record<string, React.ComponentType<object>>>()
   return { ...original, AgentIsland: counted('AgentIsland', original.AgentIsland) }
 })
-vi.mock('../../../src/app/renderer/shell/components/AppShellPopups', async importOriginal => {
+vi.mock('../../../src/app/renderer/shell/components/SidebarSpaceMinimap', async importOriginal => {
   const original = await importOriginal<Record<string, React.ComponentType<object>>>()
-  return { ...original, AppShellPopups: counted('Popups', original.AppShellPopups) }
+  return { ...original, SidebarSpaceMinimap: counted('Minimap', original.SidebarSpaceMinimap) }
 })
-vi.mock('../../../src/app/renderer/shell/components/AppSettingsPage', async importOriginal => {
+vi.mock('../../../src/app/renderer/shell/components/CommandCenter', async importOriginal => {
   const original = await importOriginal<Record<string, React.ComponentType<object>>>()
-  return { ...original, AppSettingsPage: counted('Settings', original.AppSettingsPage) }
+  return { ...original, CommandCenter: counted('Popups', original.CommandCenter) }
 })
-vi.mock(
-  '../../../src/app/renderer/shell/components/WorkspaceSearchOverlay',
-  async importOriginal => {
-    const original = await importOriginal<Record<string, React.ComponentType<object>>>()
-    return {
-      ...original,
-      WorkspaceSearchOverlay: counted('Search', original.WorkspaceSearchOverlay),
-    }
-  },
-)
+vi.mock('../../../src/app/renderer/shell/shellWallLayer', async importOriginal => {
+  const original =
+    await importOriginal<typeof import('../../../src/app/renderer/shell/shellWallLayer')>()
+  return {
+    ...original,
+    useCoverShellWall: (covering: boolean) => {
+      counts.Settings = (counts.Settings ?? 0) + 1
+      original.useCoverShellWall(covering)
+    },
+  }
+})
+vi.mock('../../../src/app/renderer/shell/components/WorkspaceSearch', async importOriginal => {
+  const original = await importOriginal<Record<string, React.ComponentType<object>>>()
+  return { ...original, WorkspaceSearch: counted('Search', original.WorkspaceSearch) }
+})
 vi.mock('../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas', () => ({
   WorkspaceCanvas: () => {
     counts.WorkspaceMain = (counts.WorkspaceMain ?? 0) + 1
@@ -271,6 +280,18 @@ const SILENT_WRITES: Array<[string, () => void]> = [
       })),
   ],
   ['a viewport commit', () => void setWorkspaceViewport('a', { x: 10, y: 20, zoom: 0.8 })],
+  // Shown by the control center, which is closed, and by the canvas, which reads it itself.
+  ['the minimap switch toggled', () => void setWorkspaceMinimapVisible('a', false)],
+  [
+    'an agent window moved',
+    () =>
+      commitCanvasDocument('a', document => ({
+        ...document,
+        nodes: document.nodes.map(node =>
+          node.id === 'a-agent' ? { ...node, position: { x: 70, y: 70 } } : node,
+        ),
+      })),
+  ],
   [
     'an inactive workspace window moved',
     () =>
@@ -414,6 +435,26 @@ describe('the app shell renders only for what it shows', () => {
     )
     report(_name, delta)
     expect(delta).toEqual({ ...Object.fromEntries(SHELL_COMPONENTS.map(n => [n, 0])), ...NOTHING })
+    view.unmount()
+  })
+
+  // The Space card draws the windows, so a moved window is shown there, by the card alone.
+  it('redraws the Space card minimap for a moved window, and nothing else of the sidebar', async () => {
+    const view = await mount()
+    expect(counts.Minimap).toBeGreaterThan(0)
+    const before = { ...counts }
+    const appBefore = appCommits()
+    act(() => {
+      commitCanvasDocument('a', document => ({
+        ...document,
+        nodes: document.nodes.map(node =>
+          node.id === 'a-agent' ? { ...node, position: { x: 200, y: 150 } } : node,
+        ),
+      }))
+    })
+    expect(counts.Minimap - before.Minimap).toBeGreaterThan(0)
+    expect(counts.Sidebar).toBe(before.Sidebar)
+    expect(appCommits()).toBe(appBefore)
     view.unmount()
   })
 
