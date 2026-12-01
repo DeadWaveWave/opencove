@@ -8,6 +8,7 @@ import type { Duplex } from 'node:stream'
 import type { WebSessionManager } from '../http/webSessionManager'
 import type { ControlSurfacePtyRuntime } from '../handlers/sessionPtyRuntime'
 import { PtyStreamHub } from './ptyStreamHub'
+import { sendPtyError } from './ptyStreamWire'
 import type {
   TerminalRecoveryFlushResult,
   TerminalRecoveryOwner,
@@ -384,7 +385,14 @@ export function createPtyStreamService(options: {
 
         const encoding = normalizePtyWriteEncoding(message.encoding)
         if (encoding === null) {
-          closeWithError(ws, 'protocol.invalid_message', 'Invalid write encoding.')
+          // Not text: bytes above 0x7f would be corrupted. Not a close: the socket carries every
+          // terminal of this client, and a newer client may send an encoding this Worker lacks.
+          sendPtyError(
+            ws,
+            sessionId,
+            'session.invalid_write_encoding',
+            'Unsupported write encoding; the write was dropped.',
+          )
           return
         }
 

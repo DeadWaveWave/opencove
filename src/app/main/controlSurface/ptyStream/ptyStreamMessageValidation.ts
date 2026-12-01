@@ -17,7 +17,7 @@ export function normalizePtyStreamWriteData(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
-/** Absent or 'utf8' is text (no field); 'binary' is kept; anything else is a protocol error (null). */
+/** Absent or 'utf8' is text (no field); 'binary' is kept; anything else is unsupported (null). */
 export function normalizePtyStreamWriteEncoding(value: unknown): { encoding?: 'binary' } | null {
   if (value === undefined || value === 'utf8') {
     return {}

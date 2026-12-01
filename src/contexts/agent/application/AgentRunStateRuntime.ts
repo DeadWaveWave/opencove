@@ -25,6 +25,10 @@ export function projectAgentRunState(snapshot: AgentRunSnapshot): TerminalSessio
   }
 }
 
+function labelKey(event: TerminalSessionStateEvent): string {
+  return `${event.state}:${event.observationUnavailable === true}`
+}
+
 /** Provider observation ingress. Remote raw evidence never enters the local arbiter. */
 export class AgentRunStateRuntime {
   private readonly sessions = new Map<
@@ -42,6 +46,9 @@ export class AgentRunStateRuntime {
       // @compat agent-legacy-run-state-label
       /** Last raw state per source, for the legacy UI label only (never for decisions). */
       rawStates?: Partial<Record<string, TerminalSessionStateEvent['state']>>
+      // @compat agent-legacy-run-state-label
+      /** The legacy label last projected for this session, to publish only a change. */
+      projectedLabel?: string
     }
   >()
   private readonly launchNodes = new Map<string, string>()
@@ -107,7 +114,47 @@ export class AgentRunStateRuntime {
     private readonly now: () => number,
   ) {}
 
-  project(snapshot: AgentRunSnapshot): TerminalSessionStateEvent {
+  private readonly projectionListeners = new Set<(event: TerminalSessionStateEvent) => void>()
+
+  /**
+   * Every projection a consumer must show: each decided-state change, and each change of the
+   * legacy label while the decided state stays unknown (a failed hook install: the label follows
+   * the session file, and no state_changed event fires between its working and standby reports).
+   */
+  subscribeProjections(listener: (event: TerminalSessionStateEvent) => void): () => void {
+    const baseline = this.registry.list()
+    const unsubscribe = this.registry.subscribe(
+      { epoch: baseline.epoch, afterSeq: baseline.seq },
+      { types: ['agent.state_changed'] },
+      event => {
+        if (event.type !== 'resync_required') {
+          listener(this.project(event.snapshot))
+        }
+      },
+    )
+    this.projectionListeners.add(listener)
+    return () => {
+      this.projectionListeners.delete(listener)
+      unsubscribe()
+    }
+  }
+
+  // @compat agent-legacy-run-state-label
+  private publishChangedLabel(sessionId: string): void {
+    const session = this.sessions.get(sessionId)
+    const snapshot = this.registry.get({ sessionId })
+    if (!session || !snapshot || this.projectionListeners.size === 0) {
+      return
+    }
+    const next = this.project(snapshot, false)
+    if (session.projectedLabel === labelKey(next)) {
+      return
+    }
+    const event = this.project(snapshot)
+    this.projectionListeners.forEach(listener => listener(event))
+  }
+
+  project(snapshot: AgentRunSnapshot, record = true): TerminalSessionStateEvent {
     const session = this.sessions.get(snapshot.sessionId)
     // @compat agent-legacy-run-state-label
     // `unknown` stays explicit in agentRunState (I3). The legacy UI label keeps showing what
@@ -120,12 +167,16 @@ export class AgentRunStateRuntime {
       snapshot.source !== 'exit'
         ? session?.rawStates?.[snapshot.source]
         : undefined
-    return {
+    const projection: TerminalSessionStateEvent = {
       ...projectAgentRunState(snapshot),
       // @compat agent-legacy-run-state-label
       ...(legacyState ? { state: legacyState, observationUnavailable: false } : {}),
       hookInstallState: session?.hookInstallState,
     }
+    if (record && session) {
+      session.projectedLabel = labelKey(projection)
+    }
+    return projection
   }
 
   metadata(event: TerminalSessionMetadataEvent): void {
@@ -413,6 +464,7 @@ export class AgentRunStateRuntime {
       },
       getPromptSubmissionEvidence(event),
     )
+    this.publishChangedLabel(event.sessionId)
   }
 
   exit(sessionId: string): void {
