@@ -17,6 +17,8 @@ import probe from '../../fixtures/claude/lifecycle-2.1.331.json'
 
 export { probe }
 export async function degradedReplay() {
+  // A clean install has no node_modules/.cache yet; the sharded unit job runs on one.
+  await fs.mkdir(resolve('node_modules/.cache'), { recursive: true })
   const root = await fs.mkdtemp(resolve('node_modules/.cache/claude-degraded-'))
   const provider = probe.hooks[0].session_id
   const path = join(root, 'projects', 'p', `${provider}.jsonl`)

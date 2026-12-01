@@ -9,6 +9,8 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 it('logs each transition into degraded once with only reason, provider and sanitized session prefix', async () => {
+  // A clean install has no node_modules/.cache yet; the sharded unit job runs on one.
+  await fs.mkdir(resolve('node_modules/.cache'), { recursive: true })
   const root = await fs.mkdtemp(resolve('node_modules/.cache/agent-degraded-log-'))
   vi.stubEnv('OPENCOVE_USER_DATA_DIR', root)
   vi.stubEnv('OPENCOVE_DEBUG_AGENT_CONTINUATION', '0')
