@@ -448,8 +448,8 @@ jobs:
       # name pattern, so a new file needs no edit to this list. The one exclusion is the file that
       # has its own Electron and WSL step below:
       # Verify native PowerShell and WSL argument boundaries
-      # Any other exclusion must cite an issue number in this comment. The second exclusion needs
-      # the WSL guest too, so it runs in its own step after the guest is prepared (#839).
+      # Any other exclusion must cite an issue number in this comment.
+      # tests/unit/app/cliPathInstaller.wsl.windows.spec.ts runs in its own step after the WSL guest is prepared (#839).
       - name: Windows-only Vitest files
         run: pnpm exec vitest run --pool=forks --maxWorkers=1 ".windows.spec." --exclude tests/integration/terminal/windowsNativeArguments.windows.spec.ts --exclude tests/unit/app/cliPathInstaller.wsl.windows.spec.ts
 
