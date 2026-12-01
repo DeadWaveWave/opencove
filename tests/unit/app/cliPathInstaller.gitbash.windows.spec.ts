@@ -110,13 +110,20 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
   }
 
   // A login shell, as a user's Git Bash terminal is; `opencove` is found through PATH by name.
+  // The arguments are typed into a script, as a user types them: MSYS's own command-line parser
+  // would re-read a quote in a bash.exe argument (measured on run 46646862370), which is the
+  // transport, not the shim.
+  let runs = 0
   function runGitBash(
     launcher: string,
     args: string[],
     extra: Record<string, string> = {},
   ): { status: number | null; stdout: string; stderr: string } {
     expect(GIT_BASH, 'Git for Windows (bash.exe) is not installed').toBeDefined()
-    const result = spawnSync(GIT_BASH!, ['-lc', 'opencove "$@"', 'bash', ...args], {
+    const typed = args.map(argument => `'${argument.replaceAll("'", `'\\''`)}'`).join(' ')
+    const file = join(scratch, `typed-${(runs += 1)}.sh`)
+    writeFileSync(file, `opencove ${typed}\n`)
+    const result = spawnSync(GIT_BASH!, ['-l', file], {
       encoding: 'utf8',
       env: env(launcher, extra),
       timeout: 60_000,
