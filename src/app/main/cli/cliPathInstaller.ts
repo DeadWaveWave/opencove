@@ -113,11 +113,7 @@ export function buildWindowsWrapperScript(executablePath: string, cliScriptPath:
   const escapedExecutablePath = quoteCmdSetValue(executablePath)
   const escapedCliScriptPath = quoteCmdSetValue(cliScriptPath)
 
-  // Plain statements only. Delayed expansion stays off while a path is set or compared, so `!` is
-  // literal, and it is switched on only to print one, so `&`, `)` and `^` cannot split the line.
-  // A path is read through %VAR% only inside quotes, which cmd never re-parses.
   return `@echo off
-setlocal DisableDelayedExpansion
 rem ${CLI_WRAPPER_MARKER}
 rem OPENCOVE_INSTALL_OWNER=${CLI_WRAPPER_OWNER_DESKTOP}
 rem OPENCOVE_WRAPPER_KIND=runtime
@@ -127,27 +123,22 @@ rem OPENCOVE_CLI_SCRIPT=${escapedCliScriptPath}
 set "ELECTRON_BIN=${escapedExecutablePath}"
 set "CLI_SCRIPT=${escapedCliScriptPath}"
 
-if not exist "%ELECTRON_BIN%" goto :opencove_no_electron
+if not exist "%ELECTRON_BIN%" (
+  echo [opencove] OpenCove executable not found: %ELECTRON_BIN% 1>&2
+  exit /b 1
+)
 
-rem A script inside app.asar is read by Electron, not by the file system: skip the existence check.
-if not "%CLI_SCRIPT:.asar\\=%"=="%CLI_SCRIPT%" goto :opencove_run
-if not "%CLI_SCRIPT:.asar/=%"=="%CLI_SCRIPT%" goto :opencove_run
-if not exist "%CLI_SCRIPT%" goto :opencove_no_script
+echo "%CLI_SCRIPT%" | findstr /i /c:".asar\\" /c:".asar/" >nul
+if errorlevel 1 (
+  if not exist "%CLI_SCRIPT%" (
+    echo [opencove] CLI entry not found: %CLI_SCRIPT% 1>&2
+    exit /b 1
+  )
+)
 
-:opencove_run
 set "ELECTRON_RUN_AS_NODE=1"
 "%ELECTRON_BIN%" "%CLI_SCRIPT%" %*
 exit /b %ERRORLEVEL%
-
-:opencove_no_electron
-setlocal EnableDelayedExpansion
-echo [opencove] OpenCove executable not found: !ELECTRON_BIN! 1>&2
-exit /b 1
-
-:opencove_no_script
-setlocal EnableDelayedExpansion
-echo [opencove] CLI entry not found: !CLI_SCRIPT! 1>&2
-exit /b 1
 `
 }
 
@@ -262,99 +253,44 @@ function resolveWindowsPowerShellCommand(): string {
   return 'powershell.exe'
 }
 
-// The target, action and variable travel in the environment and the script in -EncodedCommand, so
-// no quoting layer (execFile, PowerShell -Command argument joining, cmd) can change them. Windows
-// PowerShell 5.1 does not pass arguments after `-Command <string>` into $args.
-//
-// The value is read and written through the registry API with DoNotExpandEnvironmentNames, as
-// rustup and Scoop do: [Environment]::Get/SetEnvironmentVariable expands %VAR% entries and writes
-// the result back as REG_SZ. The existing value type is kept (REG_EXPAND_SZ for a new value), and
-// the dummy SetEnvironmentVariable below only exists to broadcast WM_SETTINGCHANGE.
-const WINDOWS_USER_PATH_SCRIPT = String.raw`
-$ErrorActionPreference = 'Stop'
-$name = $env:OPENCOVE_PATH_VARIABLE
-$target = $env:OPENCOVE_PATH_TARGET
-$action = $env:OPENCOVE_PATH_ACTION
-if (-not $name -or -not $target -or ($action -ne 'add' -and $action -ne 'remove')) {
-  throw 'OpenCove PATH update: missing or invalid input'
-}
-function Get-Key([string]$entry) {
-  [Environment]::ExpandEnvironmentVariables($entry).Trim().TrimEnd('\', '/').ToLowerInvariant()
-}
-$options = [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames
-$key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
-try {
-  $raw = $key.GetValue($name, $null, $options)
-  $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString
-  if ($null -eq $raw) {
-    $raw = ''
-  } else {
-    $kind = $key.GetValueKind($name)
-    if ($kind -ne 'String' -and $kind -ne 'ExpandString') { throw "Unsupported registry value type: $kind" }
-  }
-  $segments = @($raw -split ';' | Where-Object { $_.Trim().Length -gt 0 })
-  $wanted = Get-Key $target
-  $kept = @($segments | Where-Object { (Get-Key $_) -ne $wanted })
-  if ($action -eq 'add') {
-    if ($kept.Count -ne $segments.Count) { return }
-    $next = $segments + $target
-  } else {
-    if ($kept.Count -eq $segments.Count) { return }
-    $next = $kept
-  }
-  if ($next.Count -eq 0) {
-    $key.DeleteValue($name, $false)
-  } else {
-    $key.SetValue($name, ($next -join ';'), $kind)
-  }
-} finally {
-  $key.Close()
-}
-[Environment]::SetEnvironmentVariable('OPENCOVE_BROADCAST_ONLY', $null, 'User')
-`
-
-function describeExecFailure(error: unknown): string {
-  const failure = error as { code?: unknown; stderr?: unknown; message?: unknown }
-  const stderr = typeof failure.stderr === 'string' ? failure.stderr.trim() : ''
-  const code =
-    typeof failure.code === 'number' || typeof failure.code === 'string' ? failure.code : 'unknown'
-  const detail = stderr || (error instanceof Error ? error.message.split(/\r?\n/)[0] : '')
-  return `PowerShell user PATH update failed (exit code ${code}): ${detail}`.slice(0, 2000)
-}
-
-/** Exported for the Windows spec, which uses a scratch variable; production callers use `Path`. */
+/** Exported for the Windows spec; production callers use the default `Path`. */
 export async function updateWindowsUserPath(
   targetPath: string,
   action: 'add' | 'remove',
   variableName = 'Path',
 ): Promise<void> {
-  try {
-    await execFileAsync(
-      resolveWindowsPowerShellCommand(),
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-ExecutionPolicy',
-        'Bypass',
-        '-EncodedCommand',
-        Buffer.from(WINDOWS_USER_PATH_SCRIPT, 'utf16le').toString('base64'),
-      ],
-      {
-        env: {
-          ...process.env,
-          OPENCOVE_PATH_VARIABLE: variableName,
-          OPENCOVE_PATH_TARGET: targetPath,
-          OPENCOVE_PATH_ACTION: action,
-        },
-        windowsHide: true,
-      },
-    )
-  } catch (error) {
-    const debugMessage = describeExecFailure(error)
-    // oxlint-disable-next-line no-console -- the UI shows a generic error; the log keeps the cause.
-    console.error(`[opencove] ${debugMessage}`)
-    throw createAppError('common.unexpected', { debugMessage })
+  if (!/^[A-Za-z0-9_]+$/.test(variableName)) {
+    throw new Error(`Invalid environment variable name: ${variableName}`)
   }
+  const script = `
+$ErrorActionPreference = 'Stop'
+$target = $args[0]
+$action = $args[1]
+$current = [Environment]::GetEnvironmentVariable('${variableName}', 'User')
+if ($null -eq $current) { $current = '' }
+$segments = @($current -split ';' | Where-Object { $_.Trim().Length -gt 0 })
+$normalizedTarget = $target.TrimEnd('\\', '/').ToLowerInvariant()
+$nextSegments = @()
+foreach ($segment in $segments) {
+  if ($segment.TrimEnd('\\', '/').ToLowerInvariant() -ne $normalizedTarget) {
+    $nextSegments += $segment
+  }
+}
+if ($action -eq 'add') {
+  $nextSegments += $target
+}
+[Environment]::SetEnvironmentVariable('${variableName}', ($nextSegments -join ';'), 'User')
+`
+  await execFileAsync(resolveWindowsPowerShellCommand(), [
+    '-NoProfile',
+    '-NonInteractive',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-Command',
+    script,
+    targetPath,
+    action,
+  ])
 }
 
 async function ensureWindowsUserPathIncludes(dirPath: string): Promise<void> {

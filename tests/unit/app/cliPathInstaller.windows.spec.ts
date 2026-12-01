@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { copyFileSync, linkSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -82,6 +82,33 @@ function readRaw(): { kind: string; value: string | null } {
   return { kind, value: kind === 'none' ? null : Buffer.from(encoded ?? '', 'base64').toString() }
 }
 
+// A top-level window that records WM_SETTINGCHANGE("Environment"), the broadcast that makes
+// Explorer, and so every new terminal, reread the user environment.
+const LISTEN_SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+public class EnvironmentListener : NativeWindow {
+  public bool Seen;
+  protected override void WndProc(ref Message m) {
+    if (m.Msg == 0x001A && m.LParam != IntPtr.Zero && Marshal.PtrToStringUni(m.LParam) == "Environment") { Seen = true; }
+    base.WndProc(ref m);
+  }
+}
+"@
+$listener = New-Object EnvironmentListener
+$listener.CreateHandle((New-Object System.Windows.Forms.CreateParams))
+[Console]::Out.WriteLine('READY')
+$deadline = (Get-Date).AddSeconds(40)
+while (-not $listener.Seen -and (Get-Date) -lt $deadline) {
+  [System.Windows.Forms.Application]::DoEvents()
+  Start-Sleep -Milliseconds 25
+}
+if ($listener.Seen) { 'BROADCAST' } else { 'SILENT' }
+`
+
 describe.sequential('Windows user PATH update against the real registry', () => {
   const odd = String.raw`C:\Users\O'Brien Ünï\AppData\Local\Open&Cove (x86) 50%off!^\bin`
 
@@ -101,6 +128,41 @@ describe.sequential('Windows user PATH update against the real registry', () => 
     await updateWindowsUserPath(odd, 'remove', variableName)
     expect(readRaw()).toEqual({ kind: 'ExpandString', value: original })
   })
+
+  it('broadcasts the environment change to top-level windows', async () => {
+    seed('ExpandString', String.raw`C:\Windows\System32`)
+    const child = spawn(
+      POWERSHELL,
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-EncodedCommand',
+        Buffer.from(LISTEN_SCRIPT, 'utf16le').toString('base64'),
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] },
+    )
+    let output = ''
+    let errors = ''
+    child.stdout.on('data', chunk => (output += String(chunk)))
+    child.stderr.on('data', chunk => (errors += String(chunk)))
+    const finished = new Promise<void>(done => child.once('close', () => done()))
+    try {
+      const ready = Date.now() + 30_000
+      while (!output.includes('READY') && Date.now() < ready && child.exitCode === null) {
+        await new Promise(resolve => setTimeout(resolve, 50))
+      }
+      expect(output, errors).toContain('READY')
+
+      await updateWindowsUserPath(odd, 'add', variableName)
+      await finished
+
+      expect(output, errors).toContain('BROADCAST')
+    } finally {
+      child.kill()
+    }
+  }, 90_000)
 
   it('treats an expanded target as present when the value holds the %VAR% spelling', async () => {
     const original = String.raw`C:\Windows\System32;%USERPROFILE%\tools`
@@ -184,19 +246,24 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
     args: string,
     extraEnv: Record<string, string> = {},
   ): { status: number | null; stdout: string; stderr: string } {
+    // A UTF-8 console, so the launcher's messages can be compared; it must restore this code page.
     // Found through PATH by name, as in a new terminal: a literal %PATH% in the directory name
     // must never be expanded by the command line that starts the launcher.
-    const result = spawnSync('cmd.exe', ['/d', '/s', '/c', `"opencove ${args}"`], {
-      encoding: 'utf8',
-      windowsVerbatimArguments: true,
-      env: {
-        ...process.env,
-        PATH: `${dirname(launcher)};${process.env.PATH}`,
-        NODE_OPTIONS: `--require=${preload}`,
-        ...extraEnv,
+    const result = spawnSync(
+      'cmd.exe',
+      ['/d', '/s', '/c', `"chcp 65001 >nul & opencove ${args}"`],
+      {
+        encoding: 'utf8',
+        windowsVerbatimArguments: true,
+        env: {
+          ...process.env,
+          PATH: `${dirname(launcher)};${process.env.PATH}`,
+          NODE_OPTIONS: `--require=${preload}`,
+          ...extraEnv,
+        },
+        timeout: 60_000,
       },
-      timeout: 60_000,
-    })
+    )
     expect(result.error).toBeUndefined()
     return { status: result.status, stdout: result.stdout, stderr: result.stderr }
   }
@@ -264,10 +331,9 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
 
   it('does not leak ELECTRON_RUN_AS_NODE into the calling shell', () => {
     const { launcher, electron, root } = install('leak')
-    writeFileSync(
-      launcher,
-      buildWindowsWrapperScript(electron, join(root, 'app', 'app.asar', 'opencove.mjs')),
-    )
+    const script = join(root, 'app', 'opencove.mjs')
+    writeFileSync(script, '')
+    writeFileSync(launcher, buildWindowsWrapperScript(electron, script))
 
     const { ELECTRON_RUN_AS_NODE: _inherited, ...env } = process.env
     const result = spawnSync(

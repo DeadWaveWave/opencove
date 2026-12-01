@@ -585,5 +585,25 @@ describe('cliPathInstaller', () => {
       expect(wrapper).toContain('echo [opencove] CLI entry not found: !CLI_SCRIPT!')
       expect(wrapper).toContain('echo [opencove] OpenCove executable not found: !ELECTRON_BIN!')
     })
+
+    it('reads a launcher with non-ASCII paths as UTF-8 and restores the console code page, only then', async () => {
+      const { buildWindowsWrapperScript } =
+        await import('../../../src/app/main/cli/cliPathInstaller')
+
+      const ascii = buildWindowsWrapperScript('C:\\a\\Open.exe', 'C:\\a\\app.asar\\cli.mjs')
+      const accented = buildWindowsWrapperScript(
+        'C:\\Jos\u00e9\\Open.exe',
+        'C:\\Jos\u00e9\\app.asar\\cli.mjs',
+      )
+
+      expect(ascii).not.toContain('chcp')
+      const lines = accented.split('\n')
+      const nonAscii = (line: string): boolean => /[^\u0020-\u007e]/.test(line)
+      const on = lines.findIndex(line => line.startsWith('chcp 65001'))
+      const off = lines.findIndex(line => line.startsWith('chcp %OPENCOVE_CODE_PAGE%'))
+      expect(on).toBeGreaterThan(0)
+      expect(on).toBeLessThan(lines.findIndex(nonAscii))
+      expect(off).toBeGreaterThan(lines.findLastIndex(nonAscii))
+    })
   })
 })
