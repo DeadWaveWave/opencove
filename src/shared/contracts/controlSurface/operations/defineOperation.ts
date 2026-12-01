@@ -8,6 +8,7 @@ export type OperationAvailability =
   | 'always'
   | 'desktop-managed-worker'
   | 'managed-runtime'
+  | 'worker-process'
   | 'debug'
 export interface OperationMeta<Id extends string, Kind extends ControlSurfaceOperationKind> {
   id: Id

@@ -92,6 +92,20 @@ Desktop-managed local Worker administration（private bearer only）：
 - `worker.webAccess.setSettings`
 - `worker.webAccess.setSecurity`
 
+Worker process stop（owner bearer only，仅 Worker 进程注册）：
+
+- `worker.shutdown`
+
+`worker.shutdown`（`availability: worker-process`）让 Worker 走自己的 disposal 路径（drain、checkpoint
+flush、连接文件与 lock metadata 清理、owner lock 释放），与 `SIGINT` 退出留下的状态一致。它存在的原因是
+Windows 没有协作信号：`SIGTERM` 即 `TerminateProcess`，disposal 不会运行。只有 profile 连接文件里的
+owner bearer 可以调用：HTTP admission 对所有 `worker.*` 要求 private bearer（拒绝 session grant、Web
+cookie session、query token 与 Web listener），session grant policy 对它显式 `deny`，handler 再拒绝任何
+不是 bearer 到达的进程内调用，插件 host 请求面不含它。Desktop main 进程内的 control surface 不注册它。
+Handler 先返回确认，再用 `setImmediate` 请求 disposal，让确认先 flush。`opencove worker stop` 先发送它并
+等待 pid 退出；只有请求无法送达、被拒绝，或 Worker 在 `LOCAL_WORKER_STOP_TIMEOUT_MS` 内未退出时，才回退到
+信号（`--force` 仍在其后升级为 `SIGKILL`）。它不改变 `worker stop` 对启动者归属的检查。
+
 Topology:
 
 - `endpoint.list`

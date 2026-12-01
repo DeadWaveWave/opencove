@@ -73,6 +73,19 @@ describe('settleStartContention', () => {
     expect(h.sleeps()).toBe(0)
   })
 
+  it('refuses a starting winner at once when told not to wait, but still reuses a published one', async () => {
+    const starting = harness({ winner: () => 'unpublished' })
+    await expect(settleStartContention({ ...starting.deps, waitMs: 0 })).resolves.toEqual({
+      status: 'refused',
+    })
+    expect(starting.sleeps()).toBe(0)
+    const published = harness({ winner: () => ({ reuse: info }) })
+    await expect(settleStartContention({ ...published.deps, waitMs: 0 })).resolves.toEqual({
+      status: 'reuse',
+      info,
+    })
+  })
+
   it('prefers a lock that is free over inspecting the winner', async () => {
     const h = harness({ winner: () => ({ reuse: info }), lock: () => 'acquired' })
     const outcome = await settleStartContention(h.deps)

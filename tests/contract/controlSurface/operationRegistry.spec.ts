@@ -2,12 +2,19 @@ import { registerPluginDistributionHandlers } from '../../../src/app/main/contro
 // @vitest-environment node
 import { expect, it } from 'vitest'
 import { registerControlSurfaceHandlers } from '../../../src/app/main/controlSurface/registerControlSurfaceHandlers'
+import { registerWorkerShutdownHandlers } from '../../../src/app/main/controlSurface/handlers/workerShutdownHandlers'
 import { registerManagedRuntimeHandlers } from '../../../src/app/main/controlSurface/handlers/managedRuntimeHandlers'
 import { registerWorkerConfigurationHandlers } from '../../../src/app/worker/workerConfigurationHandlers'
 import type { ControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
 import { CONTROL_SURFACE_OPERATIONS } from '../../../src/shared/contracts/controlSurface/operations'
 
-for (const variant of ['always', 'desktop-managed-worker', 'managed-runtime', 'debug'] as const) {
+for (const variant of [
+  'always',
+  'desktop-managed-worker',
+  'managed-runtime',
+  'worker-process',
+  'debug',
+] as const) {
   it(`matches real registrations for ${variant}`, () => {
     const registered = new Map<string, string>()
     const surface = {
@@ -29,6 +36,12 @@ for (const variant of ['always', 'desktop-managed-worker', 'managed-runtime', 'd
       registerWorkerConfigurationHandlers(
         surface,
         {} as Parameters<typeof registerWorkerConfigurationHandlers>[1],
+      )
+    }
+    if (variant === 'worker-process') {
+      registerWorkerShutdownHandlers(
+        surface,
+        {} as Parameters<typeof registerWorkerShutdownHandlers>[1],
       )
     }
     if (variant === 'managed-runtime') {

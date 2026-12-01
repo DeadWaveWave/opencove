@@ -10,6 +10,7 @@ import {
   knownProfileDirectories,
   resolveAppDataDirectory,
 } from '../../shared/runtime/profileDirectories'
+import { LOCAL_WORKER_STOP_TIMEOUT_MS } from '../../shared/runtime/controlSurfaceShutdown'
 import { invokeControlSurface } from './invoke.mjs'
 
 export class WorkerLifecycleError extends Error {
@@ -266,6 +267,23 @@ async function waitForPidExit(pid, options) {
   })
 }
 
+/**
+ * Ask the Worker to run its own disposal and exit. The owner token from its connection file is the
+ * only credential this accepts. `true` means the Worker took the request, not that it has exited.
+ */
+async function requestWorkerShutdown(connection, timeoutMs) {
+  try {
+    const response = await invokeControlSurface(
+      { hostname: connection.hostname, port: connection.port, token: connection.token },
+      { kind: 'command', id: 'worker.shutdown', payload: null },
+      { timeoutMs },
+    )
+    return response.httpStatus === 200 && response.result?.ok === true
+  } catch {
+    return false
+  }
+}
+
 export async function stopWorkerLifecycle(options = {}) {
   const connections = await listWorkerConnections(options)
   const target = selectStopTarget(connections, options)
@@ -303,11 +321,23 @@ export async function stopWorkerLifecycle(options = {}) {
       process.kill(pid, signal)
     })
 
-  sendSignal(target.pid, 'SIGTERM')
-  let exited = await waitForPidExit(target.pid, {
-    isProcessAlive: options.isProcessAlive,
-    timeoutMs: options.stopTimeoutMs,
-  })
+  // A signal is only the fallback: on Windows SIGTERM is TerminateProcess, so the Worker's own
+  // disposal runs only when it is asked over its control surface.
+  let exited = false
+  if (await requestWorkerShutdown(target, options.timeoutMs ?? 5_000)) {
+    exited = await waitForPidExit(target.pid, {
+      isProcessAlive: options.isProcessAlive,
+      timeoutMs: options.stopTimeoutMs ?? LOCAL_WORKER_STOP_TIMEOUT_MS,
+    })
+  }
+
+  if (!exited) {
+    sendSignal(target.pid, 'SIGTERM')
+    exited = await waitForPidExit(target.pid, {
+      isProcessAlive: options.isProcessAlive,
+      timeoutMs: options.stopTimeoutMs,
+    })
+  }
 
   if (!exited && force) {
     sendSignal(target.pid, 'SIGKILL')

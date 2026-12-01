@@ -48,6 +48,7 @@ import { createControlSurfaceHttpListener } from './controlSurfaceHttpListener'
 import { ControlSurfaceAcceptedRequestOwner } from './controlSurfaceAcceptedRequestOwner'
 import { ManagedRuntimeMaintenance } from '../../../contexts/topology/application/ManagedRuntimeMaintenance'
 import { registerManagedRuntimeHandlers } from './handlers/managedRuntimeHandlers'
+import { registerWorkerShutdownHandlers } from './handlers/workerShutdownHandlers'
 import { PluginViewLifecycle } from './pluginViewLifecycle'
 const PTY_STREAM_DEFAULT_REPLAY_WINDOW_MAX_BYTES = 400_000
 export function createControlSurfaceHttpRuntime(
@@ -278,6 +279,7 @@ export function createControlSurfaceHttpRuntime(
     enter: id =>
       maintenance &&
       !id.startsWith('worker.maintenance.') &&
+      id !== 'worker.shutdown' &&
       id !== 'system.capabilities' &&
       id !== 'system.ping'
         ? maintenance.enter()
@@ -288,6 +290,11 @@ export function createControlSurfaceHttpRuntime(
       maintenance,
       instanceId,
       requestShutdown: options.requestManagedShutdown,
+    })
+  }
+  if (options.requestWorkerShutdown) {
+    registerWorkerShutdownHandlers(controlSurface, {
+      requestShutdown: options.requestWorkerShutdown,
     })
   }
   registerPluginDistributionHandlers(controlSurface, pluginDistribution)

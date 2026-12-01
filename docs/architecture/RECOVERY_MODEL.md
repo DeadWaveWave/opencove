@@ -323,7 +323,10 @@ runs the native gate separately.
   返回 `worker.external_owner_unreachable`，不以健康检查失败推断死亡。
 - I4：Desktop 退出时先请求自己启动的 Worker 完成 drain 与 checkpoint flush，超过
   `LOCAL_WORKER_STOP_TIMEOUT_MS` 才强制终止。macOS/Linux 使用 SIGTERM；Windows 无协作信号，
-  使用与 CLI 相同的 IPC 请求；Worker 尚未 ready 或 IPC 已关闭时立即终止（无可 drain 的内容）。
+  使用 IPC 请求；Worker 尚未 ready 或 IPC 已关闭时立即终止（无可 drain 的内容）。`opencove worker stop`
+  在三个平台都先发送 owner-only 的 `worker.shutdown`（见 CONTROL_SURFACE.md），信号只是请求无法送达或超时后的回退。
+- I5：启动竞争中，持锁的赢家可能尚未发布连接文件。CLI 启动的输家最多等待约 3 秒，轮询赢家连接或锁释放
+  （打印连接并退出 0，或取得锁并启动），超时、连接不可达或不可复用才拒绝（退出 1）。Desktop 与 managed 启动者仍立即拒绝。
 
 | State | Class | Owner | Write entry | Restart source |
 | --- | --- | --- | --- | --- |
