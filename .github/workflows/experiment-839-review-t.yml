@@ -1,0 +1,78 @@
+name: experiment-839-review-t
+on:
+  push:
+    branches: [claude/experiment-839-review-t]
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.6.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Snapshot runner state (before)
+        shell: pwsh
+        run: |
+          $out = @()
+          $out += "USERPATH=" + [Environment]::GetEnvironmentVariable('Path','User')
+          $out += "MACHINEPATH=" + [Environment]::GetEnvironmentVariable('Path','Machine')
+          $out += "TMPDIRS=" + ((Get-ChildItem $env:TEMP -Filter 'opencove-*' -ErrorAction SilentlyContinue | ForEach-Object Name) -join ',')
+          $out += "LOCALAPPDATA_OPENCOVE=" + (Test-Path (Join-Path $env:LOCALAPPDATA 'OpenCove'))
+          $out | Set-Content $env:RUNNER_TEMP\snap-before.txt
+          $out
+      - name: Prepare WSL guest
+        timeout-minutes: 10
+        shell: pwsh
+        run: ./scripts/prepare-wsl-native-arguments.ps1
+      - name: Windows specs on HEAD as it is
+        if: ${{ !cancelled() }}
+        env:
+          OPENCOVE_TEST_WSL_DISTRO: ${{ env.OPENCOVE_TEST_WSL_DISTRO }}
+        run: pnpm exec vitest run tests/unit/app/cliPathInstaller.gitbash.windows.spec.ts tests/unit/app/cliPathInstaller.windows.spec.ts --pool=forks --maxWorkers=1
+      - name: Snapshot runner state (after green run)
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $out = @()
+          $out += "USERPATH=" + [Environment]::GetEnvironmentVariable('Path','User')
+          $out += "MACHINEPATH=" + [Environment]::GetEnvironmentVariable('Path','Machine')
+          $out += "TMPDIRS=" + ((Get-ChildItem $env:TEMP -Filter 'opencove-*' -ErrorAction SilentlyContinue | ForEach-Object Name) -join ',')
+          $out += "LOCALAPPDATA_OPENCOVE=" + (Test-Path (Join-Path $env:LOCALAPPDATA 'OpenCove'))
+          $out | Set-Content $env:RUNNER_TEMP\snap-green.txt
+          $d = Compare-Object (Get-Content $env:RUNNER_TEMP\snap-before.txt) (Get-Content $env:RUNNER_TEMP\snap-green.txt)
+          if ($d) { "ISOLATION-DIFF-GREEN"; $d | Format-List | Out-String } else { "ISOLATION-OK-GREEN: runner state identical" }
+      - name: Windows mutations (review T)
+        if: ${{ !cancelled() }}
+        env:
+          OPENCOVE_TEST_WSL_DISTRO: ${{ env.OPENCOVE_TEST_WSL_DISTRO }}
+          PYTHONUTF8: '1'
+        run: python review-t-mut.py
+      - name: Snapshot runner state (after failing runs)
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $out = @()
+          $out += "USERPATH=" + [Environment]::GetEnvironmentVariable('Path','User')
+          $out += "MACHINEPATH=" + [Environment]::GetEnvironmentVariable('Path','Machine')
+          $out += "TMPDIRS=" + ((Get-ChildItem $env:TEMP -Filter 'opencove-*' -ErrorAction SilentlyContinue | ForEach-Object Name) -join ',')
+          $out += "LOCALAPPDATA_OPENCOVE=" + (Test-Path (Join-Path $env:LOCALAPPDATA 'OpenCove'))
+          $out | Set-Content $env:RUNNER_TEMP\snap-mut.txt
+          $d = Compare-Object (Get-Content $env:RUNNER_TEMP\snap-before.txt) (Get-Content $env:RUNNER_TEMP\snap-mut.txt)
+          if ($d) { "ISOLATION-DIFF-MUT"; $d | Format-List | Out-String } else { "ISOLATION-OK-MUT: runner state identical after many failing runs" }
+      - name: Remove CI-owned WSL guest
+        timeout-minutes: 2
+        if: always()
+        shell: pwsh
+        run: ./scripts/remove-wsl-native-arguments.ps1
+      - name: WSL state after removal
+        if: always()
+        shell: pwsh
+        run: |
+          wsl.exe --list --verbose
+          "distro env: $env:OPENCOVE_TEST_WSL_DISTRO"
