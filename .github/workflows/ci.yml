@@ -467,7 +467,13 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      # Windows runners sometimes mount D: as a ReFS Dev Drive. There the real path of a hard-linked
+      # file resolves to its pnpm-store name, so node-gyp misses node-addon-api's relative include
+      # (noexcept.gypi) and node-pty's postinstall fails. Copying avoids the hard link; with it, 20 of
+      # 20 install-only jobs passed (5 on ReFS), without it 5 of 12 failed, all 5 on ReFS.
       - name: Install dependencies
+        env:
+          npm_config_package_import_method: copy
         run: pnpm install --frozen-lockfile
 
       # Every Vitest file whose name carries the .windows.spec. suffix runs here, selected by the
