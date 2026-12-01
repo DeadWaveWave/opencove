@@ -452,4 +452,138 @@ describe('cliPathInstaller', () => {
       Object.defineProperty(process, 'execPath', originalExecPath)
     }
   })
+
+  describe('Windows user PATH update', () => {
+    const accept = (): void => {
+      execFileMock.mockImplementation((_file, _args, options, callback) => {
+        const cb = typeof options === 'function' ? options : callback
+        cb?.(null, '', '')
+        return {} as ReturnType<typeof execFileMock>
+      })
+    }
+
+    async function installOnWindows(): Promise<string> {
+      setPlatform('win32')
+      const localAppData = resolve(mockHomeDir, '..', 'LocalAppData')
+      process.env.LOCALAPPDATA = localAppData
+      process.env.PATH = 'C:\\Windows\\System32'
+      const { installCliToPath } = await import('../../../src/app/main/cli/cliPathInstaller')
+      await installCliToPath()
+      return resolve(localAppData, 'OpenCove', 'bin')
+    }
+
+    function lastCall(): { args: string[]; env: Record<string, string>; script: string } {
+      const call = execFileMock.mock.calls.at(-1) as unknown as [
+        string,
+        string[],
+        { env?: Record<string, string> },
+      ]
+      const encoded = call[1][call[1].indexOf('-EncodedCommand') + 1] ?? ''
+      return {
+        args: call[1],
+        env: call[2].env ?? {},
+        script: Buffer.from(encoded, 'base64').toString('utf16le'),
+      }
+    }
+
+    it('hands the target, action and variable to PowerShell through the environment only', async () => {
+      accept()
+      const userBinDir = await installOnWindows()
+
+      const { args, env, script } = lastCall()
+      expect(args).toContain('-EncodedCommand')
+      expect(args).not.toContain('-Command')
+      expect(args.join('\n')).not.toContain(userBinDir)
+      expect(script).not.toContain(userBinDir)
+      expect(env).toMatchObject({
+        OPENCOVE_PATH_TARGET: userBinDir,
+        OPENCOVE_PATH_ACTION: 'add',
+        OPENCOVE_PATH_VARIABLE: 'Path',
+      })
+    })
+
+    it('asks to remove on uninstall', async () => {
+      accept()
+      const userBinDir = await installOnWindows()
+      const { uninstallCliFromPath } = await import('../../../src/app/main/cli/cliPathInstaller')
+
+      await uninstallCliFromPath()
+
+      expect(execFileMock).toHaveBeenCalledTimes(2)
+      expect(lastCall().env).toMatchObject({
+        OPENCOVE_PATH_TARGET: userBinDir,
+        OPENCOVE_PATH_ACTION: 'remove',
+      })
+    })
+
+    it('edits the raw registry value and keeps its type instead of the expanding .NET accessors', async () => {
+      accept()
+      await installOnWindows()
+
+      const { script } = lastCall()
+      expect(script).toContain('DoNotExpandEnvironmentNames')
+      expect(script).toContain('GetValueKind')
+      expect(script).toContain('.SetValue(')
+      expect(script).not.toContain("GetEnvironmentVariable('Path'")
+      expect(script).not.toContain("SetEnvironmentVariable('Path'")
+    })
+
+    it('tells new processes about the change', async () => {
+      accept()
+      await installOnWindows()
+
+      expect(lastCall().script).toContain('SetEnvironmentVariable')
+    })
+
+    it('records the exit code and PowerShell error text, not the script, when the update fails', async () => {
+      setPlatform('win32')
+      process.env.LOCALAPPDATA = resolve(mockHomeDir, '..', 'LocalAppData')
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+      execFileMock.mockImplementation((_file, _args, options, callback) => {
+        const cb = typeof options === 'function' ? options : callback
+        cb?.(
+          Object.assign(new Error('Command failed: powershell.exe -EncodedCommand AAAA'), {
+            code: 1,
+            stderr: 'Exception calling "SetValue": Requested registry access is not allowed.',
+          }) as never,
+          '',
+          '',
+        )
+        return {} as ReturnType<typeof execFileMock>
+      })
+      const { installCliToPath } = await import('../../../src/app/main/cli/cliPathInstaller')
+
+      const failure = await installCliToPath().then(
+        () => null,
+        (error: unknown) => error as { code: string; debugMessage?: string },
+      )
+
+      expect(failure?.code).toBe('common.unexpected')
+      expect(failure?.debugMessage).toContain('exit code 1')
+      expect(failure?.debugMessage).toContain('Requested registry access is not allowed')
+      expect(failure?.debugMessage).not.toContain('-EncodedCommand')
+      expect(logged.mock.calls.flat().join(' ')).toContain('Requested registry access')
+    })
+  })
+
+  describe('Windows launcher text', () => {
+    it('tests for an archive path with cmd substitution, not findstr escapes, and keeps echo out of blocks', async () => {
+      const { buildWindowsWrapperScript } =
+        await import('../../../src/app/main/cli/cliPathInstaller')
+
+      const wrapper = buildWindowsWrapperScript(
+        'C:\\a (x86)\\Open.exe',
+        'C:\\a (x86)\\app.asar\\cli.mjs',
+      )
+
+      expect(wrapper).not.toContain('findstr')
+      expect(wrapper).toContain('if not "%CLI_SCRIPT:.asar\\=%"=="%CLI_SCRIPT%" goto')
+      expect(wrapper).toContain('if not "%CLI_SCRIPT:.asar/=%"=="%CLI_SCRIPT%" goto')
+      expect(wrapper).toContain('setlocal DisableDelayedExpansion')
+      // A ")" in a path ends a parenthesised block, so no message may sit inside one.
+      expect(wrapper).not.toMatch(/\(\s*$/m)
+      expect(wrapper).toContain('echo [opencove] CLI entry not found: !CLI_SCRIPT!')
+      expect(wrapper).toContain('echo [opencove] OpenCove executable not found: !ELECTRON_BIN!')
+    })
+  })
 })

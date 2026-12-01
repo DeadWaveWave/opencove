@@ -1,0 +1,37 @@
+name: experiment-766
+on:
+  push:
+    branches: [claude/experiment-766-windows-cli]
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.6.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Probe PowerShell 5.1 facts
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          $PSVersionTable.PSVersion.ToString()
+          'LanguageMode=' + $ExecutionContext.SessionState.LanguageMode
+          Get-ExecutionPolicy -List | Out-String
+          node experiment-766-probe.mjs
+      - name: Probe findstr
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: |
+          echo "C:\a\resources\app.asar\out\cli\opencove.mjs" | findstr /i /c:".asar\" /c:".asar/" >nul
+          echo old-findstr-errorlevel=%ERRORLEVEL%
+          echo "C:\a\resources\app.asar\out\cli\opencove.mjs" | findstr /i /c:".asar" >nul
+          echo reporter-findstr-errorlevel=%ERRORLEVEL%
+      - name: Windows spec
+        if: ${{ !cancelled() }}
+        run: pnpm exec vitest run tests/unit/app/cliPathInstaller.windows.spec.ts --pool=forks --maxWorkers=1
