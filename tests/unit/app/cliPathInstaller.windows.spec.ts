@@ -1,16 +1,28 @@
 // @vitest-environment node
 import { spawn, spawnSync } from 'node:child_process'
-import { copyFileSync, linkSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, win32 } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({
   app: { getPath: () => '', getAppPath: () => '', isPackaged: true },
 }))
 
-const { buildWindowsWrapperScript, publishWindowsPathsFile, updateWindowsUserPath } =
-  await import('../../../src/app/main/cli/cliPathInstaller')
+const {
+  buildWindowsPathsFile,
+  buildWindowsWrapperScript,
+  publishWindowsPathsFile,
+  updateWindowsUserPath,
+} = await import('../../../src/app/main/cli/cliPathInstaller')
 
 const isWindows = process.platform === 'win32'
 
@@ -76,7 +88,7 @@ if ($null -eq $raw) { 'none'; '' } else {
 
 const variableName = `OPENCOVE_TEST_PATH_${process.pid}_${Date.now()}`
 
-function seed(kind: 'ExpandString' | 'String' | 'none', value = ''): void {
+function seed(kind: 'ExpandString' | 'String' | 'DWord' | 'none', value = ''): void {
   runPowerShell(SEED_SCRIPT, { T_NAME: variableName, T_KIND: kind, T_VALUE: value })
 }
 
@@ -185,6 +197,36 @@ describe.runIf(isWindows)('Windows user PATH update against the real registry', 
     expect(readRaw()).toEqual({ kind: 'ExpandString', value: original })
   })
 
+  it('sees a quoted or forward-slash spelling of the folder as the same folder', async () => {
+    const original = String.raw`C:\Windows\System32;"C:\Program Files\t";C:/fwd/slash`
+    seed('ExpandString', original)
+
+    await updateWindowsUserPath(String.raw`C:\Program Files\t`, 'add', variableName)
+    await updateWindowsUserPath(String.raw`C:\fwd\slash`, 'add', variableName)
+    expect(readRaw()).toEqual({ kind: 'ExpandString', value: original })
+
+    await updateWindowsUserPath(String.raw`C:\Program Files\t`, 'remove', variableName)
+    expect(readRaw().value).toBe(String.raw`C:\Windows\System32;C:/fwd/slash`)
+    await updateWindowsUserPath('C:\\fwd\\slash\\', 'remove', variableName)
+    expect(readRaw().value).toBe(String.raw`C:\Windows\System32`)
+  })
+
+  it('logs readable text, not CLIXML, when the value type is refused', async () => {
+    seed('DWord', '5')
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const failure = await updateWindowsUserPath(odd, 'add', variableName).then(
+      () => null,
+      (error: unknown) => error as { debugMessage?: string },
+    )
+
+    expect(failure?.debugMessage).toBe(
+      'PowerShell user PATH update failed (exit code 1): Unsupported registry value type: DWord',
+    )
+    expect(logged.mock.calls.flat().join(' ')).not.toContain('CLIXML')
+    logged.mockRestore()
+  })
+
   it('keeps a REG_SZ value as REG_SZ', async () => {
     seed('String', String.raw`C:\Windows\System32`)
 
@@ -224,7 +266,15 @@ describe.runIf(isWindows)('Windows opencove.cmd launcher run by cmd.exe', () => 
     preload = join(scratch, 'preload.cjs')
     writeFileSync(
       preload,
-      `process.stdout.write(JSON.stringify({ argv: process.argv.slice(1), runAsNode: process.env.ELECTRON_RUN_AS_NODE }))
+      `const path = require('node:path')
+if (path.basename(process.argv[0]).toLowerCase() === 'chcp.exe') {
+  // A fake chcp: bare, it prints a localised line; with a page, it logs that page.
+  const pages = process.argv.slice(1).map(arg => path.basename(arg))
+  if (pages.length === 0) process.stdout.write((process.env.FAKE_CHCP_LINE || '') + '\\r\\n')
+  else require('node:fs').appendFileSync(process.env.FAKE_CHCP_LOG, pages.join(' ') + '\\n')
+  process.exit(0)
+}
+process.stdout.write(JSON.stringify({ argv: process.argv.slice(1), runAsNode: process.env.ELECTRON_RUN_AS_NODE }))
 process.exit(Number(process.env.STANDIN_EXIT || 0))`,
     )
   })
@@ -335,6 +385,139 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
 
     expect(result.status).toBe(0)
     expect(JSON.parse(result.stdout).argv).toEqual([script, 'ping'])
+  })
+
+  it.each([
+    ['Act. code page: 850', 'a label with a dot'],
+    ['Aktive Codepage: 850.', 'a trailing dot'],
+  ] as const)(
+    'leaves the code page as it found it on every exit, parsed from %s (%s)',
+    async (line, _why) => {
+      const fakeBin = join(scratch, `fake-chcp-${line.length}`)
+      mkdirSync(fakeBin, { recursive: true })
+      copyFileSync(node, join(fakeBin, 'chcp.exe'))
+      const log = join(fakeBin, 'chcp.log')
+      const exits = [
+        ['run', join('app.asar', 'cli.mjs'), 'node.exe', 7],
+        ['missing script', join('missing', 'cli.mjs'), 'node.exe', 1],
+        ['missing executable', join('app.asar', 'cli.mjs'), 'gone.exe', 1],
+      ] as const
+      for (const [label, scriptTail, exeName, status] of exits) {
+        const { launcher, root } = install('Ünï cødé 日本')
+        const electron = join(root, 'app', exeName)
+        const script = join(root, 'app', scriptTail)
+        await publish(launcher, electron, script)
+        writeFileSync(log, '')
+
+        const result = spawnSync('cmd.exe', ['/d', '/s', '/c', '"opencove ping"'], {
+          encoding: 'utf8',
+          windowsVerbatimArguments: true,
+          cwd: fakeBin,
+          env: {
+            ...process.env,
+            PATH: `${dirname(launcher)};${process.env.PATH}`,
+            NODE_OPTIONS: `--require=${preload}`,
+            STANDIN_EXIT: '7',
+            FAKE_CHCP_LINE: line,
+            FAKE_CHCP_LOG: log,
+          },
+          timeout: 60_000,
+        })
+
+        expect(result.status, label).toBe(status)
+        // The page is switched to UTF-8 to read the sidecar and set back before the launcher ends.
+        expect(readFileSync(log, 'utf8').trim().split(/\r?\n/), label).toEqual(['65001', '850'])
+      }
+    },
+  )
+
+  it('runs a script path spelled with .asar/ and forward slashes', async () => {
+    const { launcher, electron, root } = install('slash spelling')
+    const script = `${join(root, 'app', 'app.asar')}/out/cli/opencove.mjs`
+    await publish(launcher, electron, script)
+
+    const result = run(launcher, 'ping')
+
+    expect(result.stderr).not.toContain('CLI entry not found')
+    expect(result.status).toBe(0)
+    expect(JSON.parse(result.stdout).argv).toEqual([win32.normalize(script), 'ping'])
+  })
+
+  describe('without a console, under a non-ASCII %LOCALAPPDATA%', () => {
+    function runDetached(
+      command: string,
+      args: string[],
+      env: Record<string, string>,
+      verbatim: boolean,
+    ): Promise<{ status: number | null; stdout: string; stderr: string }> {
+      return new Promise(done => {
+        // detached: true starts the process with no console, like Explorer or a service would.
+        const child = spawn(command, args, {
+          detached: true,
+          windowsVerbatimArguments: verbatim,
+          env,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        })
+        let stdout = ''
+        let stderr = ''
+        child.stdout.on('data', chunk => (stdout += String(chunk)))
+        child.stderr.on('data', chunk => (stderr += String(chunk)))
+        child.once('close', status => done({ status, stdout, stderr }))
+      })
+    }
+
+    it.each(['cmd', 'powershell'] as const)(
+      'runs from %s with its arguments and exit code, and needs no sidecar',
+      async shell => {
+        const localAppData = join(scratch, `José Ünï ${shell}`, 'Local')
+        const app = join(localAppData, 'app')
+        const launcher = join(localAppData, 'OpenCove', 'bin', 'opencove.cmd')
+        mkdirSync(dirname(launcher), { recursive: true })
+        mkdirSync(app, { recursive: true })
+        const electron = join(app, 'node.exe')
+        copyFileSync(node, electron)
+        const script = join(app, 'resources', 'app.asar', 'out', 'cli', 'opencove.mjs')
+        const launcherEnv = { ...process.env, LOCALAPPDATA: localAppData }
+        const text = buildWindowsWrapperScript(electron, script, launcherEnv)
+        expect(text).toMatch(/^[\u0020-\u007e\r\n]*$/)
+        expect(text).toContain('%LOCALAPPDATA%')
+        expect(buildWindowsPathsFile(electron, script, launcherEnv)).toBeNull()
+        writeFileSync(launcher, text)
+        const env = {
+          ...launcherEnv,
+          PATH: `${dirname(launcher)};${process.env.PATH}`,
+          NODE_OPTIONS: `--require=${preload}`,
+          STANDIN_EXIT: '7',
+        } as Record<string, string>
+
+        const result =
+          shell === 'cmd'
+            ? await runDetached(
+                'cmd.exe',
+                ['/d', '/s', '/c', '"opencove ping "two words" "a&b""'],
+                env,
+                true,
+              )
+            : await runDetached(
+                POWERSHELL,
+                [
+                  '-NoProfile',
+                  '-NonInteractive',
+                  '-Command',
+                  "& opencove ping 'two words' 'a&b'; exit $LASTEXITCODE",
+                ],
+                env,
+                false,
+              )
+
+        expect(result.stderr).not.toContain('not found')
+        expect(result.status).toBe(7)
+        expect(JSON.parse(result.stdout)).toEqual({
+          argv: [script, 'ping', 'two words', 'a&b'],
+          runAsNode: '1',
+        })
+      },
+    )
   })
 
   it('does not leak ELECTRON_RUN_AS_NODE into the calling shell', async () => {

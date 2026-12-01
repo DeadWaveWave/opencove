@@ -11,6 +11,7 @@ const { execFileMock } = vi.hoisted(() => ({
 
 let beforeRename: (() => Promise<void>) | undefined
 let denyRename = false
+const fsEvents: string[] = []
 let mockRootDir = ''
 let mockHomeDir = ''
 let mockAppPath = ''
@@ -60,6 +61,7 @@ vi.mock('node:fs/promises', async importOriginal => {
         return Promise.reject(Object.assign(new Error('denied'), { code: 'EACCES' }))
       }
       await beforeRename?.()
+      fsEvents.push(`rename:${to}`)
       return fs.rename(resolveFixturePath(from), resolveFixturePath(to))
     },
     access: (path: string, mode?: number) => fs.access(resolveFixturePath(path), mode),
@@ -69,8 +71,10 @@ vi.mock('node:fs/promises', async importOriginal => {
       fs.readFile(resolveFixturePath(path), options),
     rm: (path: string, options?: Parameters<typeof fs.rm>[1]) =>
       fs.rm(resolveFixturePath(path), options),
-    writeFile: (path: string, data: string, options?: Parameters<typeof fs.writeFile>[2]) =>
-      fs.writeFile(resolveFixturePath(path), data, options),
+    writeFile: (path: string, data: string, options?: Parameters<typeof fs.writeFile>[2]) => {
+      fsEvents.push(`write:${path}`)
+      return fs.writeFile(resolveFixturePath(path), data, options)
+    },
   }
   return { ...sandboxedFs, default: sandboxedFs }
 })
@@ -116,6 +120,7 @@ describe('cliPathInstaller', () => {
   beforeEach(async () => {
     beforeRename = undefined
     denyRename = false
+    fsEvents.length = 0
     execFileMock.mockReset()
     originalPlatform = process.platform
     originalLocalAppData = process.env.LOCALAPPDATA
@@ -472,16 +477,22 @@ describe('cliPathInstaller', () => {
       return resolve(localAppData, 'OpenCove', 'bin')
     }
 
-    function lastCall(): { args: string[]; env: Record<string, string>; script: string } {
+    function lastCall(): {
+      args: string[]
+      env: Record<string, string>
+      script: string
+      options: { windowsHide?: boolean }
+    } {
       const call = execFileMock.mock.calls.at(-1) as unknown as [
         string,
         string[],
-        { env?: Record<string, string> },
+        { env?: Record<string, string>; windowsHide?: boolean },
       ]
       const encoded = call[1][call[1].indexOf('-EncodedCommand') + 1] ?? ''
       return {
         args: call[1],
         env: call[2].env ?? {},
+        options: call[2],
         script: Buffer.from(encoded, 'base64').toString('utf16le'),
       }
     }
@@ -490,7 +501,15 @@ describe('cliPathInstaller', () => {
       accept()
       const userBinDir = await installOnWindows()
 
-      const { args, env, script } = lastCall()
+      const { args, env, script, options } = lastCall()
+      expect(options.windowsHide).toBe(true)
+      expect(args.slice(0, 5)).toEqual([
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-EncodedCommand',
+      ])
       expect(args).toContain('-EncodedCommand')
       expect(args).not.toContain('-Command')
       expect(args.join('\n')).not.toContain(userBinDir)
@@ -509,6 +528,17 @@ describe('cliPathInstaller', () => {
       await updateWindowsUserPath('C:\\x', 'add', 'OPENCOVE_SCRATCH_PATH')
 
       expect(lastCall().env).toMatchObject({ OPENCOVE_PATH_VARIABLE: 'OPENCOVE_SCRATCH_PATH' })
+    })
+
+    it('removes the folder from this process PATH on uninstall', async () => {
+      accept()
+      const userBinDir = await installOnWindows()
+      expect(process.env.PATH).toContain(userBinDir)
+      const { uninstallCliFromPath } = await import('../../../src/app/main/cli/cliPathInstaller')
+
+      await uninstallCliFromPath()
+
+      expect(process.env.PATH).toBe('C:\\Windows\\System32')
     })
 
     it('asks to remove on uninstall', async () => {
@@ -656,6 +686,156 @@ describe('cliPathInstaller', () => {
       } finally {
         Object.defineProperty(process, 'execPath', originalExecPath)
       }
+    })
+
+    async function useRoot(dir: string): Promise<{ executable: string; cli: string }> {
+      const executable = join(mockRootDir, dir, 'Electron.exe')
+      const resources = join(mockRootDir, dir, 'resources')
+      await mkdir(resolve(executable, '..'), { recursive: true })
+      await writeFile(executable, '', { mode: 0o755 })
+      Object.defineProperty(process, 'execPath', { configurable: true, value: executable })
+      Object.defineProperty(process, 'resourcesPath', { configurable: true, value: resources })
+      return { executable, cli: await createPackagedCli(resources) }
+    }
+
+    function acceptPathUpdates(): void {
+      execFileMock.mockImplementation((_file, _args, options, callback) => {
+        const cb = typeof options === 'function' ? options : callback
+        cb?.(null, '', '')
+        return {} as ReturnType<typeof execFileMock>
+      })
+    }
+
+    it('removes a stale sidecar when an ASCII location replaces a non-ASCII one, and writes it first', async () => {
+      setPlatform('win32')
+      acceptPathUpdates()
+      process.env.LOCALAPPDATA = mockHomeDir
+      const originalExecPath = Object.getOwnPropertyDescriptor(process, 'execPath')!
+      try {
+        await useRoot('Jos\u00e9')
+        const { installCliToPath } = await import('../../../src/app/main/cli/cliPathInstaller')
+        const first = await installCliToPath()
+        const sidecar = `${first.path}.paths`
+        const written = fsEvents.filter(event => event.startsWith('write:'))
+        expect(written.findIndex(event => event.endsWith('.paths'))).toBeGreaterThanOrEqual(0)
+        expect(written.findIndex(event => event.endsWith('.paths'))).toBeLessThan(
+          written.findIndex(event => event.endsWith('opencove.cmd')),
+        )
+        expect(await readFile(sidecar, 'utf8')).toContain('Jos\u00e9')
+
+        await useRoot('plain')
+        await installCliToPath()
+
+        await expect(readFile(sidecar, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+      } finally {
+        Object.defineProperty(process, 'execPath', originalExecPath)
+      }
+    })
+
+    it.each([false, true])(
+      'repairs a legacy launcher for a non-ASCII location with the sidecar written first, and leaves no orphan when the rename is denied=%s',
+      async denied => {
+        setPlatform('win32')
+        process.env.LOCALAPPDATA = mockHomeDir
+        const originalExecPath = Object.getOwnPropertyDescriptor(process, 'execPath')!
+        try {
+          const { executable, cli } = await useRoot('Jos\u00e9')
+          const target = join(mockHomeDir, 'OpenCove/bin/opencove.cmd')
+          const legacy = resolve(process.resourcesPath, 'app.asar/src/app/cli/opencove.mjs')
+          const wrapper = [
+            'rem __OPENCOVE_CLI_WRAPPER__',
+            'rem OPENCOVE_INSTALL_OWNER=desktop',
+            'rem OPENCOVE_WRAPPER_KIND=runtime',
+            `rem OPENCOVE_ELECTRON_BIN=${executable}`,
+            `rem OPENCOVE_CLI_SCRIPT=${legacy}`,
+          ].join('\n')
+          await mkdir(resolve(target, '..'), { recursive: true })
+          await writeFile(target, wrapper)
+          fsEvents.length = 0
+          denyRename = denied
+          const { repairLegacyCliLaunchers } =
+            await import('../../../src/app/main/cli/cliPathInstaller')
+
+          await repairLegacyCliLaunchers()
+
+          if (denied) {
+            expect(await readFile(target, 'utf8')).toBe(wrapper)
+            await expect(readFile(`${target}.paths`, 'utf8')).rejects.toMatchObject({
+              code: 'ENOENT',
+            })
+          } else {
+            expect(await readFile(`${target}.paths`, 'utf8')).toBe(`${executable}|${cli}\n`)
+            const sidecarWrite = fsEvents.findIndex(event => event === `write:${target}.paths`)
+            const renameEvent = fsEvents.findIndex(event => event === `rename:${target}`)
+            expect(sidecarWrite).toBeGreaterThanOrEqual(0)
+            expect(sidecarWrite).toBeLessThan(renameEvent)
+          }
+        } finally {
+          Object.defineProperty(process, 'execPath', originalExecPath)
+        }
+      },
+    )
+
+    it('names the profile folder through its variable so a non-ASCII profile needs no sidecar', async () => {
+      const { buildWindowsPathsFile, buildWindowsWrapperScript } =
+        await import('../../../src/app/main/cli/cliPathInstaller')
+      const local = 'C:\\Users\\Jos\u00e9\\AppData\\Local'
+      const env = { LOCALAPPDATA: local, USERPROFILE: 'C:\\Users\\Jos\u00e9' }
+      const exe = `${local.toUpperCase()}\\Programs\\OpenCove\\OpenCove.exe`
+      const script = `${local}\\Programs\\OpenCove\\resources\\app.asar\\out\\cli\\opencove.mjs`
+
+      const wrapper = buildWindowsWrapperScript(exe, script, env)
+
+      expect(wrapper).toMatch(/^[\u0020-\u007e\r\n]*$/)
+      expect(wrapper).toContain(
+        'set "ELECTRON_BIN=%LOCALAPPDATA%\\Programs\\OpenCove\\OpenCove.exe"',
+      )
+      expect(wrapper).toContain('rem OPENCOVE_CLI_SCRIPT=%LOCALAPPDATA%\\Programs\\')
+      expect(wrapper).not.toContain('chcp')
+      expect(buildWindowsPathsFile(exe, script, env)).toBeNull()
+
+      // The longer of the two folders wins; a path outside both still needs the sidecar.
+      const other = buildWindowsWrapperScript('C:\\Users\\Jos\u00e9\\tools\\a.exe', script, env)
+      expect(other).toContain('set "ELECTRON_BIN=%USERPROFILE%\\tools\\a.exe"')
+      expect(other).toContain('set "CLI_SCRIPT=%LOCALAPPDATA%\\Programs')
+      expect(buildWindowsPathsFile('D:\\Jos\u00e9\\a.exe', script, env)).not.toBeNull()
+      // A folder that merely shares the prefix is not under the variable.
+      expect(buildWindowsPathsFile('C:\\Users\\Jos\u00e92\\a.exe', script, env)).not.toBeNull()
+    })
+
+    it('installs, reports and uninstalls a launcher under a non-ASCII %LOCALAPPDATA% with no sidecar', async () => {
+      setPlatform('win32')
+      acceptPathUpdates()
+      const originalExecPath = Object.getOwnPropertyDescriptor(process, 'execPath')!
+      process.env.LOCALAPPDATA = join(mockRootDir, 'Jos\u00e9', 'Local')
+      try {
+        await useRoot(join('Jos\u00e9', 'Local', 'app'))
+        const { installCliToPath, resolveCliPathStatus } =
+          await import('../../../src/app/main/cli/cliPathInstaller')
+
+        const status = await installCliToPath()
+
+        const wrapper = await readFile(status.path ?? '', 'utf8')
+        expect(wrapper).toMatch(/^[\u0020-\u007e\r\n]*$/)
+        expect(wrapper).toContain('%LOCALAPPDATA%')
+        await expect(readFile(`${status.path}.paths`, 'utf8')).rejects.toMatchObject({
+          code: 'ENOENT',
+        })
+        expect(await resolveCliPathStatus()).toEqual({ ...status, healthy: true })
+        expect(status.healthy).toBe(true)
+      } finally {
+        Object.defineProperty(process, 'execPath', originalExecPath)
+      }
+    })
+
+    it('restores the code page from the last word of chcp, whatever the label holds', async () => {
+      const { buildWindowsWrapperScript } =
+        await import('../../../src/app/main/cli/cliPathInstaller')
+
+      const wrapper = buildWindowsWrapperScript('C:\\Jos\u00e9\\a.exe', 'C:\\Jos\u00e9\\b.mjs', {})
+
+      expect(wrapper).toContain(`for /f "tokens=*" %%c in ('chcp') do for %%d in (%%c) do set`)
+      expect(wrapper).toContain('set "OPENCOVE_CODE_PAGE=%OPENCOVE_CODE_PAGE:.=%"')
     })
   })
 })
