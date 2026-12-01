@@ -73,6 +73,7 @@ export function registerPtyIpcHandlers(
     IPC_CHANNELS.ptyWrite,
     async (_event, payload: WriteTerminalInput) => {
       const normalized = normalizeWriteTerminalPayload(payload)
+try { (process as any).getBuiltinModule('node:fs').appendFileSync((process as any).getBuiltinModule('node:path').join((process as any).getBuiltinModule('node:os').tmpdir(), 'probe795-hops.log'), `main-ipc-register pid=${process.pid} enc=${String(normalized.encoding)} head=${Buffer.from(String(normalized.data).slice(0, 8), 'latin1').toString('hex')}\n`) } catch { /* probe */ }
       await runtime.write(normalized.sessionId, normalized.data, normalized.encoding)
     },
     { defaultErrorCode: 'terminal.write_failed' },

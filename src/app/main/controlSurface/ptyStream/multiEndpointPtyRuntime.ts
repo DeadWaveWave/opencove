@@ -259,6 +259,7 @@ export function createMultiEndpointPtyRuntime(options: {
         return
       }
 
+try { (process as any).getBuiltinModule('node:fs').appendFileSync((process as any).getBuiltinModule('node:path').join((process as any).getBuiltinModule('node:os').tmpdir(), 'probe795-hops.log'), `multi-remote pid=${process.pid} enc=${String(input[1])} head=${Buffer.from(String(input[0]).slice(0, 8), 'latin1').toString('hex')}\n`) } catch { /* probe */ }
       const remote = getProxy(route.endpointId)
       if (input[1] === undefined) {
         remote.write(route.remoteSessionId, input[0])

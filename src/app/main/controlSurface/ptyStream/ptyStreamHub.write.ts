@@ -48,6 +48,7 @@ export function writePtyStreamSession(options: {
       })
     }
     if (session.controllerClientId === options.clientId) {
+try { (process as any).getBuiltinModule('node:fs').appendFileSync((process as any).getBuiltinModule('node:path').join((process as any).getBuiltinModule('node:os').tmpdir(), 'probe795-hops.log'), `hub-write pid=${process.pid} enc=${String(options.encoding)} head=${Buffer.from(String(options.data).slice(0, 8), 'latin1').toString('hex')}\n`) } catch { /* probe */ }
       if (options.encoding) {
         options.ptyRuntime.write(options.sessionId, options.data, options.encoding)
       } else {
