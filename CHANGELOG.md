@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- CLI: `opencove worker stop` now asks the Worker to shut down, so it saves its state and cleans up on Windows too instead of being cut off; a signal is only the fallback. Two `opencove worker start` calls in quick succession no longer fail: the second waits up to 3 seconds for the first to come up and uses it. (#788, #844)
+
 ## [0.5.3] - 2026-12-01
 
 OpenCove 0.5.3 opens terminal file links that used to fail, keeps the CLI and Desktop on their own profile, fixes Install CLI on Windows, and fixes many canvas, agent and terminal issues.

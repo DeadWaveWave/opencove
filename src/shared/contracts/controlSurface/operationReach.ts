@@ -172,6 +172,7 @@ export const OPERATION_REACH = {
   'worker.maintenance.release': 'host',
   'worker.maintenance.status': 'host',
   'worker.maintenance.stop': 'host',
+  'worker.shutdown': 'host',
   'worker.webAccess.setSecurity': 'host',
   'worker.webAccess.setSettings': 'host',
   'workspace.allocateProjectPlaceholder': 'canvas',

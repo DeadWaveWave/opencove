@@ -239,6 +239,7 @@ export const SESSION_GRANT_POLICY = {
   'worker.maintenance.release': deny('this action requires a human decision in OpenCove'),
   'worker.maintenance.status': deny('this action requires a human decision in OpenCove'),
   'worker.maintenance.stop': deny('this action requires a human decision in OpenCove'),
+  'worker.shutdown': deny('only the user can stop the Worker'),
   'worker.webAccess.setSecurity': deny('this action requires a human decision in OpenCove'),
   'worker.webAccess.setSettings': deny('this action requires a human decision in OpenCove'),
   'workspace.allocateProjectPlaceholder': deny(

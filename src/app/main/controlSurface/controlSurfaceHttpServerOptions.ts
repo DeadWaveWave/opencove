@@ -24,6 +24,8 @@ export interface RegisterControlSurfaceHttpServerOptions {
   strictPersistence?: boolean
   enableAgentTurnArchive?: boolean
   requestManagedShutdown?: () => void
+  /** Offered by a Worker process only; serves `worker.shutdown` to the owner bearer. */
+  requestWorkerShutdown?: () => void
   connectionFileName?: string
   connectionStartedBy?: 'cli' | 'desktop' | 'managed'
   approvedWorkspaces: ApprovedWorkspaceStore

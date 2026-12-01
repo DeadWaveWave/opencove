@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest'
 import * as z from 'zod'
 import { createControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
 import { registerControlSurfaceHandlers } from '../../../src/app/main/controlSurface/registerControlSurfaceHandlers'
+import { registerWorkerShutdownHandlers } from '../../../src/app/main/controlSurface/handlers/workerShutdownHandlers'
 import { registerManagedRuntimeHandlers } from '../../../src/app/main/controlSurface/handlers/managedRuntimeHandlers'
 import { registerWorkerConfigurationHandlers } from '../../../src/app/worker/workerConfigurationHandlers'
 import { registerPluginDistributionHandlers } from '../../../src/app/main/controlSurface/handlers/pluginDistributionHandlers'
@@ -17,7 +18,13 @@ vi.mock('zod', async importOriginal => {
 })
 
 const ctx = { now: () => new Date(), capabilities: {} } as ControlSurfaceContext
-for (const variant of ['always', 'desktop-managed-worker', 'managed-runtime', 'debug'] as const) {
+for (const variant of [
+  'always',
+  'desktop-managed-worker',
+  'managed-runtime',
+  'worker-process',
+  'debug',
+] as const) {
   it(`introspects actual composition: ${variant}`, async () => {
     vi.mocked(z.toJSONSchema).mockClear()
     const surface = createControlSurface()
@@ -36,6 +43,12 @@ for (const variant of ['always', 'desktop-managed-worker', 'managed-runtime', 'd
       registerWorkerConfigurationHandlers(
         surface,
         {} as Parameters<typeof registerWorkerConfigurationHandlers>[1],
+      )
+    }
+    if (variant === 'worker-process') {
+      registerWorkerShutdownHandlers(
+        surface,
+        {} as Parameters<typeof registerWorkerShutdownHandlers>[1],
       )
     }
     if (variant === 'managed-runtime') {

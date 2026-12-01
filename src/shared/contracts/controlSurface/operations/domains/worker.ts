@@ -133,6 +133,18 @@ export const workerMaintenanceStopOperation = defineOperation({
   availability: 'managed-runtime',
   summary: 'Stop an idle managed runtime using its maintenance or activation lease',
 })
+export const workerShutdownOperation = defineOperation({
+  input: z.null().describe('Send null to ask this Worker process to dispose and exit'),
+  normalize: requireNullPayload,
+  compat: 'control-surface-legacy-validation',
+  legacyNormalize: requireNullPayload,
+  errors: [],
+  id: 'worker.shutdown',
+  kind: 'command',
+  scope: 'admin',
+  availability: 'worker-process',
+  summary: 'Ask this Worker process to dispose and exit (owner bearer only)',
+})
 export const workerWebAccessSetSecurityOperation = defineOperation({
   input: z.object({
     expectedUpdatedAt: z
@@ -183,6 +195,7 @@ export const workerOperations = [
   workerMaintenanceReleaseOperation,
   workerMaintenanceStatusOperation,
   workerMaintenanceStopOperation,
+  workerShutdownOperation,
   workerWebAccessSetSecurityOperation,
   workerWebAccessSetSettingsOperation,
 ] as const

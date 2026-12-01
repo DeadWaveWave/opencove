@@ -19,7 +19,7 @@ it('has unique, complete metadata and strictly exportable wire schemas', () => {
   expect(new Set(CONTROL_SURFACE_OPERATIONS.map(op => op.id)).size).toBe(
     CONTROL_SURFACE_OPERATIONS.length,
   )
-  expect(CONTROL_SURFACE_OPERATIONS.filter(op => op.contract === 'schema')).toHaveLength(157)
+  expect(CONTROL_SURFACE_OPERATIONS.filter(op => op.contract === 'schema')).toHaveLength(158)
   expect(getControlSurfaceOperation('node.resolveCallerSelector')).toMatchObject({
     kind: 'query',
     contract: 'schema',
@@ -35,9 +35,13 @@ it('has unique, complete metadata and strictly exportable wire schemas', () => {
     expect(getControlSurfaceOperation(op.id)).toBe(op)
     expect(op.summary.trim().length).toBeGreaterThan(0)
     expect(['read', 'interact', 'admin']).toContain(op.scope)
-    expect(['always', 'desktop-managed-worker', 'managed-runtime', 'debug']).toContain(
-      op.availability,
-    )
+    expect([
+      'always',
+      'desktop-managed-worker',
+      'managed-runtime',
+      'worker-process',
+      'debug',
+    ]).toContain(op.availability)
     if (op.contract === 'schema') {
       expect(() =>
         z.toJSONSchema(op.input, { io: 'input', unrepresentable: 'throw' }),

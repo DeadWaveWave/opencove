@@ -66,6 +66,7 @@ const HOST_OPERATIONS = [
   'worker.maintenance.release',
   'worker.maintenance.status',
   'worker.maintenance.stop',
+  'worker.shutdown',
   'worker.webAccess.setSecurity',
   'worker.webAccess.setSettings',
 ]

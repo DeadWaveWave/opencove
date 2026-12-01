@@ -14,6 +14,7 @@ import { CodexSessionFileDiscovery } from '../../contexts/agent/infrastructure/c
 import { createWorkerTerminalProcessEngine } from '../main/controlSurface/terminal/workerTerminalProcessEngineFactory'
 import { resolveWorkerUserDataDir } from './userData'
 import { acquireWorkerSingleInstanceLock } from './singleInstanceLock'
+import { settleStartContention, startContentionWaitMs } from './startContention'
 import { WORKER_CONTROL_SURFACE_CONNECTION_FILE } from '../../shared/constants/controlSurface'
 import { hydrateCliEnvironmentForAppLaunch } from '../../platform/os/CliEnvironment'
 import { hashWebUiPassword } from '../../contexts/settings/infrastructure/homeWorker/webUiPassword'
@@ -102,38 +103,52 @@ async function main(): Promise<void> {
   const appVersion =
     getRuntimeBuildIdentity()?.appVersion ?? readWorkerFlagValue(argv, '--app-version')
 
-  const lock = await acquireWorkerSingleInstanceLock(userDataPath)
-  if (lock.status === 'existing') {
-    const connectionInfo = await resolveControlSurfaceConnectionInfoFromUserData({
-      userDataPath,
-      fileName: WORKER_CONTROL_SURFACE_CONNECTION_FILE,
-      requireLivePid: false,
-    })
-    const reusePolicy = connectionInfo
-      ? resolveLocalWorkerReusePolicy(connectionInfo, {
-          launcherStartedBy: startedBy,
-          desktopAppVersion: appVersion,
+  const first = await acquireWorkerSingleInstanceLock(userDataPath)
+  const settled =
+    first.status === 'acquired'
+      ? first
+      : await settleStartContention({
+          tryAcquire: () => acquireWorkerSingleInstanceLock(userDataPath),
+          inspectWinner: async () => {
+            const connectionInfo = await resolveControlSurfaceConnectionInfoFromUserData({
+              userDataPath,
+              fileName: WORKER_CONTROL_SURFACE_CONNECTION_FILE,
+              requireLivePid: false,
+            })
+            if (!connectionInfo) {
+              return 'unpublished'
+            }
+            const reusePolicy = resolveLocalWorkerReusePolicy(connectionInfo, {
+              launcherStartedBy: startedBy,
+              desktopAppVersion: appVersion,
+            })
+            if (reusePolicy.canReuse !== true) {
+              return 'incompatible'
+            }
+            return (await isWorkerConnectionAlive(connectionInfo, {
+              expectedAppVersion: reusePolicy.expectedAppVersion,
+            }))
+              ? { reuse: connectionInfo }
+              : 'unreachable'
+          },
+          waitMs: startContentionWaitMs(startedBy),
+          now: Date.now,
+          sleep: ms => new Promise(done => setTimeout(done, ms)),
         })
-      : null
-    if (
-      connectionInfo &&
-      reusePolicy?.canReuse === true &&
-      (await isWorkerConnectionAlive(connectionInfo, {
-        expectedAppVersion: reusePolicy.expectedAppVersion,
-      }))
-    ) {
-      process.stdout.write(`${JSON.stringify(connectionInfo)}\n`)
-      process.stderr.write(
-        '[opencove-worker] Local Worker already running for this user data; printed existing connection info.\n',
-      )
-      process.exit(0)
-    }
-
+  if (settled.status === 'reuse') {
+    process.stdout.write(`${JSON.stringify(settled.info)}\n`)
+    process.stderr.write(
+      '[opencove-worker] Local Worker already running for this user data; printed existing connection info.\n',
+    )
+    process.exit(0)
+  }
+  if (settled.status === 'refused') {
     process.stderr.write(
       '[opencove-worker] Worker owner is busy but its connection is not reachable; refusing replacement.\n',
     )
     process.exit(1)
   }
+  const lock = settled
 
   // The worker is frequently launched from GUI contexts (Desktop app, system services) where PATH
   // can be incomplete. Hydrate the environment so git/ssh/etc behave consistently across Desktop,
@@ -217,6 +232,12 @@ async function main(): Promise<void> {
     requestManagedShutdown: () => {
       void disposeAndExit(0)
     },
+    // A managed runtime stops only through its lease-gated `worker.maintenance.stop`.
+    requestWorkerShutdown: hasFlag(argv, '--managed-runtime')
+      ? undefined
+      : () => {
+          void disposeAndExit(0)
+        },
     agentHookChannels: [claudeHookChannel, codexHookChannel, piHookChannel],
     agentProviderRegistry,
   }
