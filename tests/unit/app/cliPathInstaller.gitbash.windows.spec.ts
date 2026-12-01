@@ -18,8 +18,7 @@ vi.mock('electron', () => ({
   app: { getPath: () => '', getAppPath: () => '', isPackaged: true },
 }))
 
-const { buildWindowsWrapperScript, publishWindowsPathsFile } =
-  await import('../../../src/app/main/cli/cliPathInstaller')
+const { publishWindowsLaunchers } = await import('../../../src/app/main/cli/cliPathInstaller')
 
 const isWindows = process.platform === 'win32'
 
@@ -85,8 +84,7 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
 
   // Everything Install CLI writes next to each other, as the installer writes it.
   async function publish(launcher: string, electron: string, script: string): Promise<void> {
-    await publishWindowsPathsFile(launcher, electron, script)
-    writeFileSync(launcher, buildWindowsWrapperScript(electron, script))
+    await publishWindowsLaunchers(launcher, electron, script)
   }
 
   function install(name: string): { launcher: string; electron: string; root: string } {
@@ -282,7 +280,11 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
           'bash',
           dirname(launcher),
         ],
-        { encoding: 'utf8', env: env(launcher, { REPORT_FILE: reportFile }), timeout: 60_000 },
+        {
+          encoding: 'utf8',
+          env: env(launcher, { REPORT_FILE: reportFile, WSL_UTF8: '1' }),
+          timeout: 60_000,
+        },
       )
 
       expect(result.error).toBeUndefined()
