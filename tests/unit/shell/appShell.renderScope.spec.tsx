@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs'
 import React from 'react'
 import { act, render } from '@testing-library/react'
 import type { Node } from '@xyflow/react'
@@ -188,9 +189,9 @@ function workspace(id: string): WorkspaceState {
 const NOTHING: Partial<ShellCounts> = {}
 
 function report(name: string, delta: Record<string, number>): void {
+  // The table of counts per write, appended to the file named by the variable, on request.
   if (process.env.RENDER_SCOPE_TABLE) {
-    // eslint-disable-next-line no-console -- the table of counts per write, on request.
-    console.log(`[render-scope] ${name}: ${JSON.stringify(delta)}`)
+    appendFileSync(process.env.RENDER_SCOPE_TABLE, `${name}: ${JSON.stringify(delta)}\n`)
   }
 }
 

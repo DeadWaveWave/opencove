@@ -4,9 +4,9 @@ import type { AgentSettings } from '@contexts/settings/domain/agentSettings'
 import type { TerminalClientDisplayCalibration } from '@contexts/settings/domain/terminalDisplayCalibration'
 import { WorkspaceCanvas } from '@contexts/workspace/presentation/renderer/components/WorkspaceCanvas'
 import type { WorkspaceCanvasMessageTone } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/types'
-import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/types'
 import type { FocusRequest, ProjectContextMenuState } from '../types'
 import { useAppStore } from '../store/useAppStore'
+import { useActiveWorkspaceTarget, type ActiveWorkspaceTarget } from '../store/appStoreSelectors'
 import { readAppliedTerminalDisplayCalibration } from '../hooks/useTerminalDisplayAlignmentLifecycle'
 import { WorkspaceEmptyState } from './WorkspaceEmptyState'
 
@@ -33,7 +33,7 @@ function WorkspaceMainComponent({
   onChangePreserveWindowSizesOnArrange,
   onOpenProjectContextMenu,
 }: {
-  activeWorkspace: WorkspaceState | null
+  activeWorkspace: ActiveWorkspaceTarget | null
   agentSettings: AgentSettings
   terminalDisplayCalibration: TerminalClientDisplayCalibration | null
   focusRequest: FocusRequest | null
@@ -117,3 +117,14 @@ function WorkspaceMainComponent({
 }
 
 export const WorkspaceMain = React.memo(WorkspaceMainComponent)
+
+/**
+ * Selects the shown workspace's configuration itself, so the shell does not hold a workspace's
+ * document: a canvas write reaches neither the shell nor this component.
+ */
+export function ConnectedWorkspaceMain(
+  props: Omit<React.ComponentProps<typeof WorkspaceMain>, 'activeWorkspace'>,
+): React.JSX.Element {
+  const activeWorkspace = useActiveWorkspaceTarget()
+  return <WorkspaceMain {...props} activeWorkspace={activeWorkspace} />
+}

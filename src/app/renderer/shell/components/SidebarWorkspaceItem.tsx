@@ -18,9 +18,8 @@ import { SidebarAgentItems } from './SidebarAgentItems'
 import { createSpaceSortableId, sidebarSortableTransition } from './SidebarDnd'
 import { ProjectIcon } from './ProjectIcon'
 import { useAppStore } from '../store/useAppStore'
-import { useAgentsNeedingYou } from '../store/useAgentAttentionStore'
-import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/types'
-import { buildSpaceMinimap, type SpaceMinimapModel } from '../utils/spaceMinimap'
+import { useSpaceMinimap } from '../hooks/useSidebarModel'
+import type { SpaceMinimapModel } from '../utils/spaceMinimap'
 import { SidebarSpaceMinimap } from './SidebarSpaceMinimap'
 import { useProjectWorktrees } from '@contexts/workspace/presentation/renderer/worktreeInfo/useProjectWorktrees'
 import {
@@ -76,7 +75,6 @@ function SpaceMeta({
 }
 
 function SpaceGroup({
-  workspace,
   workspaceId,
   group,
   isActive,
@@ -90,7 +88,6 @@ function SpaceGroup({
   onOpenProjectContextMenu,
   onRestoreSidebarItem,
 }: NavigationProps & {
-  workspace: WorkspaceState
   workspaceId: string
   group: SidebarSpaceGroupModel
   isActive: boolean
@@ -105,8 +102,8 @@ function SpaceGroup({
   const label = isRoot ? t('sidebar.rootCanvas') : group.name
   const hasAgents = group.agents.length > 0
   const isPinned = group.space?.pinned === true
-  const needsYou = useAgentsNeedingYou()
-  const minimap = group.space ? buildSpaceMinimap(workspace, group.space, needsYou) : null
+  // Read from the documents here: the Space card draws the windows, so it renders for them.
+  const minimap = useSpaceMinimap(workspaceId, group.space?.id ?? null)
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: isRoot ? `${workspaceId}:${group.id}` : createSpaceSortableId(workspaceId, group.id),
     disabled: isRoot,
@@ -297,7 +294,6 @@ export function SidebarWorkspaceNavigation({
         {tree.spaceGroups.map(group => (
           <SpaceGroup
             key={group.id}
-            workspace={workspace}
             branch={
               group.space
                 ? resolveSpaceBranch(worktrees, workspace.path, group.space.directoryPath)

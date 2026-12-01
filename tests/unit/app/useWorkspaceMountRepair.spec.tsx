@@ -83,7 +83,6 @@ describe('useWorkspaceMountRepair', () => {
     renderHook(() =>
       useWorkspaceMountRepair({
         enabled: true,
-        workspaces: useAppStore.getState().workspaces,
         requestPersistFlush,
       }),
     )
@@ -94,5 +93,41 @@ describe('useWorkspaceMountRepair', () => {
     expect(events).toEqual(['write', 'flush'])
     const { workspaces } = useAppStore.getState()
     expect(workspaces.map(item => item.spaces[0].targetMountId)).toEqual(['mount-a', 'mount-b'])
+  })
+
+  // The repair reads the documents when it starts and applies to them as they are when it ends: a
+  // write meanwhile neither restarts it nor is overwritten by it.
+  it('is not restarted by a document write while it runs, and keeps what the write changed', async () => {
+    const invoke = vi.mocked(window.opencoveApi.controlSurface.invoke)
+    const listed: string[] = []
+    const baseInvoke = invoke.getMockImplementation()!
+    invoke.mockImplementation(async request => {
+      if (request.id === 'mount.list') {
+        listed.push((request.payload as { projectId: string }).projectId)
+        if (listed.length === 1) {
+          // The user renames the Space of the first project while the repair is listing mounts.
+          useAppStore.setState({
+            workspaces: useAppStore
+              .getState()
+              .workspaces.map(item =>
+                item.id === 'a'
+                  ? { ...item, spaces: item.spaces.map(space => ({ ...space, name: 'renamed' })) }
+                  : item,
+              ),
+          })
+        }
+      }
+      return baseInvoke(request)
+    })
+    const requestPersistFlush = vi.fn()
+
+    renderHook(() => useWorkspaceMountRepair({ enabled: true, requestPersistFlush }))
+
+    await waitFor(() => expect(requestPersistFlush).toHaveBeenCalled())
+
+    expect(listed).toEqual(['a', 'b'])
+    const { workspaces } = useAppStore.getState()
+    expect(workspaces.map(item => item.spaces[0].targetMountId)).toEqual(['mount-a', 'mount-b'])
+    expect(workspaces[0].spaces[0].name).toBe('renamed')
   })
 })

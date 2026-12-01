@@ -2,6 +2,8 @@ import React from 'react'
 import { Dialog } from '@app/renderer/components/ui/Dialog'
 import { useTranslation } from '@app/renderer/i18n'
 import type { PrimarySidebarController } from '../hooks/usePrimarySidebar'
+import { useAppStore } from '../store/useAppStore'
+import { useSidebarWorkspaces } from '../hooks/useSidebarModel'
 import { Sidebar } from './Sidebar'
 
 export function AppPrimarySidebar({
@@ -9,15 +11,25 @@ export function AppPrimarySidebar({
   isMenuOpen,
   triggerRef,
   ...sidebarProps
-}: Omit<React.ComponentProps<typeof Sidebar>, 'variant'> & {
+}: Omit<
+  React.ComponentProps<typeof Sidebar>,
+  'variant' | 'workspaces' | 'activeWorkspaceId' | 'persistNotice'
+> & {
   controller: PrimarySidebarController
   isMenuOpen: boolean
   triggerRef: React.RefObject<HTMLButtonElement | null>
 }): React.JSX.Element | null {
   const { t } = useTranslation()
+  // What the sidebar shows of the store, selected here: the shell holds none of it.
+  const workspaces = useSidebarWorkspaces()
+  const activeWorkspaceId = useAppStore(state => state.activeWorkspaceId)
+  const persistNotice = useAppStore(state => state.persistNotice)
   const sidebar = (
     <Sidebar
       {...sidebarProps}
+      workspaces={workspaces}
+      activeWorkspaceId={activeWorkspaceId}
+      persistNotice={persistNotice}
       isMenuOpen={isMenuOpen}
       variant={controller.variant}
       isMobile={controller.isMobile}

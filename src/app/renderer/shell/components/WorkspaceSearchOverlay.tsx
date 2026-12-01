@@ -2,25 +2,26 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { GitHubPullRequestSummary, GitWorktreeInfo } from '@shared/contracts/dto'
 import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/types'
 import { useAppStore } from '../store/useAppStore'
+import { findActiveWorkspace, useAppStoreWhileActive } from '../store/appStoreSelectors'
 import { WorkspaceSearch } from './WorkspaceSearch'
 
 const EMPTY_SPACES: WorkspaceState['spaces'] = []
 
 export function WorkspaceSearchOverlay({
   isOpen,
-  activeWorkspace,
   onClose,
   onSelectSpace,
   panelWidth,
   onPanelWidthChange,
 }: {
   isOpen: boolean
-  activeWorkspace: WorkspaceState | null
   onClose: () => void
   onSelectSpace: (spaceId: string) => void
   panelWidth: number
   onPanelWidthChange: (nextWidth: number) => void
 }): React.JSX.Element | null {
+  // The shown workspace is read while the search is open, not while it is closed.
+  const activeWorkspace = useAppStoreWhileActive(isOpen, findActiveWorkspace, null)
   const workspaceId = activeWorkspace?.id ?? null
   const workspacePath = activeWorkspace?.path ?? ''
   const spaces = activeWorkspace?.spaces ?? EMPTY_SPACES

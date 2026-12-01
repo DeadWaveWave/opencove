@@ -5,12 +5,15 @@ import type {
   CanvasWheelZoomModifier,
 } from '@contexts/settings/domain/agentSettings'
 import type { ProjectContextMenuState, ProjectMountManagerState } from '../types'
+import { useAppStoreWhileActive } from '../store/appStoreSelectors'
 import { CommandCenter } from './CommandCenter'
 import { AddProjectWizardWindow } from './AddProjectWizardWindow'
 import { DeleteProjectDialog } from './DeleteProjectDialog'
 import { ProjectContextMenu } from './ProjectContextMenu'
 import { ProjectMountManagerWindow } from './ProjectMountManagerWindow'
 import { SpaceArchiveRecordsWindow } from './SpaceArchiveRecordsWindow'
+
+const NO_WORKSPACES: WorkspaceState[] = []
 
 interface ProjectDeleteConfirmation {
   workspaceId: string
@@ -19,8 +22,6 @@ interface ProjectDeleteConfirmation {
 
 export function AppShellPopups({
   isCommandCenterOpen,
-  activeWorkspace,
-  workspaces,
   isPrimarySidebarCollapsed,
   remoteWorkersEnabled,
   onCloseCommandCenter,
@@ -49,13 +50,10 @@ export function AppShellPopups({
   onRequestOpenProjectInFileManager,
   onRequestRemoveProject,
   projectDeleteConfirmation,
-  isRemovingProject,
   onCancelProjectDelete,
   onConfirmProjectDelete,
 }: {
   isCommandCenterOpen: boolean
-  activeWorkspace: WorkspaceState | null
-  workspaces: WorkspaceState[]
   isPrimarySidebarCollapsed: boolean
   remoteWorkersEnabled: boolean
   onCloseCommandCenter: () => void
@@ -84,10 +82,33 @@ export function AppShellPopups({
   onRequestOpenProjectInFileManager: (workspaceId: string) => void
   onRequestRemoveProject: (workspaceId: string) => void
   projectDeleteConfirmation: ProjectDeleteConfirmation | null
-  isRemovingProject: boolean
   onCancelProjectDelete: () => void
   onConfirmProjectDelete: () => void
 }): React.JSX.Element {
+  // The documents are read while a popup that shows them is open, and not while all are closed:
+  // a canvas write then renders nothing here.
+  const showsDocuments =
+    isCommandCenterOpen ||
+    isSpaceArchivesOpen ||
+    isAddProjectWizardOpen ||
+    projectContextMenu !== null ||
+    projectMountManager !== null
+  const workspaces = useAppStoreWhileActive(
+    showsDocuments,
+    state => state.workspaces,
+    NO_WORKSPACES,
+  )
+  const activeWorkspaceId = useAppStoreWhileActive(
+    showsDocuments,
+    state => state.activeWorkspaceId,
+    null,
+  )
+  const activeWorkspace = workspaces.find(workspace => workspace.id === activeWorkspaceId) ?? null
+  const isRemovingProject = useAppStoreWhileActive(
+    projectDeleteConfirmation !== null,
+    state => state.isRemovingProject,
+    false,
+  )
   return (
     <>
       <CommandCenter

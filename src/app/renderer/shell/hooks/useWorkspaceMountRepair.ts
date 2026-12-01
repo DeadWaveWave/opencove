@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useAppStore, type AppStoreState } from '../store/useAppStore'
 import { repairWorkspaceSpaces } from '@contexts/workspace/presentation/renderer'
 import type {
   WorkspaceSpaceState,
@@ -131,13 +132,61 @@ function resolveMountIdForSpace(options: {
   return best?.mountId ?? options.mounts[0].mountId
 }
 
+/**
+ * A repair is computed from the documents as they were when it started, and it runs for a while.
+ * The repair only fills a Space's mount and directory, so it is applied to the Spaces as they are
+ * now: a Space that was edited meanwhile, or a project that is gone, keeps what it has.
+ */
+function rebaseRepairedSpaces(
+  started: readonly WorkspaceState[],
+  repaired: ReadonlyMap<string, WorkspaceSpaceState[]>,
+): Map<string, WorkspaceSpaceState[]> {
+  const current = useAppStore.getState().workspaces
+  const rebased = new Map<string, WorkspaceSpaceState[]>()
+  for (const [workspaceId, repairedSpaces] of repaired) {
+    const before = started.find(workspace => workspace.id === workspaceId)
+    const now = current.find(workspace => workspace.id === workspaceId)
+    if (!before || !now) {
+      continue
+    }
+    let didRepair = false
+    const spaces = now.spaces.map(space => {
+      const startedSpace = before.spaces.find(candidate => candidate.id === space.id)
+      const repairedSpace = repairedSpaces.find(candidate => candidate.id === space.id)
+      if (
+        !startedSpace ||
+        !repairedSpace ||
+        repairedSpace === startedSpace ||
+        space.targetMountId !== startedSpace.targetMountId ||
+        space.directoryPath !== startedSpace.directoryPath
+      ) {
+        return space
+      }
+      didRepair = true
+      return {
+        ...space,
+        targetMountId: repairedSpace.targetMountId,
+        directoryPath: repairedSpace.directoryPath,
+      }
+    })
+    if (didRepair) {
+      rebased.set(workspaceId, spaces)
+    }
+  }
+  return rebased
+}
+
+// The list of projects, as the key a repair is run for: it changes when a project is added,
+// removed or reordered, not when a document inside one is written.
+function selectWorkspaceIdKey(state: AppStoreState): string {
+  return state.workspaces.map(workspace => workspace.id).join('|')
+}
+
 export function useWorkspaceMountRepair({
   enabled,
-  workspaces,
   requestPersistFlush,
 }: {
   enabled: boolean
-  workspaces: WorkspaceState[]
   requestPersistFlush?: () => void
 }): void {
   const [topologyRevision, setTopologyRevision] = useState(0)
@@ -154,10 +203,7 @@ export function useWorkspaceMountRepair({
     }
   }, [])
 
-  const workspaceKey = useMemo(
-    () => workspaces.map(workspace => workspace.id).join('|'),
-    [workspaces],
-  )
+  const workspaceKey = useAppStore(selectWorkspaceIdKey)
   const repairKey = useMemo(
     () => `${workspaceKey}::${String(topologyRevision)}::${String(repairKick)}`,
     [repairKick, topologyRevision, workspaceKey],
@@ -192,6 +238,7 @@ export function useWorkspaceMountRepair({
     }
 
     const runKey = repairKey
+    const workspaces = useAppStore.getState().workspaces
     runningRef.current = true
     runningKeyRef.current = runKey
     let cancelled = false
@@ -331,8 +378,11 @@ export function useWorkspaceMountRepair({
         notifyTopologyChanged()
       }
 
-      if (!cancelled && repairedSpacesByWorkspaceId.size > 0) {
-        repairWorkspaceSpaces(repairedSpacesByWorkspaceId)
+      const rebased = cancelled
+        ? new Map<string, WorkspaceSpaceState[]>()
+        : rebaseRepairedSpaces(workspaces, repairedSpacesByWorkspaceId)
+      if (rebased.size > 0) {
+        repairWorkspaceSpaces(rebased)
         requestPersistFlush?.()
       }
 
@@ -357,5 +407,5 @@ export function useWorkspaceMountRepair({
       runningRef.current = false
       runningKeyRef.current = null
     }
-  }, [enabled, repairKey, requestPersistFlush, workspaces])
+  }, [enabled, repairKey, requestPersistFlush])
 }

@@ -1,5 +1,8 @@
 import type { Node } from '@xyflow/react'
-import { resolveAgentPresentation } from '@contexts/workspace/presentation/renderer/utils/agentPresentation'
+import {
+  resolveAgentPresentation,
+  resolveAgentPresentationProvider,
+} from '@contexts/workspace/presentation/renderer/utils/agentPresentation'
 import { isLabelColor, type LabelColor } from '@shared/types/labelColor'
 import type {
   TerminalNodeData,
@@ -176,4 +179,38 @@ function resolveEffectiveLabelColor(node: Node<TerminalNodeData>): LabelColor | 
   }
 
   return null
+}
+
+/**
+ * Everything the sidebar tree reads of the documents, as a string: the project's identity and
+ * Spaces (all of a Space but its frame, which only the Space's minimap draws) and, for each agent,
+ * what its row shows, derived by the code that builds the rows. Window geometry, a plain window's
+ * title and terminal output are not in it, so a write to them leaves it as it was.
+ */
+export function sidebarSignature(
+  workspaces: readonly WorkspaceState[],
+  needsYou: ReadonlyMap<string, number>,
+): string {
+  return JSON.stringify(
+    workspaces.map(workspace => [
+      workspace.id,
+      workspace.name,
+      workspace.iconId ?? null,
+      workspace.path,
+      workspace.activeSpaceId,
+      workspace.spaces.map(({ rect: _rect, ...space }) => space),
+      buildSidebarAgentItems(workspace, needsYou).map(item => [
+        item.node.id,
+        item.displayTitle,
+        item.effectiveLabelColor,
+        item.owningSpace?.id ?? null,
+        item.status,
+        item.blockedReason ?? null,
+        item.needsYouSinceMs ?? null,
+        item.node.data.startedAt,
+        resolveAgentTreatedProvider(item.node),
+        resolveAgentPresentationProvider(item.node.data),
+      ]),
+    ]),
+  )
 }

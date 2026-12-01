@@ -57,15 +57,12 @@ function views(state: PersistedAppState) {
   }
 }
 function useClient() {
-  const { workspaces, activeWorkspaceId, agentSettings, setAgentSettings } = useAppStore()
+  const { activeWorkspaceId, setAgentSettings } = useAppStore()
   const hydration = useHydrateAppState({
     activeWorkspaceId,
     setAgentSettings,
   })
   const persistence = usePersistedAppState({
-    workspaces,
-    activeWorkspaceId,
-    agentSettings,
     isHydrated: hydration.isHydrated,
     producePersistedState: produce,
   })

@@ -38,8 +38,7 @@ function useClient() {
   const hydration = useHydrateAppState(state)
   useWorkerSyncStateUpdates({ enabled: hydration.isPersistReady })
   const persistence = usePersistedAppState({
-    ...state,
-    ...hydration,
+    isHydrated: hydration.isHydrated,
     producePersistedState: produce,
   })
   return { ...hydration, ...persistence }

@@ -1,11 +1,12 @@
 import React, { useEffect } from 'react'
 import type { AgentSettings } from '@contexts/settings/domain/agentSettings'
-import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/types'
 import type { FloatingMessageState } from '../hooks/useFloatingMessage'
 import type { AgentNotificationTarget } from '../hooks/useAgentStandbyNotifications'
 import { AppMessage } from './AppMessage'
-import type { AgentActivitySummary } from '../utils/agentActivitySummary'
 import type { AgentStandbyNotification } from '../utils/agentStandbyNotification'
+import { useAgentActivitySummary } from '../hooks/useAppHeaderActivity'
+import { findActiveWorkspace, useAppStoreWhileActive } from '../store/appStoreSelectors'
+import { useAppStore } from '../store/useAppStore'
 import { AgentIsland } from './AgentIsland'
 import { ControlCenter } from './ControlCenter'
 import { formatKeyChord, resolveCommandKeybinding } from '@contexts/settings/domain/keybindings'
@@ -13,10 +14,16 @@ import type { SettingsPageId } from '@contexts/settings/presentation/renderer/Se
 
 type SetStateAction<T> = T | ((prev: T) => T)
 
+/** The island with the agent activity it shows, selected here: the shell does not hold it. */
+function ConnectedAgentIsland(
+  props: Omit<React.ComponentProps<typeof AgentIsland>, 'summary'>,
+): React.JSX.Element {
+  return <AgentIsland {...props} summary={useAgentActivitySummary()} />
+}
+
 export function AppShellOverlays({
   floatingMessage,
   notifications,
-  agentActivity,
   agentPillRef,
   isAgentListOpen,
   dismissNotification,
@@ -24,7 +31,6 @@ export function AppShellOverlays({
   onFocusAgentNode,
   agentSettings,
   setAgentSettings,
-  activeWorkspace,
   isControlCenterOpen,
   controlCenterAnchorRef,
   onCloseControlCenter,
@@ -33,7 +39,6 @@ export function AppShellOverlays({
 }: {
   floatingMessage: FloatingMessageState
   notifications: AgentStandbyNotification[]
-  agentActivity: AgentActivitySummary
   agentPillRef: React.RefObject<HTMLButtonElement | null>
   isAgentListOpen: boolean
   dismissNotification: (id: string) => void
@@ -42,7 +47,6 @@ export function AppShellOverlays({
   onFocusAgentNode: (workspaceId: string, nodeId: string) => void
   agentSettings: AgentSettings
   setAgentSettings: (action: SetStateAction<AgentSettings>) => void
-  activeWorkspace: WorkspaceState | null
   isControlCenterOpen: boolean
   controlCenterAnchorRef: React.RefObject<HTMLButtonElement | null>
   onCloseControlCenter: () => void
@@ -50,6 +54,17 @@ export function AppShellOverlays({
   /** Opens Settings at a page, or where it was left. */
   onOpenSettings: (pageId?: SettingsPageId | null) => void
 }): React.JSX.Element {
+  // The control center shows the shown workspace's minimap switch, while it is open.
+  const isMinimapVisible = useAppStoreWhileActive(
+    isControlCenterOpen,
+    state => findActiveWorkspace(state)?.isMinimapVisible ?? false,
+    false,
+  )
+  const hasActiveWorkspace = useAppStoreWhileActive(
+    isControlCenterOpen,
+    state => findActiveWorkspace(state) !== null,
+    false,
+  )
   // A clicked system notification jumps exactly like a clicked card; the jump answers the Agent.
   useEffect(
     () =>
@@ -68,9 +83,8 @@ export function AppShellOverlays({
         <AppMessage tone={floatingMessage.tone} text={floatingMessage.text} />
       ) : null}
 
-      <AgentIsland
+      <ConnectedAgentIsland
         notifications={notifications}
-        summary={agentActivity}
         pillRef={agentPillRef}
         isListOpen={isAgentListOpen}
         contextVisibility={{
@@ -88,8 +102,8 @@ export function AppShellOverlays({
         isOpen={isControlCenterOpen}
         anchorRef={controlCenterAnchorRef}
         uiTheme={agentSettings.uiTheme}
-        isMinimapVisible={activeWorkspace?.isMinimapVisible ?? false}
-        hasActiveWorkspace={activeWorkspace !== null}
+        isMinimapVisible={isMinimapVisible}
+        hasActiveWorkspace={hasActiveWorkspace}
         inAppNotificationsEnabled={agentSettings.standbyBannerEnabled}
         systemNotificationsEnabled={agentSettings.systemNotificationsEnabled}
         soundEnabled={agentSettings.notificationSoundEnabled}
@@ -111,6 +125,7 @@ export function AppShellOverlays({
           }))
         }}
         onToggleMinimap={() => {
+          const activeWorkspace = findActiveWorkspace(useAppStore.getState())
           if (!activeWorkspace) {
             return
           }

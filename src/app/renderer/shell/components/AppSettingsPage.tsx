@@ -1,10 +1,13 @@
 import React from 'react'
 import type { AgentProvider, AgentSettings } from '@contexts/settings/domain/agentSettings'
 import type { WorkspaceState } from '@contexts/workspace/presentation/renderer/types'
+import { useAppStoreWhileActive } from '../store/appStoreSelectors'
 import type { AppUpdateState } from '@shared/contracts/dto'
 import { SettingsPanel } from '@contexts/settings/presentation/renderer/SettingsPanel'
 import { useCoverShellWall } from '../shellWallLayer'
 import type { SettingsPageId } from '@contexts/settings/presentation/renderer/SettingsPanel.shared'
+
+const NO_WORKSPACES: WorkspaceState[] = []
 
 interface ProviderModelCatalogEntry {
   models: string[]
@@ -21,7 +24,6 @@ export function AppSettingsPage({
   settings,
   updateState,
   modelCatalogByProvider,
-  workspaces,
   onWorkspaceWorktreesRootChange,
   onWorkspaceEnvironmentVariablesChange,
   isFocusNodeTargetZoomPreviewing,
@@ -38,7 +40,6 @@ export function AppSettingsPage({
   settings: AgentSettings
   updateState: AppUpdateState | null
   modelCatalogByProvider: Record<AgentProvider, ProviderModelCatalogEntry>
-  workspaces: WorkspaceState[]
   onWorkspaceWorktreesRootChange: (workspaceId: string, worktreesRoot: string) => void
   onWorkspaceEnvironmentVariablesChange: (
     workspaceId: string,
@@ -54,6 +55,13 @@ export function AppSettingsPage({
 }): React.JSX.Element {
   // The settings sheet covers the canvas, except while it previews the focus zoom over it.
   useCoverShellWall(isSettingsOpen && !isFocusNodeTargetZoomPreviewing)
+  // The projects' settings are shown while the page is open; a canvas write renders nothing here
+  // while it is closed.
+  const workspaces = useAppStoreWhileActive(
+    isSettingsOpen,
+    state => state.workspaces,
+    NO_WORKSPACES,
+  )
   return (
     <>
       {isSettingsOpen ? (
