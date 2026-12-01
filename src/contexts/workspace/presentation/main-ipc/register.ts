@@ -108,7 +108,7 @@ export function registerWorkspaceIpcHandlers(
         })
       }
 
-      clipboard.writeText(normalized.path)
+      await clipboard.writeText(normalized.path)
     },
     { defaultErrorCode: 'workspace.copy_path_failed' },
   )

@@ -8,18 +8,25 @@ import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
 import { registerHandledIpc } from '../../../../app/main/ipc/handle'
 import { normalizeWriteClipboardTextPayload } from './validate'
 
+// Electron 44 made the clipboard module asynchronous and removed readImage(); a native image is
+// an entry whose MIME types include an image/* type.
+async function clipboardHasImage(): Promise<boolean> {
+  const items = await clipboard.read()
+  return items.some(item => item.types.some(type => type.startsWith('image/')))
+}
+
 export function registerClipboardIpcHandlers(): IpcRegistrationDisposable {
   registerHandledIpc(
     IPC_CHANNELS.clipboardReadTerminalPaste,
     async (): Promise<TerminalClipboardSnapshot> => ({
-      text: clipboard.readText(),
-      hasImage: !clipboard.readImage().isEmpty(),
+      text: await clipboard.readText(),
+      hasImage: await clipboardHasImage(),
     }),
     { defaultErrorCode: 'common.unexpected' },
   )
   registerHandledIpc(
     IPC_CHANNELS.clipboardReadText,
-    async (): Promise<string> => clipboard.readText(),
+    async (): Promise<string> => await clipboard.readText(),
     { defaultErrorCode: 'common.unexpected' },
   )
 
@@ -27,7 +34,7 @@ export function registerClipboardIpcHandlers(): IpcRegistrationDisposable {
     IPC_CHANNELS.clipboardWriteText,
     async (_event, payload: WriteClipboardTextInput): Promise<void> => {
       const normalized = normalizeWriteClipboardTextPayload(payload)
-      clipboard.writeText(normalized.text)
+      await clipboard.writeText(normalized.text)
     },
     { defaultErrorCode: 'common.unexpected' },
   )
