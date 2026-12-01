@@ -95,7 +95,7 @@ function mutate(text: string, from: string, to: string): string {
   return text.replace(from, to)
 }
 
-const CANONICAL = 'pnpm test -- --run --shard=${{ matrix.shard }}/3'
+const CANONICAL = 'pnpm test -- --run --shard=${{ matrix.shard }}/2'
 
 describe('ci.yml unit test shards', () => {
   it('runs the whole unit suite on pull requests as a matrix of shards', () => {
@@ -106,7 +106,7 @@ describe('ci.yml unit test shards', () => {
   it('splits the suite into the shard count that the matrix covers', () => {
     const unit = jobText(realWorkflow, UNIT_JOB)
     expect(runCommands(unit)).toContain(CANONICAL)
-    expect(unit).toContain('shard: [1, 2, 3]')
+    expect(unit).toContain('shard: [1, 2]')
   })
 
   // Each row breaks a copy of the real workflow in one way; the guard must name it.
@@ -117,13 +117,13 @@ describe('ci.yml unit test shards', () => {
   it.each([
     [
       'a matrix shorter than the shard count',
-      inUnit('shard: [1, 2, 3]', 'shard: [1, 2]'),
-      'must be [1, 2, 3] to match /3',
+      inUnit('shard: [1, 2]', 'shard: [1]'),
+      'must be [1, 2] to match /2',
     ],
     [
       'a shard count larger than the matrix',
-      inUnit(CANONICAL, 'pnpm test -- --run --shard=${{ matrix.shard }}/4'),
-      'must be [1, 2, 3, 4] to match /4',
+      inUnit(CANONICAL, 'pnpm test -- --run --shard=${{ matrix.shard }}/3'),
+      'must be [1, 2, 3] to match /3',
     ],
     ['a changed-only run', inUnit(CANONICAL, `${CANONICAL} --changed`), 'exactly one test command'],
     [

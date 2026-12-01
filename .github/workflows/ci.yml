@@ -95,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2]
 
     steps:
       - name: Checkout
@@ -116,7 +116,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Unit tests (shard)
-        run: pnpm test -- --run --shard=${{ matrix.shard }}/3
+        run: pnpm test -- --run --shard=${{ matrix.shard }}/2
 
   e2e-ubuntu:
     strategy:
