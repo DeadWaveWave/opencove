@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "version": "0.5.3",
+  "channel": "stable",
+  "publishedAt": "2026-12-01T00:00:00.000Z",
+  "provenance": "curated",
+  "defaultLocale": "en",
+  "compareUrl": "https://github.com/DeadWaveWave/opencove/compare/v0.5.2...v0.5.3",
+  "locales": {
+    "en": {
+      "summary": "OpenCove 0.5.3 opens terminal file links that used to fail, keeps the CLI and Desktop on their own profile, fixes Install CLI on Windows, and fixes many canvas, agent and terminal issues.",
+      "items": [
+        {
+          "kind": "added",
+          "summary": "Right-click a folder window and choose Create Space from This Directory to turn that folder into a Space.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/757",
+          "prNumber": 757,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "The installed opencove command works only with the installed app, and opening OpenCove a second time brings the open window to the front instead of starting another copy.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/833",
+          "prNumber": 833,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "Moving windows and terminal or agent activity no longer redraw the sidebar, header and open panels, so the canvas stays smoother.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/840",
+          "prNumber": 840,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "On Windows, Settings → Install CLI adds opencove to your PATH, and the command finds the app even when its path has spaces or Chinese characters.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/841",
+          "prNumber": 841,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "Clicking a file path outside the Space's folder opens the file; a file outside your approved folders asks once in a system dialog.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/820",
+          "prNumber": 820,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "File paths in Claude Code and Codex output link correctly when they break at the window edge or sit next to Chinese punctuation.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/830",
+          "prNumber": 830,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "A project added by typing its path can open terminals right away, without restarting OpenCove.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/819",
+          "prNumber": 819,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "A Claude Code window's title follows its session, including /rename, instead of keeping the first prompt.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/811",
+          "prNumber": 811,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "Website windows no longer leave an invisible area that blocks clicks after you switch projects or reload them.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/814",
+          "prNumber": 814,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "Switching projects no longer types stray text such as 1016;2$y into terminals that run a TUI.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/806",
+          "prNumber": 806,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "On macOS, Chinese text typed after moving the cursor with Option/Cmd+← arrives as typed.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/812",
+          "prNumber": 812,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "A note longer than its window scrolls with the mouse wheel and trackpad again.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/817",
+          "prNumber": 817,
+          "sha": null
+        }
+      ]
+    },
+    "zh-CN": {
+      "summary": "OpenCove 0.5.3 让以前打不开的终端文件链接可以打开，CLI 和桌面端各自只使用自己的配置，修复了 Windows 上的安装 CLI，并修复了画布、Agent 和终端的多项问题。",
+      "items": [
+        {
+          "kind": "added",
+          "summary": "右键文件夹窗口，选择“用此目录创建 Space”，即可把该文件夹变成一个 Space。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/757",
+          "prNumber": 757,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "安装版的 opencove 命令只作用于安装版应用；再次打开 OpenCove 会把已打开的窗口切到前台，而不是再启动一份。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/833",
+          "prNumber": 833,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "移动窗口以及终端、Agent 的活动不再让侧边栏、顶栏和已打开的面板跟着重绘，画布更流畅。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/840",
+          "prNumber": 840,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "Windows 上，设置 → 安装 CLI 会把 opencove 加入 PATH；即使安装路径包含空格或中文，命令也能找到应用。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/841",
+          "prNumber": 841,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "点击 Space 目录之外的文件路径可以直接打开；不在已授权目录中的文件会先通过系统对话框征求你的确认。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/820",
+          "prNumber": 820,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "Claude Code 和 Codex 输出中的文件路径，在窗口边缘被折行或紧挨中文标点时，也能正确识别为链接。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/830",
+          "prNumber": 830,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "手动输入路径添加的项目可以立即打开终端，无需重启 OpenCove。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/819",
+          "prNumber": 819,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "Claude Code 窗口的标题会跟随会话标题更新（包括 /rename），不再停留在第一条提示词上。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/811",
+          "prNumber": 811,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "切换项目或重新加载后，网站窗口不再留下一块拦截点击的透明区域。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/814",
+          "prNumber": 814,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "切换项目时，不再向运行 TUI 的终端里输入 1016;2$y 之类的乱码。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/806",
+          "prNumber": 806,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "macOS 上，用 Option/Cmd+← 移动光标后输入的中文能按原样输入。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/812",
+          "prNumber": 812,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "内容超出窗口的笔记可以再次用鼠标滚轮和触控板滚动。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/817",
+          "prNumber": 817,
+          "sha": null
+        }
+      ]
+    }
+  }
+}
