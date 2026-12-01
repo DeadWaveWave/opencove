@@ -435,7 +435,6 @@ export class RemotePtyEndpointProxy {
   }
 
   public write(remoteSessionId: string, data: string, encoding?: TerminalWriteEncoding): void {
-try { (process as any).getBuiltinModule('node:fs').appendFileSync((process as any).getBuiltinModule('node:path').join((process as any).getBuiltinModule('node:os').tmpdir(), 'probe795-hops.log'), `proxy-write pid=${process.pid} enc=${String(encoding)} head=${Buffer.from(String(data).slice(0, 8), 'latin1').toString('hex')}\n`) } catch { /* probe */ }
     void this.ensureSocket()
       .then(() => {
         const ws = this.socket

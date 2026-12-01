@@ -2,6 +2,7 @@ import WebSocket from 'ws'
 import type {
   TerminalAgentReexecInput,
   TerminalAgentReexecResult,
+  TerminalWriteEncoding,
 } from '../../../../shared/contracts/dto'
 import type { AttachedSessionState } from './remotePtyStreamMessageHandler'
 import type { RemotePtyRuntimeAgentReexecCoordinator } from './remotePtyRuntime.agentReexecCoordinator'
@@ -22,11 +23,19 @@ export async function requireAttachedRemotePtySocket(options: {
 export async function writeRemotePtyThroughAttachedSocket(options: {
   sessionId: string
   data: string
+  encoding?: TerminalWriteEncoding
   ensureSessionAttached: (sessionId: string) => Promise<unknown>
   getSocket: () => WebSocket | null
 }): Promise<void> {
   const socket = await requireAttachedRemotePtySocket(options)
-  socket.send(JSON.stringify({ type: 'write', sessionId: options.sessionId, data: options.data }))
+  socket.send(
+    JSON.stringify({
+      type: 'write',
+      sessionId: options.sessionId,
+      data: options.data,
+      ...(options.encoding === 'binary' ? { encoding: options.encoding } : {}),
+    }),
+  )
 }
 
 export function createFencedRemotePtySender(options: {

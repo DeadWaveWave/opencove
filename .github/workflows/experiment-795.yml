@@ -8,7 +8,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 60
     env:
-      REPEAT: '1'
+      REPEAT: '3'
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

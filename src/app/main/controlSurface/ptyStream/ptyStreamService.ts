@@ -382,7 +382,6 @@ export function createPtyStreamService(options: {
           return
         }
 
-try { (process as any).getBuiltinModule('node:fs').appendFileSync((process as any).getBuiltinModule('node:path').join((process as any).getBuiltinModule('node:os').tmpdir(), 'probe795-hops.log'), `service-write pid=${process.pid} enc=${String(message.encoding)} head=${Buffer.from(String(data).slice(0, 8), 'latin1').toString('hex')}\n`) } catch { /* probe */ }
         const encoding = normalizePtyWriteEncoding(message.encoding)
         if (encoding === null) {
           closeWithError(ws, 'protocol.invalid_message', 'Invalid write encoding.')
