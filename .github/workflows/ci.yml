@@ -444,20 +444,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The guest is prepared first: the Windows-only Vitest files below include a row that runs the
-      # Git Bash shim in WSL (#839), as well as the native argument tests further down.
-      - name: Prepare WSL guest for native argument tests
-        timeout-minutes: 10
-        shell: pwsh
-        run: ./scripts/prepare-wsl-native-arguments.ps1
-
       # Every Vitest file whose name carries the .windows.spec. suffix runs here, selected by the
       # name pattern, so a new file needs no edit to this list. The one exclusion is the file that
       # has its own Electron and WSL step below:
       # Verify native PowerShell and WSL argument boundaries
-      # Any other exclusion must cite an issue number in this comment.
+      # Any other exclusion must cite an issue number in this comment. The second exclusion needs
+      # the WSL guest too, so it runs in its own step after the guest is prepared (#839).
       - name: Windows-only Vitest files
-        run: pnpm exec vitest run --pool=forks --maxWorkers=1 ".windows.spec." --exclude tests/integration/terminal/windowsNativeArguments.windows.spec.ts
+        run: pnpm exec vitest run --pool=forks --maxWorkers=1 ".windows.spec." --exclude tests/integration/terminal/windowsNativeArguments.windows.spec.ts --exclude tests/unit/app/cliPathInstaller.wsl.windows.spec.ts
 
       # The Worker owner lock is a SQLite EXCLUSIVE lock held through better-sqlite3 (Electron ABI).
       # Run the ownership contracts under Electron's Node on every platform (#523, #721).
@@ -469,6 +463,16 @@ jobs:
       # only run.
       - name: Execute provider Hook relays with sanitized environments
         run: pnpm exec vitest run tests/integration/agentHookRelay.spec.ts --pool=forks --maxWorkers=1
+
+      - name: Prepare WSL guest for native argument tests
+        timeout-minutes: 10
+        shell: pwsh
+        run: ./scripts/prepare-wsl-native-arguments.ps1
+
+      - name: Verify the Git Bash launcher from WSL (#839)
+        timeout-minutes: 5
+        if: ${{ !cancelled() }}
+        run: pnpm exec vitest run tests/unit/app/cliPathInstaller.wsl.windows.spec.ts --pool=forks --maxWorkers=1
 
       - name: Verify native PowerShell and WSL argument boundaries
         timeout-minutes: 5

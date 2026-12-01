@@ -116,6 +116,7 @@ ELECTRON_RUN_AS_NODE=1 "$ELECTRON_BIN" "$CLI_SCRIPT" "$@"
  * `.cmd` file bare), as npm's cmd-shim writes beside `name.cmd`. Its paths are Windows paths in a
  * UTF-8 script, so no sidecar or variable is needed, and Git Bash tests and runs them as they are
  * (measured on windows-2022; cmd-shim's `cygpath` is for a path it builds from its own folder).
+ * The program is exec'd, as cmd-shim does, so signals and the exit code reach it directly.
  * Messages use printf, as a backslash path must not meet an `echo` that expands escapes.
  *
  * WSL appends the Windows PATH, so a WSL shell can see and execute this file. There it is not a
@@ -156,7 +157,7 @@ case "$CLI_SCRIPT" in
     ;;
 esac
 
-ELECTRON_RUN_AS_NODE=1 "$ELECTRON_BIN" "$CLI_SCRIPT" "$@"
+ELECTRON_RUN_AS_NODE=1 exec "$ELECTRON_BIN" "$CLI_SCRIPT" "$@"
 `
 }
 
@@ -677,12 +678,19 @@ export async function resolveCliPathStatus(): Promise<CliPathStatusResult> {
   const ownedCandidates = await Promise.all(
     candidates.map(async candidate => {
       const wrapper = await readWrapperIfOwned(candidate)
-      if (!wrapper || !isDesktopManagedWrapper(wrapper)) {
+      const owned = wrapper !== null && isDesktopManagedWrapper(wrapper)
+      const companions = resolveCompanionLaunchers(candidate, process.platform)
+      const ownedCompanions = (
+        await Promise.all(companions.map(async file => await readOwnedCompanion(file)))
+      ).filter(companion => companion !== null)
+      // An owned launcher whose partner is gone (an older OpenCove removed only the cmd file)
+      // still counts as installed, so Install CLI can repair it and uninstall can remove it.
+      if (!owned && ownedCompanions.length === 0) {
         return null
       }
 
-      const companions = resolveCompanionLaunchers(candidate, process.platform)
       const healthy =
+        owned &&
         (await isWrapperHealthy(candidate, wrapper)) &&
         (await Promise.all(companions.map(isCompanionHealthy))).every(Boolean)
       return { wrapper, healthy }
@@ -803,18 +811,20 @@ export async function uninstallCliFromPath(): Promise<CliPathStatusResult> {
 
   const target = status.path
   const removed = await withCliLauncherLock(target, async () => {
+    let removedAny = false
     const wrapper = await readWrapperIfOwned(target)
     if (wrapper && isDesktopManagedWrapper(wrapper)) {
       await rm(target, { force: true })
       await rm(`${target}${CLI_WRAPPER_PATHS_SUFFIX}`, { force: true })
-      for (const companion of resolveCompanionLaunchers(target, process.platform)) {
-        if (await readOwnedCompanion(companion)) {
-          await rm(companion, { force: true })
-        }
-      }
-      return true
+      removedAny = true
     }
-    return false
+    for (const companion of resolveCompanionLaunchers(target, process.platform)) {
+      if (await readOwnedCompanion(companion)) {
+        await rm(companion, { force: true })
+        removedAny = true
+      }
+    }
+    return removedAny
   })
   if (!removed) {
     return await resolveCliPathStatus()

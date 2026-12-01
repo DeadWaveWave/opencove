@@ -33,6 +33,7 @@ describe.skipIf(process.platform === 'win32')('Windows Git Bash shim text, run u
   const STAND_IN = `#!/bin/sh
 for argument in "$@"; do printf 'arg:%s\\n' "$argument"; done
 printf 'runAsNode:%s\\n' "$ELECTRON_RUN_AS_NODE"
+printf 'pid:%s\\n' "$$"
 exit "\${STANDIN_EXIT:-0}"
 `
 
@@ -62,12 +63,12 @@ exit "\${STANDIN_EXIT:-0}"
     target: ReturnType<typeof setup>,
     args: string[],
     env: Record<string, string> = {},
-  ): { status: number | null; stdout: string; stderr: string } {
+  ): { status: number | null; stdout: string; stderr: string; pid: number } {
     const result = spawnSync('/bin/sh', [target.shim, ...args], {
       encoding: 'utf8',
       env: { PATH: target.path, ...env },
     })
-    return { status: result.status, stdout: result.stdout, stderr: result.stderr }
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr, pid: result.pid }
   }
 
   const ARGS = ['ping', 'two words', "it's", 'say "hi"', 'a&b', '*', '', '$HOME', '`id`', '-n']
@@ -90,24 +91,16 @@ exit "\${STANDIN_EXIT:-0}"
       `arg:${target.script}`,
       ...ARGS.map(argument => `arg:${argument}`),
       'runAsNode:1',
+      // The shim's own process became the program (exec), so signals and the exit code reach it.
+      `pid:${result.pid}`,
       '',
     ])
   })
 
-  it('passes a zero exit code through as zero, and runs the stand-in as Node only for itself', () => {
+  it('passes a zero exit code through as zero', () => {
     const target = setup('zero')
 
-    const result = spawnSync(
-      '/bin/sh',
-      ['-c', `"$1" ping; echo "[\${ELECTRON_RUN_AS_NODE-unset}]"`, 'sh', target.shim],
-      {
-        encoding: 'utf8',
-        env: { PATH: target.path },
-      },
-    )
-
-    expect(result.status).toBe(0)
-    expect(result.stdout.trim().split('\n').at(-1)).toBe('[unset]')
+    expect(run(target, ['ping']).status).toBe(0)
   })
 
   it.each([

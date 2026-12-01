@@ -204,6 +204,89 @@ describe('Windows Git Bash shim lifecycle', () => {
     expect(await resolveCliPathStatus()).toEqual({ installed: false, path: null, healthy: false })
   })
 
+  describe('an owned shim whose cmd launcher is gone (an older OpenCove removed only the cmd file)', () => {
+    it('reports installed and unhealthy, never "not installed"', async () => {
+      const { installCliToPath, resolveCliPathStatus } = await importInstaller()
+      await installCliToPath()
+      await rm(cmdPath)
+
+      await expect(resolveCliPathStatus()).resolves.toEqual({
+        installed: true,
+        path: cmdPath,
+        healthy: false,
+      })
+    })
+
+    it('is removed by uninstall', async () => {
+      const { installCliToPath, uninstallCliFromPath, resolveCliPathStatus } =
+        await importInstaller()
+      await installCliToPath()
+      await rm(cmdPath)
+
+      await expect(uninstallCliFromPath()).resolves.toEqual({
+        installed: false,
+        path: null,
+        healthy: false,
+      })
+
+      expect(await exists(shimPath)).toBe(false)
+      expect((await resolveCliPathStatus()).installed).toBe(false)
+    })
+
+    it('is repaired by Install CLI, which writes the cmd launcher back', async () => {
+      const { installCliToPath, resolveCliPathStatus } = await importInstaller()
+      await installCliToPath()
+      await rm(cmdPath)
+
+      await installCliToPath()
+
+      expect(await exists(cmdPath)).toBe(true)
+      expect(await resolveCliPathStatus()).toEqual({
+        installed: true,
+        path: cmdPath,
+        healthy: true,
+      })
+    })
+
+    it('is reported even when a foreign file stands where the cmd launcher was', async () => {
+      const { installCliToPath, resolveCliPathStatus } = await importInstaller()
+      await installCliToPath()
+      await writeFile(cmdPath, '@echo off\r\necho mine\r\n')
+
+      await expect(resolveCliPathStatus()).resolves.toEqual({
+        installed: true,
+        path: cmdPath,
+        healthy: false,
+      })
+    })
+
+    it('is not reported when a standalone launcher holds the name', async () => {
+      await mkdir(binDir, { recursive: true })
+      await writeFile(
+        shimPath,
+        '#!/bin/sh\n# __OPENCOVE_CLI_WRAPPER__\n# OPENCOVE_INSTALL_OWNER=standalone\n',
+      )
+      const { resolveCliPathStatus } = await importInstaller()
+
+      await expect(resolveCliPathStatus()).resolves.toEqual({
+        installed: false,
+        path: null,
+        healthy: false,
+      })
+    })
+  })
+
+  it('removes an owned cmd launcher but keeps a foreign opencove file beside it', async () => {
+    const { installCliToPath, uninstallCliFromPath } = await importInstaller()
+    await installCliToPath()
+    await writeFile(shimPath, '#!/bin/sh\necho mine\n')
+
+    await uninstallCliFromPath()
+
+    expect(await exists(cmdPath)).toBe(false)
+    expect(await readFile(shimPath, 'utf8')).toBe('#!/bin/sh\necho mine\n')
+  })
+
   describe('startup repair of a launcher that still points at the legacy entry', () => {
     const legacyShim = (): string =>
       [
@@ -251,6 +334,30 @@ describe('Windows Git Bash shim lifecycle', () => {
       await repairLegacyCliLaunchers()
 
       expect(await readFile(shimPath, 'utf8')).toContain(`CLI_SCRIPT='${cli}'`)
+    })
+
+    it('repairs a legacy shim that is the only Desktop-owned launcher', async () => {
+      await mkdir(binDir, { recursive: true })
+      await writeFile(shimPath, legacyShim())
+      const { repairLegacyCliLaunchers } = await importInstaller()
+
+      await repairLegacyCliLaunchers()
+
+      expect(await readFile(shimPath, 'utf8')).toContain(`CLI_SCRIPT='${cli}'`)
+      expect(await exists(cmdPath)).toBe(false)
+    })
+
+    it('leaves a standalone-owned shim at the legacy paths alone, beside a Desktop cmd launcher', async () => {
+      await mkdir(binDir, { recursive: true })
+      const standalone = legacyShim().replace('OWNER=desktop', 'OWNER=standalone')
+      await writeFile(shimPath, standalone)
+      await writeFile(cmdPath, legacyCmd())
+      const { repairLegacyCliLaunchers } = await importInstaller()
+
+      await repairLegacyCliLaunchers()
+
+      expect(await readFile(cmdPath, 'utf8')).toContain(`set "CLI_SCRIPT=${cli}"`)
+      expect(await readFile(shimPath, 'utf8')).toBe(standalone)
     })
 
     it('leaves a foreign opencove file, and a shim of another runtime, as they are', async () => {
