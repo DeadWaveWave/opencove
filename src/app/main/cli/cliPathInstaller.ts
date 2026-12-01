@@ -112,14 +112,50 @@ ELECTRON_RUN_AS_NODE=1 "$ELECTRON_BIN" "$CLI_SCRIPT" "$@"
 }
 
 const NON_ASCII = /[^ -~]/
+// The per-user folders cmd expands from the process environment, whatever the code page.
+const PROFILE_VARIABLES = ['LOCALAPPDATA', 'USERPROFILE'] as const
 
-/** The raw, UTF-8 sidecar a launcher with non-ASCII paths loads them from; null when none is needed. */
+/**
+ * A cmd `set` value: the longest leading folder that is %LOCALAPPDATA% or %USERPROFILE% (compared
+ * case-insensitively) is written as the variable, so a non-ASCII profile name stays out of the
+ * launcher; the rest has its percent signs doubled.
+ */
+function toCmdValue(value: string, env: NodeJS.ProcessEnv): string {
+  const lower = value.toLowerCase()
+  let best: { name: string; length: number } | null = null
+  for (const name of PROFILE_VARIABLES) {
+    const base = env[name]?.replace(/[\\/]+$/, '')
+    if (!base) {
+      continue
+    }
+    const length = base.length
+    if (
+      lower.startsWith(base.toLowerCase()) &&
+      (value.length === length || /[\\/]/.test(value[length])) &&
+      (!best || length > best.length)
+    ) {
+      best = { name, length }
+    }
+  }
+  return best
+    ? `%${best.name}%${quoteCmdSetValue(value.slice(best.length))}`
+    : quoteCmdSetValue(value)
+}
+
+/** Reads a launcher's metadata value back: `%%` is a percent sign, the two profile names expand. */
+function expandCmdValue(value: string): string {
+  return value.replace(/%%|%(LOCALAPPDATA|USERPROFILE)%/gi, (match, name?: string) =>
+    name ? (process.env[name.toUpperCase()] ?? match) : '%',
+  )
+}
+
+/** The raw, UTF-8 sidecar a launcher whose paths are non-ASCII even so loads them from. */
 export function buildWindowsPathsFile(
   executablePath: string,
   cliScriptPath: string,
-  _env?: NodeJS.ProcessEnv,
+  env: NodeJS.ProcessEnv = process.env,
 ): string | null {
-  return NON_ASCII.test(executablePath + cliScriptPath)
+  return NON_ASCII.test(toCmdValue(executablePath, env) + toCmdValue(cliScriptPath, env))
     ? `${executablePath}|${cliScriptPath}\n`
     : null
 }
@@ -129,9 +165,9 @@ export async function publishWindowsPathsFile(
   launcherPath: string,
   executablePath: string,
   cliScriptPath: string,
-  _env?: NodeJS.ProcessEnv,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
-  const contents = buildWindowsPathsFile(executablePath, cliScriptPath)
+  const contents = buildWindowsPathsFile(executablePath, cliScriptPath, env)
   const file = `${launcherPath}${CLI_WRAPPER_PATHS_SUFFIX}`
   if (contents === null) {
     await rm(file, { force: true })
@@ -143,23 +179,26 @@ export async function publishWindowsPathsFile(
 export function buildWindowsWrapperScript(
   executablePath: string,
   cliScriptPath: string,
-  _env?: NodeJS.ProcessEnv,
+  env: NodeJS.ProcessEnv = process.env,
 ): string {
-  const escapedExecutablePath = quoteCmdSetValue(executablePath)
-  const escapedCliScriptPath = quoteCmdSetValue(cliScriptPath)
+  const escapedExecutablePath = toCmdValue(executablePath, env)
+  const escapedCliScriptPath = toCmdValue(cliScriptPath, env)
   // cmd misreads a batch file that holds any byte above 0x7F: from the first lines on, the
   // statements are cut at the wrong offsets (measured on windows-2022, with and without chcp
   // 65001, wherever the byte sits). So a launcher with a non-ASCII path stays pure ASCII and
   // loads both paths from a UTF-8 sidecar with `for /f`, the console code page switched to
-  // UTF-8 for that and restored before anything else runs.
-  const sidecar = buildWindowsPathsFile(executablePath, cliScriptPath) !== null
+  // UTF-8 for that and restored before anything else runs. That needs a console: a launcher
+  // started with none (a detached process) cannot read a sidecar path, so a path under
+  // %LOCALAPPDATA% or %USERPROFILE% is named through the variable and needs no sidecar at all.
+  const sidecar = buildWindowsPathsFile(executablePath, cliScriptPath, env) !== null
   const restoreCodePage = sidecar ? 'chcp %OPENCOVE_CODE_PAGE% >nul\n' : ''
   const metadata = sidecar
     ? `rem ${CLI_WRAPPER_PATHS_FILE_KEY}=${CLI_WRAPPER_NAME}.cmd${CLI_WRAPPER_PATHS_SUFFIX}`
     : `rem ${CLI_WRAPPER_ELECTRON_BIN_KEY}=${escapedExecutablePath}
 rem ${CLI_WRAPPER_CLI_SCRIPT_KEY}=${escapedCliScriptPath}`
   const loadPaths = sidecar
-    ? `for /f "tokens=2 delims=:." %%c in ('chcp') do set "OPENCOVE_CODE_PAGE=%%c"
+    ? `for /f "tokens=*" %%c in ('chcp') do for %%d in (%%c) do set "OPENCOVE_CODE_PAGE=%%d"
+set "OPENCOVE_CODE_PAGE=%OPENCOVE_CODE_PAGE:.=%"
 chcp 65001 >nul
 for /f "usebackq tokens=1,2 delims=|" %%a in ("%~f0${CLI_WRAPPER_PATHS_SUFFIX}") do (set "ELECTRON_BIN=%%a" & set "CLI_SCRIPT=%%b")
 `
@@ -225,7 +264,7 @@ function readMetadataValue(wrapper: string, key: string): string | null {
 
 function readMetadataPath(wrapper: string, key: string): string | null {
   const value = readMetadataValue(wrapper, key)
-  return process.platform === 'win32' ? (value?.replaceAll('%%', '%') ?? null) : value
+  return process.platform === 'win32' ? (value ? expandCmdValue(value) : null) : value
 }
 
 function normalizeWrapperPath(value: string): string {
@@ -344,9 +383,12 @@ function resolveWindowsPowerShellCommand(): string {
 // The value is read and written through the registry API with DoNotExpandEnvironmentNames, as
 // rustup and Scoop do: [Environment]::Get/SetEnvironmentVariable expands %VAR% entries and writes
 // the result back as REG_SZ. The existing value type is kept (REG_EXPAND_SZ for a new value), and
-// the dummy SetEnvironmentVariable below only exists to broadcast WM_SETTINGCHANGE.
+// the dummy SetEnvironmentVariable below only exists to broadcast WM_SETTINGCHANGE. A failure is
+// written as plain text and exit code 1: left to PowerShell, -EncodedCommand serialises stderr
+// as CLIXML.
 const WINDOWS_USER_PATH_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
+try {
 $name = $env:OPENCOVE_PATH_VARIABLE
 $target = $env:OPENCOVE_PATH_TARGET
 $action = $env:OPENCOVE_PATH_ACTION
@@ -354,7 +396,8 @@ if (-not $name -or -not $target -or ($action -ne 'add' -and $action -ne 'remove'
   throw 'OpenCove PATH update: missing or invalid input'
 }
 function Get-Key([string]$entry) {
-  [Environment]::ExpandEnvironmentVariables($entry).Trim().TrimEnd('\', '/').ToLowerInvariant()
+  $plain = $entry.Trim().Trim('"').Replace('/', '\')
+  [Environment]::ExpandEnvironmentVariables($plain).Trim().TrimEnd('\').ToLowerInvariant()
 }
 $options = [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames
 $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
@@ -386,6 +429,10 @@ try {
   $key.Close()
 }
 [Environment]::SetEnvironmentVariable('OPENCOVE_BROADCAST_ONLY', $null, 'User')
+} catch {
+  [Console]::Error.WriteLine($_.Exception.Message)
+  exit 1
+}
 `
 
 function describeExecFailure(error: unknown): string {
@@ -485,6 +532,7 @@ export async function repairLegacyCliLaunchers(): Promise<void> {
           return
         }
         const temporary = `${targetPath}.${randomUUID()}.tmp`
+        let publishedPaths = false
         try {
           await writeFile(temporary, replacement, { encoding: 'utf8', mode: 0o755, flag: 'wx' })
           // Defense against older publishers that do not participate in the lock protocol.
@@ -493,10 +541,15 @@ export async function repairLegacyCliLaunchers(): Promise<void> {
           }
           if (process.platform === 'win32') {
             await publishWindowsPathsFile(targetPath, process.execPath, cliScriptPath)
+            publishedPaths = true
           }
           await rename(temporary, targetPath)
         } catch {
           // Permission failures retain the old launcher and its packaged compatibility shim.
+          // A legacy launcher uses no sidecar, so the one just written is an orphan.
+          if (publishedPaths) {
+            await rm(`${targetPath}${CLI_WRAPPER_PATHS_SUFFIX}`, { force: true }).catch(() => {})
+          }
         } finally {
           await rm(temporary, { force: true }).catch(() => {})
         }
