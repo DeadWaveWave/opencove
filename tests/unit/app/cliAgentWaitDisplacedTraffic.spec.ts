@@ -1,7 +1,9 @@
 // @vitest-environment node
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { ownerFixture } from './agentWaitOwners.helpers'
 import type { WaitUntil } from '../../../src/app/cli/core/agentWait'
+
+afterEach(() => vi.useRealTimers())
 
 it.each(
   [false, true].flatMap(legacy => ['idle', 'exited', 'exact'].map(mode => ({ legacy, mode }))),
@@ -52,6 +54,10 @@ it.each(
 )(
   'bounds owner queries while a displaced session emits continuously (legacy=$legacy, mode=$mode)',
   async ({ legacy, mode }) => {
+    // A loaded event loop need not deliver six 1 ms ticks before the 30 ms completion.
+    // Advance traffic, query latency and completion together, yielding to stream promises.
+    vi.useFakeTimers()
+    vi.setTimerTickMode('nextTimerAsync')
     const f = ownerFixture(legacy)
     f.observe('working', 'start')
     f.observe('idle', 'completed')
