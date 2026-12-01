@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- CLI: `opencove worker stop` now asks the Worker to shut down, so it saves its state and cleans up on Windows too instead of being cut off; a signal is only the fallback. Two `opencove worker start` calls in quick succession no longer fail: the second waits up to 3 seconds for the first to come up and uses it. (#788, #844)
 - Windows: Settings → Install CLI now adds the command's folder to your user PATH, keeping the entries already there as they are, and the installed `opencove` command finds the app wherever it is installed, including paths with spaces, `(x86)`, `&` or non-English letters such as a Chinese user name. Before, the PATH step always failed with "Something went wrong", and the command reported "CLI entry not found". (#766, #841)
 - Canvas: a terminal running an agent (for example after typing `claude` in it) now takes the agent colour inside the window, not only in its header, and Arrange sizes and orders it as an agent; it goes back to the terminal colour and size after the agent exits. The agent window's Reload session button now shows the reload icon instead of an undo arrow. (#818)
 - Canvas: when someone else (another client, or an agent) moves a window while you drag a different one past it, the window is pushed away from where it is now, instead of jumping back toward where it was when your drag started. (#760, #831)
