@@ -111,6 +111,57 @@ ELECTRON_RUN_AS_NODE=1 "$ELECTRON_BIN" "$CLI_SCRIPT" "$@"
 `
 }
 
+/**
+ * The extensionless launcher Git Bash and other MSYS shells run by name (a shell does not run a
+ * `.cmd` file bare), as npm's cmd-shim writes beside `name.cmd`. Its paths are Windows paths in a
+ * UTF-8 script, so no sidecar or variable is needed. The existence checks go through `cygpath`,
+ * the run does not: the stand-in is a Windows program and takes the Windows form. Messages use
+ * printf, as a backslash path must not meet an `echo` that expands escapes.
+ *
+ * WSL appends the Windows PATH, so a WSL shell can see and execute this file. There it is not a
+ * launcher: it prints where the Windows install is and exits 127, as a missing command does.
+ */
+export function buildWindowsShellShim(executablePath: string, cliScriptPath: string): string {
+  return `#!/bin/sh
+# ${CLI_WRAPPER_MARKER}
+# ${CLI_WRAPPER_OWNER_KEY}=${CLI_WRAPPER_OWNER_DESKTOP}
+# ${CLI_WRAPPER_KIND_KEY}=runtime
+# ${CLI_WRAPPER_ELECTRON_BIN_KEY}=${executablePath}
+# ${CLI_WRAPPER_CLI_SCRIPT_KEY}=${cliScriptPath}
+
+ELECTRON_BIN=${quoteSh(executablePath)}
+CLI_SCRIPT=${quoteSh(cliScriptPath)}
+
+case "$(uname -s 2>/dev/null)" in
+  MINGW*|MSYS*|CYGWIN*) ;;
+  *)
+    printf '%s\\n' "[opencove] This is the Windows launcher; it runs from Git Bash, cmd and PowerShell, not here." >&2
+    printf '%s\\n' "[opencove] OpenCove for Windows is installed at: $ELECTRON_BIN" >&2
+    exit 127
+    ;;
+esac
+
+native() { cygpath -u "$1" 2>/dev/null || printf '%s\\n' "$1"; }
+
+if [ ! -x "$(native "$ELECTRON_BIN")" ]; then
+  printf '%s\\n' "[opencove] OpenCove executable not found: $ELECTRON_BIN" >&2
+  exit 1
+fi
+
+case "$CLI_SCRIPT" in
+  *.asar/*|*.asar\\\\*) ;;
+  *)
+    if [ ! -f "$(native "$CLI_SCRIPT")" ]; then
+      printf '%s\\n' "[opencove] CLI entry not found: $CLI_SCRIPT" >&2
+      exit 1
+    fi
+    ;;
+esac
+
+ELECTRON_RUN_AS_NODE=1 "$ELECTRON_BIN" "$CLI_SCRIPT" "$@"
+`
+}
+
 const NON_ASCII = /[^ -~]/
 // The per-user folders cmd expands from the process environment, whatever the code page.
 const PROFILE_VARIABLES = ['LOCALAPPDATA', 'USERPROFILE'] as const
@@ -264,7 +315,12 @@ function readMetadataValue(wrapper: string, key: string): string | null {
 
 function readMetadataPath(wrapper: string, key: string): string | null {
   const value = readMetadataValue(wrapper, key)
-  return process.platform === 'win32' ? (value ? expandCmdValue(value) : null) : value
+  // Only a cmd launcher escapes its values; the Git Bash shim (`#!`) holds them raw.
+  return process.platform === 'win32' && !wrapper.startsWith('#!')
+    ? value
+      ? expandCmdValue(value)
+      : null
+    : value
 }
 
 function normalizeWrapperPath(value: string): string {
@@ -337,6 +393,49 @@ async function isWrapperHealthy(targetPath: string, wrapper: string): Promise<bo
     targets !== null &&
     (await canRunLauncher(targets.electronBin, targets.cliScript))
   )
+}
+
+/** Launchers installed beside the one at `targetPath`: on Windows, the Git Bash shim. */
+function resolveCompanionLaunchers(targetPath: string, platform: NodeJS.Platform): string[] {
+  return platform === 'win32' ? [join(dirname(targetPath), CLI_WRAPPER_NAME)] : []
+}
+
+/** A companion is ours to write or remove when it is absent or one of our own launchers. */
+async function readOwnedCompanion(companion: string): Promise<string | null> {
+  const wrapper = await readWrapperIfOwned(companion)
+  return wrapper && isDesktopManagedWrapper(wrapper) ? wrapper : null
+}
+
+async function isCompanionHealthy(companion: string): Promise<boolean> {
+  const wrapper = await readOwnedCompanion(companion)
+  // Absent (an install from before the shim) or foreign: not ours to report; the cmd launcher
+  // still works, and Install CLI writes the shim.
+  return wrapper === null || (await isWrapperHealthy(companion, wrapper))
+}
+
+/** Everything Install CLI writes on Windows, under the caller's launcher lock. */
+export async function publishWindowsLaunchers(
+  launcherPath: string,
+  executablePath: string,
+  cliScriptPath: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  const [shimPath] = resolveCompanionLaunchers(launcherPath, 'win32')
+  // A foreign file called `opencove` stays: Git Bash then does not find ours, cmd is unaffected.
+  const writeShim =
+    (await readOwnedCompanion(shimPath)) !== null ||
+    (await access(shimPath, fsConstants.F_OK).then(
+      () => false,
+      () => true,
+    ))
+  await publishWindowsPathsFile(launcherPath, executablePath, cliScriptPath, env)
+  if (writeShim) {
+    await writeFile(shimPath, buildWindowsShellShim(executablePath, cliScriptPath), 'utf8')
+  }
+  await writeFile(launcherPath, buildWindowsWrapperScript(executablePath, cliScriptPath, env), {
+    encoding: 'utf8',
+    mode: 0o755,
+  })
 }
 
 function resolveInstallCandidates(platform: NodeJS.Platform): string[] {
@@ -502,56 +601,73 @@ async function removeWindowsUserPathEntry(dirPath: string): Promise<void> {
 export async function repairLegacyCliLaunchers(): Promise<void> {
   const cliScriptPath = resolveCliScriptPath()
   const legacyPath = resolve(dirname(cliScriptPath), '../../src/app/cli/opencove.mjs')
-  await Promise.all(
-    resolveInstallCandidates(process.platform).map(async targetPath => {
-      // Most candidates hold no Desktop launcher; never create lock files in their directories.
-      const existing = await readWrapperIfOwned(targetPath)
-      if (!existing || !isDesktopManagedWrapper(existing)) {
+
+  /** Rewrites one launcher that still points at the legacy entry; called under the group's lock. */
+  const repairLauncher = async (filePath: string, isShim: boolean): Promise<void> => {
+    const wrapper = await readWrapperIfOwned(filePath)
+    if (!wrapper || !isDesktopManagedWrapper(wrapper)) {
+      return
+    }
+    const script = readMetadataPath(wrapper, CLI_WRAPPER_CLI_SCRIPT_KEY)
+    const executable = readMetadataPath(wrapper, CLI_WRAPPER_ELECTRON_BIN_KEY)
+    if (
+      !script ||
+      !executable ||
+      normalizeWrapperPath(script) !== normalizeWrapperPath(legacyPath) ||
+      normalizeWrapperPath(executable) !== normalizeWrapperPath(process.execPath)
+    ) {
+      return
+    }
+    const replacement = isShim
+      ? buildWindowsShellShim(process.execPath, cliScriptPath)
+      : process.platform === 'win32'
+        ? buildWindowsWrapperScript(process.execPath, cliScriptPath)
+        : buildWrapperScript(process.execPath, cliScriptPath)
+    if (!(await canRunLauncher(process.execPath, cliScriptPath))) {
+      return
+    }
+    const temporary = `${filePath}.${randomUUID()}.tmp`
+    let publishedPaths = false
+    try {
+      await writeFile(temporary, replacement, { encoding: 'utf8', mode: 0o755, flag: 'wx' })
+      // Defense against older publishers that do not participate in the lock protocol.
+      if ((await readWrapperIfOwned(filePath)) !== wrapper) {
         return
       }
+      if (process.platform === 'win32' && !isShim) {
+        await publishWindowsPathsFile(filePath, process.execPath, cliScriptPath)
+        publishedPaths = true
+      }
+      await rename(temporary, filePath)
+    } catch {
+      // Permission failures retain the old launcher and its packaged compatibility shim.
+      // A legacy launcher uses no sidecar, so the one just written is an orphan.
+      if (publishedPaths) {
+        await rm(`${filePath}${CLI_WRAPPER_PATHS_SUFFIX}`, { force: true }).catch(() => {})
+      }
+    } finally {
+      await rm(temporary, { force: true }).catch(() => {})
+    }
+  }
+
+  await Promise.all(
+    resolveInstallCandidates(process.platform).map(async targetPath => {
+      const companions = resolveCompanionLaunchers(targetPath, process.platform)
+      // Most candidates hold no Desktop launcher; never create lock files in their directories.
+      const owned = await Promise.all(
+        [targetPath, ...companions].map(async file => {
+          const existing = await readWrapperIfOwned(file)
+          return existing !== null && isDesktopManagedWrapper(existing)
+        }),
+      )
+      if (!owned.some(Boolean)) {
+        return
+      }
+      // One lock per install, the cmd launcher's, covers every file it publishes.
       await withCliLauncherLock(targetPath, async () => {
-        const wrapper = await readWrapperIfOwned(targetPath)
-        if (!wrapper || !isDesktopManagedWrapper(wrapper)) {
-          return
-        }
-        const script = readMetadataPath(wrapper, CLI_WRAPPER_CLI_SCRIPT_KEY)
-        const executable = readMetadataPath(wrapper, CLI_WRAPPER_ELECTRON_BIN_KEY)
-        if (
-          !script ||
-          !executable ||
-          normalizeWrapperPath(script) !== normalizeWrapperPath(legacyPath) ||
-          normalizeWrapperPath(executable) !== normalizeWrapperPath(process.execPath)
-        ) {
-          return
-        }
-        const replacement =
-          process.platform === 'win32'
-            ? buildWindowsWrapperScript(process.execPath, cliScriptPath)
-            : buildWrapperScript(process.execPath, cliScriptPath)
-        if (!(await canRunLauncher(process.execPath, cliScriptPath))) {
-          return
-        }
-        const temporary = `${targetPath}.${randomUUID()}.tmp`
-        let publishedPaths = false
-        try {
-          await writeFile(temporary, replacement, { encoding: 'utf8', mode: 0o755, flag: 'wx' })
-          // Defense against older publishers that do not participate in the lock protocol.
-          if ((await readWrapperIfOwned(targetPath)) !== wrapper) {
-            return
-          }
-          if (process.platform === 'win32') {
-            await publishWindowsPathsFile(targetPath, process.execPath, cliScriptPath)
-            publishedPaths = true
-          }
-          await rename(temporary, targetPath)
-        } catch {
-          // Permission failures retain the old launcher and its packaged compatibility shim.
-          // A legacy launcher uses no sidecar, so the one just written is an orphan.
-          if (publishedPaths) {
-            await rm(`${targetPath}${CLI_WRAPPER_PATHS_SUFFIX}`, { force: true }).catch(() => {})
-          }
-        } finally {
-          await rm(temporary, { force: true }).catch(() => {})
+        await repairLauncher(targetPath, false)
+        for (const companion of companions) {
+          await repairLauncher(companion, true)
         }
       }).catch(() => {}) // Busy or inaccessible: retain the compatibility shim.
     }),
@@ -567,7 +683,11 @@ export async function resolveCliPathStatus(): Promise<CliPathStatusResult> {
         return null
       }
 
-      return { wrapper, healthy: await isWrapperHealthy(candidate, wrapper) }
+      const companions = resolveCompanionLaunchers(candidate, process.platform)
+      const healthy =
+        (await isWrapperHealthy(candidate, wrapper)) &&
+        (await Promise.all(companions.map(isCompanionHealthy))).every(Boolean)
+      return { wrapper, healthy }
     }),
   )
 
@@ -659,16 +779,16 @@ export async function installCliToPath(): Promise<CliPathStatusResult> {
     })
   }
 
-  const script =
-    process.platform === 'win32'
-      ? buildWindowsWrapperScript(process.execPath, cliScriptPath)
-      : buildWrapperScript(process.execPath, cliScriptPath)
   await mkdir(dirname(targetPath), { recursive: true })
   await withCliLauncherLock(targetPath, async () => {
     if (process.platform === 'win32') {
-      await publishWindowsPathsFile(targetPath, process.execPath, cliScriptPath)
+      await publishWindowsLaunchers(targetPath, process.execPath, cliScriptPath)
+    } else {
+      await writeFile(targetPath, buildWrapperScript(process.execPath, cliScriptPath), {
+        encoding: 'utf8',
+        mode: 0o755,
+      })
     }
-    await writeFile(targetPath, script, { encoding: 'utf8', mode: 0o755 })
   })
   if (process.platform === 'win32') {
     await ensureWindowsUserPathIncludes(dirname(targetPath))
@@ -689,6 +809,11 @@ export async function uninstallCliFromPath(): Promise<CliPathStatusResult> {
     if (wrapper && isDesktopManagedWrapper(wrapper)) {
       await rm(target, { force: true })
       await rm(`${target}${CLI_WRAPPER_PATHS_SUFFIX}`, { force: true })
+      for (const companion of resolveCompanionLaunchers(target, process.platform)) {
+        if (await readOwnedCompanion(companion)) {
+          await rm(companion, { force: true })
+        }
+      }
       return true
     }
     return false
