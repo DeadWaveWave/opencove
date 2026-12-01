@@ -117,6 +117,7 @@ const NON_ASCII = /[^ -~]/
 export function buildWindowsPathsFile(
   executablePath: string,
   cliScriptPath: string,
+  _env?: NodeJS.ProcessEnv,
 ): string | null {
   return NON_ASCII.test(executablePath + cliScriptPath)
     ? `${executablePath}|${cliScriptPath}\n`
@@ -128,6 +129,7 @@ export async function publishWindowsPathsFile(
   launcherPath: string,
   executablePath: string,
   cliScriptPath: string,
+  _env?: NodeJS.ProcessEnv,
 ): Promise<void> {
   const contents = buildWindowsPathsFile(executablePath, cliScriptPath)
   const file = `${launcherPath}${CLI_WRAPPER_PATHS_SUFFIX}`
@@ -138,7 +140,11 @@ export async function publishWindowsPathsFile(
   }
 }
 
-export function buildWindowsWrapperScript(executablePath: string, cliScriptPath: string): string {
+export function buildWindowsWrapperScript(
+  executablePath: string,
+  cliScriptPath: string,
+  _env?: NodeJS.ProcessEnv,
+): string {
   const escapedExecutablePath = quoteCmdSetValue(executablePath)
   const escapedCliScriptPath = quoteCmdSetValue(cliScriptPath)
   // cmd misreads a batch file that holds any byte above 0x7F: from the first lines on, the
