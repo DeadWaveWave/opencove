@@ -101,10 +101,9 @@ flush、连接文件与 lock metadata 清理、owner lock 释放），与 `SIGIN
 Windows 没有协作信号：`SIGTERM` 即 `TerminateProcess`，disposal 不会运行。只有 profile 连接文件里的
 owner bearer 可以调用：HTTP admission 对所有 `worker.*` 要求 private bearer（拒绝 session grant、Web
 cookie session、query token 与 Web listener），session grant policy 对它显式 `deny`，handler 再拒绝任何
-不是 bearer 到达的进程内调用，插件 host 请求面不含它。Desktop main 进程内的 control surface 不注册它。
+不是 bearer 到达的进程内调用，插件 host 请求面不含它。Desktop main 进程内的 control surface 不注册它；`--managed-runtime` 的 Worker 也不注册它，托管运行时只通过需要 lease 且拒绝活动工作的 `worker.maintenance.stop` 停止。
 Handler 先返回确认，再用 `setImmediate` 请求 disposal，让确认先 flush。`opencove worker stop` 先发送它并
-等待 pid 退出；只有请求无法送达、被拒绝，或 Worker 在 `LOCAL_WORKER_STOP_TIMEOUT_MS` 内未退出时，才回退到
-信号（`--force` 仍在其后升级为 `SIGKILL`）。它不改变 `worker stop` 对启动者归属的检查。
+等待 pid 退出（等待上限由 Worker 自己的 drain/watchdog 常量推导，即 `LOCAL_WORKER_STOP_TIMEOUT_MS`）；只有请求无法送达、被拒绝或超时未退出才回退到信号。`--force` 仍保持原有时限：请求后只等原信号路径的 5 秒，再 `SIGTERM`，再 `SIGKILL`。它不改变 `worker stop` 对启动者归属的检查。
 
 Topology:
 

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   settleStartContention,
+  startContentionWaitMs,
   type StartContentionDeps,
 } from '../../../src/app/worker/startContention'
 
@@ -90,5 +91,13 @@ describe('settleStartContention', () => {
     const h = harness({ winner: () => ({ reuse: info }), lock: () => 'acquired' })
     const outcome = await settleStartContention(h.deps)
     expect(outcome.status).toBe('acquired')
+  })
+})
+
+describe('startContentionWaitMs', () => {
+  it('lets only the CLI wait for a starting winner', () => {
+    expect(startContentionWaitMs('cli')).toBe(3_000)
+    expect(startContentionWaitMs('desktop')).toBe(0)
+    expect(startContentionWaitMs('managed')).toBe(0)
   })
 })

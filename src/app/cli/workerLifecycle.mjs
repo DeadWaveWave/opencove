@@ -327,7 +327,10 @@ export async function stopWorkerLifecycle(options = {}) {
   if (await requestWorkerShutdown(target, options.timeoutMs ?? 5_000)) {
     exited = await waitForPidExit(target.pid, {
       isProcessAlive: options.isProcessAlive,
-      timeoutMs: options.stopTimeoutMs ?? LOCAL_WORKER_STOP_TIMEOUT_MS,
+      // --force keeps the signal path's own bound; only a polite stop waits out the Worker's budget.
+      timeoutMs: force
+        ? options.stopTimeoutMs
+        : (options.stopTimeoutMs ?? LOCAL_WORKER_STOP_TIMEOUT_MS),
     })
   }
 

@@ -22,6 +22,7 @@ function startWorker(
   root: string,
   token: string,
   env: Record<string, string> = {},
+  extraArgs: string[] = [],
 ) {
   const logs: string[] = []
   const child = spawn(
@@ -37,6 +38,7 @@ function startWorker(
       userData,
       '--approve-root',
       root,
+      ...extraArgs,
     ],
     {
       env: {
@@ -116,3 +118,39 @@ test('a Worker that loses the start race waits for the winner and prints its con
     await rm(root, { recursive: true, force: true })
   }
 })
+
+for (const launcher of ['desktop', 'managed'] as const) {
+  test(`a ${launcher}-started Worker that loses the start race refuses at once`, async () => {
+    test.skip(process.platform === 'win32', 'the winner is slowed through its login shell capture')
+    const root = await mkdtemp(path.join(tmpdir(), 'opencove-worker-race-'))
+    const userData = path.join(root, 'profile')
+    const binary = await electronBinary()
+    const slowShell = path.join(root, 'slow-shell.sh')
+    await writeFile(slowShell, '#!/bin/sh\nsleep 5\n')
+    await chmod(slowShell, 0o755)
+    const winner = startWorker(binary, userData, root, 'winner-token', {
+      SHELL: slowShell,
+      NODE_ENV: 'production',
+    })
+    let loser: ReturnType<typeof startWorker> | null = null
+    try {
+      await expect
+        .poll(async () => await exists(path.join(userData, 'opencove-worker.lock')), {
+          timeout: 30_000,
+          intervals: [5],
+        })
+        .toBe(true)
+      loser = startWorker(binary, userData, root, 'loser-token', {}, [`--started-by=${launcher}`])
+      expect(await loser.exited, loser.logs.join('')).toBe(1)
+      // Had it waited, the winner would have published by now; it exits while the winner is mid-start.
+      expect(await exists(path.join(userData, 'worker-control-surface.json'))).toBe(false)
+      expect(loser.logs.join('')).toContain('refusing replacement')
+    } finally {
+      if (loser) {
+        await stop(loser.child, loser.exited)
+      }
+      await stop(winner.child, winner.exited)
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+}

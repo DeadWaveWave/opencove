@@ -129,6 +129,109 @@ describe('worker.shutdown authority over HTTP', () => {
     }
   })
 
+  it('refuses even the owner bearer on a web-role listener', async () => {
+    const requestShutdown = vi.fn()
+    const surface = createControlSurface()
+    registerWorkerShutdownHandlers(surface, { requestShutdown })
+    const handler = createControlSurfaceHttpRequestHandler({
+      controlSurface: surface,
+      token: 'owner-token',
+      webSessions: new WebSessionManager(),
+      ctx: { now: () => new Date(), capabilities: {} },
+      isRuntimeClosed: () => false,
+      getWebAccessPolicy: () => ({ enabled: true, passwordRequired: false }),
+      getPersistenceStore: vi.fn(async () => ({ readAppStateRevision: async () => 0 })),
+    } as unknown as ControlSurfaceHttpRequestHandlerDeps)
+    const server = createServer((req, res) => {
+      void handler({
+        req,
+        res,
+        listenerSyncClients: new Set(),
+        listener: {
+          role: 'web',
+          hostname: '127.0.0.1',
+          bindHostname: '127.0.0.1',
+          port: 0,
+          enableWebShell: true,
+          webUiPasswordHash: null,
+          webUiAuthRevision: 0,
+          isWebUiAuthRevisionCurrent: () => true,
+        },
+      })
+    })
+    try {
+      await new Promise<void>((resolveListen, reject) => {
+        server.once('error', reject)
+        server.listen(0, '127.0.0.1', resolveListen)
+      })
+      const address = server.address()
+      if (!address || typeof address === 'string') {
+        throw new Error('Missing address')
+      }
+      const response = await fetch(`http://127.0.0.1:${address.port}/invoke`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer owner-token', 'content-type': 'application/json' },
+        body: JSON.stringify({ kind: 'command', id: 'worker.shutdown', payload: null }),
+      })
+      expect(response.status).toBe(403)
+      await flushImmediates()
+      expect(requestShutdown).not.toHaveBeenCalled()
+    } finally {
+      await new Promise<void>(resolveClose => server.close(() => resolveClose()))
+    }
+  })
+
+  it('still serves the owner during managed-runtime maintenance, while other work is refused', async () => {
+    const userDataPath = await mkdtemp(join(tmpdir(), 'opencove-worker-shutdown-maint-'))
+    const requestWorkerShutdown = vi.fn()
+    const server = registerControlSurfaceHttpServer({
+      userDataPath,
+      hostname: '127.0.0.1',
+      port: 0,
+      token: 'owner-token',
+      connectionFileName: 'worker-shutdown.maintenance.test.json',
+      approvedWorkspaces: createApprovedWorkspaceStoreForPath(
+        resolve(userDataPath, 'approved-workspaces.json'),
+      ),
+      createPersistenceStore: async () => createInMemoryPersistenceStore(),
+      deploymentId: 'deployment-1',
+      requestManagedShutdown: () => undefined,
+      requestWorkerShutdown,
+      ptyRuntime: {
+        isIdle: () => true,
+        spawnSession: async () => ({ sessionId: 'test-session' }),
+        write: () => undefined,
+        resize: () => undefined,
+        kill: () => undefined,
+        onData: () => () => undefined,
+        onExit: () => () => undefined,
+      },
+    } as Parameters<typeof registerControlSurfaceHttpServer>[0])
+    try {
+      const info = await server.ready
+      const post = async (kind: string, id: string, payload: unknown = null) =>
+        (await (
+          await fetch(`http://${info.hostname}:${info.port}/invoke`, {
+            method: 'POST',
+            headers: { authorization: 'Bearer owner-token', 'content-type': 'application/json' },
+            body: JSON.stringify({ kind, id, payload }),
+          })
+        ).json()) as { ok: boolean; value?: { instanceId?: string } }
+      const status = await post('query', 'worker.maintenance.status')
+      const acquired = await post('command', 'worker.maintenance.acquire', {
+        instanceId: status.value?.instanceId,
+        lease: 'lease-1',
+      })
+      expect(acquired.ok).toBe(true)
+      expect((await post('query', 'project.list')).ok).toBe(false)
+      expect((await post('command', 'worker.shutdown')).ok).toBe(true)
+      await vi.waitFor(() => expect(requestWorkerShutdown).toHaveBeenCalledTimes(1))
+    } finally {
+      server.dispose()
+      await rm(userDataPath, { recursive: true, force: true }).catch(() => undefined)
+    }
+  })
+
   it('is registered by the real server only when the Worker offers a stop, and never to a Web session', async () => {
     const userDataPath = await mkdtemp(join(tmpdir(), 'opencove-worker-shutdown-'))
     const requestWorkerShutdown = vi.fn()

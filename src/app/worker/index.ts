@@ -14,7 +14,7 @@ import { CodexSessionFileDiscovery } from '../../contexts/agent/infrastructure/c
 import { createWorkerTerminalProcessEngine } from '../main/controlSurface/terminal/workerTerminalProcessEngineFactory'
 import { resolveWorkerUserDataDir } from './userData'
 import { acquireWorkerSingleInstanceLock } from './singleInstanceLock'
-import { settleStartContention } from './startContention'
+import { settleStartContention, startContentionWaitMs } from './startContention'
 import { WORKER_CONTROL_SURFACE_CONNECTION_FILE } from '../../shared/constants/controlSurface'
 import { hydrateCliEnvironmentForAppLaunch } from '../../platform/os/CliEnvironment'
 import { hashWebUiPassword } from '../../contexts/settings/infrastructure/homeWorker/webUiPassword'
@@ -131,8 +131,7 @@ async function main(): Promise<void> {
               ? { reuse: connectionInfo }
               : 'unreachable'
           },
-          // Only the CLI waits; Desktop and managed launchers keep their immediate refusal.
-          waitMs: startedBy === 'cli' ? undefined : 0,
+          waitMs: startContentionWaitMs(startedBy),
           now: Date.now,
           sleep: ms => new Promise(done => setTimeout(done, ms)),
         })
@@ -233,9 +232,12 @@ async function main(): Promise<void> {
     requestManagedShutdown: () => {
       void disposeAndExit(0)
     },
-    requestWorkerShutdown: () => {
-      void disposeAndExit(0)
-    },
+    // A managed runtime stops only through its lease-gated `worker.maintenance.stop`.
+    requestWorkerShutdown: hasFlag(argv, '--managed-runtime')
+      ? undefined
+      : () => {
+          void disposeAndExit(0)
+        },
     agentHookChannels: [claudeHookChannel, codexHookChannel, piHookChannel],
     agentProviderRegistry,
   }

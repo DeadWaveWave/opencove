@@ -5,6 +5,10 @@ import { join, resolve } from 'node:path'
 
 import { CONTROL_SURFACE_PROTOCOL_VERSION } from '../../../src/app/cli/constants.mjs'
 import {
+  CONTROL_SURFACE_SHUTDOWN_WATCHDOG_MS,
+  LOCAL_WORKER_STOP_TIMEOUT_MS,
+} from '../../../src/shared/runtime/controlSurfaceShutdown'
+import {
   getWorkerLifecycleStatus,
   stopWorkerLifecycle,
   WorkerLifecycleError,
@@ -254,6 +258,10 @@ describe('CLI worker lifecycle', () => {
       .mock.calls.map(([, init]) => JSON.parse(String(init?.body ?? '{}')).id)
       .filter(id => id === 'system.ping' || id === 'system.capabilities')
     expect(probed).toEqual([])
+    const requested = vi
+      .mocked(fetch)
+      .mock.calls.map(([, init]) => JSON.parse(String(init?.body ?? '{}')).id)
+    expect(requested).toEqual(['worker.shutdown'])
     expect(sendSignal).toHaveBeenCalledWith(4545, 'SIGTERM')
   })
 
@@ -425,6 +433,197 @@ describe('CLI worker lifecycle', () => {
       ).rejects.toMatchObject({ code: 'not_cli_owned' })
       expect(requests).toEqual([])
       expect(sendSignal).not.toHaveBeenCalled()
+    })
+
+    describe('timing', () => {
+      afterEach(() => {
+        vi.useRealTimers()
+      })
+
+      /** Drive a stop on a fake clock; real file reads still need real turns of the event loop. */
+      async function runOnFakeClock(run, maxMs = 120_000) {
+        vi.useFakeTimers({
+          toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+        })
+        const startedAt = Date.now()
+        const state = { settled: false }
+        const promise = run().finally(() => {
+          state.settled = true
+        })
+        promise.catch(() => undefined)
+        while (!state.settled && Date.now() - startedAt < maxMs) {
+          await new Promise(done => setImmediate(done))
+          await vi.advanceTimersByTimeAsync(50)
+        }
+        return { result: await promise, startedAt }
+      }
+
+      function ackingWorker(onAck) {
+        installReachableWorkerFetch()
+        const reachable = globalThis.fetch
+        vi.stubGlobal(
+          'fetch',
+          vi.fn(async (input, init) => {
+            const request = JSON.parse(String(init?.body ?? '{}'))
+            if (request.id !== 'worker.shutdown') {
+              return await reachable(input, init)
+            }
+            onAck()
+            return new Response(
+              JSON.stringify({ __opencoveControlEnvelope: true, ok: true, value: { ok: true } }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            )
+          }),
+        )
+      }
+
+      it('never signals a Worker that exits 300 ms after the acknowledgement', async () => {
+        const userDataPath = await createTempUserDataDir()
+        await writeWorkerConnection(userDataPath, { pid: 7101, startedBy: 'cli' })
+        let exitAt = Infinity
+        ackingWorker(() => {
+          exitAt = Date.now() + 300
+        })
+        const sendSignal = vi.fn()
+        await runOnFakeClock(() =>
+          stopWorkerLifecycle({
+            userData: userDataPath,
+            isProcessAlive: pid => pid === 7101 && Date.now() < exitAt,
+            sendSignal,
+          }),
+        )
+        expect(sendSignal).not.toHaveBeenCalled()
+      })
+
+      it('waits out the Worker disposal budget by default and signals only after it', async () => {
+        const userDataPath = await createTempUserDataDir()
+        await writeWorkerConnection(userDataPath, { pid: 7102, startedBy: 'cli' })
+        let ackedAt = 0
+        ackingWorker(() => {
+          ackedAt = Date.now()
+        })
+        // The Worker's own watchdog force-exits it this long after a request; the CLI must outwait it.
+        let exitAt = Infinity
+        const first = vi.fn()
+        const { startedAt } = await runOnFakeClock(async () => {
+          exitAt = Date.now() + CONTROL_SURFACE_SHUTDOWN_WATCHDOG_MS + 1_000
+          return await stopWorkerLifecycle({
+            userData: userDataPath,
+            isProcessAlive: pid => pid === 7102 && Date.now() < exitAt,
+            sendSignal: first,
+          })
+        })
+        expect(first).not.toHaveBeenCalled()
+        expect(LOCAL_WORKER_STOP_TIMEOUT_MS).toBeGreaterThan(CONTROL_SURFACE_SHUTDOWN_WATCHDOG_MS)
+
+        // A Worker that never exits is signalled, but not before that budget has passed.
+        const userData2 = await createTempUserDataDir()
+        await writeWorkerConnection(userData2, { pid: 7103, startedBy: 'cli' })
+        ackingWorker(() => {
+          ackedAt = Date.now()
+        })
+        let signalledAfter = -1
+        let alive = true
+        const t0 = Date.now()
+        await runOnFakeClock(() =>
+          stopWorkerLifecycle({
+            userData: userData2,
+            isProcessAlive: pid => pid === 7103 && alive,
+            sendSignal: () => {
+              signalledAfter = Date.now() - t0
+              alive = false
+            },
+          }),
+        )
+        expect(ackedAt).toBeGreaterThan(0)
+        expect(startedAt).toBeGreaterThan(0)
+        expect(signalledAfter).toBeGreaterThanOrEqual(CONTROL_SURFACE_SHUTDOWN_WATCHDOG_MS)
+      })
+
+      it('--force keeps its old bound when the Worker acknowledges and stays alive', async () => {
+        const userDataPath = await createTempUserDataDir()
+        await writeWorkerConnection(userDataPath, { pid: 7104, startedBy: 'cli' })
+        let ackedAt = 0
+        ackingWorker(() => {
+          ackedAt = Date.now()
+        })
+        const times = []
+        let alive = true
+        const t0 = Date.now()
+        await runOnFakeClock(() =>
+          stopWorkerLifecycle({
+            userData: userDataPath,
+            force: true,
+            isProcessAlive: pid => pid === 7104 && alive,
+            sendSignal: (_pid, signal) => {
+              times.push([signal, Date.now() - t0])
+              if (signal === 'SIGKILL') {
+                alive = false
+              }
+            },
+          }),
+        )
+        expect(times.map(([signal]) => signal)).toEqual(['SIGTERM', 'SIGKILL'])
+        // The signal path's own five-second bound, counted from the acknowledgement.
+        expect(times[0][1] - (ackedAt - t0)).toBeLessThan(5_500)
+        expect(times[1][1] - times[0][1]).toBeLessThan(5_500)
+      })
+
+      it('gives up on a Worker that never answers the request after five seconds', async () => {
+        const userDataPath = await createTempUserDataDir()
+        await writeWorkerConnection(userDataPath, { pid: 7105, startedBy: 'cli' })
+        installReachableWorkerFetch()
+        const reachable = globalThis.fetch
+        vi.stubGlobal(
+          'fetch',
+          vi.fn(async (input, init) => {
+            const request = JSON.parse(String(init?.body ?? '{}'))
+            if (request.id !== 'worker.shutdown') {
+              return await reachable(input, init)
+            }
+            requestedAt = Date.now()
+            return await new Promise((_resolve, reject) => {
+              init.signal.addEventListener('abort', () => reject(new Error('aborted')))
+            })
+          }),
+        )
+        let requestedAt = 0
+        let signalledAfter = -1
+        let alive = true
+        await runOnFakeClock(() =>
+          stopWorkerLifecycle({
+            userData: userDataPath,
+            isProcessAlive: pid => pid === 7105 && alive,
+            sendSignal: () => {
+              signalledAfter = Date.now() - requestedAt
+              alive = false
+            },
+          }),
+        )
+        expect(signalledAfter).toBeGreaterThanOrEqual(5_000)
+        expect(signalledAfter).toBeLessThan(5_500)
+      })
+
+      it('treats a refused request as undelivered and signals at once, not after the budget', async () => {
+        const userDataPath = await createTempUserDataDir()
+        await writeWorkerConnection(userDataPath, { pid: 7106, startedBy: 'cli' })
+        installStopAwareFetch({ envelopeError: true })
+        let signalledAfter = -1
+        let alive = true
+        const t0 = Date.now()
+        await runOnFakeClock(() =>
+          stopWorkerLifecycle({
+            userData: userDataPath,
+            isProcessAlive: pid => pid === 7106 && alive,
+            sendSignal: () => {
+              signalledAfter = Date.now() - t0
+              alive = false
+            },
+          }),
+        )
+        expect(signalledAfter).toBeGreaterThanOrEqual(0)
+        expect(signalledAfter).toBeLessThan(10_000)
+      })
     })
   })
 })

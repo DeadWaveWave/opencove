@@ -32,6 +32,11 @@ export interface StartContentionDeps {
 export const START_CONTENTION_WAIT_MS = 3_000
 const START_CONTENTION_POLL_MS = 100
 
+/** Only the CLI waits; Desktop and managed launchers refuse at once (Desktop has its own lease wait). */
+export function startContentionWaitMs(startedBy: 'cli' | 'desktop' | 'managed'): number {
+  return startedBy === 'cli' ? START_CONTENTION_WAIT_MS : 0
+}
+
 /**
  * A Worker that finds the owner lock held is racing a winner that may still be starting. It waits a
  * bounded time for the winner's connection (reuse) or for the lock to free (start), and refuses
