@@ -26,7 +26,9 @@ async function readPaint(locator: Locator, pseudo?: string) {
       backgroundImage: style.backgroundImage,
       borderAlpha: alpha(style.borderTopColor),
       borderWidth: Number.parseFloat(style.borderTopWidth),
-      outlineWidth: Number.parseFloat(style.outlineWidth),
+      // Chromium 156 (Electron 45) computes outline-width as 3px under outline-style: none, so
+      // the drawn width is zero whenever the style is none.
+      outlineWidth: style.outlineStyle === 'none' ? 0 : Number.parseFloat(style.outlineWidth),
       boxShadow: style.boxShadow,
       opacity: Number.parseFloat(style.opacity),
     }
