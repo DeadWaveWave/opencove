@@ -8,30 +8,34 @@ mkdirSync(root, { recursive: true })
 const exe = join(root, 'whoami.exe')
 copyFileSync(join(process.env.SystemRoot, 'System32', 'whoami.exe'), exe)
 const script = join(root, 'app.asar', 'cli.mjs')
-const meta = `rem OPENCOVE_ELECTRON_BIN=${exe}\nrem OPENCOVE_CLI_SCRIPT=${script}\n`
-const run = `if not exist "%ELECTRON_BIN%" (echo RESULT missing-exe & exit /b 1)
-if not "%CLI_SCRIPT:.asar\\=%"=="%CLI_SCRIPT%" (echo RESULT archive-ok) else (echo RESULT no-archive)
-"%ELECTRON_BIN%" /? >nul
+const meta = `rem __OPENCOVE_CLI_WRAPPER__\nrem OPENCOVE_ELECTRON_BIN=${exe}\nrem OPENCOVE_CLI_SCRIPT=${script}\n`
+const raw = `rem OPENCOVE_UTF8_PATHS=${exe}|${script}\n`
+const getCp = `for /f "tokens=2 delims=:." %%c in ('chcp') do set "CP=%%c"\nchcp 65001 >nul\n`
+const load = `for /f "usebackq tokens=1,* delims==" %%a in (\`findstr /b /c:"rem OPENCOVE_UTF8_PATHS=" "%~f0"\`) do for /f "tokens=1,2 delims=|" %%x in ("%%b") do (set "ELECTRON_BIN=%%x" & set "CLI_SCRIPT=%%y")\n`
+const run = (restore) => `if not exist "%ELECTRON_BIN%" goto :nope
+:opencove_run
+${restore}"%ELECTRON_BIN%" /? >nul
 echo RESULT exe-exit-%ERRORLEVEL%
+exit /b 0
+:nope
+echo RESULT missing-exe [%ELECTRON_BIN%]
+${restore}exit /b 1
 `
-const prefixCp = `for /f "tokens=2 delims=:." %%c in ('chcp') do set "CP=%%c"\nchcp 65001 >nul\n`
-const sets = `set "ELECTRON_BIN=${exe}"\nset "CLI_SCRIPT=${script}"\n`
+const R = 'chcp %CP% >nul\n'
 const variants = {
-  A_current_chcp_midfile_with_rem: `@echo off\nsetlocal DisableDelayedExpansion\n${prefixCp}rem __M__\n${meta}\n${sets}chcp %CP% >nul\n${run}`,
-  B_plain_utf8_no_chcp: `@echo off\n${sets}${run}`,
-  C_chcp_first_no_rem_no_labels: `@echo off\n${prefixCp}${sets}chcp %CP% >nul\n${run}`,
-  D_chcp_first_rem_at_end: `@echo off\n${prefixCp}${sets}chcp %CP% >nul\n${run}exit /b %ERRORLEVEL%\n${meta}`,
-  E_sidecar_ascii_batch: `@echo off\n${prefixCp}for /f "usebackq tokens=1,2 delims=|" %%a in ("%~dp0E.paths") do (set "ELECTRON_BIN=%%a" & set "CLI_SCRIPT=%%b")\nchcp %CP% >nul\n${run}`,
+  U1_generated_shape: `@echo off\nsetlocal DisableDelayedExpansion\n${getCp}${load}\n${run(R)}${meta}${raw}`,
+  U1t_trace: `@echo on\nsetlocal DisableDelayedExpansion\n${getCp}${load}\n${run(R)}${meta}${raw}`,
+  U2_no_restore: `@echo off\nsetlocal DisableDelayedExpansion\n${getCp}${load}\n${run('')}${meta}${raw}`,
+  U3_only_raw_line_nonascii: `@echo off\nsetlocal DisableDelayedExpansion\n${getCp}${load}\n${run(R)}${raw}`,
+  U4_no_chcp_at_all: `@echo off\nsetlocal DisableDelayedExpansion\n${load}\n${run('')}${raw}`,
+  U5_chcp_no_restore_no_label: `@echo off\n${getCp}${load}\n"%ELECTRON_BIN%" /? >nul\necho RESULT exe-exit-%ERRORLEVEL%\nexit /b 0\n${raw}`,
 }
-writeFileSync(join(root, 'E.paths'), `${exe}|${script}\n`, 'utf8')
 for (const [name, text] of Object.entries(variants)) {
   const file = join(root, `${name}.cmd`)
   writeFileSync(file, text, 'utf8')
-  const r = spawnSync('cmd.exe', ['/d', '/s', '/c', `"chcp 65001 >nul & "${file}""`], { encoding: 'utf8', windowsVerbatimArguments: true })
-  const r2 = spawnSync('cmd.exe', ['/d', '/s', '/c', `""${file}""`], { encoding: 'utf8', windowsVerbatimArguments: true })
-  console.log(`== ${name}`)
-  console.log('  console cp65001:', JSON.stringify((r.stdout + r.stderr).split(/\r?\n/).filter(Boolean).slice(0, 8)))
-  console.log('  console default:', JSON.stringify((r2.stdout + r2.stderr).split(/\r?\n/).filter(Boolean).slice(0, 8)))
+  for (const [label, cmdline] of [['cp437', `""${file}""`], ['cp65001', `"chcp 65001 >nul & "${file}""`]]) {
+    const r = spawnSync('cmd.exe', ['/d', '/s', '/c', cmdline], { encoding: 'utf8', windowsVerbatimArguments: true })
+    console.log(`== ${name} [${label}] status=${r.status}`)
+    console.log(JSON.stringify((r.stdout + '|ERR|' + r.stderr).split(/\r?\n/).filter(Boolean).slice(0, 14)))
+  }
 }
-const sh = spawnSync('cmd.exe', ['/d', '/s', '/c', `"for %I in ("${exe}") do @echo SHORT %~sI"`], { encoding: 'utf8', windowsVerbatimArguments: true })
-console.log('short path:', sh.stdout)
