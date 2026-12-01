@@ -203,7 +203,7 @@ Windows E2E 与 release standalone smoke 覆盖实际原生运行时。
 
 流程建议：
 
-1) 用脚本准备版本与 changelog 模板
+1) 用脚本准备版本与 changelog 段落（脚本把 `## [Unreleased]` 下已积累的条目变成新版本段落，并在其上保留一个空的 `## [Unreleased]`；没有未发布条目时插入 Added / Changed / Fixed 骨架）
 
 ```bash
 pnpm release:patch
@@ -213,7 +213,7 @@ pnpm release:minor
 pnpm release:version 0.2.0
 ```
 
-2) 填好 `CHANGELOG.md` 新增版本段落
+2) 填好 `CHANGELOG.md` 新增版本段落：替换脚本写入的每个 `TBD`（一句话摘要、空骨架、Highlights），并补上合并时没写 changelog 的用户可感知 PR（对照 `git log v<上一版>..origin/main`）。`tests/unit/scripts/stable-release-notes.spec.ts` 会拒绝当前版本段落里残留的 `TBD`
    - 若本次为 `major` 或 `minor` 版本（例如 `0.1.0 -> 0.2.0`、`0.x -> 1.0.0`），必须补一段 `### ✨ Highlights`
    - 若本次为 `patch` 版本（例如 `0.2.0 -> 0.2.1`），不强制要求 `Highlights`
 3) 为该 stable 版本补一份结构化 `What's New` manifest：

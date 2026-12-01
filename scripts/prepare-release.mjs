@@ -4,6 +4,8 @@ import { spawnSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
+import { updateChangelog } from './lib/release-changelog.mjs'
+
 const rootDir = resolve(import.meta.dirname, '..')
 const packageJsonPath = resolve(rootDir, 'package.json')
 const changelogPath = resolve(rootDir, 'CHANGELOG.md')
@@ -63,50 +65,6 @@ function bumpVersion(currentVersion, releaseType) {
   return parseVersion(releaseType)
 }
 
-function buildReleaseSection(nextVersion, releaseDate, includeHighlights) {
-  const section = [
-    `## [${nextVersion}] - ${releaseDate}`,
-    '',
-    `Welcome to OpenCove ${nextVersion}! This release focuses on...`,
-    '',
-  ]
-
-  if (includeHighlights) {
-    section.push('### ✨ Highlights', '- **Feature Name**: Description', '')
-  }
-
-  section.push(
-    '### 🚀 Added',
-    '- TBD',
-    '',
-    '### 💅 Changed',
-    '- TBD',
-    '',
-    '### 🐞 Fixed',
-    '- TBD',
-    '',
-  )
-
-  return section.join('\n')
-}
-
-function updateChangelog(changelog, nextVersion, releaseDate, includeHighlights) {
-  const versionHeading = `## [${nextVersion}] - ${releaseDate}`
-  if (changelog.includes(versionHeading)) {
-    return changelog
-  }
-
-  const separator = '\n---\n\n'
-  const insertAt = changelog.indexOf(separator)
-  if (insertAt === -1) {
-    throw new Error('CHANGELOG.md is missing the expected header separator.')
-  }
-
-  const before = changelog.slice(0, insertAt + separator.length)
-  const after = changelog.slice(insertAt + separator.length)
-  return `${before}${buildReleaseSection(nextVersion, releaseDate, includeHighlights)}${after}`
-}
-
 function printUsage() {
   process.stderr.write(
     'Usage: node scripts/prepare-release.mjs <patch|minor|major|x.y.z> [--dry-run]\n',
@@ -162,12 +120,11 @@ if (!rawTarget) {
         version: nextVersion,
       }
       const currentChangelog = await readFile(changelogPath, 'utf8')
-      const nextChangelog = updateChangelog(
-        currentChangelog,
-        nextVersion,
-        releaseDate,
+      const nextChangelog = updateChangelog(currentChangelog, {
+        version: nextVersion,
+        date: releaseDate,
         includeHighlights,
-      )
+      })
 
       if (!dryRun) {
         await writeFile(packageJsonPath, `${JSON.stringify(nextPackageJson, null, 2)}\n`)
@@ -183,7 +140,7 @@ if (!rawTarget) {
           `- highlights template: ${includeHighlights ? 'included' : 'not required'}`,
           '',
           'Next steps:',
-          "1. Fill in the changelog and curated user-facing What's New manifest.",
+          `1. Replace every TBD in the ${nextVersion} changelog section (the Unreleased entries moved there), then add the curated user-facing What's New manifest and the README announcement.`,
           '2. Run `pnpm pre-commit`, commit, and merge the release prep.',
           '3. Run the Release workflow dry-run against the exact accepted main SHA.',
           `4. Create an annotated tag with \`git tag -a v${nextVersion} -m "OpenCove v${nextVersion}"\`.`,
