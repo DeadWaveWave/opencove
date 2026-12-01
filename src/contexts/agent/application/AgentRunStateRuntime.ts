@@ -118,7 +118,7 @@ export class AgentRunStateRuntime {
 
   /**
    * Every projection a consumer must show: each decided-state change, and each change of the
-   * legacy label while the decided state stays unknown (a failed hook install: the label follows
+   * shown label while the decided state stays unknown (a failed hook install: the label follows
    * the session file, and no state_changed event fires between its working and standby reports).
    */
   subscribeProjections(listener: (event: TerminalSessionStateEvent) => void): () => void {
