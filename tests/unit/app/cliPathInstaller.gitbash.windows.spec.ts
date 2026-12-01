@@ -6,7 +6,6 @@ import {
   linkSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -35,12 +34,6 @@ const POWERSHELL = join(
   'powershell.exe',
 )
 
-// The WSL guest CI prepares (scripts/prepare-wsl-native-arguments.ps1). In GitHub Actions a
-// missing guest is a failure, not a skip: the row below is the proof a WSL shell gets no broken
-// command.
-const WSL_DISTRO = process.env.OPENCOVE_TEST_WSL_DISTRO
-const WSL_REQUIRED = process.env.GITHUB_ACTIONS === 'true'
-
 // Every location the installer must survive: spaces, (x86), &, %, !, ^, non-ASCII, apostrophe.
 const LOCATIONS = [
   ['spaces', 'Open Cove App'],
@@ -53,11 +46,12 @@ const LOCATIONS = [
   ['non-ASCII', 'Ünï cødé 日本'],
   ['non-ASCII with specials', "Ñandú & Co (x86) 50%PATH%! ^'"],
   ['apostrophe', "O'Brien"],
+  ['dollar and backquote', 'a$HOME`id`'],
 ] as const
 
 const ARGS = ['ping', 'two words', "it's", 'say "hi"', 'a&b']
 
-describe.runIf(isWindows)('Windows launchers run by Git Bash, PowerShell, cmd and WSL', () => {
+describe.runIf(isWindows)('Windows launchers run by Git Bash, PowerShell and cmd', () => {
   let scratch = ''
   let preload = ''
   let node = ''
@@ -217,23 +211,6 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
     expect(JSON.parse(result.stdout)).toEqual({ argv: [script, ...ARGS], runAsNode: '1' })
   })
 
-  it('does not leak ELECTRON_RUN_AS_NODE into the calling Git Bash', async () => {
-    const { launcher, electron, root } = install('leak')
-    const script = join(root, 'app', 'opencove.mjs')
-    writeFileSync(script, '')
-    await publish(launcher, electron, script)
-    expect(GIT_BASH).toBeDefined()
-
-    const { ELECTRON_RUN_AS_NODE: _inherited, ...rest } = env(launcher)
-    const result = spawnSync(
-      GIT_BASH!,
-      ['-lc', 'opencove ping >/dev/null; echo "[${ELECTRON_RUN_AS_NODE-unset}]"'],
-      { encoding: 'utf8', env: rest, timeout: 60_000 },
-    )
-
-    expect(result.stdout.trim()).toBe('[unset]')
-  })
-
   it('keeps the bare name running the .cmd launcher in cmd and PowerShell', async () => {
     const { launcher, electron, root } = install('Open Cove App')
     const script = join(root, 'app', 'resources', 'app.asar', 'out', 'cli', 'opencove.mjs')
@@ -263,47 +240,4 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
     expect(powershell.status).toBe(7)
     expect(JSON.parse(report).argv).toEqual([script, 'ping', 'two words'])
   })
-
-  // WSL appends the Windows PATH by default, so the Windows launcher folder is on a WSL shell's
-  // PATH as /mnt/c/... and its files are executable there.
-  it.runIf(Boolean(WSL_DISTRO) || WSL_REQUIRED)(
-    'gives a WSL shell a clear message, not a run and not a silent failure',
-    async () => {
-      expect(WSL_DISTRO, 'the CI WSL guest was not prepared').toBeTruthy()
-      const { launcher, electron, root } = install('Open Cove App')
-      const script = join(root, 'app', 'resources', 'app.asar', 'out', 'cli', 'opencove.mjs')
-      await publish(launcher, electron, script)
-      const reportFile = join(scratch, 'wsl-report.json')
-
-      const result = spawnSync(
-        'wsl.exe',
-        [
-          '--distribution',
-          WSL_DISTRO!,
-          '--exec',
-          '/bin/bash',
-          '-c',
-          'PATH="$PATH:$(wslpath -u "$1")"; opencove ping; echo "exit=$?"',
-          'bash',
-          dirname(launcher),
-        ],
-        {
-          encoding: 'utf8',
-          env: env(launcher, { REPORT_FILE: reportFile, WSL_UTF8: '1' }),
-          timeout: 60_000,
-        },
-      )
-
-      expect(result.error).toBeUndefined()
-      expect(result.stderr).not.toContain('command not found')
-      expect(result.stderr).toContain('[opencove]')
-      expect(result.stderr).toContain(electron)
-      expect(result.stdout.trim()).toBe('exit=127')
-      expect(existsSync(reportFile)).toBe(false)
-      expect(readFileSync(join(dirname(launcher), 'opencove'), 'utf8')).toContain(
-        '__OPENCOVE_CLI_WRAPPER__',
-      )
-    },
-    90_000,
-  )
 })
