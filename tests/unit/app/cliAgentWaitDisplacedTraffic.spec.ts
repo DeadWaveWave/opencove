@@ -69,16 +69,19 @@ it.each(
       return original(id, payload)
     })
     let traffic = 0
-    const timer = setInterval(() => f.observe(++traffic % 2 ? 'working' : 'waiting'), 1)
-    const completion = setTimeout(
-      () =>
+    // The replacement completes after a fixed number of displaced emissions, not after a fixed time:
+    // a loaded runner fires a 1 ms interval far less often, and the bound is about the traffic.
+    const COMPLETE_AFTER_EMISSIONS = 12
+    const timer = setInterval(() => {
+      f.observe(++traffic % 2 ? 'working' : 'waiting')
+      if (traffic === COMPLETE_AFTER_EMISSIONS) {
         f.observeSession(
           'r',
           mode === 'waiting' ? 'waiting' : mode === 'exited' ? 'exited' : 'idle',
           mode === 'waiting' || mode === 'exited' ? undefined : 'completed',
-        ),
-      30,
-    )
+        )
+      }
+    }, 1)
     try {
       const pending = f.wait(
         ['n'],
@@ -95,11 +98,10 @@ it.each(
       const gets = f.query.mock.calls.filter(([id]) => id === 'agent.get').length
       expect(gets).toBeGreaterThanOrEqual(1)
       expect(gets).toBeLessThanOrEqual(2)
-      expect(traffic).toBeGreaterThan(5)
+      expect(traffic).toBeGreaterThanOrEqual(COMPLETE_AFTER_EMISSIONS)
       expect(f.query.mock.calls.filter(([id]) => id === 'agent.list').length).toBeLessThanOrEqual(4)
     } finally {
       clearInterval(timer)
-      clearTimeout(completion)
       f.controller.abort()
       f.registry.dispose()
     }
