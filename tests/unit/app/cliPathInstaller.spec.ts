@@ -502,6 +502,15 @@ describe('cliPathInstaller', () => {
       })
     })
 
+    it('passes the given variable name through the environment', async () => {
+      accept()
+      const { updateWindowsUserPath } = await import('../../../src/app/main/cli/cliPathInstaller')
+
+      await updateWindowsUserPath('C:\\x', 'add', 'OPENCOVE_SCRATCH_PATH')
+
+      expect(lastCall().env).toMatchObject({ OPENCOVE_PATH_VARIABLE: 'OPENCOVE_SCRATCH_PATH' })
+    })
+
     it('asks to remove on uninstall', async () => {
       accept()
       const userBinDir = await installOnWindows()

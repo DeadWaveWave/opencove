@@ -12,6 +12,8 @@ vi.mock('electron', () => ({
 const { buildWindowsWrapperScript, publishWindowsPathsFile, updateWindowsUserPath } =
   await import('../../../src/app/main/cli/cliPathInstaller')
 
+const isWindows = process.platform === 'win32'
+
 const POWERSHELL = join(
   process.env.SystemRoot ?? 'C:\\Windows',
   'System32',
@@ -110,7 +112,7 @@ while (-not $listener.Seen -and (Get-Date) -lt $deadline) {
 if ($listener.Seen) { 'BROADCAST' } else { 'SILENT' }
 `
 
-describe.sequential('Windows user PATH update against the real registry', () => {
+describe.runIf(isWindows)('Windows user PATH update against the real registry', () => {
   const odd = String.raw`C:\Users\O'Brien Ünï\AppData\Local\Open&Cove (x86) 50%off!^\bin`
 
   afterAll(() => seed('none'))
@@ -205,7 +207,7 @@ describe.sequential('Windows user PATH update against the real registry', () => 
   })
 })
 
-describe.sequential('Windows opencove.cmd launcher run by cmd.exe', () => {
+describe.runIf(isWindows)('Windows opencove.cmd launcher run by cmd.exe', () => {
   let scratch = ''
   let preload = ''
   let node = ''
