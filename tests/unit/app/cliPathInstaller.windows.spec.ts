@@ -274,7 +274,10 @@ if (path.basename(process.argv[0]).toLowerCase() === 'chcp.exe') {
   else require('node:fs').appendFileSync(process.env.FAKE_CHCP_LOG, pages.join(' ') + '\\n')
   process.exit(0)
 }
-require('node:fs').writeSync(1, JSON.stringify({ argv: process.argv.slice(1), runAsNode: process.env.ELECTRON_RUN_AS_NODE }))
+const report = JSON.stringify({ argv: process.argv.slice(1), runAsNode: process.env.ELECTRON_RUN_AS_NODE })
+// A process with no console cannot be relied on to carry stdout: it may report to a file instead.
+if (process.env.REPORT_FILE) require('node:fs').writeFileSync(process.env.REPORT_FILE, report)
+else require('node:fs').writeSync(1, report)
 process.exit(Number(process.env.STANDIN_EXIT || 0))`,
     )
   })
@@ -449,20 +452,26 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
       args: string[],
       env: Record<string, string>,
       verbatim: boolean,
-    ): Promise<{ status: number | null; stdout: string; stderr: string }> {
+    ): Promise<{ status: number | null; report: string }> {
+      const reportFile = join(scratch, `report-${Date.now()}-${Math.random()}.json`)
       return new Promise(done => {
         // detached: true starts the process with no console, like Explorer or a service would.
+        // A console-less process cannot be trusted with piped stdio, so it reports to a file.
         const child = spawn(command, args, {
           detached: true,
           windowsVerbatimArguments: verbatim,
-          env,
-          stdio: ['ignore', 'pipe', 'pipe'],
+          env: { ...env, REPORT_FILE: reportFile },
+          stdio: 'ignore',
         })
-        let stdout = ''
-        let stderr = ''
-        child.stdout.on('data', chunk => (stdout += String(chunk)))
-        child.stderr.on('data', chunk => (stderr += String(chunk)))
-        child.once('close', status => done({ status, stdout, stderr }))
+        child.once('close', status => {
+          let report = ''
+          try {
+            report = readFileSync(reportFile, 'utf8')
+          } catch {
+            // The launcher never reached the stand-in; the empty report says so.
+          }
+          done({ status, report })
+        })
       })
     }
 
@@ -504,15 +513,14 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
                   '-NoProfile',
                   '-NonInteractive',
                   '-Command',
-                  "& opencove ping 'two words' 'a&b'; [Console]::Error.WriteLine(\"LASTEXIT=$LASTEXITCODE\"); exit $LASTEXITCODE",
+                  "& opencove ping 'two words' 'a&b'; exit $LASTEXITCODE",
                 ],
                 env,
                 false,
               )
 
-        expect(result.stderr).not.toContain('not found')
         expect(result.status, JSON.stringify(result)).toBe(7)
-        expect(JSON.parse(result.stdout || '{}'), JSON.stringify(result)).toEqual({
+        expect(JSON.parse(result.report || '{}'), JSON.stringify(result)).toEqual({
           argv: [script, 'ping', 'two words', 'a&b'],
           runAsNode: '1',
         })

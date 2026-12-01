@@ -567,6 +567,17 @@ describe('cliPathInstaller', () => {
       expect(script).not.toContain("SetEnvironmentVariable('Path'")
     })
 
+    it('reports a failure as plain text with exit code 1 and compares quoted and slash spellings', async () => {
+      accept()
+      await installOnWindows()
+
+      const { script } = lastCall()
+      expect(script).toContain('catch {')
+      expect(script).toContain('[Console]::Error.WriteLine($_.Exception.Message)')
+      expect(script).toContain('exit 1')
+      expect(script).toContain(".Trim().Trim('\"').Replace('/', '\\')")
+    })
+
     it('tells new processes about the change', async () => {
       accept()
       await installOnWindows()
@@ -799,6 +810,15 @@ describe('cliPathInstaller', () => {
       expect(other).toContain('set "ELECTRON_BIN=%USERPROFILE%\\tools\\a.exe"')
       expect(other).toContain('set "CLI_SCRIPT=%LOCALAPPDATA%\\Programs')
       expect(buildWindowsPathsFile('D:\\Jos\u00e9\\a.exe', script, env)).not.toBeNull()
+      const reversed = buildWindowsWrapperScript(
+        'C:\\Users\\Jos\u00e9\\AppData\\Local\\a.exe',
+        script,
+        {
+          LOCALAPPDATA: 'C:\\Users\\Jos\u00e9',
+          USERPROFILE: 'C:\\Users\\Jos\u00e9\\AppData\\Local',
+        },
+      )
+      expect(reversed).toContain('set "ELECTRON_BIN=%USERPROFILE%\\a.exe"')
       // A folder that merely shares the prefix is not under the variable.
       expect(buildWindowsPathsFile('C:\\Users\\Jos\u00e92\\a.exe', script, env)).not.toBeNull()
     })
