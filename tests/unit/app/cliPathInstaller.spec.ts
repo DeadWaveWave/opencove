@@ -810,6 +810,15 @@ describe('cliPathInstaller', () => {
       expect(other).toContain('set "ELECTRON_BIN=%USERPROFILE%\\tools\\a.exe"')
       expect(other).toContain('set "CLI_SCRIPT=%LOCALAPPDATA%\\Programs')
       expect(buildWindowsPathsFile('D:\\Jos\u00e9\\a.exe', script, env)).not.toBeNull()
+      const reversed = buildWindowsWrapperScript(
+        'C:\\Users\\Jos\u00e9\\AppData\\Local\\a.exe',
+        script,
+        {
+          LOCALAPPDATA: 'C:\\Users\\Jos\u00e9',
+          USERPROFILE: 'C:\\Users\\Jos\u00e9\\AppData\\Local',
+        },
+      )
+      expect(reversed).toContain('set "ELECTRON_BIN=%USERPROFILE%\\a.exe"')
       // A folder that merely shares the prefix is not under the variable.
       expect(buildWindowsPathsFile('C:\\Users\\Jos\u00e92\\a.exe', script, env)).not.toBeNull()
     })
