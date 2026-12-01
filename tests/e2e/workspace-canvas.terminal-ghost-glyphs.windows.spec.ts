@@ -13,6 +13,7 @@ import {
 } from "./workspace-canvas.helpers";
 
 const ids = ["probe-a", "probe-b"] as const;
+const shellMarker = "OC765_OUTER_SHELL_HISTORY_ONLY";
 const endMarker = "OC765_CLAUDE_STREAM_DONE";
 const claudeVersion = "2.1.332";
 const run = promisify(execFile);
@@ -146,6 +147,7 @@ async function readPhase(page: Page, id: string, marker: string) {
         }),
         buffer: probe.getBufferText(id, marker),
         viewportY: probe.getViewportY(id),
+        baseY: probe.getRenderMetrics(id)?.baseY,
         geometry: probe.getSize(id),
         rendererKind: probe.getRenderMetrics(id)?.rendererStructuralKind,
       };
@@ -155,6 +157,7 @@ async function readPhase(page: Page, id: string, marker: string) {
   return {
     renderer: result.buffer,
     viewportY: result.viewportY,
+    baseY: result.baseY,
     geometry: result.geometry,
     rendererKind: result.rendererKind,
     worker: {
@@ -168,7 +171,7 @@ async function readPhase(page: Page, id: string, marker: string) {
   };
 }
 
-test("diagnose #765 using the real Claude Code TUI with fixture responses", async ({}, testInfo) => {
+test("diagnose #765 using real Claude Code fullscreen TUIs and user wheel input", async ({}, testInfo) => {
   test.skip(process.platform !== "win32", "Windows ConPTY diagnostic");
   test.setTimeout(190_000);
   const root = await mkdtemp(path.join(tmpdir(), "oc765-claude-"));
@@ -284,6 +287,9 @@ test("diagnose #765 using the real Claude Code TUI with fixture responses", asyn
           "$env:ANTHROPIC_BASE_URL=" + quotePowerShell(gatewayUrl),
           "$env:ANTHROPIC_AUTH_TOKEN='local-fixture-only'",
           "$env:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC='1'",
+          "Remove-Item Env:CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN -ErrorAction SilentlyContinue",
+          "$env:CLAUDE_CODE_NO_FLICKER='1'",
+          "Write-Output " + quotePowerShell(shellMarker),
           "& " +
             quotePowerShell(cli) +
             " --model claude-sonnet-4-6 --strict-mcp-config --tools= 'Render this local terminal test fixture.'",
@@ -312,11 +318,16 @@ test("diagnose #765 using the real Claude Code TUI with fixture responses", asyn
       window.__opencoveTerminalSelectionTestApi?.getSize(id), id);
     const viewport = (id: string) => window.evaluate((id) =>
       window.__opencoveTerminalSelectionTestApi?.getViewportY(id) ?? -1, id);
-    const bottom = (id: string) => window.evaluate((id) =>
-      window.__opencoveTerminalSelectionTestApi?.scrollToBottom(id), id);
     const locator = (id: string) => window.locator(`[data-id="${id}"] .terminal-node`);
     const frame = () => window.evaluate(() => new Promise<void>((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const assertFullscreen = (sample: Awaited<ReturnType<typeof readPhase>>, label: string) => {
+      expect(sample.worker.bufferKind, label + ": canonical buffer is alternate").toBe("alternate");
+      expect(sample.baseY, label + ": desktop outer scrollback has no retained lines").toBe(0);
+      expect(sample.viewportY, label + ": desktop outer scrollback stays at origin").toBe(0);
+      expect(sample.renderer?.viewportLines.some(row => row?.includes(shellMarker)),
+        label + ": PowerShell history must not appear").toBe(false);
+    };
     const capture = async (label: string, screenshot = false) => {
       await frame();
       const samples = await Promise.all(ids.map(async (id) => {
@@ -329,12 +340,13 @@ test("diagnose #765 using the real Claude Code TUI with fixture responses", asyn
       }));
       timeline.push({ label, sentRows: gateway.sent(), completed: gateway.completed(), samples });
       console.log("#765 " + JSON.stringify({label, sent: gateway.sent(),
-        samples: samples.map(({id, viewportY, geometry, rendererKind, tagged, odd}) =>
-          ({id, viewportY, geometry, rendererKind, tags: tagged.length, odd}))}));
+        samples: samples.map(({id, viewportY, baseY, worker, geometry, rendererKind, tagged, odd}) =>
+          ({id, viewportY, baseY, screen: worker.bufferKind, geometry, rendererKind, tags: tagged.length, odd}))}));
       if (screenshot) await testInfo.attach(label, {
         body: await window.screenshot({timeout: 4000}),
         contentType: "image/png",
       });
+      for (const sample of samples) assertFullscreen(sample, label + ": " + sample.id);
       return samples;
     };
     const resize = async (id: string, dx: number) => {
@@ -360,40 +372,46 @@ test("diagnose #765 using the real Claude Code TUI with fixture responses", asyn
       expect.soft(!!after && (dx > 0 ? after.cols > before.cols : after.cols < before.cols),
         "Terminal columns changed after drag: " + id).toBe(true);
     };
-    const scrollBy = async (id: string, rows: number) => {
+    const wheel = async (id: string, deltaY: number) => {
+      const screen = await locator(id).locator(".xterm-screen").boundingBox();
+      if (!screen) throw new Error("No visible terminal screen for real wheel input: " + id);
+      await window.mouse.move(screen.x + screen.width / 2, screen.y + screen.height / 2);
       const before = await viewport(id);
-      await window.evaluate(({id, rows, before}) =>
-        window.__opencoveTerminalSelectionTestApi?.scrollToLine(id, Math.max(0, before + rows)),
-      {id, rows, before});
+      const sent = gateway.sent();
+      for (let spin = 0; spin < 4; spin++) await window.mouse.wheel(0, deltaY);
+      await frame();
       const after = await viewport(id);
-      timeline.push({operation: "scroll", id, requestedRows: rows, before, after, sent: gateway.sent()});
-      return after < before;
+      timeline.push({operation: "real-wheel", id, deltaY, before, after, sent});
+      expect(after, "wheel cannot scroll the outer terminal buffer").toBe(before);
     };
     const focus = (id: string) =>
       window.locator(`[data-id="${id}"] .xterm-helper-textarea`).focus({timeout: 3000})
         .catch(() => { timeline.push({operation: "focus-unavailable", id}); });
     await expect.poll(gateway.warm, {timeout: 30_000}).toBe(2);
-    console.log("#765 both native Claude TUIs consumed concurrent fixture streams; visible reply text is sampled, not required during generation");
-    await capture("01-both-streams-warmed", true);
+    // Do not report a fullscreen result unless both actually enter alternate mode.
+    await expect.poll(async () => Promise.all(ids.map(async id => {
+      const {worker, baseY, viewportY} = await readPhase(window, id, shellMarker);
+      return [worker.bufferKind, baseY, viewportY];
+    })), {timeout: 15_000}).toEqual([["alternate", 0, 0], ["alternate", 0, 0]]);
+    await capture("01-fullscreen-with-both-native-sessions", true);
 
     gateway.releaseWarm();
     const startedAt = gateway.sent();
     await focus(ids[0]);
     await resize(ids[0], 40);
-    await capture("02-first-expanded-during-output", true);
+    await capture("02-first-expanded-during-generation", true);
     await focus(ids[1]);
     await resize(ids[1], -38);
-    await capture("03-second-narrowed-during-output", true);
-    const didScroll = await scrollBy(ids[0], -8);
-    await capture("04-scrollback-during-output", true);
-    await bottom(ids[0]);
+    await capture("03-second-narrowed-during-generation", true);
+    await wheel(ids[0], -100);
+    await capture("04-real-wheel-during-generation", true);
+    await wheel(ids[0], 150);
     await resize(ids[0], -40);
     await resize(ids[1], 38);
-    await capture("05-original-widths-during-output", true);
+    await capture("05-widths-restored-during-generation", true);
     const endingAt = gateway.sent();
-    timeline.push({operation: "live-window", startedAt, endingAt, didScroll});
+    timeline.push({operation: "live-window", startedAt, endingAt});
     expect.soft(endingAt, "Gateway emitted rows across the live operations").toBeGreaterThan(startedAt);
-
     await expect.poll(gateway.tail, {timeout: 25_000}).toBe(2);
     gateway.releaseTail();
     await expect.poll(gateway.completed, {timeout: 15_000}).toBe(2);
@@ -401,21 +419,17 @@ test("diagnose #765 using the real Claude Code TUI with fixture responses", asyn
       const done = await Promise.all(ids.map(id => readPhase(window, id, endMarker)));
       return done.every(sample => sample.renderer?.viewportLines.some(row => row?.includes(endMarker)));
     }, {timeout: 15_000}).toBe(true);
-    await capture("06-both-output-complete", true);
-
-    const beforeDoneScroll = await viewport(ids[0]);
-    const moved = await scrollBy(ids[0], -12);
-    const beforeResize = await capture("07-same-content-scroll-before-resize", true);
-    const retained = beforeResize[0]?.tagged[0]?.match(/OC765_LINE_\d{3}/)?.[0];
+    const settled = await capture("06-both-output-complete", true);
+    await wheel(ids[0], -120);
+    const above = await capture("07-fullscreen-wheel-up", true);
+    const transcriptMoved = JSON.stringify(settled[0]?.tagged) !== JSON.stringify(above[0]?.tagged);
+    timeline.push({operation: "claude-owned-transcript-motion", transcriptMoved});
+    expect.soft(transcriptMoved, "real wheel changed Claude-owned visible transcript without moving outer scrollback").toBe(true);
     await resize(ids[0], 48);
-    await bottom(ids[0]);
-    await capture("08-after-resize-at-bottom", true);
-    const movedAgain = await scrollBy(ids[0], -12);
-    const afterResize = await capture("09-scroll-after-resize", true);
-    timeline.push({operation: "settled-window", beforeDoneScroll, moved, movedAgain, retained,
-      retainedInSameView: !!retained && !!afterResize[0]?.tagged.some(row => row?.includes(retained))});
-    expect.soft(moved && movedAgain, "Scrollback moved upward both before and after resize").toBe(true);
-    for (const [label, samples] of [["settled-before", beforeResize], ["settled-after", afterResize]] as const) {
+    const afterResize = await capture("08-fullscreen-after-resize", true);
+    await wheel(ids[0], 260);
+    const returned = await capture("09-fullscreen-wheel-down", true);
+    for (const [label, samples] of [["up", above], ["resized", afterResize], ["down", returned]] as const) {
       const sample = samples[0]!;
       expect.soft(sample.tagged.length, label + ": tagged text visible").toBeGreaterThan(0);
       expect.soft(sample.odd, label + ": malformed tagged rows").toEqual([]);
