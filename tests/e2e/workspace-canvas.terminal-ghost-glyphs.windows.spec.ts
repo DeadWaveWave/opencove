@@ -14,12 +14,18 @@ import {
 
 const ids = ["probe-a", "probe-b"] as const;
 const endMarker = "OC765_CLAUDE_STREAM_DONE";
-const oldMarker = "OC765_LINE_012";
 const claudeVersion = "2.1.332";
 const run = promisify(execFile);
 
 function createGateway() {
   let completedStreams = 0;
+  let warmStreams = 0;
+  let tailStreams = 0;
+  let sentRows = 0;
+  let releaseWarm!: () => void;
+  let releaseTail!: () => void;
+  const warmGate = new Promise<void>((resolve) => { releaseWarm = resolve; });
+  const tailGate = new Promise<void>((resolve) => { releaseTail = resolve; });
   const server = createServer(async (req, res) => {
     let raw = "";
     for await (const chunk of req) raw += chunk;
@@ -80,19 +86,28 @@ function createGateway() {
       content_block: { type: "text", text: "" },
     });
     const lines = Array.from(
-      { length: 64 },
+      { length: 100 },
       (_, i) =>
         "OC765_LINE_" +
         String(i).padStart(3, "0") +
         " **bold** / 中文 example\n\n",
     );
-    for (const text of [...lines, endMarker]) {
+    for (const [index, text] of [...lines, endMarker].entries()) {
+      if (index === 24) {
+        warmStreams += 1;
+        await warmGate;
+      }
+      if (index === 92) {
+        tailStreams += 1;
+        await tailGate;
+      }
       if (res.destroyed) return;
       send("content_block_delta", {
         index: 0,
         delta: { type: "text_delta", text },
       });
-      await new Promise((resolve) => setTimeout(resolve, 75));
+      sentRows += 1;
+      await new Promise((resolve) => setTimeout(resolve, 135));
     }
     send("content_block_stop", { index: 0 });
     send("message_delta", {
@@ -103,7 +118,15 @@ function createGateway() {
     completedStreams += 1;
     res.end();
   });
-  return { server, completed: () => completedStreams };
+  return {
+    server,
+    completed: () => completedStreams,
+    warm: () => warmStreams,
+    tail: () => tailStreams,
+    sent: () => sentRows,
+    releaseWarm,
+    releaseTail,
+  };
 }
 
 const quotePowerShell = (value: string) =>
@@ -145,12 +168,13 @@ async function readPhase(page: Page, id: string, marker: string) {
   };
 }
 
-test("diagnose #765 using the real Claude Code TUI with fixture responses", async () => {
+test("diagnose #765 using the real Claude Code TUI with fixture responses", async ({}, testInfo) => {
   test.skip(process.platform !== "win32", "Windows ConPTY diagnostic");
-  test.setTimeout(160_000);
+  test.setTimeout(190_000);
   const root = await mkdtemp(path.join(tmpdir(), "oc765-claude-"));
   const gateway = createGateway();
   let app: Awaited<ReturnType<typeof launchApp>> | undefined;
+  const timeline: unknown[] = [];
   try {
     const npm = path.join(
       path.dirname(process.execPath),
@@ -284,128 +308,120 @@ test("diagnose #765 using the real Claude Code TUI with fixture responses", asyn
       )).toBe(true);
       await window.keyboard.press("Enter");
     }
-    await expect
-      .poll(gateway.completed, { timeout: 30_000 })
-      .toBeGreaterThanOrEqual(2);
-    for (const id of ids) {
-      await expect
-        .poll(
-          () =>
-            window.evaluate(
-              ({ id, marker }) =>
-                window.__opencoveTerminalSelectionTestApi?.getBufferText(
-                  id,
-                  marker,
-                )?.markerAbsoluteLine ?? null,
-              { id, marker: endMarker },
-            ),
-          { timeout: 15_000 },
-        )
-        .not.toBeNull();
-    }
-    console.log(
-      "Two real Claude Code TUIs rendered complete loopback response streams.",
-    );
-    const id = ids[0];
-    const node = window.locator(`[data-id="${id}"] .terminal-node`);
-    const screen = node.locator(".xterm-screen");
-    const oldRow = oldMarker;
-    const latestRow = endMarker;
-    const capture = async (label: string, marker: string) => {
-      await window.evaluate(
-        () =>
-          new Promise((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve)),
-          ),
-      );
-      const sample = await readPhase(window, id, marker);
-      await test.info().attach(`${label}-state`, {
-        body: JSON.stringify(sample, null, 2),
-        contentType: "application/json",
-      });
-      await test.info().attach(`${label}-screen`, {
-        body: await screen.screenshot(),
+    const apiSize = (id: string) => window.evaluate((id) =>
+      window.__opencoveTerminalSelectionTestApi?.getSize(id), id);
+    const viewport = (id: string) => window.evaluate((id) =>
+      window.__opencoveTerminalSelectionTestApi?.getViewportY(id) ?? -1, id);
+    const bottom = (id: string) => window.evaluate((id) =>
+      window.__opencoveTerminalSelectionTestApi?.scrollToBottom(id), id);
+    const locator = (id: string) => window.locator(`[data-id="${id}"] .terminal-node`);
+    const frame = () => window.evaluate(() => new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const capture = async (label: string, screenshot = false) => {
+      await frame();
+      const samples = await Promise.all(ids.map(async (id) => {
+        const sample = await readPhase(window, id, endMarker);
+        const visible = sample.renderer?.viewportLines ?? [];
+        const tagged = visible.filter(row => row?.includes("OC765_"));
+        const odd = tagged.filter(row =>
+          !/^\s*(?:OC765_LINE_\d{3} bold \/ 中文 example|OC765_CLAUDE_STREAM_DONE)\s*$/.test(row ?? ""));
+        return { id, ...sample, tagged, odd };
+      }));
+      timeline.push({ label, sentRows: gateway.sent(), completed: gateway.completed(), samples });
+      console.log("#765 " + JSON.stringify({label, sent: gateway.sent(),
+        samples: samples.map(({id, viewportY, geometry, rendererKind, tagged, odd}) =>
+          ({id, viewportY, geometry, rendererKind, tags: tagged.length, odd}))}));
+      if (screenshot) await testInfo.attach(label, {
+        body: await window.screenshot({timeout: 4000}),
         contentType: "image/png",
       });
-      console.log(
-        `#765 ${label}: worker=${sample.worker.text.some((row) => row.includes(marker))} renderer=${sample.renderer?.viewportLines?.some((row) => row?.includes(marker))} mode=${sample.rendererKind ?? "unknown"}`,
-      );
-      expect
-        .soft(
-          sample.worker.text.some((row) => row.includes(marker)),
-          `${label}: Worker sees marker`,
-        )
-        .toBe(true);
-      expect
-        .soft(
-          sample.renderer?.viewportLines.some((row) => row?.includes(marker)) ??
-            false,
-          `${label}: desktop sees marker`,
-        )
-        .toBe(true);
+      return samples;
     };
-    const scrollTo = async (marker: string) => {
-      expect(
-        await window.evaluate(
-          ({ id, marker }) => {
-            const probe = window.__opencoveTerminalSelectionTestApi;
-            const row = probe?.getBufferText(id, marker)?.markerAbsoluteLine;
-            return row == null
-              ? false
-              : probe?.scrollToLine(id, Math.max(0, row - 2));
-          },
-          { id, marker },
-        ),
-      ).toBe(true);
-      // Check position without requiring the row to be clean; that is the signal under test.
-      await expect
-        .poll(() =>
-          window.evaluate(
-            (id) =>
-              window.__opencoveTerminalSelectionTestApi?.getViewportY(id) ??
-              Infinity,
-            id,
-          ),
-        )
-        .toBeLessThan(85);
+    const resize = async (id: string, dx: number) => {
+      const before = await apiSize(id);
+      const right = await locator(id).getByTestId("terminal-resizer-right").boundingBox();
+      if (!right || !before) throw new Error("No resize handle or terminal geometry: " + id);
+      const x = right.x + right.width / 2;
+      const y = right.y + right.height / 2;
+      await window.mouse.move(x, y);
+      await window.mouse.down();
+      await window.mouse.move(x + dx, y, {steps: 8});
+      await window.mouse.up();
+      await expect.poll(async () => {
+        const now = await apiSize(id);
+        return !!now && (dx > 0 ? now.cols > before.cols : now.cols < before.cols);
+      }).toBe(true);
     };
-    await capture("01-live", latestRow);
-    await scrollTo(oldRow);
-    await capture("02-scrollback-before-resize", oldRow);
-    await window.evaluate(
-      (id) => window.__opencoveTerminalSelectionTestApi?.scrollToBottom(id),
-      id,
-    );
-    const before = await window.evaluate(
-      (id) => window.__opencoveTerminalSelectionTestApi?.getSize(id),
-      id,
-    );
-    const right = await node
-      .getByTestId("terminal-resizer-right")
-      .boundingBox();
-    if (!right) throw new Error("Terminal right resize handle not visible");
-    const x = right.x + right.width / 2;
-    const y = right.y + right.height / 2;
-    await window.mouse.move(x, y);
-    await window.mouse.down();
-    await window.mouse.move(x + 70, y, { steps: 8 });
-    await window.mouse.up();
-    await expect
-      .poll(() =>
-        window.evaluate(
-          (id) => window.__opencoveTerminalSelectionTestApi?.getSize(id)?.cols,
-          id,
-        ),
-      )
-      .toBeGreaterThan(before?.cols ?? 0);
-    await window.evaluate(
-      (id) => window.__opencoveTerminalSelectionTestApi?.scrollToBottom(id),
-      id,
-    );
-    await capture("03-after-resize", latestRow);
-    await scrollTo(oldRow);
-    await capture("04-scrollback-after-resize", oldRow);
+    const scrollBy = async (id: string, rows: number) => {
+      const before = await viewport(id);
+      await window.evaluate(({id, rows, before}) =>
+        window.__opencoveTerminalSelectionTestApi?.scrollToLine(id, Math.max(0, before + rows)),
+      {id, rows, before});
+      const after = await viewport(id);
+      timeline.push({operation: "scroll", id, requestedRows: rows, before, after, sent: gateway.sent()});
+      return after < before;
+    };
+    const focus = (id: string) =>
+      locator(id).locator(".xterm-helper-textarea").focus();
+    await expect.poll(gateway.warm, {timeout: 30_000}).toBe(2);
+    await expect.poll(async () => {
+      const warm = await Promise.all(ids.map(id => readPhase(window, id, "OC765_LINE_023")));
+      return warm.every(sample => sample.renderer?.markerAbsoluteLine != null);
+    }, {timeout: 15_000}).toBe(true);
+    console.log("#765 both native Claude TUIs reached the live gate");
+    await capture("01-both-streams-warmed", true);
+
+    gateway.releaseWarm();
+    const startedAt = gateway.sent();
+    await focus(ids[0]);
+    await resize(ids[0], 40);
+    await capture("02-first-expanded-during-output", true);
+    await focus(ids[1]);
+    await resize(ids[1], -38);
+    await capture("03-second-narrowed-during-output", true);
+    const didScroll = await scrollBy(ids[0], -8);
+    await capture("04-scrollback-during-output", true);
+    await bottom(ids[0]);
+    await resize(ids[0], -40);
+    await resize(ids[1], 38);
+    await capture("05-original-widths-during-output", true);
+    const endingAt = gateway.sent();
+    timeline.push({operation: "live-window", startedAt, endingAt, didScroll});
+    expect.soft(endingAt, "Gateway emitted rows across the live operations").toBeGreaterThan(startedAt);
+    expect.soft(didScroll, "Viewport actually moved upward during output").toBe(true);
+    await expect.poll(gateway.tail, {timeout: 25_000}).toBe(2);
+    gateway.releaseTail();
+    await expect.poll(gateway.completed, {timeout: 15_000}).toBe(2);
+    await expect.poll(async () => {
+      const done = await Promise.all(ids.map(id => readPhase(window, id, endMarker)));
+      return done.every(sample => sample.renderer?.viewportLines.some(row => row?.includes(endMarker)));
+    }, {timeout: 15_000}).toBe(true);
+    await capture("06-both-output-complete", true);
+
+    const beforeDoneScroll = await viewport(ids[0]);
+    const moved = await scrollBy(ids[0], -12);
+    const beforeResize = await capture("07-same-content-scroll-before-resize", true);
+    const retained = beforeResize[0]?.tagged[0]?.match(/OC765_LINE_\d{3}/)?.[0];
+    await resize(ids[0], 48);
+    await bottom(ids[0]);
+    await capture("08-after-resize-at-bottom", true);
+    const movedAgain = await scrollBy(ids[0], -12);
+    const afterResize = await capture("09-scroll-after-resize", true);
+    timeline.push({operation: "settled-window", beforeDoneScroll, moved, movedAgain, retained,
+      retainedInSameView: !!retained && !!afterResize[0]?.tagged.some(row => row?.includes(retained))});
+    expect.soft(moved && movedAgain, "Scrollback moved upward both before and after resize").toBe(true);
+    for (const [label, samples] of [["settled-before", beforeResize], ["settled-after", afterResize]] as const) {
+      const sample = samples[0]!;
+      expect.soft(sample.tagged.length, label + ": tagged text visible").toBeGreaterThan(0);
+      expect.soft(sample.odd, label + ": malformed tagged rows").toEqual([]);
+    }
   } finally {
+    gateway.releaseWarm();
+    gateway.releaseTail();
+    await testInfo.attach("765-timeline", {
+      body: JSON.stringify(timeline, null, 2),
+      contentType: "application/json",
+    });
     if (app) await app.electronApp.close();
     gateway.server.closeAllConnections();
     if (gateway.server.listening)
