@@ -1,0 +1,55 @@
+name: experiment-win-install
+on:
+  push:
+    branches: [claude/experiment-win-install]
+jobs:
+  install:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.6.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        id: install
+        continue-on-error: true
+        shell: bash
+        run: |
+          s=$(date +%s)
+          pnpm install --frozen-lockfile
+          rc=$?
+          echo "INSTALL_SECONDS=$(( $(date +%s) - s )) rc=$rc"
+          exit $rc
+      - name: Facts
+        shell: pwsh
+        run: |
+          Write-Host "INSTALL_OUTCOME=${{ steps.install.outcome }}"
+          Write-Host "IMAGE=$env:ImageOS $env:ImageVersion"
+          fsutil fsinfo volumeinfo D:
+          fsutil fsinfo volumeinfo C:
+          Write-Host "WORKSPACE=$env:GITHUB_WORKSPACE"
+          Write-Host "IMPORT_METHOD=$(pnpm config get package-import-method)"
+          Write-Host "STORE=$(pnpm store path)"
+          $g = Join-Path $env:GITHUB_WORKSPACE 'node_modules/.pnpm/node-addon-api@7.1.1/node_modules/node-addon-api/node_api.gyp'
+          Write-Host "GYP=$g exists=$(Test-Path $g)"
+          fsutil hardlink list $g
+          node -p "require('fs').realpathSync.native(process.argv[1])" $g
+          node -p "require('fs').realpathSync(process.argv[1])" $g
+          python -c "import os,sys;print('PYREAL', os.path.realpath(sys.argv[1]));import platform;print('PYVER', platform.python_version())" $g
+          Write-Host "WHICHPY=$((Get-Command python).Source)"
+          Write-Host "LSTAT_NA"; (Get-Item (Split-Path $g)).Attributes
+          Write-Host "REQUIRE_TARGETS"
+          Push-Location node_modules/.pnpm/node-pty*/node_modules/node-pty
+          node -p "require('node-addon-api').targets"
+          Pop-Location
+      - name: Fail if install failed
+        if: steps.install.outcome == 'failure'
+        run: exit 1
