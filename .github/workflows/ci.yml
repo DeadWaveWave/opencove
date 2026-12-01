@@ -449,8 +449,9 @@ jobs:
       # has its own Electron and WSL step below:
       # Verify native PowerShell and WSL argument boundaries
       # Any other exclusion must cite an issue number in this comment.
+      # tests/unit/app/cliPathInstaller.wsl.windows.spec.ts runs in its own step after the WSL guest is prepared (#839).
       - name: Windows-only Vitest files
-        run: pnpm exec vitest run --pool=forks --maxWorkers=1 ".windows.spec." --exclude tests/integration/terminal/windowsNativeArguments.windows.spec.ts
+        run: pnpm exec vitest run --pool=forks --maxWorkers=1 ".windows.spec." --exclude tests/integration/terminal/windowsNativeArguments.windows.spec.ts --exclude tests/unit/app/cliPathInstaller.wsl.windows.spec.ts
 
       # The Worker owner lock is a SQLite EXCLUSIVE lock held through better-sqlite3 (Electron ABI).
       # Run the ownership contracts under Electron's Node on every platform (#523, #721).
@@ -467,6 +468,11 @@ jobs:
         timeout-minutes: 10
         shell: pwsh
         run: ./scripts/prepare-wsl-native-arguments.ps1
+
+      - name: Verify the Git Bash launcher from WSL (#839)
+        timeout-minutes: 5
+        if: ${{ !cancelled() }}
+        run: pnpm exec vitest run tests/unit/app/cliPathInstaller.wsl.windows.spec.ts --pool=forks --maxWorkers=1
 
       - name: Verify native PowerShell and WSL argument boundaries
         timeout-minutes: 5

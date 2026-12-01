@@ -89,6 +89,7 @@ function platformStepProblems(workflow: string): string[] {
     }
   }
 
+  let cited: string[] = []
   if (windowsStep) {
     const run = /^ {8}run: (.+)$/m.exec(windowsStep.body)?.[1] ?? ''
     const rest = run.startsWith(WINDOWS_PREFIX) ? run.slice(WINDOWS_PREFIX.length) : ''
@@ -105,6 +106,10 @@ function platformStepProblems(workflow: string): string[] {
       problems.push(`${WINDOWS_STEP}: the comment must name the step "${NATIVE_STEP}"`)
     }
     const commentLines = windowsStep.comment.split('\n')
+    // An excluded file that cites an issue may run in a step of its own (it needs more than the pattern step has).
+    cited = excluded.filter(item =>
+      commentLines.some(line => line.includes(item) && /#\d+/.test(line)),
+    )
     for (const path of excluded.filter(item => item !== NATIVE_ARGUMENTS)) {
       const named = commentLines.some(line => line.includes(path) && /#\d+/.test(line))
       if (!named) {
@@ -125,7 +130,7 @@ function platformStepProblems(workflow: string): string[] {
       continue
     }
     for (const file of step.body.match(/[\w./-]+\.windows\.spec\.tsx?/g) ?? []) {
-      if (file !== NATIVE_ARGUMENTS) {
+      if (file !== NATIVE_ARGUMENTS && !cited.includes(file)) {
         problems.push(`${step.name} names ${file}`)
       }
     }
@@ -221,7 +226,7 @@ describe('the Windows and macOS Vitest steps', () => {
     [
       'the native exclusion dropped',
       mutate(` --exclude ${NATIVE_ARGUMENTS}`, ''),
-      'only --exclude arguments',
+      `must exclude ${NATIVE_ARGUMENTS}`,
     ],
     [
       'the macOS step renamed',
