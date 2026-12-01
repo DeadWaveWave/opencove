@@ -274,7 +274,7 @@ if (path.basename(process.argv[0]).toLowerCase() === 'chcp.exe') {
   else require('node:fs').appendFileSync(process.env.FAKE_CHCP_LOG, pages.join(' ') + '\\n')
   process.exit(0)
 }
-process.stdout.write(JSON.stringify({ argv: process.argv.slice(1), runAsNode: process.env.ELECTRON_RUN_AS_NODE }))
+require('node:fs').writeSync(1, JSON.stringify({ argv: process.argv.slice(1), runAsNode: process.env.ELECTRON_RUN_AS_NODE }))
 process.exit(Number(process.env.STANDIN_EXIT || 0))`,
     )
   })
@@ -504,15 +504,15 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
                   '-NoProfile',
                   '-NonInteractive',
                   '-Command',
-                  "& opencove ping 'two words' 'a&b'; exit $LASTEXITCODE",
+                  "& opencove ping 'two words' 'a&b'; [Console]::Error.WriteLine(\"LASTEXIT=$LASTEXITCODE\"); exit $LASTEXITCODE",
                 ],
                 env,
                 false,
               )
 
         expect(result.stderr).not.toContain('not found')
-        expect(result.status).toBe(7)
-        expect(JSON.parse(result.stdout)).toEqual({
+        expect(result.status, JSON.stringify(result)).toBe(7)
+        expect(JSON.parse(result.stdout || '{}'), JSON.stringify(result)).toEqual({
           argv: [script, 'ping', 'two words', 'a&b'],
           runAsNode: '1',
         })
