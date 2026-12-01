@@ -66,3 +66,49 @@ it('does not publish a second label for a change the decided state already publi
   expect(broadcasts.at(-1)).toMatchObject({ state: 'standby' })
   runtime.dispose()
 })
+
+function twoListenerFixture() {
+  let now = 100
+  const registry = new AgentRunStateRegistry({
+    epoch: 'worker',
+    now: () => now++,
+    createTurnId: () => 'turn',
+    schedule: () => () => {},
+  })
+  const runtime = new AgentRunStateRuntime(registry, () => now++)
+  const first: TerminalSessionStateEvent[] = []
+  const second: TerminalSessionStateEvent[] = []
+  // The app's order: the hub and the desktop sink subscribe before any session exists.
+  const offFirst = runtime.subscribeProjections(event => first.push(event))
+  runtime.subscribeProjections(event => second.push(event))
+  runtime.metadata({ sessionId: 's', resumeSessionId: null, agentProvider: 'claude-code' })
+  const observeFile = (state: 'working' | 'standby') =>
+    runtime.observe({
+      sessionId: 's',
+      state,
+      source: 'session_file',
+      hookInstallState: 'error',
+      observedAtMs: now++,
+    })
+  return { runtime, first, second, offFirst, observeFile }
+}
+
+it('delivers a failed-install label change to every subscriber', () => {
+  const { runtime, first, second, observeFile } = twoListenerFixture()
+  observeFile('working')
+  observeFile('standby')
+  expect(first.at(-1)).toMatchObject({ state: 'standby', observationUnavailable: false })
+  expect(second.at(-1)).toMatchObject({ state: 'standby', observationUnavailable: false })
+  runtime.dispose()
+})
+
+it('delivers nothing to a subscriber after it unsubscribes', () => {
+  const { runtime, first, second, offFirst, observeFile } = twoListenerFixture()
+  observeFile('working')
+  offFirst()
+  const heard = first.length
+  observeFile('standby')
+  expect(first).toHaveLength(heard)
+  expect(second.at(-1)).toMatchObject({ state: 'standby' })
+  runtime.dispose()
+})
