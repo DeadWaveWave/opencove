@@ -21,7 +21,7 @@ See parallel work at a glance, keep context visible, and resume exactly where yo
 
 ## 📣 Important Announcement
 
-**OpenCove 0.5.2 restores the Claude Code shortcut on Windows for supported npm installations.**
+**OpenCove 0.5.3 opens terminal file links that used to fail, keeps the CLI and Desktop on their own profile, and fixes Install CLI on Windows. Run `opencove skill` in a canvas terminal to see how agents use the canvas.**
 
 ## 📖 What is OpenCove?
 

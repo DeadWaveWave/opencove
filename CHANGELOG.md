@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-01
+
+OpenCove 0.5.3 opens terminal file links that used to fail, keeps the CLI and Desktop on their own profile, fixes Install CLI on Windows, and fixes many canvas, agent and terminal issues.
+
+### Added
+
+- Canvas: right-click a folder window and choose Create Space from This Directory to create a top-level Space bound to that folder and its project mount; when the folder is outside every project mount, OpenCove warns and creates nothing. (#757)
+
 ### Changed
 
 - Performance: moving, resizing or renaming a window, and terminal or agent activity on the canvas, no longer redraw the sidebar, the header and the open panels; only the part that shows the change redraws. (#821, #840)
@@ -34,6 +42,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Agent: Claude Code windows no longer show a degraded badge after background task notifications, and show working only while conversation compaction is running; each transition to degraded is now logged with its reason. (#813)
 - CLI: a terminal or agent running on a remote Worker now gets one clear answer, `canvas_unreachable` (exit 4), when it tries to read or change the Home canvas, instead of misleading "not found" or "not running" errors; `opencove whoami` says whether the canvas is reachable. Such a session can no longer attach to the hosting Worker's terminals or read its agents' run state. (#785, #797)
 - Windows: quitting OpenCove asks the Worker it started to finish saving terminal state and release its locks before it exits, as on macOS and Linux, instead of ending it at once; the quit is forced only after the usual stop timeout. Each local Worker start attempt now logs how it ended and how long it took. (#787, #722, #796)
+- Terminal: clicking a file path outside the Space's folder (another worktree, `/tmp`, `~/Downloads`) opens the file, instead of showing a link card with a disabled Open button. For a file outside your approved folders the card offers Open file… (⌘/Ctrl-click goes straight there), and a native dialog asks whether to open only that file or allow its folder. A terminal on a remote Worker never opens a file from this computer instead. (#820)
+- Terminal: a file path or URL next to full-width punctuation such as `（`, `：` or `，` links only the path, not the Chinese text in front of it. (#828)
+- Terminal: a file path that Claude Code or Codex breaks across two lines at the window's right edge opens as one link from either half. (#830)
+- Projects: after adding a project by typing its path instead of choosing Browse, terminals on its canvas start right away instead of failing with "The selected path is outside approved workspaces" until a restart, and file, worktree and open-path actions accept it too. (#819)
+- Projects: when reading saved approvals fails at start-up (for example while the Worker is still starting), the approved project folders are read again on next use, instead of being treated as unapproved until a restart. (#720, #755)
+- Spaces: opening a file into a Space from its explorer or from a terminal link grows the Space and pushes neighbours around where the new window actually lands. (#725, #756)
+- Tasks: the task status menu shows each status in full instead of cutting it to one letter; a select's menu is as wide as its longest option and stays inside the window. (#823)
+- Documents: a pending jump to a line in a document that was closed or replaced in the meantime is dropped instead of lingering. (#809)
 
 ## [0.5.2] - 2026-11-21
 
