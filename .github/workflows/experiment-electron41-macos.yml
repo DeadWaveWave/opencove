@@ -25,11 +25,11 @@ jobs:
       - name: Electron version under test
         run: node -e "console.log('::notice title=Electron::' + require('electron/package.json').version)"
       - run: pnpm build
-      - name: Spark spec and visibility probe
+      - name: macOS E2E shard 3
         continue-on-error: true
         env:
           OPENCOVE_E2E_SKIP_BUILD: '1'
           OPENCOVE_E2E_WINDOW_MODE: inactive
-          OPENCOVE_E2E_RETRIES: '0'
+          OPENCOVE_E2E_RETRIES: '1'
           OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1'
-        run: pnpm exec playwright test tests/e2e/zz-debug-visibility.spec.ts tests/e2e/workspace-canvas.pixel-sparks.spec.ts --trace off
+        run: node scripts/plan-e2e-shards.mjs --os macos --shard 3 --run
