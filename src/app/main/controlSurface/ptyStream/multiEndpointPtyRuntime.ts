@@ -259,7 +259,12 @@ export function createMultiEndpointPtyRuntime(options: {
         return
       }
 
-      getProxy(route.endpointId).write(route.remoteSessionId, input[0])
+      const remote = getProxy(route.endpointId)
+      if (input[1] === undefined) {
+        remote.write(route.remoteSessionId, input[0])
+      } else {
+        remote.write(route.remoteSessionId, input[0], input[1])
+      }
     },
     probeForeground: sessionId => {
       const route = routes.get(sessionId)

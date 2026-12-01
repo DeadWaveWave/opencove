@@ -11,6 +11,7 @@ export function writePtyStreamSession(options: {
   clientId: string
   sessionId: string
   data: string
+  encoding?: 'binary'
   broadcastControlChanged: (sessionId: string) => void
 }): void {
   const session = options.sessions.get(options.sessionId)
@@ -47,7 +48,11 @@ export function writePtyStreamSession(options: {
       })
     }
     if (session.controllerClientId === options.clientId) {
-      options.ptyRuntime.write(options.sessionId, options.data)
+      if (options.encoding) {
+        options.ptyRuntime.write(options.sessionId, options.data, options.encoding)
+      } else {
+        options.ptyRuntime.write(options.sessionId, options.data)
+      }
     }
   })
 }

@@ -431,7 +431,12 @@ export class PtyStreamHub {
     )
   }
 
-  public write(options: { clientId: string; sessionId: string; data: string }): void {
+  public write(options: {
+    clientId: string
+    sessionId: string
+    data: string
+    encoding?: 'binary'
+  }): void {
     writePtyStreamSession({
       clients: this.clients,
       sessions: this.sessions,

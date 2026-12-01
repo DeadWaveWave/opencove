@@ -292,6 +292,7 @@ export class BrowserPtyClient {
         type: 'write',
         sessionId: payload.sessionId,
         data: payload.data,
+        ...(payload.encoding === 'binary' ? { encoding: payload.encoding } : {}),
       })
     ) {
       throw new Error('PTY stream socket changed before write')

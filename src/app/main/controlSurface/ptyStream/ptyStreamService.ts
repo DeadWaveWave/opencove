@@ -22,6 +22,7 @@ import {
   normalizePtyStreamPositiveInt as normalizePositiveInt,
   normalizePtyStreamRole as normalizeRole,
   normalizePtyStreamWriteData as normalizePtyWriteData,
+  normalizePtyStreamWriteEncoding as normalizePtyWriteEncoding,
 } from './ptyStreamMessageValidation'
 import { createPtyStreamPresentationResetBarrier } from './ptyStreamService.presentationResetBarrier'
 import { normalizeTerminalAgentReexecInput } from '../../../../shared/runtime/terminalAgentReexec'
@@ -381,7 +382,13 @@ export function createPtyStreamService(options: {
           return
         }
 
-        hub.write({ clientId: state.clientId, sessionId, data })
+        const encoding = normalizePtyWriteEncoding(message.encoding)
+        if (encoding === null) {
+          closeWithError(ws, 'protocol.invalid_message', 'Invalid write encoding.')
+          return
+        }
+
+        hub.write({ clientId: state.clientId, sessionId, data, ...encoding })
         return
       }
 

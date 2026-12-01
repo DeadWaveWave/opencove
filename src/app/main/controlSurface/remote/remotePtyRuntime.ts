@@ -370,10 +370,11 @@ export function createRemotePtyRuntime(options: {
     spawnTerminalSession,
     spawnSession: async spawnOptions =>
       await spawnRemotePtySession({ spawnOptions, spawnTerminal: spawnTerminalSession }),
-    write: async (sessionId: string, data: string, _encoding: TerminalWriteEncoding = 'utf8') =>
+    write: async (sessionId: string, data: string, encoding: TerminalWriteEncoding = 'utf8') =>
       await writeRemotePtyThroughAttachedSocket({
         sessionId,
         data,
+        encoding,
         ensureSessionAttached,
         getSocket: () => socket,
       }),
