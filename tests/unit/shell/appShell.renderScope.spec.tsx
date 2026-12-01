@@ -1,6 +1,6 @@
 import { appendFileSync } from 'node:fs'
 import React from 'react'
-import { act, render } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import type { Node } from '@xyflow/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
@@ -13,11 +13,14 @@ import {
 import {
   applyRuntimeObservation,
   commitCanvasDocument,
+  setWorkspaceActiveSpace,
   setWorkspaceMinimapVisible,
 } from '../../../src/contexts/workspace/presentation/renderer'
 import { setWorkspaceViewport } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
 import { I18nProvider } from '../../../src/app/renderer/i18n'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
+import { useAgentAttentionStore } from '../../../src/app/renderer/shell/store/useAgentAttentionStore'
+import { useViewportSpaceStore } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/viewportSpace'
 import { readCanvasCommitCounts } from '../../../src/contexts/workspace/presentation/renderer/components/shared/windowCommitProbe'
 import App from '../../../src/app/renderer/shell/AppShell'
 
@@ -26,18 +29,23 @@ import App from '../../../src/app/renderer/shell/AppShell'
  * store write. The goal (#821 item 3): the shell renders only for what it shows, so a canvas
  * document write, or a field the shell does not display, renders none of it.
  *
- * Counted by wrapping the module exports: a wrapper renders exactly when its parent does. The
- * canvas is a stub that counts (its renders are those of `WorkspaceMain`), and hydration is
- * stubbed to "ready": both are boundaries this spec does not measure.
+ * Counted inside each part: the module export is replaced by a component that counts and then
+ * calls the original function component, so the original's hooks belong to the counting component.
+ * It renders when its parent does and also when a subscription inside the original fires, which a
+ * wrapper around it could not see; a leaf of its own (a Space card) is not part of it. The canvas
+ * is a stub that counts (its renders are those of `WorkspaceMain`) and keeps its last props, and
+ * hydration is stubbed to "ready": both are boundaries this spec does not measure.
  */
 const counts = vi.hoisted(() => ({}) as Record<string, number>)
 
 function counted<P extends object>(name: string, Original: React.ComponentType<P>) {
-  return function Counted(props: P): React.JSX.Element {
+  return function Counted(props: P): React.ReactNode {
     counts[name] = (counts[name] ?? 0) + 1
-    return <Original {...props} />
+    return (Original as (props: P) => React.ReactNode)(props)
   }
 }
+
+const canvas = vi.hoisted(() => ({ lastProps: null as Record<string, unknown> | null }))
 
 vi.mock('../../../src/app/renderer/shell/components/AppHeader', async importOriginal => {
   const original = await importOriginal<Record<string, React.ComponentType<object>>>()
@@ -82,8 +90,9 @@ vi.mock('../../../src/app/renderer/shell/components/WorkspaceSearch', async impo
   return { ...original, WorkspaceSearch: counted('Search', original.WorkspaceSearch) }
 })
 vi.mock('../../../src/contexts/workspace/presentation/renderer/components/WorkspaceCanvas', () => ({
-  WorkspaceCanvas: () => {
+  WorkspaceCanvas: (props: Record<string, unknown>) => {
     counts.WorkspaceMain = (counts.WorkspaceMain ?? 0) + 1
+    canvas.lastProps = props
     return null
   },
 }))
@@ -399,6 +408,7 @@ describe('the app shell renders only for what it shows', () => {
       get: (target, key: string) => (key in target ? target[key] : stub()),
     })
     ;(window as unknown as { opencoveApi: unknown }).opencoveApi = api
+    useViewportSpaceStore.setState({ spaceIdByWorkspace: {} })
     useAppStore.setState({
       workspaces: [workspace('a'), workspace('b')],
       activeWorkspaceId: 'a',
@@ -455,6 +465,89 @@ describe('the app shell renders only for what it shows', () => {
     expect(counts.Minimap - before.Minimap).toBeGreaterThan(0)
     expect(counts.Sidebar).toBe(before.Sidebar)
     expect(appCommits()).toBe(appBefore)
+    view.unmount()
+  })
+
+  it('an unanswered agent card renders the sidebar rows and the header activity', async () => {
+    const view = await mount()
+    const before = readCounts()
+    act(() => {
+      useAgentAttentionStore.getState().setNotifications([
+        {
+          kind: 'agent-standby',
+          id: 'n1',
+          sessionId: 'a-agent-session',
+          workspaceId: 'a',
+          workspaceName: 'Project a',
+          workspacePath: '/tmp/a',
+          nodeId: 'a-agent',
+          title: 'agent',
+          taskId: null,
+          taskTitle: null,
+          spaceId: null,
+          spaceName: null,
+          spaceDirectoryPath: null,
+          executionDirectory: '/tmp/a',
+          gitContext: null,
+          pullRequest: null,
+          createdAt: 100,
+        },
+      ])
+    })
+    const after = readCounts()
+    expect(after.Sidebar - before.Sidebar).toBeGreaterThan(0)
+    expect(after.AppHeader - before.AppHeader).toBeGreaterThan(0)
+    act(() => useAgentAttentionStore.getState().setNotifications([]))
+    view.unmount()
+  })
+
+  it('shows what the shell shows of the documents: title, viewport Space, canvas target', async () => {
+    useViewportSpaceStore.setState({ spaceIdByWorkspace: { a: 'a-space', b: 'b-space' } })
+    const view = await mount()
+    expect(document.title).toBe('Project a — OpenCove')
+    expect(screen.getByTestId('app-header-active-space')).toHaveTextContent('Space a')
+    expect(canvas.lastProps).toMatchObject({
+      workspaceId: 'a',
+      workspacePath: '/tmp/a',
+      worktreesRoot: '',
+      activeSpaceId: null,
+    })
+
+    act(() => {
+      useAppStore.getState().setWorkspaceName('a', 'Renamed')
+    })
+    expect(document.title).toBe('Renamed — OpenCove')
+
+    act(() => {
+      useAppStore.getState().setWorkspaceWorktreesRoot('a', '/tmp/a/worktrees')
+      useAppStore.getState().setWorkspaceEnvironmentVariables('a', { KEY: 'value' })
+      setWorkspaceActiveSpace('a', 'a-space')
+    })
+    expect(canvas.lastProps).toMatchObject({
+      worktreesRoot: '/tmp/a/worktrees',
+      environmentVariables: { KEY: 'value' },
+      activeSpaceId: 'a-space',
+    })
+
+    act(() => {
+      useAppStore.getState().setActiveWorkspaceId('b')
+    })
+    expect(document.title).toBe('Project b — OpenCove')
+    expect(screen.getByTestId('app-header-active-space')).toHaveTextContent('Space b')
+    expect(canvas.lastProps).toMatchObject({ workspaceId: 'b', workspacePath: '/tmp/b' })
+
+    act(() => {
+      useAppStore.setState({
+        workspaces: useAppStore
+          .getState()
+          .workspaces.map(item =>
+            item.id === 'b'
+              ? { ...item, spaces: item.spaces.map(space => ({ ...space, name: 'Space b2' })) }
+              : item,
+          ),
+      })
+    })
+    expect(screen.getByTestId('app-header-active-space')).toHaveTextContent('Space b2')
     view.unmount()
   })
 
