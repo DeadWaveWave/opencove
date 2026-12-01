@@ -1,7 +1,7 @@
 name: experiment-766
 on:
   push:
-    branches: [claude/experiment-766-windows-cli]
+    branches: [claude/experiment-766-review-b]
 jobs:
   windows:
     runs-on: windows-2022
