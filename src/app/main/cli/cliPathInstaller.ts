@@ -109,7 +109,7 @@ ELECTRON_RUN_AS_NODE=1 "$ELECTRON_BIN" "$CLI_SCRIPT" "$@"
 `
 }
 
-function buildWindowsWrapperScript(executablePath: string, cliScriptPath: string): string {
+export function buildWindowsWrapperScript(executablePath: string, cliScriptPath: string): string {
   const escapedExecutablePath = quoteCmdSetValue(executablePath)
   const escapedCliScriptPath = quoteCmdSetValue(cliScriptPath)
 
@@ -253,12 +253,20 @@ function resolveWindowsPowerShellCommand(): string {
   return 'powershell.exe'
 }
 
-async function updateWindowsUserPath(targetPath: string, action: 'add' | 'remove'): Promise<void> {
+/** Exported for the Windows spec; production callers use the default `Path`. */
+export async function updateWindowsUserPath(
+  targetPath: string,
+  action: 'add' | 'remove',
+  variableName = 'Path',
+): Promise<void> {
+  if (!/^[A-Za-z0-9_]+$/.test(variableName)) {
+    throw new Error(`Invalid environment variable name: ${variableName}`)
+  }
   const script = `
 $ErrorActionPreference = 'Stop'
 $target = $args[0]
 $action = $args[1]
-$current = [Environment]::GetEnvironmentVariable('Path', 'User')
+$current = [Environment]::GetEnvironmentVariable('${variableName}', 'User')
 if ($null -eq $current) { $current = '' }
 $segments = @($current -split ';' | Where-Object { $_.Trim().Length -gt 0 })
 $normalizedTarget = $target.TrimEnd('\\', '/').ToLowerInvariant()
@@ -271,7 +279,7 @@ foreach ($segment in $segments) {
 if ($action -eq 'add') {
   $nextSegments += $target
 }
-[Environment]::SetEnvironmentVariable('Path', ($nextSegments -join ';'), 'User')
+[Environment]::SetEnvironmentVariable('${variableName}', ($nextSegments -join ';'), 'User')
 `
   await execFileAsync(resolveWindowsPowerShellCommand(), [
     '-NoProfile',
@@ -494,3 +502,17 @@ export async function uninstallCliFromPath(): Promise<CliPathStatusResult> {
   }
   return { installed: false, path: null, healthy: false }
 }
+
+// Seam for the Windows spec; the behaviour arrives with the fix.
+export function buildWindowsPathsFile(
+  _executablePath: string,
+  _cliScriptPath: string,
+): string | null {
+  return null
+}
+
+export async function publishWindowsPathsFile(
+  _launcherPath: string,
+  _executablePath: string,
+  _cliScriptPath: string,
+): Promise<void> {}
