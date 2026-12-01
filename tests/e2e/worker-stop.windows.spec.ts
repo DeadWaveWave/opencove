@@ -4,6 +4,8 @@ import { promisify } from 'node:util'
 import { expect, test } from '@playwright/test'
 import { expectDisposed, startStopFixture } from '../contract/worker-cli/workerStop.helpers'
 
+test.skip(process.platform !== 'win32', 'Windows only: a stop request versus TerminateProcess')
+
 const run = promisify(execFile)
 
 // On Windows SIGTERM is TerminateProcess, so only a stop request can make the Worker run its own
