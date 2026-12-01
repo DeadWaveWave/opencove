@@ -30,6 +30,7 @@ const LOCATIONS = [
   ['bang', 'wow!name'],
   ['caret', 'care^t'],
   ['non-ASCII', 'Ünï cødé 日本'],
+  ['non-ASCII with specials', "Ñandú & Co (x86) 50%PATH%! ^'"],
   ['apostrophe', "O'Brien"],
 ] as const
 

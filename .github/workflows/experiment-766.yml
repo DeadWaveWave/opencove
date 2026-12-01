@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - run: echo skip
+      - run: pnpm install --frozen-lockfile
       - name: Probe PowerShell 5.1 facts
         if: ${{ !cancelled() }}
         shell: powershell
@@ -34,4 +34,4 @@ jobs:
           echo reporter-findstr-errorlevel=%ERRORLEVEL%
       - name: Windows spec
         if: ${{ !cancelled() }}
-        run: echo skipped
+        run: pnpm exec vitest run tests/unit/app/cliPathInstaller.windows.spec.ts --pool=forks --maxWorkers=1

@@ -586,9 +586,10 @@ describe('cliPathInstaller', () => {
       expect(wrapper).toContain('echo [opencove] OpenCove executable not found: !ELECTRON_BIN!')
     })
 
-    it('reads a launcher with non-ASCII paths as UTF-8 and restores the console code page, only then', async () => {
+    it('keeps a non-ASCII launcher ASCII where cmd reads it and loads the paths as UTF-8', async () => {
       const { buildWindowsWrapperScript } =
         await import('../../../src/app/main/cli/cliPathInstaller')
+      const nonAscii = (line: string): boolean => /[^\u0020-\u007e]/.test(line)
 
       const ascii = buildWindowsWrapperScript('C:\\a\\Open.exe', 'C:\\a\\app.asar\\cli.mjs')
       const accented = buildWindowsWrapperScript(
@@ -597,13 +598,19 @@ describe('cliPathInstaller', () => {
       )
 
       expect(ascii).not.toContain('chcp')
+      expect(ascii).not.toContain('OPENCOVE_UTF8_PATHS')
+      expect(ascii).toContain('set "ELECTRON_BIN=C:\\a\\Open.exe"')
       const lines = accented.split('\n')
-      const nonAscii = (line: string): boolean => /[^\u0020-\u007e]/.test(line)
-      const on = lines.findIndex(line => line.startsWith('chcp 65001'))
-      const off = lines.findIndex(line => line.startsWith('chcp %OPENCOVE_CODE_PAGE%'))
-      expect(on).toBeGreaterThan(0)
-      expect(on).toBeLessThan(lines.findIndex(nonAscii))
-      expect(off).toBeGreaterThan(lines.findLastIndex(nonAscii))
+      // cmd misreads every line after a byte above 0x7F, so none may precede the last exit.
+      const lastExit = lines.findLastIndex(line => line.startsWith('exit /b'))
+      expect(lines.findIndex(nonAscii)).toBeGreaterThan(lastExit)
+      expect(accented).toContain('chcp 65001 >nul')
+      expect(lines.filter(line => line.startsWith('chcp %OPENCOVE_CODE_PAGE%'))).toHaveLength(3)
+      expect(accented).toContain(
+        'rem OPENCOVE_UTF8_PATHS=C:\\Jos\u00e9\\Open.exe|C:\\Jos\u00e9\\app.asar',
+      )
+      expect(accented).toContain('rem OPENCOVE_ELECTRON_BIN=C:\\Jos\u00e9\\Open.exe')
+      expect(accented).not.toContain('set "ELECTRON_BIN=C:')
     })
   })
 })
