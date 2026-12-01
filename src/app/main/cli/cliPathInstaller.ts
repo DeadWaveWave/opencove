@@ -17,6 +17,8 @@ const CLI_WRAPPER_OWNER_DESKTOP = 'desktop'
 const CLI_WRAPPER_KIND_KEY = 'OPENCOVE_WRAPPER_KIND'
 const CLI_WRAPPER_ELECTRON_BIN_KEY = 'OPENCOVE_ELECTRON_BIN'
 const CLI_WRAPPER_CLI_SCRIPT_KEY = 'OPENCOVE_CLI_SCRIPT'
+const CLI_WRAPPER_PATHS_FILE_KEY = 'OPENCOVE_PATHS_FILE'
+const CLI_WRAPPER_PATHS_SUFFIX = '.paths'
 
 const execFileAsync = promisify(execFile)
 
@@ -109,36 +111,88 @@ ELECTRON_RUN_AS_NODE=1 "$ELECTRON_BIN" "$CLI_SCRIPT" "$@"
 `
 }
 
+const NON_ASCII = /[^ -~]/
+
+/** The raw, UTF-8 sidecar a launcher with non-ASCII paths loads them from; null when none is needed. */
+export function buildWindowsPathsFile(
+  executablePath: string,
+  cliScriptPath: string,
+): string | null {
+  return NON_ASCII.test(executablePath + cliScriptPath)
+    ? `${executablePath}|${cliScriptPath}\n`
+    : null
+}
+
+/** Exported for the Windows spec. Written before the launcher, removed when it is not needed. */
+export async function publishWindowsPathsFile(
+  launcherPath: string,
+  executablePath: string,
+  cliScriptPath: string,
+): Promise<void> {
+  const contents = buildWindowsPathsFile(executablePath, cliScriptPath)
+  const file = `${launcherPath}${CLI_WRAPPER_PATHS_SUFFIX}`
+  if (contents === null) {
+    await rm(file, { force: true })
+  } else {
+    await writeFile(file, contents, 'utf8')
+  }
+}
+
 export function buildWindowsWrapperScript(executablePath: string, cliScriptPath: string): string {
   const escapedExecutablePath = quoteCmdSetValue(executablePath)
   const escapedCliScriptPath = quoteCmdSetValue(cliScriptPath)
-
-  return `@echo off
-rem ${CLI_WRAPPER_MARKER}
-rem OPENCOVE_INSTALL_OWNER=${CLI_WRAPPER_OWNER_DESKTOP}
-rem OPENCOVE_WRAPPER_KIND=runtime
-rem OPENCOVE_ELECTRON_BIN=${escapedExecutablePath}
-rem OPENCOVE_CLI_SCRIPT=${escapedCliScriptPath}
-
-set "ELECTRON_BIN=${escapedExecutablePath}"
+  // cmd misreads a batch file that holds any byte above 0x7F: from the first lines on, the
+  // statements are cut at the wrong offsets (measured on windows-2022, with and without chcp
+  // 65001, wherever the byte sits). So a launcher with a non-ASCII path stays pure ASCII and
+  // loads both paths from a UTF-8 sidecar with `for /f`, the console code page switched to
+  // UTF-8 for that and restored before anything else runs.
+  const sidecar = buildWindowsPathsFile(executablePath, cliScriptPath) !== null
+  const restoreCodePage = sidecar ? 'chcp %OPENCOVE_CODE_PAGE% >nul\n' : ''
+  const metadata = sidecar
+    ? `rem ${CLI_WRAPPER_PATHS_FILE_KEY}=${CLI_WRAPPER_NAME}.cmd${CLI_WRAPPER_PATHS_SUFFIX}`
+    : `rem ${CLI_WRAPPER_ELECTRON_BIN_KEY}=${escapedExecutablePath}
+rem ${CLI_WRAPPER_CLI_SCRIPT_KEY}=${escapedCliScriptPath}`
+  const loadPaths = sidecar
+    ? `for /f "tokens=2 delims=:." %%c in ('chcp') do set "OPENCOVE_CODE_PAGE=%%c"
+chcp 65001 >nul
+for /f "usebackq tokens=1,2 delims=|" %%a in ("%~f0${CLI_WRAPPER_PATHS_SUFFIX}") do (set "ELECTRON_BIN=%%a" & set "CLI_SCRIPT=%%b")
+`
+    : `set "ELECTRON_BIN=${escapedExecutablePath}"
 set "CLI_SCRIPT=${escapedCliScriptPath}"
+`
 
-if not exist "%ELECTRON_BIN%" (
-  echo [opencove] OpenCove executable not found: %ELECTRON_BIN% 1>&2
-  exit /b 1
-)
+  // Plain statements only. Delayed expansion stays off while a path is set or compared, so `!` is
+  // literal, and it is switched on only to print one, so `&`, `)` and `^` cannot split the line.
+  // A path is read through %VAR% only inside quotes, which cmd never re-parses.
+  return `@echo off
+setlocal DisableDelayedExpansion
+rem ${CLI_WRAPPER_MARKER}
+rem ${CLI_WRAPPER_OWNER_KEY}=${CLI_WRAPPER_OWNER_DESKTOP}
+rem ${CLI_WRAPPER_KIND_KEY}=runtime
+${metadata}
 
-echo "%CLI_SCRIPT%" | findstr /i /c:".asar\\" /c:".asar/" >nul
-if errorlevel 1 (
-  if not exist "%CLI_SCRIPT%" (
-    echo [opencove] CLI entry not found: %CLI_SCRIPT% 1>&2
-    exit /b 1
-  )
-)
+${loadPaths}
+if not exist "%ELECTRON_BIN%" goto :opencove_no_electron
 
-set "ELECTRON_RUN_AS_NODE=1"
+rem A script inside app.asar is read by Electron, not by the file system: skip the existence check.
+if not "%CLI_SCRIPT:.asar\\=%"=="%CLI_SCRIPT%" goto :opencove_run
+if not "%CLI_SCRIPT:.asar/=%"=="%CLI_SCRIPT%" goto :opencove_run
+if not exist "%CLI_SCRIPT%" goto :opencove_no_script
+
+:opencove_run
+${restoreCodePage}set "ELECTRON_RUN_AS_NODE=1"
 "%ELECTRON_BIN%" "%CLI_SCRIPT%" %*
 exit /b %ERRORLEVEL%
+
+:opencove_no_electron
+setlocal EnableDelayedExpansion
+echo [opencove] OpenCove executable not found: !ELECTRON_BIN! 1>&2
+${restoreCodePage}exit /b 1
+
+:opencove_no_script
+setlocal EnableDelayedExpansion
+echo [opencove] CLI entry not found: !CLI_SCRIPT! 1>&2
+${restoreCodePage}exit /b 1
 `
 }
 
@@ -198,15 +252,30 @@ function isDesktopManagedWrapper(wrapper: string): boolean {
   )
 }
 
-async function isWrapperHealthy(wrapper: string): Promise<boolean> {
-  const kind = readMetadataValue(wrapper, CLI_WRAPPER_KIND_KEY)
-  const electronBin = readMetadataPath(wrapper, CLI_WRAPPER_ELECTRON_BIN_KEY)
-  const cliScript = readMetadataPath(wrapper, CLI_WRAPPER_CLI_SCRIPT_KEY)
-
-  if (kind !== 'runtime' || !electronBin || !cliScript) {
-    return false
+/** Where a launcher points: its own metadata, or the sidecar a non-ASCII launcher loads. */
+async function readWrapperTargets(
+  targetPath: string,
+  wrapper: string,
+): Promise<{ electronBin: string; cliScript: string } | null> {
+  if (readMetadataValue(wrapper, CLI_WRAPPER_PATHS_FILE_KEY)) {
+    try {
+      const [electronBin, cliScript] = (
+        await readFile(`${targetPath}${CLI_WRAPPER_PATHS_SUFFIX}`, 'utf8')
+      )
+        .trim()
+        .split('|')
+      return electronBin && cliScript ? { electronBin, cliScript } : null
+    } catch {
+      return null
+    }
   }
 
+  const electronBin = readMetadataPath(wrapper, CLI_WRAPPER_ELECTRON_BIN_KEY)
+  const cliScript = readMetadataPath(wrapper, CLI_WRAPPER_CLI_SCRIPT_KEY)
+  return electronBin && cliScript ? { electronBin, cliScript } : null
+}
+
+async function canRunLauncher(electronBin: string, cliScript: string): Promise<boolean> {
   try {
     await access(electronBin, fsConstants.X_OK)
     await access(cliScript, fsConstants.F_OK)
@@ -214,6 +283,15 @@ async function isWrapperHealthy(wrapper: string): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+async function isWrapperHealthy(targetPath: string, wrapper: string): Promise<boolean> {
+  const targets = await readWrapperTargets(targetPath, wrapper)
+  return (
+    readMetadataValue(wrapper, CLI_WRAPPER_KIND_KEY) === 'runtime' &&
+    targets !== null &&
+    (await canRunLauncher(targets.electronBin, targets.cliScript))
+  )
 }
 
 function resolveInstallCandidates(platform: NodeJS.Platform): string[] {
@@ -253,44 +331,99 @@ function resolveWindowsPowerShellCommand(): string {
   return 'powershell.exe'
 }
 
-/** Exported for the Windows spec; production callers use the default `Path`. */
+// The target, action and variable travel in the environment and the script in -EncodedCommand, so
+// no quoting layer (execFile, PowerShell -Command argument joining, cmd) can change them. Windows
+// PowerShell 5.1 does not pass arguments after `-Command <string>` into $args.
+//
+// The value is read and written through the registry API with DoNotExpandEnvironmentNames, as
+// rustup and Scoop do: [Environment]::Get/SetEnvironmentVariable expands %VAR% entries and writes
+// the result back as REG_SZ. The existing value type is kept (REG_EXPAND_SZ for a new value), and
+// the dummy SetEnvironmentVariable below only exists to broadcast WM_SETTINGCHANGE.
+const WINDOWS_USER_PATH_SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+$name = $env:OPENCOVE_PATH_VARIABLE
+$target = $env:OPENCOVE_PATH_TARGET
+$action = $env:OPENCOVE_PATH_ACTION
+if (-not $name -or -not $target -or ($action -ne 'add' -and $action -ne 'remove')) {
+  throw 'OpenCove PATH update: missing or invalid input'
+}
+function Get-Key([string]$entry) {
+  [Environment]::ExpandEnvironmentVariables($entry).Trim().TrimEnd('\', '/').ToLowerInvariant()
+}
+$options = [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames
+$key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+try {
+  $raw = $key.GetValue($name, $null, $options)
+  $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString
+  if ($null -eq $raw) {
+    $raw = ''
+  } else {
+    $kind = $key.GetValueKind($name)
+    if ($kind -ne 'String' -and $kind -ne 'ExpandString') { throw "Unsupported registry value type: $kind" }
+  }
+  $segments = @($raw -split ';' | Where-Object { $_.Trim().Length -gt 0 })
+  $wanted = Get-Key $target
+  $kept = @($segments | Where-Object { (Get-Key $_) -ne $wanted })
+  if ($action -eq 'add') {
+    if ($kept.Count -ne $segments.Count) { return }
+    $next = $segments + $target
+  } else {
+    if ($kept.Count -eq $segments.Count) { return }
+    $next = $kept
+  }
+  if ($next.Count -eq 0) {
+    $key.DeleteValue($name, $false)
+  } else {
+    $key.SetValue($name, ($next -join ';'), $kind)
+  }
+} finally {
+  $key.Close()
+}
+[Environment]::SetEnvironmentVariable('OPENCOVE_BROADCAST_ONLY', $null, 'User')
+`
+
+function describeExecFailure(error: unknown): string {
+  const failure = error as { code?: unknown; stderr?: unknown; message?: unknown }
+  const stderr = typeof failure.stderr === 'string' ? failure.stderr.trim() : ''
+  const code =
+    typeof failure.code === 'number' || typeof failure.code === 'string' ? failure.code : 'unknown'
+  const detail = stderr || (error instanceof Error ? error.message.split(/\r?\n/)[0] : '')
+  return `PowerShell user PATH update failed (exit code ${code}): ${detail}`.slice(0, 2000)
+}
+
+/** Exported for the Windows spec, which uses a scratch variable; production callers use `Path`. */
 export async function updateWindowsUserPath(
   targetPath: string,
   action: 'add' | 'remove',
   variableName = 'Path',
 ): Promise<void> {
-  if (!/^[A-Za-z0-9_]+$/.test(variableName)) {
-    throw new Error(`Invalid environment variable name: ${variableName}`)
+  try {
+    await execFileAsync(
+      resolveWindowsPowerShellCommand(),
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-EncodedCommand',
+        Buffer.from(WINDOWS_USER_PATH_SCRIPT, 'utf16le').toString('base64'),
+      ],
+      {
+        env: {
+          ...process.env,
+          OPENCOVE_PATH_VARIABLE: variableName,
+          OPENCOVE_PATH_TARGET: targetPath,
+          OPENCOVE_PATH_ACTION: action,
+        },
+        windowsHide: true,
+      },
+    )
+  } catch (error) {
+    const debugMessage = describeExecFailure(error)
+    // oxlint-disable-next-line no-console -- the UI shows a generic error; the log keeps the cause.
+    console.error(`[opencove] ${debugMessage}`)
+    throw createAppError('common.unexpected', { debugMessage })
   }
-  const script = `
-$ErrorActionPreference = 'Stop'
-$target = $args[0]
-$action = $args[1]
-$current = [Environment]::GetEnvironmentVariable('${variableName}', 'User')
-if ($null -eq $current) { $current = '' }
-$segments = @($current -split ';' | Where-Object { $_.Trim().Length -gt 0 })
-$normalizedTarget = $target.TrimEnd('\\', '/').ToLowerInvariant()
-$nextSegments = @()
-foreach ($segment in $segments) {
-  if ($segment.TrimEnd('\\', '/').ToLowerInvariant() -ne $normalizedTarget) {
-    $nextSegments += $segment
-  }
-}
-if ($action -eq 'add') {
-  $nextSegments += $target
-}
-[Environment]::SetEnvironmentVariable('${variableName}', ($nextSegments -join ';'), 'User')
-`
-  await execFileAsync(resolveWindowsPowerShellCommand(), [
-    '-NoProfile',
-    '-NonInteractive',
-    '-ExecutionPolicy',
-    'Bypass',
-    '-Command',
-    script,
-    targetPath,
-    action,
-  ])
 }
 
 async function ensureWindowsUserPathIncludes(dirPath: string): Promise<void> {
@@ -342,7 +475,7 @@ export async function repairLegacyCliLaunchers(): Promise<void> {
           process.platform === 'win32'
             ? buildWindowsWrapperScript(process.execPath, cliScriptPath)
             : buildWrapperScript(process.execPath, cliScriptPath)
-        if (!(await isWrapperHealthy(replacement))) {
+        if (!(await canRunLauncher(process.execPath, cliScriptPath))) {
           return
         }
         const temporary = `${targetPath}.${randomUUID()}.tmp`
@@ -351,6 +484,9 @@ export async function repairLegacyCliLaunchers(): Promise<void> {
           // Defense against older publishers that do not participate in the lock protocol.
           if ((await readWrapperIfOwned(targetPath)) !== wrapper) {
             return
+          }
+          if (process.platform === 'win32') {
+            await publishWindowsPathsFile(targetPath, process.execPath, cliScriptPath)
           }
           await rename(temporary, targetPath)
         } catch {
@@ -372,7 +508,7 @@ export async function resolveCliPathStatus(): Promise<CliPathStatusResult> {
         return null
       }
 
-      return { wrapper, healthy: await isWrapperHealthy(wrapper) }
+      return { wrapper, healthy: await isWrapperHealthy(candidate, wrapper) }
     }),
   )
 
@@ -469,9 +605,12 @@ export async function installCliToPath(): Promise<CliPathStatusResult> {
       ? buildWindowsWrapperScript(process.execPath, cliScriptPath)
       : buildWrapperScript(process.execPath, cliScriptPath)
   await mkdir(dirname(targetPath), { recursive: true })
-  await withCliLauncherLock(targetPath, () =>
-    writeFile(targetPath, script, { encoding: 'utf8', mode: 0o755 }),
-  )
+  await withCliLauncherLock(targetPath, async () => {
+    if (process.platform === 'win32') {
+      await publishWindowsPathsFile(targetPath, process.execPath, cliScriptPath)
+    }
+    await writeFile(targetPath, script, { encoding: 'utf8', mode: 0o755 })
+  })
   if (process.platform === 'win32') {
     await ensureWindowsUserPathIncludes(dirname(targetPath))
   }
@@ -490,6 +629,7 @@ export async function uninstallCliFromPath(): Promise<CliPathStatusResult> {
     const wrapper = await readWrapperIfOwned(target)
     if (wrapper && isDesktopManagedWrapper(wrapper)) {
       await rm(target, { force: true })
+      await rm(`${target}${CLI_WRAPPER_PATHS_SUFFIX}`, { force: true })
       return true
     }
     return false
@@ -502,17 +642,3 @@ export async function uninstallCliFromPath(): Promise<CliPathStatusResult> {
   }
   return { installed: false, path: null, healthy: false }
 }
-
-// Seam for the Windows spec; the behaviour arrives with the fix.
-export function buildWindowsPathsFile(
-  _executablePath: string,
-  _cliScriptPath: string,
-): string | null {
-  return null
-}
-
-export async function publishWindowsPathsFile(
-  _launcherPath: string,
-  _executablePath: string,
-  _cliScriptPath: string,
-): Promise<void> {}
