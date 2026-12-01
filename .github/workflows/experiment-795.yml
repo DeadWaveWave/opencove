@@ -1,0 +1,68 @@
+name: experiment-795
+on:
+  push:
+    branches: [claude/experiment-795-windows]
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      REPEAT: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.6.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+      - name: Target specs
+        shell: bash
+        continue-on-error: true
+        env:
+          CI: '1'
+          OPENCOVE_E2E_SKIP_BUILD: '1'
+          OPENCOVE_E2E_WINDOW_MODE: inactive
+          OPENCOVE_E2E_RETRIES: '0'
+          OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1'
+          OPENCOVE_E2E_TEST_MATCH: '**/workspace-canvas.agent-status-submit.windows.spec.ts,**/workspace-canvas.terminal-wheel-raw-tui.windows.spec.ts,**/zz-status-hookok.windows.spec.ts'
+        run: pnpm exec playwright test --repeat-each $REPEAT --output=test-results/target
+
+      - name: Hook relay spec (real Claude Code hook path on Windows)
+        shell: bash
+        continue-on-error: true
+        env:
+          CI: '1'
+          OPENCOVE_E2E_SKIP_BUILD: '1'
+          OPENCOVE_E2E_WINDOW_MODE: inactive
+          OPENCOVE_E2E_RETRIES: '0'
+          OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1'
+          OPENCOVE_E2E_TEST_MATCH: '**/agent-hook-relay.windows.spec.ts'
+        run: pnpm exec playwright test --output=test-results/relay
+
+      - name: Wheel probes
+        shell: bash
+        continue-on-error: true
+        env:
+          CI: '1'
+          OPENCOVE_E2E_SKIP_BUILD: '1'
+          OPENCOVE_E2E_WINDOW_MODE: inactive
+          OPENCOVE_E2E_RETRIES: '0'
+          OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1'
+          OPENCOVE_E2E_TEST_MATCH: '**/zz-wheel-probe.windows.spec.ts'
+        run: pnpm exec playwright test --output=test-results/probe
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: experiment-795-results
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
