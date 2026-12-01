@@ -107,6 +107,7 @@ describe.runIf(isWindows)('review mutations on the Windows spec', () => {
         }
         console.log(`MUTATION ${m.id} (${m.why}): ${failed.length} failed, ${passed} passed`)
         for (const name of failed) console.log(`  RED ${m.id}: ${name}`)
+        try { const j2 = JSON.parse(readFileSync(out, 'utf8')); const f1 = j2.testResults.flatMap((f: any) => f.assertionResults).find((a: any) => a.status === 'failed'); if (f1) console.log(`  FIRSTFAIL ${m.id}: ${String(f1.failureMessages?.[0]).slice(0, 700)}`) } catch {}
         rmSync(specFile, { force: true })
         rmSync(join('src/app/main/cli', `${mod}.ts`), { force: true })
       },
@@ -144,7 +145,7 @@ function readP3(): { kind: string; value: string | null } {
 describe.runIf(isWindows)('P3 PATH shapes', () => {
   const target = String.raw`C:\Users\x\AppData\Local\OpenCove\bin`
   it('P3a: a 3100-character PATH keeps every entry and its type, add and remove round trip', async () => {
-    const entries = Array.from({ length: 62 }, (_, i) => `C:\\Program Files\\Vendor${String(i).padStart(2, '0')}\\bin;`).join('')
+    const entries = Array.from({ length: 90 }, (_, i) => `C:\\Program Files\\Vendor${String(i).padStart(2, '0')}\\bin;`).join('')
     const original = `${entries}%SystemRoot%\\system32`
     expect(original.length).toBeGreaterThan(2047)
     seedP3('ExpandString', original)

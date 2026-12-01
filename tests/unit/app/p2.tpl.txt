@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -45,9 +45,9 @@ describe.runIf(process.platform === 'win32')('launcher restores the console code
         mkdirSync(join(root, 'bin'), { recursive: true })
         mkdirSync(join(root, 'app'), { recursive: true })
         mkdirSync(join(root, 'fake'), { recursive: true })
-        copyFileSync(process.execPath, join(root, 'fake', 'chcp.exe'))
+        try { linkSync(process.execPath, join(root, 'fake', 'chcp.exe')) } catch { copyFileSync(process.execPath, join(root, 'fake', 'chcp.exe')) }
         const standIn = join(root, 'app', 'node.exe')
-        copyFileSync(process.execPath, standIn)
+        try { linkSync(process.execPath, standIn) } catch { copyFileSync(process.execPath, standIn) }
         const preload = join(root, 'preload.cjs')
         writeFileSync(preload, PRELOAD)
         const log = join(root, 'chcp.log')
@@ -75,9 +75,12 @@ describe.runIf(process.platform === 'win32')('launcher restores the console code
           timeout: 60_000,
         })
 
-        expect(result.status).toBe(kind === 'run' ? 7 : 1)
-        expect(readFileSync(log, 'utf8').split(/\r?\n/).filter(Boolean)).toEqual(['65001', '850'])
-      })
+        let calls: string[] = ['<no log>']
+        try { calls = readFileSync(log, 'utf8').split(/\r?\n/).filter(Boolean) } catch {}
+        const detail = JSON.stringify({ status: result.status, stdout: result.stdout, stderr: result.stderr, calls, err: String(result.error) })
+        expect(result.status, detail).toBe(kind === 'run' ? 7 : 1)
+        expect(calls, detail).toEqual(['65001', '850'])
+      }, 60_000)
     }
   }
 })
