@@ -21,7 +21,7 @@
 
 ## 📣 重要公告
 
-**OpenCove 0.5.2 修复了 Windows 上受支持的 npm 安装无法通过应用内快捷方式启动 Claude Code 的问题。**
+**OpenCove 0.5.3 让以前打不开的终端文件链接可以打开，CLI 和桌面端各自只使用自己的配置，并修复了 Windows 上的安装 CLI。在画布终端中运行 `opencove skill` 了解 Agent 如何使用画布。**
 
 ## 📖 什么是 OpenCove？
 
