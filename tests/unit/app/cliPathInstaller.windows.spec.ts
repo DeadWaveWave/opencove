@@ -13,7 +13,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({
   app: { getPath: () => '', getAppPath: () => '', isPackaged: true },
@@ -24,122 +24,34 @@ const { buildWindowsWrapperScript, publishWindowsPathsFile } =
 
 const isWindows = process.platform === 'win32'
 const SRC = 'src/app/main/cli/cliPathInstaller.ts'
-const ORIG_SPEC = 'tests/unit/app/orig766.windows.txt'
+const ORIG_SPEC = 'tests/unit/app/p2.tpl.txt'
 const IMPORT = "'../../../src/app/main/cli/cliPathInstaller'"
 
 type Mutation = { id: string; why: string; edits: Array<[string, string]> }
 
+const RESTORE = "sidecar ? 'chcp %OPENCOVE_CODE_PAGE% >nul\\n' : ''"
 const MUTATIONS: Mutation[] = [
-  { id: 'M0-none', why: 'control: unmutated copy must be green', edits: [] },
+  { id: 'N0-none', why: 'control: production, restore test', edits: [] },
+  { id: 'N7-no-restore', why: 'no code-page restore anywhere', edits: [[RESTORE, "''"]] },
   {
-    id: 'M1-expand-names',
-    why: 'drop DoNotExpandEnvironmentNames',
-    edits: [
-      [
-        '$options = [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames',
-        '$options = [Microsoft.Win32.RegistryValueOptions]::None',
-      ],
-    ],
+    id: 'N14-noscript-only',
+    why: 'restore dropped on the missing-script exit only',
+    edits: [['echo [opencove] CLI entry not found: !CLI_SCRIPT! 1>&2\n${restoreCodePage}exit /b 1', 'echo [opencove] CLI entry not found: !CLI_SCRIPT! 1>&2\nexit /b 1']],
   },
   {
-    id: 'M2-force-string',
-    why: 'force REG_SZ',
-    edits: [
-      [
-        '$kind = [Microsoft.Win32.RegistryValueKind]::ExpandString',
-        '$kind = [Microsoft.Win32.RegistryValueKind]::String',
-      ],
-      ['$kind = $key.GetValueKind($name)', '$kind = [Microsoft.Win32.RegistryValueKind]::String'],
-    ],
+    id: 'N15-noelectron-only',
+    why: 'restore dropped on the missing-executable exit only',
+    edits: [['echo [opencove] OpenCove executable not found: !ELECTRON_BIN! 1>&2\n${restoreCodePage}exit /b 1', 'echo [opencove] OpenCove executable not found: !ELECTRON_BIN! 1>&2\nexit /b 1']],
   },
   {
-    id: 'M3-no-broadcast',
-    why: 'remove the broadcast',
-    edits: [
-      [
-        "[Environment]::SetEnvironmentVariable('OPENCOVE_BROADCAST_ONLY', $null, 'User')\n",
-        '\n',
-      ],
-    ],
+    id: 'N16-run-only',
+    why: 'restore dropped before running the CLI only',
+    edits: [[':opencove_run\n${restoreCodePage}set', ':opencove_run\nset']],
   },
   {
-    id: 'M4-args',
-    why: 'read $args again, pass them after -Command',
-    edits: [
-      ['$env:OPENCOVE_PATH_TARGET', '$args[0]'],
-      ['$env:OPENCOVE_PATH_ACTION', '$args[1]'],
-      [
-        "'-EncodedCommand',\n        Buffer.from(WINDOWS_USER_PATH_SCRIPT, 'utf16le').toString('base64'),",
-        "'-Command',\n        WINDOWS_USER_PATH_SCRIPT,\n        targetPath,\n        action,",
-      ],
-    ],
-  },
-  {
-    id: 'M5-findstr',
-    why: 'old findstr archive test',
-    edits: [
-      [
-        'if not "%CLI_SCRIPT:.asar\\\\=%"=="%CLI_SCRIPT%" goto :opencove_run\nif not "%CLI_SCRIPT:.asar/=%"=="%CLI_SCRIPT%" goto :opencove_run\n',
-        'echo "%CLI_SCRIPT%" | findstr /i /c:".asar\\\\" /c:".asar/" >nul\nif not errorlevel 1 goto :opencove_run\n',
-      ],
-    ],
-  },
-  {
-    id: 'M6-no-setlocal',
-    why: 'remove setlocal',
-    edits: [['setlocal DisableDelayedExpansion\nrem ${CLI_WRAPPER_MARKER}', 'rem ${CLI_WRAPPER_MARKER}']],
-  },
-  {
-    id: 'M7-no-restore',
-    why: 'remove the code-page restore',
-    edits: [["sidecar ? 'chcp %OPENCOVE_CODE_PAGE% >nul\\n' : ''", "''"]],
-  },
-  {
-    id: 'M8-inline-nonascii',
-    why: 'write the launcher with the non-ASCII path inline instead of the sidecar',
-    edits: [['const NON_ASCII = /[^ -~]/', 'const NON_ASCII = /(?!)/']],
-  },
-  {
-    id: 'M9-key-no-expand',
-    why: 'duplicate check without ExpandEnvironmentVariables',
-    edits: [['[Environment]::ExpandEnvironmentVariables($entry).Trim()', '$entry.Trim()']],
-  },
-  {
-    id: 'M10-no-noop',
-    why: 'add always appends (no-op return dropped)',
-    edits: [['if ($kept.Count -ne $segments.Count) { return }', '']],
-  },
-  {
-    id: 'M11-no-delete',
-    why: 'write an empty value instead of deleting it',
-    edits: [['$key.DeleteValue($name, $false)', "$key.SetValue($name, '', $kind)"]],
-  },
-  {
-    id: 'M12-no-exit-code',
-    why: 'launcher swallows the exit code',
-    edits: [['exit /b %ERRORLEVEL%\n\n:opencove_no_electron', 'exit /b 0\n\n:opencove_no_electron']],
-  },
-  {
-    id: 'M13-no-electron-check',
-    why: 'launcher skips the executable check',
-    edits: [['if not exist "%ELECTRON_BIN%" goto :opencove_no_electron\n', '']],
-  },
-  {
-    id: 'M14-no-archive-skip-for-slash',
-    why: 'forward-slash archive form dropped (spec only uses backslash paths)',
-    edits: [['if not "%CLI_SCRIPT:.asar/=%"=="%CLI_SCRIPT%" goto :opencove_run\n', '']],
-  },
-  {
-    id: 'M15-delayed-echo-off',
-    why: 'error echo uses %VAR% again',
-    edits: [
-      ['setlocal EnableDelayedExpansion\necho [opencove] CLI entry not found: !CLI_SCRIPT! 1>&2', 'echo [opencove] CLI entry not found: %CLI_SCRIPT% 1>&2'],
-    ],
-  },
-  {
-    id: 'M16-sidecar-ignored-in-loader',
-    why: 'sidecar launcher forgets usebackq (quoted path misread)',
-    edits: [['for /f "usebackq tokens=1,2 delims=|"', 'for /f "tokens=1,2 delims=|"']],
+    id: 'N17-delims',
+    why: 'chcp parse without the dot delimiter',
+    edits: [['tokens=2 delims=:."', 'tokens=2 delims=:"']],
   },
 ]
 
@@ -203,121 +115,68 @@ describe.runIf(isWindows)('review mutations on the Windows spec', () => {
   }
 })
 
-// ---------- probes against the real production file ----------
+// ---------- P3: long and oddly spaced PATH values through the production function ----------
 
-describe.runIf(isWindows)('review probes', () => {
-  const scratch = mkdtempSync(join(tmpdir(), 'opencove-probe-'))
-  const node = join(scratch, 'node.exe')
-  try {
-    linkSync(process.execPath, node)
-  } catch {
-    copyFileSync(process.execPath, node)
-  }
-  const preload = join(scratch, 'preload.cjs')
-  writeFileSync(
-    preload,
-    `process.stdout.write(JSON.stringify({ argv: process.argv.slice(1) }))\nprocess.exit(Number(process.env.STANDIN_EXIT || 0))`,
+const { updateWindowsUserPath } = await import('../../../src/app/main/cli/cliPathInstaller')
+
+const P3_NAME = `OPENCOVE_REVIEW_P3_${process.pid}`
+const PS = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+
+function ps(script: string, env: Record<string, string>): string {
+  const r = spawnSync(
+    PS,
+    ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
+    { encoding: 'utf8', env: { ...process.env, ...env } },
   )
+  expect(r.status, r.stderr).toBe(0)
+  return r.stdout
+}
+const SEED = String.raw`$k=[Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment'); $k.DeleteValue($env:T_NAME,$false); if ($env:T_KIND -ne 'none') { $k.SetValue($env:T_NAME,$env:T_VALUE,[Microsoft.Win32.RegistryValueKind]$env:T_KIND) }`
+const READ = String.raw`$k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment'); $v=$k.GetValue($env:T_NAME,$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames); if ($null -eq $v) {'none';''} else {$k.GetValueKind($env:T_NAME).ToString(); [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($v))}`
+function seedP3(kind: string, value: string): void {
+  ps(SEED, { T_NAME: P3_NAME, T_KIND: kind, T_VALUE: value })
+}
+function readP3(): { kind: string; value: string | null } {
+  const [kind, enc] = ps(READ, { T_NAME: P3_NAME }).trim().split(/\r?\n/)
+  return { kind, value: kind === 'none' ? null : Buffer.from(enc ?? '', 'base64').toString() }
+}
 
-  function layout(name: string): { launcher: string; electron: string; root: string } {
-    const root = join(scratch, name)
-    mkdirSync(join(root, 'bin'), { recursive: true })
-    mkdirSync(join(root, 'app'), { recursive: true })
-    const electron = join(root, 'app', 'node.exe')
-    copyFileSync(node, electron)
-    return { launcher: join(root, 'bin', 'opencove.cmd'), electron, root }
-  }
-
-  function runCmd(launcher: string, args: string, cwd?: string) {
-    return spawnSync('cmd.exe', ['/d', '/s', '/c', `"opencove ${args}"`], {
-      encoding: 'utf8',
-      windowsVerbatimArguments: true,
-      cwd,
-      env: {
-        ...process.env,
-        PATH: `${dirname(launcher)};${process.env.PATH}`,
-        NODE_OPTIONS: `--require=${preload}`,
-        STANDIN_EXIT: '7',
-      },
-      timeout: 60_000,
-    })
-  }
-
-  // P1: LF-only batch files can mis-resolve goto labels that straddle a 512-byte boundary.
-  // Sweep the script path length so every label crosses every offset, LF and CRLF.
-  for (const eol of ['LF', 'CRLF'] as const) {
-    it(`P1 label offset sweep (${eol})`, async () => {
-      const bad: string[] = []
-      const { launcher, electron, root } = layout(`sweep${eol}`)
-      let runs = 0
-      for (let pad = 0; pad <= 600; pad += 1) {
-        const dir = 'p'.repeat(pad)
-        const asarScript = join(root, 'app', 'resources', 'app.asar', dir, 'opencove.mjs')
-        const plainScript = join(root, 'app', 'zz.bak', dir, 'opencove.mjs')
-        for (const [kind, script, elec] of [
-          ['run', asarScript, electron],
-          ['noscript', plainScript, electron],
-          ['noelectron', asarScript, join(root, 'app', 'missing.exe')],
-        ] as const) {
-          await publishWindowsPathsFile(launcher, elec, script)
-          let text = buildWindowsWrapperScript(elec, script)
-          if (eol === 'CRLF') text = text.replace(/\n/g, '\r\n')
-          writeFileSync(launcher, text)
-          const r = runCmd(launcher, 'ping')
-          runs += 1
-          const ok =
-            kind === 'run'
-              ? r.status === 7 && r.stdout.includes('"ping"')
-              : r.status === 1 &&
-                r.stderr.includes(kind === 'noscript' ? 'CLI entry not found' : 'executable not found')
-          if (!ok) bad.push(`${kind}@pad${pad}(len ${text.length}) status=${r.status} err=${r.stderr.slice(0, 80).replace(/\r?\n/g, ' ')}`)
-        }
-      }
-      console.log(`PROBE P1 ${eol}: ${runs} runs, ${bad.length} bad`)
-      for (const b of bad.slice(0, 40)) console.log(`  BAD ${eol}: ${b}`)
-    }, 600_000)
-  }
-
-  // P2: code-page restore, observed through a fake chcp.cmd found in the working directory first.
-  // It prints a German line for a bare `chcp` and records every set call.
-  it('P2 code page: parse of a localised chcp line and restore on every exit path', async () => {
-    const fakeDir = join(scratch, 'fakechcp')
-    mkdirSync(fakeDir, { recursive: true })
-    const log = join(fakeDir, 'chcp.log')
-    writeFileSync(
-      join(fakeDir, 'chcp.cmd'),
-      [
-        '@echo off',
-        'if "%~1"=="" (',
-        '  echo Aktive Codepage: 850.',
-        '  exit /b 0',
-        ')',
-        `echo set %*>> "${log}"`,
-        'exit /b 0',
-        '',
-      ].join('\r\n'),
-    )
-    const results: string[] = []
-    for (const kind of ['run', 'noscript', 'noelectron'] as const) {
-      const { launcher, electron, root } = layout(`cp-${kind}`)
-      const script =
-        kind === 'noscript'
-          ? join(root, 'app', 'José.bak', 'opencove.mjs')
-          : join(root, 'app', 'José', 'app.asar', 'opencove.mjs')
-      const elec = kind === 'noelectron' ? join(root, 'app', 'missing.exe') : electron
-      await publishWindowsPathsFile(launcher, elec, script)
-      writeFileSync(launcher, buildWindowsWrapperScript(elec, script))
-      rmSync(log, { force: true })
-      const r = runCmd(launcher, 'ping', fakeDir)
-      let calls = ''
-      try {
-        calls = readFileSync(log, 'utf8').replace(/\r?\n/g, ' | ')
-      } catch {
-        calls = '<no chcp set calls>'
-      }
-      results.push(`${kind}: status=${r.status} chcp-calls=${calls} err=${r.stderr.slice(0, 100).replace(/\r?\n/g, ' ')}`)
-    }
-    for (const line of results) console.log(`PROBE P2 ${line}`)
-    expect(true).toBe(true)
-  }, 120_000)
+describe.runIf(isWindows)('P3 PATH shapes', () => {
+  const target = String.raw`C:\Users\x\AppData\Local\OpenCove\bin`
+  it('P3a: a 3100-character PATH keeps every entry and its type, add and remove round trip', async () => {
+    const entries = Array.from({ length: 62 }, (_, i) => `C:\\Program Files\\Vendor${String(i).padStart(2, '0')}\\bin;`).join('')
+    const original = `${entries}%SystemRoot%\\system32`
+    expect(original.length).toBeGreaterThan(2047)
+    seedP3('ExpandString', original)
+    await updateWindowsUserPath(target, 'add', P3_NAME)
+    const added = readP3()
+    console.log(`PROBE P3a added: kind=${added.kind} length=${added.value?.length}`)
+    expect(added).toEqual({ kind: 'ExpandString', value: `${original};${target}` })
+    await updateWindowsUserPath(target, 'remove', P3_NAME)
+    expect(readP3()).toEqual({ kind: 'ExpandString', value: original })
+  })
+  it('P3b: entries with surrounding spaces, empty segments and a trailing semicolon', async () => {
+    const original = String.raw` C:\a b ; D:\c ;;E:\d;`
+    seedP3('ExpandString', original)
+    await updateWindowsUserPath(target, 'add', P3_NAME)
+    const added = readP3()
+    console.log(`PROBE P3b added: ${JSON.stringify(added)}`)
+    await updateWindowsUserPath(target, 'remove', P3_NAME)
+    const removed = readP3()
+    console.log(`PROBE P3b removed: ${JSON.stringify(removed)} (seed ${JSON.stringify(original)})`)
+    // A target written with surrounding spaces is the same entry.
+    seedP3('ExpandString', String.raw`C:\a;  ${target}  `)
+    await updateWindowsUserPath(target, 'add', P3_NAME)
+    console.log(`PROBE P3b spaced-target add: ${JSON.stringify(readP3())}`)
+    await updateWindowsUserPath(target, 'remove', P3_NAME)
+    console.log(`PROBE P3b spaced-target remove: ${JSON.stringify(readP3())}`)
+    seedP3('none', '')
+  })
+  it('P3c: another user entry that expands to the same folder is removed on uninstall', async () => {
+    seedP3('ExpandString', String.raw`C:\a;%LOCALAPPDATA%\OpenCove\bin;D:\z`)
+    const t = `${process.env.LOCALAPPDATA}\\OpenCove\\bin`
+    await updateWindowsUserPath(t, 'remove', P3_NAME)
+    console.log(`PROBE P3c: ${JSON.stringify(readP3())}`)
+    seedP3('none', '')
+  })
 })
