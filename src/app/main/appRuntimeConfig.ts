@@ -14,7 +14,7 @@ export function isTruthyEnv(rawValue: string | undefined): boolean {
 }
 
 export function configureAppCommandLine(): void {
-  if (process.env['NODE_ENV'] === 'test') {
+  if (process.env['NODE_ENV'] === 'test' && process.env['OPENCOVE_EXPERIMENT_NO_SWITCHES'] !== '1') {
     // GitHub Actions macOS runners often treat the Electron window as
     // occluded/backgrounded even in "normal" mode, which can pause rAF/timers
     // and break pointer-driven E2E interactions.
