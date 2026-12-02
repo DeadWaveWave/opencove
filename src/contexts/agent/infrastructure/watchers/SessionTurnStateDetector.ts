@@ -1,5 +1,8 @@
 import { tracksClaudeConversations } from '../../../../shared/contracts/agentProviderDescriptors'
-import { isClaudeAuxiliaryUser } from '../../../../shared/runtime/agentHook/claudeTranscriptSemantics'
+import {
+  isClaudeAuxiliaryUser,
+  isClaudeCompactionSummary,
+} from '../../../../shared/runtime/agentHook/claudeTranscriptSemantics'
 import type { AgentProviderId, TerminalSessionState } from '@shared/contracts/dto'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -105,7 +108,7 @@ function detectClaudeTurnState(parsed: unknown): TerminalSessionState | null {
   }
 
   if (parsed.type === 'user') {
-    return 'working'
+    return isClaudeCompactionSummary(parsed) ? null : 'working'
   }
 
   return null

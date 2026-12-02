@@ -1,5 +1,6 @@
 import {
   isClaudeAuxiliaryUser,
+  isClaudeCompactionSummary,
   isClaudeTaskNotification,
 } from '../../../../shared/runtime/agentHook/claudeTranscriptSemantics'
 import { createHash } from 'node:crypto'
@@ -17,7 +18,7 @@ export function parseClaudeTranscript(line: string): ClaudeTranscriptRecord | un
   } catch {
     return line.trimStart().startsWith('{') ? { kind: 'queue', operation: 'unknown' } : undefined
   }
-  if (!record || record.isSidechain === true) {
+  if (!record || record.isSidechain === true || isClaudeCompactionSummary(record)) {
     return undefined
   }
   if (record.type === 'queue-operation') {
