@@ -330,7 +330,11 @@ describe('runCapacityRerun', () => {
 
   it('does not re-run when the attempt has no jobs in the answer', async () => {
     const { posts, result } = await rerun(
-      responsesFor('capacity-only-855', { [`GET ${RUN}/attempts/1/jobs`]: {} }),
+      responsesFor('capacity-only-855', {
+        [`GET ${RUN}/attempts/1/jobs`]: {},
+        // Whatever a job read in place of the missing ones would find lost.
+        'GET /repos/acme/app/check-runs/1/annotations': [{ message: 'not acquired by Runner' }],
+      }),
     )
     expect(posts).toEqual([])
     expect(result.decision.stoppedBy).toBe('capacity-only')
