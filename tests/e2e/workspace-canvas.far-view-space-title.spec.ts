@@ -2,9 +2,6 @@ import { expect, test, type Page } from '@playwright/test'
 import { clearAndSeedWorkspace, launchApp, testWorkspacePath } from './workspace-canvas.helpers'
 import { lodOf, setZoom } from './workspace-canvas.far-view.helpers'
 
-const LEFT = 'far-title-left'
-const RIGHT = 'far-title-right'
-
 /** How far the Space's centre sits from the canvas centre, in screen px. */
 async function offCentre(window: Page, spaceId: string): Promise<number> {
   return await window.getByTestId(`workspace-space-region-${spaceId}`).evaluate(region => {
@@ -17,65 +14,160 @@ async function offCentre(window: Page, spaceId: string): Promise<number> {
   })
 }
 
-test.describe('Workspace Canvas - Space title by level of detail', () => {
-  test('far away the title focuses its Space; up close it renames it', async () => {
+interface Box {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+/** Every far name and Space frame on screen, by Space id. */
+async function readFarLayout(window: Page) {
+  return await window.evaluate(() => {
+    const box = (element: Element) => {
+      const rect = element.getBoundingClientRect()
+      return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }
+    }
+    const prefix = 'workspace-far-space-label-'
+    return [...document.querySelectorAll<HTMLElement>(`[data-testid^="${prefix}"]`)].map(label => {
+      const id = label.dataset.testid!.slice(prefix.length)
+      const name = label.querySelector<HTMLElement>('.workspace-far-space-label__name')!
+      return {
+        id,
+        label: box(label),
+        frame: box(document.querySelector(`[data-testid="workspace-space-region-${id}"]`)!),
+        truncated: name.scrollWidth > name.clientWidth + 1,
+      }
+    })
+  })
+}
+
+const overlaps = (a: Box, b: Box) =>
+  Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+  Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
+
+test.describe('Workspace Canvas - Space names by level of detail', () => {
+  test('far away a name only flies to its Space and never covers another; up close the title renames it', async () => {
     const { electronApp, window } = await launchApp()
+    const columns = 3
+    const width = 800
+    const height = 520
+    const gap = 50
+    const names = [
+      'Browser tasks and automation',
+      'Plugins and developer tooling',
+      'Ops',
+      'Workspace interaction details',
+      'Notes',
+      'Agents and their sessions',
+    ]
+    const TARGET = 'dense-5'
 
     try {
+      const spaces = names.map((name, index) => {
+        const x = (index % columns) * (width + gap)
+        const y = Math.floor(index / columns) * (height + gap)
+        return {
+          id: `dense-${index}`,
+          name,
+          directoryPath: testWorkspacePath,
+          nodeIds: [`dense-${index}-note`],
+          rect: { x, y, width, height },
+        }
+      })
       await clearAndSeedWorkspace(
         window,
-        [
-          {
-            id: 'far-title-left-note',
-            title: 'left note',
-            position: { x: 140, y: 160 },
-            width: 320,
-            height: 220,
-            kind: 'note',
-            task: { text: 'Left' },
-          },
-          {
-            id: 'far-title-right-note',
-            title: 'right note',
-            position: { x: 2140, y: 1160 },
-            width: 320,
-            height: 220,
-            kind: 'note',
-            task: { text: 'Right' },
-          },
-        ],
-        {
-          spaces: [
-            {
-              id: LEFT,
-              name: 'Left Space',
-              directoryPath: testWorkspacePath,
-              nodeIds: ['far-title-left-note'],
-              rect: { x: 100, y: 100, width: 640, height: 420 },
-            },
-            {
-              id: RIGHT,
-              name: 'Right Space',
-              directoryPath: testWorkspacePath,
-              nodeIds: ['far-title-right-note'],
-              rect: { x: 2100, y: 1100, width: 640, height: 420 },
-            },
-          ],
-        },
+        spaces.map(space => ({
+          id: `${space.id}-note`,
+          title: `${space.name} note`,
+          position: { x: space.rect.x + 24, y: space.rect.y + 24 },
+          width: 320,
+          height: 220,
+          kind: 'note' as const,
+          task: { text: space.name },
+        })),
+        { spaces },
       )
 
-      const title = window.getByTestId(`workspace-space-label-${RIGHT}`)
-      const renameField = window.getByTestId(`workspace-space-label-input-${RIGHT}`)
-
+      await expect(window.getByTestId('workspace-far-space-labels')).toHaveCount(0)
       await setZoom(window, 0.12)
       await expect.poll(() => lodOf(window)).toBe('far')
-      const before = await offCentre(window, RIGHT)
-      expect(before).toBeGreaterThan(60)
+      await expect(window.getByTestId(`workspace-far-space-label-${TARGET}`)).toBeVisible()
+      const layout = await readFarLayout(window)
+      expect(layout.map(entry => entry.id).sort()).toEqual(spaces.map(space => space.id).sort())
+      const evidence = JSON.stringify(layout)
 
-      await title.click()
+      for (const entry of layout) {
+        // Never wider than its own Space.
+        expect(entry.label.left, `${entry.id} left: ${evidence}`).toBeGreaterThanOrEqual(
+          entry.frame.left - 0.5,
+        )
+        expect(entry.label.right, `${entry.id} right: ${evidence}`).toBeLessThanOrEqual(
+          entry.frame.right + 0.5,
+        )
+        for (const other of layout) {
+          if (other.id === entry.id) {
+            continue
+          }
+          expect(overlaps(entry.label, other.label), `${entry.id}/${other.id}: ${evidence}`).toBe(
+            false,
+          )
+          expect(
+            overlaps(entry.label, other.frame),
+            `${entry.id} on ${other.id}: ${evidence}`,
+          ).toBe(false)
+        }
+      }
+      const byId = new Map(layout.map(entry => [entry.id, entry]))
+      // The top row has the room above and stays outside its frame; the row below has a few
+      // screen px and sinks onto its own frame instead of rising into the Space above.
+      expect(byId.get('dense-0')!.label.bottom).toBeLessThanOrEqual(byId.get('dense-0')!.frame.top)
+      expect(byId.get('dense-3')!.label.bottom).toBeGreaterThan(byId.get('dense-3')!.frame.top)
+      expect(byId.get('dense-3')!.label.top).toBeGreaterThanOrEqual(
+        byId.get('dense-0')!.frame.bottom,
+      )
+
+      // A long name is cut to its Space; pointing at it shows all of it, on top, in place.
+      const long = byId.get('dense-0')!
+      expect(long.truncated, evidence).toBe(true)
+      const longLabel = window.getByTestId('workspace-far-space-label-dense-0')
+      await longLabel.hover()
+      await expect
+        .poll(async () => (await readFarLayout(window)).find(entry => entry.id === long.id))
+        .toMatchObject({ truncated: false })
+      const hovered = (await readFarLayout(window)).find(entry => entry.id === long.id)!
+      expect(Math.abs(hovered.label.left - long.label.left)).toBeLessThan(0.5)
+      expect(Math.abs(hovered.label.top - long.label.top)).toBeLessThan(0.5)
+      expect(hovered.label.right).toBeGreaterThan(long.frame.right)
+      expect(
+        await longLabel.evaluate(element => {
+          const rect = element.getBoundingClientRect()
+          const hit = document.elementFromPoint(rect.right - 4, rect.top + rect.height / 2)
+          return element.contains(hit)
+        }),
+      ).toBe(true)
+
+      // Far away the Space caption, with its rename and its actions, is not there to point at or
+      // to reach with Tab; hovering the name does not bring it back.
+      const farName = window.getByTestId(`workspace-far-space-label-${TARGET}`)
+      const title = window.getByTestId(`workspace-space-label-${TARGET}`)
+      const renameField = window.getByTestId(`workspace-space-label-input-${TARGET}`)
+      await expect(farName).toHaveAccessibleName('Agents and their sessions')
+      await farName.hover()
+      for (const control of [
+        title,
+        window.getByTestId(`workspace-space-files-${TARGET}`),
+        window.getByTestId(`workspace-space-menu-${TARGET}`),
+      ]) {
+        await expect(control).toBeHidden()
+      }
+
+      expect(await offCentre(window, TARGET)).toBeGreaterThan(60)
+      await farName.click()
       await expect(renameField).toHaveCount(0)
-      await expect.poll(() => offCentre(window, RIGHT)).toBeLessThan(24)
+      await expect.poll(() => offCentre(window, TARGET)).toBeLessThan(24)
       await expect.poll(() => lodOf(window)).toBe('near')
+      await expect(farName).toHaveCount(0)
 
       await title.click()
       await expect(renameField).toBeVisible()

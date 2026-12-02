@@ -27,6 +27,7 @@ import { WorkspaceCanvasMenus } from './view/WorkspaceCanvasMenus'
 import { WorkspaceCanvasBackground } from './view/WorkspaceCanvasBackground'
 import { WorkspaceEdgeBeacons } from './view/WorkspaceEdgeBeacons'
 import { WorkspaceFarView } from './view/WorkspaceFarView'
+import { WorkspaceFarSpaceLabels } from './view/WorkspaceFarSpaceLabels'
 import { WorkspaceCanvasHud } from './view/WorkspaceCanvasHud'
 import { WorkspaceCanvasWindows } from './view/WorkspaceCanvasWindows'
 import { WorkspaceMinimapDock } from './view/WorkspaceMinimapDock'
@@ -206,6 +207,11 @@ export function WorkspaceCanvasView({
           openExplorerSpaceId={openExplorerSpaceId}
         />
         <WorkspaceFarView canvasRef={canvasRef} nodes={filteredNodes} />
+        <WorkspaceFarSpaceLabels
+          canvasRef={canvasRef}
+          spaceVisuals={spaceVisuals}
+          spaceFramePreview={spaceFramePreview}
+        />
         <WorkspaceMinimapDock />
         <WorkspaceCanvasControls />
         <WorkspaceEdgeBeacons nodes={filteredNodes} canvasRef={canvasRef} />

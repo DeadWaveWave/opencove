@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - Desktop: OpenCove now runs on Electron 45 (Chromium 156, Node 24) instead of Electron 41, which no longer gets security fixes. macOS 13 (Ventura) or later is now required; on macOS 12 the app does not start. Installers are a few MB smaller. (#858, #864)
 - Notifications: when the system refuses an agent notification, OpenCove now shows its in-app notification card instead, once per waiting agent, even if the in-app banner is turned off. Builds that are not code-signed get no macOS system notifications under Electron 45, so on those builds agent alerts come as in-app cards. (#864)
+- Canvas: in far view a Space's name is now only a way in. Click it, or press Enter, to fly to the Space; it no longer shows the files and … buttons when you point at it, and you rename a Space up close. Names no longer run past their Space or cover other Spaces: a long name is cut to its Space's width and shows in full while you point at it, and when Spaces sit close together a name moves onto its own Space's edge instead of over the one above. (#869)
 
 ### Fixed
 
