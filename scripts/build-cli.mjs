@@ -30,10 +30,10 @@ await build({
     emptyOutDir: true,
     minify: false,
     lib: { entry: resolve(CLI_ENTRY), formats: ['es'], fileName: () => 'opencove.mjs' },
-    rollupOptions: {
+    rolldownOptions: {
       external: id =>
         !id.startsWith('.') && !isAbsolute(id) && !id.startsWith('\0') && !isAlias(id),
-      output: { inlineDynamicImports: true, banner: '#!/usr/bin/env node' },
+      output: { codeSplitting: false, banner: '#!/usr/bin/env node' },
     },
   },
 })

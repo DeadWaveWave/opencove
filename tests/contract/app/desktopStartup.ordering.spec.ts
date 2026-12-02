@@ -1,7 +1,7 @@
 import { posix, resolve } from 'node:path'
 import { build } from 'vite'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
-import { desktopStartupChunk } from '../../../electron.vite.config'
+import { desktopStartupCodeSplitting } from '../../../electron.vite.config'
 
 let entry: string
 const chunks = new Map<string, string>()
@@ -78,8 +78,7 @@ beforeAll(async () => {
           entryFileNames: '[name].js',
           chunkFileNames: '[name]-[hash].js',
           inlineDynamicImports: false,
-          manualChunks: desktopStartupChunk,
-          onlyExplicitManualChunks: false,
+          codeSplitting: desktopStartupCodeSplitting,
         },
       },
     },
@@ -193,3 +192,11 @@ it.each([
     expect(reload).toHaveBeenCalledOnce()
   },
 )
+
+it('keeps the preload helper in its own chunk that imports nothing from the app graph', () => {
+  const helper = [...chunks].filter(([file]) => file.startsWith('modulePreload-'))
+  expect(helper).toHaveLength(1)
+  // Vite prepends the helper to every dynamic import, so it must evaluate without the app graph.
+  expect(helper[0]![1]).not.toMatch(/\bimport\b[^(]*["']\.\//)
+  expect(helper[0]![1]).toContain('preload-helper')
+})

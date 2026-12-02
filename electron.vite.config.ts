@@ -1,7 +1,7 @@
 import { resolve } from 'path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
-import type { Plugin } from 'vite'
+import type { Plugin, Rolldown } from 'vite'
 import { runtimeBuildIdentityPlugin } from './scripts/lib/runtime-build-plugin'
 import {
   MAIN_ENTRIES,
@@ -15,20 +15,40 @@ const resolveEntries = (entries: Record<string, string>): Record<string, string>
     Object.entries(entries).map(([name, path]) => [name, resolve(__dirname, path)]),
   )
 
-/** Keep installation ahead of shared Desktop/Web UI evaluation without installing in Web. */
-export function desktopStartupChunk(id: string): string | undefined {
-  const path = id.replaceAll('\\', '/')
-  // Vite prepends this import ahead of source imports; it must not pull in the app graph.
-  if (id === '\0vite/preload-helper.js') {
-    return 'modulePreload'
-  }
-  if (path.endsWith('/src/app/renderer/bootstrap/desktopApiInstallation.ts')) {
-    return 'desktopApiInstallation'
-  }
-  if (path.endsWith('/src/app/renderer/bootstrap/installDesktopOpenCoveApi.ts')) {
-    return 'desktopBridge'
-  }
-  return undefined
+const normalizeModuleId = (id: string): string => id.replaceAll('\\', '/')
+
+/**
+ * Keep installation ahead of shared Desktop/Web UI evaluation without installing in Web.
+ *
+ * Rolldown groups capture a module's dependencies recursively unless told otherwise
+ * (https://rolldown.rs/in-depth/manual-code-splitting). The installer module must stay alone in its
+ * chunk, otherwise shared modules that the Web graph also imports would drag the installation
+ * side effect into Web. The bridge group keeps recursion on, so the shared contracts it needs
+ * live in `desktopBridge` and the Web entry loads that chunk without running the installer.
+ */
+export const desktopStartupCodeSplitting: Rolldown.CodeSplittingOptions = {
+  groups: [
+    {
+      // Vite prepends this import ahead of source imports; it must not pull in the app graph.
+      name: 'modulePreload',
+      test: id => id === '\0vite/preload-helper.js',
+      includeDependenciesRecursively: false,
+      priority: 3,
+    },
+    {
+      name: 'desktopApiInstallation',
+      test: id =>
+        normalizeModuleId(id).endsWith('/src/app/renderer/bootstrap/desktopApiInstallation.ts'),
+      includeDependenciesRecursively: false,
+      priority: 2,
+    },
+    {
+      name: 'desktopBridge',
+      test: id =>
+        normalizeModuleId(id).endsWith('/src/app/renderer/bootstrap/installDesktopOpenCoveApi.ts'),
+      priority: 1,
+    },
+  ],
 }
 
 export function buildOpenCoveContentSecurityPolicy(isDev: boolean): string {
@@ -103,8 +123,10 @@ export default defineConfig(({ command }) => {
       },
       build: {
         outDir: 'out/main',
-        rollupOptions: {
+        rolldownOptions: {
           input: resolveEntries(MAIN_ENTRIES),
+          // Rolldown defaults to 'auto', which drops the directive the base build emitted.
+          output: { strict: true },
         },
       },
     },
@@ -120,8 +142,9 @@ export default defineConfig(({ command }) => {
       },
       build: {
         outDir: 'out/preload',
-        rollupOptions: {
+        rolldownOptions: {
           input: resolveEntries(PRELOAD_ENTRIES),
+          output: { strict: true },
         },
       },
     },
@@ -129,11 +152,10 @@ export default defineConfig(({ command }) => {
       root: RENDERER_ROOT,
       build: {
         outDir: 'out/renderer',
-        rollupOptions: {
+        rolldownOptions: {
           input: resolveEntries(RENDERER_HTML_ENTRIES),
           output: {
-            manualChunks: desktopStartupChunk,
-            onlyExplicitManualChunks: false,
+            codeSplitting: desktopStartupCodeSplitting,
           },
         },
       },
