@@ -11,7 +11,9 @@ const root = resolve(import.meta.dirname, '../../..')
 function windowsSpecFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const path = join(dir, entry.name)
-    if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : windowsSpecFiles(path)
+    if (entry.isDirectory()) {
+      return entry.name === 'node_modules' ? [] : windowsSpecFiles(path)
+    }
     return /\.windows\.spec\.ts$/.test(entry.name) ? [path] : []
   })
 }
