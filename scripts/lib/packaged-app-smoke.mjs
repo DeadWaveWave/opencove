@@ -87,9 +87,10 @@ export function resolveCliInvocation({ platform, executablePath, resourcesPath, 
 
 /**
  * The environment the packaged app runs in. The packaged app has no profile override (test hooks
- * stay off), so the profile moves with the OS's per-user data root: XDG_CONFIG_HOME on Linux, HOME
- * on macOS. On Windows Electron reads the known-folder API, not APPDATA, so the profile cannot be
- * moved; the plan says so and `assertProfileIsSafeToUse` guards it.
+ * stay off), so the profile moves only where Electron follows the environment: XDG_CONFIG_HOME on
+ * Linux. On macOS Electron ignores HOME and on Windows it reads the known-folder API, not APPDATA
+ * (both measured in CI), so the profile cannot be moved there; the plan says so and
+ * `assertProfileIsSafeToUse` guards it (CI only, fresh profile).
  */
 export function planProfile({ platform, root, inherited }) {
   const p = pathFor(platform)
@@ -108,11 +109,15 @@ export function planProfile({ platform, root, inherited }) {
     }
   }
   if (platform === 'darwin') {
-    const home = p.join(root, 'home')
+    // Measured on macos-15: Electron ignores HOME and uses the passwd home.
+    const home = inherited.HOME
+    if (!home) {
+      throw new Error('HOME is not set; cannot locate the macOS profile.')
+    }
     return {
-      isolated: true,
+      isolated: false,
       userDataDir: p.join(home, 'Library', 'Application Support', 'opencove'),
-      env: { ...base, HOME: home },
+      env: base,
     }
   }
   const appData = inherited.APPDATA
