@@ -19,18 +19,44 @@ const exists = (...present: string[]) => {
 }
 
 describe('packaged app layout per OS', () => {
-  it('finds the unpacked Linux build and its resources', () => {
+  it('smokes the shipped Linux AppImage, extracted under the install root', () => {
     const layout = resolvePackagedLayout({
       platform: 'linux',
       arch: 'x64',
       distDir: '/repo/dist',
-      entries: ['linux-unpacked', 'OpenCove-0.5.3-linux-x86_64.AppImage'],
+      installRoot: '/tmp/s/install',
+      entries: [
+        'linux-unpacked',
+        'OpenCove-0.5.3-linux-x86_64.AppImage.zsync',
+        'OpenCove-0.5.3-linux-arm64.AppImage',
+        'OpenCove-0.5.3-linux-x86_64.AppImage',
+      ],
     })
     expect(layout).toEqual({
-      kind: 'unpacked',
-      executablePath: '/repo/dist/linux-unpacked/OpenCove',
-      resourcesPath: '/repo/dist/linux-unpacked/resources',
+      kind: 'appimage',
+      appImagePath: '/repo/dist/OpenCove-0.5.3-linux-x86_64.AppImage',
+      extractDir: '/tmp/s/install/appimage',
+      executablePath: '/tmp/s/install/appimage/squashfs-root/OpenCove',
+      resourcesPath: '/tmp/s/install/appimage/squashfs-root/resources',
     })
+  })
+
+  it('fails on Linux without an AppImage, naming what it looked for, even if linux-unpacked exists', () => {
+    expect(() =>
+      resolvePackagedLayout({
+        platform: 'linux',
+        arch: 'x64',
+        distDir: '/d',
+        installRoot: '/i',
+        entries: ['linux-unpacked', 'OpenCove-0.5.3-linux-amd64.deb'],
+      }),
+    ).toThrow(/OpenCove-\*-linux-x86_64\.AppImage.*\/d/s)
+  })
+
+  it('throws for a platform it does not know', () => {
+    expect(() =>
+      resolvePackagedLayout({ platform: 'freebsd', arch: 'x64', distDir: '/d', entries: [] }),
+    ).toThrow(/Unsupported platform.*freebsd/)
   })
 
   it('picks the macOS directory that matches the architecture', () => {
@@ -55,9 +81,10 @@ describe('packaged app layout per OS', () => {
       distDir: 'C:\\repo\\dist',
       installRoot: 'C:\\Temp\\smoke',
       entries: [
-        'OpenCove-0.5.3-win-x64.exe',
         'OpenCove-0.5.3-win-x64.exe.blockmap',
         'win-unpacked',
+        'OpenCove-Setup.exe',
+        'OpenCove-0.5.3-win-x64.exe',
       ],
     })
     expect(layout).toEqual({
@@ -79,12 +106,6 @@ describe('packaged app layout per OS', () => {
         entries: ['win-unpacked'],
       }),
     ).toThrow(/installer/i)
-  })
-
-  it('says what is missing when the build output is absent', () => {
-    expect(() =>
-      resolvePackagedLayout({ platform: 'linux', arch: 'x64', distDir: '/d', entries: [] }),
-    ).toThrow(/linux-unpacked.*\/d/s)
   })
 
   it('passes the NSIS silent switches with /D last and unquoted', () => {
@@ -109,6 +130,16 @@ describe('bundled CLI invocation', () => {
       args: ['/r/resources/app.asar/out/cli/opencove.mjs'],
       env: { ELECTRON_RUN_AS_NODE: '1' },
     })
+  })
+
+  it('prefers app.asar when both app.asar and app exist, like resolvePackagedAppRoot', () => {
+    const invocation = resolveCliInvocation({
+      platform: 'linux',
+      executablePath: '/r/OpenCove',
+      resourcesPath: '/r/resources',
+      exists: exists('/r/resources/app', '/r/resources/app.asar'),
+    })
+    expect(invocation.args).toEqual(['/r/resources/app.asar/out/cli/opencove.mjs'])
   })
 
   it('falls back to an unpacked app folder, like resolvePackagedAppRoot', () => {
@@ -141,6 +172,8 @@ describe('profile isolation', () => {
     OPENCOVE_USER_DATA_DIR: '/real',
     ELECTRON_RUN_AS_NODE: '1',
     HOME: '/home/dev',
+    GITHUB_TOKEN: 'ghs_x',
+    GH_TOKEN: 'ghp_y',
   }
 
   it('moves the Linux profile under the scratch root through XDG_CONFIG_HOME', () => {
@@ -178,6 +211,25 @@ describe('profile isolation', () => {
     expect(env['OPENCOVE_USER_DATA_DIR']).toBeUndefined()
     expect(env['ELECTRON_RUN_AS_NODE']).toBeUndefined()
     expect(env['PATH']).toBe('/usr/bin')
+  })
+
+  it('keeps GitHub tokens out of the app, its terminals and the old release', () => {
+    for (const platform of ['linux', 'darwin', 'win32'] as const) {
+      const { env } = planProfile({
+        platform,
+        root: '/tmp/s',
+        inherited: { ...inherited, APPDATA: 'C:\\a' },
+      })
+      expect(env['GITHUB_TOKEN']).toBeUndefined()
+      expect(env['GH_TOKEN']).toBeUndefined()
+    }
+  })
+
+  it('throws when HOME (macOS) or APPDATA (Windows) is missing', () => {
+    expect(() => planProfile({ platform: 'darwin', root: '/s', inherited: {} })).toThrow(/HOME/)
+    expect(() => planProfile({ platform: 'win32', root: 'C:\\s', inherited: {} })).toThrow(
+      /APPDATA/,
+    )
   })
 
   it('reports that Windows cannot be moved, because Electron reads the known folder, not APPDATA', () => {
@@ -250,6 +302,11 @@ describe('previous release selection', () => {
     draft: false,
     prerelease: false,
     assets: [
+      {
+        name: `OpenCove-${tag.slice(1)}-linux-x86_64.AppImage.zsync`,
+        browser_download_url: `z/${tag}`,
+      },
+      { name: `OpenCove-${tag.slice(1)}-linux-arm64.AppImage`, browser_download_url: `a/${tag}` },
       { name: `OpenCove-${tag.slice(1)}-linux-x86_64.AppImage`, browser_download_url: `u/${tag}` },
       { name: `OpenCove-${tag.slice(1)}-linux-amd64.deb`, browser_download_url: `d/${tag}` },
     ],
@@ -285,6 +342,14 @@ describe('previous release selection', () => {
   it('skips a release that carries no Linux AppImage and takes the next', () => {
     const selected = selectPreviousRelease({
       releases: [release('v0.5.3', { assets: [] }), release('v0.5.2')],
+      currentTag: 'v0.6.0',
+    })
+    expect(selected).toMatchObject({ found: true, tag: 'v0.5.2' })
+  })
+
+  it('copes with a release that has no assets list', () => {
+    const selected = selectPreviousRelease({
+      releases: [{ tag_name: 'v0.5.3', draft: false, prerelease: false }, release('v0.5.2')],
       currentTag: 'v0.6.0',
     })
     expect(selected).toMatchObject({ found: true, tag: 'v0.5.2' })
@@ -362,6 +427,60 @@ describe('check runner and verdict', () => {
     ])
   })
 
+  it('keeps a skip a skip: a skipped check without a reason still fails the verdict', async () => {
+    const results = await runChecks([
+      { id: 'previous-release', run: async () => ({ skipped: true, detail: '' }) },
+    ])
+    expect(results[0]?.status).toBe('skipped')
+    expect(createVerdict(results).ok).toBe(false)
+    const withReason = await runChecks([
+      { id: 'previous-release', run: async () => ({ skipped: true, detail: 'no stable' }) },
+    ])
+    expect(createVerdict(withReason).ok).toBe(true)
+  })
+
+  it('runs a dependent only after every dependency passed: not after a skip, a not-run or an unknown id', async () => {
+    const ran: string[] = []
+    const mark = (id: string) => async () => {
+      ran.push(id)
+      return { detail: '' }
+    }
+    const results = await runChecks([
+      { id: 'a', run: async () => ({ skipped: true, detail: 'because' }) },
+      { id: 'b', needs: ['missing'], run: mark('b') },
+      { id: 'c', needs: ['a'], run: mark('c') },
+      { id: 'd', needs: ['b'], run: mark('d') },
+    ])
+    expect(ran).toEqual([])
+    expect(results.map(result => result.status)).toEqual([
+      'skipped',
+      'not-run',
+      'not-run',
+      'not-run',
+    ])
+    expect(results[2]?.detail).toBe('needs a, which did not pass')
+  })
+
+  it('reports each result as it is made', async () => {
+    const seen: string[] = []
+    await runChecks([{ id: 'x', run: async () => ({ detail: 'ok' }) }], {
+      onResult: result => seen.push(`${result.id}:${result.status}`),
+    })
+    expect(seen).toEqual(['x:passed'])
+  })
+
+  it('keeps a thrown non-Error as its text', async () => {
+    const results = await runChecks([
+      {
+        id: 'x',
+        run: async () => {
+          throw 'plain text'
+        },
+      },
+    ])
+    expect(results[0]?.detail).toBe('plain text')
+  })
+
   it('fails the verdict and names each failed check with its detail', () => {
     const verdict = createVerdict([
       { id: 'window', status: 'passed', detail: 'ok' },
@@ -373,7 +492,10 @@ describe('check runner and verdict', () => {
     expect(verdict.message).toContain('terminal')
     expect(verdict.message).toContain('no output within 20s')
     expect(verdict.message).toContain('cli')
-    expect(verdict.message).not.toMatch(/failed:.*window/)
+    const [headline] = verdict.message.split('\n')
+    expect(headline).toBe(
+      'Packaged app smoke FAILED: terminal (no output within 20s); persistence (needs terminal); cli (exit 1)',
+    )
   })
 
   it('fails the verdict when a check was never run, even though nothing failed', () => {
