@@ -219,6 +219,8 @@ workspace 画布文档（节点、Space、活动 Space、Space 归档记录、�
 
 Ubuntu job 的 Playwright 浏览器都经 `.github/actions/install-playwright-browsers` 安装：apt 下载的 `.deb` 存进 Actions 缓存（按 runner 镜像版本、浏览器和 Playwright 版本分键），安装前归档目录里已有的每个 `.deb` 都先按刚更新的签名包索引校验 SHA256，不符的删掉重下（apt 自己只比较大小），所以 runner 的 apt 镜像只需提供包索引（约 13 MB）和缓存缺少的包；镜像变慢时安装步骤仍在 15 分钟后失败（#749）。新增需要浏览器的 Ubuntu job 也用这个 action（`tests/unit/scripts/ci-e2e-browser-provisioning.spec.ts` 检查现有两处）。
 
+发布构建的打包应用 smoke：`release.yml` 的每个构建 job（nightly 经它调用）在构建后运行 `scripts/smoke-packaged-app.mjs`，启动打包产物（Windows 为静默安装的 NSIS 安装包），不开启任何测试钩子，断言窗口渲染、终端输出回到应用（node-pty）、重启后节点仍在（better-sqlite3）、内置 CLI 以安装 launcher 的方式应答；Linux 另外下载上一个稳定版的 AppImage 写入数据，再用新构建打开同一 profile。Linux 在隔离 profile 中运行；macOS 与 Windows 的 Electron 不跟随环境变量，只在 CI 且 profile 不存在时运行。检查失败时 job 失败并点名检查项。逻辑在 `scripts/lib/packaged-app-smoke.mjs`（单测 `tests/unit/scripts/packaged-app-smoke.spec.ts`）。构建未签名，该检查不对签名作任何断言。
+
 E2E 选组规则维护在 `scripts/precommit-e2e-selection.mjs`。快速门禁输出选中组、原因和测试文件，固定覆盖启动、终端创建、重启后可输入；插件、共享窗口、Space、设置、连接、Sidebar 和文件相关改动追加对应组。删除、重命名、CSS、配置与未知源码也必须参与判断；未知范围扩大代表组并明确提示，不能静默跳过。代表组选取不等于完整依赖分析：开发者仍须为本次修改的不变量补跑直接相关用例。
 
 持久化与迁移、启动/退出恢复、IPC/认证、Worker 所有权与生命周期变更，应新增或加强 contract/integration 覆盖，并运行已有真实边界/恢复旅程，不能仅以普通冒烟通过代替。共享窗口几何或依赖/构建变更也须选择对应回归层。曾捕获真实产品缺陷的测试优先进入快速组；睡眠、窗口焦点和测试夹具导致的失败按环境问题定位，不用重试或放宽断言掩盖。
