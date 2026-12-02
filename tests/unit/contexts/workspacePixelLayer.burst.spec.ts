@@ -14,6 +14,27 @@ const node = {
 }
 
 describe('explicit node-close burst', () => {
+  // A late first frame (a compositor stall, macOS Electron 45 in CI) must not consume the
+  // afterimage: its clock starts at the first frame that paints it, like the sparks.
+  it('starts the clock at the first painted frame, not at the close', () => {
+    const burst = createPixelBurst()
+    burst.announce(node, viewport, 0)
+    const first = burst.sample(viewport, 5_000)
+    expect(first).toHaveLength(1)
+    expect(first[0]?.age).toBe(0)
+    expect(burst.sample(viewport, 5_100)[0]?.age).toBe(100)
+    expect(burst.hasPending(5_000 + PIXEL_BURST_MS - 1)).toBe(true)
+    expect(burst.sample(viewport, 5_000 + PIXEL_BURST_MS)).toEqual([])
+  })
+
+  it('does not start the clock while the burst is off screen, and keeps it pending', () => {
+    const burst = createPixelBurst()
+    burst.announce(node, viewport, 0)
+    expect(burst.sample({ ...viewport, x: -10_000 }, 3_000)).toEqual([])
+    expect(burst.hasPending(3_000)).toBe(true)
+    expect(burst.sample(viewport, 3_050)[0]?.age).toBe(0)
+  })
+
   it('captures a copy in world coordinates and follows later pan and zoom after the node is gone', () => {
     const burst = createPixelBurst()
     const source = structuredClone(node)
