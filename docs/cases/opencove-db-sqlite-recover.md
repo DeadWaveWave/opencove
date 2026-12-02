@@ -19,7 +19,7 @@ Pick the target workspace with one of:
 
 ```bash
 sqlite3 /path/to/opencove.db ".recover" > /path/to/opencove-recover.sql
-pnpm recover:opencove-db -- \
+pnpm recover:opencove-db \
   --recover-sql /path/to/opencove-recover.sql \
   --source-db /path/to/opencove.db \
   --output-db /path/to/opencove-rebuilt.db \

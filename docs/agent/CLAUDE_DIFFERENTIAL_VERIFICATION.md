@@ -16,7 +16,7 @@ reason. Ordinary CI does not require historical commits and does not run this fu
 The fixed corpus runs in ordinary CI from committed JSON traces:
 
 ```sh
-pnpm test -- --run tests/unit/app/claudeNonClearCompatibility.spec.ts --maxWorkers=1
+pnpm test --run tests/unit/app/claudeNonClearCompatibility.spec.ts --maxWorkers=1
 ```
 
 To deliberately update the reviewed expectations, generate them from the chosen main
@@ -49,7 +49,7 @@ The clear-safety property suite runs in ordinary CI and needs no baseline ref. R
 whenever changing clear transitions, readiness receipts, or conversation fencing:
 
 ```sh
-pnpm test -- --run tests/unit/contexts/claudeClearProperty.spec.ts tests/unit/contexts/claudeClearFirstOrdering.spec.ts tests/unit/app/claudeClearFirstIngress.spec.ts tests/unit/contexts/claudeConversationPending.spec.ts tests/unit/app/claudeClearSuccessor.spec.ts tests/unit/app/claudeClearInputEvidence.spec.ts --maxWorkers=1
+pnpm test --run tests/unit/contexts/claudeClearProperty.spec.ts tests/unit/contexts/claudeClearFirstOrdering.spec.ts tests/unit/app/claudeClearFirstIngress.spec.ts tests/unit/contexts/claudeConversationPending.spec.ts tests/unit/app/claudeClearSuccessor.spec.ts tests/unit/app/claudeClearInputEvidence.spec.ts --maxWorkers=1
 ```
 
 It uses five fixed seeds and 5,000 sequences, including reused IDs, early successor
@@ -99,7 +99,7 @@ fixed seeds and deletion-minimized input tapes. Run the fixed pending-watcher re
 alongside the property suite when changing this boundary:
 
 ```sh
-pnpm test -- --run tests/unit/app/claudeClearPendingWatcher.spec.ts tests/unit/contexts/claudeClearReference.spec.ts tests/unit/contexts/claudeConversationEvidence.spec.ts tests/unit/contexts/claudeClearProperty.spec.ts --maxWorkers=1
+pnpm test --run tests/unit/app/claudeClearPendingWatcher.spec.ts tests/unit/contexts/claudeClearReference.spec.ts tests/unit/contexts/claudeConversationEvidence.spec.ts tests/unit/contexts/claudeClearProperty.spec.ts --maxWorkers=1
 ```
 
 clear reference 只从输入流维护认证 namespace、retired identity、未决活动和 receipt，

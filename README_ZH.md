@@ -127,7 +127,12 @@ opencove worker start --hostname 0.0.0.0 --web-ui-password 'change-me'
 #### 环境依赖
 
 - Node.js `>= 22.12.0`
-- pnpm `9.6.0`
+- pnpm `12`，即 `package.json` 中 `packageManager` 固定的版本。执行一次 `corepack enable`（Corepack 随 Node.js 提供；Node.js 25 及以上需先执行 `npm install -g corepack`），首次使用时会自动下载固定版本的 pnpm。如果 `PATH` 上已有其他 pnpm（通过 npm、Homebrew 或独立安装包安装的 pnpm 9 或更早版本），请先卸载它，或执行 `corepack enable --overwrite`，让 `pnpm` 命令指向 Corepack；用 `pnpm --version` 确认。
+- Python 3，`node-gyp` 编译原生模块（`node-pty`、`better-sqlite3`）时需要。
+- 编译这些原生模块所需的 C/C++ 工具链：
+  - **macOS**：Xcode Command Line Tools（`xcode-select --install`）。
+  - **Linux**：`make`、`g++` 和 `python3`（Debian、Ubuntu：`sudo apt install build-essential python3`）。
+  - **Windows**：Visual Studio 2022 Build Tools，勾选 **使用 C++ 的桌面开发** 工作负载，其中包含 MSVC v143、Windows SDK 和 MSVC Spectre 缓解库。CI 与发布构建使用这个版本（`windows-2022`）；Visual Studio 2026 尚未验证。
 - （推荐）全局安装 `Codex` 或 `Claude Code` 以充分体验完整的 Agent 工作流。
 
 #### 构建步骤
