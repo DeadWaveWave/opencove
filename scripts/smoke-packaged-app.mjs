@@ -136,30 +136,43 @@ async function launchApp({ layout, plan, label }) {
     env: plan.env,
     timeout: 60_000,
   })
-  const crashes = []
-  const window = await app.firstWindow({ timeout: 60_000 })
-  window.on('crash', () => crashes.push('renderer crashed'))
-  await window.waitForSelector(SHELL_SELECTOR, { state: 'visible', timeout: 60_000 })
-  if (crashes.length > 0) {
-    throw new Error(crashes.join(', '))
+  let stderrTail = ''
+  app.process().stderr?.on('data', chunk => {
+    stderrTail = (stderrTail + chunk).slice(-800)
+  })
+  try {
+    const crashes = []
+    const window = await app.firstWindow({ timeout: 60_000 })
+    window.on('crash', () => crashes.push('renderer crashed'))
+    // Before anything else touches the profile: this is the packaged build, without test hooks,
+    // running in the profile the smoke chose.
+    const facts = await app.evaluate(({ app: electronApp }) => ({
+      userData: electronApp.getPath('userData'),
+      packaged: electronApp.isPackaged,
+      nodeEnv: process.env.NODE_ENV ?? null,
+    }))
+    if (!facts.packaged) {
+      throw new Error('the app reports isPackaged=false; this is not the packaged build')
+    }
+    if (facts.nodeEnv === 'test') {
+      throw new Error('NODE_ENV=test reached the packaged app; test hooks must stay off')
+    }
+    if (realpathSync(facts.userData) !== realpathSync(plan.userDataDir)) {
+      throw new Error(
+        `the app uses profile ${facts.userData}, not the expected ${plan.userDataDir}; stopping before touching it`,
+      )
+    }
+    await window.waitForSelector(SHELL_SELECTOR, { state: 'visible', timeout: 60_000 })
+    if (crashes.length > 0) {
+      throw new Error(crashes.join(', '))
+    }
+    return app
+  } catch (error) {
+    app.process().kill('SIGKILL')
+    const message = error instanceof Error ? error.message : String(error)
+    const tail = stderrTail.trim()
+    throw new Error(`${message}${tail ? `\n  app stderr (tail): ${tail}` : ''}`, { cause: error })
   }
-  const facts = await app.evaluate(({ app: electronApp }) => ({
-    userData: electronApp.getPath('userData'),
-    packaged: electronApp.isPackaged,
-    nodeEnv: process.env.NODE_ENV ?? null,
-  }))
-  if (!facts.packaged) {
-    throw new Error('the app reports isPackaged=false; this is not the packaged build')
-  }
-  if (facts.nodeEnv === 'test') {
-    throw new Error('NODE_ENV=test reached the packaged app; test hooks must stay off')
-  }
-  if (realpathSync(facts.userData) !== realpathSync(plan.userDataDir)) {
-    throw new Error(
-      `the app uses profile ${facts.userData}, not the expected ${plan.userDataDir}; stopping before touching it`,
-    )
-  }
-  return app
 }
 
 async function quitApp(app) {
@@ -275,6 +288,10 @@ async function main() {
     }
     const cli = createCli({ layout, plan })
     const state = { app: null, spaceId: null }
+    const ensureSpace = async () => {
+      state.spaceId ??= (await addProject(cli, path.join(root, 'project'))).spaceId
+      return state.spaceId
+    }
     const token = `smoke-${Date.now().toString(36)}`
     const probe = buildTerminalProbe({
       platform,
@@ -294,8 +311,7 @@ async function main() {
         id: 'terminal',
         needs: ['window'],
         run: async () => {
-          const { spaceId } = await addProject(cli, path.join(root, 'project'))
-          state.spaceId = spaceId
+          const spaceId = await ensureSpace()
           const created = await cli([
             'node',
             'create',
@@ -320,7 +336,7 @@ async function main() {
       },
       {
         id: 'persistence',
-        needs: ['terminal'],
+        needs: ['window'],
         run: async () => {
           await cli([
             'node',
@@ -444,9 +460,11 @@ async function main() {
   }
 }
 
-main().catch(error => {
-  process.stderr.write(
-    `Packaged app smoke FAILED before the checks ran: ${error instanceof Error ? error.message : String(error)}\n`,
-  )
-  process.exitCode = 1
-})
+main()
+  .catch(error => {
+    process.stderr.write(
+      `Packaged app smoke FAILED before the checks ran: ${error instanceof Error ? error.message : String(error)}\n`,
+    )
+    process.exitCode = 1
+  })
+  .finally(() => process.exit(process.exitCode ?? 0))
