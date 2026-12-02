@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import ts from 'typescript'
+import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
 
 // S9 of #647, Decision 3 (PR 5): the view's props are render values and the handlers of React Flow

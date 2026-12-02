@@ -1,6 +1,6 @@
 // Parsing for the compatibility registry check: `@compat` markers, typed `compat:` anchors and
 // the unmarked compatibility signals that the ratchet counts. Pure functions over source text.
-import ts from 'typescript'
+import ts from 'typescript6'
 
 export const SIGNAL_RULES = ['keyword', 'storage-prefix', 'client-features']
 
