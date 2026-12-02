@@ -66,6 +66,14 @@ updates:
       - dependency-name: '@playwright/test'
         update-types:
           - 'version-update:semver-minor'
+      # happy-dom 21 在单测中带来 11 个原因不明的失败（#858 已决定暂不升级），需单独排查后再升
+      - dependency-name: 'happy-dom'
+        update-types:
+          - 'version-update:semver-major'
+      # @xyflow/react 13 牵涉画布核心约 30 个生产文件和 60–70 个测试文件，且没有可度量的收益（#858 已决定暂不升级）
+      - dependency-name: '@xyflow/react'
+        update-types:
+          - 'version-update:semver-major'
     labels:
       - 'dependencies'
       - 'npm'
