@@ -53,6 +53,7 @@ function trackedMacOnlyE2E(): string[] {
 
 const CONCURRENCY = "cancel-in-progress: ${{ github.event_name == 'pull_request' }}"
 const POST_MERGE_ONLY = "if: github.event_name != 'pull_request'"
+const PULL_REQUESTS_ONLY_CONDITION = "github.event_name == 'pull_request'"
 const E2E_COMMAND = 'node scripts/run-macos-platform-e2e.mjs'
 const E2E_STEP = 'macOS-only and core E2E files'
 
@@ -159,8 +160,10 @@ function macosPlatformProblems(workflow: string): string[] {
   const problems: string[] = []
   const job = jobText(workflow, 'macos-platform')
   const step = stepText(job, E2E_STEP)
-  if (jobLevel(job, 'if')) {
-    problems.push('macos-platform must run on every event')
+  if (jobLevel(job, 'if') !== PULL_REQUESTS_ONLY_CONDITION) {
+    problems.push(
+      `macos-platform must run on pull requests only: if: ${PULL_REQUESTS_ONLY_CONDITION}`,
+    )
   }
   if (!/^ {8}run: node scripts\/run-macos-platform-e2e\.mjs$/m.test(step)) {
     problems.push(`${E2E_STEP}: the command must be exactly "${E2E_COMMAND}"`)
@@ -210,8 +213,10 @@ function statusProblems(workflow: string): string[] {
   }
   // A job that push runs skip has the result `skipped` in the needs context, which the status
   // report counts as not green (report-main-ci-status.spec.ts), so main-status must not wait for it.
-  const skippedOnPush = ids.filter(
-    id => jobLevel(jobText(workflow, id), 'if') === "github.event_name != 'push'",
+  const skippedOnPush = ids.filter(id =>
+    [PULL_REQUESTS_ONLY_CONDITION, "github.event_name != 'push'"].includes(
+      jobLevel(jobText(workflow, id), 'if') ?? '',
+    ),
   )
   const expected = ids
     .filter(
@@ -223,8 +228,14 @@ function statusProblems(workflow: string): string[] {
       `main-status needs must be ${expected.join(', ')} (got ${needsOf(job).join(', ')})`,
     )
   }
-  if (!/^ {4}permissions:\n {6}contents: read\n {6}actions: read\n {6}issues: write\n/m.test(job)) {
-    problems.push('main-status permissions must be contents: read, actions: read, issues: write')
+  if (
+    !/^ {4}permissions:\n {6}contents: read\n {6}actions: read\n {6}checks: read\n {6}issues: write\n/m.test(
+      job,
+    )
+  ) {
+    problems.push(
+      'main-status permissions must be contents: read, actions: read, checks: read, issues: write',
+    )
   }
   if (/continue-on-error/.test(job)) {
     problems.push('main-status must have no continue-on-error, at job or step level')
@@ -330,10 +341,10 @@ function nightlyProblems(workflow: string): string[] {
   return problems
 }
 
-const mutate = (workflow: string, from: string, to: string): string => {
-  expect(workflow, `mutation target ${from}`).toContain(from)
-  return workflow.replace(from, to)
-}
+// A mutation whose target is gone yields text no guard can read, so that the guard's own named
+// test fails with its own message instead of the whole file failing while it is collected.
+const mutate = (workflow: string, from: string, to: string): string =>
+  workflow.includes(from) ? workflow.replace(from, to) : `MUTATION TARGET MISSING: ${from}`
 
 describe('ci.yml triggers', () => {
   it('cancels only pull request runs and can be started by hand', () => {
@@ -530,7 +541,11 @@ describe('ci.yml macOS shards', () => {
   it('leaves exactly one macOS job on pull request runs', () => {
     const onPullRequests = jobIds(ciWorkflow).filter(id => {
       const job = jobText(ciWorkflow, id)
-      return /runs-on: macos/.test(job) && jobLevel(job, 'if') === undefined
+      const condition = jobLevel(job, 'if')
+      return (
+        /runs-on: macos/.test(job) &&
+        (condition === undefined || condition === PULL_REQUESTS_ONLY_CONDITION)
+      )
     })
     expect(onPullRequests).toEqual(['macos-platform'])
   })
@@ -560,8 +575,21 @@ describe('ci.yml macOS platform job', () => {
     ],
     [
       'a condition on the job',
-      mutate(ciWorkflow, '  macos-platform:\n', `  macos-platform:\n    ${POST_MERGE_ONLY}\n`),
-      'must run on every event',
+      mutate(
+        ciWorkflow,
+        `    if: ${PULL_REQUESTS_ONLY_CONDITION}\n    name: macOS platform`,
+        `    ${POST_MERGE_ONLY}\n    name: macOS platform`,
+      ),
+      'must run on pull requests only',
+    ],
+    [
+      'no condition on the job',
+      mutate(
+        ciWorkflow,
+        `    if: ${PULL_REQUESTS_ONLY_CONDITION}\n    name: macOS platform`,
+        '    name: macOS platform',
+      ),
+      'must run on pull requests only',
     ],
     [
       'retries on the step',
@@ -630,10 +658,10 @@ describe('ci.yml main-status job', () => {
       replaceInJob("github.event_name == 'push' && always()", 'always()'),
       'push runs, always',
     ],
-    ['a job missing from needs', replaceInJob('        ci-ubuntu,\n', ''), 'needs must be'],
+    ['a job missing from needs', replaceInJob('needs: [ci-ubuntu, ', 'needs: ['), 'needs must be'],
     [
       'a job that push runs skip, in needs',
-      replaceInJob('        ci-ubuntu,\n', '        ci-ubuntu,\n        unit-ubuntu,\n'),
+      replaceInJob('needs: [ci-ubuntu, ', 'needs: [ci-ubuntu, unit-ubuntu, '),
       'needs must be',
     ],
     [
@@ -661,6 +689,15 @@ describe('ci.yml main-status job', () => {
     ['no token', replaceInJob('          GITHUB_TOKEN: ${{ github.token }}\n', ''), 'GITHUB_TOKEN'],
     ['no needs context', replaceInJob('          NEEDS: ${{ toJSON(needs) }}\n', ''), 'NEEDS'],
     ['issues: write dropped', replaceInJob('      issues: write\n', ''), 'permissions must be'],
+    ['checks: read dropped', replaceInJob('      checks: read\n', ''), 'permissions must be'],
+    [
+      'macos-platform kept in needs',
+      replaceInJob(
+        'web-canvas-continuity-ubuntu, ci-macos',
+        'web-canvas-continuity-ubuntu, macos-platform, ci-macos',
+      ),
+      'needs must be',
+    ],
     ['actions: read dropped', replaceInJob('      actions: read\n', ''), 'permissions must be'],
     [
       'another script',
