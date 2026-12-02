@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -109,39 +110,38 @@ describe('the macOS checks of a push run', () => {
     ])
   })
 
+  const inShards = (from: string, to: string) =>
+    ciWorkflow.replace(
+      jobText(ciWorkflow, 'ci-macos'),
+      mutate(jobText(ciWorkflow, 'ci-macos'), from, to),
+    )
+  const MOVED = '        if: ${{ !cancelled() && matrix.shard == steps.lowest.outputs.shard }}\n'
   it.each([
     [
       'the Worker CLI contracts dropped from the shard',
-      mutate(
-        ciWorkflow,
-        '      - name: Real Worker and built CLI contracts\n        if: ${{ !cancelled() && matrix.shard == steps.lowest.outputs.shard }}\n        run: pnpm test:contract:worker-cli\n',
-        '',
-      ),
+      inShards(`${MOVED}        run: pnpm test:contract:worker-cli`, '        run: echo moved'),
       'ci-macos does not run what macos-platform runs: pnpm test:contract:worker-cli',
     ],
     [
       'the macOS-only Vitest files dropped from the shard',
-      mutate(
-        ciWorkflow,
-        '        run: pnpm exec vitest run --pool=forks --maxWorkers=1 ".mac.spec."\n',
-        '        run: echo moved\n',
+      inShards(
+        `${MOVED}        run: pnpm exec vitest run --pool=forks --maxWorkers=1 ".mac.spec."`,
+        '        run: echo moved',
       ),
-      'ci-macos does not run what macos-platform runs',
+      'ci-macos does not run what macos-platform runs: pnpm exec vitest',
     ],
     [
-      'the ownership contracts left to macos-platform',
-      mutate(
-        ciWorkflow,
-        'node scripts/run-terminal-recovery-native-tests.mjs --worker-ownership\n\n      - name: Upload E2E durations',
-        'echo moved\n\n      - name: Upload E2E durations',
+      'the ownership contracts dropped from the shard',
+      inShards(
+        `${MOVED}        run: node scripts/run-terminal-recovery-native-tests.mjs --worker-ownership`,
+        '        run: echo moved',
       ),
-      'does not run what macos-platform runs',
+      'ci-macos does not run what macos-platform runs: node scripts/run-terminal-recovery-native-tests.mjs',
     ],
     [
       'a moved check that runs in every shard',
-      mutate(
-        ciWorkflow,
-        '        if: ${{ !cancelled() && matrix.shard == steps.lowest.outputs.shard }}\n        run: pnpm test:contract:worker-cli',
+      inShards(
+        `${MOVED}        run: pnpm test:contract:worker-cli`,
         '        run: pnpm test:contract:worker-cli',
       ),
       'must run in the lowest shard only',
@@ -154,6 +154,11 @@ describe('the macOS checks of a push run', () => {
         '    name: macOS platform',
       ),
       'must run on pull requests only',
+    ],
+    [
+      'no step that picks the shard',
+      inShards('        id: lowest\n', '        id: other\n'),
+      'needs the step "Pick the shard',
     ],
     [
       'ci-macos skipped on push',

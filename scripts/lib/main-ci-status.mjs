@@ -1,11 +1,12 @@
+import { ApiError, createApi, defaultSleep } from './github-api.mjs'
+import { classifyAttemptFromApi } from './ci-job-classes.mjs'
+
 export const CI_RED_LABEL = 'ci-red'
 export const CI_RED_TITLE = 'CI is red on main'
 
 const STEP_RED_CONCLUSIONS = new Set(['failure', 'cancelled', 'timed_out'])
 const MAX_LISTED_COMMITS = 30
 const WORKFLOW_FILE = 'ci.yml'
-const MAX_ATTEMPTS = 3
-const RETRY_DELAYS_MS = [1000, 4000]
 
 function runUrlOf(run) {
   return `${run.serverUrl}/${run.repository}/actions/runs/${run.runId}`
@@ -57,6 +58,27 @@ export function isSupersededRun({ runNumber, newestCompletedRunNumber }) {
   )
 }
 
+// What a capacity-only attempt says in its step summary and in the comment on an open issue. The
+// automatic re-run is requested by ci-capacity-rerun, once per run: only attempt 1 gets it.
+export function describeCapacityOnly({ classification, run }) {
+  const lost = classification.jobs.filter(job => job.class === 'unacquired')
+  const rules = new Set(lost.map(job => job.rule))
+  const lines = [
+    `The attempt ${run.attempt} of CI at ${run.sha} was capacity-only: ${lost.map(job => job.name).join(', ')} never got a runner, and no other job failed. It says nothing about the code, so no ci-red issue is opened or closed for it: ${runUrlOf(run)}`,
+  ]
+  if (rules.has('duration-fallback')) {
+    lines.push(
+      'The annotation of some jobs could not be read; they were judged by their duration (10 minutes or more without a runner).',
+    )
+  }
+  lines.push(
+    run.attempt === 1
+      ? 'An automatic re-run is requested (workflow ci-capacity-rerun, once, only while this run is still the newest).'
+      : `No automatic re-run is requested: this is attempt ${run.attempt}, and the re-run is used once per run.`,
+  )
+  return lines.join('\n\n')
+}
+
 // Decides what to write to the issue tracker. Pure: every input is data read from the API.
 // needs: [{ id, result }] with the `needs` context result of each job the status job waits for;
 // jobs: the jobs of this run from the Jobs API (only for the names of failed steps; may be empty);
@@ -72,6 +94,7 @@ export function decideCiRedActions({
   totalCommits,
   run,
   newestCompletedRunNumber = null,
+  classification = null,
 }) {
   if (isSupersededRun({ runNumber: run.runNumber, newestCompletedRunNumber })) {
     return []
@@ -80,6 +103,20 @@ export function decideCiRedActions({
   const notGreen = needs.filter(job => job.result !== 'success')
   const issues = [...openIssues].sort((left, right) => left.number - right.number)
   const runUrl = runUrlOf(run)
+
+  // Main is unverified, not red: the re-run or the next push run decides. Nothing is opened, and
+  // an open issue is not closed either.
+  if (notGreen.length > 0 && classification?.capacityOnly) {
+    return issues.length > 0
+      ? [
+          {
+            type: 'comment',
+            issueNumber: issues[0].number,
+            body: describeCapacityOnly({ classification, run }),
+          },
+        ]
+      : []
+  }
 
   if (notGreen.length === 0) {
     if (issues.length === 0) {
@@ -124,63 +161,6 @@ export function parseNeeds(raw) {
     throw new Error('the NEEDS environment variable lists no job results')
   }
   return needs
-}
-
-class ApiError extends Error {
-  constructor(message, status, codes = []) {
-    super(message)
-    this.status = status
-    this.codes = codes
-  }
-}
-
-const defaultSleep = ms => new Promise(resolve => setTimeout(resolve, ms))
-
-function createApi({ fetchImpl, apiUrl, token, sleep }) {
-  const headers = {
-    Accept: 'application/vnd.github+json',
-    'X-GitHub-Api-Version': '2022-11-28',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  }
-
-  async function attempt(method, path, body) {
-    const response = await fetchImpl(`${apiUrl}${path}`, {
-      method,
-      headers: body ? { ...headers, 'Content-Type': 'application/json' } : headers,
-      body: body ? JSON.stringify(body) : undefined,
-    })
-    if (!response.ok) {
-      let detail = {}
-      try {
-        detail = (await response.json()) ?? {}
-      } catch {
-        // The status is enough.
-      }
-      const codes = (detail.errors ?? []).map(error => error?.code).filter(Boolean)
-      throw new ApiError(
-        `${method} ${path} failed with ${response.status} ${detail.message ?? ''}`.trim(),
-        response.status,
-        codes,
-      )
-    }
-    return response.json()
-  }
-
-  // A 5xx, a 429 or a network error is tried again, up to three attempts in all.
-  return async (method, path, body) => {
-    for (let tries = 1; ; tries += 1) {
-      try {
-        return await attempt(method, path, body)
-      } catch (error) {
-        const transient =
-          !(error instanceof ApiError) || error.status >= 500 || error.status === 429
-        if (!transient || tries >= MAX_ATTEMPTS) {
-          throw error
-        }
-        await sleep(RETRY_DELAYS_MS[tries - 1] ?? 4000)
-      }
-    }
-  }
 }
 
 async function applyAction(call, repo, action) {
@@ -247,6 +227,7 @@ export async function runMainCiStatus({
     runId: env.GITHUB_RUN_ID,
     runNumber: Number(env.GITHUB_RUN_NUMBER),
     sha: env.GITHUB_SHA,
+    attempt: Number(env.GITHUB_RUN_ATTEMPT ?? 1),
   }
   const call = createApi({
     fetchImpl,
@@ -281,13 +262,19 @@ export async function runMainCiStatus({
     let jobs = []
     let commits = []
     let totalCommits
+    let classification = null
     if (isRed) {
       try {
         jobs = (await call('GET', `${repo}/actions/runs/${run.runId}/jobs?per_page=100`)).jobs ?? []
+        classification = await classifyAttemptFromApi({ call, repo, jobs })
       } catch (error) {
         log(`Could not read the failed steps: ${error.message}`)
       }
-      if (lastGreenSha) {
+      if (classification?.capacityOnly) {
+        const text = describeCapacityOnly({ classification, run })
+        log(text)
+        writeSummary(`## main-status\n\n${text}\n`)
+      } else if (lastGreenSha) {
         try {
           const compare = await call('GET', `${repo}/compare/${lastGreenSha}...${run.sha}`)
           totalCommits = compare.total_commits
@@ -310,6 +297,7 @@ export async function runMainCiStatus({
       totalCommits,
       run,
       newestCompletedRunNumber,
+      classification,
     })
     log(`Planned ${actions.length} action(s)${dryRun ? ' (dry run, nothing is written)' : ''}.`)
     for (const action of actions) {

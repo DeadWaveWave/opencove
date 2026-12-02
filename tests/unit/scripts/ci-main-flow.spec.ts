@@ -658,10 +658,10 @@ describe('ci.yml main-status job', () => {
       replaceInJob("github.event_name == 'push' && always()", 'always()'),
       'push runs, always',
     ],
-    ['a job missing from needs', replaceInJob('        ci-ubuntu,\n', ''), 'needs must be'],
+    ['a job missing from needs', replaceInJob('needs: [ci-ubuntu, ', 'needs: ['), 'needs must be'],
     [
       'a job that push runs skip, in needs',
-      replaceInJob('        ci-ubuntu,\n', '        ci-ubuntu,\n        unit-ubuntu,\n'),
+      replaceInJob('needs: [ci-ubuntu, ', 'needs: [ci-ubuntu, unit-ubuntu, '),
       'needs must be',
     ],
     [
@@ -693,8 +693,8 @@ describe('ci.yml main-status job', () => {
     [
       'macos-platform kept in needs',
       replaceInJob(
-        '        web-canvas-continuity-ubuntu,\n',
-        '        web-canvas-continuity-ubuntu,\n        macos-platform,\n',
+        'web-canvas-continuity-ubuntu, ci-macos',
+        'web-canvas-continuity-ubuntu, macos-platform, ci-macos',
       ),
       'needs must be',
     ],

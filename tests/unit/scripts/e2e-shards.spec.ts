@@ -77,6 +77,19 @@ describe('E2E shard counts', { timeout: 60_000 }, () => {
     expect(blocks.macos).toContain('shard 3/3')
     expect(blocks.macos).not.toContain('shard 4/4')
   })
+
+  it('names the macOS shard with the least planned time for the checks of a push run', () => {
+    const named = runPlanner('--os', 'macos', '--lowest-shard')
+    expect(named.status).toBe(0)
+    const plan = JSON.parse(runPlanner('--os', 'macos', '--json').stdout)
+    const least = Math.min(
+      ...plan.shards.map((shard: { estimatedMs: number }) => shard.estimatedMs),
+    )
+    const expected = plan.shards.find(
+      (shard: { estimatedMs: number }) => shard.estimatedMs === least,
+    )
+    expect(Number(named.stdout)).toBe(expected.shard)
+  })
 })
 
 describe('duration-weighted E2E shards', () => {

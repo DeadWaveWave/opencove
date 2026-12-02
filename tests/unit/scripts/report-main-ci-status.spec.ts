@@ -566,7 +566,7 @@ describe('a capacity-only attempt', () => {
     const { summaries } = await report(api, attempt(2))
     expect(summaries.join('')).toContain('capacity-only')
     expect(summaries.join('')).toContain('No automatic re-run')
-    expect(summaries.join('')).not.toContain('automatic re-run is requested')
+    expect(summaries.join('')).not.toContain('An automatic re-run is requested')
   })
 
   it('does not list the commit range for it', async () => {

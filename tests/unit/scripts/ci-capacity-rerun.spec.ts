@@ -142,9 +142,9 @@ function fakeApi(responses: Responses) {
     if (!(key in responses)) {
       return { ok: false, status: 404, json: async () => ({ message: `no answer for ${key}` }) }
     }
-    const answer = responses[key] as { status?: number } | undefined
-    if (answer && typeof answer === 'object' && 'status' in answer && answer.status) {
-      return { ok: false, status: answer.status, json: async () => ({}) }
+    const answer = responses[key] as { refuse?: number } | undefined
+    if (answer && typeof answer === 'object' && answer.refuse) {
+      return { ok: false, status: answer.refuse, json: async () => ({}) }
     }
     return { ok: true, status: 200, json: async () => answer }
   }
@@ -286,7 +286,7 @@ describe('runCapacityRerun', () => {
 
   it('reports loudly, and does not throw, when the re-run is refused', async () => {
     const { result, logs } = await rerun(
-      responsesFor('capacity-only-855', { [`POST ${RUN}/rerun-failed-jobs`]: { status: 403 } }),
+      responsesFor('capacity-only-855', { [`POST ${RUN}/rerun-failed-jobs`]: { refuse: 403 } }),
     )
     expect(result.ok).toBe(false)
     expect(logs).toContain('::error::')

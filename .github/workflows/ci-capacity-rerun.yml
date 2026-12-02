@@ -1,0 +1,59 @@
+name: CI capacity re-run
+
+# GitHub cancels a macOS job that it cannot place on a runner after about 15 minutes. When that is
+# all that went wrong in the first attempt of a CI run that is still the newest, the failed jobs
+# are re-run once. A job that really failed is never re-run here, so a flaky test still reaches the
+# ci-red issue. The decision is scripts/ci-capacity-rerun.mjs; it reads everything through the API.
+#
+# By hand: Actions > CI capacity re-run > Run workflow, with the run id. It is a dry run unless
+# dry_run is turned off.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The id of the CI run to judge
+        required: true
+        type: string
+      dry_run:
+        description: Only say what would happen
+        type: boolean
+        default: true
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+concurrency:
+  group: ci-capacity-rerun-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  rerun:
+    # A successful run needs no look.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The default branch, never the code of the pull request whose run this is.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Decide and request the re-run
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+        run: node scripts/ci-capacity-rerun.mjs

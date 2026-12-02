@@ -130,6 +130,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # The repeat step diffs the change against its base: a pull request run checks out the
+          # merge commit, so two commits reach its first parent; a manual run needs the history to
+          # find the merge base with main.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || (github.event_name == 'workflow_dispatch' && 0 || 1) }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6
@@ -165,6 +170,20 @@ jobs:
           OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1'
           OPENCOVE_E2E_JSON_REPORT: artifacts/e2e-durations/ubuntu-${{ matrix.shard }}.json
         run: xvfb-run -a -s "-screen 0 1600x1200x24" node scripts/plan-e2e-shards.mjs --os ubuntu --shard ${{ matrix.shard }} --run --max-failures=2
+
+      # An E2E spec that the pull request adds or changes runs twice more, after its shard run has
+      # passed: three runs in all, with retries off. Only the spec files of the change count (see
+      # scripts/lib/changed-e2e-specs.mjs). The results go to their own file, so the duration
+      # summary, the budget and the judges see only the shard run above.
+      - name: Repeat the changed E2E specs (shard)
+        if: github.event_name != 'push'
+        timeout-minutes: 15
+        env:
+          OPENCOVE_E2E_SKIP_BUILD: '1'
+          OPENCOVE_E2E_WINDOW_MODE: inactive
+          OPENCOVE_E2E_RETRIES: '0'
+          OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1'
+        run: xvfb-run -a -s "-screen 0 1600x1200x24" node scripts/run-changed-e2e-repeat.mjs --os ubuntu --shard ${{ matrix.shard }}
 
       - name: Upload E2E durations
         if: always()
@@ -288,8 +307,11 @@ jobs:
         run: df -h /
 
   # The only macOS job of a pull request run: the Worker CLI contracts, the macOS-only files and
-  # the core E2E group. The full macOS E2E runs after the merge (ci-macos).
+  # the core E2E group. The full macOS E2E runs after the merge (ci-macos), and the same contracts
+  # and files run there too, in the ci-macos shard with the least E2E time, so that a push run asks
+  # for three macOS jobs, not four.
   macos-platform:
+    if: github.event_name == 'pull_request'
     name: macOS platform (Worker CLI contracts, macOS-only and core E2E)
     runs-on: macos-latest
     timeout-minutes: 40
@@ -376,6 +398,12 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # The shard that runs the checks macos-platform runs on pull requests: the one with the least
+      # planned E2E time. The plan decides, so a rebalanced baseline moves the checks with it.
+      - name: Pick the shard that also runs the macOS platform checks
+        id: lowest
+        run: echo "shard=$(node scripts/plan-e2e-shards.mjs --os macos --lowest-shard)" >> "$GITHUB_OUTPUT"
+
       - name: E2E tests (shard)
         # Temporary until the restructure brings normal shards to <=25 minutes; then restore 45.
         timeout-minutes: 60
@@ -395,6 +423,21 @@ jobs:
         if: ${{ !cancelled() }}
         continue-on-error: true
         run: node scripts/check-e2e-retried-tests.mjs artifacts/e2e-durations/macos-${{ matrix.shard }}.json --report-only
+
+      # What only macos-platform ran on a pull request; tests/unit/scripts/ci-capacity-workflows.spec.ts
+      # fails if one of them is in neither place. They run after the E2E shard and its report, whatever the
+      # result, so that a red shard does not hide them.
+      - name: Real Worker and built CLI contracts
+        if: ${{ !cancelled() && matrix.shard == steps.lowest.outputs.shard }}
+        run: pnpm test:contract:worker-cli
+
+      - name: macOS-only Vitest files
+        if: ${{ !cancelled() && matrix.shard == steps.lowest.outputs.shard }}
+        run: pnpm exec vitest run --pool=forks --maxWorkers=1 ".mac.spec."
+
+      - name: Worker ownership native contracts
+        if: ${{ !cancelled() && matrix.shard == steps.lowest.outputs.shard }}
+        run: node scripts/run-terminal-recovery-native-tests.mjs --worker-ownership
 
       - name: Upload E2E durations
         if: always()
@@ -556,21 +599,14 @@ jobs:
   # Reports the state of a push run to the ci-red issue. It waits for every job, whatever their
   # result, so that a red run is reported and a green one closes the issue.
   main-status:
-    needs:
-      [
-        ci-ubuntu,
-        e2e-ubuntu,
-        web-canvas-continuity-ubuntu,
-        macos-platform,
-        ci-macos,
-        platform-e2e-windows,
-      ]
+    needs: [ci-ubuntu, e2e-ubuntu, web-canvas-continuity-ubuntu, ci-macos, platform-e2e-windows]
     if: github.event_name == 'push' && always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       actions: read
+      checks: read
       issues: write
     steps:
       - name: Checkout
