@@ -62,6 +62,15 @@ describe('explicit node-close burst', () => {
     expect(burst.hasPending(400 + PIXEL_BURST_MS)).toBe(false)
   })
 
+  it('never extends the afterimage when the same node is closed again after its first frame', () => {
+    const burst = createPixelBurst()
+    burst.announce(node, viewport, 100)
+    expect(burst.sample(viewport, 100)[0]?.age).toBe(0)
+    burst.announce(node, viewport, 350)
+    expect(burst.sample(viewport, 400)[0]?.age).toBe(300)
+    expect(burst.sample(viewport, 100 + PIXEL_BURST_MS)).toEqual([])
+  })
+
   it('shows at most eight recent closes immediately and has no deferred overflow queue', () => {
     const burst = createPixelBurst()
     for (let index = 0; index < 20; index++) {

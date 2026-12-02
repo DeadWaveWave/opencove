@@ -205,6 +205,22 @@ describe('system notifications', () => {
       expect(logError).toHaveBeenCalledWith('Notifications are not allowed')
     })
 
+    it.each(['show', 'failed'] as const)(
+      'clears the cap timer once the OS has said %s',
+      async native => {
+        vi.useFakeTimers()
+        try {
+          const { show } = createElectronHarness({ focused: false, native })
+          const result = show({ id: 'n1', title: 'Codex' })
+          await vi.advanceTimersByTimeAsync(0)
+          await result
+          expect(vi.getTimerCount()).toBe(0)
+        } finally {
+          vi.useRealTimers()
+        }
+      },
+    )
+
     it('keep today’s answer when neither event arrives within the cap, and clean up', async () => {
       vi.useFakeTimers()
       try {

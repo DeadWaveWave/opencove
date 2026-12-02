@@ -191,6 +191,27 @@ describe('agent attention router', () => {
       expect(kinds()).toEqual(['system', 'clear-card'])
     })
 
+    it('gives a second wait of the same Agent a card again when it fails again', () => {
+      const { router, kinds } = setup({ inApp: false, system: true, sound: false })
+      router.needsYou({ sessionId: 'a' })
+      router.systemFailed([{ sessionId: 'a' }])
+      router.working('a')
+      vi.advanceTimersByTime(AGENT_ATTENTION_REWORK_DEBOUNCE_MS)
+      router.needsYou({ sessionId: 'a' })
+      router.systemFailed([{ sessionId: 'a' }])
+      expect(kinds().filter(kind => kind === 'show-card')).toHaveLength(2)
+    })
+
+    it('forgets which Agents had a card when disposed', () => {
+      const { router, kinds } = setup({ inApp: false, system: true, sound: false })
+      router.needsYou({ sessionId: 'a' })
+      router.systemFailed([{ sessionId: 'a' }])
+      router.dispose()
+      router.needsYou({ sessionId: 'a' })
+      router.systemFailed([{ sessionId: 'a' }])
+      expect(kinds().filter(kind => kind === 'show-card')).toHaveLength(2)
+    })
+
     it('shows one card per Agent of a coalesced failure, once', () => {
       const { router, kinds } = setup({ inApp: false, system: true, sound: false })
       router.needsYou({ sessionId: 'a' })
