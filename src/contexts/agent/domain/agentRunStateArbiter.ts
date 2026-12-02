@@ -1,6 +1,7 @@
 import type {
   AgentHookInstallState,
   AgentHookStateSource,
+  AgentLaunchKind,
   TerminalSessionState,
 } from '../../../shared/contracts/dto'
 
@@ -16,6 +17,8 @@ export interface AgentRunStateSignal {
   observedAtMs: number
   source?: AgentHookStateSource
   degraded?: boolean
+  baseline?: boolean
+  launchKind?: AgentLaunchKind
 }
 
 export interface AgentRunStateAuthorityInput {
@@ -45,9 +48,18 @@ function selectSessionFile(
 ): AgentRunStateAuthorityDecision {
   const launchFallback = !signal && launchSignal?.degraded === true ? launchSignal : null
   const selectedSignal = signal ?? launchFallback
+  // History belongs to the previous process. Only an idle managed launch can bound
+  // its non-idle baseline; missing/degraded evidence retains its existing meaning.
+  const idleManagedBaseline =
+    signal?.baseline === true &&
+    signal.state !== 'standby' &&
+    launchSignal?.launchKind === 'managed' &&
+    launchSignal.state === 'standby' &&
+    !options.degraded &&
+    !signal.degraded
   return {
     source: signal ? 'session_file' : launchFallback ? 'launch' : null,
-    state: selectedSignal?.state ?? null,
+    state: idleManagedBaseline ? 'standby' : (selectedSignal?.state ?? null),
     degraded: options.degraded || selectedSignal?.degraded === true,
     hookHealth: launchFallback ? 'unavailable' : options.hookHealth,
     nextTransitionAtMs: null,
