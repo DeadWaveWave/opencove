@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import ts from 'typescript'
+import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
 
 // S9 of #647, PR 5: `WorkspaceCanvasInner` is a composition root. It calls the feature hooks,

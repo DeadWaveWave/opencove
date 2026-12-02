@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { existsSync, statSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import ts from 'typescript'
+import ts from 'typescript6'
 
 const workerSharedRoots = [
   'src/app/worker',

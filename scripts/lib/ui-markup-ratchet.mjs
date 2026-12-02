@@ -1,6 +1,6 @@
 // Ratchet for native markup that a shared component replaces. Existing uses are counted per file
 // and the counts may only go down; new code uses the component. Rules join as components land.
-import ts from 'typescript'
+import ts from 'typescript6'
 import { compareRatchet, formatRatchetIssues, serializeRatchet } from './ratchet.mjs'
 
 export const MARKUP_RULES = ['native-button', 'native-checkbox', 'native-title']

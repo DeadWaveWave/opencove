@@ -32,29 +32,20 @@ describe('compat anchors on operation definitions', () => {
     expect(legacy).toEqual({ ...meta, contract: 'legacy' })
   })
 
+  // Each rejected call is one line, so the overload failure lands on the line of the directive in
+  // every compiler: TS 5.x reports it on the call, TS 7 on the offending property of a literal.
+  const base = { ...meta, input: z.string(), errors: [] }
+
   it('rejects a legacy hook without a registry id at compile time', () => {
     // @ts-expect-error legacyNormalize needs a compat id
-    defineOperation({
-      ...meta,
-      input: z.string(),
-      errors: [],
-      normalize: value => value,
-      legacyNormalize: value => value,
-    })
+    defineOperation({ ...base, normalize: value => value, legacyNormalize: value => value })
     // @ts-expect-error defineLegacyOperation needs a compat id
     defineLegacyOperation(meta)
   })
 
   it('rejects an id that is not in compatRegistry.json at compile time', () => {
     // @ts-expect-error compat must name an id from compatRegistry.json
-    defineOperation({
-      ...meta,
-      input: z.string(),
-      errors: [],
-      normalize: value => value,
-      legacyNormalize: value => value,
-      compat: 'no-such-entry',
-    })
+    defineOperation({ ...base, normalize: v => v, legacyNormalize: v => v, compat: 'no-id' })
     // @ts-expect-error compat must name an id from compatRegistry.json
     defineLegacyOperation({ ...meta, compat: 'no-such-entry' })
   })

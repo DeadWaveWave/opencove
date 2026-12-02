@@ -24,12 +24,11 @@
     "composite": true,
     "types": ["electron-vite/node"],
     "moduleResolution": "bundler",
-    "baseUrl": ".",
     "paths": {
-      "@app/*": ["src/app/*"],
-      "@contexts/*": ["src/contexts/*"],
-      "@platform/*": ["src/platform/*"],
-      "@shared/*": ["src/shared/*"]
+      "@app/*": ["./src/app/*"],
+      "@contexts/*": ["./src/contexts/*"],
+      "@platform/*": ["./src/platform/*"],
+      "@shared/*": ["./src/shared/*"]
     },
     "noEmit": false,
     "outDir": "out/types"

@@ -1,4 +1,4 @@
-import ts from 'typescript'
+import ts from 'typescript6'
 
 /**
  * Replaces every comment, string, template text, regular expression and JSX text token with
