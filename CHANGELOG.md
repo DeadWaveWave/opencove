@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
-- Agents: restored Claude Code and Codex windows no longer stay on Working after OpenCove restarts when the conversation was compacted or cut off mid-turn.
+- Agents: restored Claude Code and Codex windows no longer stay on Working after OpenCove restarts when the conversation was compacted or cut off mid-turn. (#872)
 - Windows: `opencove` now also works in Git Bash after Settings → Install CLI; if you installed the CLI before this version, run Install CLI once more to add the Git Bash launcher. In WSL, the Windows launcher now says it does not run there instead of failing. (#839, #850)
 - Terminal: the mouse wheel now scrolls full-screen terminal programs such as Codex on Windows, and in wide terminals on every platform; mouse input that has to arrive as raw bytes is no longer re-encoded on its way to the program. (#795, #847)
 - Agents: when the Claude Code hook install fails, an agent's status now goes back to Standby after each turn instead of staying on Working. (#795, #847)
