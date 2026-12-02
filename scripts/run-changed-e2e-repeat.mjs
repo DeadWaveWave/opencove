@@ -39,6 +39,10 @@ function main() {
     event === 'pull_request'
       ? git('rev-list', '--parents', '-n', '1', 'HEAD').trim().split(' ').slice(1)
       : []
+  if (event === 'workflow_dispatch') {
+    // The checkout of a manual run holds the branch only; the merge base needs main as well.
+    git('fetch', '--no-tags', 'origin', '+main:refs/remotes/origin/main')
+  }
   const mergeBase =
     event === 'workflow_dispatch' ? git('merge-base', 'origin/main', 'HEAD').trim() : undefined
   const base = baseRevision({ event, parents, mergeBase })
