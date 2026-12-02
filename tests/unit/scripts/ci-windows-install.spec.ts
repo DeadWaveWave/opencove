@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 // Windows runners sometimes mount D: as a ReFS Dev Drive. There, the real path of a hard-linked
 // file resolves to the pnpm store name, so node-gyp cannot find node-addon-api's relative
 // include and `pnpm install` fails in node-pty's postinstall. pnpm must copy, not hard-link.
-const FIX = 'npm_config_package_import_method'
+// pnpm 11 and later read the setting from `pnpm_config_*`; they ignore `npm_config_*`.
+const FIX = 'pnpm_config_package_import_method'
 
 function read(name: string): string {
   return readFileSync(resolve(import.meta.dirname, `../../../.github/workflows/${name}`), 'utf8')

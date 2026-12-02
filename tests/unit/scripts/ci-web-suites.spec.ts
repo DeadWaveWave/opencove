@@ -71,8 +71,8 @@ const RUNNER_ROWS: RunnerRow[] = [
       startsWith('tests/integration/')(file) ||
       (startsWith('tests/contract/')(file) && !startsWith('tests/contract/worker-cli/')(file)),
     runsIn: workflow =>
-      /^\s+run: pnpm test -- --run --shard=\$\{\{ matrix\.shard \}\}\/\d+\s*$/m.test(workflow),
-    stepRun: /^pnpm test -- --run --shard=/,
+      /^\s+run: pnpm test --run --shard=\$\{\{ matrix\.shard \}\}\/\d+\s*$/m.test(workflow),
+    stepRun: /^pnpm test --run --shard=/,
     // The only job that runs this command is unit-ubuntu, which has
     // `if: github.event_name != 'push'` because pushes run test:coverage instead; its wiring is
     // pinned by ci-unit-shards.spec.ts.
