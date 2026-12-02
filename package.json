@@ -203,7 +203,6 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "better-sqlite3",
-      "electron",
       "node-pty"
     ],
     "overrides": {
