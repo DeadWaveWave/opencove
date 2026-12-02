@@ -178,13 +178,15 @@ describe('terminal link action boundary', () => {
       />,
     )
     dispatch(
-      intent({ target: { kind: 'file', path: 'file:///Users/example/Development/nosh_android' } }),
+      intent({
+        target: { kind: 'file', path: 'file:///Users/example/Development/sample_project' },
+      }),
     )
     await waitFor(() =>
       expect(systemOpen).toHaveBeenCalledWith(
         expect.objectContaining({
           kind: 'directory',
-          path: '/Users/example/Development/nosh_android',
+          path: '/Users/example/Development/sample_project',
           endpointId: 'local',
         }),
         true,

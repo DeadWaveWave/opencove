@@ -17,9 +17,14 @@ export interface ShowSystemNotificationInput {
   replacesId?: string | null
 }
 
-/** `shown` is false while an OpenCove window is focused: the app tells you in place. */
+/**
+ * `shown` is false while an OpenCove window is focused: the app tells you in place. `failed` is
+ * true when the notification was wanted but could not be shown (the OS refused it, no way to show
+ * one); the renderer then falls back to the in-app card.
+ */
 export interface ShowSystemNotificationResult {
   shown: boolean
+  failed?: boolean
 }
 
 export interface SystemNotificationActivatedEvent {

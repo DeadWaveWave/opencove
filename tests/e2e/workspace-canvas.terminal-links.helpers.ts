@@ -6,9 +6,10 @@ export async function printTerminalLinkFixture(
   window: Page,
   nodeId: string,
   text: string,
-  options: { mouseTracking?: boolean; inputResponses?: string[] } = {},
+  options: { mouseTracking?: boolean; inputResponses?: string[]; visibleText?: string } = {},
 ): Promise<void> {
-  const visibleText = stripVTControlCharacters(text).replace(/\s+/g, '')
+  // Node's VT stripper does not recognize OSC payloads with raw Unicode URIs.
+  const visibleText = (options.visibleText ?? stripVTControlCharacters(text)).replace(/\s+/g, '')
   if (!visibleText) {
     throw new Error('Terminal link fixtures must contain visible text')
   }

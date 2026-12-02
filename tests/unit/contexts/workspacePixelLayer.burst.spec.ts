@@ -14,6 +14,26 @@ const node = {
 }
 
 describe('explicit node-close burst', () => {
+  // A late first frame (a compositor stall, macOS Electron 45 in CI) must not consume the
+  // afterimage: its clock starts at the first frame that paints it, like the sparks.
+  it('starts the clock at the first painted frame, not at the close', () => {
+    const burst = createPixelBurst()
+    burst.announce(node, viewport, 0)
+    const first = burst.sample(viewport, 5_000)
+    expect(first).toHaveLength(1)
+    expect(first[0]?.age).toBe(0)
+    expect(burst.sample(viewport, 5_100)[0]?.age).toBe(100)
+    expect(burst.hasPending(5_000 + PIXEL_BURST_MS - 1)).toBe(true)
+    expect(burst.sample(viewport, 5_000 + PIXEL_BURST_MS)).toEqual([])
+  })
+
+  it('keeps an unpainted afterimage pending, and drops it only long after any frame could show it', () => {
+    const burst = createPixelBurst()
+    burst.announce(node, viewport, 0)
+    expect(burst.hasPending(PIXEL_BURST_MS)).toBe(true)
+    expect(burst.hasPending(PIXEL_BURST_MS + 10_000)).toBe(false)
+  })
+
   it('captures a copy in world coordinates and follows later pan and zoom after the node is gone', () => {
     const burst = createPixelBurst()
     const source = structuredClone(node)
@@ -25,21 +45,30 @@ describe('explicit node-close burst', () => {
       id: node.id,
       sessionId: node.sessionId,
       family: node.family,
-      age: 80,
+      // The first sample is the first frame: the clock starts there, not at the close (100).
+      age: 0,
       rect: { x: 0, y: 80, width: 150, height: 100 },
     })
     expect(viewport).toEqual({ x: 20, y: 10, zoom: 2, width: 1200, height: 800 })
   })
 
-  it('expires from the close time even without sampling and never extends duplicate closes', () => {
+  it('expires one duration after its first frame and never extends duplicate closes', () => {
     const burst = createPixelBurst()
     burst.announce(node, viewport, 100)
     burst.announce(node, viewport, 350)
+    expect(burst.sample(viewport, 400)[0]?.age).toBe(0)
+    expect(burst.sample(viewport, 400 + 300)[0]?.age).toBe(300)
+    expect(burst.sample(viewport, 400 + PIXEL_BURST_MS)).toEqual([])
+    expect(burst.hasPending(400 + PIXEL_BURST_MS)).toBe(false)
+  })
+
+  it('never extends the afterimage when the same node is closed again after its first frame', () => {
+    const burst = createPixelBurst()
+    burst.announce(node, viewport, 100)
+    expect(burst.sample(viewport, 100)[0]?.age).toBe(0)
+    burst.announce(node, viewport, 350)
     expect(burst.sample(viewport, 400)[0]?.age).toBe(300)
     expect(burst.sample(viewport, 100 + PIXEL_BURST_MS)).toEqual([])
-    expect(burst.hasPending(100 + PIXEL_BURST_MS)).toBe(false)
-    burst.announce(node, viewport, 1000)
-    expect(burst.hasPending(1420)).toBe(false)
   })
 
   it('shows at most eight recent closes immediately and has no deferred overflow queue', () => {
@@ -51,9 +80,9 @@ describe('explicit node-close burst', () => {
     expect(active.map(frame => frame.id)).toEqual(
       Array.from({ length: 8 }, (_, index) => `closed-${index + 12}`),
     )
-    expect(active.every(frame => frame.age === 40 - Number(frame.id.slice(7)))).toBe(true)
-    expect(burst.sample(viewport, 440)).toEqual([])
-    expect(burst.hasPending(440)).toBe(false)
+    expect(active.every(frame => frame.age === 0)).toBe(true)
+    expect(burst.sample(viewport, 40 + PIXEL_BURST_MS)).toEqual([])
+    expect(burst.hasPending(40 + PIXEL_BURST_MS)).toBe(false)
   })
 
   it('discards hidden/reduced-motion work when cleared and rejects unusable geometry', () => {
@@ -71,8 +100,9 @@ describe('explicit node-close burst', () => {
     const burst = createPixelBurst()
     burst.announce(node, viewport, 0)
     expect(burst.sample({ ...viewport, x: -10000 }, 100)).toEqual([])
-    expect(burst.sample(viewport, 300)[0]?.age).toBe(300)
-    expect(burst.sample(viewport, 500)).toEqual([])
+    // The first frame (off screen, at 100) started the clock; re-entry continues it.
+    expect(burst.sample(viewport, 300)[0]?.age).toBe(200)
+    expect(burst.sample(viewport, 100 + PIXEL_BURST_MS)).toEqual([])
   })
 })
 

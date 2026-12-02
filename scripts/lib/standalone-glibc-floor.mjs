@@ -161,7 +161,10 @@ export function resolveNativeModuleRebuildCommand({
   containerImage,
   hostUser,
 }) {
-  const nodeGypArgs = [nodeGypScript, 'rebuild', '--release']
+  // better-sqlite3 13 ships prebuilt binaries (linux-x64 needs GLIBC 2.34, above this floor) and
+  // its binding.gyp skips compiling when one exists for the host, so the source build is forced.
+  // Modules whose binding.gyp does not read the variable (node-pty) ignore it.
+  const nodeGypArgs = [nodeGypScript, 'rebuild', '--release', '--force_build=1']
 
   if (!containerImage) {
     return { command: nodeExecutable, args: nodeGypArgs, cwd: moduleCwd }

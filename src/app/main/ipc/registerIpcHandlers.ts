@@ -28,6 +28,7 @@ import { registerDiagnosticsIpcHandlers } from './registerDiagnosticsIpcHandlers
 import { createIssueReportService } from '../../../contexts/issueReport/infrastructure/main/IssueReportService'
 import { readHomeWorkerConfig } from '../../../contexts/settings/infrastructure/homeWorker/homeWorkerConfig'
 import { registerIssueReportIpcHandlers } from '../../../contexts/issueReport/presentation/main-ipc/register'
+import { createMainRuntimeDiagnosticsLogger } from '../runtimeDiagnostics'
 import { registerSystemIpcHandlers } from '../../../contexts/system/presentation/main-ipc/register'
 import {
   invokeControlSurface,
@@ -239,7 +240,14 @@ export function registerIpcHandlers(deps?: {
           readRuntimeAppVersion(),
         ),
     registerTaskIpcHandlers(guardedApprovedWorkspaces),
-    registerSystemIpcHandlers(),
+    registerSystemIpcHandlers({
+      reportNotificationFailure: error =>
+        createMainRuntimeDiagnosticsLogger('main-app').error(
+          'system-notification-failed',
+          'The operating system refused a system notification (macOS shows none for an unsigned app)',
+          { error },
+        ),
+    }),
     registerBrowserProfileIpcHandlers(getBrowserProfileStore),
     registerWebsiteWindowIpcHandlers(getBrowserProfileStore),
   ]

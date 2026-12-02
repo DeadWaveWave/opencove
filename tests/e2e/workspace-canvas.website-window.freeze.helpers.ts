@@ -27,7 +27,9 @@ export async function prepareIdleWebsiteSnapshot(electronApp: ElectronApplicatio
       }
     })
     const onMessage = (_event: Electron.Event, method: string) => {
-      if (method === 'LayerTree.layerPainted') {
+      // Chromium 156 (Electron 45) no longer emits LayerTree.layerPainted; every repaint still
+      // reports a layer tree change, so either event proves the page is not idle.
+      if (method === 'LayerTree.layerPainted' || method === 'LayerTree.layerTreeDidChange') {
         onPaint()
       }
     }

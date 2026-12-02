@@ -21,7 +21,7 @@ test.describe('Workspace Canvas - Terminal Paste Raw TUI (Windows)', () => {
       try {
         await electronApp.evaluate(async ({ clipboard }, token) => {
           clipboard.clear()
-          clipboard.writeText(token)
+          await clipboard.writeText(token)
         }, pastedToken)
 
         await clearAndSeedWorkspace(window, [

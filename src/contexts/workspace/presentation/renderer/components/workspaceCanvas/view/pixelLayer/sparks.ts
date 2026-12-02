@@ -18,6 +18,8 @@ interface Particle {
   size: number
   color: string
   gravity: number
+  /** Set at the first sample: a late first frame must not consume the effect. */
+  started: boolean
 }
 export interface PixelSpark {
   x: number
@@ -51,6 +53,7 @@ export function createPixelSparks(random: () => number = Math.random) {
           size: 2 + random() * 2.5,
           color,
           gravity: spec.gravity,
+          started: false,
         })
       }
       if (particles.length > 1200) {
@@ -58,6 +61,15 @@ export function createPixelSparks(random: () => number = Math.random) {
       }
     },
     sample(now: number): PixelSpark[] {
+      // The scheduler forgives a stalled frame (it paints once, it does not catch up), so the
+      // effect must too: its life runs from the first frame that can show it, never from a
+      // spawn that the compositor painted nothing for.
+      for (const p of particles) {
+        if (!p.started) {
+          p.started = true
+          p.born = Math.max(p.born, now)
+        }
+      }
       particles = particles.filter(p => now - p.born < p.life)
       return particles.map(p => {
         const age = Math.max(0, now - p.born),

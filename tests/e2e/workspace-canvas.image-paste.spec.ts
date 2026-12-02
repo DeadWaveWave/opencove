@@ -10,10 +10,11 @@ test.describe('Workspace Canvas - Image Paste', () => {
     const { electronApp, window } = await launchApp()
 
     try {
-      await electronApp.evaluate(async ({ clipboard, nativeImage }, dataUrl) => {
+      await electronApp.evaluate(async ({ clipboard, ClipboardItem }, dataUrl) => {
         clipboard.clear()
-        const image = nativeImage.createFromDataURL(dataUrl)
-        clipboard.writeImage(image)
+        const bytes = Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64')
+        const image = new Blob([bytes], { type: 'image/png' })
+        await clipboard.write([new ClipboardItem({ 'image/png': image })])
       }, tinyPngDataUrl)
 
       await clearAndSeedWorkspace(window, [])

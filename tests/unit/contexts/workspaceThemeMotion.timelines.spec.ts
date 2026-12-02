@@ -37,6 +37,8 @@ describe('theme pixel timing', () => {
     const long = createPixelBurst(840)
     for (const timeline of [short, long]) {
       timeline.announce(frame, viewport, 0)
+      // The first sample starts the clock.
+      timeline.sample(viewport, 0)
     }
     expect(buildPixelBurstScene(short.sample(viewport, 105)[0])).toEqual(
       buildPixelBurstScene(long.sample(viewport, 420)[0]),

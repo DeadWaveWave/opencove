@@ -67,7 +67,9 @@ OpenCove is designed around a simple idea: **agent workflows are easier to reaso
 OpenCove 0.3.0 stable and newer builds are available on the [GitHub Releases](https://github.com/DeadWaveWave/opencove/releases) page for macOS, Windows, and Linux. Nightly prereleases remain available for early testing; they contain newer changes and may have rough edges.
 
 > **⚠️ macOS note**
-> Current macOS builds are **not signed or notarized** with an Apple Developer ID. If Gatekeeper blocks the app, run this in your terminal:
+> OpenCove requires **macOS 13 (Ventura) or later** (Electron 44 dropped macOS 12).
+>
+> Current macOS builds are **not signed or notarized** with an Apple Developer ID, so macOS may also withhold system notifications. If Gatekeeper blocks the app, run this in your terminal:
 > ```bash
 > xattr -dr com.apple.quarantine /Applications/OpenCove.app
 > ```

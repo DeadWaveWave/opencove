@@ -8,7 +8,7 @@ import {
   spaceId,
 } from './agent.initial-prompt-argv.helpers'
 import { openPaneContextMenuInSpace } from './workspace-canvas.arrange.shared'
-import { terminalCommand, canvasRuntimeFootprint, jsonOutput } from './cli.terminal.helpers'
+import { terminalCommand, canvasRuntimeFootprint } from './cli.terminal.helpers'
 
 test('CLI grants refuse composer controls without effects and pass real launch argv to the receiver', async () => {
   const f = await promptApp()
@@ -58,14 +58,18 @@ test('CLI grants refuse composer controls without effects and pass real launch a
     }
     const prompt = 'Explain this\r\n中文 "quotes"; $value `literal`'
     await writeFile(join(f.workspace, 'prompt.txt'), prompt)
-    const result = jsonOutput(
-      await terminalCommand(
-        f.window,
-        binding,
-        'opencove node create agent --provider pi --prompt-file ./prompt.txt -o json',
-        'PROMPT_ACCEPTED',
-      ),
+    // Read the JSON from a file too: ConPTY repeats the last character of a row at a wrap, and
+    // this document wraps (wide characters), so the terminal text is not a faithful copy.
+    const accepted = await terminalCommand(
+      f.window,
+      binding,
+      'opencove node create agent --provider pi --prompt-file ./prompt.txt -o json > ./accepted.out',
+      'PROMPT_ACCEPTED',
     )
+    expect(accepted).toMatch(/\bexit=0\b/)
+    const result = JSON.parse(
+      decodeRedirected(await readFile(join(f.workspace, 'accepted.out'))),
+    ) as Record<string, unknown>
     expect(result).toHaveProperty('node')
     await expect.poll(f.records).toHaveLength(1)
     expect((await f.records())[0]).toMatchObject({ provider: 'pi', prompt })

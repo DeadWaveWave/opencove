@@ -132,6 +132,7 @@ export function useAgentStandbyNotifications(): {
   const dismiss = useAgentAttentionStore(state => state.dismiss)
 
   const systemTargetsRef = useRef(new Map<string, AgentNotificationTarget>())
+  const routerRef = useRef<AgentAttentionRouter<AgentStandbyNotification> | null>(null)
   // The router outlives renders; it reads the latest switches and effect handler through refs.
   const settingsRef = useRef(settings)
   const emit = useCallback(
@@ -176,6 +177,12 @@ export function useAgentStandbyNotifications(): {
               id: effect.id,
               replacesId: effect.replacesId,
             })
+            .then(result => {
+              // A notification the OS could not show (an unsigned macOS app): the card tells the user.
+              if (result?.failed) {
+                routerRef.current?.systemFailed(effect.items)
+              }
+            })
             .catch(() => undefined)
         }
       }
@@ -188,7 +195,6 @@ export function useAgentStandbyNotifications(): {
     emitRef.current = emit
   }, [emit, settings])
 
-  const routerRef = useRef<AgentAttentionRouter<AgentStandbyNotification> | null>(null)
   useEffect(() => {
     const router = createAgentAttentionRouter<AgentStandbyNotification>({
       channels: () => ({

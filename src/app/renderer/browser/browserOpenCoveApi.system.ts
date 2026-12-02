@@ -24,7 +24,7 @@ export function createBrowserSystemApi() {
       payload: ShowSystemNotificationInput,
     ): Promise<ShowSystemNotificationResult> => {
       if (typeof window === 'undefined' || !('Notification' in window)) {
-        return { shown: false }
+        return { shown: false, failed: true }
       }
       // The page is the app here: a visible, focused tab already shows the in-app card.
       if (document.visibilityState === 'visible' && document.hasFocus()) {
@@ -36,7 +36,7 @@ export function createBrowserSystemApi() {
       }
 
       if (Notification.permission !== 'granted') {
-        return { shown: false }
+        return { shown: false, failed: true }
       }
 
       const title = payload.title.trim()

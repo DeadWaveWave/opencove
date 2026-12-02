@@ -4,6 +4,8 @@ import { pixelNoise } from './model'
 export const PIXEL_BURST_MS = 420
 const MAX_BURSTS = 8
 const SNAP_MS = 90
+/** An afterimage no frame ever sampled (hidden window, effect off) is dropped after this. */
+const UNPAINTED_GRACE_MS = 10_000
 
 export interface PixelBurstFrame extends PixelNodeFrame {
   age: number
@@ -19,6 +21,8 @@ interface BurstEntry {
   sourceSize: { width: number; height: number }
   initialZoom: number
   closedAt: number
+  /** Set at the first painted frame: a late first frame must not consume the afterimage. */
+  started: boolean
 }
 
 function validViewport(viewport: PixelViewport): boolean {
@@ -30,7 +34,8 @@ export function createPixelBurst(durationMs = PIXEL_BURST_MS) {
   const entries = new Map<string, BurstEntry>()
   const expire = (now: number) => {
     for (const [id, entry] of entries) {
-      if (now - entry.closedAt >= durationMs) {
+      // An afterimage that no frame has sampled yet is still owed its full run.
+      if (now - entry.closedAt >= durationMs + (entry.started ? 0 : UNPAINTED_GRACE_MS)) {
         entries.delete(id)
       }
     }
@@ -69,6 +74,7 @@ export function createPixelBurst(durationMs = PIXEL_BURST_MS) {
         sourceSize: { width, height },
         initialZoom: viewport.zoom,
         closedAt: now,
+        started: false,
       })
     },
     sample(viewport: PixelViewport, now: number): PixelBurstFrame[] {
@@ -78,6 +84,12 @@ export function createPixelBurst(durationMs = PIXEL_BURST_MS) {
       }
       const frames: PixelBurstFrame[] = []
       for (const entry of entries.values()) {
+        // The first sampled frame starts the clock, on screen or not: a late first frame must not
+        // consume the afterimage, and a later re-entry must not restart it.
+        if (!entry.started) {
+          entry.started = true
+          entry.closedAt = Math.max(entry.closedAt, now)
+        }
         const zoomRatio = viewport.zoom / entry.initialZoom
         const rect = {
           x: entry.worldRect.x * viewport.zoom + viewport.x,
