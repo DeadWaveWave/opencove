@@ -1,6 +1,7 @@
 import './scripts/lib/isolateHostEnvironment.mjs'
 import { defineConfig } from '@playwright/test'
 import { resolveE2ERetries } from './scripts/lib/e2e-retries.mjs'
+import { resolveE2EWorkers } from './scripts/lib/e2e-workers.mjs'
 
 // E2E 默认使用后台窗口模式，避免抢占焦点/干扰本地开发。
 // 可通过 OPENCOVE_E2E_WINDOW_MODE 覆盖：inactive / offscreen / hidden。
@@ -45,6 +46,8 @@ function resolveConfiguredTestMatch(): string | string[] | undefined {
 
 const configuredTestMatch = resolveConfiguredTestMatch()
 const isCi = process.env.CI === '1' || process.env.CI === 'true'
+// Opt-in: OPENCOVE_E2E_WORKERS=2 runs two workers, each on its own X display (Linux only).
+const e2eWorkers = resolveE2EWorkers(process.env.OPENCOVE_E2E_WORKERS)
 
 /**
  * Playwright 配置 - Electron E2E 测试
@@ -80,7 +83,8 @@ export default defineConfig({
   retries: resolveE2ERetries(process.env.OPENCOVE_E2E_RETRIES),
 
   // 并行 worker 数量
-  workers: 1, // Electron 测试建议串行运行
+  // 默认 1（Electron 测试串行运行）；OPENCOVE_E2E_WORKERS 选择更多，每个 worker 有自己的 X display。
+  workers: e2eWorkers,
 
   // 报告器
   reporter: isCi
@@ -100,7 +104,7 @@ export default defineConfig({
   outputDir: './test-results',
 
   // 全局设置/清理
-  globalSetup: undefined,
+  globalSetup: e2eWorkers > 1 ? './scripts/e2e-xvfb-global-setup.mjs' : undefined,
   globalTeardown: undefined,
 
   // 项目配置
