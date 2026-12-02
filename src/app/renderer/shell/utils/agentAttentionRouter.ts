@@ -20,6 +20,11 @@ export const AGENT_ATTENTION_REWORK_DEBOUNCE_MS = 800
 export interface AgentAttentionRouter<T> {
   needsYou: (item: T) => void
   working: (sessionId: string) => void
+  /**
+   * The system notification for these Agents could not be shown: show the card for each that is
+   * still waiting and has none yet, even with the banner off. The user asked to be told.
+   */
+  systemFailed: (items: T[]) => void
   dispose: () => void
 }
 
@@ -41,6 +46,8 @@ export function createAgentAttentionRouter<T extends { sessionId: string }>({
   // Announced and still waiting, including Agents inside their rework debounce.
   const waiting = new Map<string, T>()
   const reworkTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  // Agents whose card was emitted, by the banner or by a failed system notification.
+  const carded = new Set<string>()
   let batch: Batch<T> | null = null
 
   const closeBatch = (): void => {
@@ -72,6 +79,7 @@ export function createAgentAttentionRouter<T extends { sessionId: string }>({
       waiting.set(item.sessionId, item)
       const open = channels()
       if (open.inApp) {
+        carded.add(item.sessionId)
         emit({ kind: 'show-card', item })
       }
       if (batch) {
@@ -103,9 +111,20 @@ export function createAgentAttentionRouter<T extends { sessionId: string }>({
         setTimeout(() => {
           reworkTimers.delete(sessionId)
           waiting.delete(sessionId)
+          carded.delete(sessionId)
           emit({ kind: 'clear-card', sessionId })
         }, AGENT_ATTENTION_REWORK_DEBOUNCE_MS),
       )
+    },
+
+    systemFailed: items => {
+      for (const item of items) {
+        if (!waiting.has(item.sessionId) || carded.has(item.sessionId)) {
+          continue
+        }
+        carded.add(item.sessionId)
+        emit({ kind: 'show-card', item })
+      }
     },
 
     dispose: () => {
@@ -116,6 +135,7 @@ export function createAgentAttentionRouter<T extends { sessionId: string }>({
       reworkTimers.forEach(timer => clearTimeout(timer))
       reworkTimers.clear()
       waiting.clear()
+      carded.clear()
     },
   }
 }

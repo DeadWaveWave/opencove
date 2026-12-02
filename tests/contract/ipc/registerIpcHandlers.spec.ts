@@ -179,9 +179,14 @@ describe('registerIpcHandlers', () => {
     vi.resetModules()
 
     const { handlers, ipcMain } = createIpcHarness()
+    // Electron 44+: an asynchronous write that settles in a later macrotask.
+    let written: string | null = null
     const clipboard = {
       readText: vi.fn(() => ''),
-      writeText: vi.fn(),
+      writeText: vi.fn(async (text: string) => {
+        await new Promise(resolve => setTimeout(resolve, 20))
+        written = text
+      }),
     }
 
     let releaseHydration: (() => void) | null = null
@@ -313,6 +318,14 @@ describe('registerIpcHandlers', () => {
     expect(approvedWorkspaces.registerRoot).toHaveBeenCalledWith('/tmp/persisted-workspace')
     expect(approvedWorkspaces.isPathApproved).toHaveBeenCalledWith('/tmp/persisted-workspace')
     expect(clipboard.writeText).toHaveBeenCalledWith('/tmp/persisted-workspace')
+    // The handler resolved only after the write settled.
+    expect(written).toBe('/tmp/persisted-workspace')
+
+    // A rejected write reaches the caller as an error, not as a success.
+    clipboard.writeText.mockRejectedValueOnce(new Error('clipboard denied'))
+    await expect(
+      invokeHandledIpc(copyHandler, null, { path: '/tmp/persisted-workspace' }),
+    ).rejects.toBeDefined()
 
     disposable.dispose()
   })

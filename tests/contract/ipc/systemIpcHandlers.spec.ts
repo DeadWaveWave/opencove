@@ -81,6 +81,36 @@ describe('system IPC handlers', () => {
     )
   })
 
+  it('reports failed when notify-send fails on Linux', async () => {
+    setPlatform('linux')
+    const execFile = vi.fn(
+      (
+        _file: string,
+        _args: string[],
+        _options: Record<string, unknown>,
+        callback: (error: Error | null) => void,
+      ) => {
+        callback(new Error('notify-send: not found'))
+      },
+    )
+    const { handlers, ipcMain } = createIpcHarness()
+    vi.doMock('node:child_process', () => ({ execFile, default: { execFile } }))
+    vi.doMock('electron', () => ({
+      BrowserWindow: { getAllWindows: vi.fn(() => []) },
+      dialog: { showSaveDialog: vi.fn() },
+      Notification: { isSupported: vi.fn(() => false) },
+      ipcMain,
+    }))
+    const { registerSystemIpcHandlers } =
+      await import('../../../src/contexts/system/presentation/main-ipc/register')
+    registerSystemIpcHandlers()
+    await expect(
+      invokeHandledIpc(handlers.get(IPC_CHANNELS.systemShowNotification), null, {
+        title: 'Agent done',
+      }),
+    ).resolves.toEqual({ shown: false, failed: true })
+  })
+
   it('does not use notify-send outside Linux', async () => {
     setPlatform('darwin')
 
@@ -106,7 +136,7 @@ describe('system IPC handlers', () => {
         title: 'Agent done',
         body: 'Task complete',
       }),
-    ).resolves.toEqual({ shown: false })
+    ).resolves.toEqual({ shown: false, failed: true })
 
     expect(execFile).not.toHaveBeenCalled()
   })

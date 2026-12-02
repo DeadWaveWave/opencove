@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Desktop: OpenCove now runs on Electron 45 (Chromium 156, Node 24) instead of Electron 41, which no longer gets security fixes. macOS 13 (Ventura) or later is now required; on macOS 12 the app does not start. Installers are a few MB smaller. (#858, #864)
+- Notifications: when the system refuses an agent notification, OpenCove now shows its in-app notification card instead, once per waiting agent, even if the in-app banner is turned off. Builds that are not code-signed get no macOS system notifications under Electron 45, so on those builds agent alerts come as in-app cards. (#864)
+
 ### Fixed
 
 - Windows: `opencove` now also works in Git Bash after Settings → Install CLI; if you installed the CLI before this version, run Install CLI once more to add the Git Bash launcher. In WSL, the Windows launcher now says it does not run there instead of failing. (#839, #850)

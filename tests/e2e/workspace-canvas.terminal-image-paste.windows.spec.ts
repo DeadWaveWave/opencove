@@ -35,9 +35,11 @@ test.describe('Terminal image paste (Windows)', () => {
         )
         await window.keyboard.press('Enter')
         await expect(terminal).toContainText('PASTE_READY')
-        await electronApp.evaluate(({ clipboard, nativeImage }, dataUrl) => {
+        await electronApp.evaluate(async ({ clipboard, ClipboardItem }, dataUrl) => {
           clipboard.clear()
-          clipboard.writeImage(nativeImage.createFromDataURL(dataUrl))
+          const bytes = Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64')
+          const image = new Blob([bytes], { type: 'image/png' })
+          await clipboard.write([new ClipboardItem({ 'image/png': image })])
         }, png)
         const sequence = provider === 'pi' || provider === 'claude-code' ? '1b76' : '16'
         await window.keyboard.press('Alt+V')
@@ -49,7 +51,7 @@ test.describe('Terminal image paste (Windows)', () => {
             return text?.split(`INPUT_HEX:${sequence}`).length
           })
           .toBe(3)
-        await electronApp.evaluate(({ clipboard }) => clipboard.writeText('PASTE_TEXT'))
+        await electronApp.evaluate(async ({ clipboard }) => await clipboard.writeText('PASTE_TEXT'))
         await window.keyboard.press('Control+V')
         await expect(terminal).toContainText(
           'INPUT_HEX:1b5b3230307e50415354455f544558541b5b3230317e',

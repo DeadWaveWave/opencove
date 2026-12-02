@@ -36,6 +36,7 @@
     "files": [
       "out{,/**/*}",
       "!out/renderer/assets/desktopAcceptanceHarness-*.js",
+      "!**/node_modules/better-sqlite3/prebuilds/!(${platform}-${arch}).node",
       "src/app/cli/opencove.mjs",
       "src/app/cli/publishRuntime.mjs",
       "docs/plugins{,/**/*}",
@@ -59,7 +60,8 @@
       "icon": "build/icon.ico"
     },
     "mac": {
-      "category": "public.app-category.developer-tools"
+      "category": "public.app-category.developer-tools",
+      "minimumSystemVersion": "13.0"
     }
   },
   "bin": {
@@ -75,7 +77,7 @@
     "build:cli": "node scripts/build-cli.mjs",
     "check": "tsc -b tsconfig.node.json tsconfig.web.json --noEmit",
     "preview": "node --import ./scripts/lib/isolateHostEnvironment.mjs node_modules/electron-vite/bin/electron-vite.js preview",
-    "postinstall": "electron-builder install-app-deps",
+    "postinstall": "electron-builder install-app-deps && install-electron",
     "build:release-manifest": "node scripts/generate-release-manifest.mjs",
     "build:standalone:asset": "node scripts/build-standalone-asset.mjs",
     "build:standalone": "pnpm build && pnpm build:release-manifest && pnpm build:standalone:asset",
@@ -150,7 +152,7 @@
     "@xterm/addon-webgl": "0.19.0",
     "@xterm/xterm": "6.0.0",
     "@xyflow/react": "^12.10.1",
-    "better-sqlite3": "^12.8.0",
+    "better-sqlite3": "^13.2.0",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.1",
     "electron-updater": "^6.8.3",
@@ -185,7 +187,7 @@
     "@vitest/coverage-v8": "^4.1.0",
     "dmg-builder": "^26.8.1",
     "drizzle-kit": "^0.31.9",
-    "electron": "^41.10.7",
+    "electron": "^45.5.0",
     "electron-builder": "^26.8.1",
     "electron-builder-squirrel-windows": "^26.8.1",
     "electron-vite": "^5.0.0",
@@ -202,7 +204,6 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "better-sqlite3",
-      "electron",
       "node-pty"
     ],
     "overrides": {
@@ -214,7 +215,7 @@
       "minimatch@5.1.6": "5.1.8",
       "minimatch@9.0.5": "9.0.7",
       "minimatch@10.1.2": "10.2.3",
-      "node-abi": "4.31.0"
+      "node-abi": "4.35.0"
     },
     "patchedDependencies": {
       "@xterm/addon-webgl@0.19.0": "patches/@xterm__addon-webgl@0.19.0.patch",

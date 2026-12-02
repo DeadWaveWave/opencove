@@ -33,6 +33,29 @@ describe('Tide canvas sparks', () => {
     },
   )
 
+  // A late first frame (a compositor stall after a zoom, macOS Electron 45 in CI) must not
+  // consume the effect: the clock starts when a spark is first sampled for painting.
+  it.each(['lod', 'complete', 'fail'] as const)(
+    'starts the %s clock at the first sampled frame, not at spawn',
+    kind => {
+      const field = createPixelSparks(() => 0.5)
+      field.spawn(kind, rect, '#123456', 0)
+      const first = field.sample(5_000)
+      expect(first.length).toBeGreaterThan(0)
+      expect(first.every(spark => spark.alpha === 1)).toBe(true)
+      const life = { lod: 260, complete: 700, fail: 560 }[kind]
+      expect(field.sample(5_000 + life / 2)[0]!.alpha).toBeCloseTo((1 - 0.5) ** 1.2)
+      expect(field.sample(5_000 + life)).toEqual([])
+    },
+  )
+
+  it('keeps the spawn time when the first frame is stamped before it', () => {
+    const field = createPixelSparks(() => 0.5)
+    field.spawn('lod', rect, '#123456', 100)
+    expect(field.sample(90)[0]!.alpha).toBe(1)
+    expect(field.sample(100 + 130)[0]!.alpha).toBeCloseTo((1 - 130 / 260) ** 1.2)
+  })
+
   it.each([0.3, 1, 2])('scales spark sizes by clamp(zoom, .55, 1.2) and snaps at zoom %s', zoom => {
     const field = createPixelSparks(() => 0.5)
     field.spawn('complete', rect, 'purple', 0)

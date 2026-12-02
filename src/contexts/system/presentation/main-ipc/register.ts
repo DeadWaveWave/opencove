@@ -277,7 +277,9 @@ async function saveTextToDownloads(
   }
 }
 
-export function registerSystemIpcHandlers(): IpcRegistrationDisposable {
+export function registerSystemIpcHandlers(options?: {
+  reportNotificationFailure?: (error: string) => void
+}): IpcRegistrationDisposable {
   registerHandledIpc(
     IPC_CHANNELS.systemListFonts,
     async (): Promise<ListSystemFontsResult> => listSystemFonts(),
@@ -287,7 +289,10 @@ export function registerSystemIpcHandlers(): IpcRegistrationDisposable {
   registerHandledIpc(
     IPC_CHANNELS.systemShowNotification,
     async (_event, payload): Promise<ShowSystemNotificationResult> =>
-      showSystemNotification(normalizeShowSystemNotificationPayload(payload)),
+      showSystemNotification(
+        normalizeShowSystemNotificationPayload(payload),
+        options?.reportNotificationFailure,
+      ),
     { defaultErrorCode: 'common.unexpected' },
   )
 

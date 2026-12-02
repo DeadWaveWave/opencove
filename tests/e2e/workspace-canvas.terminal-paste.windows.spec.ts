@@ -18,7 +18,7 @@ test.describe('Workspace Canvas - Terminal Paste (Windows)', () => {
     try {
       await electronApp.evaluate(async ({ clipboard }) => {
         clipboard.clear()
-        clipboard.writeText('OPENCOVE_WINDOWS_PASTE_TOKEN')
+        await clipboard.writeText('OPENCOVE_WINDOWS_PASTE_TOKEN')
       })
 
       await clearAndSeedWorkspace(window, [
