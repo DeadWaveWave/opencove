@@ -35,7 +35,7 @@
 
 ## 验证
 
-- `pnpm test -- --run src/app/renderer/shell/components/Sidebar.spec.tsx src/app/renderer/shell/components/ProjectContextMenu.spec.tsx tests/unit/contexts/workspaceSpaceActionMenu.spec.tsx`
+- `pnpm test --run src/app/renderer/shell/components/Sidebar.spec.tsx src/app/renderer/shell/components/ProjectContextMenu.spec.tsx tests/unit/contexts/workspaceSpaceActionMenu.spec.tsx`
 - `pnpm check`
 - `pnpm build`
 - `pnpm exec playwright test tests/e2e/app-header.primary-sidebar-toggle.spec.ts:97 --project electron --reporter=line`（测量展开/收起 item 高度、active project group 总高度、rail item 居中、展开态 list overflow-x、默认/标色 Space 底色、Space 分组竖线颜色与距离、sidebar 菜单宽度、色点按钮尺寸/垂直居中、Agent 状态 ring）
