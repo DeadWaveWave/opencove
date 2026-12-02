@@ -47,4 +47,30 @@ describe('terminal clipboard snapshot', () => {
     expect(clipboard.writeText).toHaveBeenCalledWith('copied')
     registration.dispose()
   })
+
+  it('resolves the write handler only after a write that settles in a later macrotask', async () => {
+    let settled = false
+    clipboard.writeText.mockImplementation(
+      () =>
+        new Promise<void>(resolve => {
+          setTimeout(() => {
+            settled = true
+            resolve()
+          }, 20)
+        }),
+    )
+    const registration = registerClipboardIpcHandlers()
+    const handler = handlers.get('clipboard:write-text') as (e: unknown, p: unknown) => unknown
+    await handler(null, { text: 'copied' })
+    expect(settled).toBe(true)
+    registration.dispose()
+  })
+
+  it('reports a rejected clipboard write to the caller', async () => {
+    clipboard.writeText.mockRejectedValue(new Error('clipboard denied'))
+    const registration = registerClipboardIpcHandlers()
+    const handler = handlers.get('clipboard:write-text') as (e: unknown, p: unknown) => unknown
+    await expect(handler(null, { text: 'copied' })).rejects.toThrow('clipboard denied')
+    registration.dispose()
+  })
 })
