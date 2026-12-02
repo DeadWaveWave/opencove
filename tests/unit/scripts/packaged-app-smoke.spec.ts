@@ -151,10 +151,24 @@ describe('profile isolation', () => {
     expect(plan.env['HOME']).toBe('/tmp/s/home')
   })
 
-  it('moves the macOS profile under HOME', () => {
-    const plan = planProfile({ platform: 'darwin', root: '/tmp/s', inherited })
-    expect(plan.isolated).toBe(true)
-    expect(plan.userDataDir).toBe('/tmp/s/home/Library/Application Support/opencove')
+  it('reports that macOS cannot be moved either: Electron reads the passwd home, not HOME', () => {
+    const plan = planProfile({
+      platform: 'darwin',
+      root: '/tmp/s',
+      inherited: { ...inherited, HOME: '/Users/runner' },
+    })
+    expect(plan.isolated).toBe(false)
+    expect(plan.userDataDir).toBe('/Users/runner/Library/Application Support/opencove')
+    expect(plan.env['HOME']).toBe('/Users/runner')
+  })
+
+  it('refuses the shared macOS profile outside CI', () => {
+    const plan = planProfile({
+      platform: 'darwin',
+      root: '/tmp/s',
+      inherited: { HOME: '/Users/dev' },
+    })
+    expect(() => assertProfileIsSafeToUse({ plan, ci: false, profileExists: false })).toThrow(/CI/)
   })
 
   it('never carries test hooks or a real profile into the packaged app', () => {
