@@ -29,6 +29,15 @@ jobs:
       - name: Electron version under test
         run: node -e "console.log('::notice title=Electron::' + require('electron/package.json').version)"
       - run: pnpm build
+      - name: diagnose first spark frame x10
+        continue-on-error: true
+        env:
+          OPENCOVE_E2E_SKIP_BUILD: '1'
+          OPENCOVE_E2E_WINDOW_MODE: inactive
+          OPENCOVE_E2E_RETRIES: '0'
+          OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1'
+          OPENCOVE_E2E_JSON_REPORT: artifacts/diagnose.json
+        run: pnpm exec playwright test tests/e2e/zz-diagnose-pixel-sparks.spec.ts --repeat-each 10 --retries 0 --trace off
       - name: pixel-sparks x10, no retry, no trace
         continue-on-error: true
         env:
@@ -56,5 +65,6 @@ jobs:
           name: pixel-sparks
           path: |
             artifacts/pixel-sparks.json
+            artifacts/diagnose.json
             test-results
           if-no-files-found: ignore
