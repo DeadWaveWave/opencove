@@ -78,7 +78,11 @@ describe('local quick E2E selection', () => {
         path,
       ).not.toContain('agents')
     }
-    expect(QUICK_E2E_GROUPS.agents.tests.length).toBeLessThanOrEqual(4)
+    expect(QUICK_E2E_GROUPS.agents.tests).toEqual([
+      'tests/e2e/agent.initial-prompt-argv.spec.ts',
+      'tests/e2e/agent-terminal-state-restore.spec.ts',
+      'tests/e2e/cli.node-create-agent-wait.spec.ts',
+    ])
   })
 
   it('selects plugin, settings, shared-window and connection coverage once for the independent plugin changes', () => {

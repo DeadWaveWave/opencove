@@ -23,6 +23,18 @@ export const QUICK_E2E_GROUPS = {
         path,
       ),
   },
+  agents: {
+    reason:
+      'Agent launch argv, terminal state restore and the CLI agent wait still work end to end.',
+    tests: [
+      e2e('agent.initial-prompt-argv'),
+      e2e('agent-terminal-state-restore'),
+      e2e('cli.node-create-agent-wait'),
+    ],
+    // Agent contexts, and agent files of the renderer, main process, shared runtime and workspace
+    // (hooks, lifecycle, launch). Source only: agent E2E files select themselves as changed tests.
+    matches: path => /^src\/.*agent/.test(path),
+  },
   plugins: {
     reason: 'Independent install/reload/restart, Web views, contribution preferences and details.',
     tests: [
