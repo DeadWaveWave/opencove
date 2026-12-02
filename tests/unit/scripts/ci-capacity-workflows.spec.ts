@@ -249,6 +249,11 @@ function repeatProblems(workflow: string): string[] {
   ) {
     problems.push('the checkout needs fetch-depth 2 for pull requests, to diff against the base')
   }
+  if (!stepsOf(job)[0]!.text.includes("(github.event_name == 'workflow_dispatch' && '0' || 1)")) {
+    problems.push(
+      "a manual run needs the full history: fetch-depth '0' quoted, since 0 is falsy in an expression",
+    )
+  }
   return problems
 }
 
@@ -298,6 +303,11 @@ describe('the repeat of the changed E2E specs', () => {
         '$1',
       ),
       'needs its own timeout-minutes',
+    ],
+    [
+      'a manual run whose fetch-depth 0 is a falsy number',
+      mutate(ciWorkflow, "&& '0' || 1)", '&& 0 || 1)'),
+      "fetch-depth '0' quoted",
     ],
     [
       'a shallow checkout',

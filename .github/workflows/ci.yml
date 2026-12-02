@@ -133,8 +133,8 @@ jobs:
         with:
           # The repeat step diffs the change against its base: a pull request run checks out the
           # merge commit, so two commits reach its first parent; a manual run needs the history to
-          # find the merge base with main.
-          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || (github.event_name == 'workflow_dispatch' && 0 || 1) }}
+          # find the merge base with main. The 0 is a string: a number 0 is falsy in an expression.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || (github.event_name == 'workflow_dispatch' && '0' || 1) }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6
