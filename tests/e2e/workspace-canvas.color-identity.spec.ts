@@ -346,22 +346,21 @@ test.describe('Workspace Canvas - Color Identity', () => {
           expect(space.bracket).toEqual(space.identityPaint)
           expect(space.edge.color.rgb).not.toEqual(space.bracket.rgb)
           if (zoom === 0.2) {
+            // Far away the Space is named by its far label, which never runs past the Space.
             expect(space.labelScreenFont).toBeGreaterThanOrEqual(8)
+            const far = (await page
+              .getByTestId(`workspace-far-space-label-${space.id}`)
+              .boundingBox())!
+            expect(far.x).toBeGreaterThanOrEqual(space.rect.x - 1)
+            expect(far.x + far.width).toBeLessThanOrEqual(space.rect.x + space.rect.width + 1)
+            expect(space.groups.every(group => group.display === 'none')).toBe(true)
           }
           expect(space.edge.width * zoom).toBeGreaterThanOrEqual(0.65)
           expect(space.edge.width * zoom).toBeLessThanOrEqual(1.1)
-          for (const group of space.groups) {
-            // Far names share one scale and may span 300 screen pixels even in a narrow Space.
-            const farCaption = zoom === 0.2 && group.side === 'left'
-            const widthBudget = farCaption
-              ? Math.max(space.rect.width, 300)
-              : space.rect.width * 0.5
-            const rightBound = farCaption
-              ? Math.max(space.rect.x + space.rect.width, group.left + 300)
-              : space.rect.x + space.rect.width
-            expect(group.width).toBeLessThanOrEqual(widthBudget + 1)
+          for (const group of space.groups.filter(caption => caption.display !== 'none')) {
+            expect(group.width).toBeLessThanOrEqual(space.rect.width * 0.5 + 1)
             expect(group.left).toBeGreaterThanOrEqual(space.rect.x - 1)
-            expect(group.right).toBeLessThanOrEqual(rightBound + 1)
+            expect(group.right).toBeLessThanOrEqual(space.rect.x + space.rect.width + 1)
           }
         }
         const review = spaces.find(space => space.id === 'pixel-review-space')!
@@ -375,23 +374,21 @@ test.describe('Workspace Canvas - Color Identity', () => {
         const restore = zoom < 1 ? await centerIdentityCanvas(page) : async () => undefined
         try {
           if (zoom === 0.2) {
-            const label = page.getByTestId('workspace-space-label-pixel-build-space')
-            const files = page.getByTestId('workspace-space-files-pixel-build-space')
-            const menu = page.getByTestId('workspace-space-menu-pixel-build-space')
-            await label.focus()
+            // Far away a Space is found and entered: its name offers no rename and no actions,
+            // whether pointed at or reached with the keyboard.
+            const name = page.getByTestId('workspace-far-space-label-pixel-build-space')
+            await name.hover()
+            for (const testId of ['label', 'files', 'menu']) {
+              await expect(
+                page.getByTestId(`workspace-space-${testId}-pixel-build-space`),
+              ).toBeHidden()
+            }
+            await name.focus()
             await page.keyboard.press('Tab')
-            await expect(files).toBeFocused()
-            await expect(files).toHaveCSS('opacity', '1')
+            expect(
+              await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? ''),
+            ).not.toMatch(/^workspace-space-(files|menu|label)-/)
             await expectSpaceFrameHeader(page, 'far')
-            await page.keyboard.press('Tab')
-            await expect(menu).toBeFocused()
-            await expect(menu).toHaveCSS('opacity', '1')
-            await expectSpaceFrameHeader(page, 'far')
-            await menu.evaluate(element => (element as HTMLElement).blur())
-            await label.hover()
-            await expect(files).toHaveCSS('pointer-events', 'auto')
-            await menu.hover()
-            await expect(menu).toHaveCSS('opacity', '1')
             await page.mouse.move(320, 44)
           }
           await attachIdentityFrame(page, testInfo, `color-identity-space-zoom-${zoom}`)

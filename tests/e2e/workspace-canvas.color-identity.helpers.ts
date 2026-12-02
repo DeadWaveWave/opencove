@@ -388,6 +388,13 @@ export async function readSpaceIdentity(page: Page) {
       })
       const label = region.querySelector<HTMLElement>('[data-testid^="workspace-space-label-"]')!
       const titleBounds = label.getBoundingClientRect()
+      // The Space's name as drawn: its caption up close, its far label far away.
+      const shownName =
+        label.getClientRects().length > 0
+          ? label
+          : (document.querySelector<HTMLElement>(
+              `[data-testid="${label.dataset.testid!.replace('workspace-space-label-', 'workspace-far-space-label-')}"]`,
+            ) ?? label)
       const branch = region.querySelector<HTMLElement>(
         '[data-testid^="workspace-space-worktree-branch-"]',
       )
@@ -431,9 +438,9 @@ export async function readSpaceIdentity(page: Page) {
           opacity: getComputedStyle(label).opacity,
         },
         labelScreenFont:
-          (Number.parseFloat(getComputedStyle(label).fontSize) *
-            label.getBoundingClientRect().height) /
-          label.offsetHeight,
+          (Number.parseFloat(getComputedStyle(shownName).fontSize) *
+            shownName.getBoundingClientRect().height) /
+          shownName.offsetHeight,
         groups: [
           ...region.querySelectorAll<HTMLElement>('.workspace-space-region__label-group'),
         ].map(group => {
@@ -446,6 +453,7 @@ export async function readSpaceIdentity(page: Page) {
               ? 'right'
               : 'left',
             visibility: getComputedStyle(group).visibility,
+            display: getComputedStyle(group).display,
           }
         }),
         branch:

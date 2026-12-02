@@ -7,7 +7,6 @@ import type {
 import type { TerminalNodeData } from '../../../types'
 import type { ShowWorkspaceCanvasMessage } from '../types'
 import type { LabelColor } from '@shared/types/labelColor'
-import type { CanvasLod } from '../view/canvasLod'
 import { useWorkspaceCanvasCreateSpace } from './useSpaces.createSpace'
 import { useWorkspaceCanvasCreateChildSpace } from './useSpaces.createChildSpace'
 import { useWorkspaceCanvasSpaceFocus } from './useSpaces.focus'
@@ -37,7 +36,7 @@ export function useWorkspaceCanvasSpaces({
   reactFlow,
   onShowMessage,
 }: UseWorkspaceCanvasSpacesParams): {
-  activateSpaceTitle: (spaceId: string, lod: CanvasLod) => void
+  startSpaceRename: (spaceId: string) => void
   commitSpaceRename: (spaceId: string) => void
   setSpaceLabelColor: (spaceId: string, labelColor: LabelColor | null) => void
   createSpaceFromSelectedNodes: () => void
@@ -191,21 +190,8 @@ export function useWorkspaceCanvasSpaces({
     [createEmptySpaceAtPointInternal, focusSpaceInViewport],
   )
 
-  // Far away a Space title is a way in, like a far tile: it focuses its Space. Up close, where the
-  // Space can be read, it is the name and renames it.
-  const activateSpaceTitle = useCallback(
-    (spaceId: string, lod: CanvasLod) => {
-      if (lod === 'far') {
-        focusSpaceInViewport(spaceId)
-        return
-      }
-      startSpaceRename(spaceId)
-    },
-    [focusSpaceInViewport, startSpaceRename],
-  )
-
   return {
-    activateSpaceTitle,
+    startSpaceRename,
     commitSpaceRename,
     setSpaceLabelColor,
     createSpaceFromSelectedNodes,

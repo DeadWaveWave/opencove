@@ -43,22 +43,20 @@ test('Space caption cutouts follow visible crossings through far-view hysteresis
     }
     const restore = await centerIdentityCanvas(page)
     await attachIdentityFrame(page, testInfo, 'far-space-caption-above-frame')
-    const label = page.getByTestId('workspace-space-label-pixel-build-space')
-    await label.focus()
-    await page.keyboard.press('Tab')
-    await expect(page.getByTestId('workspace-space-files-pixel-build-space')).toBeFocused()
-    // Revealing actions moves the title back across the border, even though LOD stays far.
+    // Far away the name is reached and pointed at on its own; neither brings the Space caption
+    // or its actions back, so the frame edge stays whole.
+    const name = page.getByTestId('workspace-far-space-label-pixel-build-space')
+    await name.focus()
+    await expect(name).toBeFocused()
+    await name.hover()
     await expectSpaceFrameHeader(page, 'far')
+    await expect(page.getByTestId('workspace-space-files-pixel-build-space')).toBeHidden()
+    await expect(page.getByTestId('workspace-space-menu-pixel-build-space')).toBeHidden()
     const focused = (await readSpaceIdentity(page)).find(space => space.id === 'pixel-build-space')!
-    expect(focused.edge.captions.map(caption => caption.kind)).toContain('title')
-    await attachIdentityFrame(page, testInfo, 'far-space-focused-caption-cutout')
-    await page.keyboard.press('Tab')
-    await page
-      .getByTestId('workspace-space-menu-pixel-build-space')
-      .evaluate(element => (element as HTMLElement).blur())
+    expect(focused.edge.clip).toBe('none')
+    await attachIdentityFrame(page, testInfo, 'far-space-focused-name')
+    await name.blur()
     await page.mouse.move(320, 44)
-    await expectSpaceFrameHeader(page, 'far')
-    expect((await readSpaceIdentity(page)).every(space => space.edge.clip === 'none')).toBe(true)
     await restore()
     await testInfo.attach('far-space-caption-metrics', {
       body: JSON.stringify({ transitions, focused }, null, 2),

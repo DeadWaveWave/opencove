@@ -26,27 +26,21 @@ export async function expectSpaceFrameHeader(page: Page, lod: 'near' | 'far' = '
     for (const space of await readSpaceIdentity(page)) {
       const evidence = `${space.id} ${JSON.stringify({ lod, rect: space.rect, title: space.title, clip: space.edge.clip, points: space.edge.clipPoints, captions: space.edge.captions, gaps: space.edge.gaps })}`
       if (lod === 'far') {
-        expect(space.title.visibility, `visible far title: ${evidence}`).toBe('visible')
-        expect(Number(space.title.opacity), `painted far title: ${evidence}`).toBeGreaterThan(0)
+        // Far away the Space caption, with its rename and actions, gives way to the far name
+        // layer. Nothing of it is drawn, so nothing may cut the frame edge either.
         expect(
-          space.groups.find(group => group.side === 'right')?.visibility,
-          `hidden far metadata: ${evidence}`,
-        ).toBe('hidden')
-      }
-      if (lod === 'far' && space.edge.captions.length === 0) {
-        // Far titles sit above the frame. Hidden metadata must not leave phantom cutouts.
-        expect(space.title.bottom, `title above frame: ${evidence}`).toBeLessThan(space.rect.y)
-        expect(space.title.bottom).toBeGreaterThan(space.title.top)
+          space.groups.every(group => group.display === 'none'),
+          `no far caption: ${evidence}`,
+        ).toBe(true)
+        expect(space.edge.captions, `no far crossings: ${evidence}`).toHaveLength(0)
         expect(space.edge.clip, `unbroken far frame: ${evidence}`).toBe('none')
         expect(space.edge.gaps).toHaveLength(0)
       } else {
-        // Hover/focus can bring a far title back onto the edge; all crossings still need gaps.
         expect(space.edge.captions.length, `visible crossings: ${evidence}`).toBeGreaterThan(0)
         expect(space.edge.clip, `clipped top edge: ${evidence}`).toContain('polygon(')
       }
       expect(space.edge.preservesOtherEdges, `remaining frame edges: ${evidence}`).toBe(true)
       for (const caption of space.edge.captions) {
-        // A far caption may run past a narrow Space; only its part over the frame cuts the edge.
         const left = Math.max(caption.left, space.rect.x)
         const right = Math.min(caption.right, space.rect.x + space.rect.width)
         expect(

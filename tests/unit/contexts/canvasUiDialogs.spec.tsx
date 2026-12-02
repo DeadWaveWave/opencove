@@ -173,7 +173,7 @@ describe('Space rename through the canvas store', () => {
     const wrapper = createWrapper('workspace-a')
     const { result, harness } = renderSpaces({ wrapper })
 
-    act(() => result.current.activateSpaceTitle('space-1', 'near'))
+    act(() => result.current.startSpaceRename('space-1'))
     expect(wrapper.recorder.current().readUi().spaceRename).toEqual({
       spaceId: 'space-1',
       draft: 'Space 1',
@@ -191,7 +191,7 @@ describe('Space rename through the canvas store', () => {
     const wrapper = createWrapper('workspace-a')
     const { result, harness } = renderSpaces({ wrapper })
 
-    act(() => result.current.activateSpaceTitle('space-1', 'near'))
+    act(() => result.current.startSpaceRename('space-1'))
     const staleCommit = result.current.commitSpaceRename
 
     act(() => wrapper.recorder.current().commands.cancelSpaceRename())
@@ -206,7 +206,7 @@ describe('Space rename through the canvas store', () => {
     const other = { ...SPACE, id: 'space-2', name: 'Space 2' }
     const { result, harness } = renderSpaces({ wrapper, spaces: [SPACE, other] })
 
-    act(() => result.current.activateSpaceTitle('space-1', 'near'))
+    act(() => result.current.startSpaceRename('space-1'))
     act(() => result.current.commitSpaceRename('space-2'))
 
     expect(harness.notifications).not.toHaveBeenCalled()
@@ -232,7 +232,7 @@ describe('Space rename through the canvas store', () => {
       { initialProps: { spaces: [SPACE] }, wrapper: wrapper.Wrapper },
     )
 
-    act(() => result.current.activateSpaceTitle('space-1', 'near'))
+    act(() => result.current.startSpaceRename('space-1'))
     expect(wrapper.recorder.current().readUi().spaceRename).not.toBeNull()
 
     act(() => {

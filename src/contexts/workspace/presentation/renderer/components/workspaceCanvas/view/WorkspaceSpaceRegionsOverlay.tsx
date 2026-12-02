@@ -66,7 +66,7 @@ export function WorkspaceSpaceRegionsOverlay({
   const commands = useCanvasCommands()
   const {
     commitRename: commitSpaceRename,
-    activateTitle: activateSpaceTitle,
+    startRename: startSpaceRename,
     dragHandlePointerDown: handleSpaceDragHandlePointerDown,
     openActionMenu: onOpenSpaceMenu,
   } = commands.spaces
@@ -363,7 +363,7 @@ export function WorkspaceSpaceRegionsOverlay({
               onSpaceRenameDraftChange={ui.setSpaceRenameDraft}
               commitSpaceRename={commitSpaceRename}
               cancelSpaceRename={ui.cancelSpaceRename}
-              activateSpaceTitle={activateSpaceTitle}
+              startSpaceRename={startSpaceRename}
               handleSpaceDragHandlePointerDown={handleSpaceDragHandlePointerDown}
               updateHandleCursor={updateHandleCursor}
               resolvedWorktreeInfo={resolvedWorktreeInfo}
