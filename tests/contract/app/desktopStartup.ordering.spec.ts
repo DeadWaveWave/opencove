@@ -192,3 +192,11 @@ it.each([
     expect(reload).toHaveBeenCalledOnce()
   },
 )
+
+it('keeps the preload helper in its own chunk that imports nothing from the app graph', () => {
+  const helper = [...chunks].filter(([file]) => file.startsWith('modulePreload-'))
+  expect(helper).toHaveLength(1)
+  // Vite prepends the helper to every dynamic import, so it must evaluate without the app graph.
+  expect(helper[0]![1]).not.toMatch(/\bimport\b[^(]*["']\.\//)
+  expect(helper[0]![1]).toContain('preload-helper')
+})

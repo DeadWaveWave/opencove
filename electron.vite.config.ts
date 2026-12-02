@@ -125,6 +125,8 @@ export default defineConfig(({ command }) => {
         outDir: 'out/main',
         rolldownOptions: {
           input: resolveEntries(MAIN_ENTRIES),
+          // Rolldown defaults to 'auto', which drops the directive the base build emitted.
+          output: { strict: true },
         },
       },
     },
@@ -142,6 +144,7 @@ export default defineConfig(({ command }) => {
         outDir: 'out/preload',
         rolldownOptions: {
           input: resolveEntries(PRELOAD_ENTRIES),
+          output: { strict: true },
         },
       },
     },

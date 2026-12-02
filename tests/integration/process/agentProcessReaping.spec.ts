@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { fork, type ChildProcess } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { canReadProcessTable as probeProcessTable } from '../../support/processTableAvailability'
@@ -17,7 +17,6 @@ import {
   PTY_HOST_SHUTDOWN_TIMEOUT_MS,
 } from '../../../src/platform/process/ptyHost/terminationTiming'
 import { PTY_HOST_PROTOCOL_VERSION } from '../../../src/platform/process/ptyHost/protocol'
-import { MAIN_ENTRIES } from '../../../scripts/lib/build-entries.mjs'
 
 const canReadProcessTable =
   (process.platform === 'darwin' || process.platform === 'linux') &&
@@ -44,8 +43,9 @@ beforeAll(async () => {
   }
   root = await mkdtemp(join(tmpdir(), 'opencove-agent-reap-'))
   hostEntry = join(root, 'ptyHost.js')
-  // Build the host through the production main-process config (electron-vite), so the CJS
-  // output, import.meta.url handling and externals are exactly what ships as out/main/ptyHost.js.
+  // Build every main entry through the production main-process config (electron-vite), so the
+  // CJS output, strict directive, import.meta.url handling, externals and shared chunks follow
+  // the shipped out/main layout. Only the output directory differs from the real build.
   const nodeEnv = process.env.NODE_ENV
   const electronViteEnv = process.env.NODE_ENV_ELECTRON_VITE
   const { config } = await resolveConfig(
@@ -63,10 +63,6 @@ beforeAll(async () => {
       ...main.build,
       outDir: root,
       emptyOutDir: false,
-      rolldownOptions: {
-        ...main.build?.rolldownOptions,
-        input: { ptyHost: resolve(MAIN_ENTRIES.ptyHost) },
-      },
     },
   })
   await writeFile(
@@ -103,6 +99,14 @@ async function alive(identity: ProcessIdentity): Promise<boolean | 'unknown'> {
 describe.skipIf(
   !canReadProcessTable || (process.platform !== 'darwin' && process.platform !== 'linux'),
 )('Agent PTY process reaping', () => {
+  it('is built like production: strict CJS host that requires the shared main chunks', async () => {
+    const source = await readFile(hostEntry, 'utf8')
+    // Rolldown only keeps "use strict" when output.strict says so; the main process relies on it.
+    expect(source.startsWith('"use strict"')).toBe(true)
+    expect(source).toMatch(/require\("\.\/chunks\//)
+    expect((await readdir(join(root, 'chunks'))).length).toBeGreaterThan(0)
+  })
+
   it.each(['close', 'shutdown', 'disconnect', 'SIGTERM', 'naturalExit', 'shell'] as const)(
     'handles %s with a real setsid sleep',
     async mode => {
