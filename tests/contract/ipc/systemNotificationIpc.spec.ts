@@ -185,7 +185,10 @@ describe('system notifications', () => {
 
     it('report shown false on a failed event, drop the retained notification and the listeners', async () => {
       const { created, show } = createElectronHarness({ focused: false, native: 'failed' })
-      await expect(show({ id: 'n1', title: 'Codex' })).resolves.toEqual({ shown: false })
+      await expect(show({ id: 'n1', title: 'Codex' })).resolves.toEqual({
+        shown: false,
+        failed: true,
+      })
       expect(created[0]?.listenerCount('show')).toBe(0)
       expect(created[0]?.listenerCount('failed')).toBe(0)
       expect(created[0]?.listenerCount('click')).toBe(0)

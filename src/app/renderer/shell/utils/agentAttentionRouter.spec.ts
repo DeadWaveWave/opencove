@@ -150,4 +150,55 @@ describe('agent attention router', () => {
     vi.advanceTimersByTime(AGENT_ATTENTION_COALESCE_MS)
     expect(kinds()).toEqual(['show-card', 'play-sound', 'system', 'show-card'])
   })
+
+  describe('when a system notification the router asked for fails', () => {
+    it('shows the card for that event even with the banner off', () => {
+      const { router, kinds, effects } = setup({ inApp: false, system: true, sound: true })
+      router.needsYou({ sessionId: 'a' })
+      expect(kinds()).toEqual(['play-sound', 'system'])
+      router.systemFailed([{ sessionId: 'a' }])
+      expect(kinds()).toEqual(['play-sound', 'system', 'show-card'])
+      expect(effects[2]).toEqual({ kind: 'show-card', item: { sessionId: 'a' } })
+    })
+
+    it('shows exactly one card when the banner is on too', () => {
+      const { router, kinds } = setup({ inApp: true, system: true, sound: true })
+      router.needsYou({ sessionId: 'a' })
+      router.systemFailed([{ sessionId: 'a' }])
+      router.systemFailed([{ sessionId: 'a' }])
+      expect(kinds().filter(kind => kind === 'show-card')).toHaveLength(1)
+    })
+
+    it('shows nothing when the system notification succeeded (no failure is reported)', () => {
+      const { router, kinds } = setup({ inApp: false, system: true, sound: true })
+      router.needsYou({ sessionId: 'a' })
+      vi.advanceTimersByTime(AGENT_ATTENTION_COALESCE_MS)
+      expect(kinds()).toEqual(['play-sound', 'system'])
+    })
+
+    it('changes nothing when system notifications are off', () => {
+      const { router, kinds } = setup({ inApp: false, system: false, sound: true })
+      router.needsYou({ sessionId: 'a' })
+      expect(kinds()).toEqual(['play-sound'])
+    })
+
+    it('shows no card for an Agent that already went back to work', () => {
+      const { router, kinds } = setup({ inApp: false, system: true, sound: false })
+      router.needsYou({ sessionId: 'a' })
+      router.working('a')
+      vi.advanceTimersByTime(AGENT_ATTENTION_REWORK_DEBOUNCE_MS)
+      router.systemFailed([{ sessionId: 'a' }])
+      expect(kinds()).toEqual(['system', 'clear-card'])
+    })
+
+    it('shows one card per Agent of a coalesced failure, once', () => {
+      const { router, kinds } = setup({ inApp: false, system: true, sound: false })
+      router.needsYou({ sessionId: 'a' })
+      router.needsYou({ sessionId: 'b' })
+      const items = [{ sessionId: 'a' }, { sessionId: 'b' }]
+      router.systemFailed(items)
+      router.systemFailed(items)
+      expect(kinds().filter(kind => kind === 'show-card')).toHaveLength(2)
+    })
+  })
 })
