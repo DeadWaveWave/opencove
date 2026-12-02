@@ -1,5 +1,6 @@
 import { ApiError, createApi, defaultSleep } from './github-api.mjs'
 import { classifyAttemptFromApi } from './ci-job-classes.mjs'
+import { predictRerun } from './ci-capacity-rerun.mjs'
 
 export const CI_RED_LABEL = 'ci-red'
 export const CI_RED_TITLE = 'CI is red on main'
@@ -60,22 +61,24 @@ export function isSupersededRun({ runNumber, newestCompletedRunNumber }) {
 
 // What a capacity-only attempt says in its step summary and in the comment on an open issue. The
 // automatic re-run is requested by ci-capacity-rerun, once per run: only attempt 1 gets it.
-export function describeCapacityOnly({ classification, run }) {
+export function describeCapacityOnly({ classification, run, decision = null }) {
   const lost = classification.jobs.filter(job => job.class === 'unacquired')
-  const rules = new Set(lost.map(job => job.rule))
   const lines = [
     `The attempt ${run.attempt} of CI at ${run.sha} was capacity-only: ${lost.map(job => job.name).join(', ')} never got a runner, and no other job failed. It says nothing about the code, so no ci-red issue is opened or closed for it: ${runUrlOf(run)}`,
   ]
-  if (rules.has('duration-fallback')) {
+  if (!decision) {
     lines.push(
-      'The annotation of some jobs could not be read; they were judged by their duration (10 minutes or more without a runner).',
+      'It could not tell whether an automatic re-run will be requested: the tip of main could not be read.',
+    )
+  } else if (decision.rerun) {
+    lines.push(
+      'An automatic re-run will be requested (workflow ci-capacity-rerun, once, only while this run is still the newest).',
+    )
+  } else {
+    lines.push(
+      `No automatic re-run will be requested: stopped by ${decision.stoppedBy}. The next push run decides.`,
     )
   }
-  lines.push(
-    run.attempt === 1
-      ? 'An automatic re-run is requested (workflow ci-capacity-rerun, once, only while this run is still the newest).'
-      : `No automatic re-run is requested: this is attempt ${run.attempt}, and the re-run is used once per run.`,
-  )
   return lines.join('\n\n')
 }
 
@@ -95,6 +98,7 @@ export function decideCiRedActions({
   run,
   newestCompletedRunNumber = null,
   classification = null,
+  rerunDecision = null,
 }) {
   if (isSupersededRun({ runNumber: run.runNumber, newestCompletedRunNumber })) {
     return []
@@ -112,7 +116,7 @@ export function decideCiRedActions({
           {
             type: 'comment',
             issueNumber: issues[0].number,
-            body: describeCapacityOnly({ classification, run }),
+            body: describeCapacityOnly({ classification, run, decision: rerunDecision }),
           },
         ]
       : []
@@ -263,6 +267,7 @@ export async function runMainCiStatus({
     let commits = []
     let totalCommits
     let classification = null
+    let rerunDecision = null
     if (isRed) {
       try {
         jobs = (await call('GET', `${repo}/actions/runs/${run.runId}/jobs?per_page=100`)).jobs ?? []
@@ -271,7 +276,8 @@ export async function runMainCiStatus({
         log(`Could not read the failed steps: ${error.message}`)
       }
       if (classification?.capacityOnly) {
-        const text = describeCapacityOnly({ classification, run })
+        rerunDecision = await predictRerun({ call, repo, run, classification })
+        const text = describeCapacityOnly({ classification, run, decision: rerunDecision })
         log(text)
         writeSummary(`## main-status\n\n${text}\n`)
       } else if (lastGreenSha) {
@@ -298,6 +304,7 @@ export async function runMainCiStatus({
       run,
       newestCompletedRunNumber,
       classification,
+      rerunDecision,
     })
     log(`Planned ${actions.length} action(s)${dryRun ? ' (dry run, nothing is written)' : ''}.`)
     for (const action of actions) {

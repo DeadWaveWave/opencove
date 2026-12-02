@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { appendFileSync } from 'node:fs'
-import { runCapacityRerun } from './lib/ci-capacity-rerun.mjs'
+import { dryRunFrom, runCapacityRerun } from './lib/ci-capacity-rerun.mjs'
 
 const args = process.argv.slice(2)
 const known = new Set(['--replay'])
@@ -19,7 +19,7 @@ const summaryPath = process.env.GITHUB_STEP_SUMMARY
 const result = await runCapacityRerun({
   fetchImpl: fetch,
   env: process.env,
-  dryRun: process.env.DRY_RUN !== 'false',
+  dryRun: dryRunFrom(process.env),
   replay: args.includes('--replay'),
   writeSummary: text => {
     if (summaryPath) {

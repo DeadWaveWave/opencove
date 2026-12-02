@@ -7,6 +7,9 @@ import { fileFilter } from './e2e-shards.mjs'
 // specs that import it.
 
 export const REPEAT_EACH = 2
+// More changed specs than this in one shard is a refactor or a codemod, not a new test: the repeat
+// is skipped there. The most in one change over two weeks was 4.
+export const MAX_REPEAT_SPECS = 10
 const E2E_SPEC = /^tests\/e2e\/.+\.spec\.ts$/
 const comparePath = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
@@ -85,4 +88,84 @@ export function repeatInvocation({ files, os, shard, env }) {
       OPENCOVE_E2E_JSON_REPORT: `artifacts/e2e-repeat/${os}-${shard}.json`,
     },
   }
+}
+
+// The whole of the repeat step, with git, the plan, the child process and the log passed in so
+// that it can be tested. Returns the exit status of the step. `loadShards` returns the files of
+// every Ubuntu shard, as the planner assigned them; it is read only when a spec changed.
+export function runChangedE2eRepeat({
+  os,
+  shard,
+  print = false,
+  env,
+  git,
+  loadShards,
+  spawn,
+  log,
+}) {
+  if (os !== 'ubuntu' || !Number.isInteger(shard) || shard < 1) {
+    throw new Error(
+      'Usage: node scripts/run-changed-e2e-repeat.mjs --os ubuntu --shard <n> [--print]',
+    )
+  }
+  const event = env.GITHUB_EVENT_NAME
+  const parents =
+    event === 'pull_request'
+      ? git('rev-list', '--parents', '-n', '1', 'HEAD').trim().split(' ').slice(1)
+      : []
+  if (event === 'workflow_dispatch') {
+    // The checkout of a manual run holds the branch only; the merge base needs main as well.
+    git('fetch', '--no-tags', 'origin', '+main:refs/remotes/origin/main')
+  }
+  const mergeBase =
+    event === 'workflow_dispatch' ? git('merge-base', 'origin/main', 'HEAD').trim() : undefined
+  const base = baseRevision({ event, parents, mergeBase })
+  const changed = changedSpecs(
+    parseNameStatus(git('diff', '--name-status', '-z', '--no-renames', base, 'HEAD')),
+  )
+  log(
+    `[e2e-repeat] ${changed.length} E2E spec file(s) added or changed since ${base.slice(0, 12)}.`,
+  )
+  if (changed.length === 0) {
+    log('[e2e-repeat] Nothing to repeat.')
+    return 0
+  }
+
+  const selection = selectRepeatSpecs({ changed, shards: loadShards(), current: shard })
+  if (selection.notRun.length > 0) {
+    log(
+      `[e2e-repeat] No Ubuntu shard runs these, so they are not repeated: ${selection.notRun.join(', ')}`,
+    )
+  }
+  if (selection.elsewhere.length > 0) {
+    log(`[e2e-repeat] Repeated by their own shard: ${selection.elsewhere.join(', ')}`)
+  }
+  if (selection.repeat.length === 0) {
+    log(`[e2e-repeat] Shard ${shard} has none of them; nothing to repeat here.`)
+    return 0
+  }
+  if (selection.repeat.length > MAX_REPEAT_SPECS) {
+    log(
+      `[e2e-repeat] Shard ${shard} has ${selection.repeat.length} changed specs, more than ${MAX_REPEAT_SPECS}: a change that size is a refactor, not a new test, so the repeat is skipped.`,
+    )
+    return 0
+  }
+  log(
+    `[e2e-repeat] Shard ${shard} repeats ${selection.repeat.join(', ')} twice more (3 runs in all).`,
+  )
+  if (print) {
+    return 0
+  }
+  const invocation = repeatInvocation({ files: selection.repeat, os, shard, env })
+  const result = spawn('pnpm', invocation.args, { env: invocation.env })
+  if (result.error) {
+    throw result.error
+  }
+  if (result.status !== 0) {
+    log(
+      `::error::The job failed in the repeat of a changed spec (shard ${shard}): ${selection.repeat.join(', ')}. It passed its first run and failed in the repeat, so it is flaky.`,
+    )
+    return result.status ?? 1
+  }
+  return 0
 }

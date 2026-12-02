@@ -418,9 +418,9 @@ describe('runChangedE2eRepeat', () => {
       const run = harness(withShard(11))
       expect(run.spawned).toEqual([])
       expect(run.code).toBe(0)
-      const capLines = run.logs.filter(line => line.includes('11'))
+      const capLines = run.logs.filter(line => line.includes('refactor'))
       expect(capLines).toHaveLength(1)
-      expect(capLines[0]).toContain('refactor')
+      expect(capLines[0]).toContain('11')
     })
 
     it('counts the specs of the shard, not of the whole change', () => {

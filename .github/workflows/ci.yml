@@ -427,16 +427,21 @@ jobs:
       # What only macos-platform ran on a pull request; tests/unit/scripts/ci-capacity-workflows.spec.ts
       # fails if one of them is in neither place. They run after the E2E shard and its report, whatever the
       # result, so that a red shard does not hide them.
+      # macos-platform had only its 40 minute job limit; the step limits keep 3.6x (250 s maximum) and
+      # 25x (12 s and 8 s) headroom over the measured maxima.
       - name: Real Worker and built CLI contracts
         if: ${{ !cancelled() && matrix.shard == steps.lowest.outputs.shard }}
+        timeout-minutes: 15
         run: pnpm test:contract:worker-cli
 
       - name: macOS-only Vitest files
         if: ${{ !cancelled() && matrix.shard == steps.lowest.outputs.shard }}
+        timeout-minutes: 5
         run: pnpm exec vitest run --pool=forks --maxWorkers=1 ".mac.spec."
 
       - name: Worker ownership native contracts
         if: ${{ !cancelled() && matrix.shard == steps.lowest.outputs.shard }}
+        timeout-minutes: 5
         run: node scripts/run-terminal-recovery-native-tests.mjs --worker-ownership
 
       - name: Upload E2E durations

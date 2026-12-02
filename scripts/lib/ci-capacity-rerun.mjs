@@ -3,6 +3,29 @@ import { createApi, defaultSleep } from './github-api.mjs'
 
 const MAIN_BRANCH = 'main'
 
+// The workflow passes DRY_RUN; anything but exactly 'false' is a dry run, so a missing variable
+// never re-runs.
+export const dryRunFrom = env => env.DRY_RUN !== 'false'
+
+// What the decision would be for this very run (main-status asks while the run is still in
+// progress, so it takes the run as completed with a failure). Null when main's tip cannot be read.
+export async function predictRerun({ call, repo, run, classification }) {
+  const predicted = {
+    status: 'completed',
+    conclusion: 'failure',
+    run_attempt: run.attempt,
+    event: 'push',
+    head_sha: run.sha,
+    head_branch: MAIN_BRANCH,
+  }
+  try {
+    const current = await readCurrent(call, repo, predicted)
+    return decideRerun({ run: predicted, latestAttempt: run.attempt, classification, current })
+  } catch {
+    return null
+  }
+}
+
 // The conditions for the one automatic re-run, in the order they are checked. Each is { code, ok,
 // detail }; `ok` is null when it was not looked at. The re-run happens only when all of them hold,
 // so a real failure of a job is never re-run, and a flake still reaches the ci-red issue.
@@ -93,6 +116,12 @@ export async function runCapacityRerun({
   writeSummary = () => {},
   sleep = defaultSleep,
 }) {
+  if (!/^\d+$/.test(env.RUN_ID ?? '')) {
+    const text = `The run id must be all digits (got ${JSON.stringify(env.RUN_ID ?? null)}); nothing was read.`
+    log(`::error::${text}`)
+    writeSummary(`## CI capacity re-run\n\n${text}\n`)
+    return { ok: false, decision: null, requested: false }
+  }
   const repo = `/repos/${env.GITHUB_REPOSITORY}`
   const runPath = `${repo}/actions/runs/${env.RUN_ID}`
   const call = createApi({
@@ -136,12 +165,13 @@ export async function runCapacityRerun({
       }
     }
     log(decision.text)
-    const verb = decision.rerun ? (dryRun ? 'would re-run' : 're-run requested') : 'did not re-run'
-    writeSummary(`${title}${decision.text}\n\nResult: ${verb}.\n`)
     if (decision.rerun && !dryRun) {
       await call('POST', `${runPath}/rerun-failed-jobs`)
       requested = true
     }
+    // Written after the request, so that the summary states what was done.
+    const verb = !decision.rerun ? 'did not re-run' : dryRun ? 'would re-run' : 're-run requested'
+    writeSummary(`${title}${decision.text}\n\nResult: ${verb}.\n`)
   } catch (error) {
     const text = `The capacity re-run of run ${env.RUN_ID} failed: ${error.message}`
     log(`::error::${text}`)

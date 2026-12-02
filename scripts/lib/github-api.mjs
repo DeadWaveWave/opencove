@@ -52,14 +52,17 @@ export function createApi({ fetchImpl, apiUrl, token, sleep }) {
     }
   }
 
-  // A 5xx, a 429 or a network error is tried again, up to three attempts in all.
+  // A 5xx, a 429 or a network error on a GET is tried again, up to three attempts in all. A write
+  // is sent once: when it took effect and the answer was lost, a second one would be refused or
+  // would do the thing twice (a second issue, a second re-run).
   return async (method, path, body) => {
     for (let tries = 1; ; tries += 1) {
       try {
         return await attempt(method, path, body)
       } catch (error) {
         const transient =
-          !(error instanceof ApiError) || error.status >= 500 || error.status === 429
+          method === 'GET' &&
+          (!(error instanceof ApiError) || error.status >= 500 || error.status === 429)
         if (!transient || tries >= MAX_ATTEMPTS) {
           throw error
         }
