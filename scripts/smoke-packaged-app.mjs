@@ -362,6 +362,7 @@ async function smokePreviousRelease({ root, layout, currentTag }) {
   await downloadFile(selected.url, appImagePath, `downloading ${selected.assetName}`)
   const extractDir = path.join(root, 'previous-app')
   await extractAppImage(appImagePath, extractDir)
+  await rm(appImagePath, { force: true })
   const previousLayout = { kind: 'unpacked', ...appImageLayout(extractDir) }
   const previousPlan = planProfile({
     platform,
