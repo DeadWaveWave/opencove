@@ -49,13 +49,15 @@ test('conpty wrap versus xterm buffer', async () => {
       const bufText = lines.filter(l => l != null).join('')
       const bi = bufText.lastIndexOf(`${tag}_BEGIN`)
       const bufSeg = bi >= 0 ? bufText.slice(bi + `${tag}_BEGIN`.length, bufText.lastIndexOf(`${tag}_END`)) : null
-      truth = (await readFile(join(f.workspace, `truth-${c.name}.out`)).catch(() => Buffer.from(''))).toString('utf8').replace(/^﻿/, '').replace(/\0/g, '').replace(/\r?\n/g, '').trim()
+      const raw = await readFile(join(f.workspace, `truth-${c.name}.out`)).catch(() => Buffer.from(''))
+      truth = (raw[0] === 0xff && raw[1] === 0xfe ? raw.subarray(2).toString('utf16le') : raw.toString('utf8')).replace(/\r?\n/g, '').trim()
+      const parses = (t: string | null) => { try { JSON.parse(t ?? ''); return true } catch { return false } }
       const shellWidth = /width=(\d+)/.exec(stripped.slice(stripped.lastIndexOf(`${tag}_END`)))?.[1]
       results.push({
         case: c.name, xtermSize: cols, shellWidth, truthLen: truth.length, snapshotLen: seg.length, xtermBufferLen: bufSeg?.length ?? null,
         snapshotEqualsTruth: seg === truth, xtermEqualsTruth: bufSeg === truth,
         snapshotVsTruth: firstDiff(seg, truth), xtermVsTruth: bufSeg == null ? 'marker not in viewport' : firstDiff(bufSeg, truth),
-        viewportLineCount: lines.length,
+        viewportLineCount: lines.length, snapshotParses: parses(seg), xtermParses: parses(bufSeg), truthParses: parses(truth), snapshotSample: seg.slice(0, 500), xtermSample: (bufSeg ?? '').slice(0, 500), truthSample: truth.slice(0, 500),
       })
     }
     console.log('CONPTY ' + JSON.stringify({ platform: process.platform, electron: await f.electronApp.evaluate(() => process.versions.electron), results }))
