@@ -318,8 +318,16 @@ async function main() {
         },
       },
       {
-        id: 'terminal',
+        id: 'cli',
         needs: ['window'],
+        run: async () => {
+          const ping = await cli(['ping'])
+          return { detail: `bundled CLI answered ping: ${JSON.stringify(ping).slice(0, 120)}` }
+        },
+      },
+      {
+        id: 'terminal',
+        needs: ['window', 'cli'],
         run: async () => {
           const spaceId = await ensureSpace()
           const created = await cli([
@@ -346,7 +354,7 @@ async function main() {
       },
       {
         id: 'persistence',
-        needs: ['window'],
+        needs: ['window', 'cli'],
         run: async () => {
           await cli([
             'node',
@@ -366,14 +374,6 @@ async function main() {
             return JSON.stringify(list).includes(token)
           })
           return { detail: 'a node created before quitting was there after relaunching' }
-        },
-      },
-      {
-        id: 'cli',
-        needs: ['window'],
-        run: async () => {
-          const ping = await cli(['ping'])
-          return { detail: `bundled CLI answered ping: ${JSON.stringify(ping).slice(0, 120)}` }
         },
       },
       {

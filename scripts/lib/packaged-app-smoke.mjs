@@ -1,8 +1,8 @@
 import path from 'node:path'
 import { createIsolatedProcessEnv } from './isolatedProcessEnvironment.mjs'
 
-/** The four things a packaged build must do, then the Linux-only data check. */
-export const CHECK_IDS = ['window', 'terminal', 'persistence', 'cli', 'previous-release']
+/** The four things a packaged build must do (the CLI first, as every other check drives the app through it), then the Linux-only data check. */
+export const CHECK_IDS = ['window', 'cli', 'terminal', 'persistence', 'previous-release']
 
 const PRODUCT_NAME = 'OpenCove'
 
