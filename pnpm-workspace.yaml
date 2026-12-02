@@ -1,0 +1,34 @@
+# pnpm settings. pnpm 11 and later read them only from this file, not from package.json.
+# This repository is a single package, so there is no `packages` list.
+
+# Dependency install scripts run only for the packages marked true; pnpm 11 and later fail the
+# install on any package that has a script and no entry here. The false entries are packages whose
+# scripts never ran before (only better-sqlite3 and node-pty were allowed): esbuild ships its
+# binary through optional packages, and electron-winstaller needs nothing built.
+allowBuilds:
+  better-sqlite3: true
+  electron-winstaller: false
+  esbuild: false
+  node-pty: true
+
+overrides:
+  '@electron/rebuild': 4.0.4
+  ajv@6.12.6: 6.14.0
+  ajv@8.17.1: 8.18.0
+  esbuild@0.18.20: 0.25.12
+  minimatch@3.1.2: 3.1.4
+  minimatch@5.1.6: 5.1.8
+  minimatch@9.0.5: 9.0.7
+  minimatch@10.1.2: 10.2.3
+  node-abi: 4.35.0
+
+patchedDependencies:
+  '@xterm/addon-webgl@0.19.0': patches/@xterm__addon-webgl@0.19.0.patch
+  node-pty@1.1.0: patches/node-pty@1.1.0.patch
+
+# pnpm 11 and later refuse versions published less than a day ago (minimumReleaseAge, default
+# 1440 minutes), also when the lockfile already pins them. These two were pinned by #877 on the
+# day they were published.
+minimumReleaseAgeExclude:
+  - vite@8.4.1
+  - '@vitejs/plugin-react@6.3.1'

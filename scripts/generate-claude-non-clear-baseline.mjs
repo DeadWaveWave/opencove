@@ -9,7 +9,7 @@ try {
   const runner = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
   const result = spawnSync(
     runner,
-    ['test', '--', '--run', 'tests/unit/app/claudeNonClearCompatibility.spec.ts', '--maxWorkers=1'],
+    ['test', '--run', 'tests/unit/app/claudeNonClearCompatibility.spec.ts', '--maxWorkers=1'],
     {
       cwd: root,
       stdio: 'inherit',

@@ -8,7 +8,7 @@ if (!baseline.enabled) {
 } else {
   const result = spawnSync(
     process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
-    ['test', '--', '--run', 'tests/unit/app/claudeNonClearFuzz.spec.ts', '--maxWorkers=1'],
+    ['test', '--run', 'tests/unit/app/claudeNonClearFuzz.spec.ts', '--maxWorkers=1'],
     {
       cwd: resolve(import.meta.dirname, '..'),
       stdio: 'inherit',
