@@ -74,7 +74,6 @@ export function repeatInvocation({ files, os, shard, env }) {
   return {
     args: [
       'test:e2e',
-      '--',
       ...files.map(fileFilter),
       '--repeat-each',
       String(REPEAT_EACH),

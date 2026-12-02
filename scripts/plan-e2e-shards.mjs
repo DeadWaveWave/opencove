@@ -25,7 +25,6 @@ export function shardInvocation(plan, os, current, maxFailures, env = process.en
   return {
     args: [
       'test:e2e',
-      '--',
       ...shard.files.map(fileFilter),
       ...(maxFailures === undefined ? [] : [`--max-failures=${maxFailures}`]),
     ],

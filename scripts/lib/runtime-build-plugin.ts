@@ -22,7 +22,14 @@ export function runtimeBuildIdentityPlugin({
       identity = createRuntimeBuildIdentity(root, development)
       // Vite treats watch files added during transform as module imports.
       // Register the source tree at build scope so directories stay out of the module graph.
-      for (const path of ['src', 'scripts', 'patches', 'package.json', 'pnpm-lock.yaml']) {
+      for (const path of [
+        'src',
+        'scripts',
+        'patches',
+        'package.json',
+        'pnpm-lock.yaml',
+        'pnpm-workspace.yaml',
+      ]) {
         this.addWatchFile(resolve(root, path))
       }
     },

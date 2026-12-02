@@ -40,7 +40,7 @@ To keep the Project healthy and to preserve future distribution options (includi
 ### Prerequisites
 
 - **Node.js**: `>= 22.12.0`
-- **pnpm**: `12`, the version pinned in `packageManager`. Run `corepack enable` once and Corepack downloads it on first use. If another pnpm is already on your `PATH` (pnpm 9 or older from npm, Homebrew, or a standalone install), remove it or run `corepack enable --overwrite`; check with `pnpm --version`.
+- **pnpm**: `12`, the version pinned in `packageManager`. Run `corepack enable` once and Corepack downloads it on first use. If another pnpm is already on your `PATH` (pnpm 9 or older from npm, Homebrew, or a standalone install), remove it or run `corepack enable --overwrite`; check with `pnpm --version`. pnpm 9 stops with `ERROR packages field missing or empty` on this repository: the old pnpm is still first on your `PATH`. pnpm 10.28 and later switch themselves to the pinned version through `packageManager`, so they need no removal. On Windows, `corepack enable` needs an administrator shell when Node.js is under `Program Files`.
 - **Python 3**: needed by `node-gyp` to build the native modules (`node-pty`, `better-sqlite3`).
 - **Native build tools**:
   - **macOS**: Xcode Command Line Tools (`xcode-select --install`).

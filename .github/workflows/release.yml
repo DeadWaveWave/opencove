@@ -105,7 +105,10 @@ jobs:
       # 20 install-only jobs passed (5 on ReFS), without it 5 of 12 failed, all 5 on ReFS.
       - name: Install dependencies
         env:
+          # Both names: pnpm 9 reads only npm_config_*, pnpm 12 only pnpm_config_*. An older
+          # target_ref still pins pnpm 9 in its packageManager, and pnpm/action-setup follows it.
           pnpm_config_package_import_method: ${{ runner.os == 'Windows' && 'copy' || 'auto' }}
+          npm_config_package_import_method: ${{ runner.os == 'Windows' && 'copy' || 'auto' }}
         run: pnpm install --frozen-lockfile
 
       - name: Align package version with release tag

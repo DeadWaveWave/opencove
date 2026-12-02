@@ -260,7 +260,7 @@ jobs:
           # Its own result and report directories: this run must not clear the Chromium run's.
           OPENCOVE_WEB_CANVAS_ARTIFACT_SUFFIX: '-webkit'
         run: >-
-          pnpm test:e2e:web-canvas --
+          pnpm test:e2e:web-canvas
           tests/e2e-web-canvas/workerWebCanvas.terminal-auto-calibration.spec.ts
           tests/e2e-web-canvas/workerWebCanvas.themes.spec.ts
           --project=webkit --retries=0
@@ -507,7 +507,9 @@ jobs:
       # 20 install-only jobs passed (5 on ReFS), without it 5 of 12 failed, all 5 on ReFS.
       - name: Install dependencies
         env:
+          # Both names: pnpm 9 reads only npm_config_*, pnpm 12 only pnpm_config_*.
           pnpm_config_package_import_method: copy
+          npm_config_package_import_method: copy
         run: pnpm install --frozen-lockfile
 
       # Every Vitest file whose name carries the .windows.spec. suffix runs here, selected by the

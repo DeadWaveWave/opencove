@@ -127,7 +127,7 @@ opencove worker start --hostname 0.0.0.0 --web-ui-password 'change-me'
 #### 环境依赖
 
 - Node.js `>= 22.12.0`
-- pnpm `12`，即 `package.json` 中 `packageManager` 固定的版本。执行一次 `corepack enable`（Corepack 随 Node.js 提供；Node.js 25 及以上需先执行 `npm install -g corepack`），首次使用时会自动下载固定版本的 pnpm。如果 `PATH` 上已有其他 pnpm（通过 npm、Homebrew 或独立安装包安装的 pnpm 9 或更早版本），请先卸载它，或执行 `corepack enable --overwrite`，让 `pnpm` 命令指向 Corepack；用 `pnpm --version` 确认。
+- pnpm `12`，即 `package.json` 中 `packageManager` 固定的版本。执行一次 `corepack enable`（Corepack 随 Node.js 提供；Node.js 25 及以上需先执行 `npm install -g corepack`），首次使用时会自动下载固定版本的 pnpm。如果 `PATH` 上已有其他 pnpm（通过 npm、Homebrew 或独立安装包安装的 pnpm 9 或更早版本），请先卸载它，或执行 `corepack enable --overwrite`，让 `pnpm` 命令指向 Corepack；用 `pnpm --version` 确认。如果 pnpm 9 在本仓库报 `ERROR packages field missing or empty`，说明旧版 pnpm 仍排在 `PATH` 最前。pnpm 10.28 及以上会根据 `packageManager` 自动切换到固定版本，无需卸载。在 Windows 上，`corepack enable` 会写入 Node.js 安装目录；Node.js 装在 `Program Files` 下时，需要在管理员 shell 中执行。
 - Python 3，`node-gyp` 编译原生模块（`node-pty`、`better-sqlite3`）时需要。
 - 编译这些原生模块所需的 C/C++ 工具链：
   - **macOS**：Xcode Command Line Tools（`xcode-select --install`）。
