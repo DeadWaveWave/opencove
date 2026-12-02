@@ -2,6 +2,7 @@ import type { IBufferRange, ILink, Terminal } from '@xterm/xterm'
 import { UrlLinkProvider } from '../linkProviders/url-link-provider'
 import { FilePathLinkProvider } from '../linkProviders/file-path-link-provider'
 import { OperatingSystem } from '../linkProviders/link-parsing'
+import { shouldRejectTerminalOscLink } from '../linkProviders/link-boundaries'
 import {
   isTerminalLinkSnapshotCurrent,
   readTerminalLinkSnapshot,
@@ -27,6 +28,26 @@ export function installTerminalLinks(terminal: Terminal): () => void {
   if (!element) {
     return () => undefined
   }
+  let hasUnclosedOscLink = false
+  const oscGate = terminal.parser.registerOscHandler(8, data => {
+    // OSC 8 params use colons; only the first semicolon separates params from the URI.
+    const separator = data.indexOf(';')
+    if (separator < 0) {
+      return false
+    }
+    const uri = data.slice(separator + 1)
+    if (uri) {
+      if (shouldRejectTerminalOscLink(uri) && !hasUnclosedOscLink) {
+        return true
+      }
+      // Let xterm replace an unclosed link: swallowing here would keep its old destination.
+      // Rejected replacements are inert in oscLink below. Stay conservative until a close.
+      hasUnclosedOscLink = true
+    } else if (!data.slice(0, separator).trim()) {
+      hasUnclosedOscLink = false
+    }
+    return false
+  })
   const cwdObservation = installTerminalCwdObservation(terminal, {
     get sourceKey() {
       return element.closest<HTMLElement>('[data-cove-source-key]')?.dataset.coveSourceKey
@@ -74,6 +95,9 @@ export function installTerminalLinks(terminal: Terminal): () => void {
     (!oscLinks.has(link) || oscLinks.get(link) === oscGeneration) &&
     isTerminalLinkSnapshotCurrent(terminal, link.snapshot)
   const oscLink = (uri: string, range: IBufferRange): TerminalDetectedLink | null => {
+    if (shouldRejectTerminalOscLink(uri)) {
+      return null
+    }
     const snapshot = readTerminalLinkSnapshot(terminal, range.start.y)
     if (!snapshot) {
       return null
@@ -236,6 +260,9 @@ export function installTerminalLinks(terminal: Terminal): () => void {
   terminal.options.linkHandler = {
     allowNonHttpProtocols: true,
     hover(event, uri, range) {
+      if (shouldRejectTerminalOscLink(uri)) {
+        return
+      }
       if (
         cachedOsc &&
         !current(cachedOsc) &&
@@ -434,6 +461,7 @@ export function installTerminalLinks(terminal: Terminal): () => void {
     disposed = true
     directGesture = false
     clear()
+    oscGate.dispose()
     cwdObservation.dispose()
     provider.dispose()
     subscriptions.forEach(item => item.dispose())

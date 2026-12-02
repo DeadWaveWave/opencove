@@ -359,6 +359,52 @@ test.describe('Workspace Canvas - Terminal Links', () => {
     }
   })
 
+  test('a malformed OSC 8 autolink leaves Chinese prose outside the detected URL', async () => {
+    const { electronApp, window } = await launchApp()
+    const nodeId = 'node-terminal-link-osc8-prose'
+    const uri = 'http://www.example.com/docs/page.html'
+    const malformed = `${uri}，后面是中文说明：`
+    try {
+      await clearAndSeedWorkspace(window, [
+        {
+          id: nodeId,
+          title: 'terminal-link-osc8-prose',
+          position: { x: 120, y: 100 },
+          width: 620,
+          height: 340,
+        },
+      ])
+      await printTerminalLinkFixture(
+        window,
+        nodeId,
+        `请参考 \x1b]8;;${malformed}\x07${malformed}\x1b]8;;\x07`,
+        { visibleText: `请参考 ${malformed}` },
+      )
+      const terminal = window.locator(`[data-id="${nodeId}"] .terminal-node`)
+      const tooltip = terminal.getByRole('tooltip')
+      const urlPoint = await terminalLinkCellPoint(window, nodeId, 10, 1)
+      await window.mouse.move(urlPoint.x, urlPoint.y)
+      await expect(tooltip).toHaveAttribute('title', uri)
+      await expect(tooltip).toContainText(uri)
+      await window.mouse.click(urlPoint.x, urlPoint.y)
+      const actions = window.locator(actionsSelector)
+      await expect(actions).toBeVisible()
+      await expect(actions.locator('.terminal-link-card__target')).toHaveText(uri)
+      await window.keyboard.press('Escape')
+      await expect(actions).toBeHidden()
+
+      // Three wide CJK prefix characters + space + ASCII URL + wide comma.
+      const prosePoint = await terminalLinkCellPoint(window, nodeId, uri.length + 10, 1)
+      await window.mouse.move(prosePoint.x, prosePoint.y)
+      await expect(tooltip).toBeHidden()
+    } catch (error) {
+      await attachFailureFrame(window, test.info())
+      throw error
+    } finally {
+      await electronApp.close()
+    }
+  })
+
   test('modifier link navigation does not also send a mouse gesture to a child TUI', async () => {
     const { electronApp, window } = await launchApp()
     const nodeId = 'node-terminal-link-tui'
