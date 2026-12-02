@@ -43,7 +43,7 @@ describe('unit tests under coverage', () => {
     expect(workflow).toMatch(
       /- name: Unit tests with coverage \(main\)\n\s+if: github\.event_name == 'push'\n\s+run: pnpm test:coverage\n/,
     )
-    expect(workflow).toMatch(/run: pnpm test -- --run --shard=\$\{\{ matrix\.shard \}\}\/\d+\n/)
+    expect(workflow).toMatch(/run: pnpm test --run --shard=\$\{\{ matrix\.shard \}\}\/\d+\n/)
     expect(coverageTestTimeout(scripts.test)).toBeUndefined()
   })
 })
