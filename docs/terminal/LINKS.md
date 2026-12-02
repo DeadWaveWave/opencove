@@ -35,6 +35,11 @@ URL and file detectors produce candidates without IO. Complete quoted/compiler p
 precedence over overlapping partial paths. Raw filesystem percent characters are preserved;
 only file URIs undergo URI decoding. Detected links and native OSC 8 links use the same action
 owner, and OSC 8 hover shows the target address rather than trusting its visible label.
+OpenCove declines HTTP(S) OSC 8 URIs containing the shared CJK boundary punctuation: the
+[OSC 8 encoding rule](https://gist.github.com/egmontkob/eb114294efbcd5adb1944c9f3cb5feda#encodings)
+requires ASCII/URI-encoded destinations, while prose autolinkers can swallow that punctuation and
+the following sentence. Without an attached OSC attribute, text detection owns the visible text;
+an unclosed-link replacement passes through to end the previous destination but remains inert.
 
 ## Source context and resolution
 
