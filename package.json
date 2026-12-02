@@ -36,6 +36,7 @@
     "files": [
       "out{,/**/*}",
       "!out/renderer/assets/desktopAcceptanceHarness-*.js",
+      "!**/node_modules/better-sqlite3/prebuilds/!(${platform}-${arch}).node",
       "src/app/cli/opencove.mjs",
       "src/app/cli/publishRuntime.mjs",
       "docs/plugins{,/**/*}",
