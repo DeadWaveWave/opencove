@@ -126,6 +126,16 @@ function createCli({ layout, plan }) {
   }
 }
 
+/** realpath of a path that may not exist yet: the real path of its nearest existing ancestor. */
+function realPathLoose(target) {
+  try {
+    return realpathSync(target)
+  } catch {
+    const parent = path.dirname(target)
+    return parent === target ? target : path.join(realPathLoose(parent), path.basename(target))
+  }
+}
+
 const sandboxArguments = platform === 'linux' ? ['--no-sandbox'] : []
 
 async function launchApp({ layout, plan, label }) {
@@ -157,7 +167,7 @@ async function launchApp({ layout, plan, label }) {
     if (facts.nodeEnv === 'test') {
       throw new Error('NODE_ENV=test reached the packaged app; test hooks must stay off')
     }
-    if (realpathSync(facts.userData) !== realpathSync(plan.userDataDir)) {
+    if (realPathLoose(facts.userData) !== realPathLoose(plan.userDataDir)) {
       throw new Error(
         `the app uses profile ${facts.userData}, not the expected ${plan.userDataDir}; stopping before touching it`,
       )
