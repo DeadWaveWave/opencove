@@ -368,12 +368,12 @@ describe('judgeRun', () => {
     ],
     [
       'more known crashes than one run may absorb',
-      { retried: [crash('a'), crash('c')] },
+      { retried: [crash('a'), crash('c'), crash('d')] },
       [
         {
           title: 'More renderer crashes than one run may absorb',
           message:
-            '2 tests died of the renderer crash at a reload and passed on their retry. A pull request run accepts 1.',
+            '3 tests died of the renderer crash at a reload and passed on their retry. A pull request run accepts 2.',
         },
       ],
     ],
@@ -432,7 +432,7 @@ describe('judgeRun', () => {
 
   it('accepts as many known crashes as the limit says, and no more', () => {
     const crashes = (count: number) => Array.from({ length: count }, (_, i) => crash(`t${i}`))
-    expect(ABSORBED_CRASHES_PER_RUN).toBe(1)
+    expect(ABSORBED_CRASHES_PER_RUN).toBe(2)
     expect(
       judgeRun(facts({ retried: crashes(ABSORBED_CRASHES_PER_RUN) }), { enforce: true }).ok,
     ).toBe(true)
@@ -626,19 +626,19 @@ describe('check-e2e-retried-tests.mjs', () => {
     expect(runScript([paths.reportPath, '--enforce'], paths).status).toBe(1)
   })
 
-  it('fails a pull request with two known crashes in one run, and reports them after the merge', () => {
-    const two = (diagnostics: string) => [
-      ...oneCrash('seeds one')(diagnostics),
-      ...oneCrash('seeds two')(diagnostics),
-    ]
-    const paths = workspace(two)
+  it('accepts two known crashes in one run, fails a pull request with three, and reports them after the merge', () => {
+    const crashes = (count: number) => (diagnostics: string) =>
+      Array.from({ length: count }, (_, i) => oneCrash(`seeds ${i}`)(diagnostics)).flat()
+    const two = workspace(crashes(2))
+    expect(runScript([two.reportPath, '--enforce'], two).status).toBe(0)
+    const paths = workspace(crashes(3))
     const enforced = runScript([paths.reportPath, '--enforce'], paths)
     expect(enforced.status).toBe(1)
     expect(enforced.stdout).toContain(
-      '::error title=More renderer crashes than one run may absorb::2 tests',
+      '::error title=More renderer crashes than one run may absorb::3 tests',
     )
     expect(readFileSync(paths.summary, 'utf8')).toContain(
-      '- **More renderer crashes than one run may absorb.** 2 tests',
+      '- **More renderer crashes than one run may absorb.** 3 tests',
     )
     expect(runScript([paths.reportPath, '--report-only']).status).toBe(0)
   })
