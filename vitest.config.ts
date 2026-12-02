@@ -21,6 +21,9 @@ export default defineConfig({
       jsx: 'automatic',
     },
 
+    // Vitest 5 defaults to true; keep the Vitest 4 behaviour (history survives beforeAll and setup files).
+    clearMocks: false,
+
     // 自动加载 setup 文件
     setupFiles: ['./tests/support/vitest.setup.ts'],
     // Build once before workers, including direct spec and coverage invocations.

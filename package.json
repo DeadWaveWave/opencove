@@ -184,7 +184,7 @@
     "@types/semver": "^7.7.1",
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^4.3.4",
-    "@vitest/coverage-v8": "^4.1.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "dmg-builder": "^26.18.1",
     "drizzle-kit": "^0.31.11",
     "electron": "^45.5.0",
@@ -199,7 +199,7 @@
     "typescript": "^7.0.2",
     "typescript6": "npm:@typescript/typescript6@6.0.2",
     "vite": "^6.4.6",
-    "vitest": "^4.1.0"
+    "vitest": "^5.1.2"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
