@@ -57,7 +57,7 @@ const config: KnipConfig = {
   ignoreExportsUsedInFile: true,
   // OS executables spawned by name (Windows process and registry tooling, Linux notifications),
   // not npm packages.
-  ignoreBinaries: ['taskkill.exe', 'reg.exe', 'where.exe', 'notify-send', 'subst'],
+  ignoreBinaries: ['taskkill.exe', 'reg.exe', 'where.exe', 'notify-send', 'subst', 'Xvfb'],
 }
 
 export default config
