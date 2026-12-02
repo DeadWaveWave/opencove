@@ -1,0 +1,92 @@
+{
+  "env": {
+    "GITHUB_REPOSITORY": "acme/app",
+    "GITHUB_RUN_ID": "42",
+    "GITHUB_RUN_NUMBER": "10",
+    "GITHUB_SHA": "cccccccccccccccccccccccccccccccccccccccc",
+    "NEEDS": "{\"ci-ubuntu\": {\"result\": \"success\", \"outputs\": {}}, \"ci-macos\": {\"result\": \"cancelled\", \"outputs\": {}}}",
+    "GITHUB_RUN_ATTEMPT": "1"
+  },
+  "responses": {
+    "GET /repos/acme/app/actions/workflows/ci.yml/runs?status=completed": {
+      "workflow_runs": [
+        {
+          "id": 41,
+          "run_number": 9,
+          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    },
+    "GET /repos/acme/app/actions/workflows/ci.yml/runs?status=success": {
+      "workflow_runs": [
+        {
+          "id": 41,
+          "run_number": 9,
+          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    },
+    "GET /repos/acme/app/issues": [],
+    "GET /repos/acme/app/actions/runs/42/jobs": {
+      "jobs": [
+        {
+          "id": 10,
+          "name": "ci-ubuntu",
+          "status": "completed",
+          "conclusion": "success",
+          "runner_name": "GitHub Actions 1",
+          "steps": [
+            {
+              "name": "Lint",
+              "conclusion": "success"
+            }
+          ],
+          "created_at": "2026-12-01T12:00:00Z",
+          "completed_at": "2026-12-01T12:15:00Z"
+        },
+        {
+          "id": 11,
+          "name": "ci-macos (1)",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "runner_name": "",
+          "steps": [],
+          "created_at": "2026-12-01T12:00:00Z",
+          "completed_at": "2026-12-01T12:15:00Z"
+        },
+        {
+          "id": 12,
+          "name": "main-status",
+          "status": "in_progress",
+          "conclusion": null,
+          "runner_name": "GitHub Actions 2",
+          "steps": []
+        }
+      ]
+    },
+    "GET /repos/acme/app/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...cccccccccccccccccccccccccccccccccccccccc": {
+      "total_commits": 1,
+      "commits": [
+        {
+          "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "commit": {
+            "message": "fix: first change"
+          }
+        }
+      ]
+    },
+    "GET /repos/acme/app/check-runs/11/annotations": [
+      {
+        "message": "The job was not acquired by Runner of type hosted even after multiple attempts"
+      },
+      {
+        "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      }
+    ],
+    "GET /repos/acme/app/branches/main": {
+      "commit": {
+        "sha": "cccccccccccccccccccccccccccccccccccccccc"
+      }
+    }
+  }
+}

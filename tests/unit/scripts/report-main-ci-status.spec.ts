@@ -1,4 +1,6 @@
+// @vitest-environment node
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
@@ -165,6 +167,26 @@ describe('decideCiRedActions', () => {
     it('still writes when this run is the newest', () => {
       expect(decide({ needs: [bad('ci-ubuntu')], newestCompletedRunNumber: 9 })).not.toEqual([])
     })
+  })
+})
+
+describe('decideCiRedActions with a capacity-only classification', () => {
+  const capacity = {
+    capacityOnly: true,
+    jobs: [{ id: 1, name: 'ci-macos (1)', class: 'unacquired', rule: 'annotation' }],
+  }
+
+  it('still closes the open issues of a green run', () => {
+    const actions = decide({ openIssues: [issue(7)], classification: capacity })
+    expect(actions.map(action => action.type)).toEqual(['comment', 'close_issue'])
+  })
+
+  it('writes nothing for a red run with no open issue, and one comment with an open one', () => {
+    const red = [bad('ci-macos', 'cancelled')]
+    expect(decide({ needs: red, classification: capacity })).toEqual([])
+    expect(decide({ needs: red, openIssues: [issue(7)], classification: capacity })).toEqual([
+      { type: 'comment', issueNumber: 7, body: expect.stringContaining('capacity-only') },
+    ])
   })
 })
 
@@ -444,34 +466,32 @@ describe('runMainCiStatus', () => {
   })
 
   describe('retries', () => {
-    it('tries a call again after a 5xx and then succeeds', async () => {
+    const issuesReads = (api: ReturnType<typeof fakeApi>) =>
+      api.calls.filter(call => call.method === 'GET' && call.url.includes('/issues?'))
+    const issueWrites = (api: ReturnType<typeof fakeApi>) =>
+      api.calls.filter(call => call.method === 'POST' && call.url.endsWith('/issues'))
+
+    it('tries a read again after a 5xx and then succeeds', async () => {
       const delays: number[] = []
-      const api = fakeApi(redResponses(), { 'POST /repos/acme/app/issues': 2 })
+      const api = fakeApi(redResponses(), { 'GET /repos/acme/app/issues': 2 })
       const { result } = await report(api, { sleep: async (ms: number) => void delays.push(ms) })
 
       expect(result.ok).toBe(true)
-      expect(
-        api.calls.filter(call => call.method === 'POST' && call.url.endsWith('/issues')),
-      ).toHaveLength(3)
+      expect(issuesReads(api)).toHaveLength(3)
       expect(delays).toHaveLength(2)
     })
 
-    it('gives up after three attempts and reports the failure', async () => {
-      const api = fakeApi(redResponses(), { 'POST /repos/acme/app/issues': 3 })
+    it('gives up on a read after three attempts and reports the failure', async () => {
+      const api = fakeApi(redResponses(), { 'GET /repos/acme/app/issues': 3 })
       const { result } = await report(api)
 
       expect(result.ok).toBe(false)
-      expect(
-        api.calls.filter(call => call.method === 'POST' && call.url.endsWith('/issues')),
-      ).toHaveLength(3)
+      expect(issuesReads(api)).toHaveLength(3)
     })
 
-    it('retries a network error and a 429', async () => {
+    it('retries a network error and a 429 on a read', async () => {
       let thrown = false
-      const base = fakeApi({
-        ...redResponses(),
-        'POST /repos/acme/app/issues': { status: 429 },
-      })
+      const base = fakeApi({ ...redResponses(), 'GET /repos/acme/app/issues': { status: 429 } })
       const fetchImpl = async (url: string, init?: { method?: string; body?: string }) => {
         if (!thrown) {
           thrown = true
@@ -481,19 +501,177 @@ describe('runMainCiStatus', () => {
       }
       const { result } = await report(base, { fetchImpl })
       expect(result.ok).toBe(false)
-      expect(
-        base.calls.filter(call => call.method === 'POST' && call.url.endsWith('/issues')),
-      ).toHaveLength(3)
+      expect(issuesReads(base)).toHaveLength(3)
       expect(thrown).toBe(true)
     })
 
     it('does not retry a 4xx', async () => {
       const api = fakeApi({ ...redResponses(), 'POST /repos/acme/app/issues': { status: 403 } })
       await report(api)
-      expect(
-        api.calls.filter(call => call.method === 'POST' && call.url.endsWith('/issues')),
-      ).toHaveLength(1)
+      expect(issueWrites(api)).toHaveLength(1)
     })
+
+    it('sends a write once, however it fails: a second issue or comment must not follow', async () => {
+      const api = fakeApi(redResponses(), { 'POST /repos/acme/app/issues': 2 })
+      const { result } = await report(api)
+      expect(result.ok).toBe(false)
+      expect(issueWrites(api)).toHaveLength(1)
+    })
+  })
+})
+
+describe('a capacity-only attempt', () => {
+  type Fixture = { name: string; jobs: unknown[]; annotations: Record<string, string[]> }
+  const fixtures: Fixture[] = JSON.parse(
+    readFileSync(new URL('./fixtures/ci-capacity-runs.json', import.meta.url), 'utf8'),
+  )
+  const JOBS = 'GET /repos/acme/app/actions/runs/42/jobs'
+
+  function capacityResponses(name: string, issues: unknown[] = []): Record<string, FakeResponse> {
+    const { jobs, annotations } = fixtures.find(entry => entry.name === name)!
+    const responses: Record<string, FakeResponse> = {
+      ...redResponses(),
+      [JOBS]: { jobs },
+      'GET /repos/acme/app/branches/main': { commit: { sha: run.sha } },
+      'GET /repos/acme/app/issues': issues,
+    }
+    for (const [id, messages] of Object.entries(annotations)) {
+      responses[`GET /repos/acme/app/check-runs/${id}/annotations`] = messages.map(message => ({
+        message,
+      }))
+    }
+    return responses
+  }
+  const lostNeeds = JSON.stringify({
+    'ci-ubuntu': { result: 'success' },
+    'ci-macos': { result: 'cancelled' },
+  })
+  const attempt = (number: number) => ({
+    env: { ...env(), NEEDS: lostNeeds, GITHUB_RUN_ATTEMPT: String(number) },
+  })
+
+  it('opens no issue and closes none', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855'))
+    const { result } = await report(api, attempt(1))
+    expect(result.ok).toBe(true)
+    expect(writesOf(api.calls)).toEqual([])
+    expect(result.actions).toEqual([])
+  })
+
+  it('closes no open issue: main is not proven green', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855', [issue(7)]))
+    const { result } = await report(api, attempt(1))
+    expect(result.actions.map(action => action.type)).toEqual(['comment'])
+    expect(writesOf(api.calls)).toEqual(['POST /repos/acme/app/issues/7/comments'])
+    expect(writesOf(api.calls)).not.toContain('PATCH /repos/acme/app/issues/7')
+  })
+
+  it('comments on the open issue that the attempt was capacity-only, and says nothing more', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855', [issue(7)]))
+    const { result } = await report(api, attempt(1))
+    const body = (result.actions[0] as { body: string }).body
+    expect(body).toContain('capacity-only')
+    expect(body).toContain('ci-macos (1)')
+    expect(body).not.toContain('Commits since')
+    expect(body).not.toContain('Jobs that did not succeed')
+  })
+
+  it('says in the step summary that it was capacity-only and that a re-run will be requested', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855'))
+    const { summaries } = await report(api, attempt(1))
+    expect(summaries.join('')).toContain('capacity-only')
+    expect(summaries.join('')).toContain('An automatic re-run will be requested')
+  })
+
+  it('says the same in the comment on an open issue', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855', [issue(7)]))
+    const { result } = await report(api, attempt(1))
+    expect((result.actions[0] as { body: string }).body).toContain(
+      'An automatic re-run will be requested',
+    )
+  })
+
+  it('says that no re-run will be requested, and why, when this already is attempt 2', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855'))
+    const { summaries } = await report(api, attempt(2))
+    const text = summaries.join('')
+    expect(text).toContain('capacity-only')
+    expect(text).toContain('No automatic re-run will be requested')
+    expect(text).toContain('first-attempt')
+    expect(text).not.toContain('An automatic re-run will be requested')
+  })
+
+  it('does not promise a re-run when main has moved on since this run', async () => {
+    const api = fakeApi({
+      ...capacityResponses('capacity-only-855'),
+      'GET /repos/acme/app/branches/main': { commit: { sha: 'e'.repeat(40) } },
+    })
+    const { summaries } = await report(api, attempt(1))
+    expect(summaries.join('')).toContain('No automatic re-run will be requested')
+    expect(summaries.join('')).toContain('still-current')
+    expect(summaries.join('')).not.toContain('An automatic re-run will be requested')
+  })
+
+  it('does not promise a re-run when the tip of main cannot be read', async () => {
+    const api = fakeApi({
+      ...capacityResponses('capacity-only-855'),
+      'GET /repos/acme/app/branches/main': { status: 404 },
+    })
+    const { summaries, result } = await report(api, attempt(1))
+    expect(result.ok).toBe(true)
+    expect(summaries.join('')).toContain('could not tell')
+    expect(summaries.join('')).not.toContain('An automatic re-run will be requested')
+  })
+
+  it('comments on the oldest of several open issues', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855', [issue(9), issue(7), issue(8)]))
+    const { result } = await report(api, attempt(1))
+    expect(result.actions).toEqual([{ type: 'comment', issueNumber: 7, body: expect.any(String) }])
+  })
+
+  it('does not list the commit range for it', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855'))
+    await report(api, attempt(1))
+    expect(api.calls.some(call => call.url.includes('/compare/'))).toBe(false)
+  })
+
+  it('still opens the issue when a job really failed next to the lost one', async () => {
+    const api = fakeApi(capacityResponses('mixed-851-flaky-unit-test'))
+    const { result } = await report(api, attempt(1))
+    expect(result.actions.map(action => action.type)).toEqual(['ensure_label', 'create_issue'])
+  })
+
+  it('still opens the issue for a run whose Windows job failed beside a lost macOS job', async () => {
+    const api = fakeApi(capacityResponses('pr-698-plus-capacity'))
+    const { result } = await report(api, attempt(1))
+    expect(result.actions.map(action => action.type)).toEqual(['ensure_label', 'create_issue'])
+  })
+
+  it('still closes the open issue when the run is green', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855', [issue(7)]))
+    await report(api, { env: env(false) })
+    expect(writesOf(api.calls)).toEqual([
+      'POST /repos/acme/app/issues/7/comments',
+      'PATCH /repos/acme/app/issues/7',
+    ])
+  })
+
+  it('opens the issue as today when the annotations cannot be read: the attempt is not known to be capacity-only', async () => {
+    const responses = capacityResponses('capacity-only-855')
+    for (const key of Object.keys(responses)) {
+      if (key.includes('/annotations')) {
+        responses[key] = { status: 403 }
+      }
+    }
+    const api = fakeApi(responses)
+    const { result } = await report(api, attempt(1))
+    expect(result.actions.map(action => action.type)).toEqual(['ensure_label', 'create_issue'])
+  })
+
+  it('opens the issue as before when the jobs cannot be read', async () => {
+    const api = fakeApi({ ...capacityResponses('capacity-only-855'), [JOBS]: { status: 404 } })
+    const { result } = await report(api, attempt(1))
+    expect(result.actions.map(action => action.type)).toEqual(['ensure_label', 'create_issue'])
   })
 })
 
@@ -519,6 +697,21 @@ describe('report-main-ci-status --dry-run --fixture', () => {
   it('plans the close for a green run with an open issue', () => {
     const output = dry('green')
     expect(output).toContain('close_issue')
+    expect(output).not.toContain('create_issue')
+  })
+
+  it('plans nothing for a capacity-only run with no open issue', () => {
+    const output = dry('capacity-only')
+    expect(output).toContain('Planned 0 action(s)')
+    expect(output).toContain('capacity-only')
+    expect(output).toContain('An automatic re-run will be requested')
+    expect(output).not.toContain('create_issue')
+  })
+
+  it('plans only a comment for a capacity-only run with an open issue', () => {
+    const output = dry('capacity-only-open-issue')
+    expect(output).toContain('"type": "comment"')
+    expect(output).not.toContain('close_issue')
     expect(output).not.toContain('create_issue')
   })
 })

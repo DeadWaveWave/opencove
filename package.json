@@ -2,6 +2,7 @@
   "name": "opencove",
   "version": "0.5.3",
   "productName": "OpenCove",
+  "desktopName": "OpenCove.desktop",
   "description": "An infinite canvas for Claude Code, Codex, terminals, tasks, and notes.",
   "main": "./out/main/index.js",
   "author": {
@@ -58,6 +59,9 @@
     ],
     "win": {
       "icon": "build/icon.ico"
+    },
+    "linux": {
+      "syncDesktopName": true
     },
     "mac": {
       "category": "public.app-category.developer-tools",

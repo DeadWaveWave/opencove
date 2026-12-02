@@ -116,3 +116,9 @@ export function planShards(ids, baseline, shardCount) {
 export function fileFilter(file) {
   return `(^|/)${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`
 }
+
+// The shard with the least planned time (the lowest number on a tie): the one that takes extra work.
+export function lowestShard(shards) {
+  return shards.reduce((lowest, shard) => (shard.estimatedMs < lowest.estimatedMs ? shard : lowest))
+    .shard
+}

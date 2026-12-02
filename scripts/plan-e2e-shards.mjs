@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { listCases } from './check-e2e-budget.mjs'
 import { BUDGET_DIRECTORY, readBaselineParts } from './lib/e2e-report.mjs'
-import { fileFilter, planShards, shardCountFor } from './lib/e2e-shards.mjs'
+import { fileFilter, lowestShard, planShards, shardCountFor } from './lib/e2e-shards.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const OSES = ['macos', 'ubuntu']
@@ -53,6 +53,7 @@ function main() {
       check: { type: 'boolean' },
       json: { type: 'boolean' },
       'max-failures': { type: 'string' },
+      'lowest-shard': { type: 'boolean' },
     },
   })
   if (values.check && (values.run || values.shard || values.os)) {
@@ -63,6 +64,9 @@ function main() {
   }
   if (!values.check && !OSES.includes(values.os)) {
     throw new Error('Use --os macos or --os ubuntu.')
+  }
+  if (values['lowest-shard'] && (values.check || values.run || values.shard || values.json)) {
+    throw new Error('--lowest-shard prints one number; combine it with --os only.')
   }
   if (values.run && !values.shard) {
     throw new Error('--run requires --shard <index>.')
@@ -76,6 +80,11 @@ function main() {
       throw new Error(
         `Invalid E2E shard index ${values.shard} for ${os} (1..${plan.shards.length}).`,
       )
+    }
+    if (values['lowest-shard']) {
+      // Only the number, for $GITHUB_OUTPUT: the macOS checks of a push run go to this shard.
+      process.stdout.write(`${lowestShard(plan.shards)}\n`)
+      continue
     }
     if (values.json) {
       process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`)
