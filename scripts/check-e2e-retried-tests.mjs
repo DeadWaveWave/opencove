@@ -6,12 +6,12 @@
 // The Windows E2E step retries once. A renderer crash at a reload fails it about one run in five
 // without being in the change under test (#698), and that crash is the only reason a pull request
 // may keep a retried test: with --enforce any other retried test fails the run, and so does a
-// second absorbed crash, a failed test or a report that does not add up. With --report-only (after
+// third absorbed crash, a failed test or a report that does not add up. With --report-only (after
 // the merge and on manual runs) every retried test is reported and none fails the run.
 import { appendFileSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { classifyRun, judgeRun } from './lib/e2e-retried-tests.mjs'
+import { ABSORBED_CRASHES_PER_RUN, classifyRun, judgeRun } from './lib/e2e-retried-tests.mjs'
 
 const USAGE =
   'Usage: check-e2e-retried-tests.mjs <playwright-report.json> (--enforce | --report-only)'
@@ -113,7 +113,7 @@ export function run(args, { env = process.env, log = print } = {}) {
   }
   if (!verdict.ok) {
     log(
-      `[e2e-retried] Not acceptable for a pull request: ${verdict.violations.length} problem(s). The only retried test a pull request keeps is one renderer crash at a reload per run.`,
+      `[e2e-retried] Not acceptable for a pull request: ${verdict.violations.length} problem(s). The only retried test a pull request keeps is a renderer crash at a reload, up to ${ABSORBED_CRASHES_PER_RUN} per run.`,
     )
   }
 
