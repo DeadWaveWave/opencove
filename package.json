@@ -195,7 +195,7 @@
     "electron-builder": "^26.18.1",
     "electron-builder-squirrel-windows": "^26.18.1",
     "electron-vite": "^6.0.0",
-    "happy-dom": "^20.8.4",
+    "happy-dom": "^21.0.4",
     "knip": "6.49.0",
     "oxlint": "1.61.0",
     "prettier": "^3.8.1",
