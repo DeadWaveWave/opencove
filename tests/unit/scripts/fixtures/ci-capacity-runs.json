@@ -1,0 +1,2224 @@
+[
+  {
+    "name": "capacity-only-855",
+    "run": {
+      "id": 46684727237,
+      "event": "push",
+      "head_sha": "67052debe6bbc713d4ea1560734e1eb3f59e5eb9",
+      "head_branch": "main"
+    },
+    "jobs": [
+      {
+        "id": 142775448191,
+        "name": "platform-e2e-windows",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000021003",
+        "created_at": "2026-12-01T15:54:29Z",
+        "started_at": "2026-12-01T15:54:31Z",
+        "completed_at": "2026-12-01T16:05:29Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142775448191"
+      },
+      {
+        "id": 142775448723,
+        "name": "e2e-ubuntu (3)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000021005",
+        "created_at": "2026-12-01T15:54:29Z",
+        "started_at": "2026-12-01T15:54:31Z",
+        "completed_at": "2026-12-01T16:17:27Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142775448723"
+      },
+      {
+        "id": 142775448804,
+        "name": "web-canvas-continuity-ubuntu",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000021004",
+        "created_at": "2026-12-01T15:54:29Z",
+        "started_at": "2026-12-01T15:54:31Z",
+        "completed_at": "2026-12-01T16:07:10Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142775448804"
+      },
+      {
+        "id": 142775448824,
+        "name": "e2e-ubuntu (4)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000021006",
+        "created_at": "2026-12-01T15:54:29Z",
+        "started_at": "2026-12-01T15:54:31Z",
+        "completed_at": "2026-12-01T16:10:32Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142775448824"
+      },
+      {
+        "id": 142775448848,
+        "name": "macOS platform (Worker CLI contracts, macOS-only and core E2E)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000021015",
+        "created_at": "2026-12-01T15:54:29Z",
+        "started_at": "2026-12-01T15:59:32Z",
+        "completed_at": "2026-12-01T16:05:35Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142775448848"
+      },
+      {
+        "id": 142775448864,
+        "name": "ci-ubuntu",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000021013",
+        "created_at": "2026-12-01T15:54:29Z",
+        "started_at": "2026-12-01T15:54:31Z",
+        "completed_at": "2026-12-01T16:31:13Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142775448864"
+      },
+      {
+        "id": 142775448961,
+        "name": "e2e-ubuntu (2)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000021007",
+        "created_at": "2026-12-01T15:54:29Z",
+        "started_at": "2026-12-01T15:54:31Z",
+        "completed_at": "2026-12-01T16:14:10Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142775448961"
+      },
+      {
+        "id": 142775449032,
+        "name": "e2e-ubuntu (1)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000021008",
+        "created_at": "2026-12-01T15:54:29Z",
+        "started_at": "2026-12-01T15:54:31Z",
+        "completed_at": "2026-12-01T16:10:59Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142775449032"
+      },
+      {
+        "id": 142775449132,
+        "name": "ci-macos (1)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "",
+        "created_at": "2026-12-01T15:54:29Z",
+        "started_at": "2026-12-01T15:54:29Z",
+        "completed_at": "2026-12-01T16:09:30Z",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142775449132"
+      },
+      {
+        "id": 142775449196,
+        "name": "ci-macos (3)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "",
+        "created_at": "2026-12-01T15:54:29Z",
+        "started_at": "2026-12-01T15:54:29Z",
+        "completed_at": "2026-12-01T16:09:30Z",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142775449196"
+      },
+      {
+        "id": 142775449233,
+        "name": "ci-macos (2)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "",
+        "created_at": "2026-12-01T15:54:29Z",
+        "started_at": "2026-12-01T15:54:29Z",
+        "completed_at": "2026-12-01T16:09:30Z",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142775449233"
+      },
+      {
+        "id": 142792140034,
+        "name": "e2e-duration-summary",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000021021",
+        "created_at": "2026-12-01T16:17:27Z",
+        "started_at": "2026-12-01T16:17:30Z",
+        "completed_at": "2026-12-01T16:17:50Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142792140034"
+      },
+      {
+        "id": 142802173691,
+        "name": "main-status",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000021022",
+        "created_at": "2026-12-01T16:31:13Z",
+        "started_at": "2026-12-01T16:31:15Z",
+        "completed_at": "2026-12-01T16:31:28Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142802173691"
+      }
+    ],
+    "annotations": {
+      "142775449132": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      ],
+      "142775449196": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      ],
+      "142775449233": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      ]
+    }
+  },
+  {
+    "name": "capacity-only-854",
+    "run": {
+      "id": 46665671143,
+      "event": "push",
+      "head_sha": "efe778a30be1d555fc6c790325cd976e4ae8dd41",
+      "head_branch": "main"
+    },
+    "jobs": [
+      {
+        "id": 142706801610,
+        "name": "ci-ubuntu",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020948",
+        "created_at": "2026-12-01T14:17:25Z",
+        "started_at": "2026-12-01T14:17:27Z",
+        "completed_at": "2026-12-01T14:40:15Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142706801610"
+      },
+      {
+        "id": 142706801888,
+        "name": "ci-macos (1)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "",
+        "created_at": "2026-12-01T14:17:25Z",
+        "started_at": "2026-12-01T14:17:25Z",
+        "completed_at": "2026-12-01T14:36:22Z",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142706801888"
+      },
+      {
+        "id": 142706801917,
+        "name": "ci-macos (2)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020950",
+        "created_at": "2026-12-01T14:17:25Z",
+        "started_at": "2026-12-01T14:17:27Z",
+        "completed_at": "2026-12-01T14:38:55Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142706801917"
+      },
+      {
+        "id": 142706801930,
+        "name": "e2e-ubuntu (2)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020953",
+        "created_at": "2026-12-01T14:17:25Z",
+        "started_at": "2026-12-01T14:17:27Z",
+        "completed_at": "2026-12-01T14:38:28Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142706801930"
+      },
+      {
+        "id": 142706801960,
+        "name": "e2e-ubuntu (3)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020955",
+        "created_at": "2026-12-01T14:17:25Z",
+        "started_at": "2026-12-01T14:17:27Z",
+        "completed_at": "2026-12-01T14:37:25Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142706801960"
+      },
+      {
+        "id": 142706802003,
+        "name": "web-canvas-continuity-ubuntu",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020954",
+        "created_at": "2026-12-01T14:17:25Z",
+        "started_at": "2026-12-01T14:17:27Z",
+        "completed_at": "2026-12-01T14:25:57Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142706802003"
+      },
+      {
+        "id": 142706802068,
+        "name": "platform-e2e-windows",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020947",
+        "created_at": "2026-12-01T14:17:25Z",
+        "started_at": "2026-12-01T14:17:27Z",
+        "completed_at": "2026-12-01T14:31:22Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142706802068"
+      },
+      {
+        "id": 142706802084,
+        "name": "macOS platform (Worker CLI contracts, macOS-only and core E2E)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020968",
+        "created_at": "2026-12-01T14:17:25Z",
+        "started_at": "2026-12-01T14:27:29Z",
+        "completed_at": "2026-12-01T14:36:13Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142706802084"
+      },
+      {
+        "id": 142706802178,
+        "name": "e2e-ubuntu (4)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020956",
+        "created_at": "2026-12-01T14:17:25Z",
+        "started_at": "2026-12-01T14:17:27Z",
+        "completed_at": "2026-12-01T14:35:10Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142706802178"
+      },
+      {
+        "id": 142706802216,
+        "name": "e2e-ubuntu (1)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020957",
+        "created_at": "2026-12-01T14:17:25Z",
+        "started_at": "2026-12-01T14:17:28Z",
+        "completed_at": "2026-12-01T14:33:45Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142706802216"
+      },
+      {
+        "id": 142706802234,
+        "name": "ci-macos (3)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020969",
+        "created_at": "2026-12-01T14:17:25Z",
+        "started_at": "2026-12-01T14:27:28Z",
+        "completed_at": "2026-12-01T15:02:14Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142706802234"
+      },
+      {
+        "id": 142737715870,
+        "name": "main-status",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020982",
+        "created_at": "2026-12-01T15:02:14Z",
+        "started_at": "2026-12-01T15:02:17Z",
+        "completed_at": "2026-12-01T15:02:30Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142737715870"
+      },
+      {
+        "id": 142737715929,
+        "name": "e2e-duration-summary",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020981",
+        "created_at": "2026-12-01T15:02:14Z",
+        "started_at": "2026-12-01T15:02:16Z",
+        "completed_at": "2026-12-01T15:02:26Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142737715929"
+      }
+    ],
+    "annotations": {
+      "142706801888": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      ]
+    }
+  },
+  {
+    "name": "capacity-only-832-two-kinds",
+    "run": {
+      "id": 46438878362,
+      "event": "push",
+      "head_sha": "10d1d23d7ff8644412f45be9099623775104b04d",
+      "head_branch": "main"
+    },
+    "jobs": [
+      {
+        "id": 141918665339,
+        "name": "macOS platform (Worker CLI contracts, macOS-only and core E2E)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "",
+        "created_at": "2026-11-30T14:26:43Z",
+        "started_at": "2026-11-30T14:26:43Z",
+        "completed_at": "2026-11-30T14:41:44Z",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141918665339"
+      },
+      {
+        "id": 141918665758,
+        "name": "web-canvas-continuity-ubuntu",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020386",
+        "created_at": "2026-11-30T14:26:43Z",
+        "started_at": "2026-11-30T14:26:45Z",
+        "completed_at": "2026-11-30T14:35:35Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141918665758"
+      },
+      {
+        "id": 141918665765,
+        "name": "ci-macos (2)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020399",
+        "created_at": "2026-11-30T14:26:43Z",
+        "started_at": "2026-11-30T14:31:46Z",
+        "completed_at": "2026-11-30T14:57:50Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141918665765"
+      },
+      {
+        "id": 141918665829,
+        "name": "ci-ubuntu",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020387",
+        "created_at": "2026-11-30T14:26:43Z",
+        "started_at": "2026-11-30T14:26:46Z",
+        "completed_at": "2026-11-30T14:48:31Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141918665829"
+      },
+      {
+        "id": 141918665954,
+        "name": "e2e-ubuntu (2)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020388",
+        "created_at": "2026-11-30T14:26:43Z",
+        "started_at": "2026-11-30T14:26:45Z",
+        "completed_at": "2026-11-30T14:49:01Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141918665954"
+      },
+      {
+        "id": 141918666155,
+        "name": "ci-macos (1)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "",
+        "created_at": "2026-11-30T14:26:43Z",
+        "started_at": "2026-11-30T14:26:43Z",
+        "completed_at": "2026-11-30T14:41:44Z",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141918666155"
+      },
+      {
+        "id": 141918666182,
+        "name": "e2e-ubuntu (1)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020389",
+        "created_at": "2026-11-30T14:26:43Z",
+        "started_at": "2026-11-30T14:26:46Z",
+        "completed_at": "2026-11-30T14:43:14Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141918666182"
+      },
+      {
+        "id": 141918666192,
+        "name": "e2e-ubuntu (3)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020391",
+        "created_at": "2026-11-30T14:26:43Z",
+        "started_at": "2026-11-30T14:26:46Z",
+        "completed_at": "2026-11-30T14:45:11Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141918666192"
+      },
+      {
+        "id": 141918666196,
+        "name": "ci-macos (3)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020398",
+        "created_at": "2026-11-30T14:26:43Z",
+        "started_at": "2026-11-30T14:31:46Z",
+        "completed_at": "2026-11-30T15:08:09Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141918666196"
+      },
+      {
+        "id": 141918666242,
+        "name": "platform-e2e-windows",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020395",
+        "created_at": "2026-11-30T14:26:43Z",
+        "started_at": "2026-11-30T14:26:45Z",
+        "completed_at": "2026-11-30T14:35:58Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141918666242"
+      },
+      {
+        "id": 141918666339,
+        "name": "e2e-ubuntu (4)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020390",
+        "created_at": "2026-11-30T14:26:43Z",
+        "started_at": "2026-11-30T14:26:45Z",
+        "completed_at": "2026-11-30T14:51:19Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141918666339"
+      },
+      {
+        "id": 141946173371,
+        "name": "e2e-duration-summary",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020402",
+        "created_at": "2026-11-30T15:08:10Z",
+        "started_at": "2026-11-30T15:08:11Z",
+        "completed_at": "2026-11-30T15:08:20Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141946173371"
+      },
+      {
+        "id": 141946173417,
+        "name": "main-status",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020403",
+        "created_at": "2026-11-30T15:08:10Z",
+        "started_at": "2026-11-30T15:08:11Z",
+        "completed_at": "2026-11-30T15:08:21Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141946173417"
+      }
+    ],
+    "annotations": {
+      "141918665339": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      ],
+      "141918666155": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      ]
+    }
+  },
+  {
+    "name": "mixed-851-flaky-unit-test",
+    "run": {
+      "id": 46655082753,
+      "event": "push",
+      "head_sha": "ee134a9266e35e34334d195b6ba7ac89e14c94d6",
+      "head_branch": "main"
+    },
+    "jobs": [
+      {
+        "id": 142669247230,
+        "name": "macOS platform (Worker CLI contracts, macOS-only and core E2E)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020898",
+        "created_at": "2026-12-01T13:19:18Z",
+        "started_at": "2026-12-01T13:19:21Z",
+        "completed_at": "2026-12-01T13:27:45Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142669247230"
+      },
+      {
+        "id": 142669247507,
+        "name": "platform-e2e-windows",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020899",
+        "created_at": "2026-12-01T13:19:18Z",
+        "started_at": "2026-12-01T13:19:20Z",
+        "completed_at": "2026-12-01T13:31:44Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142669247507"
+      },
+      {
+        "id": 142669247594,
+        "name": "e2e-ubuntu (3)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020896",
+        "created_at": "2026-12-01T13:19:18Z",
+        "started_at": "2026-12-01T13:19:20Z",
+        "completed_at": "2026-12-01T13:43:15Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142669247594"
+      },
+      {
+        "id": 142669247688,
+        "name": "e2e-ubuntu (1)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020900",
+        "created_at": "2026-12-01T13:19:18Z",
+        "started_at": "2026-12-01T13:19:20Z",
+        "completed_at": "2026-12-01T13:37:33Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142669247688"
+      },
+      {
+        "id": 142669247689,
+        "name": "e2e-ubuntu (2)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020897",
+        "created_at": "2026-12-01T13:19:18Z",
+        "started_at": "2026-12-01T13:19:20Z",
+        "completed_at": "2026-12-01T13:41:00Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142669247689"
+      },
+      {
+        "id": 142669247733,
+        "name": "ci-macos (1)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "",
+        "created_at": "2026-12-01T13:19:18Z",
+        "started_at": "2026-12-01T13:19:18Z",
+        "completed_at": "2026-12-01T13:34:19Z",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142669247733"
+      },
+      {
+        "id": 142669247769,
+        "name": "ci-ubuntu",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "failure",
+        "runner_name": "GitHub Actions 1000020906",
+        "created_at": "2026-12-01T13:19:18Z",
+        "started_at": "2026-12-01T13:19:20Z",
+        "completed_at": "2026-12-01T13:51:43Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Install pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "Setup Node.js",
+            "conclusion": "success"
+          },
+          {
+            "name": "Install dependencies",
+            "conclusion": "success"
+          },
+          {
+            "name": "Repository checks",
+            "conclusion": "success"
+          },
+          {
+            "name": "Secret scan",
+            "conclusion": "success"
+          },
+          {
+            "name": "Lint",
+            "conclusion": "success"
+          },
+          {
+            "name": "Format check",
+            "conclusion": "success"
+          },
+          {
+            "name": "Architecture harness tests",
+            "conclusion": "success"
+          },
+          {
+            "name": "Typecheck",
+            "conclusion": "success"
+          },
+          {
+            "name": "E2E case budget",
+            "conclusion": "success"
+          },
+          {
+            "name": "E2E shard plans",
+            "conclusion": "success"
+          },
+          {
+            "name": "Unit tests (PR)",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Unit tests with coverage (main)",
+            "conclusion": "failure"
+          },
+          {
+            "name": "Terminal recovery native contracts",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Build",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Real Worker and built CLI contracts",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Upload coverage artifact",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Setup Node.js",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Post Install pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142669247769"
+      },
+      {
+        "id": 142669247783,
+        "name": "e2e-ubuntu (4)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020902",
+        "created_at": "2026-12-01T13:19:18Z",
+        "started_at": "2026-12-01T13:19:21Z",
+        "completed_at": "2026-12-01T13:36:47Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142669247783"
+      },
+      {
+        "id": 142669247808,
+        "name": "ci-macos (3)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020911",
+        "created_at": "2026-12-01T13:19:18Z",
+        "started_at": "2026-12-01T13:24:21Z",
+        "completed_at": "2026-12-01T13:59:15Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142669247808"
+      },
+      {
+        "id": 142669247833,
+        "name": "web-canvas-continuity-ubuntu",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020901",
+        "created_at": "2026-12-01T13:19:18Z",
+        "started_at": "2026-12-01T13:19:21Z",
+        "completed_at": "2026-12-01T13:26:53Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142669247833"
+      },
+      {
+        "id": 142669247954,
+        "name": "ci-macos (2)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020904",
+        "created_at": "2026-12-01T13:19:18Z",
+        "started_at": "2026-12-01T13:19:22Z",
+        "completed_at": "2026-12-01T13:55:53Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142669247954"
+      },
+      {
+        "id": 142694719006,
+        "name": "main-status",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020933",
+        "created_at": "2026-12-01T13:59:16Z",
+        "started_at": "2026-12-01T13:59:18Z",
+        "completed_at": "2026-12-01T13:59:36Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142694719006"
+      },
+      {
+        "id": 142694719391,
+        "name": "e2e-duration-summary",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020934",
+        "created_at": "2026-12-01T13:59:16Z",
+        "started_at": "2026-12-01T13:59:18Z",
+        "completed_at": "2026-12-01T13:59:28Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142694719391"
+      }
+    ],
+    "annotations": {
+      "142669247733": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      ]
+    }
+  },
+  {
+    "name": "pr-698-plus-capacity",
+    "run": {
+      "id": 46665269591,
+      "event": "pull_request",
+      "head_sha": "47a340f42799afb1ff2d540e2ed91ea01f093070",
+      "head_branch": "fix/agent-wait-displaced-flake"
+    },
+    "jobs": [
+      {
+        "id": 142705378077,
+        "name": "macOS platform (Worker CLI contracts, macOS-only and core E2E)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "",
+        "created_at": "2026-12-01T14:15:19Z",
+        "started_at": "2026-12-01T14:15:19Z",
+        "completed_at": "2026-12-01T14:30:20Z",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142705378077"
+      },
+      {
+        "id": 142705378494,
+        "name": "ci-ubuntu",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020936",
+        "created_at": "2026-12-01T14:15:19Z",
+        "started_at": "2026-12-01T14:15:21Z",
+        "completed_at": "2026-12-01T14:34:32Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142705378494"
+      },
+      {
+        "id": 142705378713,
+        "name": "e2e-ubuntu (3)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020939",
+        "created_at": "2026-12-01T14:15:19Z",
+        "started_at": "2026-12-01T14:15:21Z",
+        "completed_at": "2026-12-01T14:34:04Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142705378713"
+      },
+      {
+        "id": 142705378778,
+        "name": "web-canvas-continuity-ubuntu",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020938",
+        "created_at": "2026-12-01T14:15:19Z",
+        "started_at": "2026-12-01T14:15:21Z",
+        "completed_at": "2026-12-01T14:21:34Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142705378778"
+      },
+      {
+        "id": 142705378781,
+        "name": "platform-e2e-windows",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "failure",
+        "runner_name": "GitHub Actions 1000020937",
+        "created_at": "2026-12-01T14:15:19Z",
+        "started_at": "2026-12-01T14:15:22Z",
+        "completed_at": "2026-12-01T14:26:48Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Install pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "Setup Node.js",
+            "conclusion": "success"
+          },
+          {
+            "name": "Install dependencies",
+            "conclusion": "success"
+          },
+          {
+            "name": "Windows-only Vitest files",
+            "conclusion": "success"
+          },
+          {
+            "name": "Worker ownership native contracts",
+            "conclusion": "success"
+          },
+          {
+            "name": "Execute provider Hook relays with sanitized environments",
+            "conclusion": "success"
+          },
+          {
+            "name": "Prepare WSL guest for native argument tests",
+            "conclusion": "success"
+          },
+          {
+            "name": "Verify native PowerShell and WSL argument boundaries",
+            "conclusion": "success"
+          },
+          {
+            "name": "Remove CI-owned WSL guest",
+            "conclusion": "success"
+          },
+          {
+            "name": "Build",
+            "conclusion": "success"
+          },
+          {
+            "name": "Windows-specific E2E tests",
+            "conclusion": "success"
+          },
+          {
+            "name": "Judge the retried Windows E2E tests",
+            "conclusion": "failure"
+          },
+          {
+            "name": "Upload Playwright report",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Setup Node.js",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Post Install pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142705378781"
+      },
+      {
+        "id": 142705378804,
+        "name": "e2e-ubuntu (4)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020942",
+        "created_at": "2026-12-01T14:15:19Z",
+        "started_at": "2026-12-01T14:15:21Z",
+        "completed_at": "2026-12-01T14:32:43Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142705378804"
+      },
+      {
+        "id": 142705378814,
+        "name": "e2e-ubuntu (1)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020940",
+        "created_at": "2026-12-01T14:15:19Z",
+        "started_at": "2026-12-01T14:15:21Z",
+        "completed_at": "2026-12-01T14:32:16Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142705378814"
+      },
+      {
+        "id": 142705379088,
+        "name": "e2e-ubuntu (2)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020941",
+        "created_at": "2026-12-01T14:15:19Z",
+        "started_at": "2026-12-01T14:15:22Z",
+        "completed_at": "2026-12-01T14:32:56Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142705379088"
+      },
+      {
+        "id": 142705381979,
+        "name": "ci-macos",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "skipped",
+        "runner_name": null,
+        "created_at": "2026-12-01T14:15:19Z",
+        "started_at": "2026-12-01T14:15:19Z",
+        "completed_at": "2026-12-01T14:15:19Z",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142705381979"
+      },
+      {
+        "id": 142718250692,
+        "name": "e2e-duration-summary",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000020976",
+        "created_at": "2026-12-01T14:34:05Z",
+        "started_at": "2026-12-01T14:34:07Z",
+        "completed_at": "2026-12-01T14:34:22Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142718250692"
+      },
+      {
+        "id": 142718564087,
+        "name": "main-status",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "skipped",
+        "runner_name": null,
+        "created_at": "2026-12-01T14:34:32Z",
+        "started_at": "2026-12-01T14:34:32Z",
+        "completed_at": "2026-12-01T14:34:32Z",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/142718564087"
+      }
+    ],
+    "annotations": {
+      "142705378077": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      ]
+    }
+  },
+  {
+    "name": "pr-superseded",
+    "run": {
+      "id": 46370300378,
+      "event": "pull_request",
+      "head_sha": "356fa42bdbac7721757f80604ab9ba513065962c",
+      "head_branch": "fix/claude-session-title"
+    },
+    "jobs": [
+      {
+        "id": 141685346385,
+        "name": "e2e-ubuntu (2)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "GitHub Actions 1000019909",
+        "created_at": "2026-11-30T06:59:14Z",
+        "started_at": "2026-11-30T06:59:16Z",
+        "completed_at": "2026-11-30T06:59:42Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Free disk space",
+            "conclusion": "cancelled"
+          },
+          {
+            "name": "Install pnpm",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Setup Node.js",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Install dependencies",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Install Chromium for Desktop/Web continuity E2E",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Build",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "E2E tests (shard)",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Upload E2E durations",
+            "conclusion": "success"
+          },
+          {
+            "name": "Upload Playwright artifacts",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Cleanup E2E temp dirs",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141685346385"
+      },
+      {
+        "id": 141685346683,
+        "name": "platform-e2e-windows",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "GitHub Actions 1000019912",
+        "created_at": "2026-11-30T06:59:14Z",
+        "started_at": "2026-11-30T06:59:17Z",
+        "completed_at": "2026-11-30T06:59:33Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "cancelled"
+          },
+          {
+            "name": "Install pnpm",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Setup Node.js",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Install dependencies",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Windows-only Vitest files",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Worker ownership native contracts",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Execute provider Hook relays with sanitized environments",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Prepare WSL guest for native argument tests",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Verify native PowerShell and WSL argument boundaries",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Remove CI-owned WSL guest",
+            "conclusion": "failure"
+          },
+          {
+            "name": "Build",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Windows-specific E2E tests",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Judge the retried Windows E2E tests",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Upload Playwright report",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Post Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141685346683"
+      },
+      {
+        "id": 141685346702,
+        "name": "e2e-ubuntu (1)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "GitHub Actions 1000019914",
+        "created_at": "2026-11-30T06:59:14Z",
+        "started_at": "2026-11-30T06:59:17Z",
+        "completed_at": "2026-11-30T06:59:43Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Free disk space",
+            "conclusion": "cancelled"
+          },
+          {
+            "name": "Install pnpm",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Setup Node.js",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Install dependencies",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Install Chromium for Desktop/Web continuity E2E",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Build",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "E2E tests (shard)",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Upload E2E durations",
+            "conclusion": "success"
+          },
+          {
+            "name": "Upload Playwright artifacts",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Cleanup E2E temp dirs",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141685346702"
+      },
+      {
+        "id": 141685346713,
+        "name": "web-canvas-continuity-ubuntu",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "GitHub Actions 1000019913",
+        "created_at": "2026-11-30T06:59:14Z",
+        "started_at": "2026-11-30T06:59:17Z",
+        "completed_at": "2026-11-30T06:59:42Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Free disk space",
+            "conclusion": "cancelled"
+          },
+          {
+            "name": "Install pnpm",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Setup Node.js",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Install dependencies",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Install Web Canvas browsers",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Build",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Web canvas tests (chromium)",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "WebKit calibration and theme tests",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Web shell tests (chromium)",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Upload Web Canvas artifacts",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Cleanup Web Canvas temp dirs",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141685346713"
+      },
+      {
+        "id": 141685346738,
+        "name": "macOS platform (Worker CLI contracts, macOS-only and core E2E)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "GitHub Actions 1000019910",
+        "created_at": "2026-11-30T06:59:14Z",
+        "started_at": "2026-11-30T06:59:17Z",
+        "completed_at": "2026-11-30T06:59:30Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Install pnpm",
+            "conclusion": "cancelled"
+          },
+          {
+            "name": "Setup Node.js",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Install dependencies",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Build",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Real Worker and built CLI contracts",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "macOS-only Vitest files",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Worker ownership native contracts",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "macOS-only and core E2E files",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Upload failure artifacts",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Post Install pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141685346738"
+      },
+      {
+        "id": 141685346763,
+        "name": "e2e-ubuntu (3)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "GitHub Actions 1000019916",
+        "created_at": "2026-11-30T06:59:14Z",
+        "started_at": "2026-11-30T06:59:16Z",
+        "completed_at": "2026-11-30T06:59:42Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Free disk space",
+            "conclusion": "cancelled"
+          },
+          {
+            "name": "Install pnpm",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Setup Node.js",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Install dependencies",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Install Chromium for Desktop/Web continuity E2E",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Build",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "E2E tests (shard)",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Upload E2E durations",
+            "conclusion": "success"
+          },
+          {
+            "name": "Upload Playwright artifacts",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Cleanup E2E temp dirs",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141685346763"
+      },
+      {
+        "id": 141685346765,
+        "name": "ci-ubuntu",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "GitHub Actions 1000019911",
+        "created_at": "2026-11-30T06:59:14Z",
+        "started_at": "2026-11-30T06:59:16Z",
+        "completed_at": "2026-11-30T06:59:29Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Install pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "Setup Node.js",
+            "conclusion": "cancelled"
+          },
+          {
+            "name": "Install dependencies",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Repository checks",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Secret scan",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Lint",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Format check",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Architecture harness tests",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Typecheck",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "E2E case budget",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "E2E shard plans",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Unit tests (PR)",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Unit tests with coverage (main)",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Terminal recovery native contracts",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Build",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Real Worker and built CLI contracts",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Upload coverage artifact",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Post Setup Node.js",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Post Install pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141685346765"
+      },
+      {
+        "id": 141685346804,
+        "name": "e2e-ubuntu (4)",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "GitHub Actions 1000019915",
+        "created_at": "2026-11-30T06:59:14Z",
+        "started_at": "2026-11-30T06:59:17Z",
+        "completed_at": "2026-11-30T06:59:43Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Free disk space",
+            "conclusion": "cancelled"
+          },
+          {
+            "name": "Install pnpm",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Setup Node.js",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Install dependencies",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Install Chromium for Desktop/Web continuity E2E",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Build",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "E2E tests (shard)",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Upload E2E durations",
+            "conclusion": "success"
+          },
+          {
+            "name": "Upload Playwright artifacts",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Cleanup E2E temp dirs",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Checkout",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141685346804"
+      },
+      {
+        "id": 141685348115,
+        "name": "ci-macos",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "skipped",
+        "runner_name": null,
+        "created_at": "2026-11-30T06:59:15Z",
+        "started_at": "2026-11-30T06:59:15Z",
+        "completed_at": "2026-11-30T06:59:14Z",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141685348115"
+      },
+      {
+        "id": 141685529126,
+        "name": "e2e-duration-summary",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "runner_name": "GitHub Actions 1000019918",
+        "created_at": "2026-11-30T06:59:43Z",
+        "started_at": "2026-11-30T06:59:45Z",
+        "completed_at": "2026-11-30T06:59:50Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Checkout",
+            "conclusion": "success"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141685529126"
+      },
+      {
+        "id": 141685531315,
+        "name": "main-status",
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": null,
+        "created_at": "2026-11-30T06:59:44Z",
+        "started_at": "2026-11-30T06:59:44Z",
+        "completed_at": "2026-11-30T06:59:43Z",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/DeadWaveWave/opencove/check-runs/141685531315"
+      }
+    ],
+    "annotations": {
+      "141685346765": [
+        "Canceling since a higher priority waiting request for CI-refs/pull/811/merge exists"
+      ],
+      "141685531315": []
+    }
+  }
+]

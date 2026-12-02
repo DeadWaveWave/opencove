@@ -1,0 +1,423 @@
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { E2E_SHARD_COUNTS, planShards } from '../../../scripts/lib/e2e-shards.mjs'
+import { selectMacosPlatformE2E } from '../../../scripts/lib/macos-platform-e2e.mjs'
+import { QUICK_E2E_GROUPS } from '../../../scripts/precommit-e2e-selection.mjs'
+import { shardBaselineFixture } from './fixtures/e2e-shard-baseline'
+
+const rootDir = resolve(import.meta.dirname, '../../..')
+const read = (path: string) => readFileSync(resolve(rootDir, path), 'utf8')
+const ciWorkflow = read('.github/workflows/ci.yml')
+const rerunWorkflow = read('.github/workflows/ci-capacity-rerun.yml')
+
+function jobIds(workflow: string): string[] {
+  const jobs = workflow.slice(workflow.indexOf('\njobs:\n'))
+  return [...jobs.matchAll(/^ {2}([a-z0-9-]+):$/gm)].map(match => match[1]!)
+}
+
+function jobText(workflow: string, id: string): string {
+  const ids = jobIds(workflow)
+  const start = workflow.indexOf(`\n  ${id}:\n`)
+  expect(start, `job ${id}`).toBeGreaterThanOrEqual(0)
+  const next = ids[ids.indexOf(id) + 1]
+  const end = next ? workflow.indexOf(`\n  ${next}:\n`, start + 1) : workflow.length
+  return workflow.slice(start + 1, end)
+}
+
+type Step = { name: string; text: string }
+function stepsOf(job: string): Step[] {
+  const lines = job.split('\n')
+  const starts = lines.flatMap((line, index) => (/^ {6}- name: /.test(line) ? [index] : []))
+  return starts.map((start, position) => {
+    let end = starts[position + 1] ?? lines.length
+    while (end > start + 1 && !lines[end - 1]!.trim()) {
+      end -= 1
+    }
+    const text = lines.slice(start, end).join('\n')
+    return { name: lines[start]!.replace(/^ {6}- name: /, ''), text }
+  })
+}
+const runLineOf = (step: Step) => /^ {8}run: (.+)$/m.exec(step.text)?.[1]
+const mutate = (text: string, from: string, to: string) => {
+  expect(text, `mutation target ${from}`).toContain(from)
+  return text.replace(from, to)
+}
+
+// Everything the macOS platform job of a pull request does besides setting up and building, and
+// the E2E files that its own script selects.
+const SETUP_COMMANDS = ['pnpm install --frozen-lockfile', 'pnpm build']
+const PLATFORM_E2E_COMMAND = 'node scripts/run-macos-platform-e2e.mjs'
+const LOWEST_STEP = 'Pick the shard that also runs the macOS platform checks'
+const SHARD_CONDITION = 'if: ${{ !cancelled() && matrix.shard == steps.lowest.outputs.shard }}'
+
+function movedCheckProblems(workflow: string): string[] {
+  const problems: string[] = []
+  const platform = jobText(workflow, 'macos-platform')
+  const shards = jobText(workflow, 'ci-macos')
+  if (!/^ {4}if: github\.event_name == 'pull_request'$/m.test(platform)) {
+    problems.push('macos-platform must run on pull requests only')
+  }
+  const moved = stepsOf(platform).filter(step => {
+    const run = runLineOf(step)
+    return run && !SETUP_COMMANDS.includes(run) && run !== PLATFORM_E2E_COMMAND
+  })
+  if (moved.length === 0) {
+    problems.push('macos-platform has no check besides its E2E files: the guard reads nothing')
+  }
+  for (const step of moved) {
+    const copy = stepsOf(shards).find(candidate => runLineOf(candidate) === runLineOf(step))
+    if (!copy) {
+      problems.push(`ci-macos does not run what macos-platform runs: ${runLineOf(step)}`)
+    } else if (!copy.text.includes(`        ${SHARD_CONDITION}`)) {
+      problems.push(`${copy.name}: must run in the lowest shard only (${SHARD_CONDITION})`)
+    }
+  }
+  const lowest = stepsOf(shards).find(step => step.name === LOWEST_STEP)
+  if (
+    !lowest ||
+    !lowest.text.includes('id: lowest') ||
+    !/run: .*node scripts\/plan-e2e-shards\.mjs --os macos --lowest-shard/.test(lowest.text) ||
+    !lowest.text.includes('>> "$GITHUB_OUTPUT"')
+  ) {
+    problems.push(`ci-macos needs the step "${LOWEST_STEP}" with id lowest`)
+  }
+  if (
+    /^ {4}if: .*push/m.test(shards) ||
+    !/^ {4}if: github\.event_name != 'pull_request'$/m.test(shards)
+  ) {
+    problems.push('ci-macos must run on push and manual runs')
+  }
+  return problems
+}
+
+describe('the macOS checks of a push run', () => {
+  it('leave macos-platform on pull requests and run in the lowest ci-macos shard', () => {
+    expect(movedCheckProblems(ciWorkflow)).toEqual([])
+  })
+
+  it('moves the three checks that only macos-platform ran', () => {
+    const platform = jobText(ciWorkflow, 'macos-platform')
+    const moved = stepsOf(platform)
+      .map(runLineOf)
+      .filter(run => run && !SETUP_COMMANDS.includes(run) && run !== PLATFORM_E2E_COMMAND)
+    expect(moved).toEqual([
+      'pnpm test:contract:worker-cli',
+      'pnpm exec vitest run --pool=forks --maxWorkers=1 ".mac.spec."',
+      'node scripts/run-terminal-recovery-native-tests.mjs --worker-ownership',
+    ])
+  })
+
+  it.each([
+    [
+      'the Worker CLI contracts dropped from the shard',
+      mutate(
+        ciWorkflow,
+        '      - name: Real Worker and built CLI contracts\n        if: ${{ !cancelled() && matrix.shard == steps.lowest.outputs.shard }}\n        run: pnpm test:contract:worker-cli\n',
+        '',
+      ),
+      'ci-macos does not run what macos-platform runs: pnpm test:contract:worker-cli',
+    ],
+    [
+      'the macOS-only Vitest files dropped from the shard',
+      mutate(
+        ciWorkflow,
+        '        run: pnpm exec vitest run --pool=forks --maxWorkers=1 ".mac.spec."\n',
+        '        run: echo moved\n',
+      ),
+      'ci-macos does not run what macos-platform runs',
+    ],
+    [
+      'the ownership contracts left to macos-platform',
+      mutate(
+        ciWorkflow,
+        'node scripts/run-terminal-recovery-native-tests.mjs --worker-ownership\n\n      - name: Upload E2E durations',
+        'echo moved\n\n      - name: Upload E2E durations',
+      ),
+      'does not run what macos-platform runs',
+    ],
+    [
+      'a moved check that runs in every shard',
+      mutate(
+        ciWorkflow,
+        '        if: ${{ !cancelled() && matrix.shard == steps.lowest.outputs.shard }}\n        run: pnpm test:contract:worker-cli',
+        '        run: pnpm test:contract:worker-cli',
+      ),
+      'must run in the lowest shard only',
+    ],
+    [
+      'macos-platform still running on push',
+      mutate(
+        ciWorkflow,
+        "    if: github.event_name == 'pull_request'\n    name: macOS platform",
+        '    name: macOS platform',
+      ),
+      'must run on pull requests only',
+    ],
+    [
+      'ci-macos skipped on push',
+      mutate(
+        ciWorkflow,
+        "    if: github.event_name != 'pull_request'\n    strategy:",
+        "    if: github.event_name == 'workflow_dispatch'\n    strategy:",
+      ),
+      'ci-macos must run on push and manual runs',
+    ],
+  ])('reports %s', (_name, workflow, expected) => {
+    expect(movedCheckProblems(workflow).join('\n')).toContain(expected)
+  })
+
+  it('still runs every macOS-only and core E2E file on push, in the planned macOS shards', () => {
+    const { ids, baseline } = shardBaselineFixture('macos')
+    const planned = new Set(
+      planShards(ids, baseline, E2E_SHARD_COUNTS.macos).shards.flatMap(shard => shard.files),
+    )
+    const selection = selectMacosPlatformE2E({
+      trackedFiles: execFileSync('git', ['ls-files', '-z', '--', 'tests/e2e'], {
+        cwd: rootDir,
+        encoding: 'utf8',
+      })
+        .split('\0')
+        .filter(Boolean),
+      coreTests: QUICK_E2E_GROUPS.core.tests,
+    })
+    expect(selection.length).toBeGreaterThan(0)
+    for (const file of selection) {
+      expect(planned.has(file), `${file} must be in a macOS shard`).toBe(true)
+    }
+  })
+})
+
+const REPEAT_STEP = 'Repeat the changed E2E specs (shard)'
+const SHARD_STEP = 'E2E tests (shard)'
+
+function repeatProblems(workflow: string): string[] {
+  const problems: string[] = []
+  const job = jobText(workflow, 'e2e-ubuntu')
+  const names = stepsOf(job).map(step => step.name)
+  const repeat = stepsOf(job).find(step => step.name === REPEAT_STEP)
+  if (!repeat) {
+    return [`e2e-ubuntu has no step "${REPEAT_STEP}"`]
+  }
+  if (names.indexOf(REPEAT_STEP) !== names.indexOf(SHARD_STEP) + 1) {
+    problems.push('the repeat must be the step right after the shard run')
+  }
+  const lines = repeat.text.split('\n')
+  if (!lines.includes("        if: github.event_name != 'push'")) {
+    problems.push(
+      "the repeat runs on pull requests and manual runs only: if: github.event_name != 'push'",
+    )
+  }
+  if (!/^ {8}timeout-minutes: \d+$/m.test(repeat.text)) {
+    problems.push('the repeat needs its own timeout-minutes')
+  }
+  if (/continue-on-error/.test(repeat.text)) {
+    problems.push('the repeat must not use continue-on-error')
+  }
+  if (
+    !lines.includes(
+      '        run: xvfb-run -a -s "-screen 0 1600x1200x24" node scripts/run-changed-e2e-repeat.mjs --os ubuntu --shard ${{ matrix.shard }}',
+    )
+  ) {
+    problems.push('the repeat must run scripts/run-changed-e2e-repeat.mjs for its own shard')
+  }
+  if (/e2e-durations|OPENCOVE_E2E_JSON_REPORT/.test(repeat.text)) {
+    problems.push('the repeat must not write into the duration artifacts')
+  }
+  if (!lines.includes("          OPENCOVE_E2E_RETRIES: '0'")) {
+    problems.push("the repeat runs with retries off: OPENCOVE_E2E_RETRIES: '0'")
+  }
+  // The duration summary, the budget and the judges read the first run's file only.
+  const upload = stepsOf(job).find(step => step.name === 'Upload E2E durations')
+  if (!upload?.text.includes('path: artifacts/e2e-durations/ubuntu-${{ matrix.shard }}.json')) {
+    problems.push('the duration upload must stay the one file of the shard run')
+  }
+  const others = stepsOf(job).filter(step => ![REPEAT_STEP].includes(step.name))
+  if (others.some(step => /e2e-repeat/.test(step.text))) {
+    problems.push('no other step may read the repeat results')
+  }
+  if (
+    !/fetch-depth: \$\{\{ github\.event_name == 'pull_request' && 2 \|\| /.test(
+      stepsOf(job)[0]!.text,
+    )
+  ) {
+    problems.push('the checkout needs fetch-depth 2 for pull requests, to diff against the base')
+  }
+  return problems
+}
+
+describe('the repeat of the changed E2E specs', () => {
+  it('runs after the shard run, outside push runs, writing nothing the summary reads', () => {
+    expect(repeatProblems(ciWorkflow)).toEqual([])
+  })
+
+  it('exists only in the Ubuntu E2E shards', () => {
+    for (const id of jobIds(ciWorkflow).filter(name => name !== 'e2e-ubuntu')) {
+      expect(jobText(ciWorkflow, id), id).not.toContain('run-changed-e2e-repeat')
+    }
+  })
+
+  it.each([
+    [
+      'the repeat writing into the duration artifacts',
+      mutate(
+        ciWorkflow,
+        `      - name: ${REPEAT_STEP}\n`,
+        `      - name: ${REPEAT_STEP}\n        env:\n          OPENCOVE_E2E_JSON_REPORT: artifacts/e2e-durations/ubuntu-\${{ matrix.shard }}.json\n`,
+      ),
+      'must not write into the duration artifacts',
+    ],
+    [
+      'the repeat on push runs',
+      mutate(
+        ciWorkflow,
+        "        if: github.event_name != 'push'\n        timeout-minutes",
+        '        timeout-minutes',
+      ),
+      'pull requests and manual runs only',
+    ],
+    [
+      'a repeat that cannot fail the job',
+      mutate(
+        ciWorkflow,
+        `      - name: ${REPEAT_STEP}\n`,
+        `      - name: ${REPEAT_STEP}\n        continue-on-error: true\n`,
+      ),
+      'must not use continue-on-error',
+    ],
+    [
+      'a repeat without its timeout',
+      ciWorkflow.replace(
+        /(Repeat the changed E2E specs \(shard\)\n(?: {8}.*\n)*?) {8}timeout-minutes: \d+\n/,
+        '$1',
+      ),
+      'needs its own timeout-minutes',
+    ],
+    [
+      'a shallow checkout',
+      mutate(
+        ciWorkflow,
+        "fetch-depth: ${{ github.event_name == 'pull_request' && 2 ||",
+        "fetch-depth: ${{ github.event_name == 'pull_request' && 1 ||",
+      ),
+      'fetch-depth 2',
+    ],
+  ])('reports %s', (_name, workflow, expected) => {
+    expect(repeatProblems(workflow).join('\n')).toContain(expected)
+  })
+})
+
+function rerunProblems(workflow: string): string[] {
+  const problems: string[] = []
+  const top = workflow.slice(0, workflow.indexOf('\njobs:\n'))
+  if (!/^on:\n {2}workflow_run:\n {4}workflows: \[CI\]\n {4}types: \[completed\]\n/m.test(top)) {
+    problems.push('it runs on workflow_run of CI, completed')
+  }
+  if (
+    !/ {2}workflow_dispatch:\n {4}inputs:\n {6}run_id:\n(?: {8}.*\n)*? {6}dry_run:\n(?: {8}.*\n)*? {8}default: true\n/.test(
+      top,
+    )
+  ) {
+    problems.push('workflow_dispatch takes run_id and dry_run, dry_run defaulting to true')
+  }
+  if (/pull_request_target|\n {2}pull_request:/.test(top)) {
+    problems.push('it must not run on pull request events')
+  }
+  if (!/^permissions:\n {2}actions: write\n {2}checks: read\n {2}contents: read\n\n/m.test(top)) {
+    problems.push('permissions must be exactly actions: write, checks: read, contents: read')
+  }
+  const job = jobText(workflow, jobIds(workflow)[0]!)
+  const steps = stepsOf(job)
+  const checkout = steps.filter(step => /uses: actions\/checkout@/.test(step.text))
+  if (
+    checkout.length !== 1 ||
+    !checkout[0]!.text.includes('ref: ${{ github.event.repository.default_branch }}') ||
+    !checkout[0]!.text.includes('persist-credentials: false')
+  ) {
+    problems.push('it checks out the default branch only, once, without credentials')
+  }
+  const runs = steps.map(runLineOf).filter(Boolean)
+  if (runs.join('|') !== 'node scripts/ci-capacity-rerun.mjs') {
+    problems.push('the only command it runs is node scripts/ci-capacity-rerun.mjs')
+  }
+  if (/\$\{\{\s*github\.event\.workflow_run\.(head|pull|display|name)/.test(workflow)) {
+    problems.push('it must not put fields the pull request controls into an expression')
+  }
+  for (const line of [
+    'GITHUB_TOKEN: ${{ github.token }}',
+    'RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}',
+    "DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}",
+  ]) {
+    if (!job.includes(`          ${line}`)) {
+      problems.push(`missing ${line}`)
+    }
+  }
+  if (!/^ {4}timeout-minutes: \d+$/m.test(job)) {
+    problems.push('the job needs a timeout')
+  }
+  if (/continue-on-error/.test(job)) {
+    problems.push('the job must not use continue-on-error')
+  }
+  return problems
+}
+
+describe('ci-capacity-rerun.yml', () => {
+  it('runs only the decision script, with the least permissions, on the default branch', () => {
+    expect(rerunProblems(rerunWorkflow)).toEqual([])
+  })
+
+  it.each([
+    [
+      'a write permission beyond actions',
+      mutate(rerunWorkflow, '  contents: read\n', '  contents: write\n'),
+      'permissions must be',
+    ],
+    [
+      'issues: write added',
+      mutate(rerunWorkflow, '  contents: read\n', '  contents: read\n  issues: write\n'),
+      'permissions must be',
+    ],
+    ['checks: read dropped', mutate(rerunWorkflow, '  checks: read\n', ''), 'permissions must be'],
+    [
+      'a pull request trigger',
+      mutate(rerunWorkflow, '\nconcurrency:', '\n  pull_request_target:\n\nconcurrency:'),
+      'must not run on pull request events',
+    ],
+    [
+      'a checkout of the pull request head',
+      mutate(
+        rerunWorkflow,
+        'ref: ${{ github.event.repository.default_branch }}',
+        'ref: ${{ github.event.workflow_run.head_sha }}',
+      ),
+      'default branch only',
+    ],
+    [
+      'credentials left in the checkout',
+      mutate(rerunWorkflow, '          persist-credentials: false\n', ''),
+      'default branch only',
+    ],
+    [
+      'another command',
+      mutate(
+        rerunWorkflow,
+        'run: node scripts/ci-capacity-rerun.mjs',
+        'run: node scripts/ci-capacity-rerun.mjs && pnpm install',
+      ),
+      'the only command it runs',
+    ],
+    [
+      'a dry run on every event',
+      mutate(rerunWorkflow, "inputs.dry_run || 'false' }}", "inputs.dry_run || 'true' }}"),
+      'missing DRY_RUN',
+    ],
+    [
+      'a dry-run default of false',
+      mutate(rerunWorkflow, 'default: true', 'default: false'),
+      'dry_run defaulting to true',
+    ],
+  ])('reports %s', (_name, workflow, expected) => {
+    expect(rerunProblems(workflow).join('\n')).toContain(expected)
+  })
+})

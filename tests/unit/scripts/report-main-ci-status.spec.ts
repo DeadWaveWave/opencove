@@ -1,4 +1,6 @@
+// @vitest-environment node
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
@@ -497,6 +499,123 @@ describe('runMainCiStatus', () => {
   })
 })
 
+describe('a capacity-only attempt', () => {
+  type Fixture = { name: string; jobs: unknown[]; annotations: Record<string, string[]> }
+  const fixtures: Fixture[] = JSON.parse(
+    readFileSync(new URL('./fixtures/ci-capacity-runs.json', import.meta.url), 'utf8'),
+  )
+  const JOBS = 'GET /repos/acme/app/actions/runs/42/jobs'
+
+  function capacityResponses(name: string, issues: unknown[] = []): Record<string, FakeResponse> {
+    const { jobs, annotations } = fixtures.find(entry => entry.name === name)!
+    const responses: Record<string, FakeResponse> = {
+      ...redResponses(),
+      [JOBS]: { jobs },
+      'GET /repos/acme/app/issues': issues,
+    }
+    for (const [id, messages] of Object.entries(annotations)) {
+      responses[`GET /repos/acme/app/check-runs/${id}/annotations`] = messages.map(message => ({
+        message,
+      }))
+    }
+    return responses
+  }
+  const lostNeeds = JSON.stringify({
+    'ci-ubuntu': { result: 'success' },
+    'ci-macos': { result: 'cancelled' },
+  })
+  const attempt = (number: number) => ({
+    env: { ...env(), NEEDS: lostNeeds, GITHUB_RUN_ATTEMPT: String(number) },
+  })
+
+  it('opens no issue and closes none', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855'))
+    const { result } = await report(api, attempt(1))
+    expect(result.ok).toBe(true)
+    expect(writesOf(api.calls)).toEqual([])
+    expect(result.actions).toEqual([])
+  })
+
+  it('closes no open issue: main is not proven green', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855', [issue(7)]))
+    const { result } = await report(api, attempt(1))
+    expect(result.actions.map(action => action.type)).toEqual(['comment'])
+    expect(writesOf(api.calls)).toEqual(['POST /repos/acme/app/issues/7/comments'])
+    expect(writesOf(api.calls)).not.toContain('PATCH /repos/acme/app/issues/7')
+  })
+
+  it('comments on the open issue that the attempt was capacity-only, and says nothing more', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855', [issue(7)]))
+    const { result } = await report(api, attempt(1))
+    const body = (result.actions[0] as { body: string }).body
+    expect(body).toContain('capacity-only')
+    expect(body).toContain('ci-macos (1)')
+    expect(body).not.toContain('Commits since')
+    expect(body).not.toContain('Jobs that did not succeed')
+  })
+
+  it('says in the step summary that it was capacity-only and that a re-run is requested', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855'))
+    const { summaries } = await report(api, attempt(1))
+    expect(summaries.join('')).toContain('capacity-only')
+    expect(summaries.join('')).toContain('automatic re-run is requested')
+  })
+
+  it('says that no re-run is requested when this already is attempt 2', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855'))
+    const { summaries } = await report(api, attempt(2))
+    expect(summaries.join('')).toContain('capacity-only')
+    expect(summaries.join('')).toContain('No automatic re-run')
+    expect(summaries.join('')).not.toContain('automatic re-run is requested')
+  })
+
+  it('does not list the commit range for it', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855'))
+    await report(api, attempt(1))
+    expect(api.calls.some(call => call.url.includes('/compare/'))).toBe(false)
+  })
+
+  it('still opens the issue when a job really failed next to the lost one', async () => {
+    const api = fakeApi(capacityResponses('mixed-851-flaky-unit-test'))
+    const { result } = await report(api, attempt(1))
+    expect(result.actions.map(action => action.type)).toEqual(['ensure_label', 'create_issue'])
+  })
+
+  it('still opens the issue for a run whose Windows job failed beside a lost macOS job', async () => {
+    const api = fakeApi(capacityResponses('pr-698-plus-capacity'))
+    const { result } = await report(api, attempt(1))
+    expect(result.actions.map(action => action.type)).toEqual(['ensure_label', 'create_issue'])
+  })
+
+  it('still closes the open issue when the run is green', async () => {
+    const api = fakeApi(capacityResponses('capacity-only-855', [issue(7)]))
+    await report(api, { env: env(false) })
+    expect(writesOf(api.calls)).toEqual([
+      'POST /repos/acme/app/issues/7/comments',
+      'PATCH /repos/acme/app/issues/7',
+    ])
+  })
+
+  it('treats the attempt as capacity-only by duration when the annotations cannot be read', async () => {
+    const responses = capacityResponses('capacity-only-855')
+    for (const key of Object.keys(responses)) {
+      if (key.includes('/annotations')) {
+        responses[key] = { status: 403 }
+      }
+    }
+    const api = fakeApi(responses)
+    const { result, summaries } = await report(api, attempt(1))
+    expect(result.actions).toEqual([])
+    expect(summaries.join('')).toContain('duration')
+  })
+
+  it('opens the issue as before when the jobs cannot be read', async () => {
+    const api = fakeApi({ ...capacityResponses('capacity-only-855'), [JOBS]: { status: 404 } })
+    const { result } = await report(api, attempt(1))
+    expect(result.actions.map(action => action.type)).toEqual(['ensure_label', 'create_issue'])
+  })
+})
+
 describe('report-main-ci-status --dry-run --fixture', () => {
   const dry = (name: string) =>
     execFileSync(
@@ -519,6 +638,20 @@ describe('report-main-ci-status --dry-run --fixture', () => {
   it('plans the close for a green run with an open issue', () => {
     const output = dry('green')
     expect(output).toContain('close_issue')
+    expect(output).not.toContain('create_issue')
+  })
+
+  it('plans nothing for a capacity-only run with no open issue', () => {
+    const output = dry('capacity-only')
+    expect(output).toContain('Planned 0 action(s)')
+    expect(output).toContain('capacity-only')
+    expect(output).not.toContain('create_issue')
+  })
+
+  it('plans only a comment for a capacity-only run with an open issue', () => {
+    const output = dry('capacity-only-open-issue')
+    expect(output).toContain('"type": "comment"')
+    expect(output).not.toContain('close_issue')
     expect(output).not.toContain('create_issue')
   })
 })
