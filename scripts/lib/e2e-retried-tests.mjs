@@ -6,10 +6,11 @@ export const ACCESS_VIOLATION_EXIT_CODE = -1073741819
 
 /**
  * How many tests of one pull request run may die of the known crash and pass on their retry. The
- * defect hits about one run in five, so two in one run happen in about 3 runs of 100; more than
- * that is a rate the defect does not explain, and such a run was red before this rule as well.
+ * defect hits about one run in five. Of 107 pull request Windows jobs audited, 10 had two or more
+ * crashes (none had three), so one would fail about one run in ten for a defect outside the
+ * change; three in one run is a rate the defect does not explain.
  */
-export const ABSORBED_CRASHES_PER_RUN = 1
+export const ABSORBED_CRASHES_PER_RUN = 2
 
 const DIAGNOSTICS_ATTACHMENT = 'electron-process-diagnostics'
 // Matched against the first line of an attempt's first error only. The messages of the report also
