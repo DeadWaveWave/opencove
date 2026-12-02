@@ -1,5 +1,5 @@
 import { relative } from 'node:path'
-import ts from 'typescript'
+import ts from 'typescript6'
 import { createTypeProgram, resolveGlobalType } from './type-program.mjs'
 
 const HOOK_NAME = /^use[A-Z0-9]/

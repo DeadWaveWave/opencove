@@ -18,6 +18,7 @@ describe('local quick E2E selection', () => {
   it('keeps the invariant core for every quick selection and selects every registered group with real existing files', () => {
     const examples = {
       workerCli: 'src/app/cli/commands/agent.ts',
+      agents: 'src/contexts/agent/infrastructure/cli/AgentLauncher.ts',
       plugins: 'src/contexts/settings/presentation/renderer/settingsPanel/PluginSettingsDetail.tsx',
       pluginInteraction: 'tests/e2e/plugins.local.helpers.ts',
       liveViews: 'src/app/renderer/shell/hooks/useWorkerSyncStateUpdates.ts',
@@ -48,6 +49,40 @@ describe('local quick E2E selection', () => {
         expect(existsSync(resolve(root, test)), `Registered E2E does not exist: ${test}`).toBe(true)
       }
     }
+  })
+
+  it('selects the agent journeys for agent code in contexts, renderer, main and shared runtime, and for nothing else', () => {
+    for (const path of [
+      'src/contexts/agent/infrastructure/acp/AcpClient.ts',
+      'src/contexts/agent/presentation/main-ipc/register.ts',
+      'src/app/renderer/shell/hooks/useAgentSettings.ts',
+      'src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useAgentLaunch.ts',
+      'src/app/main/controlSurface/agentHook/agentHookRoutes.ts',
+      'src/shared/runtime/agentHook/relay.ts',
+    ]) {
+      const result = select(path)
+      expect(
+        result.groups.map(group => group.id),
+        path,
+      ).toContain('agents')
+      expect(result.tests, path).toEqual(expect.arrayContaining(QUICK_E2E_GROUPS.agents.tests))
+    }
+    for (const path of [
+      'src/contexts/space/application/spaceLayout.ts',
+      'src/contexts/terminal/application/TerminalService.ts',
+      'src/app/renderer/styles/settings-panel.css',
+      'docs/new-guide.md',
+    ]) {
+      expect(
+        select(path).groups.map(group => group.id),
+        path,
+      ).not.toContain('agents')
+    }
+    expect(QUICK_E2E_GROUPS.agents.tests).toEqual([
+      'tests/e2e/agent.initial-prompt-argv.spec.ts',
+      'tests/e2e/agent-terminal-state-restore.spec.ts',
+      'tests/e2e/cli.node-create-agent-wait.spec.ts',
+    ])
   })
 
   it('selects plugin, settings, shared-window and connection coverage once for the independent plugin changes', () => {

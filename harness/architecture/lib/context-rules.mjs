@@ -1,4 +1,4 @@
-import ts from 'typescript'
+import ts from 'typescript6'
 
 // Context public-entry rules. A context is a directory under `contexts.root`; its public entries are
 // the files listed in `contexts.entryFiles`, relative to the context directory.

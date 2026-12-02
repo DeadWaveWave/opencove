@@ -113,11 +113,11 @@ export function findLinkedTaskTitleForAgent(
 ): string | null {
   const linkedTaskNode =
     (taskId
-      ? (nodes.find(
+      ? nodes.find(
           candidate =>
             candidate.id === taskId && candidate.data.kind === 'task' && candidate.data.task,
-        ) ?? null)
-      : null) ??
+        )
+      : undefined) ??
     nodes.find(
       candidate =>
         candidate.data.kind === 'task' && candidate.data.task?.linkedAgentNodeId === agentNodeId,

@@ -1,4 +1,4 @@
-import ts from 'typescript'
+import ts from 'typescript6'
 
 /** Deliberately bounded syntax rule: property names, aliases and literal exposure seams. */
 export function rendererBridgeViolations(file, source, rules) {
