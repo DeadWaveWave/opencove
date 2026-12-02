@@ -109,7 +109,7 @@ function showWithNotifySend(
 
   return new Promise<ShowSystemNotificationResult>(resolve => {
     execFile('notify-send', args, { timeout: NOTIFY_SEND_TIMEOUT_MS, windowsHide: true }, error => {
-      resolve({ shown: error === null })
+      resolve(error === null ? { shown: true } : { shown: false, failed: true })
     })
   })
 }
@@ -208,12 +208,12 @@ export async function showSystemNotification(
       }
       notification.removeAllListeners('click')
     }
-    return { shown: outcome.shown }
+    return outcome.shown ? { shown: true } : { shown: false, failed: true }
   }
 
   if (process.platform === 'linux') {
     return await showWithNotifySend(payload)
   }
 
-  return { shown: false }
+  return { shown: false, failed: true }
 }

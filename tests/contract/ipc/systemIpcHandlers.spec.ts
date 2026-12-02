@@ -106,7 +106,7 @@ describe('system IPC handlers', () => {
         title: 'Agent done',
         body: 'Task complete',
       }),
-    ).resolves.toEqual({ shown: false })
+    ).resolves.toEqual({ shown: false, failed: true })
 
     expect(execFile).not.toHaveBeenCalled()
   })
