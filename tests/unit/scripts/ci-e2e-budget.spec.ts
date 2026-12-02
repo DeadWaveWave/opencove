@@ -49,10 +49,12 @@ describe('CI E2E budget wiring', () => {
     const ubuntu = job('e2e-ubuntu')
     const macos = job('ci-macos')
     expect(matrixMatchesOwner(ubuntu, 'ubuntu')).toBe(true)
-    expect(matrixMatchesOwner(ubuntu.replace('[1, 2, 3, 4]', '[1, 2, 3]'), 'ubuntu')).toBe(false)
-    expect(matrixMatchesOwner(ubuntu.replace('[1, 2, 3, 4]', '[1, 2, 3, 4, 5]'), 'ubuntu')).toBe(
+    expect(matrixMatchesOwner(ubuntu.replace('[1, 2, 3, 4, 5]', '[1, 2, 3, 4]'), 'ubuntu')).toBe(
       false,
     )
+    expect(
+      matrixMatchesOwner(ubuntu.replace('[1, 2, 3, 4, 5]', '[1, 2, 3, 4, 5, 6]'), 'ubuntu'),
+    ).toBe(false)
     expect(matrixMatchesOwner(macos.replace('[1, 2, 3]', '[1, 2, 3, 4]'), 'macos')).toBe(false)
     expect(matrixMatchesOwner(macos.replace('[1, 2, 3]', '[1, 3]'), 'macos')).toBe(false)
     expect(

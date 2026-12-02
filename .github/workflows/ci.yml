@@ -62,11 +62,7 @@ jobs:
       - name: E2E shard plans
         run: node scripts/plan-e2e-shards.mjs --check
 
-      - name: Unit tests (PR)
-        # Pull requests and manual runs; pushes run the same files under coverage below.
-        if: github.event_name != 'push'
-        run: pnpm test -- --run
-
+      # Pull requests and manual runs run the whole unit suite in unit-ubuntu, split into shards.
       - name: Unit tests with coverage (main)
         if: github.event_name == 'push'
         run: pnpm test:coverage
@@ -89,11 +85,44 @@ jobs:
           path: coverage/
           retention-days: 7
 
+  # Pull requests and manual runs: the whole unit suite, split across shards so that it is not the
+  # longest job. Pushes run the same files in one process under coverage in ci-ubuntu, so this job
+  # is skipped there, and main-status does not wait for it (a skipped job counts as not green).
+  unit-ubuntu:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.6.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Unit tests (shard)
+        run: pnpm test -- --run --shard=${{ matrix.shard }}/2
+
   e2e-ubuntu:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
 
     # Playwright 1.58 cannot install browser dependencies on ubuntu-latest (26.04) yet.
     runs-on: ubuntu-24.04
@@ -101,15 +130,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-
-      - name: Free disk space
-        run: |
-          df -h
-          sudo rm -rf /usr/local/lib/android || true
-          sudo rm -rf /usr/share/dotnet || true
-          sudo rm -rf /opt/ghc || true
-          sudo rm -rf /usr/share/swift || true
-          df -h
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6
@@ -172,6 +192,11 @@ jobs:
           rm -rf "/tmp/opencove-e2e" || true
           rm -rf "/tmp/cove-e2e-user-data-"* || true
 
+      # The disk margin of every run, taken last, so that a creeping job shows before it fails.
+      - name: Disk usage
+        if: always()
+        run: df -h /
+
   web-canvas-continuity-ubuntu:
     # Playwright 1.58 cannot install browser dependencies on ubuntu-latest (26.04) yet.
     runs-on: ubuntu-24.04
@@ -179,10 +204,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/share/swift || true
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6
@@ -260,6 +281,11 @@ jobs:
         run: |
           if [ -n "${RUNNER_TEMP:-}" ]; then rm -rf "${RUNNER_TEMP}/opencove-web-canvas" || true; fi
           rm -rf "/tmp/opencove-web-canvas" || true
+
+      # The disk margin of every run, taken last, so that a creeping job shows before it fails.
+      - name: Disk usage
+        if: always()
+        run: df -h /
 
   # The only macOS job of a pull request run: the Worker CLI contracts, the macOS-only files and
   # the core E2E group. The full macOS E2E runs after the merge (ci-macos).

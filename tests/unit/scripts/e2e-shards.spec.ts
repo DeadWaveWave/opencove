@@ -20,8 +20,8 @@ const runPlanner = (...args: string[]) =>
 
 // Each planner run lists the whole Playwright inventory, which takes seconds on a loaded machine.
 describe('E2E shard counts', { timeout: 60_000 }, () => {
-  it('has one frozen owner: four Ubuntu shards, three macOS shards', () => {
-    expect(E2E_SHARD_COUNTS).toEqual({ ubuntu: 4, macos: 3 })
+  it('has one frozen owner: five Ubuntu shards, three macOS shards', () => {
+    expect(E2E_SHARD_COUNTS).toEqual({ ubuntu: 5, macos: 3 })
     expect(Object.isFrozen(E2E_SHARD_COUNTS)).toBe(true)
   })
 
@@ -73,7 +73,7 @@ describe('E2E shard counts', { timeout: 60_000 }, () => {
         .filter(Boolean)
         .map((block: string) => [block.split(':')[0], block]),
     )
-    expect(blocks.ubuntu).toContain('shard 4/4')
+    expect(blocks.ubuntu).toContain('shard 5/5')
     expect(blocks.macos).toContain('shard 3/3')
     expect(blocks.macos).not.toContain('shard 4/4')
   })
