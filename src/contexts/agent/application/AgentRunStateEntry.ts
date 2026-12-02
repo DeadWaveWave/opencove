@@ -279,6 +279,7 @@ export function setRunRuntimeContext(
     entry.conversation?.veto()
   }
   Object.assign(entry, context)
+  entry.model = { ...entry.model, launchKind: context.launchKind }
   return true
 }
 

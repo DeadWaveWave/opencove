@@ -104,7 +104,6 @@
     "tests/e2e/workspace-canvas.desktop-web-terminal-consistency.spec.ts › Desktop and Web share one canonical PTY grid while both remain interactive": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.directory-chrome.spec.ts › explorer keeps stable directory chrome and compact search in dark": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.directory-chrome.spec.ts › explorer keeps stable directory chrome and compact search in light": "Desktop: pre-restructure inventory; existing assertions retained",
-    "tests/e2e/workspace-canvas.far-view-space-title.spec.ts › Workspace Canvas - Space title by level of detail › far away the title focuses its Space; up close it renames it": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.far-view-tiles.spec.ts › far tiles share the frost corner and shrink their face with a tile too small to hold it": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.frame-signals.spec.ts › completion and failure retain their frame evidence (reduced)": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/workspace-canvas.header-chrome-stability.spec.ts › Workspace Canvas - Header Chrome Stability › keeps header chrome geometry stable while inline title editing is active": "Desktop: pre-restructure inventory; existing assertions retained",

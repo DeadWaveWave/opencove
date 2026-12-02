@@ -13,7 +13,6 @@ import type {
 } from './types'
 import type { WorkspaceCanvasActionKind } from './view/WorkspaceCanvasActionBar'
 import type { SpaceExplorerClipboardItem } from './view/WorkspaceSpaceExplorerOverlay.operations'
-import type { CanvasLod } from './view/canvasLod'
 
 // What the chrome of the canvas calls to act (S9 of #647): the menus, the windows, the action bar,
 // the top overlays, the Space overlay and the shortcuts. Types only. The commands are composed once
@@ -85,7 +84,10 @@ export interface CanvasSpaceCommands {
   /** Keyboard node navigation moves the active Space with the focus. */
   setActiveFromNavigation(spaceId: string | null): void
   commitRename(spaceId: string): void
-  activateTitle(spaceId: string, lod: CanvasLod): void
+  /** Up close, where a Space can be read, its title renames it. */
+  startRename(spaceId: string): void
+  /** Far away a Space's name is a way in: it flies to the Space. */
+  focusInViewport(spaceId: string): boolean
   setLabelColor(spaceId: string, labelColor: LabelColor | null): void
   dragHandlePointerDown(
     event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,

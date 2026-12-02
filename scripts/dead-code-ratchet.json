@@ -91,7 +91,6 @@
     "src/app/main/controlSurface/agentHook/claudeHookProtocol.ts": 1,
     "src/app/main/controlSurface/agentHook/codexHookChannel.ts": 1,
     "src/app/main/controlSurface/agentHook/codexHookProtocol.ts": 1,
-    "src/app/main/controlSurface/agentSpawnContext.ts": 1,
     "src/app/worker/workerWebAccessRuntime.ts": 1,
     "src/contexts/filesystem/application/ports.ts": 1,
     "src/contexts/settings/domain/agentSettings.ts": 6,

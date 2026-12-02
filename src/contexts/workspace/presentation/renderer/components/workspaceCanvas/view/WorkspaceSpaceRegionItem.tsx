@@ -6,7 +6,6 @@ import type { WorkspaceSpaceRect } from '../../../types'
 import type { SpaceVisual } from '../types'
 import type { SpaceFrameHandleMode } from '../../../utils/spaceLayout'
 import { resolveSpaceAnnotationCap } from './spaceVisualScale'
-import { readCanvasLodAt, type CanvasLod } from './canvasLod'
 import { useSpaceCaptionBorder } from './useSpaceCaptionBorder'
 import { WorkspaceSpaceOperationOverlay } from './WorkspaceSpaceOperationOverlay'
 import { WorkspaceSpaceCollapseActions } from './WorkspaceSpaceCollapseActions'
@@ -30,7 +29,7 @@ export function WorkspaceSpaceRegionItem({
   onSpaceRenameDraftChange,
   commitSpaceRename,
   cancelSpaceRename,
-  activateSpaceTitle,
+  startSpaceRename,
   handleSpaceDragHandlePointerDown,
   updateHandleCursor,
   resolvedWorktreeInfo,
@@ -54,7 +53,7 @@ export function WorkspaceSpaceRegionItem({
   onSpaceRenameDraftChange: (draft: string) => void
   commitSpaceRename: (spaceId: string) => void
   cancelSpaceRename: () => void
-  activateSpaceTitle: (spaceId: string, lod: CanvasLod) => void
+  startSpaceRename: (spaceId: string) => void
   handleSpaceDragHandlePointerDown: (
     event: React.PointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>,
     spaceId: string,
@@ -256,7 +255,7 @@ export function WorkspaceSpaceRegionItem({
                   title={space.name}
                   onClick={event => {
                     event.stopPropagation()
-                    activateSpaceTitle(space.id, readCanvasLodAt(event.currentTarget))
+                    startSpaceRename(space.id)
                   }}
                 >
                   {space.labelColor ? (

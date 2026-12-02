@@ -81,7 +81,10 @@ fences remain in place; Pi also rejects stale conversation revisions. Sources wi
 cannot provide end-to-end exactly-once delivery; the HTTP runtime sequence is the consumer cursor.
 
 Session-file history folds to one baseline across chunks, partial records and file replacement;
-it cannot start or end turns or override live work. New invocations read their new file as live.
+it cannot start or end turns or override live work. Claude compaction summaries are output, not turn
+input, and contribute neither run state nor a pending prompt. An idle managed launch outranks a
+non-idle history baseline until live evidence arrives; terminal invocations and unknown/degraded
+decisions keep their existing semantics. New invocations read their new file as live.
 Terminal invocation intent is independent of verified identity; watchers use the current invocation's
 verified ID, never a prior durable binding. Identity discovery preserves the cursor. Resumed Codex files
 are located by ID, regardless of date/mtime. Codex SessionStart publishes identity only. Appended Codex task_started/task_complete/turn_aborted records

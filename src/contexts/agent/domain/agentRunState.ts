@@ -1,4 +1,8 @@
-import type { AgentProviderId, TerminalSessionStateSource } from '../../../shared/contracts/dto'
+import type {
+  AgentLaunchKind,
+  AgentProviderId,
+  TerminalSessionStateSource,
+} from '../../../shared/contracts/dto'
 import { resolveAgentRunStateAuthority, type AgentRunStateSignal } from './agentRunStateArbiter'
 import type { AgentRunDegradationReason } from './agentRunDegradation'
 
@@ -46,6 +50,8 @@ export type AgentRunTurnEnd = Pick<
 >
 
 export interface AgentRunModel {
+  /** Runtime provenance projected from launch metadata, never inferred from history. */
+  launchKind?: AgentLaunchKind
   degradationReason?: AgentRunDegradationReason
   incarnation: string
   blockingEpisode: {
@@ -66,9 +72,11 @@ export function createAgentRunModel(input: {
   provider: AgentProviderId
   incarnation: string
   now: number
+  launchKind?: AgentLaunchKind
 }): AgentRunModel {
   return {
     incarnation: input.incarnation,
+    launchKind: input.launchKind,
     blockingEpisode: null,
     lastTurnEnd: null,
     boundaryAt: -Infinity,
@@ -107,7 +115,10 @@ export function mirrorAgentRunModel(
   }
 }
 
-function signal(observation: AgentRunObservation | undefined): AgentRunStateSignal | null {
+function signal(
+  observation: AgentRunObservation | undefined,
+  launchKind?: AgentLaunchKind,
+): AgentRunStateSignal | null {
   if (!observation || observation.state === 'unknown' || observation.state === 'exited') {
     return null
   }
@@ -115,6 +126,8 @@ function signal(observation: AgentRunObservation | undefined): AgentRunStateSign
     state: observation.state === 'idle' ? 'standby' : observation.state,
     observedAtMs: observation.observedAt,
     degraded: observation.degraded,
+    baseline: observation.baseline,
+    launchKind,
     ...(observation.source.endsWith('_hook')
       ? { source: observation.source as 'claude_hook' | 'codex_hook' | 'pi_hook' }
       : {}),
@@ -165,7 +178,7 @@ export function transitionAgentRun(
     hookInstallState: hook ? 'installed' : 'not_required',
     lastHookSignal: signal(hook),
     lastSessionFileSignal: signal(observations.session_file),
-    lastLaunchSignal: signal(observations.launch),
+    lastLaunchSignal: signal(observations.launch, model.launchKind),
     nowMs: now,
   })
   const selected = decision.source ? observations[decision.source] : undefined
@@ -201,7 +214,8 @@ export function transitionAgentRun(
     observation.source === 'session_file' &&
     state === 'working' &&
     model.snapshot.state === 'idle' &&
-    model.observations.session_file?.state === 'idle' &&
+    (model.observations.session_file?.state === 'idle' ||
+      model.observations.session_file?.baseline === true) &&
     !model.observations.session_file.degraded
   const inferredEnd =
     accepted &&

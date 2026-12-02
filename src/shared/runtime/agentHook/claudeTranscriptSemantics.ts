@@ -4,6 +4,11 @@ export interface ClaudeUserOrigin {
   promptSource?: unknown
   origin?: unknown
   turnOrigin?: unknown
+  isCompactSummary?: unknown
+}
+/** Provider-generated history, never a new editor submission. */
+export function isClaudeCompactionSummary(record: ClaudeUserOrigin): boolean {
+  return record.type === 'user' && record.isCompactSummary === true
 }
 export function hasClaudeHumanOrigin(record: ClaudeUserOrigin): boolean {
   return (
