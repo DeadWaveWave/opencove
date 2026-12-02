@@ -54,7 +54,11 @@ describe('packaged app layout per OS', () => {
       arch: 'x64',
       distDir: 'C:\\repo\\dist',
       installRoot: 'C:\\Temp\\smoke',
-      entries: ['OpenCove-0.5.3-win-x64.exe', 'OpenCove-0.5.3-win-x64.exe.blockmap', 'win-unpacked'],
+      entries: [
+        'OpenCove-0.5.3-win-x64.exe',
+        'OpenCove-0.5.3-win-x64.exe.blockmap',
+        'win-unpacked',
+      ],
     })
     expect(layout).toEqual({
       kind: 'installer',
@@ -175,9 +179,7 @@ describe('profile isolation', () => {
 
   it('refuses a shared default profile outside CI', () => {
     const plan = planProfile({ platform: 'win32', root: 'C:\\s', inherited: { APPDATA: 'C:\\a' } })
-    expect(() => assertProfileIsSafeToUse({ plan, ci: false, profileExists: false })).toThrow(
-      /CI/,
-    )
+    expect(() => assertProfileIsSafeToUse({ plan, ci: false, profileExists: false })).toThrow(/CI/)
   })
 
   it('refuses a default profile that already holds data, even in CI', () => {
@@ -192,7 +194,11 @@ describe('profile isolation', () => {
     expect(() =>
       assertProfileIsSafeToUse({ plan: isolated, ci: false, profileExists: false }),
     ).not.toThrow()
-    const shared = planProfile({ platform: 'win32', root: 'C:\\s', inherited: { APPDATA: 'C:\\a' } })
+    const shared = planProfile({
+      platform: 'win32',
+      root: 'C:\\s',
+      inherited: { APPDATA: 'C:\\a' },
+    })
     expect(() =>
       assertProfileIsSafeToUse({ plan: shared, ci: true, profileExists: false }),
     ).not.toThrow()
