@@ -49,6 +49,23 @@ updates:
       - dependency-name: 'electron-vite'
         update-types:
           - 'version-update:semver-major'
+      # 以下几项是 #858 实测后决定暂不升级的版本，避免 Dependabot 每月重复提出
+      # monaco-editor 0.56 新增 exports map，会破坏 28 处 monaco-editor/esm/vs/... 深层导入，需单独 PR 迁移
+      - dependency-name: 'monaco-editor'
+        versions:
+          - '>=0.56.0'
+      # oxlint 1.62 起新增的 React 规则族会让现有代码产生大量报错，属于 lint 策略决策，需单独评审；1.61.1 为误发布版本
+      - dependency-name: 'oxlint'
+        versions:
+          - '>1.61.0'
+      # prettier 3.10 会重排 96 个文件且多为负向改动，没有收益
+      - dependency-name: 'prettier'
+        versions:
+          - '>=3.9.0'
+      # @playwright/test 小版本升级没有可度量的收益；只有当新版本能让 Ubuntu 任务脱离 ubuntu-24.04 固定时再重新评估
+      - dependency-name: '@playwright/test'
+        update-types:
+          - 'version-update:semver-minor'
     labels:
       - 'dependencies'
       - 'npm'
