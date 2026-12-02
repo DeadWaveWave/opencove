@@ -60,7 +60,8 @@
       "icon": "build/icon.ico"
     },
     "mac": {
-      "category": "public.app-category.developer-tools"
+      "category": "public.app-category.developer-tools",
+      "minimumSystemVersion": "13.0"
     }
   },
   "bin": {

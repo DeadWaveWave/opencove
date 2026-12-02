@@ -67,7 +67,9 @@ OpenCove 围绕一个核心判断来设计：**多 Agent 工作流更适合用�
 OpenCove 0.3.0 stable 及后续版本可在 [GitHub Releases](https://github.com/DeadWaveWave/opencove/releases) 页面下载，覆盖 macOS、Windows 和 Linux。Nightly 预发布版仍用于提前体验更新内容，其中可能包含尚未打磨完成的变化。
 
 > **⚠️ macOS 用户注意**：
-> 当前发布版本暂未进行 Apple Developer ID 签名与公证。若首次打开时被 Gatekeeper 拦截，请在终端执行以下命令放行：
+> OpenCove 需要 **macOS 13（Ventura）或更高版本**（Electron 44 起不再支持 macOS 12）。
+>
+> 当前发布版本暂未进行 Apple Developer ID 签名与公证，因此 macOS 也可能不显示系统通知。若首次打开时被 Gatekeeper 拦截，请在终端执行以下命令放行：
 > ```bash
 > xattr -dr com.apple.quarantine /Applications/OpenCove.app
 > ```
