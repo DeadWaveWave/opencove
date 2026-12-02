@@ -91,6 +91,7 @@ async function sweep(window: Page) {
     ] as const
     const steps = 90
     const intervals: number[] = []
+    const legFirst: number[] = []
     let last = performance.now()
     for (let round = 0; round < 3; round += 1) {
       for (const [from, to] of legs) {
@@ -105,6 +106,7 @@ async function sweep(window: Page) {
           )
           const now = performance.now()
           intervals.push(now - last)
+          if (step === 1) legFirst.push(Math.round((now - last) * 10) / 10)
           last = now
         }
       }
@@ -116,7 +118,13 @@ async function sweep(window: Page) {
     return {
       frames: intervals.length,
       fps: Math.round(1000 / mean),
+      p50: Math.round(at(0.5) * 10) / 10,
       p95: Math.round(at(0.95) * 10) / 10,
+      max: Math.round(sorted[sorted.length - 1]! * 10) / 10,
+      first: Math.round(intervals[0]! * 10) / 10,
+      legFirst,
+      lofCount: longFrames.length,
+      over100: intervals.filter(v => v > 100).length,
       p99: Math.round(at(0.99) * 10) / 10,
       longFrameMs: Math.round(longFrames.reduce((sum, value) => sum + value, 0)),
       windowCommits: api.getWindowCommitCounts(),
@@ -126,10 +134,29 @@ async function sweep(window: Page) {
   })
 }
 
+/** From rest: one zoom change, then the time to the first and second frame after it. */
+async function restChanges(window: Page) {
+  return await window.evaluate(async () => {
+    const api = window.__opencoveWorkspaceCanvasTestApi!
+    const out: { first: number; second: number }[] = []
+    for (let i = 0; i < 10; i += 1) {
+      await new Promise(resolve => setTimeout(resolve, 1000))
+      const target = i % 2 === 0 ? 0.2 : 1
+      const t0 = performance.now()
+      void api.setZoom(target)
+      const first = await new Promise<number>(resolve => requestAnimationFrame(() => resolve(performance.now() - t0)))
+      const second = await new Promise<number>(resolve => requestAnimationFrame(() => resolve(performance.now() - t0)))
+      out.push({ first: Math.round(first), second: Math.round(second) })
+    }
+    const firsts = out.map(o => o.first).sort((a, b) => a - b)
+    return { changes: out, firstP50: firsts[5], firstMax: firsts[9] }
+  })
+}
+
 const results: Record<string, unknown> = {}
 
-for (const farView of [true, false]) {
-  test(`canvas zoom sweep, far view ${farView ? 'on' : 'off'}`, async ({
+for (const [farView, focused] of [[true, false], [false, false], [true, true], [false, true]] as const) {
+  test(`canvas zoom sweep, far view ${farView ? 'on' : 'off'}, ${focused ? 'focused' : 'unfocused'}`, async ({
     browserName: _browserName,
   }, testInfo) => {
     const { electronApp, window } = await launchApp({ deviceScaleFactor: 2 })
@@ -137,15 +164,24 @@ for (const farView of [true, false]) {
       await electronApp.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 900, false),
       )
+      if (focused) {
+        await electronApp.evaluate(({ BrowserWindow }) => {
+          const w = BrowserWindow.getAllWindows()[0]!
+          w.show()
+          w.focus()
+        })
+        await window.waitForTimeout(500)
+      }
+      const winState = await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.isFocused())
       await clearAndSeedWorkspace(window, scene(), {
         settings: { uiTheme: 'dark', canvasFarViewEnabled: farView },
       })
       await startOutput(window)
       await window.waitForTimeout(2_000)
-      const result = await sweep(window)
-      results[`farView:${farView ? 'on' : 'off'}`] = result
+      const result = { ...(await sweep(window)), winFocused: winState, rest: await restChanges(window) }
+      results[`farView:${farView ? 'on' : 'off'}:${focused ? 'focused' : 'unfocused'}`] = result
       // eslint-disable-next-line no-console -- the report is the point of this run.
-      console.log(`[perf] far view ${farView ? 'on' : 'off'}`, JSON.stringify(result))
+      console.log(`[perf] far view ${farView ? 'on' : 'off'} ${focused ? 'focused' : 'unfocused'}`, JSON.stringify(result))
       await testInfo.attach('canvas-zoom', {
         body: JSON.stringify(result, null, 2),
         contentType: 'application/json',

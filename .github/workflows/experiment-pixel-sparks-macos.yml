@@ -1,6 +1,4 @@
-# TEMPORARY experiment: how often does workspace-canvas.pixel-sparks.spec.ts fail on macOS?
-# Runs only on the experiment branches claude/experiment-pixel-sparks-45 (Electron 45) and
-# claude/experiment-pixel-sparks-41 (Electron 41). Delete both branches after reading the result.
+# TEMPORARY experiment: zoom and drag perf, Electron 41 versus 45 on macOS. Delete with the branch.
 name: Experiment pixel-sparks macOS
 
 on:
@@ -11,9 +9,9 @@ env:
   PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
 
 jobs:
-  macos-sparks:
+  macos-perf:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
@@ -29,29 +27,25 @@ jobs:
       - name: Electron version under test
         run: node -e "console.log('::notice title=Electron::' + require('electron/package.json').version)"
       - run: pnpm build
-      - name: requestAnimationFrame cadence, visible but unfocused window
+      - name: zoom perf (unfocused and focused)
         continue-on-error: true
         env:
-          OPENCOVE_E2E_SKIP_BUILD: '1'
-          OPENCOVE_E2E_RETRIES: '0'
-          OPENCOVE_E2E_JSON_REPORT: artifacts/cadence.json
-        run: pnpm exec playwright test tests/e2e/zz-cadence.spec.ts --retries 0 --trace off
-      - name: diagnose first spark frame x10
-        continue-on-error: true
-        env:
+          CI: '1'
           OPENCOVE_E2E_SKIP_BUILD: '1'
           OPENCOVE_E2E_WINDOW_MODE: inactive
-          OPENCOVE_E2E_RETRIES: '0'
           OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1'
-          OPENCOVE_E2E_JSON_REPORT: artifacts/diagnose.json
-            artifacts/cadence.json
-        run: pnpm exec playwright test tests/e2e/zz-diagnose-pixel-sparks.spec.ts --repeat-each 10 --retries 0 --trace off
+        run: pnpm test:perf canvas-zoom
+      - name: drag perf (control)
+        continue-on-error: true
+        env:
+          CI: '1'
+          OPENCOVE_E2E_SKIP_BUILD: '1'
+          OPENCOVE_E2E_WINDOW_MODE: inactive
+          OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1'
+        run: pnpm test:perf canvas-drag
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: pixel-sparks
-          path: |
-            artifacts/diagnose.json
-            artifacts/cadence.json
-            test-results
+          name: perf
+          path: test-results/perf
           if-no-files-found: ignore
