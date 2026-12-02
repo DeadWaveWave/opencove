@@ -14,7 +14,9 @@ if ($feature.State -ne 'Enabled') {
 }
 
 $distribution = "OpenCoveNativeArgv-${env:GITHUB_RUN_ID}-${env:GITHUB_RUN_ATTEMPT}"
-$directory = Join-Path $env:RUNNER_TEMP 'opencove-native-arguments-wsl'
+# WSL 1 keeps its Linux filesystem in NTFS metadata; the runner temp directory on D: is sometimes a ReFS Dev Drive,
+# where the import fails with exit -1. Keep the guest on the NTFS system drive.
+$directory = "$env:SystemDrive\opencove-native-arguments-wsl"
 $rootfs = Join-Path $directory 'ubuntu.rootfs.tar.gz'
 New-Item -ItemType Directory -Path $directory | Out-Null
 # Canonical Ubuntu 24.04 WSL image; SHA256SUMS and manifest are published alongside it.

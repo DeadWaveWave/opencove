@@ -7,5 +7,6 @@ if ($env:OPENCOVE_CI_WSL_DISTRO -eq $expected) {
   & wsl.exe --unregister $expected
   if ($LASTEXITCODE -ne 0) { throw "WSL guest cleanup failed: $LASTEXITCODE" }
 }
-$directory = Join-Path $env:RUNNER_TEMP 'opencove-native-arguments-wsl'
+# Same system-drive path as prepare-wsl-native-arguments.ps1 (WSL 1 needs NTFS, not the ReFS temp drive).
+$directory = "$env:SystemDrive\opencove-native-arguments-wsl"
 if (Test-Path $directory) { Remove-Item -Recurse -Force $directory }
