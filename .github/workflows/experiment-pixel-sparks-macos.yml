@@ -29,6 +29,13 @@ jobs:
       - name: Electron version under test
         run: node -e "console.log('::notice title=Electron::' + require('electron/package.json').version)"
       - run: pnpm build
+      - name: requestAnimationFrame cadence, visible but unfocused window
+        continue-on-error: true
+        env:
+          OPENCOVE_E2E_SKIP_BUILD: '1'
+          OPENCOVE_E2E_RETRIES: '0'
+          OPENCOVE_E2E_JSON_REPORT: artifacts/cadence.json
+        run: pnpm exec playwright test tests/e2e/zz-cadence.spec.ts --retries 0 --trace off
       - name: diagnose first spark frame x10
         continue-on-error: true
         env:
@@ -37,34 +44,14 @@ jobs:
           OPENCOVE_E2E_RETRIES: '0'
           OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1'
           OPENCOVE_E2E_JSON_REPORT: artifacts/diagnose.json
+            artifacts/cadence.json
         run: pnpm exec playwright test tests/e2e/zz-diagnose-pixel-sparks.spec.ts --repeat-each 10 --retries 0 --trace off
-      - name: pixel-sparks x10, no retry, no trace
-        continue-on-error: true
-        env:
-          OPENCOVE_E2E_SKIP_BUILD: '1'
-          OPENCOVE_E2E_WINDOW_MODE: inactive
-          OPENCOVE_E2E_RETRIES: '0'
-          OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1'
-          OPENCOVE_E2E_JSON_REPORT: artifacts/pixel-sparks.json
-        run: pnpm exec playwright test tests/e2e/workspace-canvas.pixel-sparks.spec.ts --repeat-each 10 --retries 0 --trace off
-      - name: Count
-        if: ${{ !cancelled() }}
-        run: |
-          node -e "
-          const r = require('./artifacts/pixel-sparks.json');
-          let pass = 0, fail = 0; const ms = [];
-          const walk = s => { for (const t of s.specs ?? []) for (const x of t.tests) for (const res of x.results) { if (res.status === 'passed') pass++; else { fail++; ms.push((res.error?.message ?? '').split('\n')[0]); } } for (const c of s.suites ?? []) walk(c) };
-          for (const s of r.suites) walk(s);
-          const line = 'pixel-sparks on Electron ' + require('electron/package.json').version + ': ' + pass + ' passed, ' + fail + ' failed of ' + (pass + fail);
-          console.log('::notice title=Result::' + line);
-          require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + '\n\n' + ms.map(m => '- ' + m).join('\n') + '\n');
-          "
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: pixel-sparks
           path: |
-            artifacts/pixel-sparks.json
             artifacts/diagnose.json
+            artifacts/cadence.json
             test-results
           if-no-files-found: ignore
