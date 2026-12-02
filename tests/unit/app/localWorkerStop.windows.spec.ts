@@ -75,7 +75,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  await rm(mocks.directory, { recursive: true, force: true })
+  await rm(mocks.directory, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
 })
 
 it('stops the Worker it started by the cooperative request on win32 and by SIGTERM elsewhere', async () => {

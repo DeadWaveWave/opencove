@@ -61,7 +61,7 @@ test('Windows interactive shim waits for the Electron GUI executable to publish 
     await expect.poll(() => output, { timeout: 15_000 }).toContain('PROVIDER_EXIT=37')
     await expect.poll(() => readdir(published.planDirectory)).toEqual([])
     // Existing PowerShell keeps its PATH: repair must restore that exact root.
-    await rm(published.rootDirectory, { recursive: true })
+    await rm(published.rootDirectory, { recursive: true, maxRetries: 20, retryDelay: 250 })
     expect(await assets.ensure()).toEqual(published)
     pty.write("codex 'after repair'; Write-Output ('REPAIRED_EXIT=' + $LASTEXITCODE)\r")
     await expect.poll(() => output, { timeout: 15_000 }).toContain('PROVIDER_ARGS=["after repair"]')
@@ -81,6 +81,6 @@ test('Windows interactive shim waits for the Electron GUI executable to publish 
       contentType: 'text/plain',
     })
     await assets.dispose()
-    await rm(root, { recursive: true, force: true })
+    await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
   }
 })

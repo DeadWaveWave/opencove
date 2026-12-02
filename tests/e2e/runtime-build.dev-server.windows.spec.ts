@@ -52,6 +52,6 @@ test('loads the Windows desktop through the Vite development server with an embe
   } finally {
     await app?.close()
     await server?.close()
-    await rm(cacheDir, { recursive: true, force: true })
+    await rm(cacheDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
   }
 })

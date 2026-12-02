@@ -62,7 +62,7 @@ describeOnWindows('Claude project paths on Windows', () => {
       expect(sessions.sessions[0]?.sessionId).toBe(sessionId)
     } finally {
       process.env.HOME = previousHome
-      await fs.rm(tempHome, { recursive: true, force: true })
+      await fs.rm(tempHome, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
     }
   })
 
@@ -115,7 +115,7 @@ describeOnWindows('Claude project paths on Windows', () => {
       expect(sessions.sessions[0]?.sessionId).toBe(sessionId)
     } finally {
       process.env.HOME = previousHome
-      await fs.rm(tempHome, { recursive: true, force: true })
+      await fs.rm(tempHome, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
     }
   })
 
@@ -162,7 +162,7 @@ describeOnWindows('Claude project paths on Windows', () => {
       ).resolves.toBe(sessionFilePath)
     } finally {
       process.env.HOME = previousHome
-      await fs.rm(tempHome, { recursive: true, force: true })
+      await fs.rm(tempHome, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
     }
   })
 })

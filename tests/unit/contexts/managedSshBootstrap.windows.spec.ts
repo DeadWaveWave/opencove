@@ -105,7 +105,7 @@ else { const input = JSON.parse(require('node:fs').readFileSync(0, 'utf8').repla
       await new Promise<void>((resolve, reject) =>
         server.close(error => (error ? reject(error) : resolve())),
       )
-      await rm(root, { recursive: true, force: true })
+      await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
     }
   }, 20_000)
 })

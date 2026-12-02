@@ -282,7 +282,7 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
     )
   })
 
-  afterAll(() => rmSync(scratch, { recursive: true, force: true }))
+  afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }))
 
   async function publish(launcher: string, electron: string, script: string): Promise<void> {
     await publishWindowsPathsFile(launcher, electron, script)

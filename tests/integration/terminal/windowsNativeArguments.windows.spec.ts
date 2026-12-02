@@ -172,7 +172,7 @@ for (const [name, mode] of [
         await expect(access(f.output)).rejects.toThrow()
       } finally {
         child?.dispose()
-        await rm(f.root, { recursive: true, force: true })
+        await rm(f.root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
       }
     },
     30_000,
@@ -194,7 +194,7 @@ native(
       expect(await child.exit).toBe(37)
     } finally {
       child?.dispose()
-      await rm(f.root, { recursive: true, force: true })
+      await rm(f.root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
     }
   },
   30_000,
@@ -258,7 +258,7 @@ native(
       if (!exited) {
         child?.kill()
       }
-      await rm(root, { recursive: true, force: true })
+      await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
     }
   },
   30_000,
