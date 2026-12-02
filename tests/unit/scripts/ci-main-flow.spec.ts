@@ -65,11 +65,9 @@ function triggerProblems(workflow: string): string[] {
   ) {
     problems.push('concurrency must cancel in progress only for pull requests')
   }
-  if (
-    !/- name: Unit tests \(PR\)\n(?: {8}#.*\n)* {8}if: github\.event_name != 'push'\n/.test(
-      workflow,
-    )
-  ) {
+  // The pull request unit tests are the shards of unit-ubuntu; pushes run the same files under
+  // coverage in ci-ubuntu.
+  if (jobLevel(jobText(workflow, 'unit-ubuntu'), 'if') !== "github.event_name != 'push'") {
     problems.push('the unit tests must run on every event except push')
   }
   if (!/^on:\n(?:[ ]{2}.*\n|\n)*? {2}workflow_dispatch:\n/m.test(workflow)) {
@@ -210,7 +208,16 @@ function statusProblems(workflow: string): string[] {
       "main-status must run on push runs, always: if: github.event_name == 'push' && always()",
     )
   }
-  const expected = ids.filter(id => id !== 'main-status' && id !== 'e2e-duration-summary').sort()
+  // A job that push runs skip has the result `skipped` in the needs context, which the status
+  // report counts as not green (report-main-ci-status.spec.ts), so main-status must not wait for it.
+  const skippedOnPush = ids.filter(
+    id => jobLevel(jobText(workflow, id), 'if') === "github.event_name != 'push'",
+  )
+  const expected = ids
+    .filter(
+      id => id !== 'main-status' && id !== 'e2e-duration-summary' && !skippedOnPush.includes(id),
+    )
+    .sort()
   if (needsOf(job).sort().join() !== expected.join()) {
     problems.push(
       `main-status needs must be ${expected.join(', ')} (got ${needsOf(job).join(', ')})`,
@@ -348,8 +355,8 @@ describe('ci.yml triggers', () => {
       'unit tests only on pull requests',
       mutate(
         ciWorkflow,
-        "        if: github.event_name != 'push'\n        run: pnpm test -- --run",
-        "        if: github.event_name == 'pull_request'\n        run: pnpm test -- --run",
+        "    if: github.event_name != 'push'\n    runs-on: ubuntu-latest\n\n    strategy:",
+        "    if: github.event_name == 'pull_request'\n    runs-on: ubuntu-latest\n\n    strategy:",
       ),
       'unit tests must run',
     ],
@@ -624,6 +631,11 @@ describe('ci.yml main-status job', () => {
       'push runs, always',
     ],
     ['a job missing from needs', replaceInJob('        ci-ubuntu,\n', ''), 'needs must be'],
+    [
+      'a job that push runs skip, in needs',
+      replaceInJob('        ci-ubuntu,\n', '        ci-ubuntu,\n        unit-ubuntu,\n'),
+      'needs must be',
+    ],
     [
       'continue-on-error on the report step',
       replaceInJob(
