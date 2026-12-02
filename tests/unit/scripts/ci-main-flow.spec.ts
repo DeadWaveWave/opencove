@@ -341,10 +341,10 @@ function nightlyProblems(workflow: string): string[] {
   return problems
 }
 
-const mutate = (workflow: string, from: string, to: string): string => {
-  expect(workflow, `mutation target ${from}`).toContain(from)
-  return workflow.replace(from, to)
-}
+// A mutation whose target is gone yields text no guard can read, so that the guard's own named
+// test fails with its own message instead of the whole file failing while it is collected.
+const mutate = (workflow: string, from: string, to: string): string =>
+  workflow.includes(from) ? workflow.replace(from, to) : `MUTATION TARGET MISSING: ${from}`
 
 describe('ci.yml triggers', () => {
   it('cancels only pull request runs and can be started by hand', () => {

@@ -77,16 +77,22 @@ describe('classifyJob', () => {
   })
 
   describe('when the annotation cannot be read', () => {
-    it.each([10, 15, 22])('falls back on a cancel after %i minutes and records the rule', after => {
-      expect(classifyJob(lost({ completed_at: minutes(after) }), null)).toMatchObject({
-        class: 'unacquired',
-        rule: 'duration-fallback',
-      })
-    })
+    // Only the annotation text decides. A job a person cancelled while it was queued looks the
+    // same without it, so an unreadable annotation is unknown, however long the job waited.
+    it.each([0.2, 3, 9, 10, 15, 22, 60])(
+      'is unknown, never unacquired, after a cancel at %d minutes',
+      after => {
+        const completed = new Date(Date.parse(minutes(0)) + after * 60_000).toISOString()
+        expect(classifyJob(lost({ completed_at: completed }), null)).toMatchObject({
+          class: 'unknown',
+          rule: 'unreadable',
+        })
+      },
+    )
 
-    it.each([0.2, 3, 9])('does not call a cancel after %d minutes unacquired', after => {
-      const completed = new Date(Date.parse(minutes(0)) + after * 60_000).toISOString()
-      expect(classifyJob(lost({ completed_at: completed }), null)?.class).toBe('superseded')
+    it('is still not unacquired for a job that has steps or a runner', () => {
+      expect(classifyJob(lost({ steps: [{ name: 'a' }] }), null)?.class).toBe('superseded')
+      expect(classifyJob(lost({ runner_name: 'GitHub Actions 1' }), null)?.class).toBe('superseded')
     })
   })
 
@@ -98,6 +104,10 @@ describe('classifyJob', () => {
   ])('maps the conclusion %s of a job that ran to %s', (conclusion, expected) => {
     const job = lost({ conclusion, runner_name: 'GitHub Actions 1', steps: [{ name: 'a' }] })
     expect(classifyJob(job, [])?.class).toBe(expected)
+  })
+
+  it('counts a neutral conclusion as green', () => {
+    expect(classifyJob(lost({ conclusion: 'neutral', runner_name: 'x' }), [])).toBeNull()
   })
 
   it('leaves green jobs and jobs that have not finished out', () => {
@@ -173,6 +183,28 @@ describe('classifyAttempt on the jobs of real runs', () => {
     expect(classifyAttempt([], {}).capacityOnly).toBe(false)
   })
 
+  it('stays capacity-only when a skipped job sits beside the unacquired one', () => {
+    const jobs = [
+      lost({ id: 1 }),
+      lost({
+        id: 2,
+        name: 'e2e-duration-summary',
+        conclusion: 'skipped',
+        completed_at: minutes(0),
+      }),
+    ]
+    const result = classifyAttempt(jobs, { 1: [NOT_ACQUIRED] })
+    expect(result.jobs.map(job => job.class)).toEqual(['unacquired', 'skipped'])
+    expect(result.capacityOnly).toBe(true)
+  })
+
+  it('is not capacity-only when one lost job is unknown, even beside an unacquired one', () => {
+    const jobs = [lost({ id: 1 }), lost({ id: 2, name: 'ci-macos (2)' })]
+    const result = classifyAttempt(jobs, { 1: [NOT_ACQUIRED] })
+    expect(result.jobs.map(job => job.class)).toEqual(['unacquired', 'unknown'])
+    expect(result.capacityOnly).toBe(false)
+  })
+
   it('is not capacity-only when a cancelled job beside the lost one was superseded', () => {
     const jobs = [
       lost({ id: 1 }),
@@ -212,10 +244,44 @@ describe('classifyAttemptFromApi', () => {
     expect(annotationCandidates(jobs).map(job => job.id)).toEqual([142669247733])
   })
 
-  it('falls back on the duration, and says so, when the annotations cannot be read', async () => {
+  it('calls every lost job unknown, and the attempt not capacity-only, when the annotations cannot be read', async () => {
     const { jobs } = fixture('capacity-only-855')
     const result = await classifyAttemptFromApi({ call: call({}), repo: '/repos/acme/app', jobs })
-    expect(result.capacityOnly).toBe(true)
-    expect(result.jobs.map(job => job.rule)).toEqual(Array(3).fill('duration-fallback'))
+    expect(result.capacityOnly).toBe(false)
+    expect(result.jobs.map(job => job.class)).toEqual(Array(3).fill('unknown'))
+  })
+
+  it('does not re-run a job a person cancelled in the queue when the annotations return 403', async () => {
+    const person = lost({ id: 7, completed_at: minutes(16) })
+    const refused = async () => {
+      throw new Error('GET failed with 403')
+    }
+    const result = await classifyAttemptFromApi({
+      call: refused,
+      repo: '/repos/acme/app',
+      jobs: [person],
+    })
+    expect(result.capacityOnly).toBe(false)
+    expect(result.jobs[0]?.class).toBe('unknown')
+  })
+
+  it('reads the annotations of a cancelled lost job only, not of a failed one without a runner', async () => {
+    const seen: string[] = []
+    const jobs = [lost({ id: 1 }), lost({ id: 2, conclusion: 'failure' })]
+    await classifyAttemptFromApi({
+      call: call({ '/repos/acme/app/check-runs/1/annotations': [] }, seen),
+      repo: '/repos/acme/app',
+      jobs,
+    })
+    expect(seen).toEqual(['GET /repos/acme/app/check-runs/1/annotations'])
+  })
+
+  it('takes an empty answer for readable annotations that say nothing', async () => {
+    const result = await classifyAttemptFromApi({
+      call: async () => null,
+      repo: '/repos/acme/app',
+      jobs: [lost({ id: 1 })],
+    })
+    expect(result.jobs[0]?.class).toBe('superseded')
   })
 })

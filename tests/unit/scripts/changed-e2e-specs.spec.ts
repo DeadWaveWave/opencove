@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  MAX_REPEAT_SPECS,
   REPEAT_EACH,
   baseRevision,
   changedSpecs,
   parseNameStatus,
   repeatInvocation,
+  runChangedE2eRepeat,
   selectRepeatSpecs,
 } from '../../../scripts/lib/changed-e2e-specs.mjs'
 import { fileFilter, lowestShard } from '../../../scripts/lib/e2e-shards.mjs'
@@ -44,6 +46,10 @@ describe('changedSpecs', () => {
     expect(changedSpecs([{ status: 'D', path: spec('deleted') }])).toEqual([])
   })
 
+  it.each(['R', 'C', 'T', 'U', 'X'])('takes nothing with the status %s', status => {
+    expect(changedSpecs([{ status, path: spec('a') }])).toEqual([])
+  })
+
   it('takes a renamed spec by its new path only', () => {
     const entries = parseNameStatus(diff(`D\t${spec('old')}`, `A\t${spec('new')}`))
     expect(changedSpecs(entries)).toEqual([spec('new')])
@@ -64,6 +70,7 @@ describe('changedSpecs', () => {
       { status: 'M', path: 'tests/e2e-web-canvas/a.spec.ts' },
       { status: 'M', path: 'tests/unit/app/a.spec.ts' },
       { status: 'M', path: 'tests/e2e/a.spec.tsx' },
+      { status: 'M', path: 'x/tests/e2e/a.spec.ts' },
     ]
     expect(changedSpecs(entries)).toEqual([])
   })
@@ -193,5 +200,236 @@ describe('lowestShard', () => {
         { shard: 3, estimatedMs: 20 },
       ]),
     ).toBe(2)
+  })
+})
+
+describe('runChangedE2eRepeat', () => {
+  const shards = [[spec('a'), spec('b')], [spec('c')], [spec('d')]]
+  const NO_RENAMES_DIFF = (base: string) => [
+    'diff',
+    '--name-status',
+    '-z',
+    '--no-renames',
+    base,
+    'HEAD',
+  ]
+
+  function harness(options: {
+    event: string
+    gitAnswers?: Record<string, string>
+    status?: number
+    shards?: string[][]
+    shard?: number
+    print?: boolean
+  }) {
+    const gitCalls: string[][] = []
+    const spawned: { command: string; args: string[]; env: Record<string, string | undefined> }[] =
+      []
+    const logs: string[] = []
+    let planned = 0
+    const answers = options.gitAnswers ?? {}
+    const code = runChangedE2eRepeat({
+      os: 'ubuntu',
+      shard: options.shard ?? 1,
+      print: options.print,
+      env: { GITHUB_EVENT_NAME: options.event, KEEP: 'yes' },
+      git: (...args: string[]) => {
+        gitCalls.push(args)
+        const key = args.join(' ')
+        if (!(key in answers)) {
+          throw new Error(`unexpected git call: ${key}`)
+        }
+        return answers[key]!
+      },
+      loadShards: () => {
+        planned += 1
+        return options.shards ?? shards
+      },
+      spawn: (
+        command: string,
+        args: string[],
+        spawnOptions: { env: Record<string, string | undefined> },
+      ) => {
+        spawned.push({ command, args, env: spawnOptions.env })
+        return { status: options.status ?? 0 }
+      },
+      log: (line: string) => logs.push(line),
+    })
+    return { code, gitCalls, spawned, logs, planned: () => planned }
+  }
+  const pullRequest = (changed: string[], status = 0) => ({
+    event: 'pull_request',
+    status,
+    gitAnswers: {
+      'rev-list --parents -n 1 HEAD': 'head base other\n',
+      [NO_RENAMES_DIFF('base').join(' ')]: changed.map(path => `M\0${path}\0`).join(''),
+    },
+  })
+
+  it('diffs a pull request from the first parent of the merge commit, with --no-renames', () => {
+    const { gitCalls } = harness(pullRequest([spec('a')]))
+    expect(gitCalls).toEqual([
+      ['rev-list', '--parents', '-n', '1', 'HEAD'],
+      NO_RENAMES_DIFF('base'),
+    ])
+  })
+
+  it('counts a renamed spec as added: git is asked for no renames, so it lists a delete and an add', () => {
+    const { spawned } = harness({
+      event: 'pull_request',
+      gitAnswers: {
+        'rev-list --parents -n 1 HEAD': 'head base other',
+        [NO_RENAMES_DIFF('base').join(' ')]: `D\0${spec('old')}\0A\0${spec('a')}\0`,
+      },
+    })
+    expect(spawned).toHaveLength(1)
+    expect(spawned[0]!.args).toContain(fileFilter(spec('a')))
+    expect(spawned[0]!.args).not.toContain(fileFilter(spec('old')))
+  })
+
+  it('diffs a manual run from the merge base with main, after fetching main', () => {
+    const { gitCalls } = harness({
+      event: 'workflow_dispatch',
+      gitAnswers: {
+        'fetch --no-tags origin +main:refs/remotes/origin/main': '',
+        'merge-base origin/main HEAD': 'mergebase\n',
+        [NO_RENAMES_DIFF('mergebase').join(' ')]: '',
+      },
+    })
+    expect(gitCalls).toEqual([
+      ['fetch', '--no-tags', 'origin', '+main:refs/remotes/origin/main'],
+      ['merge-base', 'origin/main', 'HEAD'],
+      NO_RENAMES_DIFF('mergebase'),
+    ])
+  })
+
+  it('does not look at a pull request merge commit for a manual run, nor fetch for a pull request', () => {
+    const pr = harness(pullRequest([]))
+    expect(pr.gitCalls.some(call => call[0] === 'fetch')).toBe(false)
+    const manual = harness({
+      event: 'workflow_dispatch',
+      gitAnswers: {
+        'fetch --no-tags origin +main:refs/remotes/origin/main': '',
+        'merge-base origin/main HEAD': 'm',
+        [NO_RENAMES_DIFF('m').join(' ')]: '',
+      },
+    })
+    expect(manual.gitCalls.some(call => call[0] === 'rev-list')).toBe(false)
+  })
+
+  it('refuses a pull request checkout that is not a merge commit, and a push run', () => {
+    expect(() =>
+      harness({
+        event: 'pull_request',
+        gitAnswers: { 'rev-list --parents -n 1 HEAD': 'head only' },
+      }),
+    ).toThrow(/merge commit/)
+    expect(() => harness({ event: 'push' })).toThrow(/push/)
+  })
+
+  it('runs Playwright for the changed specs of its shard and passes its exit code on', () => {
+    const run = harness(pullRequest([spec('a'), spec('c')]))
+    expect(run.code).toBe(0)
+    expect(run.spawned).toHaveLength(1)
+    expect(run.spawned[0]!.command).toBe('pnpm')
+    expect(run.spawned[0]!.args).toEqual(
+      expect.arrayContaining([fileFilter(spec('a')), '--repeat-each', '2', '--retries', '0']),
+    )
+    expect(run.spawned[0]!.args).not.toContain(fileFilter(spec('c')))
+    expect(run.spawned[0]!.env.KEEP).toBe('yes')
+    expect(run.logs.join('\n')).toContain(spec('c'))
+  })
+
+  it.each([1, 3, 137])(
+    'returns the exit status %i of a failed repeat and says it failed in the repeat',
+    status => {
+      const run = harness(pullRequest([spec('a')], status))
+      expect(run.code).toBe(status)
+      expect(run.logs.join('\n')).toContain('::error::')
+      expect(run.logs.join('\n')).toContain('failed in the repeat of a changed spec')
+    },
+  )
+
+  it('treats a child that did not exit as a failure', () => {
+    const code = runChangedE2eRepeat({
+      os: 'ubuntu',
+      shard: 1,
+      env: { GITHUB_EVENT_NAME: 'pull_request' },
+      git: (...args: string[]) => (args[0] === 'rev-list' ? 'h base o' : `M\0${spec('a')}\0`),
+      loadShards: () => shards,
+      spawn: () => ({ status: null }),
+      log: () => {},
+    })
+    expect(code).toBe(1)
+  })
+
+  it('does nothing, and plans nothing, when no spec changed', () => {
+    const run = harness(pullRequest(['src/main.ts']))
+    expect(run.code).toBe(0)
+    expect(run.spawned).toEqual([])
+    expect(run.planned()).toBe(0)
+    expect(run.logs.join('\n')).toContain('Nothing to repeat')
+  })
+
+  it('names changed specs that no Ubuntu shard runs, and does not repeat them', () => {
+    const run = harness(pullRequest([spec('only-windows')]))
+    expect(run.spawned).toEqual([])
+    expect(run.logs.join('\n')).toContain(spec('only-windows'))
+  })
+
+  it('prints the selection and runs nothing with --print', () => {
+    const run = harness({ ...pullRequest([spec('a')]), print: true })
+    expect(run.spawned).toEqual([])
+    expect(run.logs.join('\n')).toContain('repeats')
+  })
+
+  it.each([
+    ['ubuntu', 0],
+    ['ubuntu', 1.5],
+    ['macos', 1],
+  ])('refuses the usage os %s shard %s', (os, shard) => {
+    expect(() =>
+      runChangedE2eRepeat({
+        os,
+        shard,
+        env: {},
+        git: () => '',
+        loadShards: () => shards,
+        spawn: () => ({ status: 0 }),
+        log: () => {},
+      }),
+    ).toThrow(/Usage/)
+  })
+
+  describe('the cap', () => {
+    const many = (count: number) => Array.from({ length: count }, (_, index) => spec(`m${index}`))
+    const withShard = (count: number) => ({
+      ...pullRequest(many(count)),
+      shards: [many(count)],
+    })
+
+    it(`repeats ${MAX_REPEAT_SPECS} changed specs in a shard`, () => {
+      expect(MAX_REPEAT_SPECS).toBe(10)
+      const run = harness(withShard(10))
+      expect(run.spawned).toHaveLength(1)
+    })
+
+    it('skips the repeat of 11, passes, and says why in one line', () => {
+      const run = harness(withShard(11))
+      expect(run.spawned).toEqual([])
+      expect(run.code).toBe(0)
+      const capLines = run.logs.filter(line => line.includes('11'))
+      expect(capLines).toHaveLength(1)
+      expect(capLines[0]).toContain('refactor')
+    })
+
+    it('counts the specs of the shard, not of the whole change', () => {
+      const all = many(12)
+      const run = harness({
+        ...pullRequest(all),
+        shards: [all.slice(0, 6), all.slice(6)],
+      })
+      expect(run.spawned).toHaveLength(1)
+    })
   })
 })

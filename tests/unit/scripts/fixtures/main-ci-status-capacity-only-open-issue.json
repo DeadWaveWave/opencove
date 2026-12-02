@@ -87,6 +87,11 @@
       {
         "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
       }
-    ]
+    ],
+    "GET /repos/acme/app/branches/main": {
+      "commit": {
+        "sha": "cccccccccccccccccccccccccccccccccccccccc"
+      }
+    }
   }
 }

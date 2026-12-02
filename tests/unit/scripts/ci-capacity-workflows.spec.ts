@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { dryRunFrom } from '../../../scripts/lib/ci-capacity-rerun.mjs'
 import { E2E_SHARD_COUNTS, planShards } from '../../../scripts/lib/e2e-shards.mjs'
 import { selectMacosPlatformE2E } from '../../../scripts/lib/macos-platform-e2e.mjs'
 import { QUICK_E2E_GROUPS } from '../../../scripts/precommit-e2e-selection.mjs'
@@ -41,16 +42,24 @@ function stepsOf(job: string): Step[] {
   })
 }
 const runLineOf = (step: Step) => /^ {8}run: (.+)$/m.exec(step.text)?.[1]
-const mutate = (text: string, from: string, to: string) => {
-  expect(text, `mutation target ${from}`).toContain(from)
-  return text.replace(from, to)
-}
+// A mutation whose target is gone yields text no guard can read, so that the guard's own named
+// test fails with its own message instead of the whole file failing while it is collected.
+const mutate = (text: string, from: string, to: string) =>
+  text.includes(from) ? text.replace(from, to) : `MUTATION TARGET MISSING: ${from}`
 
 // Everything the macOS platform job of a pull request does besides setting up and building, and
 // the E2E files that its own script selects.
 const SETUP_COMMANDS = ['pnpm install --frozen-lockfile', 'pnpm build']
 const PLATFORM_E2E_COMMAND = 'node scripts/run-macos-platform-e2e.mjs'
 const LOWEST_STEP = 'Pick the shard that also runs the macOS platform checks'
+// Per-step limits of the moved checks. macos-platform had only its 40 minute job limit: its
+// measured steps were at most 250 s (contracts) and 12 s or 8 s (the other two), so these keep
+// 3.6x and 25x headroom over the maximum.
+const MOVED_TIMEOUTS: Record<string, number> = {
+  'pnpm test:contract:worker-cli': 15,
+  'pnpm exec vitest run --pool=forks --maxWorkers=1 ".mac.spec."': 5,
+  'node scripts/run-terminal-recovery-native-tests.mjs --worker-ownership': 5,
+}
 const SHARD_CONDITION = 'if: ${{ !cancelled() && matrix.shard == steps.lowest.outputs.shard }}'
 
 function movedCheckProblems(workflow: string): string[] {
@@ -73,6 +82,11 @@ function movedCheckProblems(workflow: string): string[] {
       problems.push(`ci-macos does not run what macos-platform runs: ${runLineOf(step)}`)
     } else if (!copy.text.includes(`        ${SHARD_CONDITION}`)) {
       problems.push(`${copy.name}: must run in the lowest shard only (${SHARD_CONDITION})`)
+    }
+    const run = runLineOf(step)!
+    const limit = MOVED_TIMEOUTS[run]
+    if (copy && !new RegExp(`^ {8}timeout-minutes: ${limit ?? '\\d+'}$`, 'm').test(copy.text)) {
+      problems.push(`${copy.name}: needs its own timeout-minutes${limit ? `: ${limit}` : ''}`)
     }
   }
   const lowest = stepsOf(shards).find(step => step.name === LOWEST_STEP)
@@ -119,13 +133,13 @@ describe('the macOS checks of a push run', () => {
   it.each([
     [
       'the Worker CLI contracts dropped from the shard',
-      inShards(`${MOVED}        run: pnpm test:contract:worker-cli`, '        run: echo moved'),
+      inShards('        run: pnpm test:contract:worker-cli', '        run: echo moved'),
       'ci-macos does not run what macos-platform runs: pnpm test:contract:worker-cli',
     ],
     [
       'the macOS-only Vitest files dropped from the shard',
       inShards(
-        `${MOVED}        run: pnpm exec vitest run --pool=forks --maxWorkers=1 ".mac.spec."`,
+        '        run: pnpm exec vitest run --pool=forks --maxWorkers=1 ".mac.spec."',
         '        run: echo moved',
       ),
       'ci-macos does not run what macos-platform runs: pnpm exec vitest',
@@ -133,17 +147,14 @@ describe('the macOS checks of a push run', () => {
     [
       'the ownership contracts dropped from the shard',
       inShards(
-        `${MOVED}        run: node scripts/run-terminal-recovery-native-tests.mjs --worker-ownership`,
+        '        run: node scripts/run-terminal-recovery-native-tests.mjs --worker-ownership',
         '        run: echo moved',
       ),
       'ci-macos does not run what macos-platform runs: node scripts/run-terminal-recovery-native-tests.mjs',
     ],
     [
       'a moved check that runs in every shard',
-      inShards(
-        `${MOVED}        run: pnpm test:contract:worker-cli`,
-        '        run: pnpm test:contract:worker-cli',
-      ),
+      inShards(`${MOVED}        timeout-minutes: 15\n`, '        timeout-minutes: 15\n'),
       'must run in the lowest shard only',
     ],
     [
@@ -154,6 +165,22 @@ describe('the macOS checks of a push run', () => {
         '    name: macOS platform',
       ),
       'must run on pull requests only',
+    ],
+    [
+      'a moved step without its timeout',
+      inShards(
+        '        timeout-minutes: 15\n        run: pnpm test:contract',
+        '        run: pnpm test:contract',
+      ),
+      'needs its own timeout-minutes: 15',
+    ],
+    [
+      'a moved step with a longer timeout than the measured work needs',
+      inShards(
+        '        timeout-minutes: 5\n        run: pnpm exec vitest',
+        '        timeout-minutes: 60\n        run: pnpm exec vitest',
+      ),
+      'needs its own timeout-minutes: 5',
     ],
     [
       'no step that picks the shard',
@@ -376,6 +403,38 @@ function rerunProblems(workflow: string): string[] {
   }
   return problems
 }
+
+// What `env.DRY_RUN` becomes for each trigger. The expression is the one shape the workflow uses:
+// an && / || chain, where an event that is not a manual run yields the string 'false'.
+function dryRunEnv(workflow: string, event: string, dryRunInput?: boolean): string {
+  const expression = /DRY_RUN: \$\{\{ (.+) \}\}/.exec(workflow)?.[1]
+  expect(expression).toBe("github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false'")
+  const declared = /dry_run:\n(?: {8}.*\n)*? {8}default: (true|false)\n/.exec(workflow)?.[1]
+  const input = dryRunInput ?? declared === 'true'
+  return String((event === 'workflow_dispatch' && input) || 'false')
+}
+
+describe('the DRY_RUN of ci-capacity-rerun.yml', () => {
+  it('is a real run for a workflow_run trigger', () => {
+    expect(dryRunEnv(rerunWorkflow, 'workflow_run')).toBe('false')
+    expect(dryRunFrom({ DRY_RUN: dryRunEnv(rerunWorkflow, 'workflow_run') })).toBe(false)
+  })
+
+  it('is a dry run for a manual run that leaves the default', () => {
+    expect(dryRunFrom({ DRY_RUN: dryRunEnv(rerunWorkflow, 'workflow_dispatch') })).toBe(true)
+  })
+
+  it('is a real run only for a manual run that turns dry_run off', () => {
+    expect(dryRunFrom({ DRY_RUN: dryRunEnv(rerunWorkflow, 'workflow_dispatch', false) })).toBe(
+      false,
+    )
+    expect(dryRunFrom({ DRY_RUN: dryRunEnv(rerunWorkflow, 'workflow_dispatch', true) })).toBe(true)
+  })
+
+  it('is a dry run when the variable is missing', () => {
+    expect(dryRunFrom({})).toBe(true)
+  })
+})
 
 describe('ci-capacity-rerun.yml', () => {
   it('runs only the decision script, with the least permissions, on the default branch', () => {

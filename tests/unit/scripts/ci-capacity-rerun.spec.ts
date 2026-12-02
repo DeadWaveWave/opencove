@@ -2,7 +2,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { classifyAttempt } from '../../../scripts/lib/ci-job-classes.mjs'
-import { decideRerun, runCapacityRerun } from '../../../scripts/lib/ci-capacity-rerun.mjs'
+import {
+  decideRerun,
+  dryRunFrom,
+  runCapacityRerun,
+} from '../../../scripts/lib/ci-capacity-rerun.mjs'
 
 type Job = Record<string, unknown>
 type Fixture = {
@@ -292,6 +296,112 @@ describe('runCapacityRerun', () => {
     expect(logs).toContain('::error::')
   })
 
+  it('does not re-run when the annotations of the lost job cannot be read (403)', async () => {
+    const responses = responsesFor('capacity-only-855')
+    for (const key of Object.keys(responses)) {
+      if (key.includes('/annotations')) {
+        responses[key] = { refuse: 403 }
+      }
+    }
+    const { posts, result } = await rerun(responses)
+    expect(posts).toEqual([])
+    expect(result.decision.stoppedBy).toBe('capacity-only')
+  })
+
+  it('does not re-run a person-cancelled job that waited 16 minutes when its annotations cannot be read', async () => {
+    const job = {
+      id: 7,
+      name: 'ci-macos (1)',
+      status: 'completed',
+      conclusion: 'cancelled',
+      runner_name: '',
+      steps: [],
+      created_at: '2026-12-01T12:00:00Z',
+      completed_at: '2026-12-01T12:16:00Z',
+    }
+    const { posts } = await rerun(
+      responsesFor('capacity-only-855', {
+        [`GET ${RUN}/attempts/1/jobs`]: { jobs: [job] },
+        'GET /repos/acme/app/check-runs/7/annotations': { refuse: 403 },
+      }),
+    )
+    expect(posts).toEqual([])
+  })
+
+  it('does not re-run when the attempt has no jobs in the answer', async () => {
+    const { posts, result } = await rerun(
+      responsesFor('capacity-only-855', { [`GET ${RUN}/attempts/1/jobs`]: {} }),
+    )
+    expect(posts).toEqual([])
+    expect(result.decision.stoppedBy).toBe('capacity-only')
+  })
+
+  it('reads the run and nothing else for attempt 2', async () => {
+    const { calls } = await rerun(responsesFor('capacity-only-855', {}, { run_attempt: 2 }))
+    expect(calls).toEqual([`GET ${RUN}`])
+  })
+
+  it('does not send the re-run again when the first request fails', async () => {
+    const { posts, result } = await rerun(
+      responsesFor('capacity-only-855', { [`POST ${RUN}/rerun-failed-jobs`]: { refuse: 503 } }),
+    )
+    expect(posts).toEqual([`POST ${RUN}/rerun-failed-jobs`])
+    expect(result.ok).toBe(false)
+  })
+
+  it('states what it did: a refused re-run is not reported as requested', async () => {
+    const { summary, result } = await rerun(
+      responsesFor('capacity-only-855', { [`POST ${RUN}/rerun-failed-jobs`]: { refuse: 403 } }),
+    )
+    expect(result.requested).toBe(false)
+    expect(summary).not.toContain('re-run requested')
+    expect(summary).toContain('failed')
+  })
+
+  it.each(['', 'abc', '12a', '12/../34', '1 2', '-5', '12\n'])(
+    'stops on the run id %j before any API call',
+    async id => {
+      const api = fakeApi({})
+      const logs: string[] = []
+      const result = await runCapacityRerun({
+        fetchImpl: api.fetchImpl,
+        env: { ...env, RUN_ID: id },
+        log: (line: string) => logs.push(line),
+        writeSummary: () => {},
+        sleep: async () => {},
+      })
+      expect(result.ok).toBe(false)
+      expect(api.calls).toEqual([])
+      expect(logs.join('\n')).toContain('run id')
+    },
+  )
+
+  it('keeps a branch name with # and & whole in the pull request lookup', async () => {
+    const forkRun = {
+      event: 'pull_request',
+      head_branch: 'fix/a&b#c',
+      head_repository: { owner: { login: 'fork-owner' } },
+    }
+    const seen: string[] = []
+    const api = fakeApi({
+      ...responsesFor('capacity-only-855', {}, forkRun),
+      'GET /repos/acme/app/pulls': [{ number: 7, state: 'open', head: { sha: SHA } }],
+    })
+    await runCapacityRerun({
+      fetchImpl: async (url: string, init: { method?: string }) => {
+        seen.push(url)
+        return api.fetchImpl(url, init)
+      },
+      env,
+      log: () => {},
+      writeSummary: () => {},
+      sleep: async () => {},
+    })
+    const pulls = seen.find(url => url.includes('/pulls'))!
+    expect(pulls).toContain('head=fork-owner%3Afix%2Fa%26b%23c')
+    expect(new URL(pulls).searchParams.get('head')).toBe('fork-owner:fix/a&b#c')
+  })
+
   it('replays an old attempt: reports staleness but would re-run', async () => {
     const { result, summary } = await rerun(
       responsesFor(
@@ -315,5 +425,17 @@ describe('runCapacityRerun', () => {
     expect(result.decision.rerun).toBe(true)
     expect(result.requested).toBe(false)
     expect(summary).toContain('replay')
+  })
+})
+
+describe('dryRunFrom', () => {
+  it('is a real run only when DRY_RUN is exactly false', () => {
+    expect(dryRunFrom({ DRY_RUN: 'false' })).toBe(false)
+    expect(dryRunFrom({ DRY_RUN: 'true' })).toBe(true)
+  })
+
+  it.each([undefined, '', 'False', '0', 'no'])('is a dry run when DRY_RUN is %j', value => {
+    expect(dryRunFrom({ DRY_RUN: value })).toBe(true)
+    expect(dryRunFrom({})).toBe(true)
   })
 })
