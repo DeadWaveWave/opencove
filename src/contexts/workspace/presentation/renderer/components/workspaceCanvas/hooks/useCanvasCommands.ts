@@ -89,7 +89,8 @@ export interface CanvasCommandSources {
     | 'activateAllSpaces'
     | 'setActiveSpaceIdFromNodeNavigation'
     | 'commitSpaceRename'
-    | 'activateSpaceTitle'
+    | 'startSpaceRename'
+    | 'focusSpaceInViewport'
     | 'setSpaceLabelColor'
   >
   spaceDrag: Pick<Result<typeof useWorkspaceCanvasSpaceDrag>, 'handleSpaceDragHandlePointerDown'>
@@ -189,7 +190,8 @@ export function useComposedCanvasCommands({
     activateAllSpaces,
     setActiveSpaceIdFromNodeNavigation,
     commitSpaceRename,
-    activateSpaceTitle,
+    startSpaceRename,
+    focusSpaceInViewport,
     setSpaceLabelColor,
   },
   spaceDrag: { handleSpaceDragHandlePointerDown },
@@ -307,7 +309,8 @@ export function useComposedCanvasCommands({
       activateAll: activateAllSpaces,
       setActiveFromNavigation: setActiveSpaceIdFromNodeNavigation,
       commitRename: commitSpaceRename,
-      activateTitle: activateSpaceTitle,
+      startRename: startSpaceRename,
+      focusInViewport: focusSpaceInViewport,
       setLabelColor: setSpaceLabelColor,
       dragHandlePointerDown: handleSpaceDragHandlePointerDown,
       openActionMenu: openSpaceActionMenu,
@@ -318,7 +321,6 @@ export function useComposedCanvasCommands({
     [
       activateAllSpaces,
       activateSpace,
-      activateSpaceTitle,
       cancelSpaceTargetMountPicker,
       commitSpaceRename,
       confirmSpaceTargetMountPicker,
@@ -327,12 +329,14 @@ export function useComposedCanvasCommands({
       createEmptySpaceAtPoint,
       createSpaceFromNodeDirectory,
       createSpaceFromSelectedNodes,
+      focusSpaceInViewport,
       handleSpaceDragHandlePointerDown,
       onOpenSpaceContextMenu,
       openSpaceActionMenu,
       openSpacePath,
       setActiveSpaceIdFromNodeNavigation,
       setSpaceLabelColor,
+      startSpaceRename,
     ],
   )
   const worktrees = useMemo<CanvasWorktreeCommands>(

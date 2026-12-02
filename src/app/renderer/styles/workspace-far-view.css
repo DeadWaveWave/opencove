@@ -231,21 +231,104 @@
   }
 }
 
-/* Every Space name is the same size on screen in far view (Tide prototype: 17px at any zoom);
-   a narrow Space does not shrink its name, which may run past the Space before it truncates. */
-.workspace-canvas.workspace-canvas[data-cove-lod='far'] .workspace-space-region {
-  --cove-space-caption-scale: var(--cove-space-annotation-scale);
+/* From far away a Space is found and entered, not edited. Its caption, with the rename and the
+   Space actions, gives way to the far label layer below; display: none also takes the caption's
+   controls out of the tab order. */
+.workspace-canvas[data-cove-lod='far'] .workspace-space-region__label-group {
+  display: none;
 }
 
-/* In far view the Space name labels the map: it sits above its Space and may use the whole
-   width. Space actions wait for near view, where they do not cover the name. */
-.workspace-canvas[data-cove-lod='far'] .workspace-space-region__label-group--left {
-  top: calc(-26px * var(--cove-space-caption-scale));
-  max-width: calc(
-    max(100% - 16px, 300px / var(--cove-canvas-zoom, 1)) / var(--cove-space-caption-scale)
+/* Far view's Space names (WorkspaceFarSpaceLabels), the map's labels: one layer above the far
+   tiles, every name at the caption size far view shares on screen (Tide prototype: about 15px at
+   any zoom). A name never runs past its Space. It rises above the frame as far as the free height
+   there allows (its headroom, in canvas px, stopping short of the Space above) and sinks onto,
+   then into, its own frame when there is less, so it never covers another Space. */
+.workspace-far-space-labels {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.workspace-far-space-label.cove-button {
+  --workspace-far-space-label-scale: var(--cove-space-annotation-scale, 1);
+  --workspace-far-space-label-identity: var(--cove-pixel-cyan);
+  position: absolute;
+  left: calc(var(--workspace-far-space-label-x) + 10px);
+  top: calc(
+    var(--workspace-far-space-label-y) -
+      min(
+        26px * var(--workspace-far-space-label-scale),
+        max(
+          0px,
+          var(--workspace-far-space-label-headroom, 100000px) - 2px *
+            var(--workspace-far-space-label-scale)
+        )
+      )
   );
+  justify-content: flex-start;
+  box-sizing: border-box;
+  max-width: calc(
+    (var(--workspace-far-space-label-width) - 20px) / var(--workspace-far-space-label-scale)
+  );
+  height: auto;
+  min-height: 24px;
+  padding: 2px var(--cove-spacing-2);
+  border: 1px solid
+    color-mix(
+      in srgb,
+      var(--workspace-far-space-label-identity) var(--cove-space-identity-title-border),
+      var(--cove-border-subtle)
+    );
+  border-radius: var(--cove-radius-sm);
+  /* Solid, unlike the near caption's glass: the name sits over tiles it must stay legible on. */
+  background: color-mix(
+    in srgb,
+    var(--workspace-far-space-label-identity) var(--cove-space-identity-title-tint),
+    var(--cove-window-surface)
+  );
+  box-shadow: inset 2px 0 0 var(--workspace-far-space-label-identity);
+  color: var(--cove-text);
+  font-size: var(--cove-font-size-caption);
+  font-weight: 500;
+  line-height: 1.3;
+  transform: scale(var(--workspace-far-space-label-scale));
+  transform-origin: top left;
+  pointer-events: auto;
 }
 
-.workspace-canvas[data-cove-lod='far'] .workspace-space-region__label-group--right {
-  visibility: hidden;
+.workspace-far-space-label[data-cove-label-color] {
+  --workspace-far-space-label-identity: var(--cove-label-color);
+}
+
+.workspace-far-space-label > .cove-button__content {
+  justify-content: flex-start;
+}
+
+.workspace-far-space-label__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Pointing at a name, or reaching it from the keyboard, shows all of it, on top of its
+   neighbours; the name itself does not move. */
+.workspace-far-space-label.cove-button:is(:hover, :focus-visible, :active) {
+  z-index: 1;
+  max-width: none;
+  border-color: var(--workspace-far-space-label-identity);
+  background: color-mix(
+    in srgb,
+    var(--workspace-far-space-label-identity) var(--cove-space-identity-title-tint),
+    var(--cove-window-surface)
+  );
+  color: var(--cove-text);
+}
+
+.workspace-far-space-label.cove-button:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 2px 0 0 var(--workspace-far-space-label-identity),
+    var(--cove-focus-shadow);
 }

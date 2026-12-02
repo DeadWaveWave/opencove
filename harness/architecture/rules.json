@@ -225,6 +225,14 @@
       "ignoreTypeOnly": true,
       "allowedEdges": [
         {
+          "fromPatterns": [
+            "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceFarSpaceLabels.tsx"
+          ],
+          "reason": "Far-view Space names are clickable controls, and the UI markup ratchet requires the shared design-system Button for them. That Button lives in app/renderer, as do the shared components the baselined canvas views already import; only Button.tsx is opened, and only to this file.",
+          "toLayers": ["app-renderer"],
+          "toPatterns": ["src/app/renderer/components/ui/Button.tsx"]
+        },
+        {
           "fromPatterns": ["src/app/renderer/shell/hooks/useWorkspaceMountRepair.ts"],
           "reason": "Renderer composition hook that injects the workspace mount-repair application owner; the owner stays the single writer and the hook only wires it.",
           "toLayers": ["application"],
