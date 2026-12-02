@@ -118,6 +118,22 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: ${{ matrix.build_command }}
 
+      # Launches the app as it ships (Windows: the NSIS installer, installed silently) and proves
+      # the window renders, a terminal runs (node-pty), data survives a restart (better-sqlite3)
+      # and the bundled CLI answers. Linux also opens a profile written by the previous release.
+      # The builds are unsigned; this makes no claim about signing or notarization.
+      - name: Smoke packaged desktop app (Linux)
+        if: matrix.artifact_name == 'linux'
+        timeout-minutes: 10
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: xvfb-run -a -s "-screen 0 1600x1200x24" node scripts/smoke-packaged-app.mjs
+
+      - name: Smoke packaged desktop app (macOS and Windows)
+        if: matrix.artifact_name != 'linux'
+        timeout-minutes: 10
+        run: node scripts/smoke-packaged-app.mjs
+
       - name: Build standalone server bundle
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
