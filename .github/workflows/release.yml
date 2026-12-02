@@ -84,8 +84,6 @@ jobs:
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 9.6.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -107,7 +105,7 @@ jobs:
       # 20 install-only jobs passed (5 on ReFS), without it 5 of 12 failed, all 5 on ReFS.
       - name: Install dependencies
         env:
-          npm_config_package_import_method: ${{ runner.os == 'Windows' && 'copy' || 'auto' }}
+          pnpm_config_package_import_method: ${{ runner.os == 'Windows' && 'copy' || 'auto' }}
         run: pnpm install --frozen-lockfile
 
       - name: Align package version with release tag

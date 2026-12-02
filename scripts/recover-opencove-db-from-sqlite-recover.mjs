@@ -22,8 +22,8 @@ function normalizeArg(raw) {
 
 function printUsage() {
   process.stdout.write(`Usage:
-  pnpm recover:opencove-db -- --recover-sql /path/to/recover.sql --source-db /path/to/opencove.db --output-db /path/to/rebuilt.db [options]
-  pnpm recover:opencove-db -- /path/to/recover.sql /path/to/opencove.db /path/to/rebuilt.db
+  pnpm recover:opencove-db --recover-sql /path/to/recover.sql --source-db /path/to/opencove.db --output-db /path/to/rebuilt.db [options]
+  pnpm recover:opencove-db /path/to/recover.sql /path/to/opencove.db /path/to/rebuilt.db
 
 Required inputs:
   --recover-sql        sqlite3 .recover output file for the damaged database
@@ -41,7 +41,7 @@ Other options:
 
 Typical recovery flow:
   sqlite3 /path/to/opencove.db ".recover" > /path/to/recover.sql
-  pnpm recover:opencove-db -- \\
+  pnpm recover:opencove-db \\
     --recover-sql /path/to/recover.sql \\
     --source-db /path/to/opencove.db \\
     --output-db /path/to/opencove-rebuilt.db \\

@@ -26,8 +26,6 @@ jobs:
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 9.6.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -103,8 +101,6 @@ jobs:
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 9.6.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -116,7 +112,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Unit tests (shard)
-        run: pnpm test -- --run --shard=${{ matrix.shard }}/2
+        run: pnpm test --run --shard=${{ matrix.shard }}/2
 
   e2e-ubuntu:
     strategy:
@@ -138,8 +134,6 @@ jobs:
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 9.6.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -226,8 +220,6 @@ jobs:
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 9.6.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -320,8 +312,6 @@ jobs:
         uses: actions/checkout@v7
       - name: Install pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 9.6.0
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
@@ -378,8 +368,6 @@ jobs:
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 9.6.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -497,7 +485,7 @@ jobs:
         run: node scripts/report-e2e-durations.mjs artifacts/e2e-durations --expect ${{ github.event_name == 'pull_request' && 'ubuntu' || 'ubuntu,macos' }}
 
   platform-e2e-windows:
-    # pnpm 9's node-gyp requires VS 2022 for the node-pty source build.
+    # The node-pty source build is verified on the VS 2022 image; windows-2025 (VS 2026) is not.
     runs-on: windows-2022
 
     steps:
@@ -506,8 +494,6 @@ jobs:
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: 9.6.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -521,7 +507,7 @@ jobs:
       # 20 install-only jobs passed (5 on ReFS), without it 5 of 12 failed, all 5 on ReFS.
       - name: Install dependencies
         env:
-          npm_config_package_import_method: copy
+          pnpm_config_package_import_method: copy
         run: pnpm install --frozen-lockfile
 
       # Every Vitest file whose name carries the .windows.spec. suffix runs here, selected by the
