@@ -10,6 +10,10 @@ import type {
 const NOTIFY_SEND_TIMEOUT_MS = 5_000
 // Shown notifications stay referenced so their click handler outlives garbage collection.
 const MAX_LIVE_NOTIFICATIONS = 20
+// How long to wait for the OS to say `show` or `failed`; on the cap the answer is today's.
+const NATIVE_NOTIFICATION_SETTLE_MS = 1_000
+
+let failureReported = false
 
 type RecordedSystemNotification = {
   id: string | null
@@ -110,8 +114,49 @@ function showWithNotifySend(
   })
 }
 
+type NativeNotification = {
+  show: () => void
+  once: (event: string, listener: (...args: never[]) => void) => unknown
+  removeListener: (event: string, listener: (...args: never[]) => void) => unknown
+  removeAllListeners: (event?: string) => unknown
+}
+
+/** The first of `show`, `failed` and the cap; every listener and the timer are gone afterwards. */
+function showNative(
+  notification: NativeNotification,
+  reportFailure: ((error: string) => void) | undefined,
+): Promise<{ shown: boolean }> {
+  return new Promise(resolve => {
+    let settled = false
+    const finish = (shown: boolean): void => {
+      if (settled) {
+        return
+      }
+      settled = true
+      clearTimeout(timer)
+      notification.removeListener('show', onShow)
+      notification.removeListener('failed', onFailed)
+      resolve({ shown })
+    }
+    const onShow = (): void => finish(true)
+    const onFailed = (_event: unknown, error?: unknown): void => {
+      if (!failureReported) {
+        failureReported = true
+        reportFailure?.(typeof error === 'string' ? error : 'unknown')
+      }
+      finish(false)
+    }
+    const timer = setTimeout(() => finish(true), NATIVE_NOTIFICATION_SETTLE_MS)
+    notification.once('show', onShow)
+    notification.once('failed', onFailed as (...args: never[]) => void)
+    notification.show()
+  })
+}
+
 export async function showSystemNotification(
   payload: ShowSystemNotificationInput,
+  /** Called once per app run with the OS's error string; the app layer owns the logging. */
+  reportFailure?: (error: string) => void,
 ): Promise<ShowSystemNotificationResult> {
   if (isAppInForeground()) {
     return { shown: false }
@@ -154,9 +199,16 @@ export async function showSystemNotification(
     if (id) {
       retain(id, notification)
     }
-    notification.show()
 
-    return { shown: true }
+    const outcome = await showNative(notification as unknown as NativeNotification, reportFailure)
+    if (!outcome.shown) {
+      // macOS refuses unsigned apps (`failed`): keep nothing that can never be clicked.
+      if (id) {
+        liveNotifications.delete(id)
+      }
+      notification.removeAllListeners('click')
+    }
+    return { shown: outcome.shown }
   }
 
   if (process.platform === 'linux') {

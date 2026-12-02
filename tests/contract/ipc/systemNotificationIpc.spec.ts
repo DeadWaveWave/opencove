@@ -38,6 +38,10 @@ function createElectronHarness({
       }
     })
     readonly close = vi.fn()
+    removeAllListeners(event: string) {
+      this.listeners.delete(event)
+      return this
+    }
     constructor(readonly options: Record<string, unknown>) {
       created.push(this)
     }
@@ -81,9 +85,6 @@ function createElectronHarness({
     }
   }
 
-  vi.doMock('../../../src/app/main/runtimeDiagnostics', () => ({
-    createMainRuntimeDiagnosticsLogger: () => ({ info: vi.fn(), error: logError }),
-  }))
   vi.doMock('node:child_process', () => ({ execFile: vi.fn(), default: { execFile: vi.fn() } }))
   vi.doMock('electron', () => ({
     BrowserWindow: { getAllWindows: vi.fn(() => [appWindow]) },
@@ -101,7 +102,7 @@ function createElectronHarness({
     const { registerSystemIpcHandlers } =
       await import('../../../src/contexts/system/presentation/main-ipc/register')
     if (!handlers.has(IPC_CHANNELS.systemShowNotification)) {
-      registerSystemIpcHandlers()
+      registerSystemIpcHandlers({ reportNotificationFailure: logError })
     }
     return await invokeHandledIpc(handlers.get(IPC_CHANNELS.systemShowNotification), null, payload)
   }
@@ -198,9 +199,7 @@ describe('system notifications', () => {
       await show({ id: 'n1', title: 'Codex' })
       await show({ id: 'n2', title: 'Codex' })
       expect(logError).toHaveBeenCalledOnce()
-      expect(logError).toHaveBeenCalledWith('system-notification-failed', expect.any(String), {
-        error: 'Notifications are not allowed',
-      })
+      expect(logError).toHaveBeenCalledWith('Notifications are not allowed')
     })
 
     it('keep today’s answer when neither event arrives within the cap, and clean up', async () => {
@@ -211,6 +210,7 @@ describe('system notifications', () => {
           native: 'silent',
         })
         const result = show({ id: 'n1', title: 'Codex' })
+        await vi.waitFor(() => expect(created).toHaveLength(1))
         await vi.advanceTimersByTimeAsync(1_000)
         await expect(result).resolves.toEqual({ shown: true })
         expect(created[0]?.listenerCount('show')).toBe(0)
