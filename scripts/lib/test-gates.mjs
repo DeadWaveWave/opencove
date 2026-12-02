@@ -7,7 +7,7 @@
 // another file (`it.skipIf(!isWindows)`), `os.platform()` and other ways to read the platform, and a
 // skip whose title is not a literal (`it.skip(reason, fn)`). `--verbose` lists every gate whose
 // condition it could not evaluate, an imported identifier included.
-import ts from 'typescript'
+import ts from 'typescript6'
 import { compareRatchet, formatRatchetIssues, serializeRatchet } from './ratchet.mjs'
 
 // Ratchet rule: skipped tests, frozen per file in `scripts/test-gates-ratchet.json`. The two hard

@@ -1,5 +1,5 @@
 import { dirname, resolve } from 'node:path'
-import ts from 'typescript'
+import ts from 'typescript6'
 
 // Shared by the type-aware rules: one TypeScript program over the files a rule scopes, built from
 // a tsconfig's compiler options. Rules only query the checker; no diagnostics are requested.

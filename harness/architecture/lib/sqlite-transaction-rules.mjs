@@ -1,4 +1,4 @@
-import ts from 'typescript'
+import ts from 'typescript6'
 
 function propertyName(node) {
   if (ts.isPropertyAccessExpression(node)) {
