@@ -1,0 +1,43 @@
+# TEMPORARY experiment: ConPTY wrap, raw PTY snapshot versus rendered xterm buffer, on one Electron
+# version. Runs only on its own experiment branch. Delete with the branch.
+name: Experiment e45 argv Windows
+
+on:
+  push:
+    branches: ['claude/experiment-e45-argv-*']
+
+env:
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+jobs:
+  conpty-wrap:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        attempt: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.6.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        env:
+          npm_config_package_import_method: copy
+        run: pnpm install --frozen-lockfile
+      - name: Electron version under test
+        run: node -e "console.log('::notice title=Electron::' + require('electron/package.json').version)"
+      - run: pnpm build
+      - name: ConPTY wrap diagnostic
+        continue-on-error: true
+        env:
+          OPENCOVE_E2E_SKIP_BUILD: '1'
+          OPENCOVE_E2E_WINDOW_MODE: inactive
+          OPENCOVE_E2E_RETRIES: '0'
+          OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1'
+        run: pnpm exec playwright test tests/e2e/zz-conpty-wrap.spec.ts --retries 0 --trace off
