@@ -5,27 +5,43 @@ import { createIsolatedProcessEnv } from './isolatedProcessEnvironment.mjs'
 export const CHECK_IDS = ['window', 'cli', 'terminal', 'persistence', 'previous-release']
 
 const PRODUCT_NAME = 'OpenCove'
+const APPIMAGE_PATTERN = /^OpenCove-.+-linux-x86_64\.AppImage$/u
+const SECRET_NAMES = new Set(['GITHUB_TOKEN', 'GH_TOKEN'])
+
+/** Where `--appimage-extract` leaves the app (no FUSE needed): `<extractDir>/squashfs-root`. */
+export function appImageLayout(extractDir) {
+  const root = path.posix.join(extractDir, 'squashfs-root')
+  return {
+    executablePath: path.posix.join(root, PRODUCT_NAME),
+    resourcesPath: path.posix.join(root, 'resources'),
+  }
+}
 
 function pathFor(platform) {
   return platform === 'win32' ? path.win32 : path.posix
 }
 
 /**
- * Where electron-builder left the packaged app, per OS. Linux and macOS are launched from the
- * unpacked output (the AppImage needs FUSE, the dmg needs a mount); Windows is launched from the
- * NSIS installer, installed silently into `installRoot`, because that is what users run.
+ * Where electron-builder left the packaged app, per OS. Linux launches the shipped AppImage,
+ * extracted under `installRoot` (no FUSE); macOS launches the built .app, the bundle that goes
+ * into the dmg and zip; Windows launches the NSIS installer, installed silently into
+ * `installRoot`, because that is what users run.
  */
 export function resolvePackagedLayout({ platform, arch, distDir, entries, installRoot }) {
   const p = pathFor(platform)
   if (platform === 'linux') {
-    if (!entries.includes('linux-unpacked')) {
-      throw new Error(`No linux-unpacked folder in ${distDir}; build with electron-builder first.`)
+    const appImage = entries.find(name => APPIMAGE_PATTERN.test(name))
+    if (!appImage) {
+      throw new Error(
+        `No AppImage (OpenCove-*-linux-x86_64.AppImage) in ${distDir}; found: ${entries.join(', ') || 'nothing'}.`,
+      )
     }
-    const root = p.join(distDir, 'linux-unpacked')
+    const extractDir = p.join(installRoot, 'appimage')
     return {
-      kind: 'unpacked',
-      executablePath: p.join(root, PRODUCT_NAME),
-      resourcesPath: p.join(root, 'resources'),
+      kind: 'appimage',
+      appImagePath: p.join(distDir, appImage),
+      extractDir,
+      ...appImageLayout(extractDir),
     }
   }
   if (platform === 'darwin') {
@@ -96,7 +112,13 @@ export function planProfile({ platform, root, inherited }) {
   const p = pathFor(platform)
   const base = createIsolatedProcessEnv({}, inherited)
   for (const name of Object.keys(base)) {
-    if (name === 'NODE_ENV' || name === 'ELECTRON_RUN_AS_NODE' || name.startsWith('OPENCOVE_')) {
+    // The app, its terminals and the previous release (old code) never see the GitHub token.
+    if (
+      name === 'NODE_ENV' ||
+      name === 'ELECTRON_RUN_AS_NODE' ||
+      name.startsWith('OPENCOVE_') ||
+      SECRET_NAMES.has(name.toUpperCase())
+    ) {
       delete base[name]
     }
   }
@@ -175,7 +197,7 @@ export function selectPreviousRelease({ releases, currentTag }) {
     if (release.draft || release.prerelease || release.tag_name === currentTag) {
       continue
     }
-    const asset = (release.assets ?? []).find(item => /-linux-x86_64\.AppImage$/u.test(item.name))
+    const asset = (release.assets ?? []).find(item => APPIMAGE_PATTERN.test(item.name))
     if (asset) {
       return {
         found: true,
@@ -222,6 +244,200 @@ export async function runChecks(checks, { onResult } = {}) {
     onResult?.(result)
   }
   return results
+}
+
+/** Walks the release listing page by page; the listing is newest first and nightlies are prereleases. */
+export async function selectPreviousReleaseFromPages({
+  fetchPage,
+  currentTag,
+  perPage = 100,
+  maxPages = 50,
+}) {
+  for (let page = 1; page <= maxPages; page += 1) {
+    const releases = await fetchPage(page)
+    const selected = selectPreviousRelease({ releases, currentTag })
+    if (selected.found || releases.length < perPage) {
+      return selected
+    }
+  }
+  throw new Error(
+    `No qualifying stable release in ${maxPages} pages of ${perPage}; not skipping the previous-release check silently.`,
+  )
+}
+
+export function httpFailure(step, status) {
+  return Object.assign(new Error(`${step} failed: HTTP ${status}`), { retryable: status >= 500 })
+}
+
+/** Bounds a call; the error names the step, and the call is aborted through its signal. */
+export async function withTimeout(step, ms, run) {
+  const controller = new AbortController()
+  let timer
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const error = Object.assign(new Error(`${step} timed out after ${ms}ms`), {
+        name: 'TimeoutError',
+      })
+      controller.abort(error)
+      reject(error)
+    }, ms)
+  })
+  try {
+    return await Promise.race([run(controller.signal), timeout])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+const isRetryable = error =>
+  error?.retryable === true || ['TimeoutError', 'AbortError', 'TypeError'].includes(error?.name)
+
+/** One retry after a pause, only for a network error, a timeout or a 5xx; never for a 4xx. */
+export async function withRetry(
+  run,
+  {
+    attempts = 2,
+    pauseMs = 3000,
+    sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
+  } = {},
+) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await run()
+    } catch (error) {
+      if (attempt >= attempts || !isRetryable(error)) {
+        throw error
+      }
+      await sleep(pauseMs)
+    }
+  }
+}
+
+export function explainPreviousReleaseFailure(tag, error) {
+  return new Error(
+    `previous release ${tag} rejected the command (the smoke may need updating for it; the app is not necessarily broken): ${error.message}`,
+    { cause: error },
+  )
+}
+
+export function parseArguments(argv) {
+  const options = { dist: 'dist', previousRelease: 'auto', workDir: null }
+  const keys = {
+    '--dist': 'dist',
+    '--work-dir': 'workDir',
+    '--previous-release': 'previousRelease',
+  }
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index]
+    const equals = arg.indexOf('=')
+    const flag = equals < 0 ? arg : arg.slice(0, equals)
+    if (!Object.hasOwn(keys, flag)) {
+      throw new Error(`Unknown argument: ${arg}`)
+    }
+    const value = equals < 0 ? argv[++index] : arg.slice(equals + 1)
+    if (value === undefined) {
+      throw new Error(`${flag} needs a value`)
+    }
+    options[keys[flag]] = value
+  }
+  if (!['auto', 'skip'].includes(options.previousRelease)) {
+    throw new Error('--previous-release must be auto or skip')
+  }
+  return options
+}
+
+export const isCiEnabled = env => env.CI === 'true' || env.CI === '1'
+
+export const resolveCurrentTag = ({ env, version }) => env.OPENCOVE_RELEASE_TAG || `v${version}`
+
+/**
+ * The checks, in CHECK_IDS order, with what each needs. `terminal` and `persistence` each ensure
+ * their own space, so one failing does not take the other down. The app, CLI and the previous
+ * release step are injected (the script owns processes; tests pass fakes).
+ */
+export function buildChecks({
+  platform,
+  previousRelease,
+  probe,
+  token,
+  app,
+  cli,
+  ensureSpace,
+  until,
+  runPreviousRelease,
+}) {
+  return [
+    {
+      id: 'window',
+      run: async () => {
+        await app.launch('the packaged app')
+        return { detail: 'shell window rendered' }
+      },
+    },
+    {
+      id: 'cli',
+      needs: ['window'],
+      run: async () => ({
+        detail: `bundled CLI answered ping: ${JSON.stringify(await cli(['ping'])).slice(0, 120)}`,
+      }),
+    },
+    {
+      id: 'terminal',
+      needs: ['window', 'cli'],
+      run: async () => {
+        const spaceId = await ensureSpace()
+        const created = await cli([
+          'node',
+          'create',
+          'terminal',
+          '--space',
+          spaceId,
+          '--command',
+          probe.command,
+        ])
+        const nodeId = created?.node?.id ?? created?.id
+        if (!nodeId) {
+          throw new Error(
+            `node create terminal returned no id: ${JSON.stringify(created).slice(0, 300)}`,
+          )
+        }
+        await until(`terminal output "${probe.expected}" (node-pty)`, 40_000, async () => {
+          const screen = await cli(['agent', 'read', '--node', nodeId, '--screen', '-o', 'json'])
+          return (screen.lines ?? []).some(line => String(line).includes(probe.expected))
+        })
+        return { detail: `terminal ran "${probe.command}" and its output reached the app` }
+      },
+    },
+    {
+      id: 'persistence',
+      needs: ['window', 'cli'],
+      run: async () => {
+        const spaceId = await ensureSpace()
+        await cli(['node', 'create', 'note', '--space', spaceId, '--title', token, '--text', token])
+        await app.quit()
+        await app.launch('the packaged app again')
+        await until(`the node "${token}" after relaunch (better-sqlite3)`, 40_000, async () =>
+          JSON.stringify(await cli(['node', 'list', '--space', spaceId])).includes(token),
+        )
+        return { detail: 'a node created before quitting was there after relaunching' }
+      },
+    },
+    {
+      id: 'previous-release',
+      run: async () => {
+        if (platform !== 'linux') {
+          return {
+            skipped: true,
+            detail: 'checked on Linux only (the database format is OS independent)',
+          }
+        }
+        if (previousRelease === 'skip') {
+          return { skipped: true, detail: 'disabled with --previous-release=skip' }
+        }
+        return runPreviousRelease()
+      },
+    },
+  ]
 }
 
 export function createVerdict(results) {
