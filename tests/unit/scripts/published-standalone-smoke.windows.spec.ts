@@ -46,7 +46,7 @@ describe('published standalone release smoke contract (Windows)', () => {
         expect(result).toMatchObject({ code: 0, stderr: '' })
         expect(result.stdout).toContain('launcher-ok')
       } finally {
-        await rm(root, { recursive: true, force: true })
+        await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
       }
     },
   )

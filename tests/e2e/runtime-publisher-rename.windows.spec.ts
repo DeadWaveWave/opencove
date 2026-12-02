@@ -107,6 +107,6 @@ test('publishes from the staged Node after a Windows sharing lock is released', 
       }
     }
     await Promise.all(processes.map(process => process.closed))
-    await rm(root, { recursive: true, force: true })
+    await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
   }
 })

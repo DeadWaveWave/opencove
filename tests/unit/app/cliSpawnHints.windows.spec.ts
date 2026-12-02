@@ -31,7 +31,7 @@ it.runIf(process.platform === 'win32')(
       })
       expect(stdout.trim()).toBe(`[agent][stop][--node][${nodeId}]`)
     } finally {
-      await rm(root, { recursive: true, force: true })
+      await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
     }
   },
 )

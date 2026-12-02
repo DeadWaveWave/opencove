@@ -227,7 +227,7 @@ async function createHarness(options: { provider: TerminalAgentShimProvider; ctr
       unsubscribers.forEach(dispose => dispose())
       await prepared.dispose()
       await Promise.all([gateway.dispose(), channel.dispose(), assets.dispose()])
-      await rm(root, { recursive: true, force: true })
+      await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
     },
   }
 }
@@ -488,7 +488,7 @@ test.describe('terminal Agent shim (Windows)', () => {
       expect(await readdir(published.planDirectory)).toEqual([])
     } finally {
       await assets.dispose()
-      await rm(root, { recursive: true, force: true })
+      await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
     }
   })
 })

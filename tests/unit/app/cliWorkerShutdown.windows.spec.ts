@@ -80,6 +80,6 @@ it('Windows IPC shutdown drains accepted work and releases the Worker lock befor
     if (exited) {
       await exited
     }
-    await rm(root, { recursive: true, force: true })
+    await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
   }
 }, 30_000)

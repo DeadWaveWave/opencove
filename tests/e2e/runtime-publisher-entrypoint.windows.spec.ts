@@ -46,6 +46,6 @@ test('runtime publisher dispatches from Windows short and long temporary paths',
       expect(result.stdout).toBe('')
     }
   } finally {
-    await rm(root, { recursive: true, force: true })
+    await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
   }
 })

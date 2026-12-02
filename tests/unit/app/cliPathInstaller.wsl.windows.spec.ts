@@ -34,7 +34,7 @@ describe.runIf(process.platform === 'win32')('Windows launcher folder seen from 
     scratch = mkdtempSync(join(tmpdir(), 'opencove-wsl-'))
   })
 
-  afterAll(() => rmSync(scratch, { recursive: true, force: true }))
+  afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }))
 
   // WSL appends the Windows PATH, so the Windows launcher folder is on a WSL shell's PATH as
   // /mnt/c/... and its files are executable there.
