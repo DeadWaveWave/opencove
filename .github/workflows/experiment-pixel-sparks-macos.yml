@@ -1,0 +1,60 @@
+# TEMPORARY experiment: how often does workspace-canvas.pixel-sparks.spec.ts fail on macOS?
+# Runs only on the experiment branches claude/experiment-pixel-sparks-45 (Electron 45) and
+# claude/experiment-pixel-sparks-41 (Electron 41). Delete both branches after reading the result.
+name: Experiment pixel-sparks macOS
+
+on:
+  push:
+    branches: ['claude/experiment-pixel-sparks-*']
+
+env:
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+jobs:
+  macos-sparks:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.6.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Electron version under test
+        run: node -e "console.log('::notice title=Electron::' + require('electron/package.json').version)"
+      - run: pnpm build
+      - name: pixel-sparks x10, no retry, no trace
+        continue-on-error: true
+        env:
+          OPENCOVE_E2E_SKIP_BUILD: '1'
+          OPENCOVE_E2E_WINDOW_MODE: inactive
+          OPENCOVE_E2E_RETRIES: '0'
+          OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1'
+          OPENCOVE_E2E_JSON_REPORT: artifacts/pixel-sparks.json
+        run: pnpm exec playwright test tests/e2e/workspace-canvas.pixel-sparks.spec.ts --repeat-each 10 --retries 0 --trace off
+      - name: Count
+        if: ${{ !cancelled() }}
+        run: |
+          node -e "
+          const r = require('./artifacts/pixel-sparks.json');
+          let pass = 0, fail = 0; const ms = [];
+          const walk = s => { for (const t of s.specs ?? []) for (const x of t.tests) for (const res of x.results) { if (res.status === 'passed') pass++; else { fail++; ms.push((res.error?.message ?? '').split('\n')[0]); } } for (const c of s.suites ?? []) walk(c) };
+          for (const s of r.suites) walk(s);
+          const line = 'pixel-sparks on Electron ' + require('electron/package.json').version + ': ' + pass + ' passed, ' + fail + ' failed of ' + (pass + fail);
+          console.log('::notice title=Result::' + line);
+          require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + '\n\n' + ms.map(m => '- ' + m).join('\n') + '\n');
+          "
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: pixel-sparks
+          path: |
+            artifacts/pixel-sparks.json
+            test-results
+          if-no-files-found: ignore
