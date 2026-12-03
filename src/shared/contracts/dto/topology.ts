@@ -264,6 +264,8 @@ export interface CreateMountInput {
   name?: string | null
   endpointId: string
   rootPath: string
+  /** `false` creates the mount without approving its root (automatic repair, no click). */
+  approve?: boolean
 }
 
 export interface CreateMountResult {

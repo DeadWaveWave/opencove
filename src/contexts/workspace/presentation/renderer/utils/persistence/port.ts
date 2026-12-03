@@ -8,6 +8,11 @@ import {
 import { LEGACY_STORAGE_KEY, STORAGE_KEY } from './constants'
 import { getStorage, isQuotaExceededError } from './storage'
 
+// Declared by no production API (#889): the preload adds it only to test runs.
+interface TestRawStateWriteApi {
+  writeWorkspaceStateRaw?: (payload: { raw: string }) => Promise<PersistWriteResult>
+}
+
 export type PersistencePortKind = 'ipc' | 'localStorage'
 
 export interface PersistencePort {
@@ -137,7 +142,12 @@ function createIpcPort(): PersistencePort | null {
     },
     writeWorkspaceStateRaw: async raw => {
       try {
-        return classifyWriteResult(await persistenceApi.writeWorkspaceStateRaw({ raw }))
+        // Only test runs expose the raw write (#889); elsewhere it is unavailable, not a crash.
+        const writeRaw = (persistenceApi as TestRawStateWriteApi).writeWorkspaceStateRaw
+        if (!writeRaw) {
+          throw createAppError('persistence.unavailable')
+        }
+        return classifyWriteResult(await writeRaw({ raw }))
       } catch (error) {
         return persistenceWriteFailure(error)
       }

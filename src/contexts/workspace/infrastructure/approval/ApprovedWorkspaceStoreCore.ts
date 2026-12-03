@@ -1,44 +1,76 @@
 import fs from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import type { Stats } from 'node:fs'
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
+import nodePath from 'node:path'
 import process from 'node:process'
 
 const STORE_VERSION = 1
+// Writes mark the file as holding exact on-disk spellings (#901). A file without it was written by
+// a build that lowercased entries on win32 (or by an older build that dropped the field).
+const EXACT_SPELLING = 'exact'
 
 interface ApprovedWorkspaceSnapshot {
   version: number
+  exact: boolean
   roots: string[]
 }
 
-function normalizeResolvedPathForComparison(pathValue: string): string {
-  const normalized = resolve(pathValue)
-  return process.platform === 'win32' ? normalized.toLowerCase() : normalized
+export interface ApprovedWorkspaceStoreOptions {
+  /** Which path rules apply. Production passes `process.platform`; tests run the win32 rule on any host. */
+  platform?: NodeJS.Platform
+  realpath?: (path: string) => Promise<string>
+  readdir?: (path: string) => Promise<string[]>
 }
 
-async function toCanonicalPathEvenIfMissing(pathValue: string): Promise<string> {
-  const normalized = resolve(pathValue)
+type PathApi = typeof nodePath.posix
+
+/**
+ * A path as the set compares it: resolved, with only the drive letter / UNC `\\host\share` prefix
+ * folded on win32. Every other segment, the missing suffix included, keeps its spelling, so
+ * containment is an exact segment-prefix test and never a case-insensitive `path.relative`.
+ */
+function toComparisonKey(api: PathApi, platform: NodeJS.Platform, resolved: string): string {
+  if (platform !== 'win32') {
+    return resolved
+  }
+  const { root } = api.parse(resolved)
+  return root.toLowerCase() + resolved.slice(root.length)
+}
+
+function isKeyWithin(api: PathApi, rootKey: string, targetKey: string): boolean {
+  if (targetKey === rootKey) {
+    return true
+  }
+  return targetKey.startsWith(rootKey.endsWith(api.sep) ? rootKey : rootKey + api.sep)
+}
+
+async function toCanonicalPathEvenIfMissing(
+  api: PathApi,
+  realpath: (path: string) => Promise<string>,
+  pathValue: string,
+): Promise<string> {
+  const normalized = api.resolve(pathValue)
 
   try {
-    return await fs.realpath(normalized)
+    return await realpath(normalized)
   } catch {
     // Walk up the directory chain until we can resolve an existing parent. This lets us
     // canonicalize paths that do not exist yet (e.g. `.opencove/worktrees`) while still
     // handling macOS `/var` -> `/private/var` style symlinks.
     const parentCandidates: string[] = []
     let current = normalized
-    let parent = dirname(current)
+    let parent = api.dirname(current)
 
     while (parent !== current) {
       parentCandidates.push(parent)
       current = parent
-      parent = dirname(current)
+      parent = api.dirname(current)
     }
 
     const resolvedParents = await Promise.all(
       parentCandidates.map(async candidate => {
         try {
-          return await fs.realpath(candidate)
+          return await realpath(candidate)
         } catch {
           return null
         }
@@ -51,39 +83,12 @@ async function toCanonicalPathEvenIfMissing(pathValue: string): Promise<string> 
         continue
       }
 
-      const suffix = relative(parentCandidates[index], normalized)
-      return resolve(realParent, suffix)
+      const suffix = api.relative(parentCandidates[index], normalized)
+      return api.resolve(realParent, suffix)
     }
 
     return normalized
   }
-}
-
-async function normalizePathForComparison(pathValue: string): Promise<string> {
-  const canonical = await toCanonicalPathEvenIfMissing(pathValue)
-  return process.platform === 'win32' ? canonical.toLowerCase() : canonical
-}
-
-function isPathWithinRoot(rootPath: string, targetPath: string): boolean {
-  const relativePath = relative(rootPath, targetPath)
-
-  if (relativePath === '') {
-    return true
-  }
-
-  if (relativePath === '..') {
-    return false
-  }
-
-  if (relativePath.startsWith(`..${sep}`)) {
-    return false
-  }
-
-  if (isAbsolute(relativePath)) {
-    return false
-  }
-
-  return true
 }
 
 async function readSnapshot(filePath: string): Promise<ApprovedWorkspaceSnapshot | null> {
@@ -94,7 +99,7 @@ async function readSnapshot(filePath: string): Promise<ApprovedWorkspaceSnapshot
       return null
     }
 
-    const record = parsed as { version?: unknown; roots?: unknown }
+    const record = parsed as { version?: unknown; spelling?: unknown; roots?: unknown }
     const version = typeof record.version === 'number' ? record.version : null
     const roots = Array.isArray(record.roots) ? record.roots : null
 
@@ -107,7 +112,7 @@ async function readSnapshot(filePath: string): Promise<ApprovedWorkspaceSnapshot
       .map(value => value.trim())
       .filter(value => value.length > 0)
 
-    return { version, roots: normalizedRoots }
+    return { version, exact: record.spelling === EXACT_SPELLING, roots: normalizedRoots }
   } catch {
     return null
   }
@@ -125,11 +130,23 @@ async function readFileIdentity(filePath: string): Promise<string | null> {
   }
 }
 
-async function writeSnapshot(filePath: string, roots: string[]): Promise<string | null> {
+export async function isApprovedWorkspaceFileReadable(filePath: string): Promise<boolean> {
+  return (await readSnapshot(filePath)) !== null
+}
+
+async function writeSnapshot(
+  filePath: string,
+  roots: string[],
+  exact: boolean,
+): Promise<string | null> {
   const temporaryPath = `${filePath}.${randomUUID()}.tmp`
   try {
-    await fs.mkdir(dirname(filePath), { recursive: true })
-    const payload: ApprovedWorkspaceSnapshot = { version: STORE_VERSION, roots }
+    await fs.mkdir(nodePath.dirname(filePath), { recursive: true })
+    const payload = {
+      version: STORE_VERSION,
+      ...(exact ? { spelling: EXACT_SPELLING } : {}),
+      roots,
+    }
     await fs.writeFile(temporaryPath, `${JSON.stringify(payload)}\n`, 'utf8')
     // Stat our inode before publishing it: another process may replace the target
     // immediately after rename, and its identity must not be mistaken for ours.
@@ -144,13 +161,17 @@ async function writeSnapshot(filePath: string, roots: string[]): Promise<string 
   }
 }
 
-function isApprovedOrCovered(approvedRoots: ReadonlySet<string>, rootPath: string): boolean {
-  let current = rootPath
+function isApprovedOrCovered(
+  api: PathApi,
+  approvedKeys: ReadonlyMap<string, string>,
+  rootKey: string,
+): boolean {
+  let current = rootKey
   for (;;) {
-    if (approvedRoots.has(current)) {
+    if (approvedKeys.has(current)) {
       return true
     }
-    const parent = dirname(current)
+    const parent = api.dirname(current)
     if (parent === current) {
       return false
     }
@@ -174,13 +195,78 @@ export interface CacheableApprovedWorkspaceStore extends ApprovedWorkspaceStore 
   registerRoot: (rootPath: string, options?: { persist: boolean }) => Promise<void>
 }
 
+type FoldedResolution =
+  | { state: 'resolved'; path: string }
+  | { state: 'ambiguous' }
+  | { state: 'pending' }
+
 export function createApprovedWorkspaceStoreForPath(
   storePath: string,
+  storeOptions: ApprovedWorkspaceStoreOptions = {},
 ): CacheableApprovedWorkspaceStore {
-  const approvedRoots = new Set<string>()
+  const platform = storeOptions.platform ?? process.platform
+  const api: PathApi = platform === 'win32' ? nodePath.win32 : nodePath.posix
+  const realpath = storeOptions.realpath ?? ((path: string) => fs.realpath(path))
+  const readdir = storeOptions.readdir ?? ((path: string) => fs.readdir(path))
+  // key -> the exact on-disk spelling that is written back to the file
+  const approved = new Map<string, string>()
+  // Entries of a folded file (without the spelling marker) that could not be resolved yet, for
+  // example an offline share. They approve nothing until they resolve, and are retried on a miss.
+  const pendingFolded = new Set<string>()
   let loadPromise: Promise<void> | null = null
   let lastReadIdentity: string | null = null
   let pendingIo = Promise.resolve()
+  let readFoldedFile = false
+
+  const keyOf = (pathValue: string): string =>
+    toComparisonKey(api, platform, api.resolve(pathValue))
+
+  const canonicalOf = async (pathValue: string): Promise<{ key: string; spelling: string }> => {
+    const spelling = await toCanonicalPathEvenIfMissing(api, realpath, pathValue)
+    return { key: keyOf(spelling), spelling }
+  }
+
+  // The old win32 build lowercased every stored entry, which destroyed which of two siblings that
+  // differ only in case was approved. Such an entry is dropped: the person approves it once more.
+  const hasCaseSibling = async (resolved: string): Promise<boolean> => {
+    const { root } = api.parse(resolved)
+    let directory = root
+    for (const segment of resolved.slice(root.length).split(api.sep)) {
+      if (segment.length === 0) {
+        continue
+      }
+      const lowered = segment.toLowerCase()
+      if (segment === lowered) {
+        const names = await readdir(directory)
+        if (names.filter(name => name.toLowerCase() === lowered).length > 1) {
+          return true
+        }
+      }
+      directory = api.join(directory, segment)
+    }
+    return false
+  }
+
+  const resolveFoldedEntry = async (entry: string): Promise<FoldedResolution> => {
+    try {
+      const path = await realpath(api.resolve(entry))
+      return (await hasCaseSibling(path)) ? { state: 'ambiguous' } : { state: 'resolved', path }
+    } catch {
+      return { state: 'pending' }
+    }
+  }
+
+  const adoptFoldedEntry = async (entry: string): Promise<void> => {
+    const resolution = await resolveFoldedEntry(entry)
+    if (resolution.state === 'pending') {
+      pendingFolded.add(entry)
+      return
+    }
+    pendingFolded.delete(entry)
+    if (resolution.state === 'resolved') {
+      approved.set(keyOf(resolution.path), resolution.path)
+    }
+  }
 
   // The reachable Worker owns writes, including overlapping approval requests.
   // Serialize this store's read/merge/replace operations across async gaps.
@@ -190,14 +276,26 @@ export function createApprovedWorkspaceStoreForPath(
     return next
   }
 
+  const writeCurrent = async (): Promise<string | null> =>
+    await writeSnapshot(
+      storePath,
+      [...approved.values(), ...pendingFolded],
+      pendingFolded.size === 0,
+    )
+
   const mergeSnapshot = async (): Promise<void> => {
     const snapshot = await readSnapshot(storePath)
-    if (snapshot) {
-      const normalizedRoots = await Promise.all(
-        snapshot.roots.map(root => normalizePathForComparison(root)),
-      )
-      normalizedRoots.forEach(root => approvedRoots.add(root))
+    readFoldedFile = false
+    if (!snapshot) {
+      return
     }
+    if (platform === 'win32' && !snapshot.exact) {
+      readFoldedFile = true
+      await Promise.all(snapshot.roots.map(adoptFoldedEntry))
+      return
+    }
+    const canonical = await Promise.all(snapshot.roots.map(root => canonicalOf(root)))
+    canonical.forEach(({ key, spelling }) => approved.set(key, spelling))
   }
 
   const refreshIfChanged = (): Promise<void> =>
@@ -210,7 +308,21 @@ export function createApprovedWorkspaceStoreForPath(
       // cause one extra refresh, but cannot hide a newer file behind an old cache.
       await mergeSnapshot()
       lastReadIdentity = identity
+      if (readFoldedFile) {
+        // Write the exact spellings back with the marker, so the migration happens once.
+        lastReadIdentity = (await writeCurrent()) ?? identity
+      }
     })
+
+  const retryPendingFolded = (): Promise<void> =>
+    pendingFolded.size === 0
+      ? Promise.resolve()
+      : enqueueIo(async () => {
+          await Promise.all([...pendingFolded].map(adoptFoldedEntry))
+          if (pendingFolded.size === 0) {
+            lastReadIdentity = (await writeCurrent()) ?? lastReadIdentity
+          }
+        })
 
   const loadOnce = async (): Promise<void> => {
     if (loadPromise) {
@@ -224,12 +336,12 @@ export function createApprovedWorkspaceStoreForPath(
 
   const persist = async (): Promise<void> => {
     await mergeSnapshot()
-    lastReadIdentity = await writeSnapshot(storePath, [...approvedRoots])
+    lastReadIdentity = await writeCurrent()
   }
 
-  const contains = (targetPath: string): boolean => {
-    for (const root of approvedRoots) {
-      if (isPathWithinRoot(root, targetPath)) {
+  const contains = (targetKey: string): boolean => {
+    for (const rootKey of approved.keys()) {
+      if (isKeyWithin(api, rootKey, targetKey)) {
         return true
       }
     }
@@ -245,17 +357,17 @@ export function createApprovedWorkspaceStoreForPath(
 
       await loadOnce()
 
-      const normalized = await normalizePathForComparison(trimmed)
+      const { key, spelling } = await canonicalOf(trimmed)
       if (options?.persist === false) {
-        approvedRoots.add(normalized)
+        approved.set(key, spelling)
         return
       }
 
       await enqueueIo(async () => {
-        if (approvedRoots.has(normalized)) {
+        if (approved.has(key)) {
           return
         }
-        approvedRoots.add(normalized)
+        approved.set(key, spelling)
         await persist()
       })
     },
@@ -269,17 +381,20 @@ export function createApprovedWorkspaceStoreForPath(
 
       await loadOnce()
 
-      const normalized = [...new Set(await Promise.all(trimmed.map(normalizePathForComparison)))]
+      const canonical = new Map<string, string>()
+      for (const entry of await Promise.all(trimmed.map(root => canonicalOf(root)))) {
+        canonical.set(entry.key, entry.spelling)
+      }
       // Shortest first, so a root inside another new root is covered by it. Each check walks the
       // path's ancestors against the set: no pairwise comparison between roots.
-      normalized.sort((left, right) => left.length - right.length)
+      const ordered = [...canonical].sort(([left], [right]) => left.length - right.length)
       await enqueueIo(async () => {
         let added = false
-        for (const rootPath of normalized) {
-          if (isApprovedOrCovered(approvedRoots, rootPath)) {
+        for (const [key, spelling] of ordered) {
+          if (isApprovedOrCovered(api, approved, key)) {
             continue
           }
-          approvedRoots.add(rootPath)
+          approved.set(key, spelling)
           added = true
         }
         if (added) {
@@ -295,7 +410,7 @@ export function createApprovedWorkspaceStoreForPath(
 
       await loadOnce()
 
-      const resolvedTarget = normalizeResolvedPathForComparison(trimmed)
+      const resolvedTarget = keyOf(trimmed)
       if (contains(resolvedTarget)) {
         return true
       }
@@ -305,7 +420,12 @@ export function createApprovedWorkspaceStoreForPath(
         return true
       }
 
-      const canonicalTarget = await normalizePathForComparison(trimmed)
+      await retryPendingFolded()
+      if (contains(resolvedTarget)) {
+        return true
+      }
+
+      const canonicalTarget = (await canonicalOf(trimmed)).key
       return canonicalTarget !== resolvedTarget && contains(canonicalTarget)
     },
   }

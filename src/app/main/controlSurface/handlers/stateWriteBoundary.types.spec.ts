@@ -44,7 +44,7 @@ describe('the state-write boundary', () => {
   it('declares no raw state write on the renderer API (#889)', () => {
     type Persistence = OpenCoveApi['persistence']
 
-    expectTypeOf<Persistence>().not.toHaveProperty('writeWorkspaceStateRaw')
+    expectTypeOf<keyof Persistence>().extract<'writeWorkspaceStateRaw'>().toBeNever()
     expectTypeOf<Persistence>().toHaveProperty('writeAppState')
 
     const persistence = {} as Persistence

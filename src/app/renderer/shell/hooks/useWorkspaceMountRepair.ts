@@ -5,7 +5,6 @@ import {
   repairWorkspaceSpaces,
   resolveSpaceMountContext,
 } from '@contexts/workspace/presentation/renderer'
-import { recoverNodesAwaitingApproval } from './terminalPreparationRecovery'
 import type {
   WorkspaceSpaceState,
   WorkspaceState,
@@ -303,6 +302,8 @@ export function useWorkspaceMountRepair({
                     endpointId: 'local',
                     rootPath,
                     name: workspace.name.trim().length > 0 ? workspace.name.trim() : null,
+                    // No click happened here: the mount is repaired, the root is not approved.
+                    approve: false,
                   },
                 }),
             })
@@ -335,8 +336,6 @@ export function useWorkspaceMountRepair({
 
       if (!cancelled && didCreateMount) {
         notifyTopologyChanged()
-        // mount.create approved the project root: windows that could not start in it start now.
-        void recoverNodesAwaitingApproval().catch(() => undefined)
       }
 
       if (!cancelled) {

@@ -198,8 +198,15 @@ const opencoveApi: OpenCoveApi = {
   persistence: {
     readWorkspaceStateRaw: (): Promise<string | null> =>
       invokeIpc(IPC_CHANNELS.persistenceReadWorkspaceStateRaw),
-    writeWorkspaceStateRaw: (payload: WriteWorkspaceStateRawInput): Promise<PersistWriteResult> =>
-      invokeIpc(IPC_CHANNELS.persistenceWriteWorkspaceStateRaw, payload),
+    // Test-only (#889): Main registers the handler under the same gate. Not part of `OpenCoveApi`.
+    ...(resolveOpenCoveMeta().isTest
+      ? {
+          writeWorkspaceStateRaw: (
+            payload: WriteWorkspaceStateRawInput,
+          ): Promise<PersistWriteResult> =>
+            invokeIpc(IPC_CHANNELS.persistenceWriteWorkspaceStateRaw, payload),
+        }
+      : {}),
     readAppState: (): Promise<ReadAppStateResult> =>
       invokeIpc(IPC_CHANNELS.persistenceReadAppState),
     writeAppState: (payload: WriteAppStateInput): Promise<PersistWriteResult> =>

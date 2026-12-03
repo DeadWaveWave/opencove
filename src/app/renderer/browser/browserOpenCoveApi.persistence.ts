@@ -11,11 +11,7 @@ import {
   type BrowserPersistedAppState,
 } from './browserOpenCoveApi.helpers'
 
-import {
-  persistenceWriteFailure,
-  submitPersistenceWrite,
-  classifyWriteResult,
-} from '@shared/sync/persistenceWriteOutcome'
+import { persistenceWriteFailure } from '@shared/sync/persistenceWriteOutcome'
 
 type PersistenceApi = Window['opencoveApi']['persistence']
 
@@ -43,23 +39,6 @@ export function createBrowserPersistenceApi(): PersistenceApi {
         },
         value => value === null || typeof value === 'string',
       ),
-    writeWorkspaceStateRaw: async payload => {
-      try {
-        const result = await submitPersistenceWrite(() =>
-          invokeBrowserControlSurface<import('@shared/contracts/dto').PersistWriteResult>({
-            kind: 'command',
-            id: 'sync.writeWorkspaceStateRaw',
-            payload,
-          }),
-        )
-        if (result.ok) {
-          cache.invalidateLatest()
-        }
-        return classifyWriteResult(result)
-      } catch (error) {
-        return persistenceWriteFailure(error)
-      }
-    },
     readAppState: async () => {
       const value = await invokeBrowserControlSurface<{
         revision: number

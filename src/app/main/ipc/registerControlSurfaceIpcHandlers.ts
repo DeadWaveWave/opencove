@@ -16,6 +16,7 @@ import {
   logAgentLaunchError,
   logAgentLaunchInfo,
 } from '../diagnostics/agentLaunchRuntimeDiagnostics'
+import { isTestGateEnabled } from '../../../shared/runtime/testGate'
 import { registerHandledIpc } from './handle'
 import type { IpcRegistrationDisposable } from './types'
 
@@ -67,6 +68,12 @@ export function registerControlSurfaceIpcHandlers(
     IPC_CHANNELS.controlSurfaceInvoke,
     async (event, payload: unknown): Promise<unknown> => {
       const request = normalizeInvokeRequestPayload(payload)
+
+      // The raw state write approves the roots it carries (#889): it is a test-only operation, so a
+      // renderer cannot reach it through this generic pass-through.
+      if (request.id === 'sync.writeWorkspaceStateRaw' && !isTestGateEnabled()) {
+        throw createAppError('common.forbidden')
+      }
 
       logAgentLaunchInfo(
         'control-surface-ipc-received',
