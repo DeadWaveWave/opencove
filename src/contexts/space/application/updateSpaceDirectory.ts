@@ -67,7 +67,6 @@ export function computeSpaceDirectoryUpdate<TSpace extends SpaceDirectoryRecord>
           space: { ...targetSpace, directoryPath },
           workspacePath,
           mounts: options.mounts,
-          remote: 'keep',
         }).repair?.targetMountId === null
       ? null
       : undefined
