@@ -42,6 +42,15 @@
   display: flex;
 }
 
+/* Notices that float over the body take no layout space: the box xterm fits into never changes
+   with them. The layer lets pointer events through; a notice takes them within its own box. */
+.terminal-node__overlay-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
 .terminal-node__terminal {
   flex: 1;
   width: 100%;

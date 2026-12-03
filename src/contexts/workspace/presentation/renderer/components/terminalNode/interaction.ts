@@ -14,6 +14,11 @@ export function resolveTerminalNodeInteraction(
     return null
   }
 
+  // A notice floating over the body is neither the terminal nor chrome that selects the node.
+  if (target.closest('.terminal-node__overlay-layer')) {
+    return null
+  }
+
   if (target.closest('.terminal-node__terminal')) {
     if (target.closest('button, input, select, a')) {
       return null

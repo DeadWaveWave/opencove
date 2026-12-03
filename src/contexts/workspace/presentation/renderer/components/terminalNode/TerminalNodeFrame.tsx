@@ -24,7 +24,11 @@ import type { ResizeEdges } from '../../utils/nodeFrameResize'
 
 interface TerminalNodeFrameProps {
   linkOptions?: TerminalLinkHostOptions
-  geometryFeedback?: React.ReactNode
+  /**
+   * Floats over the top edge of the body without taking layout space: a notice here must never
+   * change the size of the box the terminal fits into.
+   */
+  overlay?: React.ReactNode
   title: string
   fixedTitlePrefix?: string | null
   kind: WorkspaceNodeKind
@@ -111,7 +115,7 @@ function RecoveryAction({
 
 export function TerminalNodeFrame({
   linkOptions,
-  geometryFeedback,
+  overlay,
   title,
   fixedTitlePrefix,
   kind,
@@ -196,6 +200,14 @@ export function TerminalNodeFrame({
       onPointerUp={handleTerminalBodyPointerUp}
       onClickCapture={event => {
         if (event.button !== 0) {
+          return
+        }
+
+        // Overlay notices own their clicks: they neither release terminal focus nor select the node.
+        if (
+          event.target instanceof Element &&
+          event.target.closest('.terminal-node__overlay-layer')
+        ) {
           return
         }
 
@@ -357,7 +369,6 @@ export function TerminalNodeFrame({
         </div>
       ) : null}
 
-      {geometryFeedback}
       <WindowPlate />
       <div
         className="terminal-node__body"
@@ -394,6 +405,7 @@ export function TerminalNodeFrame({
           onToggleCaseSensitive={onFindToggleCaseSensitive}
           onToggleUseRegex={onFindToggleUseRegex}
         />
+        <div className="terminal-node__overlay-layer">{overlay}</div>
 
         {isRecoveringAgentOutput ? (
           <div className="terminal-node__recovering" role="status">

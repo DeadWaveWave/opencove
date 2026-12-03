@@ -2,6 +2,10 @@ import type { Terminal } from '@xterm/xterm'
 import type { FitAddon } from '@xterm/addon-fit'
 import { peekCachedTerminalScreenState } from './screenStateCache'
 import {
+  getTerminalGeometryFailureRecord,
+  type TerminalGeometryFailureRecord,
+} from './terminalGeometryCoordinator'
+import {
   clearPendingDetachedTerminalRendererReadForTests,
   hasPendingDetachedTerminalRendererReadForTests,
   simulateDetachedTerminalRendererReadOnceForTests,
@@ -69,6 +73,7 @@ type TerminalSelectionTestApi = {
     nextDpr: number,
   ) => TerminalRendererDprTestProjection | null
   getSize: (nodeId: string) => { cols: number; rows: number } | null
+  getGeometryFailure: (nodeId: string) => TerminalGeometryFailureRecord | null
   getRegisteredNodeIds: () => string[]
   getRuntimeSessionId: (nodeId: string) => string | null
   getViewportY: (nodeId: string) => number | null
@@ -258,6 +263,10 @@ function getTerminalSelectionTestApi(): TerminalSelectionTestApi | undefined {
           cols: terminal.cols,
           rows: terminal.rows,
         }
+      },
+      getGeometryFailure: nodeId => {
+        const terminal = terminalHandles.get(nodeId)
+        return terminal ? getTerminalGeometryFailureRecord(terminal as Terminal) : null
       },
       getRegisteredNodeIds: () => [...terminalHandles.keys()],
       getRuntimeSessionId: nodeId => terminalRuntimeSessionIds.get(nodeId) ?? null,

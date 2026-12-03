@@ -31,5 +31,9 @@
 }
 
 .terminal-node__geometry-feedback {
-  flex: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  pointer-events: auto;
 }

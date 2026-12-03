@@ -46,7 +46,7 @@ describe('terminal node styles', () => {
 
     function readRuleBodies(css: string, selector: string): string[] {
       const bodies: string[] = []
-      for (const match of css.matchAll(/([^{}]+){([^{}]*)}/g)) {
+      for (const match of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+){([^{}]*)}/g)) {
         const selectors = match[1].split(',').map(entry => entry.trim())
         if (selectors.includes(selector)) {
           bodies.push(match[2])
