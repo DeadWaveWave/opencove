@@ -194,8 +194,10 @@ export function registerWorktreeHandlers(
         spaces: workspace.spaces,
         spaceId: space.id,
         directoryPath: created.worktree.path,
-        // A worktree outside the mount root leaves the Space with no mount, so the stored state is
-        // right when it is written, not only after the next repair.
+        // A worktree outside a local mount root leaves the Space with no mount, so the stored
+        // state is right when it is written, not only after the next repair. A remote binding
+        // is never cleared (#892): the Space keeps the Worker mount and the next launch fails
+        // at the mount fence instead of running locally.
         options: { renameSpaceTo: nextSpaceName, mounts },
       })
 
