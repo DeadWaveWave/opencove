@@ -98,11 +98,12 @@ describe('TerminalNodeFrame geometry notice overlay', () => {
     const layer = body.querySelector(':scope > .terminal-node__overlay-layer')
 
     expect(layer).not.toBeNull()
-    expect(notice.parentElement).toBe(layer)
+    // The geometry notice is the last item of the notice stack, which sits in the layer.
+    expect(notice.parentElement).toBe(layer!.querySelector(':scope > .terminal-node__notices'))
     expect(Array.from(container.querySelector('.terminal-node')!.children)).not.toContain(notice)
   })
 
-  it('renders Find in the layer after the geometry notice when both show', () => {
+  it('renders Find in the layer after the notice stack, which holds the geometry notice', () => {
     const terminal = {} as never
     act(() => markTerminalGeometryCommitFailed(terminal, beginTerminalGeometryCommit(terminal)))
     const { container } = render(
@@ -113,9 +114,15 @@ describe('TerminalNodeFrame geometry notice overlay', () => {
     expect(layer.parentElement).toBe(container.querySelector('.terminal-node__body'))
     expect(
       Array.from(layer.children).map(
-        child => child.getAttribute('data-testid') ?? child.getAttribute('role'),
+        child =>
+          child.getAttribute('data-testid') ??
+          child.getAttribute('role') ??
+          child.className.split(' ')[0],
       ),
-    ).toEqual(['terminal-geometry-feedback', 'terminal-find'])
+    ).toEqual(['terminal-node__notices', 'terminal-find'])
+    expect(layer.querySelector('.terminal-node__notices')!.lastElementChild).toBe(
+      screen.getByTestId('terminal-geometry-feedback'),
+    )
   })
 
   it('keeps role=status and a keyboard-reachable Retry sizing button', () => {

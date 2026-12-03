@@ -79,7 +79,8 @@ describe('terminal node styles', () => {
       // A stretched flex item spans the body width, as the in-flow notice did.
       expect(notice).not.toMatch(/\balign-self:/)
       expect(notice).not.toMatch(/\b(position|width|max-width|left|right):/)
-      expect(notice).toMatch(/\bpointer-events:\s*auto\b/)
+      // Pointer events come from the stack wrapper (S1), not from the notice itself.
+      expect(notice).not.toMatch(/\bpointer-events:/)
       // Find is a stack item, not a second absolutely positioned layer.
       expect(find).not.toMatch(/\bposition:\s*absolute\b/)
       expect(find).toMatch(/\balign-self:\s*flex-end\b/)
@@ -88,12 +89,62 @@ describe('terminal node styles', () => {
       expect(find).toMatch(/\bwidth:\s*min\(430px,\s*calc\(100% - 16px\)\)/)
     })
 
-    it('backs the translucent warning surface with an opaque layer so terminal rows do not show through', () => {
-      const notice = readRuleBodies(allStyles(), '.terminal-node__geometry-feedback').join('\n')
+    it('S1: the notice stack is capped at 40% of the body and scrolls inside the cap', () => {
+      const stack = readRuleBodies(allStyles(), '.terminal-node__notices').join('\n')
 
-      expect(notice).toMatch(
-        /\bbackground:\s*linear-gradient\(var\(--cove-warning-surface\),\s*var\(--cove-warning-surface\)\),\s*var\(--cove-terminal-background\)/,
-      )
+      expect(stack).toMatch(/\bmax-height:\s*40%/)
+      expect(stack).toMatch(/\boverflow-y:\s*auto\b/)
+      expect(stack).toMatch(/\boverscroll-behavior:\s*contain\b/)
+      expect(stack).toMatch(/\bpointer-events:\s*auto\b/)
+      expect(stack).toMatch(/\bflex:\s*none\b/)
+      expect(stack).toMatch(/\bdisplay:\s*flex\b/)
+      expect(stack).toMatch(/\bflex-direction:\s*column\b/)
+      // The wrapper itself takes no space when empty: no padding, border or margin.
+      expect(stack).not.toMatch(/\b(padding|border|margin)[a-z-]*:/)
+    })
+
+    it.each(['.terminal-node__recovery-issue', '.terminal-node__error'])(
+      'S2: %s floats over text on an opaque backing of the terminal background',
+      selector => {
+        const rule = readRuleBodies(allStyles(), selector).join('\n')
+
+        expect(rule).toMatch(
+          /\bbackground:\s*linear-gradient\(var\(--[\w-]+\),\s*var\(--[\w-]+\)\),\s*var\(--cove-terminal-background\)/,
+        )
+      },
+    )
+
+    it('S3: the terminal container paints in its own stacking context under the layer', () => {
+      const css = ['terminal-node.css', 'terminal-node.webgl-layout.css']
+        .map(readRendererStyle)
+        .join('\n')
+      const terminal = readRuleBodies(css, '.terminal-node__terminal').join('\n')
+
+      expect(terminal).toMatch(/\bcontain:\s*paint\b/)
+    })
+
+    it('S4: the title bar keeps a fixed height that nothing can squeeze', () => {
+      const header = readRuleBodies(
+        readRendererStyle('theme-components.css'),
+        "[data-cove-part='window-header']",
+      ).join('\n')
+
+      expect(header).toMatch(/\bheight:\s*var\(--cove-node-header-height\)/)
+      expect(header).toMatch(/\bmin-height:\s*var\(--cove-node-header-height\)/)
+      expect(header).toMatch(/\bflex-basis:\s*var\(--cove-node-header-height\)/)
+      expect(header).toMatch(/\bflex-shrink:\s*0\b/)
+    })
+
+    it('S5: the window is a flex column and the body takes what the title bar leaves', () => {
+      const css = allStyles()
+      const node = readRuleBodies(css, '.terminal-node').join('\n')
+      const body = readRuleBodies(css, '.terminal-node__body').join('\n')
+
+      expect(node).toMatch(/\bdisplay:\s*flex\b/)
+      expect(node).toMatch(/\bflex-direction:\s*column\b/)
+      expect(body).toMatch(/\bflex:\s*1\b/)
+      expect(body).toMatch(/\bmin-height:\s*0\b/)
+      expect(body).toMatch(/\bposition:\s*relative\b/)
     })
 
     it('keeps the notice look: it still wears the shared warning surface rules', () => {
