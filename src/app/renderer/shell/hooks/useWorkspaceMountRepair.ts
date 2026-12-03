@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore, type AppStoreState } from '../store/useAppStore'
+import { resolveSpaceMountContext } from '@contexts/space/application/resolveSpaceMountContext'
+import { normalizeComparablePath } from '@contexts/space/application/spaceBoundaryPolicy'
 import { repairWorkspaceSpaces } from '@contexts/workspace/presentation/renderer'
 import { recoverNodesAwaitingApproval } from './terminalPreparationRecovery'
 import type {
@@ -7,7 +9,7 @@ import type {
   WorkspaceState,
 } from '@contexts/workspace/presentation/renderer/types'
 import type { CreateMountResult, ListMountsResult } from '@shared/contracts/dto'
-import { isAbsolutePath, normalizeSlashes } from '../utils/pathHelpers'
+import { isAbsolutePath } from '../utils/pathHelpers'
 import { isAllocateProjectPlaceholderPath } from '../utils/projectPlaceholderPath'
 import { notifyTopologyChanged } from '../utils/topologyEvents'
 
@@ -76,61 +78,50 @@ async function waitForControlSurfaceReady(options?: { timeoutMs?: number }): Pro
   return await poll()
 }
 
-function normalizeComparablePath(value: string, options?: { lowercase?: boolean }): string {
-  const normalized = normalizeSlashes(value.trim()).replace(/\/+$/, '')
-  return options?.lowercase ? normalized.toLowerCase() : normalized
-}
-
-function isPathWithinRoot(
-  rootPath: string,
-  candidatePath: string,
-  options?: { lowercase?: boolean },
-) {
-  const root = normalizeComparablePath(rootPath, options)
-  const candidate = normalizeComparablePath(candidatePath, options)
-  if (root.length === 0 || candidate.length === 0) {
-    return false
-  }
-
-  if (root === candidate) {
-    return true
-  }
-
-  if (!candidate.startsWith(root)) {
-    return false
-  }
-
-  const boundary = candidate[root.length]
-  return boundary === '/'
-}
-
-function resolveMountIdForSpace(options: {
-  directoryPath: string
+/**
+ * The binding of a Space under the one mount invariant (the domain resolver): the mount whose root
+ * contains the directory, no mount when none does, and a remote binding is kept. A Space with no
+ * directory, or whose directory is the placeholder root of a project not yet allocated, is bound to
+ * the first mount and takes its root as the directory.
+ */
+function repairSpaceBinding(options: {
+  space: WorkspaceSpaceState
+  rootPath: string
   mounts: ListMountsResult['mounts']
-  lowercase?: boolean
-}): string {
-  if (options.mounts.length === 0) {
-    return ''
+  placeholderPath: boolean
+}): WorkspaceSpaceState {
+  const { space, rootPath, mounts, placeholderPath } = options
+  const currentMountId = space.targetMountId?.trim() ?? ''
+  const hasDirectory = space.directoryPath.trim().length > 0
+  const takesMountRoot =
+    !hasDirectory ||
+    (placeholderPath &&
+      normalizeComparablePath(space.directoryPath) === normalizeComparablePath(rootPath))
+  if (
+    !hasDirectory &&
+    currentMountId.length > 0 &&
+    mounts.some(mount => mount.mountId === currentMountId) &&
+    !placeholderPath
+  ) {
+    return space
   }
 
-  const directoryPath = options.directoryPath.trim()
-  if (directoryPath.length === 0) {
-    return options.mounts[0].mountId
+  const resolved = resolveSpaceMountContext({
+    space: { ...space, directoryPath: takesMountRoot ? '' : space.directoryPath },
+    workspacePath: rootPath,
+    mounts,
+    fallbackToFirstMount: takesMountRoot,
+    remote: 'keep',
+  })
+  const targetMountId = resolved.mount?.mountId ?? null
+  const directoryPath = takesMountRoot
+    ? (resolved.mount?.rootPath ?? space.directoryPath)
+    : space.directoryPath
+  if (targetMountId === (space.targetMountId ?? null) && directoryPath === space.directoryPath) {
+    return space
   }
 
-  let best: { mountId: string; rootPathLength: number } | null = null
-  for (const mount of options.mounts) {
-    if (!isPathWithinRoot(mount.rootPath, directoryPath, { lowercase: options.lowercase })) {
-      continue
-    }
-
-    const length = normalizeComparablePath(mount.rootPath, { lowercase: options.lowercase }).length
-    if (!best || length > best.rootPathLength) {
-      best = { mountId: mount.mountId, rootPathLength: length }
-    }
-  }
-
-  return best?.mountId ?? options.mounts[0].mountId
+  return { ...space, targetMountId, directoryPath }
 }
 
 /**
@@ -264,7 +255,6 @@ export function useWorkspaceMountRepair({
         return
       }
 
-      const lowercase = window.opencoveApi?.meta?.platform === 'win32'
       let didCreateMount = false
       const repairedSpacesByWorkspaceId = new Map<string, WorkspaceSpaceState[]>()
 
@@ -329,55 +319,10 @@ export function useWorkspaceMountRepair({
             return
           }
 
-          const mountIds = new Set(mountResult.mounts.map(mount => mount.mountId))
           const placeholderPath = isAllocateProjectPlaceholderPath(rootPath, workspace.id)
-
-          const repairedSpaces = workspace.spaces.map(space => {
-            const shouldRepairMount =
-              !space.targetMountId || !mountIds.has(space.targetMountId.trim())
-
-            if (!shouldRepairMount && !placeholderPath) {
-              return space
-            }
-
-            const mountId = resolveMountIdForSpace({
-              directoryPath: space.directoryPath,
-              mounts: mountResult.mounts,
-              lowercase,
-            })
-
-            let directoryPath = space.directoryPath
-            if (directoryPath.trim().length === 0) {
-              const mount = mountResult.mounts.find(item => item.mountId === mountId) ?? null
-              directoryPath = mount?.rootPath ?? directoryPath
-            } else if (
-              placeholderPath &&
-              normalizeComparablePath(directoryPath, { lowercase }) ===
-                normalizeComparablePath(rootPath, { lowercase })
-            ) {
-              const mount = mountResult.mounts.find(item => item.mountId === mountId) ?? null
-              directoryPath = mount?.rootPath ?? directoryPath
-            }
-
-            const nextTargetMountId = mountId.length > 0 ? mountId : (space.targetMountId ?? null)
-            const normalizedTargetMountId =
-              nextTargetMountId && nextTargetMountId.trim().length > 0
-                ? nextTargetMountId.trim()
-                : null
-
-            if (
-              normalizedTargetMountId === space.targetMountId &&
-              directoryPath === space.directoryPath
-            ) {
-              return space
-            }
-
-            return {
-              ...space,
-              targetMountId: normalizedTargetMountId,
-              directoryPath,
-            }
-          })
+          const repairedSpaces = workspace.spaces.map(space =>
+            repairSpaceBinding({ space, rootPath, mounts: mountResult.mounts, placeholderPath }),
+          )
 
           const didRepairSpaces = repairedSpaces.some(
             (space, index) => space !== workspace.spaces[index],

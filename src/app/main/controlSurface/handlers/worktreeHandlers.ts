@@ -5,6 +5,7 @@ import {
   worktreeArchiveOperation,
 } from '../../../../shared/contracts/controlSurface/operations/domains/worktree'
 import type { ControlSurface } from '../controlSurface'
+import type { WorkerTopologyStore } from '../topology/topologyStore'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
 import { normalizePersistedAppState } from '../../../../platform/persistence/sqlite/normalize'
 import type { ApprovedWorkspaceStore } from '../../../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
@@ -31,6 +32,7 @@ import {
 } from '../../../../contexts/worktree/infrastructure/git/GitWorktreeService'
 import { getGitDefaultBranch } from '../../../../contexts/worktree/infrastructure/git/GitWorktreeDefaultBranch'
 import { suggestWorktreeNames } from '../../../../contexts/worktree/infrastructure/git/WorktreeNameSuggester'
+import { resolveSpaceMountContext } from '../../../../contexts/space/application/resolveSpaceMountContext'
 import { computeSpaceDirectoryUpdate } from '../../../../contexts/space/application/updateSpaceDirectory'
 import { resolveWorktreesRoot } from '../../../../contexts/worktree/application/resolveWorktreesRoot'
 import { randomUUID } from 'node:crypto'
@@ -78,6 +80,7 @@ export function registerWorktreeHandlers(
   deps: {
     approvedWorkspaces: ApprovedWorkspaceStore
     getPersistenceStore: () => Promise<PersistenceStore>
+    topology: Pick<WorkerTopologyStore, 'listMounts'>
     gitWorktreePort?: GitWorktreePort
   },
 ): void {
@@ -176,6 +179,8 @@ export function registerWorktreeHandlers(
         })
       }
 
+      const { mounts } = await deps.topology.listMounts({ projectId: workspace.id })
+
       const branchName = resolveCandidateBranchName(space.name, payload.name ?? null)
       const created = await createGitWorktreeUseCase(gitWorktreePort, {
         repoPath,
@@ -185,12 +190,23 @@ export function registerWorktreeHandlers(
       await deps.approvedWorkspaces.registerRoot(created.worktree.path)
 
       const nextSpaceName = created.worktree.branch?.trim() || branchName
+      // A worktree outside the mount root leaves the Space with no mount (the one mount invariant),
+      // so the stored state is right when it is written, not only after the next repair.
+      const mountAfter = resolveSpaceMountContext({
+        space: { ...space, directoryPath: created.worktree.path },
+        workspacePath: workspace.path,
+        mounts,
+        remote: 'keep',
+      })
       const update = computeSpaceDirectoryUpdate({
         workspacePath: workspace.path,
         spaces: workspace.spaces,
         spaceId: space.id,
         directoryPath: created.worktree.path,
-        options: { renameSpaceTo: nextSpaceName },
+        options: {
+          renameSpaceTo: nextSpaceName,
+          ...(mountAfter.repair?.targetMountId === null ? { targetMountId: null } : {}),
+        },
       })
 
       if (!update) {

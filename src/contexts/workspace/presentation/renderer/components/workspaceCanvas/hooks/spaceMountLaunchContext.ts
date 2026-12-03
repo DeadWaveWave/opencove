@@ -106,11 +106,14 @@ export async function resolveSpaceMountLaunchContext(options: {
   space: WorkspaceSpaceState | null
   commitSpaceRepair?: SpaceRepairCommitter
   fallbackToFirstMount?: boolean
+  remote?: 'keep'
 }): Promise<{
   space: WorkspaceSpaceState | null
   mount: MountDto | null
   mountId: string | null
   workingDirectory: string
+  /** False when `mount.list` was not asked or not available: no mount then means no answer. */
+  mountsListed: boolean
 }> {
   const normalizedWorkspacePath =
     typeof options.workspacePath === 'string' ? options.workspacePath : ''
@@ -130,6 +133,7 @@ export async function resolveSpaceMountLaunchContext(options: {
       mount: null,
       mountId: null,
       workingDirectory: fallbackWorkingDirectory,
+      mountsListed: false,
     }
   }
 
@@ -144,6 +148,7 @@ export async function resolveSpaceMountLaunchContext(options: {
       mount: null,
       mountId: null,
       workingDirectory: fallbackWorkingDirectory,
+      mountsListed: false,
     }
   }
 
@@ -156,6 +161,7 @@ export async function resolveSpaceMountLaunchContext(options: {
     workspacePath: normalizedWorkspacePath,
     mounts,
     fallbackToFirstMount: options.fallbackToFirstMount,
+    remote: options.remote,
   })
   const repairedSpace = applySpaceMountRepair({
     space: options.space,
@@ -168,5 +174,6 @@ export async function resolveSpaceMountLaunchContext(options: {
     mount: resolved.mount,
     mountId: resolved.mount?.mountId ?? null,
     workingDirectory: resolved.workingDirectory,
+    mountsListed: true,
   }
 }
