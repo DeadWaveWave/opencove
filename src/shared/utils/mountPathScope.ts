@@ -9,7 +9,8 @@
  *   but only to rebase the directory onto the root's own spelling (`rebaseOntoRoot`). The folded
  *   match grants nothing: a case-sensitive parent can hold `Repo` and `repo` side by side.
  * - Shapes this parser does not model (device and long-path prefixes, relative and drive-relative
- *   paths, empty input, non-`file` URIs, malformed escapes) do not parse, so they are `outside`.
+ *   paths, empty input, non-`file` URIs, malformed escapes, and Windows segments that Win32 would
+ *   rewrite: a trailing dot or space, all dots) do not parse, so they are `outside`.
  */
 
 export type ScopePathKind = 'drive' | 'unc' | 'posix'
@@ -50,7 +51,24 @@ function resolveDotSegments(rawSegments: string[]): string[] | null {
   return segments
 }
 
+/**
+ * Win32 drops a trailing dot or space from every segment before it reads `..`, so `Repo\.. \x` can
+ * leave `Repo` and `Repo\x.\y` is `Repo\x\y`. No such name can be created through Win32, so no real
+ * path is lost; a lexical "inside" that Win32 might read as a parent is never accepted.
+ */
+function hasWin32StrippedSegment(rawSegments: string[]): boolean {
+  return rawSegments.some(
+    segment =>
+      segment !== '.' &&
+      segment !== '..' &&
+      (/[. ]$/.test(segment) || (segment.length > 0 && /^\.+$/.test(segment))),
+  )
+}
+
 function build(kind: ScopePathKind, anchor: string, rawSegments: string[]): ScopePath | null {
+  if (kind !== 'posix' && hasWin32StrippedSegment(rawSegments)) {
+    return null
+  }
   const segments = resolveDotSegments(rawSegments)
   if (!segments) {
     return null

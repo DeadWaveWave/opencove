@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { DEFAULT_UI_LANGUAGE, type UiLanguage } from '@contexts/settings/domain/agentSettings'
+import { isSpaceOutsideWorkerMountError } from '@shared/errors/terminalSpawnError'
 import { en } from './locales/en'
 import type { TranslationDictionary } from './locales/schema'
 import { zhCN } from './locales/zh-CN'
@@ -74,6 +75,17 @@ export function getActiveUiLanguage(): UiLanguage {
 
 export function translate(key: string, options?: TranslateOptions): string {
   return translateForLanguage(activeLanguage, key, options)
+}
+
+/**
+ * The refusal to launch in a Space whose folder is outside its Worker's mount, in the UI language, or
+ * null for any other error. The one mapping every renderer error formatter uses (#892): the registry
+ * text is English only and must never reach a zh-CN window.
+ */
+export function translateSpaceOutsideWorkerMountError(error: unknown): string | null {
+  return isSpaceOutsideWorkerMountError(error)
+    ? translate('messages.spaceOutsideWorkerMount')
+    : null
 }
 
 const I18nContext = createContext<{

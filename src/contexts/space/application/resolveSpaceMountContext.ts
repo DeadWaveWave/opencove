@@ -1,3 +1,4 @@
+import { toFileUri } from '../../filesystem/domain'
 import type { MountDto } from '@shared/contracts/dto'
 import type { SpaceBoundary } from '@shared/types/spaceBoundary'
 import {
@@ -149,8 +150,14 @@ export function resolveSpaceMountContext(options: {
     boundaryScope !== null && boundaryScopeRoot !== null
       ? {
           rootPath: boundaryScopeRoot,
+          // The URI follows the path: a root rebased onto the mount's spelling must not keep the
+          // old spelling's URI, which the mount fence would refuse (I2).
           rootUri:
-            boundaryScope.rootUri.trim().length > 0 ? boundaryScope.rootUri : fallbackMount.rootUri,
+            boundaryScopeRoot !== boundaryScope.rootPath
+              ? toFileUri(boundaryScopeRoot)
+              : boundaryScope.rootUri.trim().length > 0
+                ? boundaryScope.rootUri
+                : fallbackMount.rootUri,
         }
       : {
           rootPath: fallbackMount.rootPath,

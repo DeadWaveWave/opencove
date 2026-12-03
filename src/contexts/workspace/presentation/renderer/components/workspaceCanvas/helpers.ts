@@ -1,5 +1,9 @@
 import type { Node, ReactFlowInstance } from '@xyflow/react'
-import { translate, type TranslateFn } from '@app/renderer/i18n'
+import {
+  translate,
+  translateSpaceOutsideWorkerMountError,
+  type TranslateFn,
+} from '@app/renderer/i18n'
 import { AGENT_PROVIDER_LABEL, type AgentProvider } from '@contexts/settings/domain/agentSettings'
 import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
 import { useAppStore } from '@app/renderer/shell/store/useAppStore'
@@ -400,6 +404,10 @@ export function toMountBindingFailureMessage(
 
 export function toErrorMessage(error: unknown): string {
   if (error instanceof OpenCoveAppError || isAppErrorDescriptor(error)) {
+    const outsideWorkerMount = translateSpaceOutsideWorkerMountError(error)
+    if (outsideWorkerMount) {
+      return outsideWorkerMount
+    }
     if (error.code === 'agent.managed_launch_commit_failed') {
       return translate('messages.managedAgentLaunchUncertain')
     }

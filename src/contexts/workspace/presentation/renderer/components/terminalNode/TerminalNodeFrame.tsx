@@ -312,6 +312,12 @@ export function TerminalNodeFrame({
           ) : null}
         </div>
       ) : null}
+      {recoveryIssue === 'space_outside_worker_mount' ? (
+        // The Worker may be fine: nothing to reconnect or retry, only a mount or a folder to change.
+        <div className="terminal-node__recovery-issue" role="status">
+          <span>{t('messages.spaceOutsideWorkerMount')}</span>
+        </div>
+      ) : null}
       {showsApprovalPrompt ? (
         <div className="terminal-node__recovery-issue" role="status">
           <span>

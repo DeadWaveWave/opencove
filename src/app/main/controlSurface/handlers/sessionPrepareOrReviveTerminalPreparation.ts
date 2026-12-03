@@ -48,6 +48,29 @@ export async function prepareTerminalNode(options: {
     space: options.space,
     cwd,
   })
+  if (launchContext.resolution === 'outside_mount') {
+    // The Worker may be fine: reconnecting cannot help, so no Worker binding is written, nothing
+    // starts, and the window says why (no Retry).
+    return toPreparedNodeResult(options.node, {
+      recoveryState: 'fallback_terminal',
+      sessionId: '',
+      isLiveSessionReattach: false,
+      profileId: resolveNodeProfileId(options.node),
+      runtimeKind: resolveNodeRuntimeKind(options.node),
+      status: null,
+      startedAt: null,
+      endedAt: null,
+      exitCode: null,
+      lastError: null,
+      recoveryIssue: 'space_outside_worker_mount',
+      scrollback,
+      terminalGeometry: options.node.terminalGeometry,
+      workerBinding: options.node.workerBinding,
+      executionDirectory: normalizeOptionalString(options.node.executionDirectory),
+      expectedDirectory: normalizeOptionalString(options.node.expectedDirectory),
+      agent: null,
+    })
+  }
   if (launchContext.resolution === 'unresolved_remote') {
     return toPreparedNodeResult(options.node, {
       recoveryState: 'fallback_terminal',

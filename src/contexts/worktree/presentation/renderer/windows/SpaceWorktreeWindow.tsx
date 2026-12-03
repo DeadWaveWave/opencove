@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import type { CreateGitWorktreeBranchMode, GitWorktreeInfo } from '@shared/contracts/dto'
 import { SpaceWorktreeGuardWindow, type SpaceWorktreeGuardState } from './SpaceWorktreeGuardWindow'
@@ -106,6 +106,10 @@ export function SpaceWorktreeWindow({
   })
 
   const spaceIdentity = space?.id ?? null
+  const latestSpaceRef = useRef(space)
+  useEffect(() => {
+    latestSpaceRef.current = space
+  }, [space])
 
   useEffect(() => {
     if (!spaceId || !spaceIdentity) {
@@ -211,17 +215,16 @@ export function SpaceWorktreeWindow({
         const resolvedSpaceName =
           created.worktree.branch?.trim() || pending.branchMode.name.trim() || undefined
         // Only a LOCAL binding is cleared with the directory. A Worker's binding is never cleared by a
-        // directory write (#892); without a `mount.list` answer nothing is cleared and the mount
-        // repair clears a local binding later.
-        const mounts =
-          space?.targetMountId && workspaceId
-            ? await listProjectMountsForWorktree(workspaceId)
-            : null
+        // directory write (#892). Without a `mount.list` answer (it fails or times out) nothing is
+        // cleared and the mount repair clears a local binding later. The Space is read after the
+        // wait: it may have been rebound meanwhile.
+        const mounts = space?.targetMountId ? await listProjectMountsForWorktree(workspaceId) : null
+        const currentSpace = latestSpaceRef.current ?? space
         const targetMountOptions =
-          space &&
+          currentSpace &&
           mounts &&
           resolveSpaceMountContext({
-            space: { ...space, directoryPath: created.worktree.path },
+            space: { ...currentSpace, directoryPath: created.worktree.path },
             workspacePath,
             mounts,
           }).repair?.targetMountId === null

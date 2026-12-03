@@ -4,6 +4,7 @@ import {
 } from '../../../../shared/utils/nodeNearFrame'
 import type { CreateNodeInput } from '../../../../shared/contracts/dto'
 import { createAppError } from '../../../../shared/errors/appError'
+import { createTerminalSpawnApplicationError } from '../../../../shared/errors/terminalSpawnError'
 import { resolveSpaceMountContext } from '../../../space/application/resolveSpaceMountContext'
 import { findNodeForNodeControl } from './nodeDtos'
 import type { NodeControlNode } from './nodeControlState'
@@ -71,6 +72,11 @@ export async function resolveNodeCreationTarget(
         debugMessage: 'Space belongs to another project.',
       })
     }
+    // A Space bound to a Worker whose mount does not hold its folder is refused here, before any
+    // launch, with the one registry reason the other launch paths use (#892).
+    if (resolved.mount && !resolved.withinMount) {
+      throw createTerminalSpawnApplicationError('space_outside_worker_mount')
+    }
     return resolved
   }
   const workspace = state.workspaces.find(item => item.id === input.projectId)
@@ -100,5 +106,6 @@ export async function resolveNodeCreationTarget(
     mount: context.mount,
     workingDirectory: context.workingDirectory,
     endpoint,
+    withinMount: context.withinMount,
   }
 }

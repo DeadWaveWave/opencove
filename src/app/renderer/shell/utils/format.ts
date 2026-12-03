@@ -4,7 +4,11 @@ import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import { agentSpawnErrorPresentation } from '@shared/errors/agentSpawnError'
 import { nodeParentErrorPresentation } from '@shared/errors/nodeParentError'
 import { initialPromptErrorPresentation } from '@shared/errors/initialPromptFeedback'
-import { getActiveUiLanguage, translate } from '@app/renderer/i18n'
+import {
+  getActiveUiLanguage,
+  translate,
+  translateSpaceOutsideWorkerMountError,
+} from '@app/renderer/i18n'
 import {
   formatAppErrorMessage,
   isAppErrorDescriptor,
@@ -49,6 +53,10 @@ export function toErrorMessage(error: unknown): string {
       const options = { token: initialPrompt.token }
       return `${translate(`messages.${initialPrompt.key}`, options)} ${translate(`messages.${initialPrompt.key}Hint`, options)}`
     }
+    const outsideWorkerMount = translateSpaceOutsideWorkerMountError(error)
+    if (outsideWorkerMount) {
+      return outsideWorkerMount
+    }
     if (error.code === 'common.invalid_input') {
       const reason = (error.details as { reason?: string } | undefined)?.reason
       if (reason === 'initial_prompt_contains_nul') {
@@ -56,9 +64,6 @@ export function toErrorMessage(error: unknown): string {
       }
       if (reason === 'invalid_spawn_arguments') {
         return translate('messages.invalidSpawnArguments')
-      }
-      if (reason === 'space_outside_worker_mount') {
-        return translate('messages.spaceOutsideWorkerMount')
       }
       if (reason === 'wsl_arguments_unsupported') {
         return translate('messages.wslArgumentsUnsupported')

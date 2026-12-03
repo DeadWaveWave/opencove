@@ -27,6 +27,8 @@ export interface ResolvedSpaceForNodeControl {
   workingDirectory: string
   endpoint: WorkerEndpointDto
   mount: MountDto | null
+  /** False when the Space is bound to a Worker mount that does not hold its folder (#892). */
+  withinMount: boolean
 }
 
 export interface SpaceLocatorResolverDeps {
@@ -136,7 +138,7 @@ function resolveMountForSpace(
   space: Space,
   mountsByProject: Map<string, MountDto[]>,
   localEndpoint: WorkerEndpointDto,
-): { mount: MountDto | null; endpointId: string; workingDirectory: string } {
+): { mount: MountDto | null; endpointId: string; workingDirectory: string; withinMount: boolean } {
   const resolved = resolveSpaceMountContext({
     space,
     workspacePath: workspace.path,
@@ -147,6 +149,7 @@ function resolveMountForSpace(
     mount: resolved.mount,
     endpointId: resolved.mount?.endpointId ?? localEndpoint.endpointId,
     workingDirectory: resolved.workingDirectory,
+    withinMount: resolved.withinMount,
   }
 }
 
@@ -180,6 +183,7 @@ async function enumerateResolvedSpaces(
         workingDirectory: resolved.workingDirectory,
         endpoint,
         mount: resolved.mount,
+        withinMount: resolved.withinMount,
       })
     }
   }
