@@ -422,17 +422,12 @@ export class BrowserPtyClient {
   public async presentationSnapshot(
     payload: PresentationSnapshotTerminalInput,
   ): Promise<PresentationSnapshotTerminalResult> {
-    const { windowsPty: reportedWindowsPty, ...reported } =
-      await invokeBrowserControlSurface<PresentationSnapshotTerminalResult>({
-        kind: 'query',
-        id: 'session.presentationSnapshot',
-        payload,
-      })
-    const windowsPty = normalizeWindowsPty(reportedWindowsPty)
-    const snapshot: PresentationSnapshotTerminalResult = {
-      ...reported,
-      ...(windowsPty !== undefined ? { windowsPty } : {}),
-    }
+    const reported = await invokeBrowserControlSurface<PresentationSnapshotTerminalResult>({
+      kind: 'query',
+      id: 'session.presentationSnapshot',
+      payload,
+    })
+    const snapshot = normalizeReportedSnapshot(reported)
 
     const existing = this.attachedSessions.get(payload.sessionId)
     if (existing) {
@@ -496,4 +491,16 @@ export class BrowserPtyClient {
       this.metadataListeners.delete(listener)
     }
   }
+}
+
+/** A real snapshot gets its windowsPty normalized (unknown when absent or malformed); anything else is returned as it came. */
+function normalizeReportedSnapshot(
+  reported: PresentationSnapshotTerminalResult,
+): PresentationSnapshotTerminalResult {
+  if (!reported || typeof reported !== 'object') {
+    return reported
+  }
+  const { windowsPty: reportedWindowsPty, ...rest } = reported
+  const windowsPty = normalizeWindowsPty(reportedWindowsPty)
+  return { ...rest, ...(windowsPty !== undefined ? { windowsPty } : {}) }
 }

@@ -248,6 +248,8 @@ export class PtyStreamHub {
       session,
       replayWindowMaxBytes: this.replayWindowMaxBytes,
       onChunk: (seq, data) => {
+        // The handshake can arrive after the mirror was created; no chunk is parsed with a stale value.
+        this.applyHostWindowsPty(session)
         void session.presentationSession.applyOutput(seq, data)
         this.broadcast.data(session.sessionId, seq, data)
       },

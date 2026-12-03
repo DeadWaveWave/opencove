@@ -183,14 +183,19 @@ async function withChainedHub(
       dropConnection: () => activeSocket?.close(),
       homeSessionId: () => homeSessionId,
       recoverySnapshot: () => service.hub.recoveryPresentationSnapshotSession(homeSessionId),
-      mirror: () =>
-        (
-          (
-            service.hub as unknown as { sessions: Map<string, { presentationSession: unknown }> }
-          ).sessions.get(homeSessionId)?.presentationSession as unknown as {
-            terminal: import('@xterm/xterm').Terminal
-          }
-        ).terminal,
+      mirror: () => {
+        const hub = service.hub as unknown as {
+          sessions: Map<
+            string,
+            { presentationSession: { terminal: import('@xterm/xterm').Terminal } }
+          >
+        }
+        const mirror = hub.sessions.get(homeSessionId)
+        if (!mirror) {
+          throw new Error('The hub has no mirror for the session')
+        }
+        return mirror.presentationSession.terminal
+      },
       snapshot: () => service.hub.presentationSnapshotSession(homeSessionId),
       upstreamSnapshotRequests: () => snapshotRequests,
     })
