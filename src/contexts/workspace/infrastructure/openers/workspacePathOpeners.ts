@@ -1,4 +1,6 @@
 import { execFile, spawn } from 'node:child_process'
+import { access, constants as fsConstants } from 'node:fs/promises'
+import { win32 as win32Path } from 'node:path'
 import { promisify } from 'node:util'
 import { shell } from 'electron'
 import type { WorkspacePathOpener, WorkspacePathOpenerId } from '../../../../shared/contracts/dto'
@@ -11,10 +13,16 @@ type ResolvedWorkspacePathOpener = WorkspacePathOpener & {
 
 type MacApplicationWorkspacePathOpenerCandidate = WorkspacePathOpener & {
   applications: readonly string[]
+  /** Arguments after `--args`; the app is then always opened as a new instance (`open -n`). */
+  buildArgs?: (path: string) => string[]
+  /** Binaries that are run directly when `open -Ra` cannot find the bundle. */
+  fallbackBinaries?: readonly string[]
 }
 
 type CommandWorkspacePathOpenerCandidate = WorkspacePathOpener & {
   commands: readonly string[]
+  /** Install locations probed with `fs.access` when no command is on PATH. */
+  getFallbackPaths?: () => string[]
   buildInvocation?: (
     path: string,
     command: string,
@@ -63,7 +71,43 @@ const MAC_APPLICATION_OPENERS: readonly MacApplicationWorkspacePathOpenerCandida
   { id: 'iterm', label: 'iTerm', applications: ['iTerm'] },
   { id: 'warp', label: 'Warp', applications: ['Warp'] },
   { id: 'ghostty', label: 'Ghostty', applications: ['Ghostty'] },
+  {
+    id: 'wezterm',
+    label: 'WezTerm',
+    applications: ['WezTerm'],
+    buildArgs: path => ['start', '--cwd', path],
+    fallbackBinaries: ['/Applications/WezTerm.app/Contents/MacOS/wezterm-gui'],
+  },
 ]
+
+const WEZTERM_START_INVOCATION: CommandWorkspacePathOpenerCandidate['buildInvocation'] = (
+  path,
+  command,
+) => ({ command, args: ['start', '--cwd', path] })
+
+function getWindowsWezTermFallbackPaths(): string[] {
+  return [
+    process.env.ProgramFiles,
+    process.env.LOCALAPPDATA ? `${process.env.LOCALAPPDATA}\\Programs` : undefined,
+  ]
+    .filter((root): root is string => typeof root === 'string' && root.length > 0)
+    .map(root => win32Path.join(root, 'WezTerm', 'wezterm-gui.exe'))
+}
+
+const WINDOWS_WEZTERM_OPENER: CommandWorkspacePathOpenerCandidate = {
+  id: 'wezterm',
+  label: 'WezTerm',
+  commands: ['wezterm-gui.exe', 'wezterm.exe', 'wezterm'],
+  getFallbackPaths: getWindowsWezTermFallbackPaths,
+  buildInvocation: (path, command) => ({ command, args: ['start', '--cwd', path], cwd: path }),
+}
+
+const LINUX_WEZTERM_OPENER: CommandWorkspacePathOpenerCandidate = {
+  id: 'wezterm',
+  label: 'WezTerm',
+  commands: ['wezterm'],
+  buildInvocation: WEZTERM_START_INVOCATION,
+}
 
 const WINDOWS_PRIMARY_TERMINAL_CANDIDATES: readonly CommandWorkspacePathOpenerCandidate[] = [
   {
@@ -163,12 +207,6 @@ const LINUX_PRIMARY_TERMINAL_CANDIDATES: readonly CommandWorkspacePathOpenerCand
     commands: ['xfce4-terminal'],
     buildInvocation: (path, command) => ({ command, args: [`--working-directory=${path}`] }),
   },
-  {
-    id: 'terminal',
-    label: 'WezTerm',
-    commands: ['wezterm'],
-    buildInvocation: (path, command) => ({ command, args: ['start', '--cwd', path] }),
-  },
 ]
 
 const LINUX_COMMAND_OPENERS: readonly CommandWorkspacePathOpenerCandidate[] = [
@@ -231,18 +269,56 @@ async function resolveMacApplication(applications: readonly string[]): Promise<s
   return availability.find(result => result.available)?.application ?? null
 }
 
+async function isExecutableFile(path: string): Promise<boolean> {
+  try {
+    await access(path, fsConstants.X_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function resolveMacFallbackBinaryOpener(
+  candidate: MacApplicationWorkspacePathOpenerCandidate,
+): Promise<ResolvedWorkspacePathOpener | null> {
+  const { buildArgs, fallbackBinaries } = candidate
+  if (!buildArgs || !fallbackBinaries) {
+    return null
+  }
+
+  for (const binary of fallbackBinaries) {
+    if (await isExecutableFile(binary)) {
+      return {
+        id: candidate.id,
+        label: candidate.label,
+        open: async path => {
+          await launchDetachedProcess(binary, buildArgs(path))
+        },
+      }
+    }
+  }
+
+  return null
+}
+
 async function resolveMacApplicationOpener(
   candidate: MacApplicationWorkspacePathOpenerCandidate,
 ): Promise<ResolvedWorkspacePathOpener | null> {
   const application = await resolveMacApplication(candidate.applications)
   if (!application) {
-    return null
+    return await resolveMacFallbackBinaryOpener(candidate)
   }
 
   return {
     id: candidate.id,
     label: candidate.label,
     open: async path => {
+      if (candidate.buildArgs) {
+        // `--args` is ignored when the app is already running, so `-n` asks for a new instance.
+        await execFileAsync('open', ['-na', application, '--args', ...candidate.buildArgs(path)])
+        return
+      }
+
       await execFileAsync('open', ['-a', application, path])
     },
   }
@@ -320,10 +396,25 @@ async function launchCommand(
   await launchDetachedProcess(command, args, options)
 }
 
+async function resolveFallbackPath(paths: readonly string[]): Promise<string | null> {
+  for (const path of paths) {
+    try {
+      await access(path)
+      return path
+    } catch {
+      // try the next install location
+    }
+  }
+
+  return null
+}
+
 async function resolveCommandOpener(
   candidate: CommandWorkspacePathOpenerCandidate,
 ): Promise<ResolvedWorkspacePathOpener | null> {
-  const command = await resolveCommand(candidate.commands)
+  const command =
+    (await resolveCommand(candidate.commands)) ??
+    (await resolveFallbackPath(candidate.getFallbackPaths?.() ?? []))
   if (!command) {
     return null
   }
@@ -370,11 +461,13 @@ async function resolvePlatformOpeners(): Promise<ResolvedWorkspacePathOpener[]> 
     const primaryTerminal = await resolveFirstAvailableCommandOpener(
       WINDOWS_PRIMARY_TERMINAL_CANDIDATES,
     )
+    const weztermOpener = await resolveCommandOpener(WINDOWS_WEZTERM_OPENER)
     const commandOpeners = await Promise.all(WINDOWS_COMMAND_OPENERS.map(resolveCommandOpener))
 
     return [
       fileManagerOpener,
       ...(primaryTerminal ? [primaryTerminal] : []),
+      ...(weztermOpener ? [weztermOpener] : []),
       ...commandOpeners.filter(
         (candidate): candidate is ResolvedWorkspacePathOpener => candidate !== null,
       ),
@@ -385,11 +478,13 @@ async function resolvePlatformOpeners(): Promise<ResolvedWorkspacePathOpener[]> 
     const primaryTerminal = await resolveFirstAvailableCommandOpener(
       LINUX_PRIMARY_TERMINAL_CANDIDATES,
     )
+    const weztermOpener = await resolveCommandOpener(LINUX_WEZTERM_OPENER)
     const commandOpeners = await Promise.all(LINUX_COMMAND_OPENERS.map(resolveCommandOpener))
 
     return [
       fileManagerOpener,
       ...(primaryTerminal ? [primaryTerminal] : []),
+      ...(weztermOpener ? [weztermOpener] : []),
       ...commandOpeners.filter(
         (candidate): candidate is ResolvedWorkspacePathOpener => candidate !== null,
       ),

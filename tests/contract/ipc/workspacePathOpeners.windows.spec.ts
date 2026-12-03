@@ -87,4 +87,142 @@ describe('workspace path openers IPC on Windows', () => {
       expect.objectContaining({ detached: true, stdio: 'ignore', windowsHide: false }),
     )
   })
+  async function registerWithCommands(
+    availableCommands: Set<string>,
+    accessiblePaths: Set<string> = new Set(),
+  ) {
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true })
+    vi.stubEnv('ProgramFiles', 'C:\\Program Files')
+    vi.stubEnv('LOCALAPPDATA', 'C:\\Users\\deadwave\\AppData\\Local')
+
+    const execFile = vi.fn(
+      (
+        file: string,
+        args: string[],
+        callback: (error: Error | null, stdout?: string, stderr?: string) => void,
+      ) => {
+        if (file === 'where.exe' && availableCommands.has(args[0])) {
+          callback(null, `${args[0]}`, '')
+          return
+        }
+
+        callback(new Error(`Command not found: ${args[0]}`))
+      },
+    )
+    const access = vi.fn(async (path: string) => {
+      if (!accessiblePaths.has(path)) {
+        throw new Error(`ENOENT: ${path}`)
+      }
+    })
+    const spawn = createSpawnMock()
+    const { handlers, ipcMain } = createIpcMainMock()
+
+    vi.doMock('node:child_process', () => ({ execFile, spawn, default: { execFile, spawn } }))
+    vi.doMock('node:fs/promises', async importOriginal => {
+      const original = await importOriginal<typeof import('node:fs/promises')>()
+      return { ...original, access, default: { ...original, access } }
+    })
+    vi.doMock('electron', () => ({
+      ipcMain,
+      clipboard: { writeText: vi.fn() },
+      dialog: { showOpenDialog: vi.fn() },
+      shell: { openPath: vi.fn(async () => '') },
+    }))
+
+    const { registerWorkspaceIpcHandlers } =
+      await import('../../../src/contexts/workspace/presentation/main-ipc/register')
+    registerWorkspaceIpcHandlers({
+      registerRoot: vi.fn(async () => undefined),
+      isPathApproved: vi.fn(async () => true),
+    })
+
+    return {
+      spawn,
+      listHandler: handlers.get(IPC_CHANNELS.workspaceListPathOpeners),
+      openHandler: handlers.get(IPC_CHANNELS.workspaceOpenPath),
+    }
+  }
+
+  it('lists WezTerm after the primary terminal and opens it in the folder', async () => {
+    const { listHandler, openHandler, spawn } = await registerWithCommands(
+      new Set(['wt', 'wezterm-gui.exe', 'wezterm.exe']),
+    )
+
+    expect(await invokeHandledIpc(listHandler)).toEqual({
+      openers: [
+        { id: 'finder', label: 'Explorer' },
+        { id: 'terminal', label: 'Windows Terminal' },
+        { id: 'wezterm', label: 'WezTerm' },
+      ],
+    })
+
+    const targetPath = 'C:\\Users\\deadwave\\project'
+    await invokeHandledIpc(openHandler, null, { path: targetPath, openerId: 'wezterm' })
+
+    expect(spawn).toHaveBeenCalledWith(
+      'cmd.exe',
+      ['/C', 'start', '', '/D', targetPath, 'wezterm-gui.exe', 'start', '--cwd', targetPath],
+      expect.objectContaining({ detached: true, stdio: 'ignore' }),
+    )
+  })
+
+  it('prefers wezterm-gui.exe, then wezterm.exe, then wezterm', async () => {
+    const { openHandler, spawn } = await registerWithCommands(new Set(['wezterm']))
+
+    await invokeHandledIpc(openHandler, null, {
+      path: 'C:\\p',
+      openerId: 'wezterm',
+    })
+
+    expect(spawn).toHaveBeenCalledWith(
+      'cmd.exe',
+      ['/C', 'start', '', '/D', 'C:\\p', 'wezterm', 'start', '--cwd', 'C:\\p'],
+      expect.anything(),
+    )
+  })
+
+  it('finds a per-machine WezTerm install that is not on PATH', async () => {
+    const installed = 'C:\\Users\\deadwave\\AppData\\Local\\Programs\\WezTerm\\wezterm-gui.exe'
+    const { listHandler, openHandler, spawn } = await registerWithCommands(
+      new Set(),
+      new Set([installed]),
+    )
+
+    expect(await invokeHandledIpc(listHandler)).toEqual({
+      openers: [
+        { id: 'finder', label: 'Explorer' },
+        { id: 'wezterm', label: 'WezTerm' },
+      ],
+    })
+
+    await invokeHandledIpc(openHandler, null, { path: 'C:\\p', openerId: 'wezterm' })
+    expect(spawn).toHaveBeenCalledWith(
+      'cmd.exe',
+      ['/C', 'start', '', '/D', 'C:\\p', installed, 'start', '--cwd', 'C:\\p'],
+      expect.anything(),
+    )
+  })
+
+  it('finds the machine-wide WezTerm install under Program Files', async () => {
+    const installed = 'C:\\Program Files\\WezTerm\\wezterm-gui.exe'
+    const { listHandler } = await registerWithCommands(new Set(), new Set([installed]))
+
+    expect(await invokeHandledIpc(listHandler)).toEqual({
+      openers: [
+        { id: 'finder', label: 'Explorer' },
+        { id: 'wezterm', label: 'WezTerm' },
+      ],
+    })
+  })
+
+  it('does not list WezTerm when it is not installed', async () => {
+    const { listHandler } = await registerWithCommands(new Set(['wt']))
+
+    expect(await invokeHandledIpc(listHandler)).toEqual({
+      openers: [
+        { id: 'finder', label: 'Explorer' },
+        { id: 'terminal', label: 'Windows Terminal' },
+      ],
+    })
+  })
 })

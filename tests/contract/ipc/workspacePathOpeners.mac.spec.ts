@@ -102,4 +102,114 @@ describe('workspace path openers IPC on macOS', () => {
       ),
     ).toBe(true)
   })
+  async function registerWithApplications(
+    installedApplications: Set<string>,
+    accessiblePaths: Set<string> = new Set(),
+  ) {
+    Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true })
+
+    const execFile = vi.fn(
+      (
+        file: string,
+        args: string[],
+        callback: (error: Error | null, stdout?: string, stderr?: string) => void,
+      ) => {
+        if (file === 'open' && args[0] === '-Ra' && !installedApplications.has(args[1])) {
+          callback(new Error(`Application not found: ${args[1]}`))
+          return
+        }
+
+        callback(null, '', '')
+      },
+    )
+    const access = vi.fn(async (path: string) => {
+      if (!accessiblePaths.has(path)) {
+        throw new Error(`ENOENT: ${path}`)
+      }
+    })
+    const spawn = createSpawnMock()
+    const { handlers, ipcMain } = createIpcMainMock()
+
+    vi.doMock('node:child_process', () => ({ execFile, spawn, default: { execFile, spawn } }))
+    vi.doMock('node:fs/promises', async importOriginal => {
+      const original = await importOriginal<typeof import('node:fs/promises')>()
+      return { ...original, access, default: { ...original, access } }
+    })
+    vi.doMock('electron', () => ({
+      ipcMain,
+      clipboard: { writeText: vi.fn() },
+      dialog: { showOpenDialog: vi.fn() },
+      shell: { openPath: vi.fn(async () => '') },
+    }))
+
+    const { registerWorkspaceIpcHandlers } =
+      await import('../../../src/contexts/workspace/presentation/main-ipc/register')
+    registerWorkspaceIpcHandlers({
+      registerRoot: vi.fn(async () => undefined),
+      isPathApproved: vi.fn(async () => true),
+    })
+
+    return {
+      execFile,
+      spawn,
+      listHandler: handlers.get(IPC_CHANNELS.workspaceListPathOpeners),
+      openHandler: handlers.get(IPC_CHANNELS.workspaceOpenPath),
+    }
+  }
+
+  it('opens a new WezTerm window in the folder, even when WezTerm is already running', async () => {
+    const { execFile, listHandler, openHandler } = await registerWithApplications(
+      new Set(['WezTerm', 'iTerm']),
+    )
+
+    expect(await invokeHandledIpc(listHandler)).toEqual({
+      openers: [
+        { id: 'finder', label: 'Finder' },
+        { id: 'iterm', label: 'iTerm' },
+        { id: 'wezterm', label: 'WezTerm' },
+      ],
+    })
+
+    const targetPath = '/Users/deadwave/project'
+    await invokeHandledIpc(openHandler, null, { path: targetPath, openerId: 'wezterm' })
+
+    expect(execFile).toHaveBeenCalledWith(
+      'open',
+      ['-na', 'WezTerm', '--args', 'start', '--cwd', targetPath],
+      expect.any(Function),
+    )
+  })
+
+  it('falls back to the WezTerm binary inside the app bundle', async () => {
+    const binary = '/Applications/WezTerm.app/Contents/MacOS/wezterm-gui'
+    const { listHandler, openHandler, spawn } = await registerWithApplications(
+      new Set(),
+      new Set([binary]),
+    )
+
+    expect(await invokeHandledIpc(listHandler)).toEqual({
+      openers: [
+        { id: 'finder', label: 'Finder' },
+        { id: 'wezterm', label: 'WezTerm' },
+      ],
+    })
+
+    await invokeHandledIpc(openHandler, null, { path: '/p', openerId: 'wezterm' })
+    expect(spawn).toHaveBeenCalledWith(
+      binary,
+      ['start', '--cwd', '/p'],
+      expect.objectContaining({ detached: true, stdio: 'ignore' }),
+    )
+  })
+
+  it('does not list WezTerm when it is not installed', async () => {
+    const { listHandler } = await registerWithApplications(new Set(['iTerm']))
+
+    expect(await invokeHandledIpc(listHandler)).toEqual({
+      openers: [
+        { id: 'finder', label: 'Finder' },
+        { id: 'iterm', label: 'iTerm' },
+      ],
+    })
+  })
 })

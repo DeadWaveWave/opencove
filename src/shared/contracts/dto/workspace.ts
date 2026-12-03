@@ -81,6 +81,7 @@ export const WORKSPACE_PATH_OPENER_IDS = [
   'iterm',
   'warp',
   'ghostty',
+  'wezterm',
 ] as const
 
 export type WorkspacePathOpenerId = (typeof WORKSPACE_PATH_OPENER_IDS)[number]
