@@ -1,10 +1,11 @@
-import React, { useCallback, useLayoutEffect, useRef } from 'react'
+import React, { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { act, render } from '@testing-library/react'
 import type { Edge, Node, ReactFlowInstance, Viewport } from '@xyflow/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@app/renderer/shell/store/useAppStore'
 import { CanvasStoreTestProvider } from '../../../../../../../../tests/support/canvasStoreTestHarness'
 import type { TerminalNodeData, WorkspaceState } from '../../../types'
+import type { CanvasFocusRequest } from '../types'
 import { focusNodeInViewport } from '../helpers'
 import { useWorkspaceCanvasViewportNavigation } from './useViewportNavigation'
 import { requestViewportNodeInputFocus } from '../requestViewportNodeInputFocus'
@@ -86,6 +87,7 @@ function commitViewport(workspaceId: string, viewport: Viewport): void {
 // would rerun it on every render and hide an input that is missing from that list, such as
 // `focusTargetExists` (the "retries a delayed node" case relies on it alone to rerun it).
 const NO_SPACE_FOCUS = (): boolean => false
+const NO_ALL_SPACES_FOCUS = (): void => undefined
 
 function ViewportNavigation({
   reactFlow,
@@ -93,35 +95,53 @@ function ViewportNavigation({
   focusNodeId,
   focusNodeInput,
   focusSpaceId,
+  focusAllSpaces,
   focusSequence,
   nodes,
   focusSpaceInViewport,
+  focusAllInViewport,
 }: {
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
   workspaceId: string
   focusNodeId?: string | null
   focusNodeInput?: boolean
   focusSpaceId?: string | null
+  focusAllSpaces?: boolean
   focusSequence?: number
   nodes: Node<TerminalNodeData>[]
   focusSpaceInViewport: (spaceId: string) => boolean
+  focusAllInViewport: () => void
 }): React.JSX.Element {
   const canvasRef = useRef<HTMLDivElement>(null)
   const nodesRef = useRef(nodes)
   nodesRef.current = nodes
   const expandNode = useCallback((id: string) => nodesRef.current.find(node => node.id === id), [])
 
+  // The shell hands the canvas one request object that stays the same until a new request is made;
+  // the cases below describe it with the fields they vary.
+  const sequence = focusSequence ?? 0
+  const focusRequest = useMemo<CanvasFocusRequest | null>(() => {
+    if (focusAllSpaces) {
+      return { kind: 'allSpaces', sequence }
+    }
+    if (focusNodeId) {
+      return { kind: 'node', nodeId: focusNodeId, sequence, focusInput: focusNodeInput }
+    }
+    if (focusSpaceId) {
+      return { kind: 'space', spaceId: focusSpaceId, sequence }
+    }
+    return null
+  }, [focusAllSpaces, focusNodeId, focusNodeInput, focusSpaceId, sequence])
+
   useWorkspaceCanvasViewportNavigation({
     canvasRef,
     workspaceId,
     reactFlow,
-    focusNodeId,
-    focusNodeInput,
-    focusSpaceId,
-    focusSequence,
+    focusRequest,
     focusTargetExists: Boolean(focusNodeId) && nodes.some(node => node.id === focusNodeId),
     expandNode,
     focusSpaceInViewport,
+    focusAllInViewport,
     focusNodeTargetZoom: 1,
   })
 
@@ -142,6 +162,7 @@ function ViewportNavigationHarness({
   focusSequence = 1,
   nodes = [NODE],
   focusSpaceInViewport = NO_SPACE_FOCUS,
+  focusAllInViewport = NO_ALL_SPACES_FOCUS,
   ...rest
 }: {
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
@@ -149,9 +170,11 @@ function ViewportNavigationHarness({
   focusNodeId?: string | null
   focusNodeInput?: boolean
   focusSpaceId?: string | null
+  focusAllSpaces?: boolean
   focusSequence?: number
   nodes?: Node<TerminalNodeData>[]
   focusSpaceInViewport?: (spaceId: string) => boolean
+  focusAllInViewport?: () => void
 }): React.JSX.Element {
   return (
     <CanvasStoreTestProvider workspaceId={workspaceId}>
@@ -162,6 +185,7 @@ function ViewportNavigationHarness({
         focusSequence={focusSequence}
         nodes={nodes}
         focusSpaceInViewport={focusSpaceInViewport}
+        focusAllInViewport={focusAllInViewport}
       />
     </CanvasStoreTestProvider>
   )
@@ -449,7 +473,7 @@ describe('useWorkspaceCanvasViewportNavigation', () => {
     expect(reactFlow.setCenter).toHaveBeenCalledTimes(2)
   })
 
-  it('accepts the same agent again after returning to the project canvas cleared the request', () => {
+  it('accepts the same agent again after the request was cleared', () => {
     const cancelFocus = vi.fn()
     vi.mocked(requestViewportNodeInputFocus).mockReturnValueOnce(cancelFocus)
     const reactFlow = createReactFlow()
@@ -476,6 +500,124 @@ describe('useWorkspaceCanvasViewportNavigation', () => {
 
     expect(reactFlow.setCenter).toHaveBeenCalledTimes(2)
     expect(requestViewportNodeInputFocus).toHaveBeenCalledTimes(2)
+  })
+
+  // Returning to the project canvas no longer clears the request: it is a request of its own kind
+  // and the sequence keeps counting (#821 item 1). A node request after it is served again.
+  it('accepts the same agent again after an all-Spaces request replaced its request', () => {
+    const cancelFocus = vi.fn()
+    vi.mocked(requestViewportNodeInputFocus).mockReturnValueOnce(cancelFocus)
+    const reactFlow = createReactFlow()
+    const focusAllInViewport = vi.fn()
+    const rendered = render(
+      <ViewportNavigationHarness
+        reactFlow={reactFlow}
+        focusNodeId={NODE.id}
+        focusNodeInput
+        focusSequence={1}
+        focusAllInViewport={focusAllInViewport}
+      />,
+    )
+    act(flushAnimationFrames)
+
+    rendered.rerender(
+      <ViewportNavigationHarness
+        reactFlow={reactFlow}
+        focusAllSpaces
+        focusSequence={2}
+        focusAllInViewport={focusAllInViewport}
+      />,
+    )
+    expect(cancelFocus).toHaveBeenCalled()
+    expect(focusAllInViewport).toHaveBeenCalledTimes(1)
+    rendered.rerender(
+      <ViewportNavigationHarness
+        reactFlow={reactFlow}
+        focusNodeId={NODE.id}
+        focusNodeInput
+        focusSequence={1}
+        focusAllInViewport={focusAllInViewport}
+      />,
+    )
+
+    expect(reactFlow.setCenter).toHaveBeenCalledTimes(2)
+    expect(requestViewportNodeInputFocus).toHaveBeenCalledTimes(2)
+  })
+
+  describe('the all-Spaces request', () => {
+    it('flies to all Spaces once for each sequence while the canvas is shown', () => {
+      const reactFlow = createReactFlow()
+      const focusAllInViewport = vi.fn()
+      const rendered = render(
+        <ViewportNavigationHarness reactFlow={reactFlow} focusAllInViewport={focusAllInViewport} />,
+      )
+      expect(focusAllInViewport).not.toHaveBeenCalled()
+
+      const request = (sequence: number) => (
+        <ViewportNavigationHarness
+          reactFlow={reactFlow}
+          focusAllSpaces
+          focusSequence={sequence}
+          focusAllInViewport={focusAllInViewport}
+        />
+      )
+      rendered.rerender(request(2))
+      expect(focusAllInViewport).toHaveBeenCalledTimes(1)
+
+      rendered.rerender(request(2))
+      expect(focusAllInViewport).toHaveBeenCalledTimes(1)
+
+      rendered.rerender(request(3))
+      expect(focusAllInViewport).toHaveBeenCalledTimes(2)
+      // The camera of a shown canvas is only moved by the command, never restored.
+      expect(reactFlow.setViewport).toHaveBeenCalledTimes(1)
+    })
+
+    it('restores the committed camera when it arrives with the entry, and does not fly later', () => {
+      const reactFlow = createReactFlow()
+      const focusAllInViewport = vi.fn()
+      const request = (workspaceId: string) => (
+        <ViewportNavigationHarness
+          reactFlow={reactFlow}
+          workspaceId={workspaceId}
+          focusAllSpaces
+          focusSequence={4}
+          focusAllInViewport={focusAllInViewport}
+        />
+      )
+      seedCommittedViewports(DISTINCT_COMMITTED)
+      const rendered = render(request('workspace-1'))
+      expect(reactFlow.setViewport).toHaveBeenLastCalledWith(PERSISTED_VIEWPORT, { duration: 0 })
+
+      // The project canvas of another workspace is chosen: the switch carries the request.
+      rendered.rerender(request('workspace-2'))
+      act(flushAnimationFrames)
+      expect(reactFlow.setViewport).toHaveBeenLastCalledWith(VIEWPORT_2, { duration: 0 })
+      rendered.rerender(request('workspace-2'))
+
+      expect(focusAllInViewport).not.toHaveBeenCalled()
+    })
+
+    it('does not fly again for a request it served before an unrelated render', () => {
+      const reactFlow = createReactFlow()
+      const focusAllInViewport = vi.fn()
+      const rendered = render(
+        <ViewportNavigationHarness reactFlow={reactFlow} focusAllInViewport={focusAllInViewport} />,
+      )
+      const request = (nodes: Node<TerminalNodeData>[]) => (
+        <ViewportNavigationHarness
+          reactFlow={reactFlow}
+          focusAllSpaces
+          focusSequence={2}
+          nodes={nodes}
+          focusAllInViewport={focusAllInViewport}
+        />
+      )
+      rendered.rerender(request([NODE]))
+      rendered.rerender(request([NODE, { ...NODE, id: 'other' }]))
+
+      expect(focusAllInViewport).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('stops an active transition at its live position when the canvas unmounts', () => {

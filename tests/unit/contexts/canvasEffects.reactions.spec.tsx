@@ -12,6 +12,7 @@ import {
 import { commitCanvasDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
 import type { WorkspaceSpaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
+import type { CanvasFocusRequest } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/types'
 import { createRowNodes } from '../../support/canvasSelectionFixtures'
 import {
   CanvasCommandsProvider,
@@ -155,6 +156,11 @@ interface EffectsOptions {
 
 function effects(workspaceId: string, options: EffectsOptions = {}): ReactNode {
   const { openExplorerSpaceId = null, focusNodeId = null, focusSpaceId = null } = options
+  const focusRequest: CanvasFocusRequest | null = focusNodeId
+    ? { kind: 'node', nodeId: focusNodeId, sequence: 0, focusInput: false }
+    : focusSpaceId
+      ? { kind: 'space', spaceId: focusSpaceId, sequence: 0 }
+      : null
   return (
     <CanvasStoreProvider workspaceId={workspaceId}>
       <Probe />
@@ -169,12 +175,10 @@ function effects(workspaceId: string, options: EffectsOptions = {}): ReactNode {
           terminalDisplayMetrics={{ fontSize: 13 }}
           focusNodeTargetZoom={1}
           isFocusNodeTargetZoomPreviewing={false}
-          focusNodeId={focusNodeId}
-          focusNodeInput={false}
-          focusSpaceId={focusSpaceId}
-          focusSequence={0}
+          focusRequest={focusRequest}
           expandNode={() => undefined}
           focusSpaceInViewport={() => false}
+          focusAllInViewport={() => undefined}
           requestNodeClose={async () => undefined}
           requestNodeDelete={() => undefined}
           listAgentSessions={async () => []}

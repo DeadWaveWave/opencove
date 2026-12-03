@@ -131,10 +131,135 @@ describe('useAppShellWorkspaceActions', () => {
     act(() => result.current.handleSelectProjectCanvas('workspace-1'))
     const state = useAppStore.getState()
     expect(state.activeWorkspaceId).toBe('workspace-1')
-    expect(state.focusRequest).toBeNull()
+    // The fly to all Spaces is a request, not a consequence of the write (#821 item 1).
+    expect(state.focusRequest).toEqual({
+      kind: 'allSpaces',
+      workspaceId: 'workspace-1',
+      sequence: 2,
+    })
     expect(state.workspaces[0]).toEqual({ ...workspace, activeSpaceId: null })
     expect(state.workspaces[0].viewport).toBe(workspace.viewport)
     expect(state.workspaces[1]).toBe(otherWorkspace)
+  })
+
+  describe('the entry points that mean "go to a Space" or "go to all Spaces" (#821 item 1)', () => {
+    const SPACE = {
+      id: 'space-1',
+      name: 'Space 1',
+      directoryPath: '/workspace',
+      targetMountId: null,
+      labelColor: null,
+      nodeIds: [],
+      rect: { x: 0, y: 0, width: 600, height: 400 },
+    }
+    const seed = (activeSpaceId: string | null) =>
+      useAppStore.setState({
+        workspaces: [
+          {
+            id: 'workspace-1',
+            name: 'workspace-1',
+            path: '/workspace',
+            worktreesRoot: '',
+            nodes: [],
+            viewport: { x: 0, y: 0, zoom: 1 },
+            isMinimapVisible: true,
+            spaces: [SPACE],
+            activeSpaceId,
+            spaceArchiveRecords: [],
+          },
+        ],
+        activeWorkspaceId: 'workspace-1',
+        focusRequest: null,
+      })
+    const actions = () =>
+      renderHook(() =>
+        useAppShellWorkspaceActions({ requestPersistFlush: vi.fn(), t, showMessage }),
+      ).result.current
+    const activeSpace = () => useAppStore.getState().workspaces[0].activeSpaceId
+    const request = () => useAppStore.getState().focusRequest
+
+    it('sidebar project canvas: writes none and requests all Spaces, counting on from the last request', () => {
+      seed('space-1')
+      useAppStore.setState({
+        focusRequest: { kind: 'node', workspaceId: 'workspace-1', nodeId: 'a', sequence: 4 },
+      })
+
+      const { handleSelectProjectCanvas } = actions()
+      act(() => handleSelectProjectCanvas('workspace-1'))
+
+      expect(activeSpace()).toBeNull()
+      expect(request()).toEqual({ kind: 'allSpaces', workspaceId: 'workspace-1', sequence: 5 })
+    })
+
+    it('sidebar project canvas: asks for nothing when the shown project already shows all Spaces (as before)', () => {
+      seed(null)
+
+      const { handleSelectProjectCanvas } = actions()
+      act(() => handleSelectProjectCanvas('workspace-1'))
+
+      expect(activeSpace()).toBeNull()
+      expect(request()).toBeNull()
+    })
+
+    it('sidebar Space item and minimap: writes the Space and requests it', () => {
+      seed(null)
+
+      const { handleSelectSpace } = actions()
+      act(() => handleSelectSpace('workspace-1', 'space-1'))
+
+      expect(activeSpace()).toBe('space-1')
+      expect(request()).toEqual({
+        kind: 'space',
+        workspaceId: 'workspace-1',
+        spaceId: 'space-1',
+        sequence: 1,
+      })
+    })
+
+    it('search and command center: the same write and request for the shown project', () => {
+      seed(null)
+
+      const { handleSelectActiveWorkspaceSpace } = actions()
+      act(() => handleSelectActiveWorkspaceSpace('space-1'))
+
+      expect(activeSpace()).toBe('space-1')
+      expect(request()).toEqual({
+        kind: 'space',
+        workspaceId: 'workspace-1',
+        spaceId: 'space-1',
+        sequence: 1,
+      })
+    })
+
+    it('search and command center: selecting the Space that is already active flies again', () => {
+      seed('space-1')
+      const { handleSelectActiveWorkspaceSpace } = actions()
+
+      act(() => handleSelectActiveWorkspaceSpace('space-1'))
+      act(() => handleSelectActiveWorkspaceSpace('space-1'))
+
+      expect(activeSpace()).toBe('space-1')
+      expect(request()).toMatchObject({ kind: 'space', spaceId: 'space-1', sequence: 2 })
+    })
+
+    it('command center: none means all Spaces', () => {
+      seed('space-1')
+
+      const { handleSelectActiveWorkspaceSpace } = actions()
+      act(() => handleSelectActiveWorkspaceSpace(null))
+
+      expect(activeSpace()).toBeNull()
+      expect(request()).toEqual({ kind: 'allSpaces', workspaceId: 'workspace-1', sequence: 1 })
+    })
+
+    it('search and command center: do nothing without a shown project', () => {
+      useAppStore.setState({ workspaces: [], activeWorkspaceId: null, focusRequest: null })
+
+      const { handleSelectActiveWorkspaceSpace } = actions()
+      act(() => handleSelectActiveWorkspaceSpace('space-1'))
+
+      expect(request()).toBeNull()
+    })
   })
 
   it('preserves the active space when switching through a project rail icon', () => {
