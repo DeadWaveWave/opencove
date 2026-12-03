@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PersistWriteResult } from '../../../src/shared/contracts/dto'
 import { IPC_CHANNELS } from '../../../src/shared/contracts/ipc'
-import { invokeHandledIpc } from './ipcTestUtils'
+import { createTestUserDataDir, invokeHandledIpc, removeTestUserDataDirs } from './ipcTestUtils'
 
 async function waitForMockCalls(
   mockFn: { mock: { calls: unknown[] } },
@@ -56,6 +56,7 @@ describe('registerIpcHandlers', () => {
   afterEach(() => {
     vi.resetModules()
     vi.clearAllMocks()
+    removeTestUserDataDirs()
   })
 
   // Scoped mocks require a cold import of the Main composition inside this test.
@@ -91,8 +92,9 @@ describe('registerIpcHandlers', () => {
       writeText: vi.fn(),
     }
 
+    const userDataDir = createTestUserDataDir()
     vi.doMock('electron', () => ({
-      app: { getPath: vi.fn(() => '/tmp/opencove-user-data') },
+      app: { getPath: vi.fn(() => userDataDir) },
       ipcMain,
       clipboard,
     }))
@@ -221,8 +223,9 @@ describe('registerIpcHandlers', () => {
 
     const createPersistenceStore = vi.fn().mockResolvedValue(persistenceStore)
 
+    const userDataDir = createTestUserDataDir()
     vi.doMock('electron', () => ({
-      app: { getPath: vi.fn(() => '/tmp/opencove-user-data') },
+      app: { getPath: vi.fn(() => userDataDir) },
       ipcMain,
       clipboard,
       dialog: { showOpenDialog: vi.fn() },

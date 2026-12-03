@@ -3,6 +3,7 @@ import { sqliteWireState } from './sqliteWire'
 import { normalizePersistedAppState } from '@platform/persistence/sqlite/normalize'
 import { invalidStateResult } from '@platform/persistence/sqlite/appStateWriteResult'
 import { createBrowserPersistenceApi } from '@app/renderer/browser/browserOpenCoveApi.persistence'
+import { withWebRawWrite } from './webRawWrite'
 import { createRemotePersistenceStore } from '@app/main/controlSurface/remote/remotePersistenceStore'
 import type { PersistedAppState } from '@contexts/workspace/presentation/renderer/types'
 import { ServerModel, type Response } from './model'
@@ -232,7 +233,7 @@ export class Server {
       adapter = 'remote'
     }
     if (adapter === 'web') {
-      return createBrowserPersistenceApi()
+      return withWebRawWrite(createBrowserPersistenceApi()) as Window['opencoveApi']['persistence']
     }
     if (adapter === 'remote') {
       const remote = createRemotePersistenceStore(async () => ({

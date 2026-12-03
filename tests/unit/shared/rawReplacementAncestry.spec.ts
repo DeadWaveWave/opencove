@@ -3,6 +3,7 @@ import { createRemotePersistenceStore } from '@app/main/controlSurface/remote/re
 import { createBrowserPersistenceApi } from '@app/renderer/browser/browserOpenCoveApi.persistence'
 import { DEFAULT_AGENT_SETTINGS } from '@contexts/settings/domain/agentSettings'
 import { withWorkerCompatibility } from '../../support/workerCompatibilityFetch'
+import { withWebRawWrite } from '../../support/convergence/webRawWrite'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -52,7 +53,7 @@ it.each(['desktop', 'web'] as const)(
       port: 4310,
       token: 'test',
     }))
-    const browser = createBrowserPersistenceApi()
+    const browser = withWebRawWrite(createBrowserPersistenceApi())
     const api =
       adapter === 'web'
         ? browser
