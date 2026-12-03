@@ -171,6 +171,11 @@ export interface PresentationSnapshotTerminalResult {
   cursor: TerminalCursorPosition
   title: string | null
   serializedScreen: string
+  /**
+   * The ConPTY the PTY host's mirror parses with: an object for a ConPTY host, `null` for a host
+   * without one, absent when the host does not say (an older Worker). Absent never means `null`.
+   */
+  windowsPty?: TerminalWindowsPty | null
 }
 
 export interface TerminalDataEvent {

@@ -190,6 +190,12 @@ export function createMultiEndpointPtyRuntime(options: {
       await shellInputReadiness.wait(sessionId)
     },
     getSessionRoute: sessionId => readSessionRoute(state, sessionId),
+    getSessionWindowsPty: sessionId => {
+      const route = routes.get(sessionId)
+      return route?.kind === 'remote'
+        ? proxiesByEndpointId.get(route.endpointId)?.getHostWindowsPty()
+        : undefined
+    },
     registerRemoteSession: ({ endpointId, remoteSessionId }) => {
       const homeSessionId = randomUUID()
       recoveryCheckpointFence.reset(homeSessionId)

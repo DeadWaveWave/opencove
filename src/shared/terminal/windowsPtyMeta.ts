@@ -19,3 +19,23 @@ export function parseWindowsPtyMeta(options: {
 
   return { backend: 'conpty', buildNumber: build }
 }
+
+/**
+ * Reads a ConPTY answer from untrusted data without collapsing its three states: an object is a
+ * ConPTY host, `null` a host without one, `undefined` no usable answer (absent or malformed).
+ */
+export function normalizeWindowsPty(value: unknown): TerminalWindowsPty | null | undefined {
+  if (value === null) {
+    return null
+  }
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    return undefined
+  }
+  const { backend, buildNumber } = value as { backend?: unknown; buildNumber?: unknown }
+  return backend === 'conpty' &&
+    typeof buildNumber === 'number' &&
+    Number.isInteger(buildNumber) &&
+    buildNumber > 0
+    ? { backend, buildNumber }
+    : undefined
+}

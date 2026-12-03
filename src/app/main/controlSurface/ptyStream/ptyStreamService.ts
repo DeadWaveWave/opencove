@@ -8,6 +8,7 @@ import type { Duplex } from 'node:stream'
 import type { WebSessionManager } from '../http/webSessionManager'
 import type { ControlSurfacePtyRuntime } from '../handlers/sessionPtyRuntime'
 import { PtyStreamHub } from './ptyStreamHub'
+import { resolveRuntimeWindowsPty } from '../../../../platform/terminal/presentation/runtimeWindowsPty'
 import { sendPtyError } from './ptyStreamWire'
 import type {
   TerminalRecoveryFlushResult,
@@ -296,6 +297,8 @@ export function createPtyStreamService(options: {
               protocolVersion: PTY_STREAM_PROTOCOL_VERSION,
               server: {
                 instanceId,
+                // The ConPTY of this machine, for a hub that mirrors the sessions it hosts here.
+                windowsPty: resolveRuntimeWindowsPty(),
               },
               capabilities: {
                 roles: ['viewer', 'controller'],
