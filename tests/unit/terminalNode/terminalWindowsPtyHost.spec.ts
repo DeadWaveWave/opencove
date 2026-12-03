@@ -101,6 +101,20 @@ describe('syncTerminalWindowsPty applies the PTY host answer to a terminal', () 
     expect(terminal.options.windowsPty).toEqual(before)
   })
 
+  it.each([
+    ['an old build to a new build', OLD_CONPTY, NEW_CONPTY],
+    ['a new build to an old build', NEW_CONPTY, OLD_CONPTY],
+  ])('replaces the client ConPTY build: %s', (_name, own, host) => {
+    const terminal = createTerminal(own)
+
+    syncTerminalWindowsPty(terminal, host)
+
+    expect(terminal.options.windowsPty).toEqual(host)
+    expect(shouldForceWindowsConptyResizeReflow(terminal.options.windowsPty)).toBe(
+      host === OLD_CONPTY,
+    )
+  })
+
   it('does not write the option when the host equals the client', () => {
     const writes: unknown[] = []
     const fake = {
@@ -228,6 +242,27 @@ describe('the host answer reaches the terminal before attach', () => {
     await attachPromise
 
     expect(optionAtAttach).toBeUndefined()
+  })
+
+  it('applies the answer from a later snapshot on a live reattach whose first fetch failed', async () => {
+    const terminal = createTerminal(null)
+    const presentationSnapshot = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('first fetch failed'))
+      .mockResolvedValue(snapshot(OLD_CONPTY))
+    stubApi({ presentationSnapshot })
+
+    const { attachPromise, presentationSnapshotPromise } = prepareRuntimePresentationAttach({
+      ptyApi: { attach: vi.fn(async () => undefined) } as never,
+      sessionId: 'session-1',
+      isLiveSessionReattach: true,
+      commitInitialGeometry: async () => ({ cols: 80, rows: 24, changed: false }),
+      onHostWindowsPty: windowsPty => syncTerminalWindowsPty(terminal, windowsPty),
+    })
+    await attachPromise
+    await presentationSnapshotPromise
+
+    expect(terminal.options.windowsPty).toEqual(OLD_CONPTY)
   })
 
   it('applies the answer from a later snapshot when the first fetch failed', async () => {

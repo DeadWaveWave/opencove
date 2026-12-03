@@ -4,12 +4,20 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { WebSocketServer } from 'ws'
 import { describe, expect, it, vi } from 'vitest'
+import { readCellGrid, mirrorAfter } from '../../support/terminalParserHarness'
+import { waitForCondition } from './controlSurfaceHttpServer.sessionStreaming.testUtils'
 import { createMultiEndpointPtyRuntime } from '../../../src/app/main/controlSurface/ptyStream/multiEndpointPtyRuntime'
 import { createPtyStreamService } from '../../../src/app/main/controlSurface/ptyStream/ptyStreamService'
 import type { ControlSurfacePtyRuntime } from '../../../src/app/main/controlSurface/handlers/sessionPtyRuntime'
 import type { WorkerTopologyStore } from '../../../src/app/main/controlSurface/topology/topologyStore'
 import { WebSessionManager } from '../../../src/app/main/controlSurface/http/webSessionManager'
-import { resolveRuntimeWindowsPty } from '../../../src/platform/terminal/presentation/runtimeWindowsPty'
+
+// The front machine runs a modern ConPTY, so "no answer" (front value), "explicit null" and an old
+// ConPTY host are three different outcomes on any test machine.
+const FRONT = { backend: 'conpty', buildNumber: 22631 }
+vi.mock('../../../src/platform/terminal/presentation/runtimeWindowsPty', () => ({
+  resolveRuntimeWindowsPty: () => ({ backend: 'conpty', buildNumber: 22631 }),
+}))
 
 /**
  * A renderer behind a chained hub asks the FRONT Worker for its presentation snapshot, and that
@@ -17,15 +25,27 @@ import { resolveRuntimeWindowsPty } from '../../../src/platform/terminal/present
  * upstream Worker), not the machine the front Worker runs on.
  */
 async function withChainedHub(
-  upstream: { windowsPty?: unknown; include: boolean },
+  upstream: {
+    /** The `server` member of hello_ack, per connection (the last one repeats). */
+    servers: unknown[]
+    /** Sent as one data frame after the first attach. */
+    data?: string
+  },
   run: (context: {
     /** Resolves once the front hub has completed its handshake with the upstream Worker. */
     connected: () => Promise<void>
+    /** Closes the upstream socket; the front proxy reconnects and handshakes again. */
+    dropConnection: () => void
+    recoverySnapshot: () => Promise<{ appliedSeq: number }>
+    mirror: () => import('@xterm/xterm').Terminal
+    homeSessionId: () => string
     snapshot: () => Promise<{ windowsPty?: unknown }>
     upstreamSnapshotRequests: () => number
   }) => Promise<void>,
 ): Promise<void> {
   let snapshotRequests = 0
+  let connections = 0
+  let activeSocket: import('ws').WebSocket | null = null
   let attachRequested: () => void = () => undefined
   const attachSeen = new Promise<void>(resolvePromise => {
     attachRequested = resolvePromise
@@ -62,7 +82,6 @@ async function withChainedHub(
           cursor: { x: 0, y: 0 },
           title: null,
           serializedScreen: '',
-          ...(upstream.include ? { windowsPty: upstream.windowsPty } : {}),
         },
       }),
     )
@@ -72,6 +91,9 @@ async function withChainedHub(
     wss.handleUpgrade(request, socket, head, ws => wss.emit('connection', ws, request))
   })
   wss.on('connection', ws => {
+    connections += 1
+    activeSocket = ws
+    const serverForConnection = upstream.servers[Math.min(connections, upstream.servers.length) - 1]
     ws.on('message', raw => {
       const message = JSON.parse(raw.toString()) as { type?: string }
       if (message.type === 'hello') {
@@ -79,10 +101,7 @@ async function withChainedHub(
           JSON.stringify({
             type: 'hello_ack',
             protocolVersion: 1,
-            server: {
-              instanceId: 'remote-worker-instance',
-              ...(upstream.include ? { windowsPty: upstream.windowsPty } : {}),
-            },
+            server: serverForConnection,
             capabilities: { geometryCommitAck: 1 },
           }),
         )
@@ -99,6 +118,16 @@ async function withChainedHub(
             authorityEpoch: 1,
           }),
         )
+        if (connections === 1 && upstream.data !== undefined) {
+          ws.send(
+            JSON.stringify({
+              type: 'data',
+              sessionId: 'remote-session',
+              seq: 1,
+              data: upstream.data,
+            }),
+          )
+        }
       }
     })
   })
@@ -151,6 +180,17 @@ async function withChainedHub(
     })
     await run({
       connected: () => attachSeen,
+      dropConnection: () => activeSocket?.close(),
+      homeSessionId: () => homeSessionId,
+      recoverySnapshot: () => service.hub.recoveryPresentationSnapshotSession(homeSessionId),
+      mirror: () =>
+        (
+          (
+            service.hub as unknown as { sessions: Map<string, { presentationSession: unknown }> }
+          ).sessions.get(homeSessionId)?.presentationSession as unknown as {
+            terminal: import('@xterm/xterm').Terminal
+          }
+        ).terminal,
       snapshot: () => service.hub.presentationSnapshotSession(homeSessionId),
       upstreamSnapshotRequests: () => snapshotRequests,
     })
@@ -162,20 +202,22 @@ async function withChainedHub(
   }
 }
 
+const server = (windowsPty?: unknown) => ({
+  instanceId: 'remote-worker-instance',
+  ...(windowsPty !== undefined ? { windowsPty } : {}),
+})
+const OLD_HOST = { backend: 'conpty', buildNumber: 19045 }
+
 describe('a renderer behind a chained hub gets the PTY host windowsPty', () => {
   it('describes an upstream ConPTY host, whatever the front machine is', async () => {
-    const upstream = { backend: 'conpty', buildNumber: 19045 }
-    await withChainedHub(
-      { windowsPty: upstream, include: true },
-      async ({ connected, snapshot }) => {
-        await connected()
-        expect((await snapshot()).windowsPty).toEqual(upstream)
-      },
-    )
+    await withChainedHub({ servers: [server(OLD_HOST)] }, async ({ connected, snapshot }) => {
+      await connected()
+      expect((await snapshot()).windowsPty).toEqual(OLD_HOST)
+    })
   })
 
   it('describes an upstream host without ConPTY as an explicit null', async () => {
-    await withChainedHub({ windowsPty: null, include: true }, async ({ connected, snapshot }) => {
+    await withChainedHub({ servers: [server(null)] }, async ({ connected, snapshot }) => {
       await connected()
       expect((await snapshot()).windowsPty).toBeNull()
     })
@@ -183,7 +225,7 @@ describe('a renderer behind a chained hub gets the PTY host windowsPty', () => {
 
   it('learns the value from the handshake, without asking the upstream for a snapshot', async () => {
     await withChainedHub(
-      { windowsPty: { backend: 'conpty', buildNumber: 19045 }, include: true },
+      { servers: [server(OLD_HOST)] },
       async ({ connected, snapshot, upstreamSnapshotRequests }) => {
         await connected()
         await snapshot()
@@ -194,19 +236,46 @@ describe('a renderer behind a chained hub gets the PTY host windowsPty', () => {
     )
   })
 
-  it('an old upstream Worker (handshake without the field) leaves the front mirror as it is today', async () => {
-    await withChainedHub({ include: false }, async ({ connected, snapshot }) => {
+  it.each([
+    ['a handshake without the field (an old Worker)', server()],
+    ['a malformed value', server({ backend: 'conpty', buildNumber: 'x' })],
+    ['a handshake whose server member is not an object', 'worker'],
+    ['a handshake without a server member', undefined],
+  ])('keeps the front mirror as it is today for %s', async (_name, hello) => {
+    await withChainedHub({ servers: [hello] }, async ({ connected, snapshot }) => {
       await connected()
-      expect((await snapshot()).windowsPty).toEqual(resolveRuntimeWindowsPty())
+      expect((await snapshot()).windowsPty).toEqual(FRONT)
     })
   })
 
-  it('ignores a malformed value in the handshake', async () => {
+  it('follows a changed value when the upstream reconnects', async () => {
     await withChainedHub(
-      { windowsPty: { backend: 'conpty', buildNumber: 'x' }, include: true },
-      async ({ connected, snapshot }) => {
+      { servers: [server(OLD_HOST), server(null)] },
+      async ({ connected, snapshot, dropConnection }) => {
         await connected()
-        expect((await snapshot()).windowsPty).toEqual(resolveRuntimeWindowsPty())
+        expect((await snapshot()).windowsPty).toEqual(OLD_HOST)
+
+        dropConnection()
+
+        await waitForCondition(async () => (await snapshot()).windowsPty === null, {
+          timeoutMs: 8_000,
+        })
+      },
+    )
+  })
+
+  it('parses the first live bytes of the first session with the host value, before any snapshot', async () => {
+    const data = `${'a'.repeat(80)}\r\nb`
+    await withChainedHub(
+      { servers: [server(OLD_HOST)], data },
+      async ({ recoverySnapshot, mirror }) => {
+        // No presentation snapshot is requested: that call would apply the value itself.
+        await waitForCondition(async () => (await recoverySnapshot()).appliedSeq >= 1)
+        const reference = await mirrorAfter(data, { cols: 80, rows: 24 }, OLD_HOST)
+
+        expect(readCellGrid(mirror()).wrapped.slice(0, 2)).toEqual([false, true])
+        expect(readCellGrid(mirror())).toEqual(readCellGrid(reference.terminal))
+        reference.session.dispose()
       },
     )
   })

@@ -67,4 +67,25 @@ describe('BrowserPtyClient presentation snapshot windowsPty', () => {
 
     expect('windowsPty' in snapshot && snapshot.windowsPty !== undefined).toBe(false)
   })
+
+  it('returns a null result as the base did, without throwing', async () => {
+    vi.stubGlobal('window', {
+      location: { protocol: 'http:', host: 'localhost:3000', search: '' },
+      clearTimeout,
+      setTimeout,
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ __opencoveControlEnvelope: true, ok: true, value: null }), {
+            status: 200,
+          }),
+      ),
+    )
+
+    await expect(
+      new BrowserPtyClient().presentationSnapshot({ sessionId: 'session-1' }),
+    ).resolves.toBeNull()
+  })
 })

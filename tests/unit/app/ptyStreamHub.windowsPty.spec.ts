@@ -1,3 +1,4 @@
+import type { Terminal } from '@xterm/xterm'
 import { describe, expect, it, vi } from 'vitest'
 import { PtyStreamHub } from '../../../src/app/main/controlSurface/ptyStream/ptyStreamHub'
 import type { TerminalWindowsPty } from '../../../src/shared/contracts/dto'
@@ -73,5 +74,46 @@ describe('PtyStreamHub presentation snapshot windowsPty', () => {
     })
 
     expect((await hub.presentationSnapshotSession('session-1')).windowsPty).toEqual(OLD_CONPTY)
+  })
+
+  it('gives a mirror created after the handshake the host value at creation, with no snapshot', () => {
+    const hub = createHub(() => OLD_CONPTY)
+
+    const mirror = (
+      hub as unknown as {
+        sessions: Map<string, { presentationSession: { getWindowsPty: () => unknown } }>
+      }
+    ).sessions.get('session-1')?.presentationSession
+
+    expect(mirror?.getWindowsPty()).toEqual(OLD_CONPTY)
+  })
+
+  it('applies the value when it becomes known after the mirror exists, before the next chunk is parsed', async () => {
+    let known: TerminalWindowsPty | null | undefined
+    const hub = createHub(() => known)
+    known = OLD_CONPTY
+
+    hub.handlePtyData('session-1', `${'A'.repeat(80)}\r\nB`)
+    await hub.recoveryPresentationSnapshotSession('session-1')
+    const terminal = (
+      hub as unknown as {
+        sessions: Map<string, { presentationSession: { terminal: Terminal } }>
+      }
+    ).sessions.get('session-1')?.presentationSession.terminal
+
+    expect(terminal?.buffer.active.getLine(1)?.isWrapped).toBe(true)
+  })
+
+  it('takes an explicit null carried by a reset snapshot over the previous ConPTY', async () => {
+    const resolve = vi.fn().mockReturnValueOnce(OLD_CONPTY).mockReturnValue(undefined)
+    const hub = createHub(resolve)
+    const before = await hub.presentationSnapshotSession('session-1')
+
+    await hub.replaceSessionPresentationCurrent({
+      sessionId: 'session-1',
+      snapshot: { ...before, windowsPty: null, serializedScreen: 'after reset' },
+    })
+
+    expect((await hub.presentationSnapshotSession('session-1')).windowsPty).toBeNull()
   })
 })

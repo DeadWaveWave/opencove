@@ -5,9 +5,14 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import WebSocket from 'ws'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { registerControlSurfaceHttpServer } from '../../../src/app/main/controlSurface/controlSurfaceHttpServer'
-import { resolveRuntimeWindowsPty } from '../../../src/platform/terminal/presentation/runtimeWindowsPty'
+
+// A fixed modern ConPTY: the answer is told apart from null and from "absent" on any test machine.
+const FRONT_WINDOWS_PTY = { backend: 'conpty', buildNumber: 22631 }
+vi.mock('../../../src/platform/terminal/presentation/runtimeWindowsPty', () => ({
+  resolveRuntimeWindowsPty: () => ({ backend: 'conpty', buildNumber: 22631 }),
+}))
 import type { TerminalSessionStateEvent } from '../../../src/shared/contracts/dto'
 import type { ControlSurfacePtyRuntime } from '../../../src/app/main/controlSurface/handlers/sessionPtyRuntime'
 import { createApprovedWorkspaceStoreForPath } from '../../../src/contexts/workspace/infrastructure/approval/ApprovedWorkspaceStoreCore'
@@ -187,7 +192,7 @@ describe('Control Surface HTTP server (session streaming integration)', () => {
         message => message && message.type === 'hello_ack',
       )
       // The handshake names this machine's ConPTY (null off Windows) for a hub that fronts this Worker.
-      expect(controllerHello.server?.windowsPty).toEqual(resolveRuntimeWindowsPty())
+      expect(controllerHello.server?.windowsPty).toEqual(FRONT_WINDOWS_PTY)
       sendJson(controller, { type: 'attach', sessionId, role: 'controller' })
       const controllerAttached = await waitForMessage<{ type: string; role: string }>(
         controller,
@@ -346,7 +351,7 @@ describe('Control Surface HTTP server (session streaming integration)', () => {
       expect(presentationSnapshot.data.value?.rows).toBe(32)
       expect(presentationSnapshot.data.value?.serializedScreen).toContain('presentation-ready')
       // The Worker states the ConPTY its own mirror parses with (null off Windows), never omits it.
-      expect(presentationSnapshot.data.value?.windowsPty).toEqual(resolveRuntimeWindowsPty())
+      expect(presentationSnapshot.data.value?.windowsPty).toEqual(FRONT_WINDOWS_PTY)
 
       const controllerStatePromise = waitForMessage<{ type: string; state: string }>(
         controller,
