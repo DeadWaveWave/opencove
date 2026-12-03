@@ -186,4 +186,32 @@ describe('PersistedWorkspaceApproval', () => {
     await expect(gate.approvedWorkspaces.isPathApproved('/tmp/later')).resolves.toBe(true)
     expect(readAppState).toHaveBeenCalledTimes(2)
   })
+
+  it('waits for startup hydration before approving a batch of roots', async () => {
+    let releaseHydration: (() => void) | null = null
+    const hydrationBarrier = new Promise<void>(resolve => {
+      releaseHydration = resolve
+    })
+    const registerRoots = vi.fn(async (_rootPaths: string[]) => undefined)
+    const gate = createPersistedWorkspaceApprovalGate({
+      approvedWorkspaces: {
+        registerRoot: vi.fn(async () => undefined),
+        registerRoots,
+        isPathApproved: vi.fn(async () => false),
+      },
+      readAppState: async () => {
+        await hydrationBarrier
+        return null
+      },
+    })
+
+    const batch = gate.approvedWorkspaces.registerRoots?.(['/tmp/new-root'])
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(registerRoots).not.toHaveBeenCalled()
+
+    releaseHydration?.()
+    await batch
+
+    expect(registerRoots).toHaveBeenCalledWith(['/tmp/new-root'])
+  })
 })

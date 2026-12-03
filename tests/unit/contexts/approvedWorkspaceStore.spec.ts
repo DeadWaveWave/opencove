@@ -90,4 +90,26 @@ describe('approved workspace store across processes', () => {
     expect(await fs.readdir(directory)).toEqual(['approved-workspaces.json'])
     expect(await store.isPathApproved(addedRoot)).toBe(true)
   })
+
+  // #427: approving the roots of a written state, in one snapshot write.
+  it.each([
+    ['child first', ['a/b', 'a']],
+    ['parent first', ['a', 'a/b']],
+  ])('persists only the covering root of a batch (%s)', async (_order, relative) => {
+    const store = createApprovedWorkspaceStoreForPath(storePath)
+
+    await store.registerRoots?.(relative.map(path => join(directory, path)))
+
+    expect(JSON.parse(await fs.readFile(storePath, 'utf8')).roots).toEqual([join(directory, 'a')])
+    expect(await store.isPathApproved(join(directory, 'a', 'b'))).toBe(true)
+  })
+
+  it('ignores empty roots in a batch and writes nothing', async () => {
+    const store = createApprovedWorkspaceStoreForPath(storePath)
+
+    await store.registerRoots?.(['', '  '])
+
+    expect(await fs.readdir(directory)).toEqual([])
+    expect(await store.isPathApproved(directory)).toBe(false)
+  })
 })
