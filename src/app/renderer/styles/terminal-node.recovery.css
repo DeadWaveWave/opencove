@@ -30,10 +30,12 @@
   background: var(--cove-surface-hover);
 }
 
+/* Floating over the terminal text, so the warning surface (translucent) needs an opaque backing,
+   or the rows beneath show through it. */
 .terminal-node__geometry-feedback {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
+  flex: none;
   pointer-events: auto;
+  background:
+    linear-gradient(var(--cove-warning-surface), var(--cove-warning-surface)),
+    var(--cove-terminal-background);
 }

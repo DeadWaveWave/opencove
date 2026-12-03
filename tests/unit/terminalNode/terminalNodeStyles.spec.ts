@@ -55,7 +55,7 @@ describe('terminal node styles', () => {
       return bodies
     }
 
-    it('floats the overlay layer inside the positioned body, passing pointer events through', () => {
+    it('floats the overlay layer inside the positioned body as a column, passing pointer events through', () => {
       const css = allStyles()
       const body = readRuleBodies(css, '.terminal-node__body').join('\n')
       const layer = readRuleBodies(css, '.terminal-node__overlay-layer').join('\n')
@@ -64,20 +64,36 @@ describe('terminal node styles', () => {
       expect(layer).toMatch(/\bposition:\s*absolute\b/)
       expect(layer).toMatch(/\binset:\s*0\b/)
       expect(layer).toMatch(/\bpointer-events:\s*none\b/)
-      // Below the Find bar (z-index 4), which must stay usable.
-      expect(layer).toMatch(/\bz-index:\s*3\b/)
+      // One column, so the notice and Find stack without overlapping.
+      expect(layer).toMatch(/\bdisplay:\s*flex\b/)
+      expect(layer).toMatch(/\bflex-direction:\s*column\b/)
+      // Find keeps the level it had (4), now as the layer's.
+      expect(layer).toMatch(/\bz-index:\s*4\b/)
     })
 
-    it('takes the geometry notice out of flow, interactive only within its own box', () => {
+    it('keeps the notice and Find in the stack: interactive within their own box, full width and right-aligned', () => {
       const css = allStyles()
       const notice = readRuleBodies(css, '.terminal-node__geometry-feedback').join('\n')
+      const find = readRuleBodies(css, '.terminal-node__find').join('\n')
 
-      expect(notice).toMatch(/\bposition:\s*absolute\b/)
-      expect(notice).toMatch(/\btop:\s*0\b/)
+      // A stretched flex item spans the body width, as the in-flow notice did.
+      expect(notice).not.toMatch(/\balign-self:/)
+      expect(notice).not.toMatch(/\b(position|width|max-width|left|right):/)
       expect(notice).toMatch(/\bpointer-events:\s*auto\b/)
-      // No in-flow sizing rule: a flex item would again take layout space from the body.
-      expect(notice).not.toMatch(/\bflex\s*:/)
-      expect(notice).not.toMatch(/\bposition:\s*(static|relative|sticky)\b/)
+      // Find is a stack item, not a second absolutely positioned layer.
+      expect(find).not.toMatch(/\bposition:\s*absolute\b/)
+      expect(find).toMatch(/\balign-self:\s*flex-end\b/)
+      expect(find).toMatch(/\bmargin:\s*8px 8px 0 0\b/)
+      expect(find).toMatch(/\bpointer-events:\s*auto\b/)
+      expect(find).toMatch(/\bwidth:\s*min\(430px,\s*calc\(100% - 16px\)\)/)
+    })
+
+    it('backs the translucent warning surface with an opaque layer so terminal rows do not show through', () => {
+      const notice = readRuleBodies(allStyles(), '.terminal-node__geometry-feedback').join('\n')
+
+      expect(notice).toMatch(
+        /\bbackground:\s*linear-gradient\(var\(--cove-warning-surface\),\s*var\(--cove-warning-surface\)\),\s*var\(--cove-terminal-background\)/,
+      )
     })
 
     it('keeps the notice look: it still wears the shared warning surface rules', () => {

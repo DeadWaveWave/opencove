@@ -390,22 +390,24 @@ export function TerminalNodeFrame({
           sessionId={sessionId}
           options={linkOptions ?? {}}
         />
-        <TerminalNodeFindBar
-          isOpen={find.isOpen}
-          query={find.query}
-          resultIndex={find.resultIndex}
-          resultCount={find.resultCount}
-          caseSensitive={find.caseSensitive}
-          useRegex={find.useRegex}
-          terminalElementId={terminalElementId}
-          onQueryChange={onFindQueryChange}
-          onFindNext={onFindNext}
-          onFindPrevious={onFindPrevious}
-          onClose={onFindClose}
-          onToggleCaseSensitive={onFindToggleCaseSensitive}
-          onToggleUseRegex={onFindToggleUseRegex}
-        />
-        <div className="terminal-node__overlay-layer">{overlay}</div>
+        <div className="terminal-node__overlay-layer">
+          {overlay}
+          <TerminalNodeFindBar
+            isOpen={find.isOpen}
+            query={find.query}
+            resultIndex={find.resultIndex}
+            resultCount={find.resultCount}
+            caseSensitive={find.caseSensitive}
+            useRegex={find.useRegex}
+            terminalElementId={terminalElementId}
+            onQueryChange={onFindQueryChange}
+            onFindNext={onFindNext}
+            onFindPrevious={onFindPrevious}
+            onClose={onFindClose}
+            onToggleCaseSensitive={onFindToggleCaseSensitive}
+            onToggleUseRegex={onFindToggleUseRegex}
+          />
+        </div>
 
         {isRecoveringAgentOutput ? (
           <div className="terminal-node__recovering" role="status">

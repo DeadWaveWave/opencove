@@ -42,12 +42,16 @@
   display: flex;
 }
 
-/* Notices that float over the body take no layout space: the box xterm fits into never changes
-   with them. The layer lets pointer events through; a notice takes them within its own box. */
+/* The one top-anchored stack for floating body UI (the geometry notice, then Find). It takes no
+   layout space: the box xterm fits into never changes with what floats here. The layer lets pointer
+   events through; each item takes them within its own box. */
 .terminal-node__overlay-layer {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   pointer-events: none;
 }
 
@@ -161,10 +165,10 @@
 }
 
 .terminal-node__find {
-  position: absolute;
-  z-index: 4;
-  top: 8px;
-  right: 8px;
+  flex: none;
+  align-self: flex-end;
+  margin: 8px 8px 0 0;
+  pointer-events: auto;
   width: min(430px, calc(100% - 16px));
   max-width: calc(100% - 16px);
   box-sizing: border-box;

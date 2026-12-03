@@ -18,10 +18,12 @@ function Harness({
   terminal,
   onRetry,
   onInteractionStart,
+  findOpen = false,
 }: {
   terminal: never
   onRetry: () => void
   onInteractionStart: () => void
+  findOpen?: boolean
 }): React.JSX.Element {
   const fallback = useTerminalBodyClickFallback(onInteractionStart)
   return (
@@ -47,7 +49,7 @@ function Harness({
       onInteractionStart={onInteractionStart}
       onClose={vi.fn()}
       find={{
-        isOpen: false,
+        isOpen: findOpen,
         query: '',
         resultIndex: 0,
         resultCount: 0,
@@ -100,6 +102,22 @@ describe('TerminalNodeFrame geometry notice overlay', () => {
     expect(Array.from(container.querySelector('.terminal-node')!.children)).not.toContain(notice)
   })
 
+  it('renders Find in the layer after the geometry notice when both show', () => {
+    const terminal = {} as never
+    act(() => markTerminalGeometryCommitFailed(terminal, beginTerminalGeometryCommit(terminal)))
+    const { container } = render(
+      <Harness terminal={terminal} onRetry={vi.fn()} onInteractionStart={vi.fn()} findOpen />,
+    )
+    const layer = container.querySelector('.terminal-node__overlay-layer')!
+
+    expect(layer.parentElement).toBe(container.querySelector('.terminal-node__body'))
+    expect(
+      Array.from(layer.children).map(
+        child => child.getAttribute('data-testid') ?? child.getAttribute('role'),
+      ),
+    ).toEqual(['terminal-geometry-feedback', 'terminal-find'])
+  })
+
   it('keeps role=status and a keyboard-reachable Retry sizing button', () => {
     renderFailedNotice()
 
@@ -134,6 +152,11 @@ describe('TerminalNodeFrame geometry notice overlay', () => {
     vi.useFakeTimers()
     const { onInteractionStart } = renderFailedNotice()
     const text = screen.getByRole('status').querySelector('span')!
+    const terminalFocus = document.createElement('div')
+    terminalFocus.setAttribute('data-cove-focus-scope', 'terminal')
+    terminalFocus.tabIndex = 0
+    document.body.appendChild(terminalFocus)
+    terminalFocus.focus()
 
     pointerClick(text)
     act(() => {
@@ -141,5 +164,7 @@ describe('TerminalNodeFrame geometry notice overlay', () => {
     })
 
     expect(onInteractionStart).not.toHaveBeenCalled()
+    expect(terminalFocus).toHaveFocus()
+    terminalFocus.remove()
   })
 })
