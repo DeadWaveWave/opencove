@@ -57,6 +57,7 @@ export function useSpaceExplorerOverlayModel({
   onNavigate,
   viewMode = 'list',
   mountId,
+  remoteMount = false,
   spaceId,
   explorerClipboard,
   setExplorerClipboard,
@@ -73,6 +74,7 @@ export function useSpaceExplorerOverlayModel({
   onNavigate?: (uri: string) => void
   viewMode?: 'icons' | 'list'
   mountId: string | null
+  remoteMount?: boolean
   spaceId: string
   explorerClipboard: SpaceExplorerClipboardItem | null
   setExplorerClipboard: (next: SpaceExplorerClipboardItem | null) => void
@@ -102,6 +104,7 @@ export function useSpaceExplorerOverlayModel({
   const { directoryListings, refresh } = useDirectoryListings({
     rootUri,
     mountId,
+    remoteMount,
     expandedDirectoryUris,
   })
 
@@ -176,7 +179,7 @@ export function useSpaceExplorerOverlayModel({
             depth: depth + 1,
             parentDirectoryUri: entry.uri,
             stateKind: 'error',
-            message: childListing.error,
+            message: childListing.error.message,
           })
           continue
         }

@@ -17,6 +17,7 @@ import {
   type SpaceExplorerClipboardItem,
   type SpaceExplorerDeleteConfirmationState,
 } from './WorkspaceSpaceExplorerOverlay.operations'
+import type { DirectoryListing } from './WorkspaceDirectoryBrowser.listings'
 import { useSpaceExplorerOverlayMoveHistory } from './WorkspaceSpaceExplorerOverlay.moveHistory'
 import { resolveFilesystemApiForMount } from '../../../utils/mountAwareFilesystemApi'
 import { useDirectoryOperationScope } from './useDirectoryOperationScope'
@@ -49,10 +50,7 @@ export function useSpaceExplorerOverlayMutations({
   setExplorerClipboard: (next: SpaceExplorerClipboardItem | null) => void
   closeContextMenu: () => void
   onShowMessage?: ShowWorkspaceCanvasMessage
-  directoryListings: Record<
-    string,
-    { entries: FileSystemEntry[]; isLoading: boolean; error: string | null }
-  >
+  directoryListings: Record<string, DirectoryListing>
   entriesByUri: Map<string, FileSystemEntry>
   selectedEntryUri: string | null
   selectedEntryKind: FileSystemEntry['kind'] | null

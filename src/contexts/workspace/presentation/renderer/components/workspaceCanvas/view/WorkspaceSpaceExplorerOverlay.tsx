@@ -5,7 +5,12 @@ import { toFileUri } from '@contexts/filesystem/domain'
 import type { ResolveMountTargetResult } from '@shared/contracts/dto'
 import type { ShowWorkspaceCanvasMessage, WorkspaceCanvasProps } from '../types'
 import type { SpaceExplorerOpenDocumentBlock } from '../hooks/useSpaceExplorer.guards'
-import { toErrorMessage } from '../helpers'
+import { useCanvasDocumentCommands } from '../../../store/canvasStoreContext'
+import { useExplorerMountBinding } from '../hooks/useExplorerMountBinding'
+import {
+  describeExplorerReadError,
+  type ExplorerReadError,
+} from './WorkspaceDirectoryBrowser.errors'
 import { selectViewportTransform } from './WorkspaceSpaceExplorerOverlay.helpers'
 import {
   resolveExplorerAutoPreferredWidth,
@@ -18,10 +23,13 @@ import type { SpaceExplorerClipboardItem } from './WorkspaceSpaceExplorerOverlay
 import { WorkspaceSpaceExplorerOverlayBody } from './WorkspaceSpaceExplorerOverlayBody'
 import { NodeResizeHandles } from '../../shared/NodeResizeHandles'
 import { useExplorerWindowResize } from './useExplorerWindowResize'
-import type { Size } from '../../../types'
+import type { Size, WorkspaceSpaceState } from '../../../types'
 import { WorkspaceDocumentNavigationContext } from '../WorkspaceDocumentNavigationContext'
 
 export function WorkspaceSpaceExplorerOverlay({
+  workspaceId,
+  workspacePath,
+  space,
   spaceId,
   spaceName,
   targetMountId,
@@ -37,6 +45,10 @@ export function WorkspaceSpaceExplorerOverlay({
   onOpenFile,
   onDismissQuickPreview,
 }: {
+  workspaceId: string
+  workspacePath: string
+  /** The Space as the document holds it; its mount binding is resolved when the explorer opens. */
+  space: WorkspaceSpaceState
   spaceId: string
   spaceName: string
   targetMountId: string | null
@@ -91,7 +103,21 @@ export function WorkspaceSpaceExplorerOverlay({
     [trimmedDirectoryPath],
   )
   const [resolvedMountRootUri, setResolvedMountRootUri] = React.useState<string | null>(null)
-  const [rootResolveError, setRootResolveError] = React.useState<string | null>(null)
+  const [rootResolveError, setRootResolveError] = React.useState<ExplorerReadError | null>(null)
+  const documentCommands = useCanvasDocumentCommands()
+  const commitSpaceRepair = React.useCallback(
+    (recipe: (spaces: WorkspaceSpaceState[]) => WorkspaceSpaceState[]) =>
+      documentCommands.updateSpaces(recipe, { flush: true }),
+    [documentCommands],
+  )
+  const { binding, rebind } = useExplorerMountBinding({
+    workspaceId,
+    workspacePath,
+    space,
+    commitSpaceRepair,
+  })
+  const resolvedMountId = binding.status === 'ready' ? binding.mountId : null
+  const remoteMount = binding.status === 'ready' && binding.remoteMount
 
   React.useEffect(() => {
     setManualSize(null)
@@ -102,7 +128,7 @@ export function WorkspaceSpaceExplorerOverlay({
     setResolvedMountRootUri(null)
     setRootResolveError(null)
 
-    if (!targetMountId || directoryRootUri) {
+    if (!resolvedMountId || directoryRootUri) {
       return
     }
 
@@ -112,7 +138,7 @@ export function WorkspaceSpaceExplorerOverlay({
 
     if (typeof controlSurfaceInvoke !== 'function') {
       setResolvedMountRootUri(null)
-      setRootResolveError(t('documentNode.filesystemUnavailable'))
+      setRootResolveError({ message: t('documentNode.filesystemUnavailable'), kind: 'retry' })
       return
     }
 
@@ -123,7 +149,7 @@ export function WorkspaceSpaceExplorerOverlay({
         const result = await window.opencoveApi.controlSurface.invoke<ResolveMountTargetResult>({
           kind: 'query',
           id: 'mountTarget.resolve',
-          payload: { mountId: targetMountId },
+          payload: { mountId: resolvedMountId },
         })
 
         if (cancelled) {
@@ -132,7 +158,7 @@ export function WorkspaceSpaceExplorerOverlay({
 
         if (!result) {
           setResolvedMountRootUri(null)
-          setRootResolveError(t('documentNode.filesystemUnavailable'))
+          setRootResolveError({ message: t('documentNode.filesystemUnavailable'), kind: 'retry' })
           return
         }
 
@@ -143,22 +169,25 @@ export function WorkspaceSpaceExplorerOverlay({
         }
 
         setResolvedMountRootUri(null)
-        setRootResolveError(toErrorMessage(error))
+        setRootResolveError(describeExplorerReadError(error, { remoteMount, t }))
       }
     })()
 
     return () => {
       cancelled = true
     }
-  }, [directoryRootUri, t, targetMountId])
+  }, [directoryRootUri, remoteMount, resolvedMountId, t])
 
   const isResolvingMountRoot =
-    !!targetMountId &&
+    !!resolvedMountId &&
     !directoryRootUri &&
     resolvedMountRootUri === null &&
     rootResolveError === null
-  const rootUri = isResolvingMountRoot ? null : (directoryRootUri ?? resolvedMountRootUri)
-  const mountIdForFilesystem = targetMountId
+  const rootUri =
+    binding.status === 'resolving' || isResolvingMountRoot
+      ? null
+      : (directoryRootUri ?? resolvedMountRootUri)
+  const mountIdForFilesystem = resolvedMountId
   const viewportBounds = React.useMemo<SpaceExplorerViewportBounds | null>(() => {
     if (
       !Number.isFinite(viewportWidth) ||
@@ -383,6 +412,8 @@ export function WorkspaceSpaceExplorerOverlay({
         rootUri={rootUri}
         requestedDirectory={requestedDirectory}
         mountId={mountIdForFilesystem}
+        remoteMount={remoteMount}
+        onRebind={rebind}
         rootResolveError={rootResolveError}
         explorerClipboard={explorerClipboard}
         setExplorerClipboard={setExplorerClipboard}

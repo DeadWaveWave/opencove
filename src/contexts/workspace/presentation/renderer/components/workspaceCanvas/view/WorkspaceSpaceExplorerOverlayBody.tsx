@@ -5,6 +5,7 @@ import type { SpaceExplorerOpenDocumentBlock } from '../hooks/useSpaceExplorer.g
 import { WorkspaceSpaceExplorerOverlayHeader } from './WorkspaceSpaceExplorerOverlayHeader'
 import type { SpaceExplorerClipboardItem } from './WorkspaceSpaceExplorerOverlay.operations'
 import { WorkspaceDirectoryBrowser } from './WorkspaceDirectoryBrowser'
+import type { ExplorerReadError } from './WorkspaceDirectoryBrowser.errors'
 import { isFileUriWithinRoot, resolveFileUriBreadcrumbs } from '@shared/utils/fileUriScope'
 
 type WorkspaceSpaceExplorerOverlayBodyProps = {
@@ -13,7 +14,9 @@ type WorkspaceSpaceExplorerOverlayBodyProps = {
   rootUri: string | null
   requestedDirectory?: { uri: string } | null
   mountId: string | null
-  rootResolveError: string | null
+  remoteMount?: boolean
+  onRebind?: () => void
+  rootResolveError: ExplorerReadError | null
   explorerClipboard: SpaceExplorerClipboardItem | null
   setExplorerClipboard: (next: SpaceExplorerClipboardItem | null) => void
   findBlockingOpenDocument: (uri: string) => SpaceExplorerOpenDocumentBlock | null
@@ -86,6 +89,8 @@ export const WorkspaceSpaceExplorerOverlayBody = React.memo(
     rootUri,
     requestedDirectory,
     mountId,
+    remoteMount,
+    onRebind,
     rootResolveError,
     explorerClipboard,
     setExplorerClipboard,
@@ -124,6 +129,8 @@ export const WorkspaceSpaceExplorerOverlayBody = React.memo(
         rootUri={rootUri}
         requestedDirectory={requestedDirectory}
         mountId={mountId}
+        remoteMount={remoteMount}
+        onRebind={onRebind}
         rootResolveError={rootResolveError}
         explorerClipboard={explorerClipboard}
         setExplorerClipboard={setExplorerClipboard}

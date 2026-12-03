@@ -38,6 +38,11 @@ function isPathInside(rootPath: string, targetPath: string): boolean {
   return isPathInsideOrEqual(rootPath, targetPath)
 }
 
+export function isSameComparablePath(left: string, right: string): boolean {
+  const normalizedLeft = normalizeComparablePath(left)
+  return normalizedLeft.length > 0 && normalizedLeft === normalizeComparablePath(right)
+}
+
 export function resolveBestMount(mounts: MountDto[], directoryPath: string): MountDto | null {
   const normalizedDirectoryPath = normalizeComparablePath(directoryPath)
   if (normalizedDirectoryPath.length === 0) {

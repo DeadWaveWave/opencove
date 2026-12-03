@@ -11,6 +11,10 @@ export {
   setWorkspaceActiveSpace,
   setWorkspaceMinimapVisible,
 } from './store/workspaceDocumentCommands'
+export {
+  isSameComparablePath,
+  resolveSpaceMountContext,
+} from './components/workspaceCanvas/hooks/spaceMountLaunchContext'
 export { useCanvasCommitProbe } from './components/shared/windowCommitProbe'
 export { createWorkerCapabilitiesReader } from './utils/workerCapabilitiesApi'
 export { approveWorkspaceRoot, killPreparedSession } from './utils/terminalPreparationApi'

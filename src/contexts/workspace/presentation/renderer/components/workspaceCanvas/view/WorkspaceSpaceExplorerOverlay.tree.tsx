@@ -13,6 +13,7 @@ import type {
 import { WorkspaceSpaceExplorerOverlayCreateRow } from './WorkspaceSpaceExplorerOverlayCreateRow'
 
 import { WorkspaceDirectoryEntry } from './WorkspaceDirectoryEntry'
+import type { ExplorerReadError } from './WorkspaceDirectoryBrowser.errors'
 
 export interface WorkspaceSpaceExplorerTreeProps {
   navigationRootUri: string
@@ -23,7 +24,7 @@ export interface WorkspaceSpaceExplorerTreeProps {
   spaceId: string
   rootUri: string
   isLoadingRoot: boolean
-  rootError: string | null
+  rootError: ExplorerReadError | null
   rows: SpaceExplorerRow[]
   isFilterActive: boolean
   createMode: SpaceExplorerCreateMode
@@ -40,7 +41,10 @@ export interface WorkspaceSpaceExplorerTreeProps {
   draggedEntryUri: string | null
   dropTargetDirectoryUri: string | null
   explorerClipboard: SpaceExplorerClipboardItem | null
-  onRefresh: () => void
+  /** The root read failed and a retry can succeed: also resolves the mount binding again. */
+  onRetry: () => void
+  /** Present only where the native consent exists. */
+  onApprove?: () => void
   onRootContextMenu: (point: { x: number; y: number }) => void
   onEntrySelect: (entry: FileSystemEntry) => void
   onEntryPreview: (entry: FileSystemEntry) => void
@@ -75,7 +79,8 @@ export function WorkspaceSpaceExplorerTree(
     createInputRef,
     draggedEntryUri,
     dropTargetDirectoryUri,
-    onRefresh,
+    onRetry,
+    onApprove,
     onRootContextMenu,
     onEntrySelect,
     onEntryPreview,
@@ -112,6 +117,14 @@ export function WorkspaceSpaceExplorerTree(
           : resolveParentDirectoryUri(row.entry.uri, rootUri),
     [rootUri],
   )
+
+  // One action at most: Retry where a retry can succeed, Approve folder where the consent exists.
+  const rootErrorAction =
+    rootError?.kind === 'retry'
+      ? { label: t('documentNode.retry'), run: onRetry }
+      : rootError?.kind === 'approve' && onApprove
+        ? { label: t('spaceExplorer.approveFolder'), run: onApprove }
+        : null
 
   const treeClassName =
     dropTargetDirectoryUri === rootUri
@@ -206,17 +219,19 @@ export function WorkspaceSpaceExplorerTree(
       ) : rootError ? (
         <div className="workspace-space-explorer__state workspace-space-explorer__state--error">
           <div className="workspace-space-explorer__state-title">{t('common.error')}</div>
-          <div className="workspace-space-explorer__state-message">{rootError}</div>
-          <button
-            type="button"
-            className="workspace-space-explorer__state-action"
-            onClick={event => {
-              event.stopPropagation()
-              onRefresh()
-            }}
-          >
-            {t('documentNode.retry')}
-          </button>
+          <div className="workspace-space-explorer__state-message">{rootError.message}</div>
+          {rootErrorAction ? (
+            <button
+              type="button"
+              className="workspace-space-explorer__state-action"
+              onClick={event => {
+                event.stopPropagation()
+                rootErrorAction.run()
+              }}
+            >
+              {rootErrorAction.label}
+            </button>
+          ) : null}
         </div>
       ) : null}
       {!isLoadingRoot && !rootError && shouldRenderCreateAtRoot ? renderCreateRow(0) : null}

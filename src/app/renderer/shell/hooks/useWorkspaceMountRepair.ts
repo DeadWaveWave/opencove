@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore, type AppStoreState } from '../store/useAppStore'
-import { resolveSpaceMountContext } from '@contexts/space/application/resolveSpaceMountContext'
-import { normalizeComparablePath } from '@contexts/space/application/spaceBoundaryPolicy'
-import { repairWorkspaceSpaces } from '@contexts/workspace/presentation/renderer'
+import {
+  isSameComparablePath,
+  repairWorkspaceSpaces,
+  resolveSpaceMountContext,
+} from '@contexts/workspace/presentation/renderer'
 import { recoverNodesAwaitingApproval } from './terminalPreparationRecovery'
 import type {
   WorkspaceSpaceState,
@@ -94,9 +96,7 @@ function repairSpaceBinding(options: {
   const currentMountId = space.targetMountId?.trim() ?? ''
   const hasDirectory = space.directoryPath.trim().length > 0
   const takesMountRoot =
-    !hasDirectory ||
-    (placeholderPath &&
-      normalizeComparablePath(space.directoryPath) === normalizeComparablePath(rootPath))
+    !hasDirectory || (placeholderPath && isSameComparablePath(space.directoryPath, rootPath))
   if (
     !hasDirectory &&
     currentMountId.length > 0 &&

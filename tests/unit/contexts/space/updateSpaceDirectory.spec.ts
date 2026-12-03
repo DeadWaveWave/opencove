@@ -197,4 +197,52 @@ describe('computeSpaceDirectoryUpdate', () => {
       },
     })
   })
+
+  // #888: with the project's mounts, a directory outside the Space's mount root leaves no mount.
+  describe('with the project mounts', () => {
+    const mount = {
+      mountId: 'mount-1',
+      projectId: 'p',
+      name: 'Primary',
+      sortOrder: 0,
+      endpointId: 'local',
+      targetId: 't',
+      rootPath: '/repo',
+      rootUri: 'file:///repo',
+      createdAt: '2026-05-10T00:00:00.000Z',
+      updatedAt: '2026-05-10T00:00:00.000Z',
+    }
+    const mountedSpace = {
+      id: 'space-1',
+      name: 'Inbox',
+      directoryPath: '/repo',
+      targetMountId: 'mount-1',
+      nodeIds: [],
+    }
+    const update = (directoryPath: string, options: Record<string, unknown>) =>
+      computeSpaceDirectoryUpdate({
+        workspacePath: '/repo',
+        spaces: [mountedSpace],
+        spaceId: 'space-1',
+        directoryPath,
+        options,
+      })?.nextSpaces[0]
+
+    it('clears the mount for a directory outside its root', () => {
+      expect(update('/external/wt', { mounts: [mount] })?.targetMountId).toBeNull()
+    })
+
+    it('keeps the mount for a directory inside its root', () => {
+      expect(update('/repo/.opencove/worktrees/wt', { mounts: [mount] })?.targetMountId).toBe(
+        'mount-1',
+      )
+    })
+
+    it('keeps the mount when no mounts are given, and lets an explicit target win', () => {
+      expect(update('/external/wt', {})?.targetMountId).toBe('mount-1')
+      expect(
+        update('/external/wt', { mounts: [mount], targetMountId: 'mount-2' })?.targetMountId,
+      ).toBe('mount-2')
+    })
+  })
 })

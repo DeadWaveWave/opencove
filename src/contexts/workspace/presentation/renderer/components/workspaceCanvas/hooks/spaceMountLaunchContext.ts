@@ -1,4 +1,5 @@
 import {
+  isSameComparablePath,
   resolveBestMount,
   resolveSpaceMountContext,
 } from '@contexts/space/application/resolveSpaceMountContext'
@@ -8,7 +9,7 @@ import type { WorkspaceSpaceState } from '../../../types'
 
 // The canvas mount facade: Space creation picks the containing mount with the same domain
 // normalisation the launch context uses, instead of a parallel picker.
-export { resolveBestMount }
+export { isSameComparablePath, resolveBestMount, resolveSpaceMountContext }
 
 function resolveControlSurfaceInvoke():
   | (<TResult>(request: {

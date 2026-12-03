@@ -2,22 +2,27 @@ import React from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import type { FileSystemEntry } from '@shared/contracts/dto'
 import { resolveFilesystemApiForMount } from '../../../utils/mountAwareFilesystemApi'
-import { toErrorMessage } from '../helpers'
+import {
+  describeExplorerReadError,
+  type ExplorerReadError,
+} from './WorkspaceDirectoryBrowser.errors'
 import { isWithinRootUri, sortEntries } from './WorkspaceSpaceExplorerOverlay.helpers'
 
-type DirectoryListing = {
+export type DirectoryListing = {
   entries: FileSystemEntry[]
   isLoading: boolean
-  error: string | null
+  error: ExplorerReadError | null
 }
 
 export function useDirectoryListings({
   rootUri,
   mountId,
+  remoteMount = false,
   expandedDirectoryUris,
 }: {
   rootUri: string
   mountId: string | null
+  remoteMount?: boolean
   expandedDirectoryUris: Set<string>
 }) {
   const { t } = useTranslation()
@@ -48,7 +53,11 @@ export function useDirectoryListings({
         const result = await api.readDirectory({ uri })
         listing = { entries: sortEntries(result.entries), isLoading: false, error: null }
       } catch (error) {
-        listing = { entries: [], isLoading: false, error: toErrorMessage(error) }
+        listing = {
+          entries: [],
+          isLoading: false,
+          error: describeExplorerReadError(error, { remoteMount, t }),
+        }
       }
       if (generation.current !== requestGeneration) {
         return
@@ -56,7 +65,7 @@ export function useDirectoryListings({
       requests.current.delete(uri)
       setDirectoryListings(previous => ({ ...previous, [uri]: listing }))
     },
-    [mountId, t],
+    [mountId, remoteMount, t],
   )
 
   React.useEffect(() => {

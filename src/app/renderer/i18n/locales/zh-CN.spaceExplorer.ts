@@ -44,4 +44,7 @@ export const zhCNSpaceExplorer = {
   deletePrompt: '要把“{{name}}”移到废纸篓吗？',
   moveTitle: '移动文件或文件夹',
   movePrompt: '要把“{{name}}”移动到 {{target}} 吗？',
+  outsideMount: '此文件夹不在项目的挂载目录内，请重试以重新读取。',
+  outsideWorkerMount: '此文件夹不在 Worker 的挂载目录内，无法在这里显示。',
+  approveFolder: '批准文件夹',
 } as const
