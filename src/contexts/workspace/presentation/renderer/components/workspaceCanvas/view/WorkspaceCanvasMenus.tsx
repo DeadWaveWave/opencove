@@ -5,6 +5,7 @@ import type { OpenTargetFailureReason } from '@shared/contracts/dto'
 import { OpenCoveAppError } from '@shared/errors/appError'
 import type { WorkspaceCanvasViewProps } from '../WorkspaceCanvasView.types'
 import type { CanvasInteractionState } from '../../../store/canvasStore.interaction'
+import type { CanvasUiState } from '../../../store/canvasStore.ui'
 import type { CanvasSelectionState } from '../../../store/canvasStore.selection'
 import {
   useCanvasInteraction,
@@ -25,6 +26,8 @@ import {
 import { WorkspaceContextMenu } from './WorkspaceContextMenu'
 import { WorkspaceSpaceActionMenu } from './WorkspaceSpaceActionMenu'
 
+const selectContextMenu = (ui: CanvasUiState) => ui.contextMenu
+const selectSpaceActionMenu = (ui: CanvasUiState) => ui.spaceActionMenu
 const selectMagneticSnappingEnabled = (interaction: CanvasInteractionState) =>
   interaction.magneticSnappingEnabled
 
@@ -65,8 +68,8 @@ export function WorkspaceCanvasMenus({
   const { t } = useTranslation()
   const projectRoles = agentSettings.projectRolesByWorkspaceId[workspaceId] ?? []
   // The menus' leaf owns the subscriptions: opening a menu re-renders this component only.
-  const contextMenu = useCanvasUi(state => state.contextMenu)
-  const spaceActionMenu = useCanvasUi(state => state.spaceActionMenu)
+  const contextMenu = useCanvasUi(selectContextMenu)
+  const spaceActionMenu = useCanvasUi(selectSpaceActionMenu)
   const ui = useCanvasUiCommands()
   const soleSelectedNodeId = useCanvasSelection(selectSoleSelectedNodeId)
   const magneticSnappingEnabled = useCanvasInteraction(selectMagneticSnappingEnabled)

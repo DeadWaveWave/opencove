@@ -16,9 +16,14 @@ import { useActiveExplorerSpace } from './hooks/useActiveExplorerSpace'
 import { useWorkspaceCanvasGlobalDismissals } from './hooks/useGlobalDismissals'
 import {
   useCanvasSelection,
+  useCanvasUi,
+  useCanvasWorktreeOperations,
   useCanvasUiCommands,
   useReadCanvasDocument,
 } from '../../store/canvasStoreContext'
+import type { CanvasUiState } from '../../store/canvasStore.ui'
+import type { WorktreeOperationsState } from '../../store/canvasSession.worktreeOperations'
+import { resolveCanvasInputMode } from '../../utils/inputModality'
 import { useCanvasCommands } from './canvasCommands.context'
 import { useWorkspaceCanvasLabelColorFilter } from './hooks/useLabelColorFilter'
 import { useViewportDprSnapping } from './hooks/useViewportDprSnapping'
@@ -43,11 +48,15 @@ import { useCanvasViewPointerEvents } from './hooks/useCanvasViewPointerEvents'
 import { writeViewportInteractionActive } from '../terminalNode/reactFlowState'
 import { selectDragSurfaceMode } from '../../store/canvasStore.selection'
 
+const selectExplorerSpaceId = (ui: CanvasUiState) => ui.explorerSpaceId
+const selectExplorerClipboard = (ui: CanvasUiState) => ui.explorerClipboard
+const selectDetectedInputMode = (ui: CanvasUiState) => ui.detectedInputMode
+const selectWheelGestureCaptureActive = (ui: CanvasUiState) => ui.wheelGestureCaptureActive
+const selectOperations = (state: WorktreeOperationsState) => state.operations
+
 export function WorkspaceCanvasView({
   workspaceId,
   canvasRef,
-  resolvedCanvasInputMode,
-  isCanvasWheelGestureCaptureActive,
   onCanvasClick,
   handleCanvasPointerDownCapture,
   handleCanvasPointerMoveCapture,
@@ -70,23 +79,28 @@ export function WorkspaceCanvasView({
   onSelectionDragStart,
   onNodeDragStop,
   onSelectionDragStop,
-  isTrackpadCanvasMode,
   useManualCanvasWheelGestures,
   spaceVisuals,
   spaceFramePreview,
-  openExplorerSpaceId,
-  explorerClipboard,
-  quickPreview,
   selectedNodeCount,
   spaces,
   taskTagOptions,
-  spaceWorktreeMismatchDropWarning,
   agentSettings,
   workspacePath,
-  spaceWorktreeOperations,
   worktreesRoot,
 }: WorkspaceCanvasViewProps): React.JSX.Element {
   const reactFlowStore = useStoreApi()
+  // What the canvas shows of the `ui` slice it subscribes to here, and not in Inner (#821 item 4).
+  const openExplorerSpaceId = useCanvasUi(selectExplorerSpaceId)
+  const explorerClipboard = useCanvasUi(selectExplorerClipboard)
+  const detectedInputMode = useCanvasUi(selectDetectedInputMode)
+  const isCanvasWheelGestureCaptureActive = useCanvasUi(selectWheelGestureCaptureActive)
+  const spaceWorktreeOperations = useCanvasWorktreeOperations(selectOperations)
+  const resolvedCanvasInputMode = resolveCanvasInputMode(
+    agentSettings.canvasInputMode,
+    detectedInputMode,
+  )
+  const isTrackpadCanvasMode = resolvedCanvasInputMode === 'trackpad'
   const isShiftPressed = useShiftKeyHeld()
   const isDragSurfaceSelectionMode = useCanvasSelection(selectDragSurfaceMode)
   const {
@@ -247,11 +261,7 @@ export function WorkspaceCanvasView({
           onDismissQuickPreview={explorer.dismissQuickPreview}
         />
       ) : null}
-      <WorkspaceSpaceQuickPreview
-        preview={quickPreview}
-        onOpen={explorer.materializeQuickPreview}
-        onDragStart={explorer.beginQuickPreviewDrag}
-      />
+      <WorkspaceSpaceQuickPreview />
       <WorkspaceSnapGuidesOverlay />
       <WorkspaceSelectionDraftOverlay canvasRef={canvasRef} />
       <WorkspaceCanvasActionBar
@@ -278,8 +288,6 @@ export function WorkspaceCanvasView({
       />
       <WorkspaceCanvasWindows
         taskTagOptions={taskTagOptions}
-        spaceWorktreeMismatchDropWarning={spaceWorktreeMismatchDropWarning}
-        spaceWorktreeOperations={spaceWorktreeOperations}
         spaces={spaces}
         nodes={nodes}
         workspacePath={workspacePath}

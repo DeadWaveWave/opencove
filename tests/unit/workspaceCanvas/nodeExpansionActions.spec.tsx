@@ -13,7 +13,10 @@ import {
   type WorkspaceCollapseValue,
 } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/WorkspaceCollapseContext'
 import { TERMINAL_LAYOUT_SYNC_EVENT } from '@contexts/workspace/presentation/renderer/components/terminalNode/constants'
-import { useCanvasSelectionCommands } from '@contexts/workspace/presentation/renderer/store/canvasStoreContext'
+import {
+  useCanvasSelectionCommands,
+  useReadCanvasUi,
+} from '@contexts/workspace/presentation/renderer/store/canvasStoreContext'
 
 import { useCanvasCollapseStore } from '@contexts/workspace/presentation/renderer/store/useCanvasCollapseStore'
 import type {
@@ -126,7 +129,12 @@ let behavior: NodeExpandBehavior = DEFAULT_AGENT_SETTINGS.nodeExpandBehavior
 // The canvas's collapse as it is mounted: Inner's commands hook, and the real provider that
 // subscribes to the collapse store and the document and builds the context the leaves read. The
 // assertions read the context value and call the commands through it, as the leaves do.
-const mounted = { context: null as null | WorkspaceCollapseValue, expandNode: null as unknown }
+const mounted = {
+  context: null as null | WorkspaceCollapseValue,
+  expandNode: null as unknown,
+  commands: null as null | ReturnType<typeof useCanvasCollapseCommands>,
+  readUi: null as null | ReturnType<typeof useReadCanvasUi>,
+}
 
 function CollapseValue(): null {
   mounted.context = useWorkspaceCollapse()
@@ -141,6 +149,8 @@ function CollapseUnderTest({ workspaceId }: { workspaceId: string }): React.JSX.
     nodeExpandBehavior: behavior,
   })
   mounted.expandNode = commands.expandNode
+  mounted.commands = commands
+  mounted.readUi = useReadCanvasUi()
   return (
     <WorkspaceCollapseProvider workspaceId={workspaceId} commands={commands}>
       <CollapseValue />
@@ -170,10 +180,10 @@ function renderActions({
   motion.readStoreNodes = () => harness.readStoreDocument().nodes
   seedCollapsed(collapsed, collapsedSpaces)
   const view = renderCanvasNodeStore(harness, { extend: useActions })
-  const collapseTree = () => (
-    <CanvasStoreTestProvider workspaceId={harness.workspaceId}>
+  const collapseTree = (workspaceId = harness.workspaceId) => (
+    <CanvasStoreTestProvider workspaceId={workspaceId}>
       <ReactFlowProvider>
-        <CollapseUnderTest workspaceId={harness.workspaceId} />
+        <CollapseUnderTest workspaceId={workspaceId} />
       </ReactFlowProvider>
     </CanvasStoreTestProvider>
   )
@@ -182,7 +192,7 @@ function renderActions({
   return {
     harness,
     view,
-    rerenderCollapse: () => collapseView.rerender(collapseTree()),
+    rerenderCollapse: (workspaceId?: string) => collapseView.rerender(collapseTree(workspaceId)),
     originalNodes: nodes,
     collapse: () => ({
       ...mounted.context!,
@@ -483,6 +493,49 @@ describe('collapse and arrange, and its undo', () => {
     expect(actions.harness.flush).toHaveBeenCalledTimes(1)
     expect(layoutSyncs).not.toHaveBeenCalled()
     expect(actions.collapse().canUndoArrange('space-1')).toBe(false)
+  })
+
+  // `canUndoArrange` cannot tell: once the layout has been restored it is false whatever the history
+  // holds, so the entry itself is read from the slice.
+  it('discards the undo entry of the Space it undid', () => {
+    const actions = arrangedSpace()
+    act(() => actions.collapse().collapseAndArrange('space-1'))
+    expect(mounted.readUi!().collapseUndo.has('space-1')).toBe(true)
+
+    act(() => actions.collapse().undoArrange('space-1'))
+
+    expect(mounted.readUi!().collapseUndo.has('space-1')).toBe(false)
+  })
+
+  // #821 item 4: the undo history is the `ui` slice's, and `undoArrange` reads it when it runs, so
+  // recording an entry changes the identity of no command and renders the hook's caller no more.
+  it('keeps the identity of the commands when the undo history changes', () => {
+    const actions = arrangedSpace()
+    const before = mounted.commands!
+    const undoBefore = before.undoArrange
+
+    act(() => actions.collapse().collapseAndArrange('space-1'))
+
+    expect(actions.collapse().canUndoArrange('space-1')).toBe(true)
+    expect(mounted.commands).toBe(before)
+    expect(mounted.commands!.undoArrange).toBe(undoBefore)
+    act(() => actions.collapse().undoArrange('space-1'))
+    expect(mounted.commands).toBe(before)
+  })
+
+  // The store is recreated on a switch, so the history of A is gone when A is shown again: the
+  // reset effect that used to clear it is deleted.
+  it('has no undo entry when the workspace is shown again after a switch away and back', () => {
+    const actions = arrangedSpace()
+    act(() => actions.collapse().collapseAndArrange('space-1'))
+    expect(actions.collapse().canUndoArrange('space-1')).toBe(true)
+
+    act(() => actions.rerenderCollapse('workspace-other'))
+    act(() => actions.rerenderCollapse())
+
+    expect(actions.collapse().canUndoArrange('space-1')).toBe(false)
+    act(() => actions.collapse().undoArrange('space-1'))
+    expect(actions.harness.flush).toHaveBeenCalledTimes(1)
   })
 
   it('shows the selection through the arrange and the undo, and stores none', () => {

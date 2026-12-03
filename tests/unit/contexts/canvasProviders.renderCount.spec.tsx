@@ -96,7 +96,6 @@ describe('WorkspaceCanvasProviders render counts on a document write', () => {
             workspaceId={harness.workspaceId}
             nodeStore={nodeStore}
             openSpaceExplorer={openSpaceExplorer}
-            openExplorerSpaceId={null}
           >
             {children}
           </WorkspaceCanvasProviders>

@@ -13,7 +13,7 @@ import {
   createCanvasSelectionCommands,
   createInitialCanvasSelectionState,
 } from './canvasStore.selection'
-import type { CanvasUiCommands, CanvasUiState } from './canvasStore.ui'
+import type { CanvasUiCommands, CanvasUiInitialState, CanvasUiState } from './canvasStore.ui'
 import { createCanvasUiCommands, createInitialCanvasUiState } from './canvasStore.ui'
 
 export interface CanvasStoreState {
@@ -42,10 +42,13 @@ export interface CanvasStore {
 /** Applies `recipe` to one slice in one store update; returning the same slice notifies nobody. */
 export type CanvasSliceWrite<T> = (recipe: (slice: T) => T) => void
 
+/** What a new store starts with besides empty: the values that outlive a workspace switch. */
+export type CanvasStoreInitialState = CanvasInteractionInitialState & CanvasUiInitialState
+
 /** One store per mounted canvas: UI projection only, never persisted. */
-export function createCanvasStore(initial?: CanvasInteractionInitialState): CanvasStore {
+export function createCanvasStore(initial?: CanvasStoreInitialState): CanvasStore {
   const store = createStore<CanvasStoreState>()(() => ({
-    ui: createInitialCanvasUiState(),
+    ui: createInitialCanvasUiState(initial),
     selection: createInitialCanvasSelectionState(),
     interaction: createInitialCanvasInteractionState(initial),
   }))

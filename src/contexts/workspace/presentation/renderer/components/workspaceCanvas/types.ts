@@ -239,6 +239,17 @@ export interface SpaceWorktreeMismatchDropWarningState {
   anchor: { x: number; y: number }
 }
 
+/** The drop that Continue applies after the warning: what the ownership finalizer was given. */
+export interface SpaceWorktreeMismatchPendingDrop {
+  draggedNodeIds: string[]
+  draggedNodePositionById: Map<string, { x: number; y: number }>
+  dragStartNodePositionById: Map<string, { x: number; y: number }>
+  dragStartAllNodePositionById?: Map<string, { x: number; y: number }>
+  dragStartSpaceRectById?: Map<string, WorkspaceSpaceRect>
+  dropFlowPoint: { x: number; y: number }
+  spaceRectOverrideById?: ReadonlyMap<string, WorkspaceSpaceRect> | null
+}
+
 export interface CreateNodeInput {
   nodeId?: string
   sessionId: string

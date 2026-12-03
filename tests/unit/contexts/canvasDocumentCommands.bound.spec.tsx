@@ -6,6 +6,7 @@ import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import {
   CanvasStoreProvider,
   useCanvasDocumentCommands,
+  useCanvasWorktreeOperationCommands,
   type CanvasDocumentCommands,
 } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import { readWorkspaceDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
@@ -81,6 +82,16 @@ const RECORD = { id: 'record-1' } as unknown as SpaceArchiveRecord
 // #647 S9 (Decision 2): the canvas writes the three document fields through commands bound to its
 // own workspace. Today the shell's handlers write "the workspace that is active when the call
 // runs", and the Space archive flow calls one after three awaits.
+// The worktree operations are the session's (#821 item 4): the windows leaf shows what that store
+// holds, so the test opens one there, as the canvas does. Its id is the store's.
+function OpenOperation(): null {
+  const operations = useCanvasWorktreeOperationCommands()
+  React.useLayoutEffect(() => {
+    operations.open('s1', 'archive', { x: 0, y: 0 })
+  }, [operations])
+  return null
+}
+
 describe('the canvas document commands of a workspace', () => {
   function captureFromA(): { commandsOfA: CanvasDocumentCommands } {
     seedTwoWorkspaces()
@@ -137,21 +148,13 @@ describe('the canvas document commands of a workspace', () => {
   // record lands in the workspace it started in even when it completes after a switch.
   it('are what the worktree windows leaf hands the Space archive flow', () => {
     seedTwoWorkspaces()
-    const operation = {
-      id: 'op-1',
-      spaceId: 's1',
-      initialViewMode: 'archive' as const,
-      anchor: { x: 0, y: 0 },
-      phase: 'draft' as const,
-    }
     const commands = createCanvasCommandsStub()
     const leaf = (workspaceId: string) => (
       <CanvasStoreProvider workspaceId={workspaceId}>
         <CanvasCommandsProvider commands={commands}>
+          <OpenOperation />
           <WorkspaceCanvasWindows
             taskTagOptions={[]}
-            spaceWorktreeMismatchDropWarning={null}
-            spaceWorktreeOperations={[operation]}
             spaces={[space('s1')]}
             nodes={[]}
             workspacePath={`/tmp/${workspaceId}`}

@@ -20,6 +20,12 @@ import {
   type WorkspaceSpaceState,
   type WorkspaceViewport,
 } from '../types'
+import {
+  createWorktreeOperationsStore,
+  type WorktreeOperationsCommands,
+  type WorktreeOperationsState,
+  type WorktreeOperationsStore,
+} from './canvasSession.worktreeOperations'
 import type { WorkspaceDocument } from './workspaceDocument'
 import {
   appendWorkspaceSpaceArchiveRecord,
@@ -46,6 +52,8 @@ interface CanvasStoreEntry {
 }
 
 const CanvasStoreContext = createContext<CanvasStoreEntry | null>(null)
+/** The session-lifetime store of the worktree windows; one per provider, whatever the workspace. */
+const WorktreeOperationsContext = createContext<WorktreeOperationsStore | null>(null)
 
 /** What a canvas reads when its workspace is gone. */
 const EMPTY_WORKSPACE_DOCUMENT: WorkspaceDocument = Object.freeze({
@@ -58,9 +66,13 @@ const EMPTY_WORKSPACE_DOCUMENT: WorkspaceDocument = Object.freeze({
 })
 
 /**
- * Owns one canvas store per workspace id; a new id gets a new store in the same render. The store
- * is empty, except for the magnetic-snapping toggle: it is a session preference, so the new store
- * starts with the value the previous one had (Decision 10 of #738).
+ * Owns one canvas store per workspace id; a new id gets a new store in the same render. Three
+ * lifetimes (D4 of #821): what is reset per workspace (the store is empty); what is carried over
+ * when the store is made, as the previous one had it (the magnetic-snapping toggle of Decision 10
+ * of #738, the explorer clipboard and the detected input mode, all written synchronously); and
+ * what the session owns (the worktree windows), which flows write after a switch and which lives
+ * in a second store made once here. A value belongs to the third lifetime when something async
+ * writes it and a switch must not strand that write.
  */
 export function CanvasStoreProvider({
   workspaceId,
@@ -69,6 +81,7 @@ export function CanvasStoreProvider({
   workspaceId: string
   children: ReactNode
 }): ReactElement {
+  const [operationsStore] = useState(createWorktreeOperationsStore)
   const [entry, setEntry] = useState<CanvasStoreEntry>(() => ({
     workspaceId,
     store: createCanvasStore(),
@@ -77,10 +90,13 @@ export function CanvasStoreProvider({
 
   let current = entry
   if (entry.workspaceId !== workspaceId) {
+    const { interaction, ui } = entry.store.api.getState()
     current = {
       workspaceId,
       store: createCanvasStore({
-        magneticSnappingEnabled: entry.store.api.getState().interaction.magneticSnappingEnabled,
+        magneticSnappingEnabled: interaction.magneticSnappingEnabled,
+        explorerClipboard: ui.explorerClipboard,
+        detectedInputMode: ui.detectedInputMode,
       }),
       lifetime: { ended: false },
     }
@@ -96,7 +112,42 @@ export function CanvasStoreProvider({
     }
   }, [current])
 
-  return <CanvasStoreContext value={current}>{children}</CanvasStoreContext>
+  return (
+    <WorktreeOperationsContext value={operationsStore}>
+      <CanvasStoreContext value={current}>{children}</CanvasStoreContext>
+    </WorktreeOperationsContext>
+  )
+}
+
+function useWorktreeOperationsStore(): WorktreeOperationsStore {
+  const store = useContext(WorktreeOperationsContext)
+  if (!store) {
+    throw new Error('canvas store hooks need CanvasStoreProvider')
+  }
+  return store
+}
+
+/**
+ * Subscribes to the worktree windows, which the session owns and which survive a workspace switch.
+ * The selector must be a module-scope `const` arrow function that returns a stored value.
+ */
+export function useCanvasWorktreeOperations<T>(selector: (state: WorktreeOperationsState) => T): T {
+  return useStore(useWorktreeOperationsStore().api, selector)
+}
+
+/**
+ * A stable, non-subscribing reader of the worktree windows, for specs that assert what the session
+ * holds.
+ *
+ * @internal
+ */
+export function useReadCanvasWorktreeOperationsForTests(): () => WorktreeOperationsState {
+  const { api } = useWorktreeOperationsStore()
+  return useCallback(() => api.getState(), [api])
+}
+
+export function useCanvasWorktreeOperationCommands(): WorktreeOperationsCommands {
+  return useWorktreeOperationsStore().commands
 }
 
 function useCanvasStoreEntry(): CanvasStoreEntry {

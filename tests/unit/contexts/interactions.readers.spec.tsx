@@ -200,7 +200,7 @@ describe('the node creation callbacks of the interactions', () => {
   }
   const params = {
     canvasRef,
-    isTrackpadCanvasMode: false,
+    readIsTrackpadCanvasMode: () => false,
     focusNodeOnClick: false,
     focusNodeTargetZoom: 1,
     websiteWindowsEnabled: true,
@@ -401,7 +401,7 @@ describe('the selection hooks', () => {
     return {
       draft: useWorkspaceCanvasSelectionDraft({
         workspaceId: 'writers',
-        isTrackpadCanvasMode: true,
+        readIsTrackpadCanvasMode: () => true,
         reactFlow: marqueeFlow,
       }),
       readSelection: useReadCanvasSelection(),

@@ -271,3 +271,11 @@ export function inferCanvasInputModalityFromWheel(
     burstMode: nextBurstMode,
   }
 }
+
+/** What the canvas renders with: a fixed setting wins, `auto` follows what the detector has seen. */
+export function resolveCanvasInputMode(
+  setting: 'mouse' | 'trackpad' | 'auto',
+  detected: DetectedCanvasInputMode,
+): DetectedCanvasInputMode {
+  return setting === 'auto' ? detected : setting
+}

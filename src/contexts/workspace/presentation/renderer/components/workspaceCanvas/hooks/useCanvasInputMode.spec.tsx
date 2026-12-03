@@ -2,9 +2,13 @@ import { act, render } from '@testing-library/react'
 import { ReactFlowProvider, type Node, type ReactFlowInstance } from '@xyflow/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TerminalNodeData } from '../../../types'
+import { CanvasStoreProvider, useReadCanvasUi } from '../../../store/canvasStoreContext'
+import { resolveCanvasInputMode } from '../../../utils/inputModality'
 import { useWorkspaceCanvasInputMode } from './useCanvasInputMode'
 
-type Result = ReturnType<typeof useWorkspaceCanvasInputMode>
+type Result = ReturnType<typeof useWorkspaceCanvasInputMode> & {
+  readUi: ReturnType<typeof useReadCanvasUi>
+}
 type Setting = { mode: 'mouse' | 'trackpad' | 'auto'; behavior: 'pan' | 'zoom' }
 
 function mount(initial: Setting) {
@@ -14,14 +18,18 @@ function mount(initial: Setting) {
     Node<TerminalNodeData>
   >
   function H({ setting }: { setting: Setting }) {
-    out.current = useWorkspaceCanvasInputMode({
-      workspaceId: 'w1',
-      canvasInputModeSetting: setting.mode,
-      canvasWheelBehaviorSetting: setting.behavior,
-      canvasWheelZoomModifierSetting: 'primary',
-      canvasRef,
-      reactFlow,
-    })
+    const readUi = useReadCanvasUi()
+    out.current = {
+      readUi,
+      ...useWorkspaceCanvasInputMode({
+        workspaceId: 'w1',
+        canvasInputModeSetting: setting.mode,
+        canvasWheelBehaviorSetting: setting.behavior,
+        canvasWheelZoomModifierSetting: 'primary',
+        canvasRef,
+        reactFlow,
+      }),
+    }
     return (
       <div
         ref={el => {
@@ -31,9 +39,11 @@ function mount(initial: Setting) {
     )
   }
   const tree = (s: Setting) => (
-    <ReactFlowProvider>
-      <H setting={s} />
-    </ReactFlowProvider>
+    <CanvasStoreProvider workspaceId="w1">
+      <ReactFlowProvider>
+        <H setting={s} />
+      </ReactFlowProvider>
+    </CanvasStoreProvider>
   )
   const r = render(tree(initial))
   return { r, out, set: (s: Setting) => r.rerender(tree(s)), canvas: () => canvasRef.current! }
@@ -58,6 +68,10 @@ function wheel(target: Element, o: Partial<WheelEvent>): WheelEvent {
   } as unknown as WheelEvent
 }
 
+// What the canvas renders is derived from the detected mode in the store and the setting (#821 item 4).
+const resolved = (m: ReturnType<typeof mount>, setting: Setting) =>
+  resolveCanvasInputMode(setting.mode, m.out.current!.readUi().detectedInputMode)
+
 describe('useWorkspaceCanvasInputMode derives what the canvas renders from the gesture hook (S8 PR 4)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -74,10 +88,10 @@ describe('useWorkspaceCanvasInputMode derives what the canvas renders from the g
     [{ mode: 'trackpad', behavior: 'zoom' }, 'trackpad', true, true],
     [{ mode: 'mouse', behavior: 'zoom' }, 'mouse', false, false],
     [{ mode: 'mouse', behavior: 'pan' }, 'mouse', false, true],
-  ] as const)('%j resolves %s, trackpad %s, manual %s', (setting, resolved, trackpad, manual) => {
+  ] as const)('%j resolves %s, trackpad %s, manual %s', (setting, expected, trackpad, manual) => {
     const m = mount(setting as Setting)
-    expect(m.out.current!.resolvedCanvasInputMode).toBe(resolved)
-    expect(m.out.current!.isTrackpadCanvasMode).toBe(trackpad)
+    expect(resolved(m, setting as Setting)).toBe(expected)
+    expect(m.out.current!.readIsTrackpadCanvasMode()).toBe(trackpad)
     expect(m.out.current!.useManualCanvasWheelGestures).toBe(manual)
   })
 
@@ -88,16 +102,16 @@ describe('useWorkspaceCanvasInputMode derives what the canvas renders from the g
         wheel(m.canvas(), { ctrlKey: true, deltaY: -4, timeStamp: 100 }),
       ),
     )
-    expect(m.out.current!.resolvedCanvasInputMode).toBe('trackpad')
-    expect(m.out.current!.isTrackpadCanvasMode).toBe(true)
+    expect(resolved(m, { mode: 'auto', behavior: 'zoom' })).toBe('trackpad')
+    expect(m.out.current!.readIsTrackpadCanvasMode()).toBe(true)
   })
 
   it('hands the capture flag of the gesture session on', () => {
     const m = mount({ mode: 'trackpad', behavior: 'pan' })
-    expect(m.out.current!.isCanvasWheelGestureCaptureActive).toBe(false)
+    expect(m.out.current!.readUi().wheelGestureCaptureActive).toBe(false)
     act(() =>
       m.out.current!.handleCanvasWheelCapture(wheel(m.canvas(), { deltaX: 40, timeStamp: 100 })),
     )
-    expect(m.out.current!.isCanvasWheelGestureCaptureActive).toBe(true)
+    expect(m.out.current!.readUi().wheelGestureCaptureActive).toBe(true)
   })
 })

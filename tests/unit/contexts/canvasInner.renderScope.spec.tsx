@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import type { AgentSettings } from '../../../src/contexts/settings/domain/agentSettings'
 import type { CanvasSelectionCommands } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStore.selection'
+import type { CanvasCommands } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/canvasCommands'
+import type { WorkspaceCollapseValue } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/WorkspaceCollapseContext'
 import { useCanvasCollapseStore } from '../../../src/contexts/workspace/presentation/renderer/store/useCanvasCollapseStore'
 import {
   applyRuntimeObservation,
@@ -144,6 +146,8 @@ vi.mock('@xyflow/react', async importOriginal => {
 const canvasProbe = vi.hoisted(() => ({
   selection: null as null | CanvasSelectionCommands,
   readInteraction: null as null | (() => { nodeDrag: { isDragging: boolean } }),
+  commands: null as null | CanvasCommands,
+  collapse: null as null | WorkspaceCollapseValue,
 }))
 
 // What Inner hands `CanvasEffects`: the real component renders, and its props are recorded.
@@ -176,10 +180,16 @@ vi.mock(
       useReadCanvasInteraction: useReadInteraction,
     } =
       await import('../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext')
+    const { useCanvasCommands } =
+      await import('../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/canvasCommands.context')
+    const { useWorkspaceCollapse } =
+      await import('../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/WorkspaceCollapseContext')
     return {
       WorkspaceWindowSignals: () => {
         canvasProbe.selection = useSelectionCommands()
         canvasProbe.readInteraction = useReadInteraction()
+        canvasProbe.commands = useCanvasCommands()
+        canvasProbe.collapse = useWorkspaceCollapse()
         return null
       },
     }
@@ -383,6 +393,114 @@ describe('WorkspaceCanvasInner render scope', () => {
     expect(commits).toBe(0)
   })
 
+  // #821 item 4: the explorer, the worktree operations, collapse undo and the input detector keep
+  // their state in the `ui` slice, and the leaves that show it subscribe. A user action renders
+  // them and not Inner with its 28 hooks. Each row is one action; the base rendered Inner for each.
+  describe('feature-local UI state renders no Inner commit', () => {
+    async function mountWithSpace(): Promise<void> {
+      stubOpencoveApi()
+      reactFlowStoreApi.setState({ width: 800, height: 600, minZoom: 0.1, maxZoom: 2 })
+      seedWorkspaceCanvasStore({
+        nodes: createRowNodes(['a', 'b']),
+        spaces: [
+          {
+            id: 'space-1',
+            name: 's1',
+            directoryPath: '/tmp/repo',
+            targetMountId: null,
+            labelColor: null,
+            nodeIds: ['a', 'b'],
+            rect: { x: 0, y: 0, width: 800, height: 400 },
+          } as never,
+        ],
+      })
+      render(<CanvasHarness />)
+      await act(async () => {})
+    }
+
+    function dispatchWheel(deltaX: number, deltaY: number, ctrlKey = false): void {
+      document.querySelector('.workspace-canvas')!.dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaX,
+          deltaY,
+          deltaMode: 0,
+          ctrlKey,
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+    }
+
+    it('for the explorer: open, a clipboard write, a quick preview and close', async () => {
+      await mountWithSpace()
+
+      expect(await innerCommitsFor(() => canvasProbe.commands!.explorer.toggle('space-1'))).toBe(0)
+      expect(
+        await innerCommitsFor(() =>
+          canvasProbe.commands!.explorer.setClipboard({
+            mode: 'copy',
+            entry: { name: 'a.txt' },
+          } as never),
+        ),
+      ).toBe(0)
+      expect(
+        await innerCommitsFor(async () => {
+          canvasProbe.commands!.explorer.preview('space-1', 'file:///tmp/repo/a.txt')
+          await vi.waitFor(() =>
+            expect(document.querySelector('.workspace-space-quick-preview')).not.toBeNull(),
+          )
+        }),
+      ).toBe(0)
+      expect(await innerCommitsFor(() => canvasProbe.commands!.explorer.close())).toBe(0)
+      expect(document.querySelector('.workspace-space-quick-preview')).toBeNull()
+    })
+
+    it('for a worktree operation: open and close', async () => {
+      await mountWithSpace()
+
+      expect(
+        await innerCommitsFor(() =>
+          canvasProbe.commands!.worktrees.openCreate('space-1', { x: 1, y: 1 }),
+        ),
+      ).toBe(0)
+      expect(document.querySelector('.workspace-space-worktree__header')).not.toBeNull()
+      expect(
+        await innerCommitsFor(() => canvasProbe.commands!.worktrees.close('space-worktree-0')),
+      ).toBe(0)
+      expect(document.querySelector('.workspace-space-worktree__header')).toBeNull()
+    })
+
+    it('for collapse and arrange, and for its undo', async () => {
+      await mountWithSpace()
+
+      expect(await innerCommitsFor(() => canvasProbe.collapse!.collapseAndArrange('space-1'))).toBe(
+        0,
+      )
+      expect(canvasProbe.collapse!.canUndoArrange('space-1')).toBe(true)
+      expect(await innerCommitsFor(() => canvasProbe.collapse!.undoArrange('space-1'))).toBe(0)
+      expect(canvasProbe.collapse!.canUndoArrange('space-1')).toBe(false)
+    })
+
+    it('for a detected-mode flip, the first wheel event of a gesture and the lock gap', async () => {
+      await mountWithSpace()
+      const canvas = document.querySelector('.workspace-canvas') as HTMLElement
+      expect(canvas.dataset.canvasInputMode).toBe('mouse')
+
+      const flip = await innerCommitsFor(() => {
+        dispatchWheel(0, 2, true)
+        dispatchWheel(1.1, 1.8)
+        dispatchWheel(1, 1.5)
+      })
+      expect(canvas.dataset.canvasInputMode).toBe('trackpad')
+      expect(canvas.dataset.coveWheelGestureCaptureActive).toBe('true')
+      expect(flip).toBe(0)
+
+      const gap = await innerCommitsFor(() => new Promise(resolve => setTimeout(resolve, 450)))
+      expect(canvas.dataset.coveWheelGestureCaptureActive).toBe('false')
+      expect(gap).toBe(0)
+    })
+  })
+
   // Guard: a configuration change renders Inner, once.
   it('renders one Inner commit for a settings change', async () => {
     await mount()
@@ -403,8 +521,9 @@ describe('WorkspaceCanvasInner render scope', () => {
       workspaceId: 'workspace-1',
       focusNodeTargetZoom: DEFAULT_AGENT_SETTINGS.focusNodeTargetZoom,
       isFocusNodeTargetZoomPreviewing: false,
-      openExplorerSpaceId: null,
     })
+    // Replaced (#821 item 4): the explorer's Space is not Inner's to hand on; CanvasEffects reads it.
+    expect(effectsProps.last).not.toHaveProperty('openExplorerSpaceId')
     expect(effectsProps.last?.focusRequest).toBe(FOCUS_REQUEST)
     for (const callback of [
       'expandNode',

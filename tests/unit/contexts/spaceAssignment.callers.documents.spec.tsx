@@ -298,7 +298,6 @@ describe('the push-away of a document opened from a terminal link, through the P
           nodeTypesParameters={{} as never}
           collapse={{ expandNode: vi.fn() } as never}
           openSpaceExplorer={vi.fn()}
-          openExplorerSpaceId={null}
           workspaceId="workspace"
           workspacePath="/repo"
           createDocumentNode={createDocumentNode}

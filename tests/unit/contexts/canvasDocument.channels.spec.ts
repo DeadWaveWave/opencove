@@ -108,11 +108,12 @@ const ALLOWED_FILES: Record<string, readonly string[]> = {
     '~/hooks/useTrackpadGestures.ts',
     'src/app/renderer/shell/components/useSpaceArchiveReplayWheelGestures.ts',
   ],
+  // The detected mode and the capture flag are the canvas store's `ui` slice (#821 item 4): the
+  // gesture hook writes them through commands, so only the archive replay keeps a setter of its own.
   setDetectedCanvasInputMode: [
-    '~/hooks/useTrackpadGestures.ts',
     'src/app/renderer/shell/components/useSpaceArchiveReplayWheelGestures.ts',
   ],
-  setIsCanvasWheelGestureCaptureActive: ['~/hooks/useTrackpadGestures.ts'],
+  setIsCanvasWheelGestureCaptureActive: [],
   // Retired by S9 (PR 1 and 2): the Shift key, the Space navigation cursor, the marquee session,
   // the node drag gesture's shared facts and the setters of the view's families left the hook and
   // component boundaries. Their names are not pinned here any more: the type-aware rule

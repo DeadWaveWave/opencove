@@ -175,9 +175,13 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
           record.changed.length === 0 ||
           record.changed.some(input => !calibrationInputs.has(input)),
       )
-      // The mode switch and the capture flag (measured: 2), and per stall the capture flag's off
-      // and on. The bound keeps the one it had before PR 3, which also allowed a settle commit.
-      expect(panCommits.length).toBeLessThanOrEqual(3 + 3 * pan.stalls)
+      // The detected mode and the capture flag live in the canvas store's `ui` slice (#821 item 4),
+      // and the view subscribes to them: a gesture renders the view, never Inner or the host. Before
+      // that the mode switch and the capture flag rendered both (measured: 2 each, and per stall the
+      // flag's off and on). A host commit may only be a calibration commit, which renders it too.
+      expect(panCommits).toEqual([])
+      const calibrationCommits = pan.records.length - panCommits.length
+      expect(pan.commits.CanvasFlowHost ?? 0).toBeLessThanOrEqual(calibrationCommits)
     } finally {
       await electronApp.close()
     }

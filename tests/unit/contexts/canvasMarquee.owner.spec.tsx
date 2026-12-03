@@ -38,7 +38,7 @@ function Harness() {
   const canvasRef = useRef<HTMLDivElement | null>(null)
   const draft = useWorkspaceCanvasSelectionDraft({
     workspaceId: shown,
-    isTrackpadCanvasMode: true,
+    readIsTrackpadCanvasMode: () => true,
     reactFlow,
   })
   probe = {

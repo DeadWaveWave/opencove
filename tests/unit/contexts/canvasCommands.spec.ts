@@ -56,19 +56,11 @@ const VALUE_FIELDS = [
   'agentSettings',
   'canvasRef',
   'edges',
-  'explorerClipboard',
-  'isCanvasWheelGestureCaptureActive',
-  'isTrackpadCanvasMode',
   'nodeTypes',
   'nodes',
-  'openExplorerSpaceId',
-  'quickPreview',
-  'resolvedCanvasInputMode',
   'selectedNodeCount',
   'spaceFramePreview',
   'spaceVisuals',
-  'spaceWorktreeMismatchDropWarning',
-  'spaceWorktreeOperations',
   'spaces',
   'taskTagOptions',
   'useManualCanvasWheelGestures',
@@ -89,8 +81,8 @@ describe('the props of the canvas view', () => {
     'WorkspaceCanvasViewProps',
   )
 
-  it('are at most 45 fields', () => {
-    expect(fields.length).toBeLessThanOrEqual(45)
+  it('are at most 33 fields', () => {
+    expect(fields.length).toBeLessThanOrEqual(33)
   })
 
   it('are exactly the render values and the handlers of React Flow and of the DOM', () => {

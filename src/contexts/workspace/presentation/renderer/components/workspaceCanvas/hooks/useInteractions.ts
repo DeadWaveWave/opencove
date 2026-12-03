@@ -32,7 +32,7 @@ import {
 
 export function useWorkspaceCanvasInteractions({
   canvasRef,
-  isTrackpadCanvasMode,
+  readIsTrackpadCanvasMode,
   focusNodeOnClick,
   focusNodeTargetZoom,
   websiteWindowsEnabled,
@@ -167,7 +167,7 @@ export function useWorkspaceCanvasInteractions({
     handleCanvasPointerUpCapture,
   } = useWorkspaceCanvasSelectionDraft({
     workspaceId,
-    isTrackpadCanvasMode,
+    readIsTrackpadCanvasMode,
     reactFlow,
   })
 
@@ -191,7 +191,7 @@ export function useWorkspaceCanvasInteractions({
 
       if (
         event.button === 0 &&
-        !isTrackpadCanvasMode &&
+        !readIsTrackpadCanvasMode() &&
         !event.shiftKey &&
         isPanePointerDragStartTarget(event.target)
       ) {
@@ -208,7 +208,7 @@ export function useWorkspaceCanvasInteractions({
     },
     [
       handleCanvasPointerDownCapture,
-      isTrackpadCanvasMode,
+      readIsTrackpadCanvasMode,
       queueIgnoreNextPaneClick,
       reactFlow,
       selectNode,

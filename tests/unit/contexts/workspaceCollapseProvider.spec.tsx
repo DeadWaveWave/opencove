@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useLayoutEffect } from 'react'
 import { act, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -7,10 +7,17 @@ import {
 } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/WorkspaceCollapseContext'
 import { WorkspaceCollapseProvider } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/WorkspaceCollapseProvider'
 import type { CanvasCollapseCommands } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/useCanvasCollapse'
-import { CanvasStoreProvider } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
+import type { CanvasUiCommands } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStore.ui'
+import {
+  CanvasStoreProvider,
+  useCanvasUiCommands,
+} from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import { useCanvasCollapseStore } from '../../../src/contexts/workspace/presentation/renderer/store/useCanvasCollapseStore'
 import { commitCanvasDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
-import { planCollapsedArrangement } from '../../../src/contexts/workspace/presentation/renderer/utils/canvasCollapseArrange'
+import {
+  planCollapsedArrangement,
+  type CollapseArrangeSnapshot,
+} from '../../../src/contexts/workspace/presentation/renderer/utils/canvasCollapseArrange'
 import { EMPTY_CANVAS_COLLAPSE } from '../../../src/contexts/workspace/presentation/renderer/utils/canvasCollapse'
 import { createRowNodes, createSpace } from '../../support/canvasSelectionFixtures'
 import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarness'
@@ -27,7 +34,6 @@ function commands(overrides: Partial<CanvasCollapseCommands> = {}): CanvasCollap
     expandNode: () => undefined,
     collapseAndArrange: noop,
     undoArrange: noop,
-    undoHistory: new Map(),
     getMotionDelay: () => 0,
     ...overrides,
   }
@@ -39,9 +45,27 @@ function Reader(): null {
   return null
 }
 
-function mount(overrides: Partial<CanvasCollapseCommands> = {}) {
+// The undo history is the `ui` slice's (#821 item 4), so a row that needs an entry records it there
+// where it used to pass `undoHistory` to the commands.
+function RecordUndo({
+  snapshots,
+}: {
+  snapshots: ReadonlyMap<string, CollapseArrangeSnapshot>
+}): null {
+  const ui = useCanvasUiCommands()
+  useLayoutEffect(() => {
+    snapshots.forEach((snapshot, spaceId) => ui.recordCollapseUndo(spaceId, snapshot))
+  }, [snapshots, ui])
+  return null
+}
+
+function mount(
+  overrides: Partial<CanvasCollapseCommands> = {},
+  undoSnapshots: ReadonlyMap<string, CollapseArrangeSnapshot> = new Map(),
+) {
   return render(
     <CanvasStoreProvider workspaceId={WORKSPACE}>
+      <RecordUndo snapshots={undoSnapshots} />
       <WorkspaceCollapseProvider workspaceId={WORKSPACE} commands={commands(overrides)}>
         <Reader />
       </WorkspaceCollapseProvider>
@@ -164,10 +188,44 @@ describe('WorkspaceCollapseProvider', () => {
         }))
       })
 
-      mount({ undoHistory: new Map([['s1', plan!.snapshot]]) })
+      mount({}, new Map([['s1', plan!.snapshot]]))
 
       expect(seen?.canUndoArrange('s1')).toBe(true)
       expect(seen?.canUndoArrange('other')).toBe(false)
+    })
+
+    // #821 item 4: the history is the `ui` slice's, and the provider subscribes to it.
+    it('reads the history from the ui slice and follows an entry that is recorded or discarded', () => {
+      const { nodes, spaces, plan } = arranged()
+      seedWorkspaceCanvasStore({ workspaceId: WORKSPACE, nodes, spaces })
+      useCanvasCollapseStore.setState({ workspaces: { [WORKSPACE]: plan!.state } })
+      act(() => {
+        commitCanvasDocument(WORKSPACE, document => ({
+          ...document,
+          nodes: plan!.nodes,
+          spaces: plan!.spaces,
+        }))
+      })
+      let uiCommands: CanvasUiCommands | null = null
+      function Commands(): null {
+        uiCommands = useCanvasUiCommands()
+        return null
+      }
+      render(
+        <CanvasStoreProvider workspaceId={WORKSPACE}>
+          <Commands />
+          <WorkspaceCollapseProvider workspaceId={WORKSPACE} commands={commands()}>
+            <Reader />
+          </WorkspaceCollapseProvider>
+        </CanvasStoreProvider>,
+      )
+      expect(seen?.canUndoArrange('s1')).toBe(false)
+
+      act(() => uiCommands!.recordCollapseUndo('s1', plan!.snapshot))
+      expect(seen?.canUndoArrange('s1')).toBe(true)
+
+      act(() => uiCommands!.discardCollapseUndo('s1'))
+      expect(seen?.canUndoArrange('s1')).toBe(false)
     })
 
     it('is false without a history entry', () => {

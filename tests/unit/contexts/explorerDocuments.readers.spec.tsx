@@ -450,13 +450,13 @@ describe('the explorer', () => {
     await act(async () => {
       view.result.current.previewFileInSpace('space-a', URI)
     })
-    await vi.waitFor(() => expect(view.result.current.quickPreview).not.toBeNull())
+    await vi.waitFor(() => expect(view.result.current.readUi().quickPreview).not.toBeNull())
     const shown = view.result.current
     act(() => {
       shown.dismissQuickPreview()
     })
 
-    expect(view.result.current.quickPreview).toBeNull()
+    expect(view.result.current.readUi().quickPreview).toBeNull()
     for (const current of [shown, view.result.current]) {
       expect(current.previewFileInSpace).toBe(before.previewFileInSpace)
       expect(current.openFileInSpace).toBe(before.openFileInSpace)
@@ -475,7 +475,7 @@ describe('the explorer', () => {
     })
 
     await vi.waitFor(() =>
-      expect(view.result.current.quickPreview).toMatchObject({
+      expect(view.result.current.readUi().quickPreview).toMatchObject({
         spaceId: 'space-a',
         mountId: 'remote-mount',
       }),
@@ -489,17 +489,17 @@ describe('the explorer', () => {
     await act(async () => {
       view.result.current.previewFileInSpace('space-a', URI)
     })
-    await vi.waitFor(() => expect(view.result.current.quickPreview).not.toBeNull())
-    const free = view.result.current.quickPreview!.rect
+    await vi.waitFor(() => expect(view.result.current.readUi().quickPreview).not.toBeNull())
+    const at = view.result.current.readUi().quickPreview!.rect
 
     await act(async () => {
       setDocumentNodes(A, [
-        documentNodeAt('blocker', 'file:///repo/blocker.md', LOCAL, { x: free.x, y: free.y }),
+        documentNodeAt('blocker', 'file:///repo/blocker.md', LOCAL, { x: at.x, y: at.y }),
       ])
       view.result.current.previewFileInSpace('space-a', URI)
     })
 
-    await vi.waitFor(() => expect(view.result.current.quickPreview?.rect).not.toEqual(free))
+    await vi.waitFor(() => expect(view.result.current.readUi().quickPreview?.rect).not.toEqual(at))
   })
 
   // Drags the preview of `space-a` past the threshold, so that it is materialized, and returns the
@@ -510,7 +510,7 @@ describe('the explorer', () => {
     await act(async () => {
       view.result.current.previewFileInSpace('space-a', URI)
     })
-    await vi.waitFor(() => expect(view.result.current.quickPreview).not.toBeNull())
+    await vi.waitFor(() => expect(view.result.current.readUi().quickPreview).not.toBeNull())
     beginDragBaseline()
     if (showB) {
       displayBWhileRenderingA(rendered)
@@ -566,7 +566,7 @@ describe('the explorer', () => {
       })
 
       await vi.waitFor(() =>
-        expect(rendered.view.result.current.quickPreview).toMatchObject({
+        expect(rendered.view.result.current.readUi().quickPreview).toMatchObject({
           spaceId: 'space-a',
           mountId: 'remote-mount',
         }),
@@ -597,7 +597,7 @@ describe('the explorer', () => {
       })
 
       await vi.waitFor(() =>
-        expect(rendered.view.result.current.quickPreview).toMatchObject({
+        expect(rendered.view.result.current.readUi().quickPreview).toMatchObject({
           spaceId: 'space-b',
           mountId: 'remote-mount',
         }),
@@ -841,7 +841,7 @@ describe('the materialization after a switch during its awaits', () => {
     await act(async () => {
       view.result.current.previewFileInSpace('space-a', URI)
     })
-    await vi.waitFor(() => expect(view.result.current.quickPreview).not.toBeNull())
+    await vi.waitFor(() => expect(view.result.current.readUi().quickPreview).not.toBeNull())
     mocks.binding.mockReturnValue(new Promise(resolve => (finish = resolve)))
 
     await act(async () => {
@@ -885,7 +885,7 @@ async function dragOpenPreview(
   await act(async () => {
     view.result.current.previewFileInSpace('space-a', URI)
   })
-  await vi.waitFor(() => expect(view.result.current.quickPreview).not.toBeNull())
+  await vi.waitFor(() => expect(view.result.current.readUi().quickPreview).not.toBeNull())
   beginDragBaseline()
   beforeDrag?.()
   await act(async () => {
@@ -983,17 +983,17 @@ describe('more reads in a render of workspace A while workspace B is displayed',
     await act(async () => {
       view.result.current.previewFileInSpace('space-a', URI)
     })
-    await vi.waitFor(() => expect(view.result.current.quickPreview).not.toBeNull())
-    const free = view.result.current.quickPreview!.rect
+    await vi.waitFor(() => expect(view.result.current.readUi().quickPreview).not.toBeNull())
+    const at = view.result.current.readUi().quickPreview!.rect
     act(() => {
       setDocumentNodes(A, [
-        documentNodeAt('blocker', 'file:///repo/blocker.md', LOCAL, { x: free.x, y: free.y }),
+        documentNodeAt('blocker', 'file:///repo/blocker.md', LOCAL, { x: at.x, y: at.y }),
       ])
     })
     displayBWhileRenderingA(rendered)
     await act(async () => {
       view.result.current.previewFileInSpace('space-a', URI)
     })
-    await vi.waitFor(() => expect(view.result.current.quickPreview?.rect).not.toEqual(free))
+    await vi.waitFor(() => expect(view.result.current.readUi().quickPreview?.rect).not.toEqual(at))
   })
 })

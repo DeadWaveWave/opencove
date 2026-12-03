@@ -17,7 +17,7 @@ import type {
 
 export interface UseWorkspaceCanvasInteractionsParams {
   canvasRef: React.RefObject<HTMLDivElement | null>
-  isTrackpadCanvasMode: boolean
+  readIsTrackpadCanvasMode: () => boolean
   focusNodeOnClick: boolean
   focusNodeTargetZoom: number
   websiteWindowsEnabled: boolean

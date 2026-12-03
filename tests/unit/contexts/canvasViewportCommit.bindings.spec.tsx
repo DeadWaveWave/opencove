@@ -119,7 +119,6 @@ function MiniCanvas({ workspaceId }: { workspaceId: string }): React.JSX.Element
           requestNodeDelete={noop}
           listAgentSessions={async () => []}
           abortDragIfGrabbedWindowGone={noop}
-          openExplorerSpaceId={null}
           closeSpaceExplorer={noop}
         />
       </CanvasCommandsProvider>

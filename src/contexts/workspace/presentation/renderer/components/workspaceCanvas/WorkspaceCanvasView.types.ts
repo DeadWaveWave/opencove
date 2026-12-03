@@ -1,26 +1,19 @@
 import type * as React from 'react'
 import type { Edge, Node, NodeTypes, OnNodesChange } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceSpaceRect, WorkspaceSpaceState } from '../../types'
-import type {
-  SpaceVisual,
-  SpaceWorktreeMismatchDropWarningState,
-  SpaceWorktreeOperationState,
-  WorkspaceCanvasQuickPreviewState,
-  WorkspaceCanvasProps,
-} from './types'
-import type { SpaceExplorerClipboardItem } from './view/WorkspaceSpaceExplorerOverlay.operations'
+import type { SpaceVisual, WorkspaceCanvasProps } from './types'
 
 /**
  * What the canvas view renders and the handlers it hands to its elements: React Flow's, and those
  * of the root element (pointer, wheel, click, paste, drag and drop). The actions of the chrome (the
  * menus, the windows, the action bar, the top overlays, the Space overlay) are not props: each leaf
- * reads its family of `CanvasCommands` from context (S9 of #647).
+ * reads its family of `CanvasCommands` from context (S9 of #647). The explorer, the worktree
+ * operations, the drop warning and the input mode are not props either: they are the canvas
+ * store's `ui` slice and the leaves that show them subscribe (#821 item 4).
  */
 export interface WorkspaceCanvasViewProps {
   workspaceId: string
   canvasRef: React.RefObject<HTMLDivElement | null>
-  resolvedCanvasInputMode: string
-  isCanvasWheelGestureCaptureActive: boolean
   onCanvasClick: () => void
   handleCanvasPointerDownCapture: React.PointerEventHandler<HTMLDivElement>
   handleCanvasPointerMoveCapture: React.PointerEventHandler<HTMLDivElement>
@@ -51,19 +44,13 @@ export interface WorkspaceCanvasViewProps {
     nodes: Node<TerminalNodeData>[],
   ) => void
   onSelectionDragStop: (event: React.MouseEvent, nodes: Node<TerminalNodeData>[]) => void
-  isTrackpadCanvasMode: boolean
   useManualCanvasWheelGestures: boolean
   spaceVisuals: SpaceVisual[]
   spaceFramePreview: ReadonlyMap<string, WorkspaceSpaceRect> | null
-  openExplorerSpaceId: string | null
-  explorerClipboard: SpaceExplorerClipboardItem | null
-  quickPreview: WorkspaceCanvasQuickPreviewState | null
   selectedNodeCount: number
   spaces: WorkspaceSpaceState[]
   taskTagOptions: string[]
-  spaceWorktreeMismatchDropWarning: SpaceWorktreeMismatchDropWarningState | null
   agentSettings: WorkspaceCanvasProps['agentSettings']
   workspacePath: string
-  spaceWorktreeOperations: SpaceWorktreeOperationState[]
   worktreesRoot: string
 }

@@ -237,8 +237,10 @@ describe('the preview placement', () => {
       await act(async () => {
         rendered.view.result.current.previewFileInSpace('space-a', URI)
       })
-      await vi.waitFor(() => expect(rendered.view.result.current.quickPreview).not.toBeNull())
-      return rendered.view.result.current.quickPreview!.rect
+      await vi.waitFor(() =>
+        expect(rendered.view.result.current.readUi().quickPreview).not.toBeNull(),
+      )
+      return rendered.view.result.current.readUi().quickPreview!.rect
     }
 
     const alone = await place([target], false)
@@ -389,7 +391,9 @@ describe('the writes of a render of A after the switch to B', () => {
     await act(async () => {
       rendered.view.result.current.previewFileInSpace('space-a', 'file:///repo/picture.png')
     })
-    await vi.waitFor(() => expect(rendered.view.result.current.quickPreview).not.toBeNull())
+    await vi.waitFor(() =>
+      expect(rendered.view.result.current.readUi().quickPreview).not.toBeNull(),
+    )
     // The preview is materialized in A; its bytes are still being read when the user switches.
     const explorerOfA = rendered.view.result.current
     await act(async () => {

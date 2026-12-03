@@ -24,6 +24,7 @@ import {
   WorkspaceSpaceRegionItem,
   type WorkspaceSpaceBranchBadge,
 } from './WorkspaceSpaceRegionItem'
+import type { CanvasUiState } from '../../../store/canvasStore.ui'
 import { selectDragSurfaceMode } from '../../../store/canvasStore.selection'
 import {
   normalizeComparablePath,
@@ -54,6 +55,9 @@ interface WorkspaceSpaceRegionsOverlayProps {
   openExplorerSpaceId: string | null
 }
 
+const selectEditingSpaceId = (ui: CanvasUiState) => ui.spaceRename?.spaceId ?? null
+const selectSpaceRenameDraft = (ui: CanvasUiState) => ui.spaceRename?.draft ?? ''
+
 export function WorkspaceSpaceRegionsOverlay({
   workspacePath,
   spaceVisuals,
@@ -71,8 +75,8 @@ export function WorkspaceSpaceRegionsOverlay({
     openActionMenu: onOpenSpaceMenu,
   } = commands.spaces
   const toggleExplorer = commands.explorer.toggle
-  const editingSpaceId = useCanvasUi(state => state.spaceRename?.spaceId ?? null)
-  const spaceRenameDraft = useCanvasUi(state => state.spaceRename?.draft ?? '')
+  const editingSpaceId = useCanvasUi(selectEditingSpaceId)
+  const spaceRenameDraft = useCanvasUi(selectSpaceRenameDraft)
   const selectedSpaceIds = useCanvasSelection(selection => selection.spaceIds)
   const reactFlow = useReactFlow()
   const isDragSurfaceSelectionMode = useCanvasSelection(selectDragSurfaceMode)

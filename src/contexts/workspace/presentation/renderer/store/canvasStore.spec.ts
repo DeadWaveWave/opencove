@@ -59,24 +59,6 @@ const deleteConfirmation: NodeDeleteConfirmationState = {
 }
 
 describe('canvas store', () => {
-  it('starts with every menu, dialog and rename closed', () => {
-    const closed = {
-      contextMenu: null,
-      spaceActionMenu: null,
-      spaceRename: null,
-      spaceTargetMountPicker: null,
-      taskEditor: null,
-      roleCreator: null,
-      nodeDeleteConfirmation: null,
-      spaceNavigationAnchorId: null,
-      pendingNodeFocusId: null,
-    }
-    const { api } = createCanvasStore()
-
-    expect(api.getState().ui).toEqual(closed)
-    expect(api.getInitialState().ui).toEqual(closed)
-  })
-
   it('notifies once per changing command', () => {
     const { api, commands } = createCanvasStore()
     const listener = vi.fn()

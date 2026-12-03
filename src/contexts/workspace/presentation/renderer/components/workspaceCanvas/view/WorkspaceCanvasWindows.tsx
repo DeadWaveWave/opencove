@@ -8,8 +8,11 @@ import {
 import {
   useCanvasDocumentCommands,
   useCanvasUi,
+  useCanvasWorktreeOperations,
   useCanvasUiCommands,
 } from '../../../store/canvasStoreContext'
+import type { CanvasUiState } from '../../../store/canvasStore.ui'
+import type { WorktreeOperationsState } from '../../../store/canvasSession.worktreeOperations'
 import type { WorkspaceCanvasViewProps } from '../WorkspaceCanvasView.types'
 import { useCanvasCommands } from '../canvasCommands.context'
 import { NodeDeleteConfirmationWindow } from '../windows/NodeDeleteConfirmationWindow'
@@ -19,10 +22,15 @@ import { SpaceWorktreeWindow } from '../windows/SpaceWorktreeWindow'
 import { RoleCreatorWindow } from '../windows/RoleCreatorWindow'
 import { TaskEditorWindow } from '../windows/TaskEditorWindow'
 
+const selectRoleCreator = (ui: CanvasUiState) => ui.roleCreator
+const selectTaskEditor = (ui: CanvasUiState) => ui.taskEditor
+const selectSpaceTargetMountPicker = (ui: CanvasUiState) => ui.spaceTargetMountPicker
+const selectNodeDeleteConfirmation = (ui: CanvasUiState) => ui.nodeDeleteConfirmation
+const selectWorktreeMismatchDrop = (ui: CanvasUiState) => ui.worktreeMismatchDrop
+const selectOperations = (state: WorktreeOperationsState) => state.operations
+
 export function WorkspaceCanvasWindows({
   taskTagOptions,
-  spaceWorktreeMismatchDropWarning,
-  spaceWorktreeOperations,
   spaces,
   nodes,
   workspacePath,
@@ -30,14 +38,7 @@ export function WorkspaceCanvasWindows({
   agentSettings,
 }: Pick<
   WorkspaceCanvasViewProps,
-  | 'taskTagOptions'
-  | 'spaceWorktreeMismatchDropWarning'
-  | 'spaceWorktreeOperations'
-  | 'spaces'
-  | 'nodes'
-  | 'workspacePath'
-  | 'worktreesRoot'
-  | 'agentSettings'
+  'taskTagOptions' | 'spaces' | 'nodes' | 'workspacePath' | 'worktreesRoot' | 'agentSettings'
 >): React.JSX.Element {
   const { t } = useTranslation()
   const taskTitleProviderLabel = AGENT_PROVIDER_LABEL[resolveTaskTitleProvider(agentSettings)]
@@ -47,10 +48,12 @@ export function WorkspaceCanvasWindows({
   // The archive flow completes after several awaits. The command is bound to the workspace of
   // this render, so its record lands in the workspace the flow started in (S9 of #647).
   const { appendSpaceArchiveRecord } = useCanvasDocumentCommands()
-  const roleCreator = useCanvasUi(state => state.roleCreator)
-  const taskEditor = useCanvasUi(state => state.taskEditor)
-  const spaceTargetMountPicker = useCanvasUi(state => state.spaceTargetMountPicker)
-  const nodeDeleteConfirmation = useCanvasUi(state => state.nodeDeleteConfirmation)
+  const roleCreator = useCanvasUi(selectRoleCreator)
+  const taskEditor = useCanvasUi(selectTaskEditor)
+  const spaceTargetMountPicker = useCanvasUi(selectSpaceTargetMountPicker)
+  const nodeDeleteConfirmation = useCanvasUi(selectNodeDeleteConfirmation)
+  const worktreeMismatchDrop = useCanvasUi(selectWorktreeMismatchDrop)
+  const spaceWorktreeOperations = useCanvasWorktreeOperations(selectOperations)
 
   return (
     <>
@@ -86,7 +89,7 @@ export function WorkspaceCanvasWindows({
       />
 
       <SpaceWorktreeMismatchDropWarningWindow
-        warning={spaceWorktreeMismatchDropWarning}
+        warning={worktreeMismatchDrop?.warning ?? null}
         onCancel={drops.cancelWorktreeMismatch}
         onContinue={drops.continueWorktreeMismatch}
       />

@@ -4,9 +4,21 @@ import type {
   RoleCreatorState,
   SpaceActionMenuState,
   SpaceTargetMountPickerState,
+  SpaceWorktreeMismatchDropWarningState,
+  SpaceWorktreeMismatchPendingDrop,
   TaskEditorState,
+  WorkspaceCanvasQuickPreviewState,
 } from '../components/workspaceCanvas/types'
+import type { SpaceExplorerClipboardItem } from '../components/workspaceCanvas/view/WorkspaceSpaceExplorerOverlay.operations'
+import type { CollapseArrangeSnapshot } from '../utils/canvasCollapseArrange'
+import type { DetectedCanvasInputMode } from '../utils/inputModality'
 import type { CanvasSliceWrite } from './canvasStore'
+
+/** The warning of a drop onto a Space of another directory, and the drop it would apply. One value. */
+export interface CanvasWorktreeMismatchDrop {
+  readonly warning: SpaceWorktreeMismatchDropWarningState
+  readonly pending: SpaceWorktreeMismatchPendingDrop
+}
 
 export interface CanvasUiState {
   readonly contextMenu: ContextMenuState | null
@@ -27,6 +39,29 @@ export interface CanvasUiState {
    * the user left it and came back.
    */
   readonly pendingNodeFocusId: string | null
+  /** The Space whose explorer is open. Per workspace: the explorer closes on a switch. */
+  readonly explorerSpaceId: string | null
+  /**
+   * The file preview of the open explorer. It is always inside the explorer's Space
+   * (`quickPreview.spaceId === explorerSpaceId`): the commands keep it so, which is what the
+   * dismiss effects of the explorer hook used to do a render later.
+   */
+  readonly quickPreview: WorkspaceCanvasQuickPreviewState | null
+  /** The copied or cut explorer entry. A session value: the provider carries it across a switch. */
+  readonly explorerClipboard: SpaceExplorerClipboardItem | null
+  readonly worktreeMismatchDrop: CanvasWorktreeMismatchDrop | null
+  /** What the Space's last collapse-and-arrange can be undone to, by Space. */
+  readonly collapseUndo: ReadonlyMap<string, CollapseArrangeSnapshot>
+  /** What the wheel detector last saw. A device value: the provider carries it across a switch. */
+  readonly detectedInputMode: DetectedCanvasInputMode
+  /** Whether the canvas owns the wheel for the gesture that is running. */
+  readonly wheelGestureCaptureActive: boolean
+}
+
+/** What a store starts with besides empty: the values that outlive a workspace switch (D4 of #821). */
+export interface CanvasUiInitialState {
+  readonly explorerClipboard?: SpaceExplorerClipboardItem | null
+  readonly detectedInputMode?: DetectedCanvasInputMode
 }
 
 export type CanvasUiDialogKey =
@@ -63,9 +98,31 @@ export interface CanvasUiCommands {
   setPendingNodeFocus(nodeId: string | null): void
   /** Clears the pending focus when it still names `nodeId`; a newer request stays. */
   clearPendingNodeFocus(nodeId: string): void
+  /**
+   * Opens the explorer of a Space (the id is trimmed; an empty one opens nothing). Another Space
+   * clears the preview; the Space that is already open is a no-op.
+   */
+  openExplorer(spaceId: string): void
+  /** Closes the explorer when `spaceId` is the open one, and opens it otherwise. */
+  toggleExplorer(spaceId: string): void
+  /** Closes the explorer and clears its preview; a no-op while none is open. */
+  closeExplorer(): void
+  /** A preview of a Space other than the open one is refused, so the preview never outlives it. */
+  setQuickPreview(preview: WorkspaceCanvasQuickPreviewState | null): void
+  setExplorerClipboard(item: SpaceExplorerClipboardItem | null): void
+  openWorktreeMismatchDrop(
+    warning: SpaceWorktreeMismatchDropWarningState,
+    pending: SpaceWorktreeMismatchPendingDrop,
+  ): void
+  /** Closes the warning and returns the drop it held: once, and null when none is open. */
+  resolveWorktreeMismatchDrop(): SpaceWorktreeMismatchPendingDrop | null
+  recordCollapseUndo(spaceId: string, snapshot: CollapseArrangeSnapshot): void
+  discardCollapseUndo(spaceId: string): void
+  setDetectedInputMode(mode: DetectedCanvasInputMode): void
+  setWheelGestureCapture(active: boolean): void
 }
 
-export function createInitialCanvasUiState(): CanvasUiState {
+export function createInitialCanvasUiState(initial: CanvasUiInitialState = {}): CanvasUiState {
   return {
     contextMenu: null,
     spaceActionMenu: null,
@@ -76,7 +133,26 @@ export function createInitialCanvasUiState(): CanvasUiState {
     nodeDeleteConfirmation: null,
     spaceNavigationAnchorId: null,
     pendingNodeFocusId: null,
+    explorerSpaceId: null,
+    quickPreview: null,
+    explorerClipboard: initial.explorerClipboard ?? null,
+    worktreeMismatchDrop: null,
+    collapseUndo: new Map(),
+    detectedInputMode: initial.detectedInputMode ?? 'mouse',
+    wheelGestureCaptureActive: false,
   }
+}
+
+function closeExplorerIn(ui: CanvasUiState): CanvasUiState {
+  return ui.explorerSpaceId === null && ui.quickPreview === null
+    ? ui
+    : { ...ui, explorerSpaceId: null, quickPreview: null }
+}
+
+function openExplorerIn(ui: CanvasUiState, spaceId: string): CanvasUiState {
+  return ui.explorerSpaceId === spaceId
+    ? ui
+    : { ...ui, explorerSpaceId: spaceId, quickPreview: null }
 }
 
 export function createCanvasUiCommands(write: CanvasSliceWrite<CanvasUiState>): CanvasUiCommands {
@@ -122,5 +198,61 @@ export function createCanvasUiCommands(write: CanvasSliceWrite<CanvasUiState>): 
       write(ui => (ui.pendingNodeFocusId === nodeId ? ui : { ...ui, pendingNodeFocusId: nodeId })),
     clearPendingNodeFocus: nodeId =>
       write(ui => (ui.pendingNodeFocusId === nodeId ? { ...ui, pendingNodeFocusId: null } : ui)),
+    openExplorer: spaceId => {
+      const id = spaceId.trim()
+      if (id.length > 0) {
+        write(ui => openExplorerIn(ui, id))
+      }
+    },
+    toggleExplorer: spaceId => {
+      const id = spaceId.trim()
+      if (id.length > 0) {
+        write(ui => (ui.explorerSpaceId === id ? closeExplorerIn(ui) : openExplorerIn(ui, id)))
+      }
+    },
+    closeExplorer: () => write(closeExplorerIn),
+    setQuickPreview: preview =>
+      write(ui =>
+        ui.quickPreview === preview || (preview !== null && preview.spaceId !== ui.explorerSpaceId)
+          ? ui
+          : { ...ui, quickPreview: preview },
+      ),
+    setExplorerClipboard: item =>
+      write(ui => (ui.explorerClipboard === item ? ui : { ...ui, explorerClipboard: item })),
+    openWorktreeMismatchDrop: (warning, pending) =>
+      write(ui =>
+        ui.worktreeMismatchDrop?.warning === warning && ui.worktreeMismatchDrop.pending === pending
+          ? ui
+          : { ...ui, worktreeMismatchDrop: { warning, pending } },
+      ),
+    resolveWorktreeMismatchDrop: () => {
+      let pending: SpaceWorktreeMismatchPendingDrop | null = null
+      write(ui => {
+        pending = ui.worktreeMismatchDrop?.pending ?? null
+        return ui.worktreeMismatchDrop === null ? ui : { ...ui, worktreeMismatchDrop: null }
+      })
+      return pending
+    },
+    recordCollapseUndo: (spaceId, snapshot) =>
+      write(ui =>
+        ui.collapseUndo.get(spaceId) === snapshot
+          ? ui
+          : { ...ui, collapseUndo: new Map(ui.collapseUndo).set(spaceId, snapshot) },
+      ),
+    discardCollapseUndo: spaceId =>
+      write(ui => {
+        if (!ui.collapseUndo.has(spaceId)) {
+          return ui
+        }
+        const collapseUndo = new Map(ui.collapseUndo)
+        collapseUndo.delete(spaceId)
+        return { ...ui, collapseUndo }
+      }),
+    setDetectedInputMode: mode =>
+      write(ui => (ui.detectedInputMode === mode ? ui : { ...ui, detectedInputMode: mode })),
+    setWheelGestureCapture: active =>
+      write(ui =>
+        ui.wheelGestureCaptureActive === active ? ui : { ...ui, wheelGestureCaptureActive: active },
+      ),
   }
 }

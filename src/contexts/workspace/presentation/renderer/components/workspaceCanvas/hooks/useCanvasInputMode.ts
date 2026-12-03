@@ -1,10 +1,11 @@
-import type { RefObject } from 'react'
+import { useCallback, type RefObject } from 'react'
 import type { Node, ReactFlowInstance } from '@xyflow/react'
 import type {
   CanvasWheelBehavior,
   CanvasWheelZoomModifier,
 } from '@contexts/settings/domain/agentSettings'
-import type { DetectedCanvasInputMode } from '../../../utils/inputModality'
+import { useReadCanvasUi } from '../../../store/canvasStoreContext'
+import { resolveCanvasInputMode } from '../../../utils/inputModality'
 import type { TerminalNodeData } from '../../../types'
 import { useWorkspaceCanvasTrackpadGestures } from './useTrackpadGestures'
 
@@ -25,34 +26,28 @@ export function useWorkspaceCanvasInputMode({
   canvasRef,
   reactFlow,
 }: UseWorkspaceCanvasInputModeParams): {
-  resolvedCanvasInputMode: DetectedCanvasInputMode
-  isTrackpadCanvasMode: boolean
   useManualCanvasWheelGestures: boolean
   handleCanvasWheelCapture: (event: WheelEvent) => void
-  isCanvasWheelGestureCaptureActive: boolean
+  readIsTrackpadCanvasMode: () => boolean
 } {
-  // The gesture hook owns the detector, the lock and the capture flag (#647 S8); what the canvas
-  // renders with is derived here from its detected mode and the setting.
-  const { handleCanvasWheelCapture, detectedCanvasInputMode, isCanvasWheelGestureCaptureActive } =
-    useWorkspaceCanvasTrackpadGestures({
-      workspaceId,
-      canvasInputModeSetting,
-      canvasWheelBehaviorSetting,
-      canvasWheelZoomModifierSetting,
-      canvasRef,
-      reactFlow,
-    })
-  const resolvedCanvasInputMode =
-    canvasInputModeSetting === 'auto' ? detectedCanvasInputMode : canvasInputModeSetting
-  const isTrackpadCanvasMode = resolvedCanvasInputMode === 'trackpad'
+  // The gesture hook owns the detector and the lock (#647 S8) and writes the detected mode and the
+  // capture flag to the canvas store (#821 item 4). What renders with them subscribes there; the
+  // handlers that branch on the mode ask `readIsTrackpadCanvasMode` when they run.
+  const { handleCanvasWheelCapture } = useWorkspaceCanvasTrackpadGestures({
+    workspaceId,
+    canvasInputModeSetting,
+    canvasWheelBehaviorSetting,
+    canvasWheelZoomModifierSetting,
+    canvasRef,
+    reactFlow,
+  })
+  const readUi = useReadCanvasUi()
+  const readIsTrackpadCanvasMode = useCallback(
+    () => resolveCanvasInputMode(canvasInputModeSetting, readUi().detectedInputMode) === 'trackpad',
+    [canvasInputModeSetting, readUi],
+  )
   const useManualCanvasWheelGestures =
     canvasInputModeSetting !== 'mouse' || canvasWheelBehaviorSetting === 'pan'
 
-  return {
-    resolvedCanvasInputMode,
-    isTrackpadCanvasMode,
-    useManualCanvasWheelGestures,
-    handleCanvasWheelCapture,
-    isCanvasWheelGestureCaptureActive,
-  }
+  return { useManualCanvasWheelGestures, handleCanvasWheelCapture, readIsTrackpadCanvasMode }
 }

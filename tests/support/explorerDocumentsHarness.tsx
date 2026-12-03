@@ -273,7 +273,7 @@ export function renderExplorer(documents?: Documents, options: ExplorerRenderOpt
     const createImageNode = options.creatorsOfRender
       ? (options.createImageNode ?? context.nodeStore.createImageNode)
       : stableCreateImageNode
-    return useWorkspaceCanvasSpaceExplorer({
+    const explorer = useWorkspaceCanvasSpaceExplorer({
       workspaceId,
       canvasRef,
       // The Spaces of the provider's workspace when this renders, as the canvas passes them.
@@ -286,6 +286,8 @@ export function renderExplorer(documents?: Documents, options: ExplorerRenderOpt
       expandNode,
       standardWindowSizeBucket: 'regular',
     })
+    // The explorer's state is the `ui` slice's (#821 item 4): a case reads it through the reader.
+    return { ...explorer, readUi: context.readUi }
   }, documents)
   /** Begins a node drag session in the canvas store, as `beginNodeDragSession` does. */
   const beginDragBaseline = () =>
