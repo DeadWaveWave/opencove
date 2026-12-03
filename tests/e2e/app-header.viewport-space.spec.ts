@@ -63,10 +63,11 @@ test('the command entry names the Space the canvas is showing', async () => {
   }
 })
 
-// #821 item 1: the camera fits all Spaces for the sidebar's project canvas button, as a request
-// the shell sends next to the write of the active Space. The Space item flies once and the
-// button flies back out; both end with the camera on what they name.
-test('the project canvas button fits all Spaces after a Space was shown', async () => {
+// #821 item 1: the camera fits all Spaces for the All pill, which writes no Space and flies from the
+// canvas (the sidebar's project canvas entry is not rendered since #511, so the shell request has no
+// button here; its unit row is in useAppShellWorkspaceActions.spec). The Space item flies once and
+// the pill flies back out; both end with the camera on what they name.
+test('the All pill fits all Spaces after a Space was shown', async () => {
   const { electronApp, window } = await launchApp()
   try {
     await seedWorkspaceState(window, {
@@ -104,9 +105,10 @@ test('the project canvas button fits all Spaces after a Space was shown', async 
       throw new Error('the canvas pane has no box')
     }
 
-    // The union of both Spaces, in flow coordinates.
-    const worldLeft = 0
-    const worldRight = 4900
+    // The two windows, one in each Space, in flow coordinates: both are on screen once the camera
+    // fits all Spaces, and the Beta one is off screen while Beta is shown alone.
+    const worldLeft = 200
+    const worldRight = 4200
     const showsBoth = async (): Promise<boolean> => {
       const camera = await readCanvasViewport(window)
       return (
@@ -119,7 +121,7 @@ test('the project canvas button fits all Spaces after a Space was shown', async 
     await expect(window.getByTestId('app-header-active-space')).toHaveText('Beta')
     await expect.poll(showsBoth).toBe(false)
 
-    await window.getByTestId(`workspace-space-root-${workspaceId}`).click()
+    await window.getByTestId('workspace-space-switch-all').click()
     await expect(window.getByTestId('app-header-active-space')).toHaveCount(0)
     await expect.poll(showsBoth).toBe(true)
   } finally {
