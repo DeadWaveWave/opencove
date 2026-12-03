@@ -224,6 +224,9 @@ export function WorkspaceCanvasView({
       {activeExplorerSpace && activeExplorerSpace.rect ? (
         <WorkspaceSpaceExplorerOverlay
           key={activeExplorerSpace.id}
+          workspaceId={workspaceId}
+          workspacePath={workspacePath}
+          space={activeExplorerSpace}
           spaceId={activeExplorerSpace.id}
           spaceName={activeExplorerSpace.name}
           targetMountId={activeExplorerSpace.targetMountId ?? null}

@@ -1,5 +1,7 @@
+import type { MountDto } from '../../../shared/contracts/dto'
 import type { SpaceBoundary } from '../../../shared/types/spaceBoundary'
 import { EMPTY_SPACE_BOUNDARY } from '../../../shared/types/spaceBoundary'
+import { resolveSpaceMountContext } from './resolveSpaceMountContext'
 import { collectSpaceSubtreeIds } from './spaceTree'
 import { replaceBoundaryScopeRoot, resolveSpaceBoundaryScope } from './spaceBoundaryPolicy'
 
@@ -8,6 +10,11 @@ export interface UpdateSpaceDirectoryOptions {
   archiveSpace?: boolean
   renameSpaceTo?: string
   targetMountId?: string | null
+  /**
+   * The project's mounts. With them, and no explicit `targetMountId`, a Space whose new directory is
+   * outside its local mount's root has no mount (the one mount invariant).
+   */
+  mounts?: MountDto[]
 }
 
 export interface SpaceDirectoryRecord {
@@ -55,7 +62,15 @@ export function computeSpaceDirectoryUpdate<TSpace extends SpaceDirectoryRecord>
   const renameSpaceTo = options?.renameSpaceTo?.trim()
   const targetMountId = Object.prototype.hasOwnProperty.call(options ?? {}, 'targetMountId')
     ? (options?.targetMountId ?? null)
-    : undefined
+    : options?.mounts &&
+        resolveSpaceMountContext({
+          space: { ...targetSpace, directoryPath },
+          workspacePath,
+          mounts: options.mounts,
+          remote: 'keep',
+        }).repair?.targetMountId === null
+      ? null
+      : undefined
   const removedSpaceIds = archiveSpace ? collectSpaceSubtreeIds(spaces, spaceId) : new Set()
   const cascadedSpaceIds = archiveSpace
     ? new Set<string>()

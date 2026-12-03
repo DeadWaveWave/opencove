@@ -45,4 +45,7 @@ export const enSpaceExplorer = {
   deletePrompt: 'Move "{{name}}" to the trash?',
   moveTitle: 'Move File or Folder',
   movePrompt: 'Move "{{name}}" to {{target}}?',
+  outsideMount: "This folder is outside the project's mounted folder and can't be shown here.",
+  outsideWorkerMount: "This folder is outside the Worker's mounted folder and can't be shown here.",
+  approveFolder: 'Approve folder',
 } as const

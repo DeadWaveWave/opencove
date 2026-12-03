@@ -5,6 +5,7 @@ import {
   worktreeArchiveOperation,
 } from '../../../../shared/contracts/controlSurface/operations/domains/worktree'
 import type { ControlSurface } from '../controlSurface'
+import type { WorkerTopologyStore } from '../topology/topologyStore'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
 import { normalizePersistedAppState } from '../../../../platform/persistence/sqlite/normalize'
 import type { ApprovedWorkspaceStore } from '../../../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
@@ -78,6 +79,7 @@ export function registerWorktreeHandlers(
   deps: {
     approvedWorkspaces: ApprovedWorkspaceStore
     getPersistenceStore: () => Promise<PersistenceStore>
+    topology: Pick<WorkerTopologyStore, 'listMounts'>
     gitWorktreePort?: GitWorktreePort
   },
 ): void {
@@ -176,6 +178,8 @@ export function registerWorktreeHandlers(
         })
       }
 
+      const { mounts } = await deps.topology.listMounts({ projectId: workspace.id })
+
       const branchName = resolveCandidateBranchName(space.name, payload.name ?? null)
       const created = await createGitWorktreeUseCase(gitWorktreePort, {
         repoPath,
@@ -190,7 +194,9 @@ export function registerWorktreeHandlers(
         spaces: workspace.spaces,
         spaceId: space.id,
         directoryPath: created.worktree.path,
-        options: { renameSpaceTo: nextSpaceName },
+        // A worktree outside the mount root leaves the Space with no mount, so the stored state is
+        // right when it is written, not only after the next repair.
+        options: { renameSpaceTo: nextSpaceName, mounts },
       })
 
       if (!update) {

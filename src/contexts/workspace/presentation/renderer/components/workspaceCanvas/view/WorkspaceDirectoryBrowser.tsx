@@ -10,6 +10,8 @@ import { WorkspaceSpaceExplorerOverlayToolbar } from './WorkspaceSpaceExplorerOv
 import { WorkspaceSpaceExplorerOverlayWindows } from './WorkspaceSpaceExplorerOverlayWindows'
 import { WorkspaceSpaceExplorerTree } from './WorkspaceSpaceExplorerOverlay.tree'
 import { WindowPlate } from '../../shared/WindowPlate'
+import { approveTerminalPath, hasTerminalPathConsent } from '../../../utils/terminalLinkApi'
+import type { ExplorerReadError } from './WorkspaceDirectoryBrowser.errors'
 
 export interface WorkspaceDirectoryBrowserProps {
   spaceId: string
@@ -21,7 +23,11 @@ export interface WorkspaceDirectoryBrowserProps {
   onNavigate: (uri: string) => void
   onExpandedDirectoryUrisChange: (uris: string[]) => void
   mountId: string | null
-  rootResolveError: string | null
+  /** The binding is a Worker mount: its folders are not the local disk's. */
+  remoteMount?: boolean | null
+  /** Resolves the Space's mount binding again; a retry of a failed root read calls it. */
+  onRebind?: () => void
+  rootResolveError: ExplorerReadError | null
   explorerClipboard: SpaceExplorerClipboardItem | null
   setExplorerClipboard: (next: SpaceExplorerClipboardItem | null) => void
   findBlockingOpenDocument: (uri: string) => SpaceExplorerOpenDocumentBlock | null
@@ -45,6 +51,8 @@ export function WorkspaceDirectoryBrowser({
   onExpandedDirectoryUrisChange,
   sourceSpaceId,
   mountId,
+  remoteMount = false,
+  onRebind,
   rootResolveError,
   explorerClipboard,
   setExplorerClipboard,
@@ -66,6 +74,7 @@ export function WorkspaceDirectoryBrowser({
     onExpandedUrisChange: onExpandedDirectoryUrisChange,
     onNavigate,
     mountId,
+    remoteMount,
     spaceId,
     explorerClipboard,
     setExplorerClipboard,
@@ -77,6 +86,29 @@ export function WorkspaceDirectoryBrowser({
   })
   const effectiveRootError = rootResolveError ?? model.rootError
   const hasRootError = !!effectiveRootError
+  const refreshModel = model.refresh
+  const retryRoot = React.useCallback(() => {
+    onRebind?.()
+    refreshModel()
+  }, [onRebind, refreshModel])
+  // Only the native consent of the desktop app can approve a folder (#884); a refused or failed
+  // consent changes nothing, and a failure is read again so the error says what is wrong now.
+  const approveFolder = React.useMemo(
+    () =>
+      hasTerminalPathConsent()
+        ? async () => {
+            try {
+              const consent = await approveTerminalPath(currentUri)
+              if (consent.status === 'approved') {
+                refreshModel()
+              }
+            } catch {
+              refreshModel()
+            }
+          }
+        : undefined,
+    [currentUri, refreshModel],
+  )
   const explorerContextMenu = model.contextMenu
   const closeExplorerContextMenu = model.closeContextMenu
   const filterInputRef = React.useRef<HTMLInputElement | null>(null)
@@ -226,6 +258,8 @@ export function WorkspaceDirectoryBrowser({
           viewMode={viewMode}
           isLoadingRoot={model.isLoadingRoot}
           rootError={effectiveRootError}
+          onRetry={retryRoot}
+          onApprove={approveFolder}
           rows={model.rows}
           isFilterActive={model.filter.isActive}
           createMode={model.create.mode}
@@ -242,7 +276,6 @@ export function WorkspaceDirectoryBrowser({
           draggedEntryUri={model.draggedEntryUri}
           dropTargetDirectoryUri={model.dropTargetDirectoryUri}
           explorerClipboard={explorerClipboard}
-          onRefresh={model.refresh}
           onRootContextMenu={model.openRootContextMenu}
           onEntrySelect={model.selectEntry}
           onEntryPreview={model.previewEntrySelection}

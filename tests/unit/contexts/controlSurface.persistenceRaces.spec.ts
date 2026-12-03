@@ -239,6 +239,7 @@ describe('control surface full-state mutation races', () => {
           isPathApproved: async () => true,
           registerRoot: async () => undefined,
         },
+        topology: { listMounts: async () => ({ projectId: 'ws', mounts: [] }) },
         gitWorktreePort: port,
       })
       const result = await control.invoke(ctx, {

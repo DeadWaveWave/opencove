@@ -973,7 +973,7 @@
     "src/app/renderer/shell/hooks/useWindowFocused.ts": 1,
     "src/app/renderer/shell/hooks/useWindowFullScreen.ts": 1,
     "src/app/renderer/shell/hooks/useWorkerSyncStateUpdates.ts": 1,
-    "src/app/renderer/shell/hooks/useWorkspaceMountRepair.ts": 4,
+    "src/app/renderer/shell/hooks/useWorkspaceMountRepair.ts": 3,
     "src/app/renderer/shell/hooks/useWorkspaceMountSummaries.ts": 2,
     "src/app/renderer/shell/hooks/workerSync/startupHydration.ts": 1,
     "src/app/renderer/shell/utils/endpointOverviewControlSurfaceAdapter.ts": 3,

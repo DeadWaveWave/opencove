@@ -38,6 +38,11 @@ function isPathInside(rootPath: string, targetPath: string): boolean {
   return isPathInsideOrEqual(rootPath, targetPath)
 }
 
+export function isSameComparablePath(left: string, right: string): boolean {
+  const normalizedLeft = normalizeComparablePath(left)
+  return normalizedLeft.length > 0 && normalizedLeft === normalizeComparablePath(right)
+}
+
 export function resolveBestMount(mounts: MountDto[], directoryPath: string): MountDto | null {
   const normalizedDirectoryPath = normalizeComparablePath(directoryPath)
   if (normalizedDirectoryPath.length === 0) {
@@ -60,6 +65,12 @@ export function resolveSpaceMountContext(options: {
   workspacePath: string
   mounts: MountDto[]
   fallbackToFirstMount?: boolean
+  /**
+   * `keep`: a Space bound to a remote mount keeps it when its directory is outside the mount root.
+   * A null mount means the local filesystem, which is wrong for a Worker's path. The repair hook and
+   * the Space explorer pass it; terminal and agent launches keep clearing the binding until #892.
+   */
+  remote?: 'keep'
 }): ResolvedSpaceMountContext {
   const mounts = Array.isArray(options.mounts) ? options.mounts : []
   const rawDirectoryPath = normalizeOptionalString(options.space?.directoryPath)
@@ -100,6 +111,15 @@ export function resolveSpaceMountContext(options: {
     !isBoundaryScopeWithinMount &&
     !directoryWithinMount
   ) {
+    if (options.remote === 'keep' && fallbackMount.endpointId !== 'local') {
+      return {
+        mount: fallbackMount,
+        workingDirectory: rawDirectoryPath,
+        scope: { rootPath: fallbackMount.rootPath, rootUri: fallbackMount.rootUri },
+        repair: null,
+      }
+    }
+
     return {
       mount: null,
       workingDirectory: rawDirectoryPath,

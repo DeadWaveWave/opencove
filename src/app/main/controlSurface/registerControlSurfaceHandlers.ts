@@ -150,6 +150,7 @@ export function registerControlSurfaceHandlers(
   registerWorktreeHandlers(controlSurface, {
     approvedWorkspaces: deps.approvedWorkspaces,
     getPersistenceStore: deps.getPersistenceStore,
+    topology: deps.topology,
   })
   registerAgentSessionCatalogHandlers(controlSurface, {
     approvedWorkspaces: deps.approvedWorkspaces,
