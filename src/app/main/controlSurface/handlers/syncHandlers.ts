@@ -47,11 +47,54 @@ async function persistNextAppState(
   return result
 }
 
+/**
+ * `sync.writeState` carries the renderer's own app-state write (the desktop renderer in Worker mode
+ * through Main's remote store, and the Web UI). It never approves roots (#427): it is built here,
+ * apart from the registrar that holds the approver, so the port is not even in scope. Only the raw
+ * writes (`sync.writeWorkspaceStateRaw`, Main's `persistence.writeWorkspaceStateRaw`) approve.
+ */
+function registerSyncWriteStateHandler(
+  controlSurface: ControlSurface,
+  getPersistenceStore: () => Promise<PersistenceStore>,
+  options: { onStatePersisted?: (state: NormalizedPersistedAppState) => Promise<void> },
+): void {
+  registerOperation(controlSurface, syncWriteStateOperation, {
+    handle: async (_ctx, payload): Promise<WriteSyncStateResult> => {
+      const store = await getPersistenceStore()
+      const currentRevision = await store.readAppStateRevision()
+
+      if (typeof payload.baseRevision !== 'number') {
+        if (currentRevision > 0) {
+          throw createAppError('persistence.invalid_state', {
+            debugMessage: `sync.writeState requires baseRevision (current=${currentRevision})`,
+          })
+        }
+      } else if (payload.baseRevision !== currentRevision) {
+        throw createAppError('persistence.invalid_state', {
+          debugMessage: `sync.writeState revision conflict (base=${payload.baseRevision}, current=${currentRevision})`,
+        })
+      }
+
+      const result = await persistNextAppState(store, payload.state, {
+        allowEmptyWorkspaceOverwrite: payload.allowEmptyWorkspaceOverwrite === true,
+        expectedRevision: payload.baseRevision ?? currentRevision,
+      })
+      const nextRevision = result.revision ?? (await store.readAppStateRevision())
+      const normalizedState = result.effectiveState ?? normalizePersistedAppState(payload.state)
+      if (normalizedState && options.onStatePersisted) {
+        await options.onStatePersisted(normalizedState).catch(() => undefined)
+      }
+      return { revision: nextRevision, corrected: result.corrected ?? false }
+    },
+    defaultErrorCode: 'common.unexpected',
+  })
+}
+
 export function registerSyncHandlers(
   controlSurface: ControlSurface,
   getPersistenceStore: () => Promise<PersistenceStore>,
   options: {
-    /** Approves the workspace roots of a written state before the write reaches the store (#427). */
+    /** Approves the roots of a raw state write before it reaches the store (#427); sync.writeState never approves. */
     approveStateRoots: ApproveStateRoots
     onStatePersisted?: (state: NormalizedPersistedAppState) => Promise<void>
   },
@@ -137,36 +180,8 @@ export function registerSyncHandlers(
     defaultErrorCode: 'common.unexpected',
   })
 
-  registerOperation(controlSurface, syncWriteStateOperation, {
-    handle: async (_ctx, payload): Promise<WriteSyncStateResult> => {
-      const store = await getPersistenceStore()
-      const currentRevision = await store.readAppStateRevision()
-
-      if (typeof payload.baseRevision !== 'number') {
-        if (currentRevision > 0) {
-          throw createAppError('persistence.invalid_state', {
-            debugMessage: `sync.writeState requires baseRevision (current=${currentRevision})`,
-          })
-        }
-      } else if (payload.baseRevision !== currentRevision) {
-        throw createAppError('persistence.invalid_state', {
-          debugMessage: `sync.writeState revision conflict (base=${payload.baseRevision}, current=${currentRevision})`,
-        })
-      }
-
-      await approveStateRoots(payload.state)
-      const result = await persistNextAppState(store, payload.state, {
-        allowEmptyWorkspaceOverwrite: payload.allowEmptyWorkspaceOverwrite === true,
-        expectedRevision: payload.baseRevision ?? currentRevision,
-      })
-      const nextRevision = result.revision ?? (await store.readAppStateRevision())
-      const normalizedState = result.effectiveState ?? normalizePersistedAppState(payload.state)
-      if (normalizedState && options.onStatePersisted) {
-        await options.onStatePersisted(normalizedState).catch(() => undefined)
-      }
-      return { revision: nextRevision, corrected: result.corrected ?? false }
-    },
-    defaultErrorCode: 'common.unexpected',
+  registerSyncWriteStateHandler(controlSurface, getPersistenceStore, {
+    onStatePersisted: options.onStatePersisted,
   })
 
   registerOperation(controlSurface, noteCreateOperation, {

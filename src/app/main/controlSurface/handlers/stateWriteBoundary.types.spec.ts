@@ -6,7 +6,7 @@ import type { registerSyncHandlers } from './syncHandlers'
 // the state it writes, so a new writer cannot forget it. `pnpm check` compiles this file: each
 // directive fails the check (unused directive) the day its option becomes optional again.
 describe('the state-write boundary', () => {
-  it('requires the approve-roots port to register the Worker sync writes', () => {
+  it('requires the approve-roots port to register the Worker raw sync write', () => {
     type SyncOptions = Parameters<typeof registerSyncHandlers>[2]
 
     expectTypeOf<SyncOptions>().toHaveProperty('approveStateRoots')
@@ -14,7 +14,7 @@ describe('the state-write boundary', () => {
       (state: unknown) => Promise<void>
     >()
 
-    // @ts-expect-error -- options are required: sync.writeState cannot be built without approveStateRoots (#427)
+    // @ts-expect-error -- options are required: the raw sync write cannot be built without approveStateRoots (#427)
     const none: SyncOptions = undefined
     // @ts-expect-error -- approveStateRoots is required (#427)
     const withoutPort: SyncOptions = {}

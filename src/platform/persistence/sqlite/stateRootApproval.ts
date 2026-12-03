@@ -2,7 +2,7 @@ import { normalizePersistedAppState } from './normalize'
 
 /**
  * The approve-roots port of the state-write boundary (#427). A full-access writer of workspace
- * state (the Worker's `sync.writeState` and `sync.writeWorkspaceStateRaw`, Main's
+ * state (the Worker's `sync.writeWorkspaceStateRaw` and Main's
  * `persistence.writeWorkspaceStateRaw`) is built with it and awaits it before the write reaches the
  * store, so no reader can see a state whose workspace roots are not approved yet. The Worker's
  * approved-roots store owns approval; this is only the seam the writers cannot be built without.
