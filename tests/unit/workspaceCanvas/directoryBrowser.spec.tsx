@@ -56,7 +56,7 @@ function Harness({
 }: {
   initialUri?: string
   initialView?: 'icons' | 'list'
-  remoteMount?: boolean
+  remoteMount?: boolean | null
   onRebind?: () => void
 }) {
   const [currentUri, navigate] = React.useState(initialUri)
@@ -517,11 +517,50 @@ describe('directory browser root read errors', () => {
     expect(screen.queryByRole('button', { name: 'spaceExplorer.approveFolder' })).toBeNull()
   })
 
-  it('offers retry for an out-of-mount read on a local binding', async () => {
+  it('offers nothing for an out-of-mount read on a local binding', async () => {
     failRoot(createAppError('common.invalid_input', { params: { reason: 'outside_mount' } }))
     render(<Harness />)
     await screen.findByText('spaceExplorer.outsideMount')
-    expect(screen.getByRole('button', { name: 'documentNode.retry' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'documentNode.retry' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'spaceExplorer.approveFolder' })).toBeNull()
+  })
+
+  it('offers retry, not Approve folder, when it is not known whether the mount is remote', async () => {
+    failRoot(createAppError('common.approved_path_required'))
+    render(<Harness remoteMount={null} />)
+    await screen.findByRole('button', { name: 'documentNode.retry' })
+    expect(screen.queryByRole('button', { name: 'spaceExplorer.approveFolder' })).toBeNull()
+  })
+
+  it('approves the folder it is showing, not the root, when it is on a subfolder', async () => {
+    readDirectory.mockImplementation(async ({ uri }: { uri: string }) => {
+      if (uri === docsUri) {
+        throw createAppError('common.approved_path_required')
+      }
+      return { entries: files[uri] ?? [] }
+    })
+    approvePath.mockResolvedValue({ status: 'cancelled' })
+    render(<Harness initialUri={docsUri} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'spaceExplorer.approveFolder' }))
+    await waitFor(() => expect(approvePath).toHaveBeenCalledWith({ uri: docsUri }))
+  })
+
+  it('offers no Approve folder where the native consent does not exist', async () => {
+    window.opencoveApi = {
+      filesystem: { readDirectory },
+      clipboard: { writeText },
+    } as unknown as Window['opencoveApi']
+    failRoot(createAppError('common.approved_path_required'))
+    render(<Harness />)
+    await screen.findByText(/approved workspaces/)
+    expect(screen.queryByRole('button', { name: 'spaceExplorer.approveFolder' })).toBeNull()
+  })
+
+  it('reads once more when the consent itself fails', async () => {
+    failRoot(createAppError('common.approved_path_required'))
+    approvePath.mockRejectedValueOnce(new Error('folder is gone'))
+    render(<Harness />)
+    fireEvent.click(await screen.findByRole('button', { name: 'spaceExplorer.approveFolder' }))
+    await waitFor(() => expect(readDirectory).toHaveBeenCalledTimes(2))
   })
 })

@@ -232,6 +232,12 @@ describe('computeSpaceDirectoryUpdate', () => {
       expect(update('/external/wt', { mounts: [mount] })?.targetMountId).toBeNull()
     })
 
+    it('keeps a remote mount for a directory outside its root', () => {
+      expect(
+        update('/external/wt', { mounts: [{ ...mount, endpointId: 'worker-1' }] })?.targetMountId,
+      ).toBe('mount-1')
+    })
+
     it('keeps the mount for a directory inside its root', () => {
       expect(update('/repo/.opencove/worktrees/wt', { mounts: [mount] })?.targetMountId).toBe(
         'mount-1',

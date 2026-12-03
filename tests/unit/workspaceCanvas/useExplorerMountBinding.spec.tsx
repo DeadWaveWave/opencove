@@ -176,4 +176,127 @@ describe('useExplorerMountBinding', () => {
       }),
     )
   })
+
+  // The explorer never reads through a binding resolved for another directory or mount id than the
+  // Space has now (a worktree switch, a CLI worktree.create, a sync while it is open).
+  it('resolves again, and shows the resolving state, when the Space directory and mount change', async () => {
+    const invoke = stubMounts([
+      mountOf({}),
+      mountOf({ mountId: 'mount-2', rootPath: '/other', rootUri: 'file:///other' }),
+    ])
+    const { result, rerender } = render(spaceOf({ directoryPath: '/repo/sub' }))
+    await waitFor(() => expect(result.current.binding.status).toBe('ready'))
+    expect(result.current.binding).toMatchObject({ mountId: 'mount-1' })
+    expect(invoke).toHaveBeenCalledTimes(1)
+
+    rerender({ current: spaceOf({ directoryPath: '/other/x', targetMountId: 'mount-2' }) })
+    expect(result.current.binding).toEqual({ status: 'resolving' })
+    await waitFor(() => expect(result.current.binding.status).toBe('ready'))
+    expect(invoke).toHaveBeenCalledTimes(2)
+    expect(result.current.binding).toMatchObject({ mountId: 'mount-2' })
+  })
+
+  it('does not return to the resolving state, or write a second time, after its own heal', async () => {
+    stubMounts([mountOf({})])
+    const statuses: string[] = []
+    const commitSpaceRepair = vi.fn()
+    const view = renderHook(
+      ({ current }: { current: WorkspaceSpaceState }) => {
+        const value = useExplorerMountBinding({
+          workspaceId: WORKSPACE_ID,
+          workspacePath: '/repo',
+          space: current,
+          commitSpaceRepair,
+        })
+        statuses.push(value.binding.status)
+        return value
+      },
+      { initialProps: { current: spaceOf() } },
+    )
+    await waitFor(() => expect(view.result.current.binding.status).toBe('ready'))
+    // The store now holds the repaired Space.
+    view.rerender({ current: spaceOf({ targetMountId: null }) })
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50))
+    })
+
+    expect(commitSpaceRepair).toHaveBeenCalledTimes(1)
+    expect(view.result.current.binding).toMatchObject({ status: 'ready', mountId: null })
+    expect(statuses.slice(statuses.indexOf('ready'))).not.toContain('resolving')
+  })
+
+  it('does not know whether the stored mount is remote when the mounts cannot be listed', async () => {
+    stubMounts(new Error('mount.list failed'))
+    const { result } = render(spaceOf())
+    await waitFor(() => expect(result.current.binding.status).toBe('ready'))
+    expect(result.current.binding).toMatchObject({ mountId: 'mount-1', remoteMount: null })
+  })
+
+  it('knows the explorer is local when the mounts cannot be listed and the Space has no mount', async () => {
+    stubMounts(new Error('mount.list failed'))
+    const { result } = render(spaceOf({ targetMountId: null }))
+    await waitFor(() => expect(result.current.binding.status).toBe('ready'))
+    expect(result.current.binding).toMatchObject({ mountId: null, remoteMount: false })
+  })
+
+  function deferredMounts(): {
+    answer: (index: number, mounts: MountDto[]) => void
+    invoke: ReturnType<typeof vi.fn>
+  } {
+    const resolvers: Array<(value: unknown) => void> = []
+    const invoke = vi.fn(
+      async () =>
+        await new Promise(resolve => {
+          resolvers.push(resolve)
+        }),
+    )
+    window.opencoveApi = { controlSurface: { invoke } } as unknown as typeof window.opencoveApi
+    return {
+      invoke,
+      answer: (index, mounts) => resolvers[index]({ projectId: WORKSPACE_ID, mounts }),
+    }
+  }
+
+  it('drops the answer of a resolution that a Space or workspace switch replaced', async () => {
+    const { answer, invoke } = deferredMounts()
+    const view = renderHook(
+      ({ id, workspaceId }: { id: string; workspaceId: string }) =>
+        useExplorerMountBinding({
+          workspaceId,
+          workspacePath: '/repo',
+          space: spaceOf({ id, directoryPath: '/repo/sub' }),
+          commitSpaceRepair: vi.fn(),
+        }),
+      { initialProps: { id: 'space-1', workspaceId: WORKSPACE_ID } },
+    )
+    view.rerender({ id: 'space-2', workspaceId: WORKSPACE_ID })
+    view.rerender({ id: 'space-2', workspaceId: 'workspace-2' })
+    await waitFor(() => expect(invoke).toHaveBeenCalledTimes(3))
+
+    // The newest answers first, the replaced ones after it: they must not win.
+    await act(async () => {
+      answer(2, [mountOf({ mountId: 'mount-new' })])
+    })
+    await waitFor(() =>
+      expect(view.result.current.binding).toMatchObject({ status: 'ready', mountId: 'mount-new' }),
+    )
+    await act(async () => {
+      answer(0, [mountOf({ mountId: 'mount-old' })])
+      answer(1, [mountOf({ mountId: 'mount-older' })])
+    })
+    expect(view.result.current.binding).toMatchObject({ mountId: 'mount-new' })
+  })
+
+  it('sets no state when it unmounts while a resolution is pending', async () => {
+    const { answer, invoke } = deferredMounts()
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const view = render(spaceOf({ directoryPath: '/repo/sub' }))
+    await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1))
+    view.unmount()
+    await act(async () => {
+      answer(0, [mountOf({})])
+    })
+    expect(view.commitSpaceRepair).not.toHaveBeenCalled()
+    expect(errors).not.toHaveBeenCalled()
+  })
 })

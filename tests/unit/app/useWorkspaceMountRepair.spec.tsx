@@ -442,12 +442,14 @@ describe('useWorkspaceMountRepair mount invariant', () => {
   function seed(
     mounts: MountSpec[],
     spaces: Array<{ id: string; directoryPath: string; targetMountId: string | null }>,
+    path?: string,
   ): void {
     const base = workspace('a')
     useAppStore.setState({
       workspaces: [
         {
           ...base,
+          ...(path ? { path } : {}),
           spaces: spaces.map(space => ({ ...base.spaces[0], name: space.id, ...space })),
         } as WorkspaceState,
       ],
@@ -533,5 +535,45 @@ describe('useWorkspaceMountRepair mount invariant', () => {
   it('gives a Space with no directory the first mount and its root', async () => {
     seed([LOCAL], [{ id: 's', directoryPath: '', targetMountId: null }])
     expect(await run()).toEqual([['s', 'mount-a', '/tmp/a']])
+  })
+
+  // A project that is not allocated yet has a placeholder path; a Space still at that path takes the
+  // first mount's real root, a Space elsewhere keeps its directory.
+  it('gives a Space at the placeholder project path the mount root as its directory', async () => {
+    seed(
+      [{ mountId: 'mount-a', endpointId: 'local', rootPath: '/real/root' }],
+      [{ id: 's', directoryPath: '/tmp/projects/a', targetMountId: null }],
+      '/tmp/projects/a',
+    )
+    expect(await run()).toEqual([['s', 'mount-a', '/real/root']])
+  })
+
+  it('keeps the directory of a Space that is not at the placeholder project path', async () => {
+    seed(
+      [{ mountId: 'mount-a', endpointId: 'local', rootPath: '/real/root' }],
+      [{ id: 's', directoryPath: '/real/root/sub', targetMountId: null }],
+      '/tmp/projects/a',
+    )
+    expect(await run()).toEqual([['s', 'mount-a', '/real/root/sub']])
+  })
+
+  it('leaves a Space with no directory and a valid mount as it is', async () => {
+    seed([LOCAL], [{ id: 's', directoryPath: '', targetMountId: 'mount-a' }])
+    expect(await run()).toEqual([['s', 'mount-a', '']])
+  })
+
+  it('writes the documents once, and then no more once the run has settled', async () => {
+    seed([LOCAL], [{ id: 's', directoryPath: '/elsewhere/dir', targetMountId: 'mount-a' }])
+    let writes = 0
+    const unsubscribe = useAppStore.subscribe(() => {
+      writes += 1
+    })
+    await run()
+    expect(writes).toBe(1)
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 600))
+    })
+    unsubscribe()
+    expect(writes).toBe(1)
   })
 })

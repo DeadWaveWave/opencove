@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorkspaceSpaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { WorkspaceSpaceExplorerOverlay } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceSpaceExplorerOverlay'
@@ -12,6 +12,8 @@ const binding = vi.hoisted(() => ({
     | { status: 'resolving' }
     | { status: 'ready'; mountId: string | null; remoteMount: boolean },
   rebind: vi.fn(),
+  updateSpaces: vi.fn(),
+  hookArgs: null as null | { commitSpaceRepair: (recipe: unknown) => void },
 }))
 
 vi.mock('@xyflow/react', () => ({
@@ -22,11 +24,16 @@ vi.mock('../../../src/app/renderer/i18n', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 vi.mock('../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext', () => ({
-  useCanvasDocumentCommands: () => ({ updateSpaces: vi.fn() }),
+  useCanvasDocumentCommands: () => ({ updateSpaces: binding.updateSpaces }),
 }))
 vi.mock(
   '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useExplorerMountBinding',
-  () => ({ useExplorerMountBinding: () => ({ binding: binding.current, rebind: binding.rebind }) }),
+  () => ({
+    useExplorerMountBinding: (args: { commitSpaceRepair: (recipe: unknown) => void }) => {
+      binding.hookArgs = args
+      return { binding: binding.current, rebind: binding.rebind }
+    },
+  }),
 )
 vi.mock(
   '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceSpaceExplorerOverlayBody',
@@ -42,7 +49,11 @@ vi.mock(
         data-root={props.rootUri ?? ''}
         data-mount={props.mountId ?? 'none'}
         data-remote={String(props.remoteMount)}
-      />
+      >
+        <button type="button" onClick={props.onRebind}>
+          rebind
+        </button>
+      </div>
     ),
   }),
 )
@@ -87,6 +98,8 @@ function renderOverlay() {
 describe('WorkspaceSpaceExplorerOverlay mount binding', () => {
   beforeEach(() => {
     binding.current = { status: 'resolving' }
+    binding.rebind.mockClear()
+    binding.updateSpaces.mockClear()
   })
 
   it('has nothing to read until the binding is resolved', () => {
@@ -106,5 +119,25 @@ describe('WorkspaceSpaceExplorerOverlay mount binding', () => {
     renderOverlay()
     expect(screen.getByTestId('body')).toHaveAttribute('data-mount', 'mount-w')
     expect(screen.getByTestId('body')).toHaveAttribute('data-remote', 'true')
+  })
+
+  it('writes the repair of the explorer through the document commands, flushed', () => {
+    renderOverlay()
+    const recipe = vi.fn()
+    binding.hookArgs?.commitSpaceRepair(recipe)
+    expect(binding.updateSpaces).toHaveBeenCalledExactlyOnceWith(recipe, { flush: true })
+  })
+
+  it('resolves the binding again when the browser asks to rebind', () => {
+    binding.current = { status: 'ready', mountId: null, remoteMount: false }
+    renderOverlay()
+    fireEvent.click(screen.getByRole('button', { name: 'rebind' }))
+    expect(binding.rebind).toHaveBeenCalledTimes(1)
+  })
+
+  it('passes an unknown remoteness on to the browser', () => {
+    binding.current = { status: 'ready', mountId: 'mount-stored', remoteMount: null }
+    renderOverlay()
+    expect(screen.getByTestId('body')).toHaveAttribute('data-remote', 'null')
   })
 })

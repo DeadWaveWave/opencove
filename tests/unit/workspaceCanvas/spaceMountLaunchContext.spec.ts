@@ -115,6 +115,45 @@ describe('resolveSpaceMountLaunchContext', () => {
     expect(resolved.workingDirectory).toBe(WORKTREE)
   })
 
+  // The repair was computed from the Space as it was before `mount.list` answered. It writes only
+  // if the stored Space still has those values, or it would put an old directory over a new one.
+  describe('a Space whose directory or mount changed while mount.list was pending', () => {
+    const NEWER = '/repo/newer'
+
+    it.each([
+      ['directory', { directoryPath: NEWER }],
+      ['mount id', { targetMountId: 'mount-other' }],
+    ])(
+      'does not overwrite a changed %s, and still returns the repaired Space',
+      async (_name, change) => {
+        const target = spaceOf('space-1')
+        const harness = createCanvasDocumentHarness({ spaces: [target] })
+        const commitSpaceRepair = lifecycleCommitter(harness)
+        const { resolveMounts } = stubControlSurface()
+
+        const pending = resolveSpaceMountLaunchContext({
+          workspaceId: WORKSPACE_ID,
+          workspacePath: ROOT,
+          space: target,
+          commitSpaceRepair,
+        })
+        act(() => {
+          replaceSpacesInStore(WORKSPACE_ID, [{ ...target, ...change }])
+        })
+        resolveMounts()
+        const resolved = await pending
+
+        expect(harness.readStoreDocument().spaces).toEqual([{ ...target, ...change }])
+        expect(resolved.space).toEqual({
+          ...target,
+          targetMountId: 'mount-1',
+          directoryPath: WORKTREE,
+        })
+        expect(resolved.mountId).toBe('mount-1')
+      },
+    )
+  })
+
   it('writes nothing and does not flush when the Space needs no repair', async () => {
     const target = spaceOf('space-1', { targetMountId: 'mount-1' })
     const harness = createCanvasDocumentHarness({ spaces: [target] })
@@ -426,6 +465,31 @@ describe('the mount repair of a terminal created from the pane', () => {
       directoryPath: WORKTREE,
       nodeIds: ['00000000-0000-4000-8000-000000000001'],
     })
+  })
+
+  it('does not overwrite a directory that changed while mount.list was pending, and still launches in the repaired mount', async () => {
+    const target = spaceOf('space-1')
+    const harness = createCanvasDocumentHarness({
+      nodes: [createdTerminalForDocument('00000000-0000-4000-8000-000000000001')],
+      spaces: [target],
+    })
+    const { resolveMounts } = stubControlSurface()
+
+    const launched = launchOnPane(harness, [target])
+    await vi.waitFor(() =>
+      expect(window.opencoveApi.controlSurface.invoke).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'mount.list' }),
+      ),
+    )
+    act(() => {
+      replaceSpacesInStore(WORKSPACE_ID, [{ ...target, directoryPath: '/repo/newer' }])
+    })
+    resolveMounts()
+    await launched
+
+    const stored = harness.readStoreDocument().spaces.find(item => item.id === 'space-1')
+    expect(stored?.directoryPath).toBe('/repo/newer')
+    expect(stored?.targetMountId).toBe('mount-stale')
   })
 
   it('writes nothing when the Space needs no repair', async () => {

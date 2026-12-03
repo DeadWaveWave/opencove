@@ -209,7 +209,7 @@ describe('control surface worktree handlers', () => {
   })
 
   // #888: a Space whose directory moves outside its mount's root has no mount, written with it.
-  async function createWorktreeForMountedSpace(worktreePath: string) {
+  async function createWorktreeForMountedSpace(worktreePath: string, endpointId = 'local') {
     const appState = {
       formatVersion: 1,
       activeWorkspaceId: 'ws1',
@@ -253,7 +253,7 @@ describe('control surface worktree handlers', () => {
               projectId: 'ws1',
               name: 'Primary',
               sortOrder: 0,
-              endpointId: 'local',
+              endpointId,
               targetId: 'target-1',
               rootPath: '/repo',
               rootUri: 'file:///repo',
@@ -287,6 +287,12 @@ describe('control surface worktree handlers', () => {
     const space = await createWorktreeForMountedSpace('/external/worktrees/wt1')
     expect(space.directoryPath).toBe('/external/worktrees/wt1')
     expect(space.targetMountId).toBeNull()
+  })
+
+  it('keeps a remote mount of a Space whose new worktree is outside the mount root', async () => {
+    const space = await createWorktreeForMountedSpace('/external/worktrees/wt1', 'worker-1')
+    expect(space.directoryPath).toBe('/external/worktrees/wt1')
+    expect(space.targetMountId).toBe('mount-1')
   })
 
   it('keeps the mount of a Space whose new worktree is inside the mount root', async () => {
