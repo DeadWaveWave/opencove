@@ -63,7 +63,6 @@ function useSpacesUnderTest({ workspaceId, nodes, spaces }: CanvasNodeStoreConte
   return {
     spacesApi: useWorkspaceCanvasSpaces({
       workspaceId,
-      activeSpaceId: null,
       workspacePath: WORKSPACE_PATH,
       focusNodeTargetZoom: 1,
       standardWindowSizeBucket: 'regular',

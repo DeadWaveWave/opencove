@@ -62,6 +62,7 @@ export default function App(): React.JSX.Element {
   const isSettingsOpen = useAppStore(state => state.isSettingsOpen)
   const settingsOpenPageId = useAppStore(state => state.settingsOpenPageId)
   const focusRequest = useAppStore(state => state.focusRequest)
+  const currentNodeId = useAppStore(state => state.currentNodeId)
   const setProjectContextMenu = useAppStore(state => state.setProjectContextMenu)
   const setProjectMountManager = useAppStore(state => state.setProjectMountManager)
   const setProjectDeleteConfirmation = useAppStore(state => state.setProjectDeleteConfirmation)
@@ -244,7 +245,6 @@ export default function App(): React.JSX.Element {
 
   const {
     handleWorkspaceMinimapVisibilityChange,
-    handleWorkspaceActiveSpaceChange,
     handleWorkspaceSpaceArchiveRecordRemove,
     handleAnyWorkspaceWorktreesRootChange,
     handleAnyWorkspaceEnvironmentVariablesChange,
@@ -253,9 +253,9 @@ export default function App(): React.JSX.Element {
   const {
     handleRemoveWorkspace,
     handleSelectWorkspace,
-    handleSelectProjectCanvas,
     handleSelectAgentNode,
     handleSelectSpace,
+    handleSelectActiveWorkspaceSpace,
     handleRequestRemoveProject,
     handleRequestManageProjectMounts,
     handleRequestOpenProjectInFileManager,
@@ -308,10 +308,6 @@ export default function App(): React.JSX.Element {
             onAddProject={handleAddWorkspace}
             onOpenSettings={handleOpenSettings}
             onSelectWorkspace={handleSelectWorkspace}
-            onSelectProjectCanvas={workspaceId => {
-              handleSelectProjectCanvas(workspaceId)
-              sidebar.close()
-            }}
             onSelectSpace={(workspaceId, spaceId) => {
               handleSelectSpace(workspaceId, spaceId)
               sidebar.close()
@@ -321,7 +317,7 @@ export default function App(): React.JSX.Element {
               handleSelectAgentNode(workspaceId, nodeId, { focusInput: !sidebar.isMobile })
               sidebar.close()
             }}
-            currentNodeId={focusRequest?.kind === 'node' ? focusRequest.nodeId : null}
+            currentNodeId={currentNodeId}
             onReorderWorkspaces={handleReorderWorkspaces}
             onReorderWorkspaceRootSpaces={handleReorderWorkspaceRootSpaces}
             onReorderWorkspaceSidebarAgents={handleReorderWorkspaceSidebarAgents}
@@ -363,7 +359,7 @@ export default function App(): React.JSX.Element {
           <WorkspaceSearchOverlay
             isOpen={isWorkspaceSearchOpen}
             onClose={closeWorkspaceSearch}
-            onSelectSpace={handleWorkspaceActiveSpaceChange}
+            onSelectSpace={handleSelectActiveWorkspaceSpace}
             panelWidth={agentSettings.workspaceSearchPanelWidth}
             onPanelWidthChange={nextWidth => {
               setAgentSettings(prev => ({
@@ -409,7 +405,7 @@ export default function App(): React.JSX.Element {
           onSelectWorkspace={handleSelectWorkspace}
           onSelectSpace={spaceId => {
             handleCloseSettings()
-            handleWorkspaceActiveSpaceChange(spaceId)
+            handleSelectActiveWorkspaceSpace(spaceId)
           }}
           onSelectNode={handleSelectAgentNode}
           isSpaceArchivesOpen={isSpaceArchivesOpen}

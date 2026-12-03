@@ -32,7 +32,6 @@ export function getTreeChildGroups(tree: SidebarProjectTreeModel): SidebarSpaceG
 }
 
 type NavigationProps = {
-  onSelectProjectCanvas: (workspaceId: string) => void
   onSelectSpace: (workspaceId: string, spaceId: string) => void
   onOpenProjectContextMenu: (state: ProjectContextMenuState) => void
   onSelectAgentNode: (workspaceId: string, nodeId: string) => void
@@ -81,7 +80,6 @@ function SpaceGroup({
   currentNodeId,
   isExpanded,
   branch,
-  onSelectProjectCanvas,
   onSelectSpace,
   onToggleSpaceGroup,
   onSelectAgentNode,
@@ -162,11 +160,11 @@ function SpaceGroup({
             event.preventDefault()
             openMenu(event.clientX, event.clientY)
           }}
-          onClick={() =>
-            group.space
-              ? onSelectSpace(workspaceId, group.space.id)
-              : onSelectProjectCanvas(workspaceId)
-          }
+          onClick={() => {
+            if (group.space) {
+              onSelectSpace(workspaceId, group.space.id)
+            }
+          }}
         >
           {minimap ? null : isRoot ? <LayoutIcon size={18} /> : <FocusIcon size={18} />}
           <span className="workspace-space-item__name">{label}</span>

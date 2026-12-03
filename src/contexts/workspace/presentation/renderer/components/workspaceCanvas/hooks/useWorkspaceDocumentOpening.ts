@@ -3,7 +3,7 @@ import type { Node } from '@xyflow/react'
 import type { Point, TerminalNodeData } from '../../../types'
 import type { NodeCreationPlacementOptions } from '../types'
 import type { WorkspaceCanvasSpaceExplorerArgs } from './useSpaceExplorer.types'
-import { focusNodeInViewport } from '../helpers'
+import { useCanvasCamera } from '../canvasCamera'
 import { useCanvasDocumentCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 import { assignNodeToSpaceAndExpand } from './useInteractions.spaceAssignment'
@@ -39,6 +39,7 @@ export function useWorkspaceDocumentOpening({
   const { updateNodes, updateCanvasDocument } = useCanvasNodeWriter()
   const activeWorkspaceRef = useRef(workspaceId)
   activeWorkspaceRef.current = workspaceId
+  const camera = useCanvasCamera(reactFlow)
   const aliveRef = useRef(true)
   const lifecycleRef = useRef(0)
   useEffect(() => {
@@ -86,7 +87,8 @@ export function useWorkspaceDocumentOpening({
         if (!expanded) {
           return null
         }
-        focusNodeInViewport(reactFlow, expanded, { duration: 120, zoom: reactFlow.getZoom() })
+        // The window is revealed only while this canvas is the one on screen; opening it is not.
+        camera.focusNode(expanded, { duration: 120, zoom: reactFlow.getZoom() })
         return expanded
       }
       const existing = findExisting()
@@ -131,6 +133,7 @@ export function useWorkspaceDocumentOpening({
       return placed
     },
     [
+      camera,
       createDocumentNode,
       workspaceId,
       expandNode,

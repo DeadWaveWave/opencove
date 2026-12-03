@@ -43,7 +43,7 @@ export function CommandCenter({
   onTogglePrimarySidebar: () => void
   onAddWorkspace: () => void
   onSelectWorkspace: (workspaceId: string) => void
-  onSelectSpace: (spaceId: string | null) => void
+  onSelectSpace: (spaceId: string) => void
   onSelectNode: (workspaceId: string, nodeId: string) => void
 }): React.JSX.Element | null {
   const { t } = useTranslation()

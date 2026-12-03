@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useSyncExternalStore } from 'react'
+import React, { useCallback, useMemo, useRef, useSyncExternalStore } from 'react'
 import { act, cleanup, render } from '@testing-library/react'
 import '../../support/fakeClockBeforeFlow'
 import { ReactFlow, ReactFlowProvider, useStoreApi, type Node } from '@xyflow/react'
@@ -10,6 +10,7 @@ import {
   registerWorkspaceDocumentPersistFlush,
 } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
+import type { CanvasFocusRequest } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/types'
 import {
   CanvasCommandsProvider,
   createCanvasCommandsStub,
@@ -75,6 +76,11 @@ function noop(): void {}
 
 function MiniCanvas({ workspaceId }: { workspaceId: string }): React.JSX.Element {
   const c = useControls()
+  const focusRequest = useMemo<CanvasFocusRequest | null>(
+    () =>
+      c.focusNodeId ? { kind: 'node', nodeId: c.focusNodeId, sequence: c.focusSequence } : null,
+    [c.focusNodeId, c.focusSequence],
+  )
   const viewport =
     useAppStore(
       state => state.workspaces.find(candidate => candidate.id === workspaceId)?.viewport,
@@ -106,8 +112,7 @@ function MiniCanvas({ workspaceId }: { workspaceId: string }): React.JSX.Element
           terminalDisplayMetrics={{ fontSize: 13 }}
           focusNodeTargetZoom={c.targetZoom}
           isFocusNodeTargetZoomPreviewing={c.preview}
-          focusNodeId={c.focusNodeId}
-          focusSequence={c.focusSequence}
+          focusRequest={focusRequest}
           expandNode={expandNode}
           focusSpaceInViewport={alwaysFalse}
           requestNodeClose={async () => undefined}

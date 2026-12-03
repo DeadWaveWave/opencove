@@ -36,6 +36,13 @@ import {
 interface CanvasStoreEntry {
   readonly workspaceId: string
   readonly store: CanvasStore
+  /**
+   * Whether this entry is the canvas session that is on screen. A session ends when its provider
+   * unmounts or replaces the entry for another workspace, so A to B to A makes a new A and the
+   * first one stays ended. Set by the provider in a layout effect (its cleanup runs before the
+   * children's layout effects of the next commit, so the entry of a switch is never seen as ended).
+   */
+  readonly lifetime: { ended: boolean }
 }
 
 const CanvasStoreContext = createContext<CanvasStoreEntry | null>(null)
@@ -65,6 +72,7 @@ export function CanvasStoreProvider({
   const [entry, setEntry] = useState<CanvasStoreEntry>(() => ({
     workspaceId,
     store: createCanvasStore(),
+    lifetime: { ended: false },
   }))
 
   let current = entry
@@ -74,9 +82,19 @@ export function CanvasStoreProvider({
       store: createCanvasStore({
         magneticSnappingEnabled: entry.store.api.getState().interaction.magneticSnappingEnabled,
       }),
+      lifetime: { ended: false },
     }
     setEntry(current)
   }
+
+  useLayoutEffect(() => {
+    const { lifetime } = current
+    // A strict-mode pass runs the cleanup and the effect again on the same entry.
+    lifetime.ended = false
+    return () => {
+      lifetime.ended = true
+    }
+  }, [current])
 
   return <CanvasStoreContext value={current}>{children}</CanvasStoreContext>
 }
@@ -176,6 +194,21 @@ export function useReadCanvasInteraction(): () => CanvasInteractionState {
 
 export function useCanvasInteractionCommands(): CanvasInteractionCommands {
   return useCanvasStore().commands.interaction
+}
+
+/**
+ * A stable function, per canvas session, that is true exactly while that session is shown: its
+ * provider is still mounted for this entry. The canvas shows the shell's active workspace and the
+ * provider follows it in the same render, so a switch to another workspace replaces the entry (A to
+ * B to A makes a new A, and the first one stays ended) and unmounting the canvas ends it. A callback
+ * that runs after an await, a frame or a timer asks it before it moves the camera or navigates the
+ * shell (`useCanvasCamera` for the camera). The settings page keeps the canvas mounted, so it does
+ * not make the function false. The app store's active workspace is not consulted: a render of A
+ * that still exists is A's own authority, which the readers of this module rely on.
+ */
+export function useCanvasShown(): () => boolean {
+  const entry = useCanvasStoreEntry()
+  return useMemo(() => () => !entry.lifetime.ended, [entry])
 }
 
 /**

@@ -70,14 +70,6 @@ export function useAppShellWorkspaceActions({
     store.setFocusRequest(null)
   }, [])
 
-  const handleSelectProjectCanvas = useCallback((workspaceId: string): void => {
-    const store = useAppStore.getState()
-    store.setIsSettingsOpen(false)
-    store.setActiveWorkspaceId(workspaceId)
-    setWorkspaceActiveSpace(workspaceId, null)
-    store.setFocusRequest(null)
-  }, [])
-
   const handleSelectAgentNode = useCallback(
     (workspaceId: string, nodeId: string, options?: { focusInput?: boolean }): void => {
       // Every way to an Agent (card, list, sidebar, system notification) answers it.
@@ -96,28 +88,49 @@ export function useAppShellWorkspaceActions({
     [],
   )
 
-  const handleSelectSpace = useCallback((workspaceId: string, spaceId: string): void => {
-    const store = useAppStore.getState()
-    store.setIsSettingsOpen(false)
-    const targetWorkspace = store.workspaces.find(workspace => workspace.id === workspaceId) ?? null
-    const targetSpace =
-      targetWorkspace?.spaces.find(space => space.id === spaceId && !space.parentSpaceId) ?? null
+  const handleSelectSpace = useCallback(
+    (workspaceId: string, spaceId: string, options?: { keepsCurrentNode?: boolean }): void => {
+      const store = useAppStore.getState()
+      store.setIsSettingsOpen(false)
+      const targetWorkspace =
+        store.workspaces.find(workspace => workspace.id === workspaceId) ?? null
+      const targetSpace =
+        targetWorkspace?.spaces.find(space => space.id === spaceId && !space.parentSpaceId) ?? null
 
-    store.setActiveWorkspaceId(workspaceId)
+      store.setActiveWorkspaceId(workspaceId)
 
-    if (!targetSpace) {
-      store.setFocusRequest(null)
-      return
-    }
+      if (!targetSpace) {
+        store.setFocusRequest(null, options)
+        return
+      }
 
-    setWorkspaceActiveSpace(workspaceId, spaceId)
-    store.setFocusRequest(prev => ({
-      kind: 'space',
-      workspaceId,
-      spaceId,
-      sequence: (prev?.sequence ?? 0) + 1,
-    }))
-  }, [])
+      setWorkspaceActiveSpace(workspaceId, spaceId)
+      store.setFocusRequest(
+        prev => ({
+          kind: 'space',
+          workspaceId,
+          spaceId,
+          sequence: (prev?.sequence ?? 0) + 1,
+        }),
+        options,
+      )
+    },
+    [],
+  )
+
+  // Search and the command center act for the project the user is looking at: the same write and
+  // request as the sidebar, so a Space that is already active flies too. The sidebar's highlight of
+  // the current window is not theirs to change (it was not when they only wrote the Space).
+  const handleSelectActiveWorkspaceSpace = useCallback(
+    (spaceId: string): void => {
+      const { activeWorkspaceId } = useAppStore.getState()
+      if (activeWorkspaceId === null) {
+        return
+      }
+      handleSelectSpace(activeWorkspaceId, spaceId, { keepsCurrentNode: true })
+    },
+    [handleSelectSpace],
+  )
 
   const handleRequestRemoveProject = useCallback((workspaceId: string): void => {
     const store = useAppStore.getState()
@@ -214,9 +227,9 @@ export function useAppShellWorkspaceActions({
   return {
     handleRemoveWorkspace,
     handleSelectWorkspace,
-    handleSelectProjectCanvas,
     handleSelectAgentNode,
     handleSelectSpace,
+    handleSelectActiveWorkspaceSpace,
     handleRequestRemoveProject,
     handleRequestManageProjectMounts,
     handleRequestOpenProjectInFileManager,

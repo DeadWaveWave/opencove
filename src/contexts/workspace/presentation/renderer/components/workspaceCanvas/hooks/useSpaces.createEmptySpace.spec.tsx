@@ -131,28 +131,72 @@ describe('new empty Space location', () => {
     },
   )
 
-  it.each(['unmount', 'project-switch'])('rejects stale resolution after %s', async transition => {
-    let resolve!: (value: { mounts: MountDto[] }) => void
-    const pending = new Promise<{ mounts: MountDto[] }>(done => {
-      resolve = done
-    })
-    const { options } = setup(vi.fn().mockReturnValue(pending))
-    const { result, rerender, unmount } = renderHook(props => useCreateEmptySpace(props), {
-      initialProps: options,
-      wrapper: ProjectStore,
-    })
-    const creation = result.current({ x: 0, y: 0 })
-    if (transition === 'unmount') {
-      unmount()
-    } else {
-      rerender({ ...options, workspaceId: 'next-project' })
-    }
-    await act(async () => {
-      resolve({ mounts: [remoteMount] })
-      expect(await creation).toBeNull()
-    })
-    expect(readStoreSpaces()).toEqual([])
-    expect(storeWrites).not.toHaveBeenCalled()
-    expect(flush).not.toHaveBeenCalled()
-  })
+  it.each(['unmount', 'project-switch', 'path-change', 'shown-workspace-switch'])(
+    'rejects stale resolution after %s',
+    async transition => {
+      let resolve!: (value: { mounts: MountDto[] }) => void
+      const pending = new Promise<{ mounts: MountDto[] }>(done => {
+        resolve = done
+      })
+      const { options } = setup(vi.fn().mockReturnValue(pending))
+      // The canvas shows another workspace when the provider is replaced (#821 item 5).
+      let shownWorkspace = 'project'
+      const { result, rerender, unmount } = renderHook(props => useCreateEmptySpace(props), {
+        initialProps: options,
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <CanvasStoreTestProvider workspaceId={shownWorkspace}>{children}</CanvasStoreTestProvider>
+        ),
+      })
+      const creation = result.current({ x: 0, y: 0 })
+      if (transition === 'unmount') {
+        unmount()
+      } else if (transition === 'path-change') {
+        // The same workspace at another path: the creation resolved its directory from the old one.
+        rerender({ ...options, workspacePath: '/local/metadata/projects/moved' })
+      } else if (transition === 'shown-workspace-switch') {
+        // The hook still renders for the old workspace; only the shown canvas changed.
+        shownWorkspace = 'next-project'
+        rerender(options)
+      } else {
+        rerender({ ...options, workspaceId: 'next-project' })
+      }
+      await act(async () => {
+        resolve({ mounts: [remoteMount] })
+        expect(await creation).toBeNull()
+      })
+      expect(readStoreSpaces()).toEqual([])
+      expect(storeWrites).not.toHaveBeenCalled()
+      expect(flush).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(['unmount', 'shown-workspace-switch'])(
+    'shows no message for a failed mount lookup that answers after %s',
+    async transition => {
+      let reject!: (error: Error) => void
+      const pending = new Promise<never>((_, fail) => {
+        reject = fail
+      })
+      const { options } = setup(vi.fn().mockReturnValue(pending))
+      let shownWorkspace = 'project'
+      const { result, rerender, unmount } = renderHook(props => useCreateEmptySpace(props), {
+        initialProps: options,
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <CanvasStoreTestProvider workspaceId={shownWorkspace}>{children}</CanvasStoreTestProvider>
+        ),
+      })
+      const creation = result.current({ x: 0, y: 0 })
+      if (transition === 'unmount') {
+        unmount()
+      } else {
+        shownWorkspace = 'next-project'
+        rerender(options)
+      }
+      await act(async () => {
+        reject(new Error('disconnected'))
+        expect(await creation).toBeNull()
+      })
+      expect(options.onShowMessage).not.toHaveBeenCalled()
+    },
+  )
 })

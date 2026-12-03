@@ -1,4 +1,5 @@
-import { useCallback, useLayoutEffect, useMemo } from 'react'
+import { useCallback } from 'react'
+import { useSpaceCreationLifetime } from './useSpaces.creationLifetime'
 import { useTranslation } from '@app/renderer/i18n'
 import type { useWorkspaceCanvasCreateSpace } from './useSpaces.createSpace'
 import type { WorkspaceSpaceRect, WorkspaceSpaceState } from '../../../types'
@@ -32,16 +33,9 @@ export function useCreateEmptySpace({
   const documentCommands = useCanvasDocumentCommands()
 
   const { t } = useTranslation()
-  const lifetime = useMemo(
-    () => ({ workspaceId, workspacePath, active: true }),
-    [workspaceId, workspacePath],
-  )
-  useLayoutEffect(() => {
-    lifetime.active = true
-    return () => {
-      lifetime.active = false
-    }
-  }, [lifetime])
+  // The mount lookup is async: when it returns after the canvas was left, nothing is created and
+  // no message is shown for a workspace the user is no longer looking at.
+  const shown = useSpaceCreationLifetime(workspaceId, workspacePath)
 
   return useCallback(
     async (point: { x: number; y: number }): Promise<string | null> => {
@@ -54,13 +48,13 @@ export function useCreateEmptySpace({
           fallbackToFirstMount: true,
         })
       } catch (error) {
-        if (lifetime.active) {
+        if (shown()) {
           const message = error instanceof Error ? error.message : String(error)
           onShowMessage?.(t('messages.mountListFailed', { message }), 'error')
         }
         return null
       }
-      if (!lifetime.active) {
+      if (!shown()) {
         return null
       }
       if (!context.mountId) {
@@ -122,7 +116,7 @@ export function useCreateEmptySpace({
     },
     [
       documentCommands,
-      lifetime,
+      shown,
       onShowMessage,
       readDocument,
       resolveDefaultSpaceName,

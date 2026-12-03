@@ -206,6 +206,9 @@ function stubOpencoveApi(): void {
   })
 }
 
+// The shell hands the canvas its own request object (#821, D5): one prop, one identity.
+const FOCUS_REQUEST = { kind: 'space', spaceId: 'space-9', sequence: 3 } as const
+
 const harnessControls = vi.hoisted(() => ({
   setSettings: null as null | ((settings: AgentSettings) => void),
 }))
@@ -221,10 +224,7 @@ function CanvasHarness() {
       workspacePath="/tmp/repo"
       worktreesRoot=""
       activeSpaceId={null}
-      focusNodeId="a"
-      focusNodeInput
-      focusSpaceId="space-9"
-      focusSequence={3}
+      focusRequest={FOCUS_REQUEST}
       {...agentSettingsProps(settings)}
     />
   )
@@ -401,14 +401,11 @@ describe('WorkspaceCanvasInner render scope', () => {
 
     expect(effectsProps.last).toMatchObject({
       workspaceId: 'workspace-1',
-      focusNodeId: 'a',
-      focusNodeInput: true,
-      focusSpaceId: 'space-9',
-      focusSequence: 3,
       focusNodeTargetZoom: DEFAULT_AGENT_SETTINGS.focusNodeTargetZoom,
       isFocusNodeTargetZoomPreviewing: false,
       openExplorerSpaceId: null,
     })
+    expect(effectsProps.last?.focusRequest).toBe(FOCUS_REQUEST)
     for (const callback of [
       'expandNode',
       'focusSpaceInViewport',
