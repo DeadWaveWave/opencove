@@ -106,13 +106,14 @@ describe('SettingsPanel shell', () => {
       'agent',
       'plugins',
       'terminal',
+      'open-in',
       'shortcuts',
       'worker',
       'experimental',
     ]) {
       expect(within(sidebar).getByTestId(`settings-section-nav-${page}`)).toBeVisible()
     }
-    expect(sidebar.querySelectorAll('[data-testid^="settings-section-nav-"]')).toHaveLength(9)
+    expect(sidebar.querySelectorAll('[data-testid^="settings-section-nav-"]')).toHaveLength(10)
     for (const alias of [
       'notifications',
       'integrations',

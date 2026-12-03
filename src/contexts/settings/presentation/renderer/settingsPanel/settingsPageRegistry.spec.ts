@@ -12,6 +12,7 @@ const EXPECTED_CANONICAL_PAGE_IDS = {
   general: 'general',
   appearance: 'appearance',
   terminal: 'terminal',
+  'open-in': 'open-in',
   'canvas-windows': 'canvas-windows',
   worker: 'worker',
   endpoints: 'worker',
@@ -71,18 +72,19 @@ describe('settingsPageRegistry', () => {
     })
   })
 
-  it('exposes eight distinct purposes with terminal and plugin settings in their own pages', () => {
+  it('exposes nine distinct purposes with terminal, Open in and plugin settings in their own pages', () => {
     expect(SETTINGS_PRIMARY_PAGE_IDS).toEqual([
       'general',
       'appearance',
       'canvas-windows',
       'agent',
       'terminal',
+      'open-in',
       'tasks-shortcuts',
       'worker',
       'plugins',
     ])
-    expect(new Set(SETTINGS_PRIMARY_PAGE_IDS).size).toBe(8)
+    expect(new Set(SETTINGS_PRIMARY_PAGE_IDS).size).toBe(9)
     expect(SETTINGS_PRIMARY_PAGE_IDS).not.toEqual(expect.arrayContaining([...SECONDARY_ALIASES]))
   })
 
