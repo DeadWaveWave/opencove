@@ -432,7 +432,7 @@ export function TerminalNode({
   return (
     <TerminalNodeFrame
       transparentBackground={terminalTransparentBackground}
-      geometryFeedback={
+      overlay={
         <TerminalGeometryFeedback
           terminal={terminalRef.current}
           onRetry={() => commitTerminalGeometry('frame_commit')}

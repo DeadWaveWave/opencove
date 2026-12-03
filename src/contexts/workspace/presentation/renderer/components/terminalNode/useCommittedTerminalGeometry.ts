@@ -112,7 +112,7 @@ export async function commitTerminalGeometryForCurrentSession(
       extraDetails: { error: error instanceof Error ? error.message : String(error) },
     })
     if (terminal && geometryRevision !== null) {
-      markTerminalGeometryCommitFailed(terminal, geometryRevision)
+      markTerminalGeometryCommitFailed(terminal, geometryRevision, { reason, error })
     }
     return
   }

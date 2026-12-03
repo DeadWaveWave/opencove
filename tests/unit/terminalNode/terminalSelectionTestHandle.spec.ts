@@ -1,3 +1,7 @@
+import {
+  beginTerminalGeometryCommit,
+  markTerminalGeometryCommitFailed,
+} from '@contexts/workspace/presentation/renderer/components/terminalNode/terminalGeometryCoordinator'
 import { registerTerminalSelectionTestHandle } from '@contexts/workspace/presentation/renderer/components/terminalNode/testHarness'
 import {
   hasPendingDetachedTerminalRendererReadForTests,
@@ -51,5 +55,28 @@ describe('terminal selection test handle ownership', () => {
 
     disposeCurrent()
     expect(window.__opencoveTerminalSelectionTestApi?.getSize(nodeId)).toBeNull()
+  })
+
+  it('exposes the geometry failure record of the registered terminal', () => {
+    const nodeId = 'geometry-failure-terminal'
+    const terminal = terminalWithSize(80, 24)
+    const dispose = registerTerminalSelectionTestHandle(nodeId, terminal)
+    expect(window.__opencoveTerminalSelectionTestApi?.getGeometryFailure(nodeId)).toBeNull()
+
+    markTerminalGeometryCommitFailed(
+      terminal as never,
+      beginTerminalGeometryCommit(terminal as never),
+      {
+        reason: 'frame_commit',
+        error: new RangeError('x'),
+      },
+    )
+
+    expect(window.__opencoveTerminalSelectionTestApi?.getGeometryFailure(nodeId)).toMatchObject({
+      reason: 'frame_commit',
+      outcome: { kind: 'error', name: 'RangeError' },
+    })
+    dispose()
+    expect(window.__opencoveTerminalSelectionTestApi?.getGeometryFailure(nodeId)).toBeNull()
   })
 })

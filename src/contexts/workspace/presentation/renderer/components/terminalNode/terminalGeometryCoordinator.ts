@@ -1,7 +1,26 @@
 import type { Terminal } from '@xterm/xterm'
-import type { TerminalGeometryAuthority, TerminalGeometryCommitResult } from '@shared/contracts/dto'
+import type {
+  TerminalGeometryAuthority,
+  TerminalGeometryCommitReason,
+  TerminalGeometryCommitResult,
+} from '@shared/contracts/dto'
 
 type GateListener = () => void
+
+/** What the last failed geometry commit asked for and how it ended; diagnostics only. */
+export type TerminalGeometryFailureRecord = {
+  reason: TerminalGeometryCommitReason | null
+  cols: number | null
+  rows: number | null
+  outcome: { kind: 'result'; status: string } | { kind: 'error'; name: string } | null
+  sinceDomainStartMs: number
+}
+
+type TerminalGeometryCommitRequestNote = {
+  cols: number
+  rows: number
+  reason: TerminalGeometryCommitReason
+}
 
 type TerminalGeometryCoordinatorState = {
   nextRevision: number
@@ -9,7 +28,11 @@ type TerminalGeometryCoordinatorState = {
   pendingOperationId: string | null
   acceptedRevision: number | null
   authorityEpoch: number | null
-  failed: boolean
+  /** The one truth of "the last commit was not confirmed"; the notice and diagnostics read it. */
+  failure: TerminalGeometryFailureRecord | null
+  domainStartedAt: number
+  pendingRequestNote: TerminalGeometryCommitRequestNote | null
+  pendingResultStatus: string | null
   listeners: Set<GateListener>
   acceptedGeometryListeners: Set<GateListener>
   snapshotApplication: { pendingGeometry: (() => void) | null } | null
@@ -29,7 +52,10 @@ function getTerminalGeometryState(terminal: Terminal): TerminalGeometryCoordinat
     pendingOperationId: null,
     acceptedRevision: null,
     authorityEpoch: null,
-    failed: false,
+    failure: null,
+    domainStartedAt: performance.now(),
+    pendingRequestNote: null,
+    pendingResultStatus: null,
     listeners: new Set(),
     acceptedGeometryListeners: new Set(),
     snapshotApplication: null,
@@ -59,6 +85,8 @@ export function beginTerminalGeometryCommit(terminal: Terminal): number {
   state.pendingRevision = state.nextRevision
   // Main can still hold an earlier renderer's pending ACK after this page reloads.
   state.pendingOperationId = `renderer-geometry-${crypto.randomUUID()}`
+  state.pendingRequestNote = null
+  state.pendingResultStatus = null
   return state.pendingRevision
 }
 
@@ -132,7 +160,10 @@ export function resetTerminalGeometryRevisionDomain(terminal: Terminal): void {
   state.pendingOperationId = null
   state.acceptedRevision = null
   state.authorityEpoch = null
-  state.failed = false
+  state.failure = null
+  state.pendingRequestNote = null
+  state.pendingResultStatus = null
+  state.domainStartedAt = performance.now()
   state.snapshotApplication = null
   if (hadPendingCommit) {
     notifyGateListeners(state)
@@ -226,9 +257,28 @@ export function recordTerminalGeometryCommitResult(
     state.authorityEpoch = normalizedAuthorityEpoch
   }
 
-  state.failed = result.status === 'runtime_failed' || result.status === 'accepted_unverified'
+  state.pendingResultStatus = result.status
+  if (result.status === 'runtime_failed' || result.status === 'accepted_unverified') {
+    writeFailure(state, { kind: 'result', status: result.status })
+  } else {
+    state.failure = null
+  }
 
   return true
+}
+
+function writeFailure(
+  state: TerminalGeometryCoordinatorState,
+  outcome: TerminalGeometryFailureRecord['outcome'],
+  reason?: TerminalGeometryCommitReason,
+): void {
+  state.failure = {
+    reason: state.pendingRequestNote?.reason ?? reason ?? null,
+    cols: state.pendingRequestNote?.cols ?? null,
+    rows: state.pendingRequestNote?.rows ?? null,
+    outcome,
+    sinceDomainStartMs: Math.round(performance.now() - state.domainStartedAt),
+  }
 }
 
 function settleTerminalGeometryCommit(terminal: Terminal, geometryRevision: number): void {
@@ -253,20 +303,49 @@ export function markTerminalGeometryCommitSettled(
   settleTerminalGeometryCommit(terminal, geometryRevision)
 }
 
+/** Remembers what the pending commit asked for, so a failure can say it. */
+export function noteTerminalGeometryCommitRequest(
+  terminal: Terminal,
+  geometryRevision: number,
+  request: TerminalGeometryCommitRequestNote,
+): void {
+  const state = getTerminalGeometryState(terminal)
+  if (state.pendingRevision === geometryRevision) {
+    state.pendingRequestNote = request
+  }
+}
+
 export function markTerminalGeometryCommitFailed(
   terminal: Terminal,
   geometryRevision: number,
+  details: { reason?: TerminalGeometryCommitReason; error?: unknown } = {},
 ): void {
   if (!isTerminalGeometryCommitCurrent(terminal, geometryRevision)) {
     return
   }
   const state = getTerminalGeometryState(terminal)
-  state.failed = true
+  const { error } = details
+  writeFailure(
+    state,
+    state.pendingResultStatus
+      ? { kind: 'result', status: state.pendingResultStatus }
+      : error !== undefined
+        ? { kind: 'error', name: error instanceof Error ? error.name : typeof error }
+        : null,
+    details.reason,
+  )
   settleTerminalGeometryCommit(terminal, geometryRevision)
 }
 
+/** The last failed commit; present exactly while the failure notice is (one value). */
+export function getTerminalGeometryFailureRecord(
+  terminal: Terminal,
+): TerminalGeometryFailureRecord | null {
+  return getTerminalGeometryState(terminal).failure
+}
+
 export function hasTerminalGeometryCommitFailed(terminal: Terminal): boolean {
-  return getTerminalGeometryState(terminal).failed
+  return getTerminalGeometryState(terminal).failure !== null
 }
 
 export function canWriteTerminalOutput(terminal: Terminal): boolean {

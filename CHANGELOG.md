@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- Terminal: when a window's size could not be confirmed, the "Retry sizing" notice now floats over the top of the terminal instead of pushing it down, so the bottom lines of a restored program such as Claude Code are no longer cut off. (#712)
 - Canvas: clicking a Space in the sidebar now moves the camera once instead of twice, and a plugin window that opens late no longer pulls you back to the project you left.
 - Terminal: terminals running on a Worker with another operating system now wrap long lines as they do on that machine, in the terminal itself and in what OpenCove restores after a reconnect.
 - Terminal: terminals no longer leave stale characters behind redrawn text, most visible on Windows with full-screen programs such as Claude Code, and emoji now take two columns in the terminal as they do in VS Code and Windows Terminal. (#885, #765)
