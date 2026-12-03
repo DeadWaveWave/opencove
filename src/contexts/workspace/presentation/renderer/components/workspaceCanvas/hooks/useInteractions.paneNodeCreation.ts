@@ -11,14 +11,18 @@ import {
 } from '@contexts/workspace/domain/terminalPtyGeometry'
 import { toFileUri } from '@contexts/filesystem/domain'
 import type { Point, TerminalNodeData, WebsiteNodeData, WorkspaceSpaceState } from '../../../types'
-import type { BrowserMode, SpawnTerminalResult } from '@shared/contracts/dto'
+import type { BrowserMode, MountDto, SpawnTerminalResult } from '@shared/contracts/dto'
 import type { ContextMenuState, CreateNodeInput, NodePlacementOptions } from '../types'
 import {
   resolveDefaultNoteWindowSize,
   resolveDefaultTerminalWindowSize,
   resolveDefaultWebsiteWindowSize,
 } from '../constants'
-import { resolveNodePlacementAnchorFromViewportCenter, toErrorMessage } from '../helpers'
+import {
+  describeSpaceMountLaunchError,
+  resolveNodePlacementAnchorFromViewportCenter,
+  toErrorMessage,
+} from '../helpers'
 import {
   assignNodeToSpaceAndExpand,
   findContainingSpaceByAnchor,
@@ -101,6 +105,7 @@ export async function createTerminalNodeAtFlowPosition({
   // add after the spawn does.
   const repairSpaceId = targetSpace?.id
   let mountId: string | null = null
+  let launchMount: MountDto | null = null
   let workerBinding = nodeWorkerBindingForMount(null)
   let resolvedCwd = resolvedWorkspacePath
 
@@ -120,6 +125,7 @@ export async function createTerminalNodeAtFlowPosition({
     })
     targetSpace = mountContext.space
     mountId = mountContext.mountId
+    launchMount = mountContext.mount
     workerBinding = nodeWorkerBindingForMount(mountContext.mount)
     resolvedCwd = mountContext.workingDirectory
   } catch (error) {
@@ -195,8 +201,13 @@ export async function createTerminalNodeAtFlowPosition({
               : {}),
           })
   } catch (error) {
+    // #892: a remote Space outside its mount root fails at the fence with a specific message
+    // and no retry; anything else keeps the existing generic message.
+    const remoteMount = launchMount !== null && launchMount.endpointId !== 'local'
     onShowMessage?.(
-      translate('messages.terminalLaunchFailed', { message: toErrorMessage(error) }),
+      translate('messages.terminalLaunchFailed', {
+        message: describeSpaceMountLaunchError(error, { remoteMount, t: translate }),
+      }),
       'error',
     )
     return null
