@@ -4,6 +4,7 @@ import {
   beginTerminalGeometryCommit,
   getTerminalGeometryCommitRequest,
   getTerminalGeometryFailureRecord,
+  hasTerminalGeometryCommitFailed,
   markTerminalGeometryAccepted,
   markTerminalGeometryCommitFailed,
   markTerminalGeometryCommitSettled,
@@ -222,5 +223,141 @@ describe('terminal geometry coordinator failure record (#712)', () => {
     markTerminalGeometryCommitFailed(terminal, staleRevision, { error: new Error('late') })
 
     expect(getTerminalGeometryFailureRecord(terminal)).toBeNull()
+  })
+
+  it('records a failed result at once, so the notice and the record agree when the caller only settles', () => {
+    const terminal = createTerminal()
+    const revision = beginTerminalGeometryCommit(terminal)
+    noteTerminalGeometryCommitRequest(terminal, revision, {
+      cols: 5,
+      rows: 3,
+      reason: 'frame_commit',
+    })
+    const operation = getTerminalGeometryCommitRequest(terminal, revision)!
+
+    recordTerminalGeometryCommitResult(terminal, revision, {
+      sessionId: 'session',
+      operationId: operation.operationId,
+      status: 'runtime_failed',
+      changed: false,
+      geometry: { cols: 5, rows: 3, revision: 2 },
+      authority: { role: 'controller', epoch: 1 },
+    })
+    // The caller found the session stale and settled without marking the commit failed.
+    markTerminalGeometryCommitSettled(terminal, revision)
+
+    expect(hasTerminalGeometryCommitFailed(terminal)).toBe(true)
+    expect(getTerminalGeometryFailureRecord(terminal)).toMatchObject({
+      reason: 'frame_commit',
+      cols: 5,
+      rows: 3,
+      outcome: { kind: 'result', status: 'runtime_failed' },
+    })
+  })
+
+  it('replaces an older failure record with a newer failed result', () => {
+    const terminal = createTerminal()
+    const first = beginTerminalGeometryCommit(terminal)
+    noteTerminalGeometryCommitRequest(terminal, first, { cols: 5, rows: 3, reason: 'frame_commit' })
+    markTerminalGeometryCommitFailed(terminal, first, { error: new Error('first') })
+
+    const second = beginTerminalGeometryCommit(terminal)
+    noteTerminalGeometryCommitRequest(terminal, second, {
+      cols: 9,
+      rows: 4,
+      reason: 'appearance_commit',
+    })
+    const operation = getTerminalGeometryCommitRequest(terminal, second)!
+    recordTerminalGeometryCommitResult(terminal, second, {
+      sessionId: 'session',
+      operationId: operation.operationId,
+      status: 'accepted_unverified',
+      changed: true,
+      geometry: { cols: 9, rows: 4, revision: 3 },
+      authority: { role: 'controller', epoch: 1 },
+    })
+
+    expect(getTerminalGeometryFailureRecord(terminal)).toMatchObject({
+      reason: 'appearance_commit',
+      cols: 9,
+      rows: 4,
+      outcome: { kind: 'result', status: 'accepted_unverified' },
+    })
+  })
+
+  it('derives the failed flag from the record: no failure without one, and no record without a failure', () => {
+    const terminal = createTerminal()
+    expect(hasTerminalGeometryCommitFailed(terminal)).toBe(false)
+    failCommit(terminal)
+    expect(hasTerminalGeometryCommitFailed(terminal)).toBe(true)
+    acceptCommit(terminal)
+    expect(hasTerminalGeometryCommitFailed(terminal)).toBe(false)
+    expect(getTerminalGeometryFailureRecord(terminal)).toBeNull()
+  })
+
+  it('does not leak the size or status of an earlier failed commit into a later error-only failure', () => {
+    const terminal = createTerminal()
+    failCommit(terminal, { status: 'runtime_failed', error: new Error('first') })
+
+    const second = beginTerminalGeometryCommit(terminal)
+    markTerminalGeometryCommitFailed(terminal, second, { error: new TypeError('second') })
+
+    expect(getTerminalGeometryFailureRecord(terminal)).toMatchObject({
+      cols: null,
+      rows: null,
+      outcome: { kind: 'error', name: 'TypeError' },
+    })
+  })
+
+  it('ignores a request note for a revision that is not pending', () => {
+    const terminal = createTerminal()
+    const stale = beginTerminalGeometryCommit(terminal)
+    const current = beginTerminalGeometryCommit(terminal)
+    noteTerminalGeometryCommitRequest(terminal, stale, { cols: 1, rows: 1, reason: 'frame_commit' })
+
+    markTerminalGeometryCommitFailed(terminal, current, { error: new Error('x') })
+
+    expect(getTerminalGeometryFailureRecord(terminal)).toMatchObject({ cols: null, rows: null })
+  })
+
+  it('names a thrown non-Error by its type', () => {
+    const terminal = createTerminal()
+    const revision = beginTerminalGeometryCommit(terminal)
+
+    markTerminalGeometryCommitFailed(terminal, revision, { error: 'boom' })
+
+    expect(getTerminalGeometryFailureRecord(terminal)?.outcome).toEqual({
+      kind: 'error',
+      name: 'string',
+    })
+  })
+
+  it('prefers the reason of the request the commit made over the caller-supplied one', () => {
+    const terminal = createTerminal()
+    const revision = beginTerminalGeometryCommit(terminal)
+    noteTerminalGeometryCommitRequest(terminal, revision, {
+      cols: 2,
+      rows: 2,
+      reason: 'frame_commit',
+    })
+
+    markTerminalGeometryCommitFailed(terminal, revision, {
+      reason: 'appearance_commit',
+      error: new Error('x'),
+    })
+
+    expect(getTerminalGeometryFailureRecord(terminal)?.reason).toBe('frame_commit')
+  })
+
+  it('falls back to the caller-supplied reason when the commit never made a request', () => {
+    const terminal = createTerminal()
+    const revision = beginTerminalGeometryCommit(terminal)
+
+    markTerminalGeometryCommitFailed(terminal, revision, {
+      reason: 'appearance_commit',
+      error: new Error('x'),
+    })
+
+    expect(getTerminalGeometryFailureRecord(terminal)?.reason).toBe('appearance_commit')
   })
 })

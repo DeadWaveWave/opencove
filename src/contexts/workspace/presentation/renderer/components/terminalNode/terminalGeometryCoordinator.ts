@@ -28,11 +28,11 @@ type TerminalGeometryCoordinatorState = {
   pendingOperationId: string | null
   acceptedRevision: number | null
   authorityEpoch: number | null
-  failed: boolean
+  /** The one truth of "the last commit was not confirmed"; the notice and diagnostics read it. */
+  failure: TerminalGeometryFailureRecord | null
   domainStartedAt: number
   pendingRequestNote: TerminalGeometryCommitRequestNote | null
   pendingResultStatus: string | null
-  failureRecord: TerminalGeometryFailureRecord | null
   listeners: Set<GateListener>
   acceptedGeometryListeners: Set<GateListener>
   snapshotApplication: { pendingGeometry: (() => void) | null } | null
@@ -52,11 +52,10 @@ function getTerminalGeometryState(terminal: Terminal): TerminalGeometryCoordinat
     pendingOperationId: null,
     acceptedRevision: null,
     authorityEpoch: null,
-    failed: false,
+    failure: null,
     domainStartedAt: performance.now(),
     pendingRequestNote: null,
     pendingResultStatus: null,
-    failureRecord: null,
     listeners: new Set(),
     acceptedGeometryListeners: new Set(),
     snapshotApplication: null,
@@ -161,8 +160,7 @@ export function resetTerminalGeometryRevisionDomain(terminal: Terminal): void {
   state.pendingOperationId = null
   state.acceptedRevision = null
   state.authorityEpoch = null
-  state.failed = false
-  state.failureRecord = null
+  state.failure = null
   state.pendingRequestNote = null
   state.pendingResultStatus = null
   state.domainStartedAt = performance.now()
@@ -259,13 +257,28 @@ export function recordTerminalGeometryCommitResult(
     state.authorityEpoch = normalizedAuthorityEpoch
   }
 
-  state.failed = result.status === 'runtime_failed' || result.status === 'accepted_unverified'
   state.pendingResultStatus = result.status
-  if (!state.failed) {
-    state.failureRecord = null
+  if (result.status === 'runtime_failed' || result.status === 'accepted_unverified') {
+    writeFailure(state, { kind: 'result', status: result.status })
+  } else {
+    state.failure = null
   }
 
   return true
+}
+
+function writeFailure(
+  state: TerminalGeometryCoordinatorState,
+  outcome: TerminalGeometryFailureRecord['outcome'],
+  reason?: TerminalGeometryCommitReason,
+): void {
+  state.failure = {
+    reason: state.pendingRequestNote?.reason ?? reason ?? null,
+    cols: state.pendingRequestNote?.cols ?? null,
+    rows: state.pendingRequestNote?.rows ?? null,
+    outcome,
+    sinceDomainStartMs: Math.round(performance.now() - state.domainStartedAt),
+  }
 }
 
 function settleTerminalGeometryCommit(terminal: Terminal, geometryRevision: number): void {
@@ -311,33 +324,28 @@ export function markTerminalGeometryCommitFailed(
     return
   }
   const state = getTerminalGeometryState(terminal)
-  state.failed = true
-  state.failureRecord = {
-    reason: state.pendingRequestNote?.reason ?? details.reason ?? null,
-    cols: state.pendingRequestNote?.cols ?? null,
-    rows: state.pendingRequestNote?.rows ?? null,
-    outcome: state.pendingResultStatus
+  const { error } = details
+  writeFailure(
+    state,
+    state.pendingResultStatus
       ? { kind: 'result', status: state.pendingResultStatus }
-      : details.error !== undefined
-        ? {
-            kind: 'error',
-            name: details.error instanceof Error ? details.error.name : typeof details.error,
-          }
+      : error !== undefined
+        ? { kind: 'error', name: error instanceof Error ? error.name : typeof error }
         : null,
-    sinceDomainStartMs: Math.round(performance.now() - state.domainStartedAt),
-  }
+    details.reason,
+  )
   settleTerminalGeometryCommit(terminal, geometryRevision)
 }
 
-/** The last failed commit; present exactly while the failure notice is. */
+/** The last failed commit; present exactly while the failure notice is (one value). */
 export function getTerminalGeometryFailureRecord(
   terminal: Terminal,
 ): TerminalGeometryFailureRecord | null {
-  return getTerminalGeometryState(terminal).failureRecord
+  return getTerminalGeometryState(terminal).failure
 }
 
 export function hasTerminalGeometryCommitFailed(terminal: Terminal): boolean {
-  return getTerminalGeometryState(terminal).failed
+  return getTerminalGeometryState(terminal).failure !== null
 }
 
 export function canWriteTerminalOutput(terminal: Terminal): boolean {
