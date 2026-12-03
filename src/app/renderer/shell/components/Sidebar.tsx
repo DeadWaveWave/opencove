@@ -65,7 +65,6 @@ type SidebarProps = {
   onAddProject?: (anchor?: { x: number; y: number }) => void
   onOpenSettings?: () => void
   onSelectWorkspace: (workspaceId: string) => void
-  onSelectProjectCanvas?: (workspaceId: string) => void
   onSelectSpace: (workspaceId: string, spaceId: string) => void
   onOpenProjectContextMenu: (state: ProjectContextMenuState) => void
   onSelectAgentNode: (workspaceId: string, nodeId: string) => void
@@ -102,7 +101,6 @@ export function Sidebar({
   onAddProject = () => undefined,
   onOpenSettings,
   onSelectWorkspace,
-  onSelectProjectCanvas = onSelectWorkspace,
   onSelectSpace,
   onOpenProjectContextMenu,
   onSelectAgentNode,
@@ -424,7 +422,6 @@ export function Sidebar({
                     currentNodeId={currentNodeId}
                     collapsedSpaceGroupIds={collapsedSpaceGroupIds}
                     onToggleSpaceGroup={handleToggleSpaceGroup}
-                    onSelectProjectCanvas={onSelectProjectCanvas}
                     onSelectSpace={onSelectSpace}
                     onOpenProjectContextMenu={onOpenProjectContextMenu}
                     onSelectAgentNode={onSelectAgentNode}

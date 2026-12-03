@@ -1,10 +1,11 @@
-import React, { useCallback, useLayoutEffect, useRef } from 'react'
+import React, { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { act, render } from '@testing-library/react'
 import type { Edge, Node, ReactFlowInstance, Viewport } from '@xyflow/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@app/renderer/shell/store/useAppStore'
 import { CanvasStoreTestProvider } from '../../../../../../../../tests/support/canvasStoreTestHarness'
 import type { TerminalNodeData, WorkspaceState } from '../../../types'
+import type { CanvasFocusRequest } from '../types'
 import { focusNodeInViewport } from '../helpers'
 import { useWorkspaceCanvasViewportNavigation } from './useViewportNavigation'
 import { requestViewportNodeInputFocus } from '../requestViewportNodeInputFocus'
@@ -86,7 +87,6 @@ function commitViewport(workspaceId: string, viewport: Viewport): void {
 // would rerun it on every render and hide an input that is missing from that list, such as
 // `focusTargetExists` (the "retries a delayed node" case relies on it alone to rerun it).
 const NO_SPACE_FOCUS = (): boolean => false
-
 function ViewportNavigation({
   reactFlow,
   workspaceId,
@@ -111,14 +111,24 @@ function ViewportNavigation({
   nodesRef.current = nodes
   const expandNode = useCallback((id: string) => nodesRef.current.find(node => node.id === id), [])
 
+  // The shell hands the canvas one request object that stays the same until a new request is made;
+  // the cases below describe it with the fields they vary.
+  const sequence = focusSequence ?? 0
+  const focusRequest = useMemo<CanvasFocusRequest | null>(() => {
+    if (focusNodeId) {
+      return { kind: 'node', nodeId: focusNodeId, sequence, focusInput: focusNodeInput }
+    }
+    if (focusSpaceId) {
+      return { kind: 'space', spaceId: focusSpaceId, sequence }
+    }
+    return null
+  }, [focusNodeId, focusNodeInput, focusSpaceId, sequence])
+
   useWorkspaceCanvasViewportNavigation({
     canvasRef,
     workspaceId,
     reactFlow,
-    focusNodeId,
-    focusNodeInput,
-    focusSpaceId,
-    focusSequence,
+    focusRequest,
     focusTargetExists: Boolean(focusNodeId) && nodes.some(node => node.id === focusNodeId),
     expandNode,
     focusSpaceInViewport,
@@ -449,7 +459,7 @@ describe('useWorkspaceCanvasViewportNavigation', () => {
     expect(reactFlow.setCenter).toHaveBeenCalledTimes(2)
   })
 
-  it('accepts the same agent again after returning to the project canvas cleared the request', () => {
+  it('accepts the same agent again after the request was cleared', () => {
     const cancelFocus = vi.fn()
     vi.mocked(requestViewportNodeInputFocus).mockReturnValueOnce(cancelFocus)
     const reactFlow = createReactFlow()
@@ -592,6 +602,46 @@ describe('useWorkspaceCanvasViewportNavigation', () => {
       expect(lastRestore(reactFlow)).toEqual(committedWhileAway)
       expect(vi.mocked(reactFlow.setViewport).mock.calls.at(-1)?.[1]).toEqual({ duration: 0 })
       expect(reactFlow.setCenter).not.toHaveBeenCalled()
+    })
+
+    // The key of a served request names its workspace: the same Space id and sequence in the next
+    // workspace is another request, and is retried there until the Space is in the document.
+    it('serves a Space request of the same id and sequence again in the next workspace', () => {
+      const reactFlow = createReactFlow()
+      const served = vi.fn(() => true)
+      const rendered = render(
+        <ViewportNavigationHarness
+          reactFlow={reactFlow}
+          focusSpaceId="space-1"
+          focusSequence={4}
+          focusSpaceInViewport={served}
+        />,
+      )
+      expect(served).toHaveBeenCalledTimes(1)
+
+      // The next workspace does not have the Space yet when the entry runs.
+      const notThereYet = vi.fn(() => false)
+      rendered.rerender(
+        <ViewportNavigationHarness
+          reactFlow={reactFlow}
+          workspaceId="workspace-2"
+          focusSpaceId="space-1"
+          focusSequence={4}
+          focusSpaceInViewport={notThereYet}
+        />,
+      )
+      const appeared = vi.fn(() => true)
+      rendered.rerender(
+        <ViewportNavigationHarness
+          reactFlow={reactFlow}
+          workspaceId="workspace-2"
+          focusSpaceId="space-1"
+          focusSequence={4}
+          focusSpaceInViewport={appeared}
+        />,
+      )
+
+      expect(appeared).toHaveBeenCalledTimes(1)
     })
 
     it('a switch that carries a focus request flies to the target and does not restore', () => {

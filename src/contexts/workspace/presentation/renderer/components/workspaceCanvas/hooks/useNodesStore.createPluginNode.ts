@@ -11,12 +11,18 @@ import { findContainingSpaceByAnchor } from './useInteractions.spaceAssignment'
 export function useWorkspaceCanvasPluginNodeCreation({
   workspaceId,
   readDocument,
+  shown,
   onNodeCreated,
   onShowMessage,
 }: {
   workspaceId?: string
   /** The document reader of the render that creates the hook: this file may not import a store hook. */
   readDocument: () => WorkspaceDocument
+  /**
+   * `useCanvasShown()` of the render that creates the hook (this file may not import a store hook,
+   * as for the reader): whether the canvas that asked is still the one on screen.
+   */
+  shown: () => boolean
   onNodeCreated?: (nodeId: string) => void
   onShowMessage?: ShowWorkspaceCanvasMessage
 }): (anchor: Point, pluginId: string) => Node<TerminalNodeData> | null {
@@ -44,6 +50,11 @@ export function useWorkspaceCanvasPluginNodeCreation({
           if (result.created) {
             onNodeCreated?.(result.nodeId)
           }
+          // The Worker answers after a round trip: a user who has moved on is not pulled back. The
+          // window exists in its workspace and is there when they return (#821 item 5, U3).
+          if (!shown()) {
+            return
+          }
           const store = useAppStore.getState()
           store.setActiveWorkspaceId(result.projectId)
           store.setFocusRequest(previous => ({
@@ -56,6 +67,6 @@ export function useWorkspaceCanvasPluginNodeCreation({
         .catch(error => onShowMessage?.(pluginErrorMessage(error), 'error'))
       return null
     },
-    [onNodeCreated, onShowMessage, readDocument, workspaceId],
+    [onNodeCreated, onShowMessage, readDocument, shown, workspaceId],
   )
 }

@@ -64,7 +64,6 @@ function Navigation({ workspace }: { workspace: WorkspaceState }) {
       isActive
       collapsedSpaceGroupIds={{}}
       onToggleSpaceGroup={vi.fn()}
-      onSelectProjectCanvas={vi.fn()}
       onSelectSpace={vi.fn()}
       onOpenProjectContextMenu={vi.fn()}
       onSelectAgentNode={vi.fn()}

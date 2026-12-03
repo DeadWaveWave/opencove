@@ -36,6 +36,12 @@ export interface AppStoreState {
   isProjectCreatorOpen: boolean
   settingsOpenPageId: SettingsPageId | null
   focusRequest: FocusRequest | null
+  /**
+   * The window the sidebar marks as current. It follows the last request that named a window, and
+   * a request that names none clears it, except one sent with `keepsCurrentNode`: the request is
+   * the command to the camera, the mark is its own state (#821).
+   */
+  currentNodeId: string | null
   workerConnectionError: import('@shared/contracts/dto').AppErrorDescriptor | null
   persistNotice: PersistNotice | null
   // #427: windows whose preparation is being retried; owned here so it resets with the store.
@@ -54,7 +60,10 @@ export interface AppStoreState {
   setIsSettingsOpen: (action: SetStateAction<boolean>) => void
   setIsProjectCreatorOpen: (action: SetStateAction<boolean>) => void
   setSettingsOpenPageId: (action: SetStateAction<SettingsPageId | null>) => void
-  setFocusRequest: (action: SetStateAction<FocusRequest | null>) => void
+  setFocusRequest: (
+    action: SetStateAction<FocusRequest | null>,
+    options?: { keepsCurrentNode?: boolean },
+  ) => void
   setPersistNotice: (action: SetStateAction<PersistNotice | null>) => void
   setNodeBeingPrepared: (nodeId: string, active: boolean) => void
   reorderWorkspaces: (activeId: string, overId: string) => boolean
@@ -93,6 +102,7 @@ export const useAppStore = create<AppStoreState>(set => ({
   isProjectCreatorOpen: false,
   settingsOpenPageId: null,
   focusRequest: null,
+  currentNodeId: null,
   persistNotice: null,
   nodesBeingPrepared: new Set<string>(),
   // @compat managed-claude-worker-support
@@ -123,8 +133,19 @@ export const useAppStore = create<AppStoreState>(set => ({
     set(state => ({
       settingsOpenPageId: applySetStateAction(state.settingsOpenPageId, action),
     })),
-  setFocusRequest: action =>
-    set(state => ({ focusRequest: applySetStateAction(state.focusRequest, action) })),
+  setFocusRequest: (action, options) =>
+    set(state => {
+      const focusRequest = applySetStateAction(state.focusRequest, action)
+      return {
+        focusRequest,
+        currentNodeId:
+          focusRequest?.kind === 'node'
+            ? focusRequest.nodeId
+            : options?.keepsCurrentNode === true
+              ? state.currentNodeId
+              : null,
+      }
+    }),
   setNodeBeingPrepared: (nodeId, active) =>
     set(state => {
       const next = new Set(state.nodesBeingPrepared)

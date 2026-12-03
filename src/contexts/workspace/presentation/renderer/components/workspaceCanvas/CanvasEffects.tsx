@@ -3,7 +3,7 @@ import { useReactFlow, type Edge, type Node } from '@xyflow/react'
 import type { AgentSessionSummary } from '@shared/contracts/dto'
 import type { TerminalPtyGeometryDisplayMetrics } from '@contexts/workspace/domain/terminalPtyGeometry'
 import type { TerminalNodeData } from '../../types'
-import type { WorkspaceCanvasProps } from './types'
+import type { CanvasFocusRequest, WorkspaceCanvasProps } from './types'
 import type { CanvasUiState } from '../../store/canvasStore.ui'
 import type { WorkspaceDocument } from '../../store/workspaceDocument'
 import { selectNodeIds } from '../../store/canvasStore.selection'
@@ -40,10 +40,7 @@ export interface CanvasEffectsProps {
   terminalDisplayMetrics: TerminalPtyGeometryDisplayMetrics
   focusNodeTargetZoom: number
   isFocusNodeTargetZoomPreviewing: boolean
-  focusNodeId?: string | null
-  focusNodeInput?: boolean
-  focusSpaceId?: string | null
-  focusSequence?: number
+  focusRequest?: CanvasFocusRequest | null
   expandNode: (id: string) => Node<TerminalNodeData> | undefined
   focusSpaceInViewport: (spaceId: string) => boolean
   requestNodeClose: (nodeId: string) => Promise<void>
@@ -76,10 +73,7 @@ export function CanvasEffects({
   terminalDisplayMetrics,
   focusNodeTargetZoom,
   isFocusNodeTargetZoomPreviewing,
-  focusNodeId,
-  focusNodeInput,
-  focusSpaceId,
-  focusSequence,
+  focusRequest,
   expandNode,
   focusSpaceInViewport,
   requestNodeClose,
@@ -97,7 +91,12 @@ export function CanvasEffects({
   // The selected ids only key the retain below: a selection that names a window the document does
   // not have is pruned when it is written. This component renders nothing, so it costs no paint.
   const selectedNodeIds = useCanvasSelection(selectNodeIds)
-  const focusTargetExists = isFocusTargetShown(nodes, spaces, focusNodeId, focusSpaceId)
+  const focusTargetExists = isFocusTargetShown(
+    nodes,
+    spaces,
+    focusRequest?.kind === 'node' ? focusRequest.nodeId : null,
+    focusRequest?.kind === 'space' ? focusRequest.spaceId : null,
+  )
 
   useWorkspaceCanvasCreationActivation({ workspaceId, canvasRef })
   useCanvasViewportCommit({ suspended: isFocusNodeTargetZoomPreviewing })
@@ -105,10 +104,7 @@ export function CanvasEffects({
     canvasRef,
     workspaceId,
     reactFlow,
-    focusNodeId,
-    focusNodeInput,
-    focusSpaceId,
-    focusSequence,
+    focusRequest,
     focusTargetExists,
     expandNode,
     focusSpaceInViewport,

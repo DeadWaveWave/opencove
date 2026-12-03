@@ -105,36 +105,121 @@ describe('useAppShellWorkspaceActions', () => {
     expect(useAppStore.getState().focusRequest).toMatchObject({ sequence: 2, focusInput: true })
   })
 
-  it('returns to the project canvas without changing its viewport or another project', () => {
-    const workspace = {
-      id: 'workspace-1',
-      name: 'workspace-1',
-      path: '/workspace',
-      worktreesRoot: '',
-      nodes: [],
-      viewport: { x: -400, y: 120, zoom: 0.7 },
-      isMinimapVisible: true,
-      spaces: [],
-      activeSpaceId: 'space-1',
-      spaceArchiveRecords: [],
+  describe('the entry points that mean "go to a Space" (#821 item 1)', () => {
+    const SPACE = {
+      id: 'space-1',
+      name: 'Space 1',
+      directoryPath: '/workspace',
+      targetMountId: null,
+      labelColor: null,
+      nodeIds: [],
+      rect: { x: 0, y: 0, width: 600, height: 400 },
     }
-    const otherWorkspace = { ...workspace, id: 'workspace-2' }
-    useAppStore.setState({
-      workspaces: [workspace, otherWorkspace],
-      activeWorkspaceId: 'workspace-2',
-      focusRequest: { kind: 'node', workspaceId: 'workspace-2', nodeId: 'agent-2', sequence: 1 },
-    })
-    const { result } = renderHook(() =>
-      useAppShellWorkspaceActions({ requestPersistFlush: vi.fn(), t, showMessage }),
-    )
+    const seed = (activeSpaceId: string | null) =>
+      useAppStore.setState({
+        workspaces: [
+          {
+            id: 'workspace-1',
+            name: 'workspace-1',
+            path: '/workspace',
+            worktreesRoot: '',
+            nodes: [],
+            viewport: { x: 0, y: 0, zoom: 1 },
+            isMinimapVisible: true,
+            spaces: [SPACE],
+            activeSpaceId,
+            spaceArchiveRecords: [],
+          },
+        ],
+        activeWorkspaceId: 'workspace-1',
+        focusRequest: null,
+      })
+    const actions = () =>
+      renderHook(() =>
+        useAppShellWorkspaceActions({ requestPersistFlush: vi.fn(), t, showMessage }),
+      ).result.current
+    const activeSpace = () => useAppStore.getState().workspaces[0].activeSpaceId
+    const request = () => useAppStore.getState().focusRequest
 
-    act(() => result.current.handleSelectProjectCanvas('workspace-1'))
-    const state = useAppStore.getState()
-    expect(state.activeWorkspaceId).toBe('workspace-1')
-    expect(state.focusRequest).toBeNull()
-    expect(state.workspaces[0]).toEqual({ ...workspace, activeSpaceId: null })
-    expect(state.workspaces[0].viewport).toBe(workspace.viewport)
-    expect(state.workspaces[1]).toBe(otherWorkspace)
+    it('sidebar Space item and minimap: writes the Space and requests it', () => {
+      seed(null)
+
+      const { handleSelectSpace } = actions()
+      act(() => handleSelectSpace('workspace-1', 'space-1'))
+
+      expect(activeSpace()).toBe('space-1')
+      expect(request()).toEqual({
+        kind: 'space',
+        workspaceId: 'workspace-1',
+        spaceId: 'space-1',
+        sequence: 1,
+      })
+    })
+
+    it('search and command center: the same write and request for the shown project', () => {
+      seed(null)
+
+      const { handleSelectActiveWorkspaceSpace } = actions()
+      act(() => handleSelectActiveWorkspaceSpace('space-1'))
+
+      expect(activeSpace()).toBe('space-1')
+      expect(request()).toEqual({
+        kind: 'space',
+        workspaceId: 'workspace-1',
+        spaceId: 'space-1',
+        sequence: 1,
+      })
+    })
+
+    it('search and command center: selecting the Space that is already active flies again', () => {
+      seed('space-1')
+      const { handleSelectActiveWorkspaceSpace } = actions()
+
+      act(() => handleSelectActiveWorkspaceSpace('space-1'))
+      act(() => handleSelectActiveWorkspaceSpace('space-1'))
+
+      expect(activeSpace()).toBe('space-1')
+      expect(request()).toMatchObject({ kind: 'space', spaceId: 'space-1', sequence: 2 })
+    })
+
+    it('a Space that is not there clears the request and writes nothing', () => {
+      seed('space-1')
+      useAppStore.setState({
+        focusRequest: { kind: 'node', workspaceId: 'workspace-1', nodeId: 'a', sequence: 4 },
+      })
+
+      const { handleSelectSpace } = actions()
+      act(() => handleSelectSpace('workspace-1', 'space-gone'))
+
+      expect(activeSpace()).toBe('space-1')
+      expect(request()).toBeNull()
+    })
+
+    it('the mark of the current window follows the node request and is cleared by a Space request, unless kept', () => {
+      seed(null)
+      const { handleSelectAgentNode, handleSelectSpace, handleSelectActiveWorkspaceSpace } =
+        actions()
+      const mark = () => useAppStore.getState().currentNodeId
+
+      act(() => handleSelectAgentNode('workspace-1', 'agent-1'))
+      expect(mark()).toBe('agent-1')
+
+      act(() => handleSelectActiveWorkspaceSpace('space-1'))
+      expect(mark()).toBe('agent-1')
+      expect(request()).toMatchObject({ kind: 'space', sequence: 2 })
+
+      act(() => handleSelectSpace('workspace-1', 'space-1'))
+      expect(mark()).toBeNull()
+    })
+
+    it('search and command center: do nothing without a shown project', () => {
+      useAppStore.setState({ workspaces: [], activeWorkspaceId: null, focusRequest: null })
+
+      const { handleSelectActiveWorkspaceSpace } = actions()
+      act(() => handleSelectActiveWorkspaceSpace('space-1'))
+
+      expect(request()).toBeNull()
+    })
   })
 
   it('preserves the active space when switching through a project rail icon', () => {

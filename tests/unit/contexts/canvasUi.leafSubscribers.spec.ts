@@ -335,6 +335,7 @@ describe('canvas interaction subscriptions', () => {
         'useCanvasInteractionCommands',
         'useCanvasSelection',
         'useCanvasSelectionCommands',
+        'useCanvasShown',
         'useCanvasUi',
         'useCanvasUiCommands',
         'useCanvasWorkspaceId',

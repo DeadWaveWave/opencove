@@ -114,8 +114,6 @@ describe('workspace canvas space location zoom', () => {
     function Harness(): React.JSX.Element {
       const { focusSpaceInViewport } = useWorkspaceCanvasSpaces({
         workspaceId: 'workspace-1',
-        activeSpaceId: null,
-        onActiveSpaceChange: () => undefined,
         workspacePath: '/tmp',
         focusNodeTargetZoom: 0.75,
         reactFlow: reactFlow as never,

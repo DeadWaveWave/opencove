@@ -63,11 +63,26 @@ export interface WorkspaceCanvasProps {
   approveNodeFolder?: (nodeId: string, folder: string) => Promise<void>
   onChangePreserveWindowSizesOnArrange: (enabled: boolean) => void
   isFocusNodeTargetZoomPreviewing?: boolean
-  focusNodeId?: string | null
-  focusNodeInput?: boolean
-  focusSpaceId?: string | null
-  focusSequence?: number
+  /**
+   * What the user asked the camera to do, from the shell: a request is served once, however many
+   * times the canvas renders with it, and a new request is a new object (#821, D5). Absent: none.
+   */
+  focusRequest?: CanvasFocusRequest | null
 }
+
+/**
+ * A request to move the camera. `sequence` counts the shell's requests, so the same target asked
+ * for again is a new request. The shell's request type has these fields and a workspace id.
+ */
+export type CanvasFocusRequest =
+  | {
+      kind: 'node'
+      nodeId: string
+      sequence: number
+      /** Locating a node preserves input focus unless the caller explicitly requests it. */
+      focusInput?: boolean
+    }
+  | { kind: 'space'; spaceId: string; sequence: number }
 
 export interface WorkspaceCanvasInnerProps extends WorkspaceCanvasProps {
   terminalDisplayMetrics: TerminalPtyGeometryDisplayMetrics

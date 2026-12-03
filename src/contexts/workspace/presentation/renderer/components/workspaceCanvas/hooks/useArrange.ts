@@ -19,6 +19,7 @@ import {
   type WorkspaceArrangeWarning,
 } from '../../../utils/workspaceArrange'
 import { resolveWorkspaceCanvasAnimationDuration } from '../helpers'
+import { useCanvasCamera } from '../canvasCamera'
 import type { ShowWorkspaceCanvasMessage } from '../types'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 import { bindWorkspaceCanvasArrangeInSpaceTestAction } from '../testHarness'
@@ -81,6 +82,9 @@ export function useWorkspaceCanvasArrange({
   const readDocument = useReadCanvasDocument()
   const { requestPersistFlush } = useCanvasDocumentCommands()
   const { updateCanvasDocument } = useCanvasNodeWriter()
+  // The frame after an arrange moves the camera of the canvas that arranged, and only while it is
+  // shown (#821 item 5, U1).
+  const camera = useCanvasCamera(reactFlow)
   // The size of the canvas and its zoom limits are read when the arrange runs, never subscribed to:
   // a resize renders no hook of `WorkspaceCanvasInner` (S9 of #647).
   const flowStore = useStoreApi()
@@ -147,14 +151,14 @@ export function useWorkspaceCanvasArrange({
             0.16,
           )
 
-          void reactFlow.setViewport(viewport, {
+          void camera.setViewport(viewport, {
             duration: resolveWorkspaceCanvasAnimationDuration(220),
           })
           return
         }
 
         if (document.nodes.length > 0) {
-          void reactFlow.fitView({
+          void camera.fitView({
             padding: 0.16,
             duration: resolveWorkspaceCanvasAnimationDuration(220),
           })
@@ -163,14 +167,7 @@ export function useWorkspaceCanvasArrange({
 
       return result
     },
-    [
-      flowStore,
-      readAgentSettings,
-      readDocument,
-      reactFlow,
-      requestPersistFlush,
-      updateCanvasDocument,
-    ],
+    [camera, flowStore, readAgentSettings, readDocument, requestPersistFlush, updateCanvasDocument],
   )
 
   const arrangeAll = useCallback(

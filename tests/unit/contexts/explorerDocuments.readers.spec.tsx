@@ -257,6 +257,39 @@ describe('the document opening', () => {
 
       expect(opened).toMatchObject({ id: 'doc-a' })
     })
+
+    // #821 item 5: A's window is still returned; revealing it is a camera move, and B has the camera.
+    it('does not move the camera for a window it opens after B is shown', async () => {
+      const rendered = renderOpening(
+        { a: { nodes: [documentNodeAt('doc-a', URI)] }, b: {} },
+        { fixedWorkspaceId: true },
+      )
+      const madeInA = rendered.view.result.current
+      rendered.showB()
+
+      await act(async () => {
+        await madeInA(request())
+      })
+
+      expect(rendered.reactFlow.setCenter).not.toHaveBeenCalled()
+      expect(rendered.reactFlow.setViewport).not.toHaveBeenCalled()
+    })
+
+    it('reveals the window while its own canvas is still shown', async () => {
+      const rendered = renderOpening(
+        { a: { nodes: [documentNodeAt('doc-a', URI)] } },
+        { fixedWorkspaceId: true },
+      )
+
+      await act(async () => {
+        await rendered.view.result.current(request())
+      })
+
+      expect(
+        vi.mocked(rendered.reactFlow.setCenter).mock.calls.length +
+          vi.mocked(rendered.reactFlow.setViewport).mock.calls.length,
+      ).toBe(1)
+    })
   })
 })
 

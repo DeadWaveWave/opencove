@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo } from 'react'
+import { useCallback } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import type { StandardWindowSizeBucket } from '@contexts/settings/domain/agentSettings'
 import type { Node, ReactFlowInstance } from '@xyflow/react'
@@ -9,6 +9,7 @@ import { sanitizeSpaces, validateSpaceTransfer } from '../helpers'
 import { resolveTopLevelSpaceDirectoryFromNode } from './useFilesystemNodePaths'
 import { listProjectMounts, resolveBestMount } from './spaceMountLaunchContext'
 import { useCreateEmptySpace } from './useSpaces.createEmptySpace'
+import { useSpaceCreationLifetime } from './useSpaces.creationLifetime'
 import { createSpaceFromSelectedNodesWithMounts } from './useSpaces.createSpaceSelection'
 import { resolveSelectedChildSpaceParent } from './useSpaces.createChildSpace'
 import {
@@ -56,16 +57,7 @@ export function useWorkspaceCanvasCreateSpace({
   const { updateCanvasDocument } = useCanvasNodeWriter()
 
   const { t } = useTranslation()
-  const lifetime = useMemo(
-    () => ({ workspaceId, workspacePath, active: true }),
-    [workspaceId, workspacePath],
-  )
-  useLayoutEffect(() => {
-    lifetime.active = true
-    return () => {
-      lifetime.active = false
-    }
-  }, [lifetime])
+  const shown = useSpaceCreationLifetime(workspaceId, workspacePath)
   const resolveDefaultSpaceName = useCallback((): string => {
     const { spaces } = readDocument()
     const usedNames = new Set(spaces.map(space => space.name.toLowerCase()))
@@ -412,14 +404,14 @@ export function useWorkspaceCanvasCreateSpace({
         try {
           mounts = await listProjectMounts(workspaceId)
         } catch (error) {
-          if (lifetime.active) {
+          if (shown()) {
             const message = error instanceof Error ? error.message : String(error)
             onShowMessage?.(t('messages.mountListFailed', { message }), 'error')
           }
           return
         }
         // A project switch or unmount during the query writes nothing, like blank-canvas create.
-        if (!lifetime.active) {
+        if (!shown()) {
           return
         }
         if (!mounts) {
@@ -450,7 +442,7 @@ export function useWorkspaceCanvasCreateSpace({
         })
       })()
     },
-    [createSpace, lifetime, onShowMessage, readDocument, t, ui, workspaceId],
+    [createSpace, shown, onShowMessage, readDocument, t, ui, workspaceId],
   )
 
   const createEmptySpaceAtPoint = useCreateEmptySpace({

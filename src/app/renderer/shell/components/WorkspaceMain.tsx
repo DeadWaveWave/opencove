@@ -86,13 +86,10 @@ function WorkspaceMainComponent({
     )
   }
 
+  // The shell's own request object: its identity changes with a new request, so the canvas serves
+  // each request once.
   const activeFocusRequest =
     focusRequest && focusRequest.workspaceId === activeWorkspace.id ? focusRequest : null
-  const focusNodeId = activeFocusRequest?.kind === 'node' ? activeFocusRequest.nodeId : null
-  const focusNodeInput =
-    activeFocusRequest?.kind === 'node' ? activeFocusRequest.focusInput : undefined
-  const focusSpaceId = activeFocusRequest?.kind === 'space' ? activeFocusRequest.spaceId : null
-  const focusSequence = activeFocusRequest?.sequence ?? 0
 
   return (
     <main {...surfaceProps}>
@@ -113,10 +110,7 @@ function WorkspaceMainComponent({
         retryNodePreparation={retryTerminalPreparation}
         approveNodeFolder={approveTerminalFolder}
         isFocusNodeTargetZoomPreviewing={isFocusNodeTargetZoomPreviewing}
-        focusNodeId={focusNodeId}
-        focusNodeInput={focusNodeInput}
-        focusSpaceId={focusSpaceId}
-        focusSequence={focusSequence}
+        focusRequest={activeFocusRequest}
       />
     </main>
   )

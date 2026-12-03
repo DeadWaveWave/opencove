@@ -19,7 +19,6 @@ import {
 
 interface UseWorkspaceCanvasSpacesParams {
   workspaceId: string
-  activeSpaceId: string | null
   workspacePath: string
   focusNodeTargetZoom: FocusNodeTargetZoom
   standardWindowSizeBucket: StandardWindowSizeBucket
@@ -29,7 +28,6 @@ interface UseWorkspaceCanvasSpacesParams {
 
 export function useWorkspaceCanvasSpaces({
   workspaceId,
-  activeSpaceId,
   workspacePath,
   focusNodeTargetZoom,
   standardWindowSizeBucket,
@@ -166,7 +164,6 @@ export function useWorkspaceCanvasSpaces({
     focusAllInViewport,
   } = useWorkspaceCanvasSpaceFocus({
     workspaceId,
-    activeSpaceId,
     focusNodeTargetZoom,
     reactFlow,
   })

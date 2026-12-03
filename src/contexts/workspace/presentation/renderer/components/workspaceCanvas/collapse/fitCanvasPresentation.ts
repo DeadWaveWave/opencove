@@ -4,7 +4,7 @@ import type { CanvasCollapseState } from '../../../utils/canvasCollapse'
 import { projectCanvasInteractionLayout } from '../../../utils/canvasInteractionLayout'
 
 export function fitCanvasPresentation(
-  reactFlow: ReactFlowInstance<Node<TerminalNodeData>>,
+  reactFlow: Pick<ReactFlowInstance<Node<TerminalNodeData>>, 'fitView' | 'fitBounds'>,
   nodes: Node<TerminalNodeData>[],
   spaces: WorkspaceSpaceState[],
   collapse: CanvasCollapseState,

@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- Canvas: clicking a Space in the sidebar now moves the camera once instead of twice, and a plugin window that opens late no longer pulls you back to the project you left.
 - Terminal: terminals no longer leave stale characters behind redrawn text, most visible on Windows with full-screen programs such as Claude Code, and emoji now take two columns in the terminal as they do in VS Code and Windows Terminal. (#885, #765)
 - Canvas: the animated background now stops while OpenCove is not the focused window, so OpenCove uses far less CPU and GPU when you work in other apps, and the other apps stay smooth. It picks up again where it was when you come back. (#882)
 - Linux: the OpenCove window now identifies itself as `OpenCove`, matching its launcher entry, instead of `opencove`. On Wayland desktops, which match these names exactly, the dock or taskbar can now link the window to the OpenCove icon. (#876)

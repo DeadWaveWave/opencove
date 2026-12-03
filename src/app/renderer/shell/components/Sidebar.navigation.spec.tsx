@@ -81,7 +81,6 @@ function renderSidebar(overrides: Partial<React.ComponentProps<typeof Sidebar>> 
     persistNotice: null,
     onSelectWorkspace: vi.fn(),
     onSelectSpace: vi.fn(),
-    onSelectProjectCanvas: vi.fn(),
     onSelectAgentNode: vi.fn(),
     onOpenProjectContextMenu: vi.fn(),
     onReorderWorkspaces: vi.fn(),
@@ -113,7 +112,6 @@ describe('Sidebar navigation semantics', () => {
     fireEvent.pointerMove(screen.getByTestId('workspace-item-remote'), { pointerType: 'mouse' })
     expect(screen.queryByTestId('workspace-project-navigation-remote')).toBeNull()
     expect(screen.queryByTestId('workspace-space-root-local')).toBeNull()
-    expect(props.onSelectProjectCanvas).not.toHaveBeenCalled()
     expect(props.onSelectWorkspace).not.toHaveBeenCalled()
     expect(screen.getByTestId('workspace-sidebar-navigation').textContent).not.toContain('/tmp/')
   })

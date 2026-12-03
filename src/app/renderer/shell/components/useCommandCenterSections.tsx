@@ -41,7 +41,7 @@ export interface CommandCenterActions {
   onTogglePrimarySidebar: () => void
   onAddWorkspace: () => void
   onSelectWorkspace: (workspaceId: string) => void
-  onSelectSpace: (spaceId: string | null) => void
+  onSelectSpace: (spaceId: string) => void
   onSelectNode: (workspaceId: string, nodeId: string) => void
 }
 

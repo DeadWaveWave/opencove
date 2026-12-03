@@ -1,7 +1,6 @@
 import { useCallback } from 'react'
 import {
   removeWorkspaceSpaceArchiveRecord,
-  setWorkspaceActiveSpace,
   setWorkspaceMinimapVisible,
 } from '@contexts/workspace/presentation/renderer'
 import { useAppStore } from '../store/useAppStore'
@@ -13,7 +12,6 @@ export function useWorkspaceStateHandlers({
   requestPersistFlush: () => void
 }): {
   handleWorkspaceMinimapVisibilityChange: (isVisible: boolean) => void
-  handleWorkspaceActiveSpaceChange: (spaceId: string | null) => void
   handleWorkspaceSpaceArchiveRecordRemove: (recordId: string) => void
   handleAnyWorkspaceWorktreesRootChange: (workspaceId: string, worktreesRoot: string) => void
   handleAnyWorkspaceEnvironmentVariablesChange: (
@@ -25,13 +23,6 @@ export function useWorkspaceStateHandlers({
     const { activeWorkspaceId } = useAppStore.getState()
     if (activeWorkspaceId) {
       setWorkspaceMinimapVisible(activeWorkspaceId, isVisible)
-    }
-  }, [])
-
-  const handleWorkspaceActiveSpaceChange = useCallback((spaceId: string | null): void => {
-    const { activeWorkspaceId } = useAppStore.getState()
-    if (activeWorkspaceId) {
-      setWorkspaceActiveSpace(activeWorkspaceId, spaceId)
     }
   }, [])
 
@@ -60,7 +51,6 @@ export function useWorkspaceStateHandlers({
 
   return {
     handleWorkspaceMinimapVisibilityChange,
-    handleWorkspaceActiveSpaceChange,
     handleWorkspaceSpaceArchiveRecordRemove,
     handleAnyWorkspaceWorktreesRootChange,
     handleAnyWorkspaceEnvironmentVariablesChange,
