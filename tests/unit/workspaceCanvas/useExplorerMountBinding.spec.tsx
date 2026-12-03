@@ -193,7 +193,7 @@ describe('useExplorerMountBinding', () => {
   })
 
   it('does not return to the resolving state, or write a second time, after its own heal', async () => {
-    stubMounts([mountOf({})])
+    const invoke = stubMounts([mountOf({})])
     const statuses: string[] = []
     const commitSpaceRepair = vi.fn()
     const view = renderHook(
@@ -218,6 +218,7 @@ describe('useExplorerMountBinding', () => {
     })
 
     expect(commitSpaceRepair).toHaveBeenCalledTimes(1)
+    expect(invoke).toHaveBeenCalledTimes(1)
     expect(view.result.current.binding).toMatchObject({ status: 'ready', mountId: null })
     expect(statuses.slice(before)).not.toContain('resolving')
   })
