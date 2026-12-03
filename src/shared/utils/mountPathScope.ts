@@ -105,9 +105,9 @@ function parseFileUri(value: string): ScopePath | null {
   if (rawSegments.some(segment => /[/\\]/.test(segment) || hasControlCharacter(segment))) {
     return null
   }
-  const host = url.hostname.toLowerCase()
-  if (host !== '' && host !== 'localhost') {
-    return build('unc', host, rawSegments)
+  // The URL parser already reads `localhost` as no host and lowercases any other host.
+  if (url.hostname !== '') {
+    return build('unc', url.hostname, rawSegments)
   }
   const drive = /^([a-zA-Z]):$/.exec(rawSegments[1] ?? '')
   return drive
