@@ -22,7 +22,14 @@ import { useCanvasCommitProbe } from './shared/windowCommitProbe'
  */
 export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
   const { workspaceId, workspacePath, environmentVariables, worktreesRoot, activeSpaceId } = props
-  const { agentSettings, readAgentSettings, onShowMessage, terminalDisplayMetrics } = props
+  const {
+    agentSettings,
+    readAgentSettings,
+    onShowMessage,
+    terminalDisplayMetrics,
+    retryNodePreparation,
+    approveNodeFolder,
+  } = props
   const { terminalDisplayCalibration = null } = props
   const { shortcutsEnabled = true, isFocusNodeTargetZoomPreviewing = false } = props
   const { standardWindowSizeBucket, focusNodeTargetZoom, browserDefaultMode } = agentSettings
@@ -106,6 +113,7 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     taskUi,
     roleActions,
     noteToTask,
+    terminalPreparation: { retryNodePreparation, approveNodeFolder },
   })
   const { nodeTypes, nodeTypesParameters } = hooks.useWorkspaceCanvasComposedNodeTypes({
     workspacePath,

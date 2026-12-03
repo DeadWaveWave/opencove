@@ -1,5 +1,5 @@
 import { TerminalLinkHost, type TerminalLinkHostOptions } from './links/TerminalLinkHost'
-import React, { useId, type JSX } from 'react'
+import React, { useId, useState, type JSX } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import { classNames } from '@app/renderer/components/ui/classNames'
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
@@ -59,6 +59,8 @@ interface TerminalNodeFrameProps {
   onCopyLastMessage?: () => Promise<void>
   onReloadSession?: () => Promise<void>
   /** Approves the folder the window starts in (the human-only approval); offered with `approved_path_required`. */
+  /** The folder `onApproveFolder` approves; named in the message. */
+  approvalFolder?: string | null
   onApproveFolder?: () => Promise<void>
   /** Prepares the window again; offered with `approved_path_required`. */
   onRetryPreparation?: () => Promise<void>
@@ -84,16 +86,22 @@ interface TerminalNodeFrameProps {
 function RecoveryAction({
   label,
   onAction,
+  onFailure,
 }: {
   label: string
   onAction: () => Promise<void>
+  onFailure?: (message: string) => void
 }): JSX.Element {
   return (
     <button
       type="button"
       className="terminal-node__recovery-issue-action nodrag"
       onClick={() => {
-        void onAction()
+        // A failed action says why, in the window; it is never a swallowed promise.
+        void onAction().then(
+          () => onFailure?.(''),
+          (error: unknown) => onFailure?.(error instanceof Error ? error.message : String(error)),
+        )
       }}
     >
       {label}
@@ -137,6 +145,7 @@ export function TerminalNodeFrame({
   onClose,
   onCopyLastMessage,
   onReloadSession,
+  approvalFolder = null,
   onApproveFolder,
   onRetryPreparation,
   onListSessions,
@@ -158,6 +167,11 @@ export function TerminalNodeFrame({
     !isTerminalHydrated &&
     !lastError &&
     !recoveryIssue
+  const [actionError, setActionError] = useState('')
+  const showsApprovalPrompt = recoveryIssue === 'approved_path_required'
+  // A terminal that did not start for another reason says why too, never a silent blank.
+  const showsLaunchFailure =
+    !isAgentNode && !showsApprovalPrompt && sessionId.trim().length === 0 && Boolean(lastError)
   const hasTargetHandle = kind === 'agent'
   const hasSourceHandle = kind === 'task'
   const hasSelectedDragSurface = isSelected || isDragging
@@ -298,25 +312,48 @@ export function TerminalNodeFrame({
           ) : null}
         </div>
       ) : null}
-      {recoveryIssue === 'approved_path_required' ? (
+      {showsApprovalPrompt ? (
         <div className="terminal-node__recovery-issue" role="status">
-          <span>{t('terminalNode.approvedPathRequiredMessage')}</span>
+          <span>
+            {approvalFolder
+              ? t('terminalNode.approvedPathRequiredMessage', { path: approvalFolder })
+              : t('terminalNode.approvedPathRequiredNoFolderMessage')}
+          </span>
           {onApproveFolder || onRetryPreparation ? (
             <span className="terminal-node__recovery-issue-actions">
               {onApproveFolder ? (
                 <RecoveryAction
                   label={t('terminalNode.approveFolder')}
                   onAction={onApproveFolder}
+                  onFailure={setActionError}
                 />
               ) : null}
               {onRetryPreparation ? (
                 <RecoveryAction
                   label={t('terminalNode.retryStart')}
                   onAction={onRetryPreparation}
+                  onFailure={setActionError}
                 />
               ) : null}
             </span>
           ) : null}
+        </div>
+      ) : null}
+      {showsLaunchFailure ? (
+        <div className="terminal-node__recovery-issue" role="status">
+          <span>{lastError}</span>
+          {onRetryPreparation ? (
+            <RecoveryAction
+              label={t('terminalNode.retryStart')}
+              onAction={onRetryPreparation}
+              onFailure={setActionError}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {actionError ? (
+        <div className="terminal-node__error" role="alert">
+          {actionError}
         </div>
       ) : null}
 

@@ -55,13 +55,17 @@ export function listPersistedWorkspaceApprovalRoots(appState: unknown): string[]
  */
 export function createStateRootApprover(approvedWorkspaces: {
   registerRoot: (rootPath: string) => Promise<void>
+  registerRoots?: (rootPaths: string[]) => Promise<void>
 }): ApproveStateRoots {
   return async state => {
-    await Promise.all(
-      listPersistedWorkspaceApprovalRoots(state).map(
-        async rootPath => await approvedWorkspaces.registerRoot(rootPath),
-      ),
-    )
+    const roots = listPersistedWorkspaceApprovalRoots(state)
+    // Fail-closed: this settles only when every root is approved, and rejects when one cannot be.
+    if (approvedWorkspaces.registerRoots) {
+      await approvedWorkspaces.registerRoots(roots)
+      return
+    }
+
+    await Promise.all(roots.map(async rootPath => await approvedWorkspaces.registerRoot(rootPath)))
   }
 }
 

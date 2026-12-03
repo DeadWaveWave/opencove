@@ -209,7 +209,11 @@ export function registerIpcHandlers(deps?: {
       },
     ),
     registerPersistenceIpcHandlers(getPersistenceStore, {
-      approveStateRoots: createStateRootApprover(guardedApprovedWorkspaces),
+      // With a Worker the write goes to its sync handler, which approves in the Worker's store,
+      // the one owner; Main's own store only reads that file. Standalone, Main is the owner.
+      approveStateRoots: workerEndpointResolver
+        ? async () => undefined
+        : createStateRootApprover(guardedApprovedWorkspaces),
     }),
     registerWorktreeIpcHandlers(guardedApprovedWorkspaces),
     registerIntegrationIpcHandlers(guardedApprovedWorkspaces),

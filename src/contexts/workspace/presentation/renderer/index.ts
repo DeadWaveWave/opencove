@@ -13,8 +13,4 @@ export {
 } from './store/workspaceDocumentCommands'
 export { useCanvasCommitProbe } from './components/shared/windowCommitProbe'
 export { createWorkerCapabilitiesReader } from './utils/workerCapabilitiesApi'
-export {
-  registerTerminalPreparationRecoveryPort,
-  terminalPreparationRecovery,
-} from './utils/terminalPreparationRecovery'
-export { approveWorkspaceRoot } from './utils/workspaceRootApprovalApi'
+export { approveWorkspaceRoot, killPreparedSession } from './utils/terminalPreparationApi'

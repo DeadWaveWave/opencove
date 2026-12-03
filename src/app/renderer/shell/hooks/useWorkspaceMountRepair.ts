@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore, type AppStoreState } from '../store/useAppStore'
-import {
-  repairWorkspaceSpaces,
-  terminalPreparationRecovery,
-} from '@contexts/workspace/presentation/renderer'
+import { repairWorkspaceSpaces } from '@contexts/workspace/presentation/renderer'
+import { recoverNodesAwaitingApproval } from './terminalPreparationRecovery'
 import type {
   WorkspaceSpaceState,
   WorkspaceState,
@@ -393,7 +391,7 @@ export function useWorkspaceMountRepair({
       if (!cancelled && didCreateMount) {
         notifyTopologyChanged()
         // mount.create approved the project root: windows that could not start in it start now.
-        void terminalPreparationRecovery.rootApproved().catch(() => undefined)
+        void recoverNodesAwaitingApproval().catch(() => undefined)
       }
 
       if (!cancelled) {

@@ -114,6 +114,17 @@ export function createPersistedWorkspaceApprovalGate(options: {
         await ensureHydrated()
         await options.approvedWorkspaces.registerRoot(rootPath)
       },
+      registerRoots: async rootPaths => {
+        await ensureHydrated()
+        const { approvedWorkspaces } = options
+        if (approvedWorkspaces.registerRoots) {
+          await approvedWorkspaces.registerRoots(rootPaths)
+          return
+        }
+        await Promise.all(
+          rootPaths.map(async rootPath => approvedWorkspaces.registerRoot(rootPath)),
+        )
+      },
       isPathApproved: async targetPath => {
         await ensureHydrated()
         return await options.approvedWorkspaces.isPathApproved(targetPath)

@@ -136,7 +136,10 @@ export async function prepareTerminalNode(options: {
       scrollback,
       terminalGeometry: options.node.terminalGeometry,
       workerBinding: launchContext.workerBinding,
-      executionDirectory: normalizeOptionalString(options.node.executionDirectory),
+      // The refused folder is named so the window shows, and approves, exactly it.
+      executionDirectory: approvedPathRequired
+        ? launchContext.workingDirectory
+        : normalizeOptionalString(options.node.executionDirectory),
       expectedDirectory: normalizeOptionalString(options.node.expectedDirectory),
       agent: null,
     })

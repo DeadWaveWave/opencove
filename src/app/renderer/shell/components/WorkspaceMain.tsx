@@ -7,6 +7,10 @@ import type { WorkspaceCanvasMessageTone } from '@contexts/workspace/presentatio
 import type { FocusRequest, ProjectContextMenuState } from '../types'
 import { useAppStore } from '../store/useAppStore'
 import { useActiveWorkspaceTarget, type ActiveWorkspaceTarget } from '../store/appStoreSelectors'
+import {
+  approveTerminalFolder,
+  retryTerminalPreparation,
+} from '../hooks/terminalPreparationRecovery'
 import { readAppliedTerminalDisplayCalibration } from '../hooks/useTerminalDisplayAlignmentLifecycle'
 import { WorkspaceEmptyState } from './WorkspaceEmptyState'
 
@@ -106,6 +110,8 @@ function WorkspaceMainComponent({
         readAgentSettings={readAgentSettings}
         terminalDisplayCalibration={terminalDisplayCalibration}
         readTerminalDisplayCalibration={readTerminalDisplayCalibration}
+        retryNodePreparation={retryTerminalPreparation}
+        approveNodeFolder={approveTerminalFolder}
         isFocusNodeTargetZoomPreviewing={isFocusNodeTargetZoomPreviewing}
         focusNodeId={focusNodeId}
         focusNodeInput={focusNodeInput}

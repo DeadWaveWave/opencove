@@ -9,7 +9,6 @@ import type { TerminalNodeData } from '../../types'
 import { isResumeSessionBindingVerified } from '../../utils/agentResumeBinding'
 import { resolveAgentPresentation } from '../../utils/agentPresentation'
 import { findLinkedTaskTitleForAgent, resolveAgentDisplayLabel } from '../../utils/agentTitle'
-import { terminalPreparationRecovery } from '../../utils/terminalPreparationRecovery'
 import { readNodePositionFromStoreState } from './nodePosition'
 import { useCanvasNodeCommands } from './nodeTypes.context'
 
@@ -43,6 +42,13 @@ function WorkspaceCanvasTerminalNodeTypeComponent({
   const scrollback = useScrollbackStore(state =>
     data.kind === 'agent' ? null : (state.scrollbackByNodeId[id] ?? data.scrollback ?? null),
   )
+  // A window that could not start: the folder it names (approving is offered only for the
+  // approval issue) and whether it can be retried. A running window offers neither.
+  const hasNoSession = data.sessionId.trim().length === 0
+  const approvalFolder = data.executionDirectory?.trim() || null
+  const canRetryPreparation =
+    hasNoSession &&
+    (data.recoveryIssue === 'approved_path_required' || (!data.agent && Boolean(data.lastError)))
   const getNodePosition = useCallback(() => {
     return readNodePositionFromStoreState(storeApi.getState(), id)
   }, [id, storeApi])
@@ -196,21 +202,18 @@ function WorkspaceCanvasTerminalNodeTypeComponent({
             }
           : undefined
       }
+      approvalFolder={approvalFolder}
       onApproveFolder={
-        data.recoveryIssue === 'approved_path_required'
+        data.recoveryIssue === 'approved_path_required' && approvalFolder
           ? async () => {
-              try {
-                await terminalPreparationRecovery.approveFolder(id)
-              } catch {
-                // The approval was refused or could not be made; the window keeps asking.
-              }
+              await terminalCommands.approveFolder(id, approvalFolder)
             }
           : undefined
       }
       onRetryPreparation={
-        data.recoveryIssue === 'approved_path_required'
+        canRetryPreparation
           ? async () => {
-              await terminalPreparationRecovery.retry(id)
+              await terminalCommands.retryPreparation(id)
             }
           : undefined
       }
