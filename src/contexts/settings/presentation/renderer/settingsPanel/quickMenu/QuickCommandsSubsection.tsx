@@ -1,22 +1,17 @@
 import React, { useCallback, useMemo, useState } from 'react'
-import { Button } from '@app/renderer/components/ui/Button'
 import { TextAreaField, TextField } from '@app/renderer/components/ui/TextField'
-import { Toggle } from '@app/renderer/components/ui/Toggle'
-import {
-  ChevronDownIcon,
-  ChevronUpIcon,
-  GlobeIcon,
-  PinIcon,
-  PlusIcon,
-  PowerIcon,
-  TerminalIcon,
-} from '@app/renderer/components/ui/pixelIcons'
+import { GlobeIcon, PinIcon, TerminalIcon } from '@app/renderer/components/ui/pixelIcons'
 import { useTranslation } from '@app/renderer/i18n'
 import type { QuickCommand } from '@contexts/settings/domain/agentSettings'
 import { CoveSelect } from '@app/renderer/components/CoveSelect'
 import { SettingsModule } from '../SettingsGroup'
 import { moveItem } from './moveItem'
-import { Dialog } from '@app/renderer/components/ui/Dialog'
+import {
+  SettingsEditableList,
+  SettingsEditorDialog,
+  SettingsEditorToggleField,
+  type SettingsEditableListRow,
+} from '../SettingsEditableList'
 
 type QuickCommandDraft = {
   id: string
@@ -150,12 +145,6 @@ export function QuickCommandsSubsection({
     closeCommandEditor()
   }, [closeCommandEditor, commandEditor, onChangeQuickCommands, quickCommands])
 
-  const canMoveCommandUp = useCallback((index: number) => index > 0, [])
-  const canMoveCommandDown = useCallback(
-    (index: number) => index < quickCommands.length - 1,
-    [quickCommands.length],
-  )
-
   const commandKindOptions = useMemo(
     () => [
       { value: 'terminal', label: t('settingsPanel.quickMenu.commands.kind.terminal') },
@@ -171,163 +160,95 @@ export function QuickCommandsSubsection({
     ? `settings-quick-command-pinned-${commandEditor.draft.id}`
     : 'settings-quick-command-pinned'
 
+  const rows: SettingsEditableListRow[] = quickCommands.map(command => ({
+    id: command.id,
+    icon:
+      command.kind === 'terminal' ? (
+        <TerminalIcon className="workspace-context-menu__icon" />
+      ) : (
+        <GlobeIcon className="workspace-context-menu__icon" />
+      ),
+    title: command.title,
+    subtitle:
+      command.kind === 'terminal'
+        ? t('settingsPanel.quickMenu.commands.kind.terminal')
+        : t('settingsPanel.quickMenu.commands.kind.url'),
+    toggles: [
+      {
+        key: 'enabled',
+        hint: t('settingsPanel.quickMenu.commands.enabled'),
+        label: `${command.title} ${t('settingsPanel.quickMenu.commands.enabled')}`,
+        checked: command.enabled,
+        onChange: checked =>
+          onChangeQuickCommands(
+            quickCommands.map(existing =>
+              existing.id === command.id ? { ...existing, enabled: checked } : existing,
+            ),
+          ),
+      },
+      {
+        key: 'pinned',
+        icon: <PinIcon className="settings-quick-menu__toggle-icon" />,
+        hint: t('settingsPanel.quickMenu.commands.pinned'),
+        label: `${command.title} ${t('settingsPanel.quickMenu.commands.pinned')}`,
+        checked: command.pinned,
+        onChange: checked =>
+          onChangeQuickCommands(
+            quickCommands.map(existing =>
+              existing.id === command.id ? { ...existing, pinned: checked } : existing,
+            ),
+          ),
+      },
+    ],
+  }))
+
+  const updateDraft = (changes: Partial<QuickCommandDraft>) => {
+    setCommandEditor(previous =>
+      previous ? { ...previous, draft: { ...previous.draft, ...changes }, hasError: false } : null,
+    )
+  }
+
   return (
     <SettingsModule
       id="settings-section-quick-commands"
       title={t('settingsPanel.quickMenu.commands.title')}
       description={t('settingsPanel.quickMenu.commands.help')}
     >
-      <div className="settings-list-container" data-testid="settings-quick-commands-list">
-        {quickCommands.map((command, index) => (
-          <div className="settings-list-item" key={command.id}>
-            <div className="settings-list-item__left" style={{ cursor: 'default' }}>
-              {command.kind === 'terminal' ? (
-                <TerminalIcon className="workspace-context-menu__icon" />
-              ) : (
-                <GlobeIcon className="workspace-context-menu__icon" />
-              )}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <span style={{ color: 'var(--cove-text)', fontWeight: 500 }}>{command.title}</span>
-                <span style={{ fontSize: '11px', color: 'var(--cove-text-muted)' }}>
-                  {command.kind === 'terminal'
-                    ? t('settingsPanel.quickMenu.commands.kind.terminal')
-                    : t('settingsPanel.quickMenu.commands.kind.url')}
-                </span>
-              </div>
-            </div>
-
-            <div className="settings-agent-order__actions">
-              <div
-                className="settings-quick-menu__toggle"
-                data-active={command.enabled ? 'true' : 'false'}
-                title={t('settingsPanel.quickMenu.commands.enabled')}
-              >
-                <PowerIcon className="settings-quick-menu__toggle-icon" />
-                <Toggle
-                  data-testid={`settings-quick-command-enabled-${command.id}`}
-                  checked={command.enabled}
-                  label={`${command.title} ${t('settingsPanel.quickMenu.commands.enabled')}`}
-                  onCheckedChange={checked => {
-                    onChangeQuickCommands(
-                      quickCommands.map(existing =>
-                        existing.id === command.id ? { ...existing, enabled: checked } : existing,
-                      ),
-                    )
-                  }}
-                />
-              </div>
-
-              <div
-                className="settings-quick-menu__toggle"
-                data-active={command.pinned ? 'true' : 'false'}
-                title={t('settingsPanel.quickMenu.commands.pinned')}
-              >
-                <PinIcon className="settings-quick-menu__toggle-icon" />
-                <Toggle
-                  data-testid={`settings-quick-command-pinned-${command.id}`}
-                  checked={command.pinned}
-                  label={`${command.title} ${t('settingsPanel.quickMenu.commands.pinned')}`}
-                  onCheckedChange={checked => {
-                    onChangeQuickCommands(
-                      quickCommands.map(existing =>
-                        existing.id === command.id ? { ...existing, pinned: checked } : existing,
-                      ),
-                    )
-                  }}
-                />
-              </div>
-
-              <button
-                type="button"
-                className="secondary settings-agent-order__action"
-                data-testid={`settings-quick-command-move-up-${command.id}`}
-                disabled={!canMoveCommandUp(index)}
-                aria-label={t('settingsPanel.agent.moveUp')}
-                onClick={() => onChangeQuickCommands(moveItem(quickCommands, index, index - 1))}
-              >
-                <ChevronUpIcon className="settings-agent-order__icon" />
-              </button>
-              <button
-                type="button"
-                className="secondary settings-agent-order__action"
-                data-testid={`settings-quick-command-move-down-${command.id}`}
-                disabled={!canMoveCommandDown(index)}
-                aria-label={t('settingsPanel.agent.moveDown')}
-                onClick={() => onChangeQuickCommands(moveItem(quickCommands, index, index + 1))}
-              >
-                <ChevronDownIcon className="settings-agent-order__icon" />
-              </button>
-
-              <Button
-                variant="secondary"
-                data-testid={`settings-quick-command-edit-${command.id}`}
-                onClick={() => openEditCommandEditor(command)}
-              >
-                {t('settingsPanel.quickMenu.edit')}
-              </Button>
-              <button
-                type="button"
-                className="secondary settings-list-item__remove"
-                data-testid={`settings-quick-command-remove-${command.id}`}
-                onClick={() => {
-                  onChangeQuickCommands(
-                    quickCommands.filter(existing => existing.id !== command.id),
-                  )
-                }}
-              >
-                {t('common.remove')}
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div style={{ marginTop: 12 }}>
-        <Button data-testid="settings-quick-command-add" onClick={openNewCommandEditor}>
-          <PlusIcon size={18} />
-          {t('settingsPanel.quickMenu.commands.add')}
-        </Button>
-      </div>
+      <SettingsEditableList
+        prefix="settings-quick-command"
+        listTestId="settings-quick-commands-list"
+        rows={rows}
+        addLabel={t('settingsPanel.quickMenu.commands.add')}
+        onAdd={openNewCommandEditor}
+        onEdit={id => {
+          const command = quickCommands.find(existing => existing.id === id)
+          if (command) {
+            openEditCommandEditor(command)
+          }
+        }}
+        onRemove={id => onChangeQuickCommands(quickCommands.filter(existing => existing.id !== id))}
+        onMove={(from, to) => onChangeQuickCommands(moveItem(quickCommands, from, to))}
+      />
 
       {commandEditor ? (
-        <Dialog
-          open
-          backdropClassName="cove-window-backdrop"
-          backdropTestId="settings-quick-command-editor-backdrop"
-          className="cove-window"
-          aria-label={
+        <SettingsEditorDialog
+          prefix="settings-quick-command"
+          title={
             commandEditor.mode === 'create'
               ? t('settingsPanel.quickMenu.commands.createTitle')
               : t('settingsPanel.quickMenu.commands.editTitle')
           }
-          onDismiss={() => {
-            closeCommandEditor()
-          }}
+          help={t('settingsPanel.quickMenu.commands.editorHelp')}
+          error={commandEditor.hasError ? t('settingsPanel.quickMenu.invalidForm') : null}
+          onDismiss={closeCommandEditor}
+          onSave={saveCommand}
         >
-          <h3>
-            {commandEditor.mode === 'create'
-              ? t('settingsPanel.quickMenu.commands.createTitle')
-              : t('settingsPanel.quickMenu.commands.editTitle')}
-          </h3>
-          <p className="cove-window__meta">{t('settingsPanel.quickMenu.commands.editorHelp')}</p>
-
           <TextField
             label={t('settingsPanel.quickMenu.commands.titleLabel')}
             id="settings-quick-command-title"
             value={commandEditor.draft.title}
             placeholder={t('settingsPanel.quickMenu.commands.titlePlaceholder')}
-            onChange={event => {
-              const value = event.target.value
-              setCommandEditor(previous =>
-                previous
-                  ? {
-                      ...previous,
-                      draft: { ...previous.draft, title: value },
-                      hasError: false,
-                    }
-                  : null,
-              )
-            }}
+            onChange={event => updateDraft({ title: event.target.value })}
           />
 
           <div className="cove-window__field-row">
@@ -339,18 +260,9 @@ export function QuickCommandsSubsection({
               testId="settings-quick-command-kind"
               value={commandEditor.draft.kind}
               options={commandKindOptions}
-              onChange={nextValue => {
-                const resolvedKind = nextValue === 'url' ? 'url' : 'terminal'
-                setCommandEditor(previous =>
-                  previous
-                    ? {
-                        ...previous,
-                        draft: { ...previous.draft, kind: resolvedKind },
-                        hasError: false,
-                      }
-                    : null,
-                )
-              }}
+              onChange={nextValue =>
+                updateDraft({ kind: nextValue === 'url' ? 'url' : 'terminal' })
+              }
             />
           </div>
 
@@ -360,18 +272,7 @@ export function QuickCommandsSubsection({
               id="settings-quick-command-command"
               value={commandEditor.draft.command}
               placeholder={t('settingsPanel.quickMenu.commands.commandPlaceholder')}
-              onChange={event => {
-                const value = event.target.value
-                setCommandEditor(previous =>
-                  previous
-                    ? {
-                        ...previous,
-                        draft: { ...previous.draft, command: value },
-                        hasError: false,
-                      }
-                    : null,
-                )
-              }}
+              onChange={event => updateDraft({ command: event.target.value })}
             />
           ) : (
             <TextField
@@ -379,86 +280,26 @@ export function QuickCommandsSubsection({
               id="settings-quick-command-url"
               value={commandEditor.draft.url}
               placeholder={t('settingsPanel.quickMenu.commands.urlPlaceholder')}
-              onChange={event => {
-                const value = event.target.value
-                setCommandEditor(previous =>
-                  previous
-                    ? { ...previous, draft: { ...previous.draft, url: value }, hasError: false }
-                    : null,
-                )
-              }}
+              onChange={event => updateDraft({ url: event.target.value })}
             />
           )}
 
-          <div className="cove-window__field-row">
-            <div className="cove-window__label-row">
-              <label htmlFor={enabledToggleId}>
-                {t('settingsPanel.quickMenu.commands.enabled')}
-              </label>
-              <Toggle
-                id={enabledToggleId}
-                checked={commandEditor.draft.enabled}
-                label={t('settingsPanel.quickMenu.commands.enabled')}
-                onCheckedChange={enabled => {
-                  setCommandEditor(previous =>
-                    previous
-                      ? { ...previous, draft: { ...previous.draft, enabled }, hasError: false }
-                      : null,
-                  )
-                }}
-              />
-            </div>
-            <span className="cove-window__hint">
-              {t('settingsPanel.quickMenu.commands.enabledHelp')}
-            </span>
-          </div>
+          <SettingsEditorToggleField
+            id={enabledToggleId}
+            label={t('settingsPanel.quickMenu.commands.enabled')}
+            hint={t('settingsPanel.quickMenu.commands.enabledHelp')}
+            checked={commandEditor.draft.enabled}
+            onChange={enabled => updateDraft({ enabled })}
+          />
 
-          <div className="cove-window__field-row">
-            <div className="cove-window__label-row">
-              <label htmlFor={pinnedToggleId}>{t('settingsPanel.quickMenu.commands.pinned')}</label>
-              <Toggle
-                id={pinnedToggleId}
-                checked={commandEditor.draft.pinned}
-                label={t('settingsPanel.quickMenu.commands.pinned')}
-                onCheckedChange={pinned => {
-                  setCommandEditor(previous =>
-                    previous
-                      ? { ...previous, draft: { ...previous.draft, pinned }, hasError: false }
-                      : null,
-                  )
-                }}
-              />
-            </div>
-            <span className="cove-window__hint">
-              {t('settingsPanel.quickMenu.commands.pinnedHelp')}
-            </span>
-          </div>
-
-          {commandEditor.hasError ? (
-            <p className="cove-window__error">{t('settingsPanel.quickMenu.invalidForm')}</p>
-          ) : null}
-
-          <div className="cove-window__actions">
-            <button
-              type="button"
-              className="cove-window__action cove-window__action--ghost"
-              onClick={() => {
-                closeCommandEditor()
-              }}
-            >
-              {t('common.cancel')}
-            </button>
-            <button
-              type="button"
-              className="cove-window__action cove-window__action--primary"
-              onClick={() => {
-                saveCommand()
-              }}
-            >
-              {t('common.save')}
-            </button>
-          </div>
-        </Dialog>
+          <SettingsEditorToggleField
+            id={pinnedToggleId}
+            label={t('settingsPanel.quickMenu.commands.pinned')}
+            hint={t('settingsPanel.quickMenu.commands.pinnedHelp')}
+            checked={commandEditor.draft.pinned}
+            onChange={pinned => updateDraft({ pinned })}
+          />
+        </SettingsEditorDialog>
       ) : null}
     </SettingsModule>
   )
