@@ -21,6 +21,17 @@ export function isSpaceOutsideWorkerMountError(error: unknown): boolean {
   return details?.reason === 'space_outside_worker_mount'
 }
 
+/**
+ * The translation key of the refusal above, or null for any other error. The one mapping every
+ * renderer error formatter reads (#892): the registry text is English only and must never reach a
+ * zh-CN window.
+ */
+export function spaceOutsideWorkerMountMessageKey(
+  error: unknown,
+): 'messages.spaceOutsideWorkerMount' | null {
+  return isSpaceOutsideWorkerMountError(error) ? 'messages.spaceOutsideWorkerMount' : null
+}
+
 /** Expose error codes and fixed lifecycle text, never private process argv/env from errors. */
 export function publicTerminalSpawnError(error: unknown, fallback: AppErrorCode) {
   const application = publicTerminalSpawnApplicationError(error)

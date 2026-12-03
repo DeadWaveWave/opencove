@@ -1,9 +1,5 @@
 import type { Node, ReactFlowInstance } from '@xyflow/react'
-import {
-  translate,
-  translateSpaceOutsideWorkerMountError,
-  type TranslateFn,
-} from '@app/renderer/i18n'
+import { translate, type TranslateFn } from '@app/renderer/i18n'
 import { AGENT_PROVIDER_LABEL, type AgentProvider } from '@contexts/settings/domain/agentSettings'
 import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
 import { useAppStore } from '@app/renderer/shell/store/useAppStore'
@@ -12,7 +8,10 @@ import {
   isAppErrorDescriptor,
   OpenCoveAppError,
 } from '@shared/errors/appError'
-import { isSpaceOutsideWorkerMountError } from '@shared/errors/terminalSpawnError'
+import {
+  isSpaceOutsideWorkerMountError,
+  spaceOutsideWorkerMountMessageKey,
+} from '@shared/errors/terminalSpawnError'
 import type { Point, Size, TaskPriority, TerminalNodeData, WorkspaceSpaceState } from '../../types'
 import { providerTitlePrefix } from '../../utils/agentTitle'
 import { TASK_PRIORITIES } from './constants'
@@ -404,9 +403,9 @@ export function toMountBindingFailureMessage(
 
 export function toErrorMessage(error: unknown): string {
   if (error instanceof OpenCoveAppError || isAppErrorDescriptor(error)) {
-    const outsideWorkerMount = translateSpaceOutsideWorkerMountError(error)
-    if (outsideWorkerMount) {
-      return outsideWorkerMount
+    const outsideWorkerMountKey = spaceOutsideWorkerMountMessageKey(error)
+    if (outsideWorkerMountKey) {
+      return translate(outsideWorkerMountKey)
     }
     if (error.code === 'agent.managed_launch_commit_failed') {
       return translate('messages.managedAgentLaunchUncertain')
