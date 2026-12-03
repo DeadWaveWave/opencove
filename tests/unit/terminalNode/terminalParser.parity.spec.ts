@@ -8,6 +8,7 @@ import {
   readCellGrid,
   writeAndWait,
 } from '../../support/terminalParserHarness'
+import { syncTerminalWindowsPty } from '../../../src/shared/terminal/xtermParser'
 
 const GRID = { cols: 24, rows: 8 }
 
@@ -53,6 +54,42 @@ describe('both parsers share the ConPTY wrapping heuristics', () => {
 
     expect(readCellGrid(mirror)).toEqual(readCellGrid(renderer.terminal))
     expect(readCellGrid(renderer.terminal).wrapped.slice(0, 2)).toEqual([false, true])
+  })
+})
+
+describe('the renderer takes windowsPty from the PTY host, not from its own machine', () => {
+  const OLD_CONPTY = { backend: 'conpty', buildNumber: 19045 } as const
+  const FULL_ROW_THEN_LINE = `${'A'.repeat(GRID.cols)}\r\nB`
+
+  async function rendererAfterHostSync(options: {
+    host: typeof OLD_CONPTY | null
+    clientMeta: typeof OLD_CONPTY | null
+  }) {
+    const { session, terminal: mirror } = await mirrorAfter(FULL_ROW_THEN_LINE, GRID, options.host)
+    disposers.push(() => session.dispose())
+    const renderer = createRendererTerminal({ ...GRID, windowsPty: options.clientMeta })
+    disposers.push(renderer.dispose)
+    // The renderer receives the mirror's own report, as it does through the presentation snapshot.
+    const snapshot = await session.snapshot()
+    syncTerminalWindowsPty(renderer.terminal, snapshot.windowsPty)
+    await writeAndWait(renderer.terminal, FULL_ROW_THEN_LINE)
+    return { mirror, renderer: renderer.terminal }
+  }
+
+  it('a macOS client on a Windows host wraps as the host mirror does', async () => {
+    const { mirror, renderer } = await rendererAfterHostSync({ host: OLD_CONPTY, clientMeta: null })
+
+    expect(renderer.options.windowsPty).toEqual(OLD_CONPTY)
+    expect(readCellGrid(renderer)).toEqual(readCellGrid(mirror))
+    expect(readCellGrid(renderer).wrapped.slice(0, 2)).toEqual([false, true])
+  })
+
+  it('a Windows client on a Linux host wraps as the host mirror does', async () => {
+    const { mirror, renderer } = await rendererAfterHostSync({ host: null, clientMeta: OLD_CONPTY })
+
+    expect(renderer.options.windowsPty?.backend).toBeUndefined()
+    expect(readCellGrid(renderer)).toEqual(readCellGrid(mirror))
+    expect(readCellGrid(renderer).wrapped.slice(0, 2)).toEqual([false, false])
   })
 })
 

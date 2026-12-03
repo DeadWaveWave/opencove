@@ -167,6 +167,7 @@ export interface OpenCoveApi {
     runtime: 'electron' | 'browser'
     platform: string
     mainPid: number | null
+    /** This client's own ConPTY: the default until the PTY host answers, and when it does not. */
     windowsPty: import('../../shared/contracts/dto').TerminalWindowsPty | null
   }
   debug?: {

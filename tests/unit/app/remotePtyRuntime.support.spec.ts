@@ -51,6 +51,43 @@ describe('remotePtyRuntime support', () => {
     expect(snapshot.geometryRevision).toBe(9)
   })
 
+  describe('windowsPty on a remote presentation snapshot', () => {
+    const base = {
+      appliedSeq: 4,
+      presentationRevision: 5,
+      cols: 100,
+      rows: 32,
+      bufferKind: 'normal',
+      cursor: { x: 1, y: 2 },
+      serializedScreen: 'ready',
+    }
+
+    it('keeps the ConPTY object', () => {
+      const snapshot = parsePresentationSnapshot('session-1', {
+        ...base,
+        windowsPty: { backend: 'conpty', buildNumber: 19045 },
+      })
+
+      expect(snapshot.windowsPty).toEqual({ backend: 'conpty', buildNumber: 19045 })
+    })
+
+    it('keeps an explicit null as the host answer', () => {
+      const snapshot = parsePresentationSnapshot('session-1', { ...base, windowsPty: null })
+
+      expect(snapshot.windowsPty).toBeNull()
+    })
+
+    it.each([
+      ['absent', {}],
+      ['a string', { windowsPty: 'conpty' }],
+      ['a malformed object', { windowsPty: { backend: 'conpty', buildNumber: 'x' } }],
+    ])('leaves the field out when it is %s', (_name, extra) => {
+      const snapshot = parsePresentationSnapshot('session-1', { ...base, ...extra })
+
+      expect('windowsPty' in snapshot).toBe(false)
+    })
+  })
+
   it('preserves structured remote control-surface errors', async () => {
     vi.stubGlobal(
       'fetch',

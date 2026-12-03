@@ -117,9 +117,18 @@ export class PtyStreamHub {
     }
 
     const created = createSessionState(sessionId)
+    this.applyHostWindowsPty(created)
 
     this.sessions.set(sessionId, created)
     return created
+  }
+
+  /** The mirror describes the PTY host, which is another machine for a remote-routed session. */
+  private applyHostWindowsPty(session: SessionState): void {
+    const hostWindowsPty = this.ptyRuntime.getSessionWindowsPty?.(session.sessionId)
+    if (hostWindowsPty !== undefined) {
+      session.presentationSession.setWindowsPty(hostWindowsPty)
+    }
   }
 
   public async drainRecoveryOperations(): Promise<void> {
@@ -239,6 +248,8 @@ export class PtyStreamHub {
       session,
       replayWindowMaxBytes: this.replayWindowMaxBytes,
       onChunk: (seq, data) => {
+        // The handshake can arrive after the mirror was created; no chunk is parsed with a stale value.
+        this.applyHostWindowsPty(session)
         void session.presentationSession.applyOutput(seq, data)
         this.broadcast.data(session.sessionId, seq, data)
       },
@@ -315,6 +326,7 @@ export class PtyStreamHub {
     }
 
     this.flushSession(session)
+    this.applyHostWindowsPty(session)
     const snapshot = await snapshotSessionPresentation(session)
     return {
       ...snapshot,

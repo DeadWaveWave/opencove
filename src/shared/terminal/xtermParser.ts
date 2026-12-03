@@ -44,3 +44,25 @@ export function activateTerminalParserAddons(terminal: Terminal): void {
   terminal.loadAddon(new Unicode11Addon())
   terminal.unicode.activeVersion = TERMINAL_UNICODE_VERSION
 }
+
+/**
+ * Applies the PTY host's ConPTY answer to a terminal built before it was known. `undefined` is "the
+ * host did not say" and changes nothing; `null` is a host without ConPTY. An equal value is not
+ * written, so a terminal on the PTY host's own machine is never touched.
+ */
+export function syncTerminalWindowsPty(
+  terminal: Pick<Terminal, 'options'>,
+  hostWindowsPty: TerminalWindowsPty | null | undefined,
+): void {
+  if (hostWindowsPty === undefined) {
+    return
+  }
+  const current = terminal.options.windowsPty
+  if (
+    current?.backend === hostWindowsPty?.backend &&
+    current?.buildNumber === hostWindowsPty?.buildNumber
+  ) {
+    return
+  }
+  terminal.options.windowsPty = hostWindowsPty ? { ...hostWindowsPty } : {}
+}
