@@ -59,11 +59,7 @@ describe.runIf(isWindows)('Windows launchers run by Git Bash, PowerShell and cmd
   beforeAll(() => {
     scratch = mkdtempSync(join(tmpdir(), 'opencove-gitbash-'))
     node = join(scratch, 'node.exe')
-    try {
-      linkSync(process.execPath, node)
-    } catch {
-      copyFileSync(process.execPath, node)
-    }
+    placeExecutable(process.execPath, node)
     // The stand-in never loads the (nonexistent) CLI entry: this preload reports and exits first.
     preload = join(scratch, 'preload.cjs')
     writeFileSync(
@@ -76,6 +72,17 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
 
   afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }))
 
+  // Every test places the stand-in executable through here. A hard link costs nothing; a copy of
+  // node.exe (about 80 MB, scanned again as a new executable) took 0.6 to 1.2 s on a green Windows
+  // runner and over 5 s on a slow one (run 47139283248), past Vitest's default test timeout.
+  function placeExecutable(source: string, target: string): void {
+    try {
+      linkSync(source, target)
+    } catch {
+      copyFileSync(source, target)
+    }
+  }
+
   // Everything Install CLI writes next to each other, as the installer writes it.
   async function publish(launcher: string, electron: string, script: string): Promise<void> {
     await publishWindowsLaunchers(launcher, electron, script)
@@ -86,11 +93,7 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
     mkdirSync(join(root, 'bin'), { recursive: true })
     mkdirSync(join(root, 'app'), { recursive: true })
     const electron = join(root, 'app', 'node.exe')
-    try {
-      linkSync(node, electron)
-    } catch {
-      copyFileSync(node, electron)
-    }
+    placeExecutable(node, electron)
     return { launcher: join(root, 'bin', 'opencove.cmd'), electron, root }
   }
 
@@ -201,7 +204,7 @@ process.exit(Number(process.env.STANDIN_EXIT || 0))`,
     mkdirSync(dirname(launcher), { recursive: true })
     mkdirSync(app, { recursive: true })
     const electron = join(app, 'node.exe')
-    copyFileSync(node, electron)
+    placeExecutable(node, electron)
     const script = join(app, 'resources', 'app.asar', 'out', 'cli', 'opencove.mjs')
     await publish(launcher, electron, script)
 
