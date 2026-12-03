@@ -246,6 +246,9 @@ describe('OpenTargetStore', () => {
 
       const read = store.read()
       const write = store.write([sample])
+      // Without a shared queue the write would finish while the read is still held; with it, the
+      // write waits behind the read, so only wait for it for a moment.
+      await Promise.race([write, new Promise(resolve => setTimeout(resolve, 100))])
       releaseRead()
       await Promise.all([read, write])
 
