@@ -452,7 +452,7 @@ describe('node control application use cases', () => {
         }),
       ).rejects.toMatchObject({
         code: 'common.invalid_input',
-        params: { reason: 'space_outside_worker_mount' },
+        details: { reason: 'space_outside_worker_mount' },
       })
     }
 

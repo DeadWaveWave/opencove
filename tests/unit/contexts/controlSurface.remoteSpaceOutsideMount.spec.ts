@@ -4,7 +4,10 @@ import { registerSessionHandlers } from '../../../src/app/main/controlSurface/ha
 import { registerSessionStreamingHandlers } from '../../../src/app/main/controlSurface/handlers/sessionStreamingHandlers'
 import { createSessionNodeResolver } from '../../../src/app/main/controlSurface/handlers/sessionNodeResolver'
 import { resolvePluginTarget } from '../../../src/app/main/controlSurface/handlers/pluginTargetResolution'
-import { resolvePrepareOrReviveLaunchContext } from '../../../src/app/main/controlSurface/handlers/sessionPrepareOrReviveTerminalSpawn'
+import {
+  resolvePrepareOrReviveLaunchContext,
+  spawnFallbackTerminal,
+} from '../../../src/app/main/controlSurface/handlers/sessionPrepareOrReviveTerminalSpawn'
 import type { ControlSurfaceContext } from '../../../src/app/main/controlSurface/types'
 import type { PtyStreamHub } from '../../../src/app/main/controlSurface/ptyStream/ptyStreamHub'
 import {
@@ -220,5 +223,31 @@ describe('a remote Space outside its Worker mount (Main)', () => {
 
     expect(context.resolution).toBe('outside_mount')
     expect(context.reason).toBe('space_outside_worker_mount')
+  })
+
+  it('never spawns a fallback terminal for such a legacy node, whoever asks', async () => {
+    const state = appStateOf('/srv/elsewhere')
+    const workspace = state.workspaces[0]
+    const invoke = vi.fn(async (_ctx: unknown, request: { id: string }) =>
+      request.id === 'mount.list'
+        ? { ok: true, value: { projectId: 'ws1', mounts: [mountOf('worker-1')] } }
+        : { ok: true, value: { sessionId: 'must-not-spawn' } },
+    )
+
+    await expect(
+      spawnFallbackTerminal({
+        controlSurface: { invoke } as never,
+        ctx,
+        workspace: workspace as never,
+        node: { id: 'node-1', kind: 'terminal' } as never,
+        space: workspace.spaces[0] as never,
+        cwd: '/srv/elsewhere',
+        profileId: null,
+      }),
+    ).rejects.toMatchObject({
+      code: 'common.invalid_input',
+      details: { reason: 'space_outside_worker_mount' },
+    })
+    expect(invoke.mock.calls.map(([, request]) => request.id)).toEqual(['mount.list'])
   })
 })
