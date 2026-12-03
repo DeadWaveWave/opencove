@@ -7,6 +7,7 @@ import { createControlSurface } from '@app/main/controlSurface/controlSurface'
 import { registerSyncHandlers } from '@app/main/controlSurface/handlers/syncHandlers'
 import { stateWithAgent, tupleA, tupleB } from './managedClaudeResumeBindingFixtures'
 import { staleManagedPublication } from '../../support/convergence/staleManagedPublication'
+import { approveNoRoots } from '../../support/stateRootApproval'
 
 let store: Awaited<ReturnType<typeof createPersistenceStore>> | undefined
 afterEach(() => {
@@ -54,7 +55,7 @@ describeWithElectronNativeModules('managed Claude convergence correction precond
           })
         }
         const control = createControlSurface()
-        registerSyncHandlers(control, async () => s)
+        registerSyncHandlers(control, async () => s, approveNoRoots)
         const result = await control.invoke(
           createControlSurfaceHttpServerContext({
             enableWebShell: false,
@@ -129,7 +130,7 @@ describeWithElectronNativeModules('managed Claude adapter correction provenance'
       const canonical = (await s.readAppStateSnapshot!())!
       const proposed = staleManagedPublication(canonical.state, 'agent', 1300)
       const control = createControlSurface()
-      registerSyncHandlers(control, async () => s)
+      registerSyncHandlers(control, async () => s, approveNoRoots)
       const ctx = createControlSurfaceHttpServerContext({
         enableWebShell: false,
         ptyProtocolVersion: 1,

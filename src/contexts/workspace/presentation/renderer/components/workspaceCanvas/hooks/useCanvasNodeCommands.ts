@@ -39,6 +39,8 @@ export function useComposedCanvasNodeCommands({
   reloadAgentSession,
   listAgentSessions,
   switchAgentSession,
+  retryPreparation,
+  approveFolder,
   updateNoteText,
   renameNoteTitle,
   convertNoteToTask,
@@ -74,6 +76,8 @@ export function useComposedCanvasNodeCommands({
   reloadAgentSession: CanvasTerminalCommands['reloadAgentSession']
   listAgentSessions: CanvasTerminalCommands['listAgentSessions']
   switchAgentSession: CanvasTerminalCommands['switchAgentSession']
+  retryPreparation: CanvasTerminalCommands['retryPreparation']
+  approveFolder: CanvasTerminalCommands['approveFolder']
   updateNoteText: CanvasNoteCommands['updateText']
   renameNoteTitle: CanvasNoteCommands['renameTitle']
   convertNoteToTask: CanvasNoteCommands['convertToTask']
@@ -125,13 +129,17 @@ export function useComposedCanvasNodeCommands({
       reloadAgentSession,
       listAgentSessions,
       switchAgentSession,
+      retryPreparation,
+      approveFolder,
     }),
     [
       clearAgentOverlay,
       copyLastAgentMessage,
       listAgentSessions,
+      approveFolder,
       recordCommandRun,
       reloadAgentSession,
+      retryPreparation,
       renameTerminalTitle,
       switchAgentSession,
       updateScrollback,

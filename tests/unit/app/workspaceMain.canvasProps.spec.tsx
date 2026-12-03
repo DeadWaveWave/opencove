@@ -22,6 +22,10 @@ vi.mock('../../../src/contexts/workspace/presentation/renderer/components/Worksp
 })
 
 import { WorkspaceMain } from '../../../src/app/renderer/shell/components/WorkspaceMain'
+import {
+  approveTerminalFolder,
+  retryTerminalPreparation,
+} from '../../../src/app/renderer/shell/hooks/terminalPreparationRecovery'
 
 function createWorkspace(id: string): WorkspaceState {
   return {
@@ -45,6 +49,32 @@ afterEach(() => {
 })
 
 describe('WorkspaceMain canvas props', () => {
+  // #427: the canvas's terminal commands act through the shell's recovery, one function each for
+  // as long as the shell lives, so they never renew the canvas.
+  it('hands the canvas the shell recovery functions', () => {
+    render(
+      <WorkspaceMain
+        activeWorkspace={createWorkspace('workspace-1')}
+        agentSettings={DEFAULT_AGENT_SETTINGS}
+        terminalDisplayCalibration={null}
+        focusRequest={null}
+        isFocusNodeTargetZoomPreviewing={false}
+        shortcutsEnabled
+        onAddWorkspace={vi.fn()}
+        onShowMessage={vi.fn()}
+        onAppendSpaceArchiveRecord={vi.fn()}
+        onMinimapVisibilityChange={vi.fn()}
+        onChangePreserveWindowSizesOnArrange={vi.fn()}
+        onActiveSpaceChange={vi.fn()}
+        onOpenProjectContextMenu={vi.fn()}
+      />,
+    )
+
+    const props = workspaceCanvasRenderSpy.mock.calls[0]![0] as Record<string, unknown>
+    expect(props.retryNodePreparation).toBe(retryTerminalPreparation)
+    expect(props.approveNodeFolder).toBe(approveTerminalFolder)
+  })
+
   it('does not re-render the canvas when WorkspaceMain re-renders for a prop the canvas does not take', () => {
     const props = {
       activeWorkspace: createWorkspace('workspace-1'),

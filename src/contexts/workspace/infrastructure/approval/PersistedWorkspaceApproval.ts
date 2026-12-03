@@ -1,44 +1,10 @@
-import { normalizePersistedAppState } from '../../../../platform/persistence/sqlite/normalize'
+import {
+  listPersistedWorkspaceApprovalRoots,
+  normalizeRootPath,
+} from '../../../../platform/persistence/sqlite/stateRootApproval'
 import type { ApprovedWorkspaceStore } from './ApprovedWorkspaceStore'
 
-function normalizeRootPath(value: unknown): string | null {
-  if (typeof value !== 'string') {
-    return null
-  }
-
-  const trimmed = value.trim()
-  return trimmed.length > 0 ? trimmed : null
-}
-
-export function listPersistedWorkspaceApprovalRoots(appState: unknown): string[] {
-  const normalized = normalizePersistedAppState(appState)
-  if (!normalized) {
-    return []
-  }
-
-  const seen = new Set<string>()
-  const roots: string[] = []
-
-  for (const workspace of normalized.workspaces) {
-    const rootPath = normalizeRootPath(workspace.path)
-    if (rootPath && !seen.has(rootPath)) {
-      seen.add(rootPath)
-      roots.push(rootPath)
-    }
-
-    for (const space of workspace.spaces) {
-      const directoryPath = normalizeRootPath(space.directoryPath)
-      if (!directoryPath || seen.has(directoryPath)) {
-        continue
-      }
-
-      seen.add(directoryPath)
-      roots.push(directoryPath)
-    }
-  }
-
-  return roots
-}
+export { listPersistedWorkspaceApprovalRoots }
 
 const HYDRATION_RETRY_BACKOFF_MS = 250
 
@@ -147,6 +113,17 @@ export function createPersistedWorkspaceApprovalGate(options: {
       registerRoot: async rootPath => {
         await ensureHydrated()
         await options.approvedWorkspaces.registerRoot(rootPath)
+      },
+      registerRoots: async rootPaths => {
+        await ensureHydrated()
+        const { approvedWorkspaces } = options
+        if (approvedWorkspaces.registerRoots) {
+          await approvedWorkspaces.registerRoots(rootPaths)
+          return
+        }
+        await Promise.all(
+          rootPaths.map(async rootPath => approvedWorkspaces.registerRoot(rootPath)),
+        )
       },
       isPathApproved: async targetPath => {
         await ensureHydrated()

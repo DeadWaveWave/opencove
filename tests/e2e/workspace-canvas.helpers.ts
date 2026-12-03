@@ -255,7 +255,14 @@ export async function seedWorkspaceState(
     workspaces: SeedWorkspace[]
     settings?: unknown
   },
+  options?: {
+    // Default true: the seed goes through the raw write, which approves the state roots (workspace
+    // paths and Space directories, #427). Pass false to seed through the renderer's writeAppState,
+    // which never approves roots, in the desktop's Worker mode too.
+    approveRoots?: boolean
+  },
 ): Promise<void> {
+  const approveRoots = options?.approveRoots ?? true
   const seededState = {
     formatVersion: 1,
     activeWorkspaceId: payload.activeWorkspaceId,
@@ -286,13 +293,22 @@ export async function seedWorkspaceState(
     let writeResult: WriteWorkspaceStateResult
     try {
       writeResult = await window.evaluate(
-        async ({ state, viewStateKey }) => {
+        async ({ state, viewStateKey, approve }) => {
           window.localStorage.removeItem(viewStateKey)
-          return await window.opencoveApi.persistence.writeWorkspaceStateRaw({
-            raw: JSON.stringify(state),
+          if (approve) {
+            return await window.opencoveApi.persistence.writeWorkspaceStateRaw({
+              raw: JSON.stringify(state),
+            })
+          }
+
+          const snapshot = await window.opencoveApi.persistence.readAppState()
+          return await window.opencoveApi.persistence.writeAppState({
+            state,
+            baseRevision: snapshot.revision,
+            allowEmptyWorkspaceOverwrite: true,
           })
         },
-        { state: seededState, viewStateKey: viewStateStorageKey },
+        { state: seededState, viewStateKey: viewStateStorageKey, approve: approveRoots },
       )
     } catch (error) {
       if (isRetryableNavigationError(error)) {
@@ -431,30 +447,37 @@ export async function clearAndSeedWorkspace(
     settings?: unknown
     spaces?: SeedWorkspace['spaces']
     activeSpaceId?: string | null
+    approveRoots?: boolean
   },
 ): Promise<void> {
-  await seedWorkspaceState(window, {
-    activeWorkspaceId: seededWorkspaceId,
-    workspaces: [
-      {
-        id: seededWorkspaceId,
-        name: path.basename(testWorkspacePath),
-        path: testWorkspacePath,
-        nodes,
-        ...(options?.spaces ? { spaces: options.spaces } : {}),
-        ...(options && 'activeSpaceId' in options ? { activeSpaceId: options.activeSpaceId } : {}),
-      },
-    ],
-    settings:
-      options?.settings && typeof options.settings === 'object' && options.settings !== null
-        ? {
-            standardWindowSizeBucket: 'regular',
-            ...options.settings,
-          }
-        : {
-            standardWindowSizeBucket: 'regular',
-          },
-  })
+  await seedWorkspaceState(
+    window,
+    {
+      activeWorkspaceId: seededWorkspaceId,
+      workspaces: [
+        {
+          id: seededWorkspaceId,
+          name: path.basename(testWorkspacePath),
+          path: testWorkspacePath,
+          nodes,
+          ...(options?.spaces ? { spaces: options.spaces } : {}),
+          ...(options && 'activeSpaceId' in options
+            ? { activeSpaceId: options.activeSpaceId }
+            : {}),
+        },
+      ],
+      settings:
+        options?.settings && typeof options.settings === 'object' && options.settings !== null
+          ? {
+              standardWindowSizeBucket: 'regular',
+              ...options.settings,
+            }
+          : {
+              standardWindowSizeBucket: 'regular',
+            },
+    },
+    options && 'approveRoots' in options ? { approveRoots: options.approveRoots } : undefined,
+  )
 }
 
 export async function clickCreateSpaceFromSelectionContextMenu(

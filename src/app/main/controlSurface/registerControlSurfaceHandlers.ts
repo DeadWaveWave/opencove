@@ -44,6 +44,7 @@ import type {
 import { readSshConfigHosts } from './topology/sshConfigReader'
 import type { AgentProviderRegistry } from '../../../contexts/agent/application/services/AgentProviderRegistry'
 import type { TerminalAgentActivityEnvironmentService } from '../../../contexts/agent/infrastructure/terminal-activity/TerminalAgentActivityEnvironmentService'
+import { createStateRootApprover } from '../../../platform/persistence/sqlite/stateRootApproval'
 
 export function registerControlSurfaceHandlers(
   controlSurface: ControlSurface,
@@ -203,6 +204,7 @@ export function registerControlSurfaceHandlers(
     publishSyncEvent: deps.publishSyncEvent,
   })
   registerSyncHandlers(controlSurface, deps.getPersistenceStore, {
+    approveStateRoots: createStateRootApprover(deps.approvedWorkspaces),
     onStatePersisted: deps.onStatePersisted,
   })
 }

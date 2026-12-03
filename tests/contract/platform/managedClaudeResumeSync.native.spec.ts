@@ -16,6 +16,7 @@ import { registerPersistenceIpcHandlers } from '../../../src/platform/persistenc
 import { IPC_CHANNELS } from '../../../src/shared/contracts/ipc'
 import { invokeHandledIpc } from '../ipc/ipcTestUtils'
 import { tupleA, tupleB, stateWithAgent } from './managedClaudeResumeBindingFixtures'
+import { approveNoRoots } from '../../support/stateRootApproval'
 
 const handlers = vi.hoisted(() => new Map<string, (...args: unknown[]) => unknown>())
 vi.mock('electron', () => ({
@@ -61,7 +62,7 @@ describeWithElectronNativeModules('managed Claude resume persistence boundaries'
     const seen = vi.fn(async (_state: unknown) => {
       await store.writeAppState(stateWithAgent())
     })
-    registerSyncHandlers(control, async () => store, { onStatePersisted: seen })
+    registerSyncHandlers(control, async () => store, { ...approveNoRoots, onStatePersisted: seen })
     const result = await control.invoke(ctx, {
       kind: 'command',
       id: 'sync.writeState',
@@ -77,7 +78,7 @@ describeWithElectronNativeModules('managed Claude resume persistence boundaries'
     await own()
     const seen = vi.fn(async (_state: unknown) => {})
     const control = createControlSurface()
-    registerSyncHandlers(control, async () => store, { onStatePersisted: seen })
+    registerSyncHandlers(control, async () => store, { ...approveNoRoots, onStatePersisted: seen })
     const result = await control.invoke(ctx, {
       kind: 'command',
       id: 'sync.writeWorkspaceStateRaw',
@@ -91,8 +92,8 @@ describeWithElectronNativeModules('managed Claude resume persistence boundaries'
   })
   it('preserves no-ledger persisted bytes and exposes only additive wire fields for all writes', async () => {
     const control = createControlSurface()
-    registerSyncHandlers(control, async () => store)
-    registerPersistenceIpcHandlers(async () => store)
+    registerSyncHandlers(control, async () => store, approveNoRoots)
+    registerPersistenceIpcHandlers(async () => store, approveNoRoots)
     const state = stateWithAgent()
     const revised = await control.invoke(ctx, {
       kind: 'command',
@@ -121,7 +122,7 @@ describeWithElectronNativeModules('managed Claude resume persistence boundaries'
   })
   it('corrects IPC writes and returns typed identity failures through IPC and revisioned sync', async () => {
     await own()
-    registerPersistenceIpcHandlers(async () => store)
+    registerPersistenceIpcHandlers(async () => store, approveNoRoots)
     expect(
       await invokeHandledIpc(handlers.get(IPC_CHANNELS.persistenceWriteAppState), null, {
         state: stateWithAgent(),
@@ -143,7 +144,7 @@ describeWithElectronNativeModules('managed Claude resume persistence boundaries'
       error: { code: 'persistence.owned_node_identity_conflict' },
     })
     const control = createControlSurface()
-    registerSyncHandlers(control, async () => store)
+    registerSyncHandlers(control, async () => store, approveNoRoots)
     expect(
       await control.invoke(ctx, {
         kind: 'command',
@@ -188,7 +189,7 @@ describeWithElectronNativeModules('managed Claude resume persistence boundaries'
       code: 'persistence.unavailable',
     })
     const control = createControlSurface()
-    registerSyncHandlers(control, async () => closed)
+    registerSyncHandlers(control, async () => closed, approveNoRoots)
     const result = await control.invoke(ctx, { kind: 'query', id: 'sync.state', payload: null })
     expect(result).toMatchObject({ ok: false, error: { code: 'persistence.unavailable' } })
   })

@@ -391,7 +391,15 @@ export interface PreparedRuntimeAgentResult {
   agentFullAccess?: boolean
 }
 
-export type AgentRecoveryIssue = 'codex_writer_locked' | 'remote_worker_unavailable'
+/**
+ * Why a runtime node (agent or terminal) could not be started on preparation, as a state the window
+ * can present and act on. `approved_path_required`: the folder it starts in is not an approved
+ * workspace root yet (#427); it starts after the folder is approved.
+ */
+export type AgentRecoveryIssue =
+  | 'codex_writer_locked'
+  | 'remote_worker_unavailable'
+  | 'approved_path_required'
 
 export interface PreparedRuntimeNodeResult {
   managedClaudeBinding?: ManagedClaudeBindingObservation

@@ -144,8 +144,27 @@ async function writeSnapshot(filePath: string, roots: string[]): Promise<string 
   }
 }
 
+function isApprovedOrCovered(approvedRoots: ReadonlySet<string>, rootPath: string): boolean {
+  let current = rootPath
+  for (;;) {
+    if (approvedRoots.has(current)) {
+      return true
+    }
+    const parent = dirname(current)
+    if (parent === current) {
+      return false
+    }
+    current = parent
+  }
+}
+
 export interface ApprovedWorkspaceStore {
   registerRoot: (rootPath: string) => Promise<void>
+  /**
+   * Approves many roots with one snapshot write. A root already approved, or inside an approved
+   * root, is skipped: it changes no answer of `isPathApproved`.
+   */
+  registerRoots?: (rootPaths: string[]) => Promise<void>
   isPathApproved: (targetPath: string) => Promise<boolean>
 }
 
@@ -238,6 +257,34 @@ export function createApprovedWorkspaceStoreForPath(
         }
         approvedRoots.add(normalized)
         await persist()
+      })
+    },
+    registerRoots: async rootPaths => {
+      const trimmed = [...new Set(rootPaths.map(rootPath => rootPath.trim()))].filter(
+        rootPath => rootPath.length > 0,
+      )
+      if (trimmed.length === 0) {
+        return
+      }
+
+      await loadOnce()
+
+      const normalized = [...new Set(await Promise.all(trimmed.map(normalizePathForComparison)))]
+      // Shortest first, so a root inside another new root is covered by it. Each check walks the
+      // path's ancestors against the set: no pairwise comparison between roots.
+      normalized.sort((left, right) => left.length - right.length)
+      await enqueueIo(async () => {
+        let added = false
+        for (const rootPath of normalized) {
+          if (isApprovedOrCovered(approvedRoots, rootPath)) {
+            continue
+          }
+          approvedRoots.add(rootPath)
+          added = true
+        }
+        if (added) {
+          await persist()
+        }
       })
     },
     isPathApproved: async targetPath => {

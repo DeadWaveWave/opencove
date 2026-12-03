@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import type { Edge, Node, ReactFlowInstance } from '@xyflow/react'
 import type { TerminalNodeData } from '../../../types'
 import type { CanvasNodeCommands } from '../nodeCommands'
@@ -29,6 +30,7 @@ export function useCanvasNodeCommandsFromSources({
   taskUi,
   roleActions,
   noteToTask,
+  terminalPreparation,
 }: {
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
   readAgentSettings: WorkspaceCanvasProps['readAgentSettings']
@@ -70,7 +72,27 @@ export function useCanvasNodeCommandsFromSources({
   >
   roleActions: Pick<Result<typeof useWorkspaceCanvasRoleActions>, 'runRole'>
   noteToTask: Pick<Result<typeof useWorkspaceCanvasNoteToTaskConversion>, 'convertNoteToTask'>
+  terminalPreparation: Pick<WorkspaceCanvasProps, 'retryNodePreparation' | 'approveNodeFolder'>
 }): CanvasNodeCommands {
+  const { retryNodePreparation, approveNodeFolder } = terminalPreparation
+  const retryPreparation = useCallback<CanvasNodeCommands['terminal']['retryPreparation']>(
+    async nodeId => {
+      if (!retryNodePreparation) {
+        throw new Error('Retrying a window is not available here.')
+      }
+      await retryNodePreparation(nodeId)
+    },
+    [retryNodePreparation],
+  )
+  const approveFolder = useCallback<CanvasNodeCommands['terminal']['approveFolder']>(
+    async (nodeId, folder) => {
+      if (!approveNodeFolder) {
+        throw new Error('Approving a folder is not available here.')
+      }
+      await approveNodeFolder(nodeId, folder)
+    },
+    [approveNodeFolder],
+  )
   const selectNode = useWorkspaceCanvasSelectNode()
   const copyLastAgentMessage = useWorkspaceCanvasAgentLastMessageCopy({ onShowMessage })
   return useComposedCanvasNodeCommands({
@@ -90,6 +112,8 @@ export function useCanvasNodeCommandsFromSources({
     reloadAgentSession: agentSupport.reloadAgentNode,
     listAgentSessions: agentSupport.listAgentSessionsForNode,
     switchAgentSession: agentSupport.switchAgentNodeSession,
+    retryPreparation,
+    approveFolder,
     updateNoteText: nodeStore.updateNoteText,
     renameNoteTitle: nodeStore.renameNoteTitle,
     convertNoteToTask: noteToTask.convertNoteToTask,

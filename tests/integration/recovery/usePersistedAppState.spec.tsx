@@ -74,6 +74,7 @@ import { usePersistedAppState } from '../../../src/app/renderer/shell/hooks/useP
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { CANVAS_PENDING_WRITES_FLUSH_EVENT } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/pendingWritesFlushEvent'
 import { requestWorkspaceDocumentPersistFlush } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
+import { approveNoRoots } from '../../support/stateRootApproval'
 
 describe('usePersistedAppState', () => {
   afterEach(() => {
@@ -207,6 +208,7 @@ describe('usePersistedAppState', () => {
         ({
           writeAppState: async () => failure,
         }) as unknown as PersistenceStore,
+      approveNoRoots,
     )
     await import('../../../src/app/preload/index')
     window.opencoveApi = createDesktopOpenCoveApi(window.__opencoveBridge)

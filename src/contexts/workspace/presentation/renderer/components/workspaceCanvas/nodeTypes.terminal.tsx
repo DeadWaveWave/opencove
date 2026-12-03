@@ -42,6 +42,13 @@ function WorkspaceCanvasTerminalNodeTypeComponent({
   const scrollback = useScrollbackStore(state =>
     data.kind === 'agent' ? null : (state.scrollbackByNodeId[id] ?? data.scrollback ?? null),
   )
+  // A window that could not start: the folder it names (approving is offered only for the
+  // approval issue) and whether it can be retried. A running window offers neither.
+  const hasNoSession = data.sessionId.trim().length === 0
+  const approvalFolder = data.executionDirectory?.trim() || null
+  const canRetryPreparation =
+    hasNoSession &&
+    (data.recoveryIssue === 'approved_path_required' || (!data.agent && Boolean(data.lastError)))
   const getNodePosition = useCallback(() => {
     return readNodePositionFromStoreState(storeApi.getState(), id)
   }, [id, storeApi])
@@ -192,6 +199,21 @@ function WorkspaceCanvasTerminalNodeTypeComponent({
         isAgentTreated
           ? async () => {
               await terminalCommands.reloadAgentSession(id)
+            }
+          : undefined
+      }
+      approvalFolder={approvalFolder}
+      onApproveFolder={
+        data.recoveryIssue === 'approved_path_required' && approvalFolder
+          ? async () => {
+              await terminalCommands.approveFolder(id, approvalFolder)
+            }
+          : undefined
+      }
+      onRetryPreparation={
+        canRetryPreparation
+          ? async () => {
+              await terminalCommands.retryPreparation(id)
             }
           : undefined
       }

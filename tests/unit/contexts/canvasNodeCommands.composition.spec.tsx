@@ -24,6 +24,8 @@ describe('the composition of the families (useComposedCanvasNodeCommands)', () =
       reloadAgentSession: vi.fn(async () => undefined),
       listAgentSessions: vi.fn(async () => []),
       switchAgentSession: vi.fn(async () => undefined),
+      retryPreparation: vi.fn(async () => undefined),
+      approveFolder: vi.fn(async () => undefined),
       updateNoteText: vi.fn(),
       renameNoteTitle: vi.fn(),
       convertNoteToTask: vi.fn(() => false),
@@ -96,6 +98,8 @@ describe('the composition of the families (useComposedCanvasNodeCommands)', () =
     ['reloadAgentSession', 'terminal'],
     ['listAgentSessions', 'terminal'],
     ['switchAgentSession', 'terminal'],
+    ['retryPreparation', 'terminal'],
+    ['approveFolder', 'terminal'],
     ['updateNoteText', 'note'],
     ['renameNoteTitle', 'note'],
     ['convertNoteToTask', 'note'],
@@ -158,6 +162,8 @@ describe('the composition of the families (useComposedCanvasNodeCommands)', () =
     await commands.terminal.reloadAgentSession('x')
     await commands.terminal.listAgentSessions('x', 3)
     await commands.terminal.switchAgentSession('x', { sessionId: 's' } as never)
+    await commands.terminal.retryPreparation('x')
+    await commands.terminal.approveFolder('x', '/repo/new-root')
 
     expect(base.selectNode).toHaveBeenCalledWith('x', { toggle: true })
     expect(base.clearNodeSelection).toHaveBeenCalledTimes(1)
@@ -183,5 +189,7 @@ describe('the composition of the families (useComposedCanvasNodeCommands)', () =
     expect(base.reloadAgentSession).toHaveBeenCalledWith('x')
     expect(base.listAgentSessions).toHaveBeenCalledWith('x', 3)
     expect(base.switchAgentSession).toHaveBeenCalledWith('x', { sessionId: 's' })
+    expect(base.retryPreparation).toHaveBeenCalledWith('x')
+    expect(base.approveFolder).toHaveBeenCalledWith('x', '/repo/new-root')
   })
 })

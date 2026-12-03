@@ -3,6 +3,7 @@ import { TextField } from '@app/renderer/components/ui/TextField'
 import { useTranslation } from '@app/renderer/i18n'
 import type { WorkspaceDirectory } from '@shared/contracts/dto'
 import { toFileUri } from '@contexts/filesystem/domain'
+import { recoverNodesAwaitingApproval } from '../hooks/terminalPreparationRecovery'
 import { invokeBrowserControlSurface } from '@app/renderer/browser/browserControlSurface'
 import { toErrorMessage } from '../utils/format'
 import { Dialog } from '@app/renderer/components/ui/Dialog'
@@ -76,6 +77,7 @@ export function AddProjectDialog({
         id: 'workspace.approveRoot',
         payload: { path: trimmedPath },
       })
+      void recoverNodesAwaitingApproval().catch(() => undefined)
 
       const stat = await window.opencoveApi.filesystem.stat({ uri: toFileUri(trimmedPath) })
       if (stat.kind !== 'directory') {

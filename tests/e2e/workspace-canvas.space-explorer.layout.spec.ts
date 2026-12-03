@@ -59,6 +59,9 @@ test.describe('Workspace Canvas - Space Explorer', () => {
             },
           ],
           activeSpaceId: 'space-unapproved',
+          // Raw state writes approve Space directories (#427), so this case seeds through the
+          // renderer's writeAppState, which never approves roots.
+          approveRoots: false,
         },
       )
 

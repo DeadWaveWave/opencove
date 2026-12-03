@@ -213,6 +213,9 @@ export const onShowMessage = vi.fn()
 // One function, as the shell's handler is: a new one per render would renew the commands.
 const preserveWindowSizes = (): void => undefined
 const readAgentSettings = () => useAppStore.getState().agentSettings
+// The shell's recovery functions, which the canvas hands to the terminal commands (#427).
+export const retryNodePreparation = vi.fn(async (_nodeId: string) => undefined)
+export const approveNodeFolder = vi.fn(async (_nodeId: string, _folder: string) => undefined)
 let appliedCalibration: TerminalClientDisplayCalibration | null = null
 const readCalibration = () => appliedCalibration
 
@@ -255,6 +258,8 @@ function CanvasHarness() {
         environmentVariables={env}
         terminalDisplayCalibration={calibrationValue}
         readTerminalDisplayCalibration={readCalibration}
+        retryNodePreparation={retryNodePreparation}
+        approveNodeFolder={approveNodeFolder}
         onChangePreserveWindowSizesOnArrange={preserveWindowSizes}
       />
     </I18nProvider>

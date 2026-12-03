@@ -60,6 +60,8 @@ function renderBody(data: TerminalNodeData) {
     reloadAgentSession: vi.fn(async () => undefined),
     listAgentSessions: vi.fn(async () => []),
     switchAgentSession: vi.fn(async () => undefined),
+    retryPreparation: vi.fn(async () => undefined),
+    approveFolder: vi.fn(async () => undefined),
   } satisfies CanvasTerminalCommands
   render(
     <NodeCommandsProvider commands={withTerminalCommands(spies)}>

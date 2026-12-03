@@ -46,6 +46,7 @@ import { registerWebsiteWindowIpcHandlers } from './registerWebsiteWindowIpcHand
 import { registerControlSurfaceIpcHandlers } from './registerControlSurfaceIpcHandlers'
 import { readRuntimeAppVersion } from '../controlSurface/runtimeAppVersion'
 import { createPersistedWorkspaceApprovalGate } from '../../../contexts/workspace/infrastructure/approval/PersistedWorkspaceApproval'
+import { createStateRootApprover } from '../../../platform/persistence/sqlite/stateRootApproval'
 import type { BrowserProfileStore } from '../../../contexts/browser/infrastructure/main/BrowserProfileStore'
 import { createBrowserProfileStore } from '../../../contexts/browser/infrastructure/main/BrowserProfileStore'
 import { registerBrowserProfileIpcHandlers } from '../../../contexts/browser/presentation/main-ipc/register'
@@ -207,7 +208,13 @@ export function registerIpcHandlers(deps?: {
         return normalizeAgentSettings(state?.settings).language
       },
     ),
-    registerPersistenceIpcHandlers(getPersistenceStore),
+    registerPersistenceIpcHandlers(getPersistenceStore, {
+      // With a Worker the write goes to its sync handler, which approves in the Worker's store,
+      // the one owner; Main's own store only reads that file. Standalone, Main is the owner.
+      approveStateRoots: workerEndpointResolver
+        ? async () => undefined
+        : createStateRootApprover(guardedApprovedWorkspaces),
+    }),
     registerWorktreeIpcHandlers(guardedApprovedWorkspaces),
     registerIntegrationIpcHandlers(guardedApprovedWorkspaces),
     registerWindowChromeIpcHandlers(),

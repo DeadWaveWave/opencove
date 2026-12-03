@@ -12,6 +12,7 @@ import {
   nodeResolveCallerSelectorOperation,
 } from '../../../src/shared/contracts/controlSurface/operations/domains/node'
 import type { NodeLineageRecord } from '../../../src/contexts/workspace/domain/nodeLineage'
+import { approveNoRoots } from '../../support/stateRootApproval'
 
 function fixture() {
   const state = createMinimalState('/repo', 'project', 'space')
@@ -136,7 +137,7 @@ it('attributes legacy note.create without changing defaults and leaves standalon
   }
   await store.writeAppState(f.state)
   const surface = createControlSurface()
-  registerSyncHandlers(surface, async () => store)
+  registerSyncHandlers(surface, async () => store, approveNoRoots)
   const grants = new SessionGrantRegistry(() => true)
   const grant = grants.issue({
     projectId: 'project',

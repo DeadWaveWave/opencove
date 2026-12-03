@@ -370,6 +370,87 @@ async function hydrateRuntimeNodeLocally({
   }
 }
 
+function readControlSurfaceInvoke() {
+  return window.opencoveApi?.controlSurface?.invoke
+}
+
+/**
+ * Prepares one runtime node through the Worker (`session.prepareOrRevive`), or locally when there
+ * is no Worker to ask. The hydration of a workspace and the recovery of a node that could not start
+ * (#427) both go through it, so a node is prepared the same way whenever it is.
+ */
+export async function prepareRuntimeNode({
+  workspaceId,
+  workspacePath,
+  node,
+  agentSettings,
+  shouldRequireWorker,
+  isCancelled = () => false,
+  onNodePrepared,
+}: {
+  workspaceId: string
+  workspacePath: string
+  node: Node<TerminalNodeData>
+  agentSettings: AgentSettings
+  shouldRequireWorker: boolean
+  isCancelled?: () => boolean
+  onNodePrepared?: (node: Node<TerminalNodeData>) => void
+}): Promise<Node<TerminalNodeData> | null> {
+  const controlSurfaceInvoke = readControlSurfaceInvoke()
+  if (isCancelled()) {
+    return null
+  }
+  let hydratedNode: Node<TerminalNodeData> | null = null
+  if (typeof controlSurfaceInvoke === 'function') {
+    try {
+      if (node.data.agent?.provider === 'claude-code') {
+        await requireManagedClaudeWorkerSupport(node.data.agent.provider)
+        if (isCancelled()) {
+          return null
+        }
+      }
+      const prepared = await controlSurfaceInvoke<PrepareOrReviveSessionResult>({
+        kind: 'command',
+        id: 'session.prepareOrRevive',
+        clientFeatures: { managedClaudeResumeBindingV1: true },
+        payload: { workspaceId, nodeIds: [node.id] },
+      })
+      const result = prepared.nodes?.find(candidate => candidate.nodeId === node.id)
+      if (result) {
+        hydratedNode = toHydratedRuntimeNode(node, result)
+        const data = await confirmManagedClaudeRuntime(node.id, hydratedNode.data)
+        hydratedNode = data ? { ...hydratedNode, data } : null
+      }
+    } catch (error) {
+      if (shouldRequireWorker) {
+        hydratedNode = {
+          ...node,
+          data: {
+            ...node.data,
+            sessionId: '',
+            runtimeSessionBinding: {
+              phase: 'preparing',
+              sessionId: node.data.sessionId || null,
+            },
+            lastError: toErrorMessage(error),
+          },
+        }
+      }
+    }
+  }
+  if (!hydratedNode && !shouldRequireWorker && !isCancelled()) {
+    hydratedNode = await hydrateRuntimeNodeLocally({
+      node,
+      workspacePath,
+      agentSettings,
+    })
+  }
+  if (hydratedNode && !isCancelled()) {
+    onNodePrepared?.(hydratedNode)
+  }
+  return hydratedNode
+}
+
 export async function prepareWorkspaceRuntimeNodes({
   workspace,
   agentSettings,
@@ -393,62 +474,18 @@ export async function prepareWorkspaceRuntimeNodes({
     return []
   }
 
-  const controlSurfaceInvoke = window.opencoveApi?.controlSurface?.invoke
-  const shouldRequireWorker = workerOnly ?? typeof controlSurfaceInvoke === 'function'
-  const preparedNodes = await mapWithConcurrency(runtimeNodes, 4, async node => {
-    if (isCancelled()) {
-      return null
-    }
-    let hydratedNode: Node<TerminalNodeData> | null = null
-    if (typeof controlSurfaceInvoke === 'function') {
-      try {
-        if (node.data.agent?.provider === 'claude-code') {
-          await requireManagedClaudeWorkerSupport(node.data.agent.provider)
-          if (isCancelled()) {
-            return null
-          }
-        }
-        const prepared = await controlSurfaceInvoke<PrepareOrReviveSessionResult>({
-          kind: 'command',
-          id: 'session.prepareOrRevive',
-          clientFeatures: { managedClaudeResumeBindingV1: true },
-          payload: { workspaceId: workspace.id, nodeIds: [node.id] },
-        })
-        const result = prepared.nodes?.find(candidate => candidate.nodeId === node.id)
-        if (result) {
-          hydratedNode = toHydratedRuntimeNode(node, result)
-          const data = await confirmManagedClaudeRuntime(node.id, hydratedNode.data)
-          hydratedNode = data ? { ...hydratedNode, data } : null
-        }
-      } catch (error) {
-        if (shouldRequireWorker) {
-          hydratedNode = {
-            ...node,
-            data: {
-              ...node.data,
-              sessionId: '',
-              runtimeSessionBinding: {
-                phase: 'preparing',
-                sessionId: node.data.sessionId || null,
-              },
-              lastError: toErrorMessage(error),
-            },
-          }
-        }
-      }
-    }
-    if (!hydratedNode && !shouldRequireWorker && !isCancelled()) {
-      hydratedNode = await hydrateRuntimeNodeLocally({
-        node,
-        workspacePath: workspace.path,
-        agentSettings,
-      })
-    }
-    if (hydratedNode && !isCancelled()) {
-      onNodePrepared?.(hydratedNode)
-    }
-    return hydratedNode
-  })
+  const shouldRequireWorker = workerOnly ?? typeof readControlSurfaceInvoke() === 'function'
+  const preparedNodes = await mapWithConcurrency(runtimeNodes, 4, async node =>
+    prepareRuntimeNode({
+      workspaceId: workspace.id,
+      workspacePath: workspace.path,
+      node,
+      agentSettings,
+      shouldRequireWorker,
+      isCancelled,
+      onNodePrepared,
+    }),
+  )
   return preparedNodes.filter((node): node is Node<TerminalNodeData> => node !== null)
 }
 

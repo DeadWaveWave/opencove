@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { IPC_CHANNELS } from '../../../src/shared/contracts/ipc'
 import type { PersistWriteResult } from '../../../src/shared/contracts/dto'
 import { invokeHandledIpc } from './ipcTestUtils'
+import { approveNoRoots } from '../../support/stateRootApproval'
 
 function createIpcHarness() {
   const handlers = new Map<string, (...args: unknown[]) => unknown>()
@@ -56,7 +57,7 @@ describe('persistence IPC handlers', () => {
     const { registerPersistenceIpcHandlers } =
       await import('../../../src/platform/persistence/sqlite/ipc/register')
 
-    registerPersistenceIpcHandlers(async () => store)
+    registerPersistenceIpcHandlers(async () => store, approveNoRoots)
 
     const readHandler = handlers.get(IPC_CHANNELS.persistenceReadWorkspaceStateRaw)
     expect(readHandler).toBeTypeOf('function')
@@ -89,7 +90,7 @@ describe('persistence IPC handlers', () => {
     const { registerPersistenceIpcHandlers } =
       await import('../../../src/platform/persistence/sqlite/ipc/register')
 
-    registerPersistenceIpcHandlers(async () => store)
+    registerPersistenceIpcHandlers(async () => store, approveNoRoots)
 
     const writeHandler = handlers.get(IPC_CHANNELS.persistenceWriteWorkspaceStateRaw)
     expect(writeHandler).toBeTypeOf('function')
@@ -140,7 +141,7 @@ describe('persistence IPC handlers', () => {
     const { registerPersistenceIpcHandlers } =
       await import('../../../src/platform/persistence/sqlite/ipc/register')
 
-    registerPersistenceIpcHandlers(async () => store)
+    registerPersistenceIpcHandlers(async () => store, approveNoRoots)
 
     const writeHandler = handlers.get(IPC_CHANNELS.persistenceWriteWorkspaceStateRaw)
     expect(writeHandler).toBeTypeOf('function')
@@ -195,7 +196,7 @@ describe('persistence IPC handlers', () => {
     const { registerPersistenceIpcHandlers } =
       await import('../../../src/platform/persistence/sqlite/ipc/register')
 
-    registerPersistenceIpcHandlers(async () => store, { maxRawBytes: 10 })
+    registerPersistenceIpcHandlers(async () => store, { ...approveNoRoots, maxRawBytes: 10 })
 
     const writeHandler = handlers.get(IPC_CHANNELS.persistenceWriteWorkspaceStateRaw)
     expect(writeHandler).toBeTypeOf('function')
@@ -258,7 +259,10 @@ describe('persistence IPC handlers', () => {
     const raw = JSON.stringify({ label: '中😀' })
     expect(Buffer.byteLength(raw, 'utf8')).toBeGreaterThan(raw.length)
 
-    registerPersistenceIpcHandlers(async () => store, { maxRawBytes: raw.length })
+    registerPersistenceIpcHandlers(async () => store, {
+      ...approveNoRoots,
+      maxRawBytes: raw.length,
+    })
 
     const writeHandler = handlers.get(IPC_CHANNELS.persistenceWriteWorkspaceStateRaw)
     expect(writeHandler).toBeTypeOf('function')
@@ -315,7 +319,7 @@ describe('persistence IPC handlers', () => {
     const { registerPersistenceIpcHandlers } =
       await import('../../../src/platform/persistence/sqlite/ipc/register')
 
-    const disposable = registerPersistenceIpcHandlers(async () => store)
+    const disposable = registerPersistenceIpcHandlers(async () => store, approveNoRoots)
 
     disposable.dispose()
 
@@ -377,7 +381,7 @@ describe('persistence IPC handlers', () => {
     const { registerPersistenceIpcHandlers } =
       await import('../../../src/platform/persistence/sqlite/ipc/register')
 
-    registerPersistenceIpcHandlers(async () => store)
+    registerPersistenceIpcHandlers(async () => store, approveNoRoots)
 
     const handler = handlers.get(IPC_CHANNELS.persistenceReadAppState)
     expect(handler).toBeTypeOf('function')
@@ -413,7 +417,7 @@ describe('persistence IPC handlers', () => {
     const { registerPersistenceIpcHandlers } =
       await import('../../../src/platform/persistence/sqlite/ipc/register')
 
-    registerPersistenceIpcHandlers(async () => store)
+    registerPersistenceIpcHandlers(async () => store, approveNoRoots)
 
     const handler = handlers.get(IPC_CHANNELS.persistenceWriteAppState)
     expect(handler).toBeTypeOf('function')
@@ -456,7 +460,7 @@ describe('persistence IPC handlers', () => {
     const { registerPersistenceIpcHandlers } =
       await import('../../../src/platform/persistence/sqlite/ipc/register')
 
-    registerPersistenceIpcHandlers(async () => store)
+    registerPersistenceIpcHandlers(async () => store, approveNoRoots)
 
     const handler = handlers.get(IPC_CHANNELS.persistenceWriteNodeScrollback)
     expect(handler).toBeTypeOf('function')

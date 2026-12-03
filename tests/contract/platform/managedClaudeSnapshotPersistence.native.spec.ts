@@ -18,6 +18,7 @@ import {
   type Operation,
 } from './managedClaudeSnapshotFixture'
 import { rendererSnapshot, persistRendererSnapshot } from './managedClaudeSnapshotRenderer'
+import { approveNoRoots } from '../../support/stateRootApproval'
 
 const handlers = vi.hoisted(() => new Map<string, (...args: unknown[]) => unknown>())
 vi.mock('electron', () => ({
@@ -117,7 +118,7 @@ describeWithElectronNativeModules('managed Claude lifecycle renderer snapshot ro
       inheritedMount,
       preSettled,
     )
-    ipc = registerPersistenceIpcHandlers(async () => f.store)
+    ipc = registerPersistenceIpcHandlers(async () => f.store, approveNoRoots)
     const write = vi.fn(async (payload: unknown) =>
       invokeHandledIpc(handlers.get(IPC_CHANNELS.persistenceWriteAppState), null, payload),
     )

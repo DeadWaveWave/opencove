@@ -54,6 +54,13 @@ export interface WorkspaceCanvasProps {
    * re-check, so no command may be bound to the value of a render. Absent: none applies.
    */
   readTerminalDisplayCalibration?: () => TerminalClientDisplayCalibration | null
+  /**
+   * The shell's recovery of a window that could not start (#427). The terminal commands
+   * `retryPreparation` and `approveFolder` act through them, with the node id (and the folder the
+   * window names); a rejection reaches the window, which shows it. Stable: a canvas takes each once.
+   */
+  retryNodePreparation?: (nodeId: string) => Promise<void>
+  approveNodeFolder?: (nodeId: string, folder: string) => Promise<void>
   onChangePreserveWindowSizesOnArrange: (enabled: boolean) => void
   isFocusNodeTargetZoomPreviewing?: boolean
   focusNodeId?: string | null
