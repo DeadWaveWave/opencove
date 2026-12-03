@@ -1,6 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { registerPersistenceIpcHandlers } from '../../../../platform/persistence/sqlite/ipc/register'
 import type { registerSyncHandlers } from './syncHandlers'
+import type { OpenCoveApi } from '../../../preload/api'
 
 // #427: the state-write boundary cannot be constructed without the port that approves the roots of
 // the state it writes, so a new writer cannot forget it. `pnpm check` compiles this file: each
@@ -38,5 +39,18 @@ describe('the state-write boundary', () => {
     const withPort: IpcOptions = { approveStateRoots: async () => undefined, maxRawBytes: 10 }
 
     expect([none, withoutPort, withPort]).toHaveLength(3)
+  })
+
+  it('declares no raw state write on the renderer API (#889)', () => {
+    type Persistence = OpenCoveApi['persistence']
+
+    expectTypeOf<Persistence>().not.toHaveProperty('writeWorkspaceStateRaw')
+    expectTypeOf<Persistence>().toHaveProperty('writeAppState')
+
+    const persistence = {} as Persistence
+    // @ts-expect-error -- production code cannot call the raw write: it exists only for test runs (#889)
+    void persistence.writeWorkspaceStateRaw
+
+    expect(persistence).toBeDefined()
   })
 })
