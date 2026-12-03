@@ -32,14 +32,15 @@ import { recordWallFrame } from './pixelWall/wallProbe'
 import { resolveWallGrid } from './pixelWall/wallGrid'
 import { readWallLightPalette, readWallPalette } from './pixelWall/wallPalette'
 import { createWallWindowTracker } from './pixelWall/wallWindows'
+import { observeWallFocus } from './pixelWall/wallFocusApi'
 
 /** Showcase mode's clouds drift this many times faster (Tide 6.1). */
 const SHOWCASE_CLOUD_SPEED = 4
 
 /**
  * The pixel wall behind the canvas (Tide phase 5.2). Ambient motion follows the decorative
- * frame scheduler (30fps focused, 10fps in the background, none while hidden or with reduced
- * motion); a pan or zoom repaints on the next display frame, so the wall never trails windows.
+ * frame scheduler (30fps focused; one still frame while the window is not in front; none while
+ * hidden or with reduced motion); a pan or zoom repaints on the next display frame, so the wall never trails windows.
  * Each window lights the cells around it (5.3b); that light is meaningful, so it keeps
  * breathing with twinkle off; reduced motion or signals off holds it at a fixed level.
  *
@@ -241,6 +242,8 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
         controller.render(now) &&
         !reducedMotion &&
         (ambientRef.current || showcaseRef.current || lightsAnimating || dissolving),
+      // A window behind other apps rests on one still frame: no rAF loop, no timer.
+      unfocused: 'still',
     })
     scheduler = activeScheduler
     const repaint = () => {
@@ -372,12 +375,10 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
       }
       activeScheduler.setVisible(visible)
     }
-    const syncFocus = () => activeScheduler.setFocused(document.hasFocus())
+    const windowFocus = observeWallFocus(focused => activeScheduler.setFocused(focused))
     window.addEventListener('opencove-theme-changed', onThemeChange)
     media.addEventListener('change', onMotionChange)
     document.addEventListener('visibilitychange', syncVisibility)
-    window.addEventListener('focus', syncFocus)
-    window.addEventListener('blur', syncFocus)
     // Ambient frames consume the latest pointer; pointer events do not schedule extra frames.
     const onPointerMove = (event: PointerEvent) => {
       spot = { x: event.clientX - wallLeft, y: event.clientY - wallTop }
@@ -389,7 +390,7 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
     }
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     window.addEventListener('pointerout', onPointerOut)
-    syncFocus()
+    activeScheduler.setFocused(windowFocus.isFocused())
     syncVisibility()
     repaint()
 
@@ -402,8 +403,7 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
       window.removeEventListener('opencove-theme-changed', onThemeChange)
       media.removeEventListener('change', onMotionChange)
       document.removeEventListener('visibilitychange', syncVisibility)
-      window.removeEventListener('focus', syncFocus)
-      window.removeEventListener('blur', syncFocus)
+      windowFocus.dispose()
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerout', onPointerOut)
       repaintRef.current = null

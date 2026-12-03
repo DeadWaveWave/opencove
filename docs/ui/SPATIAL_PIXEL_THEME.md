@@ -180,9 +180,11 @@ world, under every window and the effects layer.
   same cells. When the context is lost, the 2D canvas shows a still wall until the browser restores
   the context, then WebGL takes over again. The wall uses one WebGL context and releases it on
   unmount.
-- Ambient motion follows the decorative scheduler: 30fps focused, 10fps in the background, none
-  while hidden or with reduced motion (a still wall). A pan, zoom or window move repaints on the
-  next display frame so the wall never trails the windows.
+- Ambient motion follows the decorative scheduler: 30fps focused; one still frame and no frame
+  loop while the window is not the focused one (main's `blur`, `minimize` and `hide` count, not only
+  `document.hasFocus()`); none while hidden or with reduced motion (a still wall). Focus resumes
+  from the still frame. A pan, zoom or window move repaints on the next display frame so the wall
+  never trails the windows.
 - First frame (5.5): the wall host itself paints a static CSS grid of the theme's cells and seams,
   aligned with the cells of the view it mounts in, so the first paint already shows cells and the
   first WebGL frame continues the same grid instead of replacing a flat colour.

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WindowFocusState } from '../../../src/shared/contracts/dto'
-import { observeWallFocus } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallFocus'
+import { observeWallFocus } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallFocusApi'
 
 function installWindow({ isTest = false }: { isTest?: boolean } = {}) {
   const listeners = new Set<(state: WindowFocusState) => void>()
