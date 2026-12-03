@@ -58,12 +58,21 @@ function renderMark(checked: boolean): React.JSX.Element {
   )
 }
 
+/** Terminal apps: sorted right after the file manager and shown with the terminal icon. */
+const TERMINAL_OPENER_IDS: ReadonlySet<WorkspacePathOpenerId> = new Set([
+  'terminal',
+  'iterm',
+  'warp',
+  'ghostty',
+  'wezterm',
+])
+
 function getWorkspacePathOpenerSortRank(openerId: WorkspacePathOpenerId): number {
   if (openerId === 'finder') {
     return 0
   }
 
-  if (openerId === 'terminal' || openerId === 'wezterm') {
+  if (TERMINAL_OPENER_IDS.has(openerId)) {
     return 1
   }
 
@@ -452,7 +461,7 @@ export function WorkspaceSpaceActionMenu({
             >
               {opener.id === 'finder' ? (
                 <FolderOpenIcon className="workspace-context-menu__icon" />
-              ) : ['terminal', 'iterm', 'warp', 'ghostty', 'wezterm'].includes(opener.id) ? (
+              ) : TERMINAL_OPENER_IDS.has(opener.id) ? (
                 <TerminalIcon className="workspace-context-menu__icon" />
               ) : (
                 <CodeIcon className="workspace-context-menu__icon" />
