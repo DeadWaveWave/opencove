@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { useWorkspaceMountRepair } from '../../../src/app/renderer/shell/hooks/useWorkspaceMountRepair'
+import { registerTerminalPreparationRecoveryPort } from '../../../src/contexts/workspace/presentation/renderer'
 import type {
   WorkspaceSpaceState,
   WorkspaceState,
@@ -93,6 +94,50 @@ describe('useWorkspaceMountRepair', () => {
     expect(events).toEqual(['write', 'flush'])
     const { workspaces } = useAppStore.getState()
     expect(workspaces.map(item => item.spaces[0].targetMountId)).toEqual(['mount-a', 'mount-b'])
+  })
+
+  // #427: mount.create approves the project root, so windows that could not start in it start now.
+  it('tells the terminal recovery once that a project root was approved by creating its mount', async () => {
+    const invoke = vi.mocked(window.opencoveApi.controlSurface.invoke)
+    const baseInvoke = invoke.getMockImplementation()!
+    const created = new Set<string>()
+    invoke.mockImplementation(async request => {
+      if (
+        request.id === 'mount.list' &&
+        !created.has((request.payload as { projectId: string }).projectId)
+      ) {
+        return { projectId: (request.payload as { projectId: string }).projectId, mounts: [] }
+      }
+      if (request.id === 'mount.create') {
+        const payload = request.payload as { projectId: string; rootPath: string }
+        created.add(payload.projectId)
+        return {
+          mount: {
+            mountId: `mount-${payload.projectId}`,
+            projectId: payload.projectId,
+            endpointId: 'local',
+            rootPath: payload.rootPath,
+            name: payload.projectId,
+          },
+        }
+      }
+      return baseInvoke(request)
+    })
+    const recoverAfterRootApproval = vi.fn(async () => undefined)
+    const unregister = registerTerminalPreparationRecoveryPort({
+      retryNode: vi.fn(async () => undefined),
+      approveFolder: vi.fn(async () => undefined),
+      recoverAfterRootApproval,
+    })
+    const requestPersistFlush = vi.fn()
+
+    try {
+      renderHook(() => useWorkspaceMountRepair({ enabled: true, requestPersistFlush }))
+      await waitFor(() => expect(requestPersistFlush).toHaveBeenCalled())
+      await waitFor(() => expect(recoverAfterRootApproval).toHaveBeenCalledTimes(1))
+    } finally {
+      unregister()
+    }
   })
 
   // The repair reads the documents when it starts and applies to them as they are when it ends: a

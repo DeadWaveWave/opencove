@@ -1,6 +1,8 @@
+import { renderHook } from '@testing-library/react'
 import type { Node } from '@xyflow/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
+import { useTerminalPreparationRecovery } from '../../../src/app/renderer/shell/hooks/useTerminalPreparationRecovery'
 import {
   approveTerminalFolder,
   recoverNodesAwaitingApproval,
@@ -214,5 +216,22 @@ describe('terminal preparation recovery (#427)', () => {
     expect(port.recoverAfterRootApproval).toHaveBeenCalledTimes(1)
     expect(port.retryNode).toHaveBeenCalledWith('t1')
     expect(port.approveFolder).toHaveBeenCalledWith('t1')
+  })
+
+  it('the shell hook registers the port a window and a root approval reach, and removes it on unmount', async () => {
+    const invoke = installApi(request => ({
+      workspaceId: 'ws-1',
+      nodes: request.payload.nodeIds!.map(id => prepared(id, `session-${id}`, null)),
+    }))
+    const { unmount } = renderHook(() => useTerminalPreparationRecovery())
+
+    await terminalPreparationRecovery.rootApproved()
+    expect(storedNode('t1').data.sessionId).toBe('session-t1')
+    expect(invoke).toHaveBeenCalledTimes(2)
+
+    unmount()
+    useAppStore.setState({ workspaces: [workspace([node('t3')])], activeWorkspaceId: 'ws-1' })
+    await terminalPreparationRecovery.rootApproved()
+    expect(invoke).toHaveBeenCalledTimes(2)
   })
 })
