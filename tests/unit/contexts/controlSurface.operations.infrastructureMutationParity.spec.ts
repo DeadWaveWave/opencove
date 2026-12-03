@@ -15,6 +15,7 @@ import * as integrationNormalize from '../../support/controlSurfaceLegacyOracles
 import * as syncStateNormalize from '../../support/controlSurfaceLegacyOracles/syncStateNormalize'
 import * as workerMutationNormalize from '../../support/controlSurfaceLegacyOracles/workerMutationNormalize'
 import * as managedRuntimeNormalize from '../../support/controlSurfaceLegacyOracles/managedRuntimeNormalize'
+import { approveNoRoots } from '../../support/stateRootApproval'
 const oracles: Record<string, (payload: unknown) => unknown> = {
   'auth.issueWebSessionTicket': authNormalize.normalizeIssueTicketPayload,
   'endpoint.registerManagedSsh': managedSshNormalize.normalizeRegisterManagedSshEndpointPayload,
@@ -274,7 +275,7 @@ it('checks the sync revision before delegating opaque state validation to persis
     readAppStateRevision: async () => 7,
     writeAppState,
   } as unknown as Awaited<ReturnType<Parameters<typeof registerSyncHandlers>[1]>>
-  registerSyncHandlers(actual, async () => store)
+  registerSyncHandlers(actual, async () => store, approveNoRoots)
   const result = await actual.invoke(
     { now: () => new Date() } as Parameters<ControlSurface['invoke']>[0],
     { id: 'sync.writeState', kind: 'command', payload: { state: 42, baseRevision: 1 } },

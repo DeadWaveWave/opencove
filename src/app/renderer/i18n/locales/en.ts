@@ -389,6 +389,9 @@ export const en = {
     remoteWorkerRecoveryMessage:
       'The original remote worker is unavailable. Reconnect it to recover this session safely.',
     retryRecovery: 'Retry recovery',
+    approvedPathRequiredMessage: 'This folder is not approved yet, so this window could not start.',
+    approveFolder: 'Approve folder',
+    retryStart: 'Retry',
     geometrySyncFailed: 'Terminal size could not be confirmed. Retry to fit this window.',
     retryGeometrySync: 'Retry sizing',
   },

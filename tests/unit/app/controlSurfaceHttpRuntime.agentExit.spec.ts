@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createControlSurfaceHttpRuntime } from '../../../src/app/main/controlSurface/controlSurfaceHttpRuntime'
+import { createApprovedWorkspaceStoreForPath } from '../../../src/contexts/workspace/infrastructure/approval/ApprovedWorkspaceStoreCore'
 import { normalizePersistedAppState } from '../../../src/platform/persistence/sqlite/normalize'
 import {
   createInMemoryPersistenceStore,
@@ -52,6 +53,8 @@ async function setup() {
     userDataPath: directory,
     token: 'fixture',
     createPersistenceStore: async () => store,
+    // The state write approves the roots it carries (#427), so the Worker's store is needed.
+    approvedWorkspaces: createApprovedWorkspaceStoreForPath(join(directory, 'approved.json')),
     ptyRuntime: {
       spawnSession: vi.fn(),
       write: () => {},

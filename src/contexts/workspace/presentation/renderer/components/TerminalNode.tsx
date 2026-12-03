@@ -73,6 +73,8 @@ export function TerminalNode({
   onClose,
   onCopyLastMessage,
   onReloadSession,
+  onApproveFolder,
+  onRetryPreparation,
   onListSessions,
   onSwitchSession,
   onResize,
@@ -468,6 +470,8 @@ export function TerminalNode({
       onClose={onClose}
       onCopyLastMessage={onCopyLastMessage}
       onReloadSession={onReloadSession}
+      onApproveFolder={onApproveFolder}
+      onRetryPreparation={onRetryPreparation}
       onListSessions={onListSessions}
       onSwitchSession={onSwitchSession}
       find={findState}

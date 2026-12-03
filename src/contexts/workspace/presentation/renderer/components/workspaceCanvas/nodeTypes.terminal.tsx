@@ -9,6 +9,7 @@ import type { TerminalNodeData } from '../../types'
 import { isResumeSessionBindingVerified } from '../../utils/agentResumeBinding'
 import { resolveAgentPresentation } from '../../utils/agentPresentation'
 import { findLinkedTaskTitleForAgent, resolveAgentDisplayLabel } from '../../utils/agentTitle'
+import { terminalPreparationRecovery } from '../../utils/terminalPreparationRecovery'
 import { readNodePositionFromStoreState } from './nodePosition'
 import { useCanvasNodeCommands } from './nodeTypes.context'
 
@@ -192,6 +193,24 @@ function WorkspaceCanvasTerminalNodeTypeComponent({
         isAgentTreated
           ? async () => {
               await terminalCommands.reloadAgentSession(id)
+            }
+          : undefined
+      }
+      onApproveFolder={
+        data.recoveryIssue === 'approved_path_required'
+          ? async () => {
+              try {
+                await terminalPreparationRecovery.approveFolder(id)
+              } catch {
+                // The approval was refused or could not be made; the window keeps asking.
+              }
+            }
+          : undefined
+      }
+      onRetryPreparation={
+        data.recoveryIssue === 'approved_path_required'
+          ? async () => {
+              await terminalPreparationRecovery.retry(id)
             }
           : undefined
       }

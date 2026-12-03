@@ -58,6 +58,10 @@ interface TerminalNodeFrameProps {
   onClose: () => void
   onCopyLastMessage?: () => Promise<void>
   onReloadSession?: () => Promise<void>
+  /** Approves the folder the window starts in (the human-only approval); offered with `approved_path_required`. */
+  onApproveFolder?: () => Promise<void>
+  /** Prepares the window again; offered with `approved_path_required`. */
+  onRetryPreparation?: () => Promise<void>
   onListSessions?: (limit?: number) => Promise<AgentSessionSummary[]>
   onSwitchSession?: (summary: AgentSessionSummary) => Promise<void>
   find: {
@@ -75,6 +79,26 @@ interface TerminalNodeFrameProps {
   onFindToggleCaseSensitive: () => void
   onFindToggleUseRegex: () => void
   handleResizePointerDown: (edges: ResizeEdges) => (event: React.PointerEvent<HTMLElement>) => void
+}
+
+function RecoveryAction({
+  label,
+  onAction,
+}: {
+  label: string
+  onAction: () => Promise<void>
+}): JSX.Element {
+  return (
+    <button
+      type="button"
+      className="terminal-node__recovery-issue-action nodrag"
+      onClick={() => {
+        void onAction()
+      }}
+    >
+      {label}
+    </button>
+  )
 }
 
 export function TerminalNodeFrame({
@@ -113,6 +137,8 @@ export function TerminalNodeFrame({
   onClose,
   onCopyLastMessage,
   onReloadSession,
+  onApproveFolder,
+  onRetryPreparation,
   onListSessions,
   onSwitchSession,
   find,
@@ -260,15 +286,7 @@ export function TerminalNodeFrame({
         <div className="terminal-node__recovery-issue" role="status">
           <span>{t('terminalNode.writerLockRecoveryMessage')}</span>
           {onReloadSession ? (
-            <button
-              type="button"
-              className="terminal-node__recovery-issue-action nodrag"
-              onClick={() => {
-                void onReloadSession()
-              }}
-            >
-              {t('terminalNode.retryRecovery')}
-            </button>
+            <RecoveryAction label={t('terminalNode.retryRecovery')} onAction={onReloadSession} />
           ) : null}
         </div>
       ) : null}
@@ -276,15 +294,28 @@ export function TerminalNodeFrame({
         <div className="terminal-node__recovery-issue" role="status">
           <span>{t('terminalNode.remoteWorkerRecoveryMessage')}</span>
           {isAgentNode && onReloadSession ? (
-            <button
-              type="button"
-              className="terminal-node__recovery-issue-action nodrag"
-              onClick={() => {
-                void onReloadSession()
-              }}
-            >
-              {t('terminalNode.retryRecovery')}
-            </button>
+            <RecoveryAction label={t('terminalNode.retryRecovery')} onAction={onReloadSession} />
+          ) : null}
+        </div>
+      ) : null}
+      {recoveryIssue === 'approved_path_required' ? (
+        <div className="terminal-node__recovery-issue" role="status">
+          <span>{t('terminalNode.approvedPathRequiredMessage')}</span>
+          {onApproveFolder || onRetryPreparation ? (
+            <span className="terminal-node__recovery-issue-actions">
+              {onApproveFolder ? (
+                <RecoveryAction
+                  label={t('terminalNode.approveFolder')}
+                  onAction={onApproveFolder}
+                />
+              ) : null}
+              {onRetryPreparation ? (
+                <RecoveryAction
+                  label={t('terminalNode.retryStart')}
+                  onAction={onRetryPreparation}
+                />
+              ) : null}
+            </span>
           ) : null}
         </div>
       ) : null}

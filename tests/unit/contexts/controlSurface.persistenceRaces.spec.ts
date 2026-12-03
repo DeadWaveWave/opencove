@@ -18,6 +18,7 @@ import type {
 } from '../../../src/platform/persistence/sqlite/PersistenceStore'
 import type { PersistWriteResult } from '../../../src/shared/contracts/dto'
 import { createAppErrorDescriptor } from '../../../src/shared/errors/appError'
+import { approveNoRoots } from '../../support/stateRootApproval'
 
 const ctx = { now: () => new Date('2026-09-30T00:00:00Z') }
 
@@ -203,7 +204,7 @@ describe('control surface full-state mutation races', () => {
       f.conflictDuringRead()
       const control = createControlSurface()
       registerSpaceHandlers(control, async () => f.persistence)
-      registerSyncHandlers(control, async () => f.persistence)
+      registerSyncHandlers(control, async () => f.persistence, approveNoRoots)
       const result = await control.invoke(ctx, {
         kind: 'command',
         id,

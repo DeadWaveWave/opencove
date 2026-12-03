@@ -46,6 +46,7 @@ import { registerWebsiteWindowIpcHandlers } from './registerWebsiteWindowIpcHand
 import { registerControlSurfaceIpcHandlers } from './registerControlSurfaceIpcHandlers'
 import { readRuntimeAppVersion } from '../controlSurface/runtimeAppVersion'
 import { createPersistedWorkspaceApprovalGate } from '../../../contexts/workspace/infrastructure/approval/PersistedWorkspaceApproval'
+import { createStateRootApprover } from '../../../platform/persistence/sqlite/stateRootApproval'
 import type { BrowserProfileStore } from '../../../contexts/browser/infrastructure/main/BrowserProfileStore'
 import { createBrowserProfileStore } from '../../../contexts/browser/infrastructure/main/BrowserProfileStore'
 import { registerBrowserProfileIpcHandlers } from '../../../contexts/browser/presentation/main-ipc/register'
@@ -207,7 +208,9 @@ export function registerIpcHandlers(deps?: {
         return normalizeAgentSettings(state?.settings).language
       },
     ),
-    registerPersistenceIpcHandlers(getPersistenceStore),
+    registerPersistenceIpcHandlers(getPersistenceStore, {
+      approveStateRoots: createStateRootApprover(guardedApprovedWorkspaces),
+    }),
     registerWorktreeIpcHandlers(guardedApprovedWorkspaces),
     registerIntegrationIpcHandlers(guardedApprovedWorkspaces),
     registerWindowChromeIpcHandlers(),

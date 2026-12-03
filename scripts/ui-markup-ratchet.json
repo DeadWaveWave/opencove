@@ -56,7 +56,7 @@
     "src/contexts/workspace/presentation/renderer/components/terminalNode/TerminalGeometryFeedback.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeAgentSessionActions.tsx": 5,
     "src/contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeFindBar.tsx": 5,
-    "src/contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeFrame.tsx": 2,
+    "src/contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeFrame.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeHeader.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/WebsiteNode.browserPanel.tsx": 5,
     "src/contexts/workspace/presentation/renderer/components/WebsiteNode.browserTools.tsx": 9,

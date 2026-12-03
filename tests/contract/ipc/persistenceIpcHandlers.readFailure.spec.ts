@@ -3,6 +3,7 @@ import type { PersistenceStore } from '../../../src/platform/persistence/sqlite/
 import type { PersistWriteResult, ReadAppStateResult } from '../../../src/shared/contracts/dto'
 import { IPC_CHANNELS } from '../../../src/shared/contracts/ipc'
 import { invokeHandledIpc } from './ipcTestUtils'
+import { approveNoRoots } from '../../support/stateRootApproval'
 
 function createIpcHarness() {
   const handlers = new Map<string, (...args: unknown[]) => unknown>()
@@ -49,7 +50,7 @@ describe('persistence app-state read IPC', () => {
     const { registerPersistenceIpcHandlers } =
       await import('../../../src/platform/persistence/sqlite/ipc/register')
 
-    registerPersistenceIpcHandlers(async () => store)
+    registerPersistenceIpcHandlers(async () => store, approveNoRoots)
 
     const handler = handlers.get(IPC_CHANNELS.persistenceReadAppState)
     await expect(invokeHandledIpc<ReadAppStateResult>(handler)).resolves.toEqual({
@@ -68,7 +69,7 @@ describe('persistence app-state read IPC', () => {
     const { registerPersistenceIpcHandlers } =
       await import('../../../src/platform/persistence/sqlite/ipc/register')
 
-    registerPersistenceIpcHandlers(async () => store)
+    registerPersistenceIpcHandlers(async () => store, approveNoRoots)
 
     const handler = handlers.get(IPC_CHANNELS.persistenceReadAppState)
     await expect(invokeHandledIpc<ReadAppStateResult>(handler)).rejects.toMatchObject({

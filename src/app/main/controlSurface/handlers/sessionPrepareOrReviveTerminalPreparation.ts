@@ -1,5 +1,6 @@
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
 import type { PreparedRuntimeNodeResult } from '../../../../shared/contracts/dto'
+import { OpenCoveAppError } from '../../../../shared/errors/appError'
 import { isRemoteNodeWorkerBinding } from '../../../../shared/types/nodeWorkerBinding'
 import type { ControlSurface } from '../controlSurface'
 import type { ControlSurfaceContext } from '../types'
@@ -107,6 +108,12 @@ export async function prepareTerminalNode(options: {
     })
   } catch (error) {
     const remoteUnavailable = isRemoteNodeWorkerBinding(launchContext.workerBinding)
+    // An unapproved folder is a state to act on, not a launch failure to log: the window offers
+    // Approve folder and Retry, and the node starts once the folder is approved (#427).
+    const approvedPathRequired =
+      !remoteUnavailable &&
+      error instanceof OpenCoveAppError &&
+      error.code === 'common.approved_path_required'
     return toPreparedNodeResult(options.node, {
       recoveryState: remoteUnavailable ? 'fallback_terminal' : 'restarted',
       sessionId: '',
@@ -117,8 +124,15 @@ export async function prepareTerminalNode(options: {
       startedAt: null,
       endedAt: null,
       exitCode: null,
-      lastError: remoteUnavailable ? null : formatRecoverableError('Terminal launch failed', error),
-      recoveryIssue: remoteUnavailable ? 'remote_worker_unavailable' : null,
+      lastError:
+        remoteUnavailable || approvedPathRequired
+          ? null
+          : formatRecoverableError('Terminal launch failed', error),
+      recoveryIssue: remoteUnavailable
+        ? 'remote_worker_unavailable'
+        : approvedPathRequired
+          ? 'approved_path_required'
+          : null,
       scrollback,
       terminalGeometry: options.node.terminalGeometry,
       workerBinding: launchContext.workerBinding,

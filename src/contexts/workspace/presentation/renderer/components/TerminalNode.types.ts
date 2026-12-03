@@ -64,6 +64,8 @@ export interface TerminalNodeProps extends TerminalLinkHostOptions {
   onClose: () => void
   onCopyLastMessage?: () => Promise<void>
   onReloadSession?: () => Promise<void>
+  onApproveFolder?: () => Promise<void>
+  onRetryPreparation?: () => Promise<void>
   onListSessions?: (limit?: number) => Promise<AgentSessionSummary[]>
   onSwitchSession?: (summary: AgentSessionSummary) => Promise<void>
   onResize: (frame: NodeFrame) => void

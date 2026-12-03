@@ -2,6 +2,7 @@ import type { AgentSettings } from '@contexts/settings/domain/agentSettings'
 import type { TerminalClientDisplayCalibration } from '@contexts/settings/domain/terminalDisplayCalibration'
 import { useAppQuitPersistenceFlush } from './useAppQuitPersistenceFlush'
 import { usePtyWorkspaceRuntimeSync } from './usePtyWorkspaceRuntimeSync'
+import { useTerminalPreparationRecovery } from './useTerminalPreparationRecovery'
 import { useTerminalDisplayAlignmentLifecycle } from './useTerminalDisplayAlignmentLifecycle'
 import { useWorkerSyncStateUpdates } from './useWorkerSyncStateUpdates'
 import { useWorkspaceMountRepair } from './useWorkspaceMountRepair'
@@ -15,6 +16,7 @@ export function useAppShellRuntimeLifecycles(options: {
   setAgentSettings: (action: AgentSettings | ((previous: AgentSettings) => AgentSettings)) => void
 }): TerminalClientDisplayCalibration | null {
   usePtyWorkspaceRuntimeSync()
+  useTerminalPreparationRecovery()
   useAppQuitPersistenceFlush({ enabled: options.isPersistReady })
   useWorkerSyncStateUpdates({ enabled: options.isPersistReady })
   useWorkspaceMountRepair({

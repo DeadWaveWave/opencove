@@ -6,6 +6,11 @@ import {
 } from '../../../../platform/persistence/sqlite/appStateWriteResult'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
 import {
+  approveRawStateRoots,
+  assertApproveStateRoots,
+  type ApproveStateRoots,
+} from '../../../../platform/persistence/sqlite/stateRootApproval'
+import {
   normalizePersistedAppState,
   type NormalizedPersistedAppState,
 } from '../../../../platform/persistence/sqlite/normalize'
@@ -46,9 +51,13 @@ export function registerSyncHandlers(
   controlSurface: ControlSurface,
   getPersistenceStore: () => Promise<PersistenceStore>,
   options: {
+    /** Approves the workspace roots of a written state before the write reaches the store (#427). */
+    approveStateRoots: ApproveStateRoots
     onStatePersisted?: (state: NormalizedPersistedAppState) => Promise<void>
-  } = {},
+  },
 ): void {
+  assertApproveStateRoots(options?.approveStateRoots, 'registerSyncHandlers')
+  const { approveStateRoots } = options
   registerOperation(controlSurface, syncStateOperation, {
     handle: async (): Promise<GetSyncStateResult> => {
       const store = await getPersistenceStore()
@@ -78,6 +87,7 @@ export function registerSyncHandlers(
   registerOperation(controlSurface, syncWriteWorkspaceStateRawOperation, {
     handle: async (_ctx, payload): Promise<PersistWriteResult> => {
       const store = await getPersistenceStore()
+      await approveRawStateRoots(approveStateRoots, payload.raw)
       const result = await store.writeWorkspaceStateRaw(payload.raw)
       if (result.ok && options.onStatePersisted) {
         try {
@@ -144,6 +154,7 @@ export function registerSyncHandlers(
         })
       }
 
+      await approveStateRoots(payload.state)
       const result = await persistNextAppState(store, payload.state, {
         allowEmptyWorkspaceOverwrite: payload.allowEmptyWorkspaceOverwrite === true,
         expectedRevision: payload.baseRevision ?? currentRevision,

@@ -6,6 +6,11 @@ import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
 import { registerHandledIpc } from '../../../../app/main/ipc/handle'
 import type { PersistenceStore } from '../PersistenceStore'
 import {
+  approveRawStateRoots,
+  assertApproveStateRoots,
+  type ApproveStateRoots,
+} from '../stateRootApproval'
+import {
   PayloadTooLargeError,
   normalizeReadAgentNodePlaceholderScrollbackPayload,
   normalizeReadNodeScrollbackPayload,
@@ -28,8 +33,14 @@ async function delay(ms: number): Promise<void> {
 
 export function registerPersistenceIpcHandlers(
   getStore: () => Promise<PersistenceStore>,
-  options: { maxRawBytes?: number } = {},
+  options: {
+    /** Approves the workspace roots of a written state before the write reaches the store (#427). */
+    approveStateRoots: ApproveStateRoots
+    maxRawBytes?: number
+  },
 ): IpcRegistrationDisposable {
+  assertApproveStateRoots(options?.approveStateRoots, 'registerPersistenceIpcHandlers')
+  const { approveStateRoots } = options
   registerHandledIpc(
     IPC_CHANNELS.persistenceReadWorkspaceStateRaw,
     async (): Promise<string | null> => {
@@ -71,6 +82,7 @@ export function registerPersistenceIpcHandlers(
 
       try {
         const store = await getStore()
+        await approveRawStateRoots(approveStateRoots, normalized.raw)
         return persistWriteWireResult(await store.writeWorkspaceStateRaw(normalized.raw))
       } catch (error) {
         return {
