@@ -39,8 +39,12 @@ function runsOnPullRequest(job: string): boolean {
   return !/github\.event_name (?:== 'push'|!= 'pull_request')/.test(condition)
 }
 
+// The needs list, on one line or in the multi-line flow form Prettier writes for long lists.
 const needsOf = (job: string) =>
-  (/^ {4}needs: \[(.+)\]$/m.exec(job)?.[1] ?? '').split(',').map(entry => entry.trim())
+  (/^ {4}needs:\s*\[([^\]]*)\]/m.exec(job)?.[1] ?? '')
+    .split(',')
+    .map(entry => entry.trim())
+    .filter(Boolean)
 
 // The step's script, as GitHub runs it: the `run: |` block, unindented.
 function verdictScript(): string {

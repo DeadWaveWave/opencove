@@ -9,11 +9,16 @@
 //   failed      anything else that is not green
 //   skipped     never ran; it neither makes the attempt red nor hides the cause of a skip, because
 //               the job that caused it is classified itself
+//   derived     the required PR check (REQUIRED_CHECK_NAME): it only reports the jobs it waits for,
+//               so its failure is never a cause; those jobs are classified themselves
 //
 // An attempt is "capacity only" when at least one job is unacquired and every other job that is
-// not green is unacquired or skipped.
+// not green is unacquired, skipped or derived.
 
 export const NOT_ACQUIRED_MESSAGE = 'not acquired by Runner'
+
+// The name of the ci.yml job that the "CI required" ruleset requires on main.
+export const REQUIRED_CHECK_NAME = 'PR checks'
 
 const GREEN = new Set(['success', 'neutral'])
 
@@ -27,6 +32,9 @@ export function classifyJob(job, annotations) {
     return null
   }
   const named = (jobClass, rule = null) => ({ id: job.id, name: job.name, class: jobClass, rule })
+  if (job.name === REQUIRED_CHECK_NAME) {
+    return named('derived')
+  }
   if (job.conclusion === 'skipped') {
     return named('skipped')
   }
@@ -56,7 +64,7 @@ export function classifyAttempt(jobs, annotationsById = {}) {
     .filter(Boolean)
   const capacityOnly =
     classified.some(job => job.class === 'unacquired') &&
-    classified.every(job => job.class === 'unacquired' || job.class === 'skipped')
+    classified.every(job => ['unacquired', 'skipped', 'derived'].includes(job.class))
   return { jobs: classified, capacityOnly }
 }
 
