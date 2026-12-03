@@ -59,7 +59,7 @@ function renderMark(checked: boolean): React.JSX.Element {
 }
 
 /** Terminal apps: sorted right after the file manager and shown with the terminal icon. */
-const TERMINAL_OPENER_IDS: ReadonlySet<WorkspacePathOpenerId> = new Set([
+const TERMINAL_OPENER_IDS: ReadonlySet<WorkspacePathOpenerRef> = new Set([
   'terminal',
   'iterm',
   'warp',
