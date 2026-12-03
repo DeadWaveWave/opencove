@@ -1,7 +1,7 @@
 import React, { act } from 'react'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TerminalNodeFrame } from '@/contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeFrame'
 import { TerminalGeometryFeedback } from '@/contexts/workspace/presentation/renderer/components/terminalNode/TerminalGeometryFeedback'
@@ -362,7 +362,7 @@ describe('TerminalNodeFrame notice stack', () => {
 
     expect(notices!.getAttribute('role')).toBeNull()
     expect(notices!.getAttribute('aria-label')).toBeNull()
-    expect(screen.getAllByRole('status')).toHaveLength(2)
+    expect(within(notices!).getAllByRole('status')).toHaveLength(2)
     expect(screen.getByRole('alert')).toBeVisible()
     expect(screen.getByRole('search')).toBeVisible()
   })
@@ -384,6 +384,21 @@ describe('TerminalNodeFrame notice stack', () => {
 
     expect(header.contains(badge)).toBe(true)
     expect(Array.from(node.children)).not.toContain(badge)
+  })
+
+  it('F11: a wheel over the stack never reaches the canvas, which would zoom it', () => {
+    const terminal = {} as never
+    const onCanvasWheel = vi.fn()
+    const { container } = render(
+      <div className="workspace-canvas" data-canvas-input-mode="mouse" onWheel={onCanvasWheel}>
+        <Harness terminal={terminal} lastError="Terminal launch failed" />
+      </div>,
+    )
+
+    expect(container.querySelector('.terminal-node')!.classList.contains('nowheel')).toBe(true)
+    fireEvent.wheel(container.querySelector('.terminal-node__recovery-issue')!, { deltaY: 40 })
+
+    expect(onCanvasWheel).not.toHaveBeenCalled()
   })
 
   it('F10: nothing is in the stack when there is nothing to say', () => {

@@ -103,6 +103,12 @@ describe('terminal node styles', () => {
       expect(stack).not.toMatch(/\b(padding|border|margin)[a-z-]*:/)
     })
 
+    it('S1: a notice in the stack keeps its own height, so the stack scrolls instead of squeezing it', () => {
+      const item = readRuleBodies(allStyles(), '.terminal-node__notices > *').join('\n')
+
+      expect(item).toMatch(/\bflex:\s*none\b/)
+    })
+
     it.each(['.terminal-node__recovery-issue', '.terminal-node__error'])(
       'S2: %s floats over text on an opaque backing of the terminal background',
       selector => {

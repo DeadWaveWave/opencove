@@ -29,6 +29,10 @@ Invariants:
    transport delivery (eight seconds), including when a non-Windows client targets a Windows Worker.
 3. A malformed or missing remote acknowledgement is `runtime_failed`; it is distinct from the
    explicit non-failing `accepted_unverified` outcome.
+4. Nothing in a running window may change the size of the box xterm fits into. Frame notices (errors,
+   recovery, the geometry notice) and Find float over the body in one overlay stack that takes no
+   layout space; the only in-flow content of the window is the title bar and the body.
+   `terminalNodeFrame.noticeStack.spec.tsx` fails when any other child becomes in-flow.
 
 Windows Console observation uses the narrow `node-pty` extension in `patches/node-pty@1.1.0.patch`.
 `AttachConsole` is process-global, so attach/read/detach runs serially in a dedicated child, never in

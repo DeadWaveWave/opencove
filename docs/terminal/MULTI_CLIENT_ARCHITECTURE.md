@@ -318,8 +318,10 @@ Constraints:
   change rows/columns only by applying an explicit canonical resize result.
 - BrowserWindow pixel resize and canvas zoom affect the measured terminal body only when they change
   its stable row/column proposal; they are not independent geometry writers.
-- Opening, closing or updating Find must not change the terminal body's measured height or emit a PTY
-  resize. Find is an absolute overlay inside `.terminal-node__body`.
+- Opening, closing or updating Find, or showing or clearing any frame notice (agent error, recovery
+  issue, action error, geometry notice), must not change the terminal body's measured height or emit
+  a PTY resize. Find and the notices share one absolute overlay stack inside
+  `.terminal-node__body`; the notices are capped at 40% of the body and scroll inside the cap.
 - PTY output, DOM text overhang and glyph proximity to the scrollbar must not resize local xterm or
   the PTY. Visual overflow is owned by stable CSS/renderer policy and cannot make geometry depend on
   which characters are currently visible.
@@ -491,6 +493,8 @@ The goal is stable visual parity without letting multiple renderers fight for te
   current canonical geometry without local fit)
 - `tests/unit/terminalNode/terminalAppearance.spec.ts`
 - `tests/unit/terminalNode/terminalNodeFrame.findOverlay.spec.tsx`
+- `tests/unit/terminalNode/terminalNodeFrame.noticeStack.spec.tsx` (only the title bar and the body
+  are in flow; notice order, roles and click behaviour)
 - `tests/unit/terminalRecovery/`
 - `tests/e2e/workspace-canvas.terminal-resize-shrink.spec.ts` (renderer accepted size = Worker
   presentation geometry = POSIX PTY `stty size`, after both expansion and shrink)

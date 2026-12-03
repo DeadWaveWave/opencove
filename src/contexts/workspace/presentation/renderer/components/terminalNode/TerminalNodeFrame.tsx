@@ -1,5 +1,5 @@
 import { TerminalLinkHost, type TerminalLinkHostOptions } from './links/TerminalLinkHost'
-import React, { useId, useState, type JSX } from 'react'
+import React, { useId, type JSX } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import { classNames } from '@app/renderer/components/ui/classNames'
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
@@ -13,6 +13,7 @@ import type {
 import { TerminalNodeHeader } from './TerminalNodeHeader'
 import { WindowPlate } from '../shared/WindowPlate'
 import { TerminalNodeFindBar } from './TerminalNodeFindBar'
+import { TerminalNodeNotices } from './TerminalNodeNotices'
 import { NodeResizeHandles } from '../shared/NodeResizeHandles'
 import { isWindowTitleGesture } from '../shared/windowTitleGesture'
 import { resolveTerminalNodeInteraction } from './interaction'
@@ -87,32 +88,6 @@ interface TerminalNodeFrameProps {
   handleResizePointerDown: (edges: ResizeEdges) => (event: React.PointerEvent<HTMLElement>) => void
 }
 
-function RecoveryAction({
-  label,
-  onAction,
-  onFailure,
-}: {
-  label: string
-  onAction: () => Promise<void>
-  onFailure?: (message: string) => void
-}): JSX.Element {
-  return (
-    <button
-      type="button"
-      className="terminal-node__recovery-issue-action nodrag"
-      onClick={() => {
-        // A failed action says why, in the window; it is never a swallowed promise.
-        void onAction().then(
-          () => onFailure?.(''),
-          (error: unknown) => onFailure?.(error instanceof Error ? error.message : String(error)),
-        )
-      }}
-    >
-      {label}
-    </button>
-  )
-}
-
 export function TerminalNodeFrame({
   linkOptions,
   overlay,
@@ -171,11 +146,6 @@ export function TerminalNodeFrame({
     !isTerminalHydrated &&
     !lastError &&
     !recoveryIssue
-  const [actionError, setActionError] = useState('')
-  const showsApprovalPrompt = recoveryIssue === 'approved_path_required'
-  // A terminal that did not start for another reason says why too, never a silent blank.
-  const showsLaunchFailure =
-    !isAgentNode && !showsApprovalPrompt && sessionId.trim().length === 0 && Boolean(lastError)
   const hasTargetHandle = kind === 'agent'
   const hasSourceHandle = kind === 'task'
   const hasSelectedDragSurface = isSelected || isDragging
@@ -308,97 +278,29 @@ export function TerminalNodeFrame({
         onSwitchSession={onSwitchSession}
       />
 
-      {isAgentNode && lastError ? <div className="terminal-node__error">{lastError}</div> : null}
-      {isAgentNode && recoveryIssue === 'codex_writer_locked' ? (
-        <div className="terminal-node__recovery-issue" role="status">
-          <span>{t('terminalNode.writerLockRecoveryMessage')}</span>
-          {onReloadSession ? (
-            <RecoveryAction label={t('terminalNode.retryRecovery')} onAction={onReloadSession} />
-          ) : null}
-        </div>
-      ) : null}
-      {recoveryIssue === 'remote_worker_unavailable' ? (
-        <div className="terminal-node__recovery-issue" role="status">
-          <span>{t('terminalNode.remoteWorkerRecoveryMessage')}</span>
-          {isAgentNode && onReloadSession ? (
-            <RecoveryAction label={t('terminalNode.retryRecovery')} onAction={onReloadSession} />
-          ) : null}
-        </div>
-      ) : null}
-      {recoveryIssue === 'space_outside_worker_mount' ? (
-        // The Worker may be fine: nothing to reconnect or retry, only a mount or a folder to change.
-        <div className="terminal-node__recovery-issue" role="status">
-          <span>{t('messages.spaceOutsideWorkerMount')}</span>
-        </div>
-      ) : null}
-      {showsApprovalPrompt ? (
-        <div className="terminal-node__recovery-issue" role="status">
-          <span>
-            {approvalFolder
-              ? t('terminalNode.approvedPathRequiredMessage', { path: approvalFolder })
-              : t('terminalNode.approvedPathRequiredNoFolderMessage')}
-          </span>
-          {onApproveFolder || onRetryPreparation ? (
-            <span className="terminal-node__recovery-issue-actions">
-              {onApproveFolder ? (
-                <RecoveryAction
-                  label={t('terminalNode.approveFolder')}
-                  onAction={onApproveFolder}
-                  onFailure={setActionError}
-                />
-              ) : null}
-              {onRetryPreparation ? (
-                <RecoveryAction
-                  label={t('terminalNode.retryStart')}
-                  onAction={onRetryPreparation}
-                  onFailure={setActionError}
-                />
-              ) : null}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-      {showsLaunchFailure ? (
-        <div className="terminal-node__recovery-issue" role="status">
-          <span>{lastError}</span>
-          {onRetryPreparation ? (
-            <RecoveryAction
-              label={t('terminalNode.retryStart')}
-              onAction={onRetryPreparation}
-              onFailure={setActionError}
-            />
-          ) : null}
-        </div>
-      ) : null}
-      {actionError ? (
-        <div className="terminal-node__error" role="alert">
-          {actionError}
-        </div>
-      ) : null}
-
       <WindowPlate />
       <div
         className="terminal-node__body"
         data-cove-part="window-body"
         data-cove-terminal-background={transparentBackground ? 'transparent' : 'opaque'}
       >
-        <div
-          id={terminalElementId}
-          ref={containerRef}
-          data-cove-part="window"
-          data-cove-kind={kind}
-          className={`terminal-node__terminal nodrag ${isTerminalHydrated ? '' : 'terminal-node__terminal--hydrating'}`.trim()}
-          data-cove-focus-scope="terminal"
-          aria-busy={sessionId.trim().length > 0 && isTerminalHydrated ? 'false' : 'true'}
-        />
-
-        <TerminalLinkHost
-          containerRef={containerRef}
-          sessionId={sessionId}
-          options={linkOptions ?? {}}
-        />
+        {/* Before the terminal in the DOM, so Tab reaches a notice button first; z-index keeps it above. */}
         <div className="terminal-node__overlay-layer">
-          {overlay}
+          <div className="terminal-node__notices">
+            <TerminalNodeNotices
+              isAgentNode={isAgentNode}
+              t={t}
+              sessionId={sessionId}
+              lastError={lastError}
+              recoveryIssue={recoveryIssue}
+              approvalFolder={approvalFolder}
+              onReloadSession={onReloadSession}
+              onApproveFolder={onApproveFolder}
+              onRetryPreparation={onRetryPreparation}
+            >
+              {overlay}
+            </TerminalNodeNotices>
+          </div>
           <TerminalNodeFindBar
             isOpen={find.isOpen}
             query={find.query}
@@ -416,6 +318,21 @@ export function TerminalNodeFrame({
           />
         </div>
 
+        <div
+          id={terminalElementId}
+          ref={containerRef}
+          data-cove-part="window"
+          data-cove-kind={kind}
+          className={`terminal-node__terminal nodrag ${isTerminalHydrated ? '' : 'terminal-node__terminal--hydrating'}`.trim()}
+          data-cove-focus-scope="terminal"
+          aria-busy={sessionId.trim().length > 0 && isTerminalHydrated ? 'false' : 'true'}
+        />
+
+        <TerminalLinkHost
+          containerRef={containerRef}
+          sessionId={sessionId}
+          options={linkOptions ?? {}}
+        />
         {isRecoveringAgentOutput ? (
           <div className="terminal-node__recovering" role="status">
             <span className="terminal-node__recovering-dot" aria-hidden="true" />
