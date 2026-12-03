@@ -2,9 +2,23 @@ import { useEffect, useState } from 'react'
 import type { WorkspacePathOpener } from '@shared/contracts/dto'
 import type { SpaceActionMenuState } from '../types'
 
-/** Loads the path openers each time the Space action menu opens; only that menu shows them. */
-export function useSpacePathOpeners(menu: SpaceActionMenuState | null): WorkspacePathOpener[] {
+export interface SpacePathOpenerScope {
+  /** The folder of the Space; custom Open in targets are offered for it. */
+  path: string
+  projectRoot: string
+}
+
+/**
+ * Loads the path openers each time the Space action menu opens; only that menu shows them.
+ * Without a scope (a Space on another machine) only the detected apps come back.
+ */
+export function useSpacePathOpeners(
+  menu: SpaceActionMenuState | null,
+  scope: SpacePathOpenerScope | null = null,
+): WorkspacePathOpener[] {
   const [openers, setOpeners] = useState<WorkspacePathOpener[]>([])
+  const path = scope?.path ?? null
+  const projectRoot = scope?.projectRoot ?? null
 
   useEffect(() => {
     if (menu === null) {
@@ -15,7 +29,11 @@ export function useSpacePathOpeners(menu: SpaceActionMenuState | null): Workspac
     setOpeners(previous => (previous.length === 0 ? previous : []))
     const listPathOpeners = window.opencoveApi?.workspace?.listPathOpeners
     if (typeof listPathOpeners === 'function') {
-      void listPathOpeners()
+      const request =
+        path !== null && projectRoot !== null
+          ? listPathOpeners({ path, projectRoot })
+          : listPathOpeners()
+      void request
         .then(result => {
           if (active) {
             setOpeners(result.openers)
@@ -31,7 +49,7 @@ export function useSpacePathOpeners(menu: SpaceActionMenuState | null): Workspac
     return () => {
       active = false
     }
-  }, [menu])
+  }, [menu, path, projectRoot])
 
   return openers
 }

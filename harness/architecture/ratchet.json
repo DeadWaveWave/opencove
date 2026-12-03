@@ -39,6 +39,7 @@
     "src/contexts/terminal/presentation/main-ipc/sessionStateWatcherDiscovery.ts": 3,
     "src/contexts/terminal/presentation/main-ipc/sessionStateWatcherInput.ts": 1,
     "src/contexts/terminal/presentation/main-ipc/sessionStateWatcherProvider.ts": 6,
+    "src/contexts/workspace/presentation/main-ipc/register.ts": 1,
     "src/contexts/workspace/presentation/renderer/components/shared/NodeKindIcon.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/TaskNode.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/taskNode/helpers.ts": 1,

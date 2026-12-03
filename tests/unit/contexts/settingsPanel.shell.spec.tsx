@@ -197,7 +197,7 @@ describe('SettingsPanel shell', () => {
     expect(screen.getByTestId('settings-section-nav-agent')).toBeVisible()
     fireEvent.click(screen.getByTestId('settings-panel-page-selector-trigger'))
     const pages = within(screen.getByTestId('settings-panel-page-selector-menu'))
-    expect(pages.getAllByRole('option')).toHaveLength(9)
+    expect(pages.getAllByRole('option')).toHaveLength(10)
     expect(pages.getByRole('option', { name: 'Plugins', exact: true })).toBeVisible()
     expect(pages.queryByRole('option', { name: 'Cove App' })).not.toBeInTheDocument()
   })

@@ -86,16 +86,82 @@ export const WORKSPACE_PATH_OPENER_IDS = [
 
 export type WorkspacePathOpenerId = (typeof WORKSPACE_PATH_OPENER_IDS)[number]
 
+/** `custom:<id>` names a target the user added in Settings > Open in; Main resolves it by id. */
+export type CustomWorkspacePathOpenerId = `custom:${string}`
+
+export type WorkspacePathOpenerRef = WorkspacePathOpenerId | CustomWorkspacePathOpenerId
+
 export interface WorkspacePathOpener {
-  id: WorkspacePathOpenerId
+  id: WorkspacePathOpenerRef
   label: string
+  /** Only custom targets carry it; built-in openers are listed exactly as before. */
+  kind?: 'custom'
+}
+
+export interface ListWorkspacePathOpenersInput {
+  /** The folder the menu is opened for; custom targets are only offered for an approved folder. */
+  path?: string
+  projectRoot?: string
 }
 
 export interface ListWorkspacePathOpenersResult {
   openers: WorkspacePathOpener[]
 }
 
+/** A program the user added to Open in. Stored on this computer only, never synced. */
+export interface OpenTarget {
+  id: string
+  name: string
+  program: string
+  /** One argv element per entry; empty means the folder. See the placeholders in the domain. */
+  args: string[]
+  enabled: boolean
+}
+
+export type OpenTargetFieldErrorReason =
+  | 'required'
+  | 'too_long'
+  | 'too_many'
+  | 'invalid_characters'
+  | 'invalid_placeholder'
+  | 'not_an_object'
+
+export interface OpenTargetFieldError {
+  /** Index in the written list; -1 for the list itself. */
+  index: number
+  field: 'name' | 'program' | 'args' | 'targets'
+  reason: OpenTargetFieldErrorReason
+  /** 1-based line of the argument, for `args`. */
+  line?: number
+}
+
+export interface ReadOpenTargetsResult {
+  targets: OpenTarget[]
+  /** True once after an unreadable file was set aside and the list started empty. */
+  recoveredFromCorruption: boolean
+}
+
+export interface WriteOpenTargetsInput {
+  targets: OpenTarget[]
+}
+
+export type WriteOpenTargetsResult =
+  | { ok: true; targets: OpenTarget[] }
+  | { ok: false; errors: OpenTargetFieldError[] }
+
+export const OPEN_TARGET_FAILURE_REASONS = [
+  'program_not_found',
+  'permission_denied',
+  'unsupported_program',
+  'no_match',
+  'start_failed',
+] as const
+
+export type OpenTargetFailureReason = (typeof OPEN_TARGET_FAILURE_REASONS)[number]
+
 export interface OpenWorkspacePathInput {
   path: string
-  openerId: WorkspacePathOpenerId
+  openerId: WorkspacePathOpenerRef
+  /** The project the folder belongs to; only used to fill `{projectRoot}` of a custom target. */
+  projectRoot?: string
 }

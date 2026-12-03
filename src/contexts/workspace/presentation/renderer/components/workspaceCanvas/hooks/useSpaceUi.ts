@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import type { Node } from '@xyflow/react'
-import type { WorkspacePathOpenerId } from '@shared/contracts/dto'
+import type { WorkspacePathOpenerRef } from '@shared/contracts/dto'
 import type { TerminalNodeData } from '../../../types'
 import type { SpaceWorktreeOperationPhase, SpaceWorktreeOperationState } from '../types'
 import { useCanvasUiCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
@@ -29,7 +29,7 @@ export function useWorkspaceCanvasSpaceUi({
   onSelectionContextMenu: (event: React.MouseEvent, selectedNodes: Node<TerminalNodeData>[]) => void
   openSpaceActionMenu: (spaceId: string, anchor: { x: number; y: number }) => void
   copySpacePath: (spaceId: string) => Promise<void>
-  openSpacePath: (spaceId: string, openerId: WorkspacePathOpenerId) => Promise<void>
+  openSpacePath: (spaceId: string, openerId: WorkspacePathOpenerRef) => Promise<void>
   openSpaceCreateWorktree: (spaceId: string, anchor: { x: number; y: number }) => void
   openSpaceArchive: (spaceId: string, anchor: { x: number; y: number }) => void
   closeSpaceWorktree: (operationId: string) => void
@@ -123,15 +123,21 @@ export function useWorkspaceCanvasSpaceUi({
   )
 
   const openSpacePath = useCallback(
-    async (spaceId: string, openerId: WorkspacePathOpenerId) => {
+    async (spaceId: string, openerId: WorkspacePathOpenerRef) => {
       const openPath = window.opencoveApi?.workspace?.openPath
       if (typeof openPath !== 'function') {
         return
       }
 
-      await openPath({ path: resolveSpacePath(spaceId), openerId })
+      const path = resolveSpacePath(spaceId)
+      // Only a custom target uses the project root ({projectRoot}); built-ins are called as before.
+      await openPath(
+        openerId.startsWith('custom:')
+          ? { path, openerId, projectRoot: workspacePath }
+          : { path, openerId },
+      )
     },
-    [resolveSpacePath],
+    [resolveSpacePath, workspacePath],
   )
 
   const openSpaceWorktreeOperation = useCallback(

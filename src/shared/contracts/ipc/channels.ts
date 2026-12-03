@@ -25,6 +25,8 @@ export const IPC_CHANNELS = {
   workspaceCopyPath: 'workspace:copy-path',
   workspaceListPathOpeners: 'workspace:list-path-openers',
   workspaceOpenPath: 'workspace:open-path',
+  workspaceReadOpenTargets: 'workspace:read-open-targets',
+  workspaceWriteOpenTargets: 'workspace:write-open-targets',
   workspaceWriteCanvasImage: 'workspace:write-canvas-image',
   workspaceReadCanvasImage: 'workspace:read-canvas-image',
   workspaceDeleteCanvasImage: 'workspace:delete-canvas-image',

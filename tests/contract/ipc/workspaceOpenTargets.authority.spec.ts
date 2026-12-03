@@ -57,7 +57,12 @@ describe('open targets authority (real handlers, real desktop sender check)', ()
 
   async function register({ pathApproved = true } = {}) {
     const spawn = createSpawnMock()
-    const execFile = vi.fn()
+    // No program is installed, so only the file manager is detected.
+    const execFile = vi.fn(
+      (_file: string, _args: string[], callback: (error: Error | null) => void) => {
+        callback(new Error('not found'))
+      },
+    )
     const { handlers, ipcMain } = createIpcMainMock()
 
     vi.doMock('node:child_process', () => ({ execFile, spawn, default: { execFile, spawn } }))

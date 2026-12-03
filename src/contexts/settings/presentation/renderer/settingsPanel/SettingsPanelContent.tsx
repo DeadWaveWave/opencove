@@ -18,6 +18,7 @@ import { AppearanceSection } from './AppearanceSection'
 import { IntegrationsSection } from './IntegrationsSection'
 import { PluginsSection } from './PluginsSection'
 import { NotificationsSection } from './NotificationsSection'
+import { OpenInSection } from './OpenInSection'
 import { QuickMenuSection } from './QuickMenuSection'
 import { ShortcutsSection } from './ShortcutsSection'
 import { TaskConfigurationSection } from './TaskConfigurationSection'
@@ -183,6 +184,8 @@ export function SettingsPanelContent({
           onChangeDefaultTerminalProfileId={updateDefaultTerminalProfileId}
         />
       ) : null}
+
+      {canonicalPageId === 'open-in' ? <OpenInSection /> : null}
 
       {canonicalPageId === 'worker' ? <WorkerConnectionsSection /> : null}
 

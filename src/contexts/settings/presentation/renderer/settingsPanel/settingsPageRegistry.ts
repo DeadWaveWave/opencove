@@ -8,6 +8,7 @@ export type CanonicalSettingsPageId =
   | 'agent'
   | 'plugins'
   | 'terminal'
+  | 'open-in'
   | 'tasks-shortcuts'
   | 'worker'
   | 'advanced'
@@ -19,6 +20,7 @@ export type SettingsPageIconId =
   | 'sparkles'
   | 'puzzle'
   | 'terminal'
+  | 'external-link'
   | 'keyboard'
   | 'server'
   | 'wrench'
@@ -82,6 +84,13 @@ export const CANONICAL_SETTINGS_PAGE_DEFINITIONS: Readonly<
     iconId: 'terminal',
     testId: 'settings-section-nav-terminal',
   },
+  'open-in': {
+    canonicalPageId: 'open-in',
+    navLabelKey: 'settingsPanel.nav.openIn',
+    descriptionKey: 'settingsPanel.pageDescriptions.openIn',
+    iconId: 'external-link',
+    testId: 'settings-section-nav-open-in',
+  },
   'tasks-shortcuts': {
     canonicalPageId: 'tasks-shortcuts',
     navLabelKey: 'settingsPanel.nav.tasksShortcuts',
@@ -112,6 +121,7 @@ export const SETTINGS_PAGE_REGISTRY: Readonly<
   general: { canonicalPageId: 'general' },
   appearance: { canonicalPageId: 'appearance' },
   terminal: { canonicalPageId: 'terminal' },
+  'open-in': { canonicalPageId: 'open-in' },
   'canvas-windows': { canonicalPageId: 'canvas-windows' },
   worker: { canonicalPageId: 'worker' },
   endpoints: { canonicalPageId: 'worker', scrollTargetId: 'settings-section-endpoints' },
@@ -147,6 +157,7 @@ export const SETTINGS_PRIMARY_PAGE_IDS: readonly CanonicalSettingsPageId[] = [
   'canvas-windows',
   'agent',
   'terminal',
+  'open-in',
   'tasks-shortcuts',
   'worker',
   'plugins',

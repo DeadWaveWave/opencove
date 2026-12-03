@@ -1,4 +1,8 @@
 import React from 'react'
+import { useTranslation } from '@app/renderer/i18n'
+import { OPEN_TARGET_FAILURE_REASONS } from '@shared/contracts/dto'
+import type { OpenTargetFailureReason } from '@shared/contracts/dto'
+import { OpenCoveAppError } from '@shared/errors/appError'
 import type { WorkspaceCanvasViewProps } from '../WorkspaceCanvasView.types'
 import type { CanvasInteractionState } from '../../../store/canvasStore.interaction'
 import type { CanvasSelectionState } from '../../../store/canvasStore.selection'
@@ -29,6 +33,15 @@ const selectMagneticSnappingEnabled = (interaction: CanvasInteractionState) =>
 const selectSoleSelectedNodeId = (selection: CanvasSelectionState): string | null =>
   selection.nodeIds.length === 1 ? selection.nodeIds[0] : null
 
+function readOpenTargetFailureReason(error: unknown): OpenTargetFailureReason | null {
+  if (!(error instanceof OpenCoveAppError) || error.code !== 'workspace.open_target_failed') {
+    return null
+  }
+
+  const reason = error.params?.reason
+  return OPEN_TARGET_FAILURE_REASONS.find(candidate => candidate === reason) ?? null
+}
+
 export function WorkspaceCanvasMenus({
   nodes,
   spaces,
@@ -47,7 +60,9 @@ export function WorkspaceCanvasMenus({
     spaces: spaceCommands,
     worktrees,
     selection,
+    shell,
   } = useCanvasCommands()
+  const { t } = useTranslation()
   const projectRoles = agentSettings.projectRolesByWorkspaceId[workspaceId] ?? []
   // The menus' leaf owns the subscriptions: opening a menu re-renders this component only.
   const contextMenu = useCanvasUi(state => state.contextMenu)
@@ -56,12 +71,20 @@ export function WorkspaceCanvasMenus({
   const soleSelectedNodeId = useCanvasSelection(selectSoleSelectedNodeId)
   const magneticSnappingEnabled = useCanvasInteraction(selectMagneticSnappingEnabled)
   const { toggleMagneticSnapping } = useCanvasInteractionCommands()
-  const availablePathOpeners = useSpacePathOpeners(spaceActionMenu)
   useWorkspaceCanvasMenuDismissals()
 
   const { activeMenuSpace, canCreateWorktreeForActiveMenuSpace } = useWorkspaceCanvasSpaceMenuState(
     { spaceActionMenu, spaces, workspacePath },
   )
+  // Custom Open in targets run on this computer, so a Space that lives on another one gets none.
+  const pathOpenerScope = React.useMemo(() => {
+    if (activeMenuSpace === null || activeMenuSpace.targetMountId) {
+      return null
+    }
+    const directory = activeMenuSpace.directoryPath.trim()
+    return { path: directory.length > 0 ? directory : workspacePath, projectRoot: workspacePath }
+  }, [activeMenuSpace, workspacePath])
+  const availablePathOpeners = useSpacePathOpeners(spaceActionMenu, pathOpenerScope)
   const isAnyMenuOpen = contextMenu !== null || spaceActionMenu !== null
   const { canArrangeAll, canArrangeCanvas, canArrangeActiveSpace } = React.useMemo(
     () =>
@@ -160,9 +183,27 @@ export function WorkspaceCanvasMenus({
             return spaceCommands.copyPath(activeMenuSpace.id)
           }
         }}
-        onOpenPath={openerId => {
-          if (activeMenuSpace) {
-            return spaceCommands.openPath(activeMenuSpace.id, openerId)
+        onOpenPath={async openerId => {
+          if (!activeMenuSpace) {
+            return
+          }
+
+          try {
+            await spaceCommands.openPath(activeMenuSpace.id, openerId)
+          } catch (error) {
+            const reason = readOpenTargetFailureReason(error)
+            const opener = availablePathOpeners.find(candidate => candidate.id === openerId)
+            if (opener?.kind !== 'custom' || reason === null) {
+              throw error
+            }
+
+            shell.showMessage?.(
+              t('messages.openTargetFailed', {
+                name: opener.label,
+                reason: t(`messages.openTargetFailure.${reason}`),
+              }),
+              'error',
+            )
           }
         }}
       />

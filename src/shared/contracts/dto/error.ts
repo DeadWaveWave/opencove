@@ -32,6 +32,7 @@ export const APP_ERROR_CODES = [
   'workspace.copy_path_failed',
   'workspace.list_path_openers_failed',
   'workspace.open_path_failed',
+  'workspace.open_target_failed',
   'workspace.canvas_image_write_failed',
   'workspace.canvas_image_read_failed',
   'workspace.canvas_image_delete_failed',

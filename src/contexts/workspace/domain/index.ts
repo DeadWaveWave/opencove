@@ -1,0 +1,1 @@
+export { validateOpenTargets } from './openTarget'

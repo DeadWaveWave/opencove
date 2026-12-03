@@ -8,6 +8,7 @@ export const enSettingsPanelLayout = {
   },
   nav: {
     terminal: 'Terminal',
+    openIn: 'Open in',
     general: 'General',
     appearance: 'Appearance',
     canvasWindows: 'Canvas',
@@ -41,6 +42,7 @@ export const enSettingsPanelLayout = {
   },
   pageDescriptions: {
     terminal: 'Fonts, shell profiles, and display calibration.',
+    openIn: 'Programs to list under Open in in the Space menu.',
     general: 'Language, updates, and everyday preferences.',
     appearance: 'Themes, interface text, and pixel effects.',
     notifications: 'Choose how an Agent that needs you is announced.',

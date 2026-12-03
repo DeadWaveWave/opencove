@@ -7,12 +7,15 @@ import {
   type CopyWorkspacePathInput,
   type DeleteCanvasImageInput,
   type EnsureDirectoryInput,
+  type ListWorkspacePathOpenersInput,
   type OpenWorkspacePathInput,
   type ReadCanvasImageInput,
   type WorkspacePathOpenerId,
+  type WorkspacePathOpenerRef,
   type WriteCanvasImageInput,
 } from '../../../../shared/contracts/dto'
 import { createAppError } from '../../../../shared/errors/appError'
+import { parseCustomOpenerId } from '../../domain/openTarget'
 
 function normalizePathValue(value: unknown, channel: string): string {
   const path = typeof value === 'string' ? value.trim() : ''
@@ -32,12 +35,16 @@ function normalizePathValue(value: unknown, channel: string): string {
   return path
 }
 
-function normalizeWorkspacePathOpenerId(value: unknown): WorkspacePathOpenerId {
+function normalizeWorkspacePathOpenerId(value: unknown): WorkspacePathOpenerRef {
   if (
     typeof value === 'string' &&
     WORKSPACE_PATH_OPENER_IDS.includes(value as WorkspacePathOpenerId)
   ) {
     return value as WorkspacePathOpenerId
+  }
+
+  if (typeof value === 'string' && parseCustomOpenerId(value) !== null) {
+    return value as WorkspacePathOpenerRef
   }
 
   throw createAppError('common.invalid_input', {
@@ -192,5 +199,33 @@ export function normalizeOpenWorkspacePathPayload(payload: unknown): OpenWorkspa
   return {
     path: normalizePathValue(record.path, 'workspace:open-path'),
     openerId: normalizeWorkspacePathOpenerId(record.openerId),
+    // Nothing else is read: a program or arguments in the payload are never looked at.
+    ...(record.projectRoot !== undefined
+      ? { projectRoot: normalizePathValue(record.projectRoot, 'workspace:open-path') }
+      : {}),
+  }
+}
+
+export function normalizeListWorkspacePathOpenersPayload(
+  payload: unknown,
+): ListWorkspacePathOpenersInput {
+  if (payload === undefined || payload === null) {
+    return {}
+  }
+
+  if (typeof payload !== 'object') {
+    throw createAppError('common.invalid_input', {
+      debugMessage: 'Invalid payload for workspace:list-path-openers',
+    })
+  }
+
+  const record = payload as Record<string, unknown>
+  return {
+    ...(record.path !== undefined
+      ? { path: normalizePathValue(record.path, 'workspace:list-path-openers') }
+      : {}),
+    ...(record.projectRoot !== undefined
+      ? { projectRoot: normalizePathValue(record.projectRoot, 'workspace:list-path-openers') }
+      : {}),
   }
 }

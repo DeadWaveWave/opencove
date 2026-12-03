@@ -41,12 +41,14 @@ import type {
   ConfigureAppUpdatesInput,
   GetCurrentReleaseNotesInput,
   ReleaseNotesCurrentResult,
+  ListWorkspacePathOpenersInput,
   ListWorkspacePathOpenersResult,
   OpenWorkspacePathInput,
   PersistWriteResult,
   ReadAppStateResult,
   ReadCanvasImageInput,
   ReadCanvasImageResult,
+  ReadOpenTargetsResult,
   WindowDisplayInfo,
   ReadAgentNodePlaceholderScrollbackInput,
   ReadNodeScrollbackInput,
@@ -76,6 +78,8 @@ import type {
   TerminalSessionStateEvent,
   WorkspaceDirectory,
   WriteCanvasImageInput,
+  WriteOpenTargetsInput,
+  WriteOpenTargetsResult,
   WriteAppStateInput,
   WriteAgentNodePlaceholderScrollbackInput,
   WriteNodeScrollbackInput,
@@ -237,10 +241,18 @@ const opencoveApi: OpenCoveApi = {
       invokeIpc(IPC_CHANNELS.workspaceEnsureDirectory, payload),
     copyPath: (payload: CopyWorkspacePathInput): Promise<void> =>
       invokeIpc(IPC_CHANNELS.workspaceCopyPath, payload),
-    listPathOpeners: (): Promise<ListWorkspacePathOpenersResult> =>
-      invokeIpc(IPC_CHANNELS.workspaceListPathOpeners),
+    listPathOpeners: (
+      payload?: ListWorkspacePathOpenersInput,
+    ): Promise<ListWorkspacePathOpenersResult> =>
+      payload === undefined
+        ? invokeIpc(IPC_CHANNELS.workspaceListPathOpeners)
+        : invokeIpc(IPC_CHANNELS.workspaceListPathOpeners, payload),
     openPath: (payload: OpenWorkspacePathInput): Promise<void> =>
       invokeIpc(IPC_CHANNELS.workspaceOpenPath, payload),
+    readOpenTargets: (): Promise<ReadOpenTargetsResult> =>
+      invokeIpc(IPC_CHANNELS.workspaceReadOpenTargets),
+    writeOpenTargets: (payload: WriteOpenTargetsInput): Promise<WriteOpenTargetsResult> =>
+      invokeIpc(IPC_CHANNELS.workspaceWriteOpenTargets, payload),
     writeCanvasImage: (payload: WriteCanvasImageInput): Promise<void> =>
       invokeIpc(IPC_CHANNELS.workspaceWriteCanvasImage, payload),
     readCanvasImage: (payload: ReadCanvasImageInput): Promise<ReadCanvasImageResult | null> =>

@@ -6,12 +6,17 @@ import type {
   CopyWorkspacePathInput,
   DeleteCanvasImageInput,
   EnsureDirectoryInput,
+  ListWorkspacePathOpenersInput,
   ListWorkspacePathOpenersResult,
   OpenWorkspacePathInput,
   ReadCanvasImageInput,
   ReadCanvasImageResult,
+  ReadOpenTargetsResult,
   WorkspaceDirectory,
   WriteCanvasImageInput,
+  WriteOpenTargetsInput,
+  WorkspacePathOpenerId,
+  WriteOpenTargetsResult,
 } from '../../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
 import { registerHandledIpc } from '../../../../app/main/ipc/handle'
@@ -21,6 +26,7 @@ import {
   normalizeDeleteCanvasImagePayload,
   normalizeReadCanvasImagePayload,
   normalizeEnsureDirectoryPayload,
+  normalizeListWorkspacePathOpenersPayload,
   normalizeOpenWorkspacePathPayload,
   normalizeWriteCanvasImagePayload,
 } from './validate'
@@ -29,6 +35,16 @@ import {
   listAvailableWorkspacePathOpeners,
   openWorkspacePath,
 } from '../../infrastructure/openers/workspacePathOpeners'
+import {
+  createOpenTargetStore,
+  type OpenTargetStore,
+} from '../../infrastructure/openers/OpenTargetStore'
+import {
+  listCustomPathOpeners,
+  runOpenTarget,
+} from '../../infrastructure/openers/customOpenTargetRunner'
+import { parseCustomOpenerId, validateOpenTargets } from '../../domain/openTarget'
+import { assertDesktopSender } from '../../../filesystem/presentation/main-ipc/desktopSender'
 
 const CANVAS_IMAGE_STORE_DIRECTORY_NAME = 'canvas-images'
 
@@ -42,6 +58,7 @@ function resolveCanvasImageAssetPath(assetId: string): string {
 
 export function registerWorkspaceIpcHandlers(
   approvedWorkspaces: ApprovedWorkspaceStore,
+  openTargets: OpenTargetStore = createOpenTargetStore(),
 ): IpcRegistrationDisposable {
   registerHandledIpc(
     IPC_CHANNELS.workspaceSelectDirectory,
@@ -115,15 +132,29 @@ export function registerWorkspaceIpcHandlers(
 
   registerHandledIpc(
     IPC_CHANNELS.workspaceListPathOpeners,
-    async (): Promise<ListWorkspacePathOpenersResult> => ({
-      openers: await listAvailableWorkspacePathOpeners(),
-    }),
+    async (
+      _event,
+      payload?: ListWorkspacePathOpenersInput,
+    ): Promise<ListWorkspacePathOpenersResult> => {
+      const input = normalizeListWorkspacePathOpenersPayload(payload)
+      const builtIn = await listAvailableWorkspacePathOpeners()
+      if (!input.path || !(await approvedWorkspaces.isPathApproved(input.path))) {
+        return { openers: builtIn }
+      }
+
+      const { targets } = await openTargets.read()
+      const custom = await listCustomPathOpeners(targets, {
+        path: input.path,
+        projectRoot: input.projectRoot,
+      })
+      return { openers: [...builtIn, ...custom] }
+    },
     { defaultErrorCode: 'workspace.list_path_openers_failed' },
   )
 
   registerHandledIpc(
     IPC_CHANNELS.workspaceOpenPath,
-    async (_event, payload: OpenWorkspacePathInput) => {
+    async (event, payload: OpenWorkspacePathInput) => {
       const normalized = normalizeOpenWorkspacePathPayload(payload)
 
       const isApproved = await approvedWorkspaces.isPathApproved(normalized.path)
@@ -133,7 +164,58 @@ export function registerWorkspaceIpcHandlers(
         })
       }
 
-      await openWorkspacePath(normalized.path, normalized.openerId)
+      const customTargetId = parseCustomOpenerId(normalized.openerId)
+      if (customTargetId === null) {
+        await openWorkspacePath(normalized.path, normalized.openerId as WorkspacePathOpenerId)
+        return
+      }
+
+      // A stored definition runs only for the desktop app's own main frame, by id.
+      assertDesktopSender(event)
+      if (
+        normalized.projectRoot !== undefined &&
+        !(await approvedWorkspaces.isPathApproved(normalized.projectRoot))
+      ) {
+        throw createAppError('common.approved_path_required', {
+          debugMessage: 'workspace:open-path projectRoot is outside approved workspaces',
+        })
+      }
+
+      const target = (await openTargets.read()).targets.find(
+        candidate => candidate.id === customTargetId && candidate.enabled,
+      )
+      if (!target) {
+        throw new Error('Unsupported path opener')
+      }
+
+      await runOpenTarget(target, { path: normalized.path, projectRoot: normalized.projectRoot })
+    },
+    { defaultErrorCode: 'workspace.open_path_failed' },
+  )
+
+  registerHandledIpc(
+    IPC_CHANNELS.workspaceReadOpenTargets,
+    async (event): Promise<ReadOpenTargetsResult> => {
+      assertDesktopSender(event)
+      return await openTargets.read()
+    },
+    { defaultErrorCode: 'workspace.open_path_failed' },
+  )
+
+  registerHandledIpc(
+    IPC_CHANNELS.workspaceWriteOpenTargets,
+    async (event, payload: WriteOpenTargetsInput): Promise<WriteOpenTargetsResult> => {
+      // The only writer of executable definitions: the desktop app's own Settings page.
+      assertDesktopSender(event)
+      const validated = validateOpenTargets(
+        typeof payload === 'object' && payload !== null ? payload.targets : undefined,
+      )
+      if (!validated.ok) {
+        return validated
+      }
+
+      await openTargets.write(validated.targets)
+      return { ok: true, targets: validated.targets }
     },
     { defaultErrorCode: 'workspace.open_path_failed' },
   )
@@ -196,6 +278,8 @@ export function registerWorkspaceIpcHandlers(
       ipcMain.removeHandler(IPC_CHANNELS.workspaceCopyPath)
       ipcMain.removeHandler(IPC_CHANNELS.workspaceListPathOpeners)
       ipcMain.removeHandler(IPC_CHANNELS.workspaceOpenPath)
+      ipcMain.removeHandler(IPC_CHANNELS.workspaceReadOpenTargets)
+      ipcMain.removeHandler(IPC_CHANNELS.workspaceWriteOpenTargets)
       ipcMain.removeHandler(IPC_CHANNELS.workspaceWriteCanvasImage)
       ipcMain.removeHandler(IPC_CHANNELS.workspaceReadCanvasImage)
       ipcMain.removeHandler(IPC_CHANNELS.workspaceDeleteCanvasImage)
