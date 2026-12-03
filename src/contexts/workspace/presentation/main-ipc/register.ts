@@ -58,11 +58,11 @@ function resolveCanvasImageAssetPath(assetId: string): string {
 
 export interface WorkspaceIpcOptions {
   /**
-   * Whether a Space (by its mount, null for a Space without one) lives on this computer. Custom
-   * Open in targets are listed and run only for such Spaces. The default knows no mount, so a
-   * mounted Space is treated as remote.
+   * Whether a Space (by its mount, null for a Space without one) lives on this computer and the
+   * given folders lie inside it. Custom Open in targets are listed and run only for such Spaces.
+   * The default knows no mount, so a mounted Space is treated as remote.
    */
-  isSpaceLocal?: (mountId: string | null) => Promise<boolean>
+  isSpaceLocal?: (mountId: string | null, paths: string[]) => Promise<boolean>
 }
 
 export function registerWorkspaceIpcHandlers(
@@ -70,9 +70,12 @@ export function registerWorkspaceIpcHandlers(
   openTargets: OpenTargetStore = createOpenTargetStore(),
   options: WorkspaceIpcOptions = {},
 ): IpcRegistrationDisposable {
-  const isSpaceLocal = async (mountId: string | null | undefined): Promise<boolean> => {
+  const isSpaceLocal = async (
+    mountId: string | null | undefined,
+    paths: string[],
+  ): Promise<boolean> => {
     try {
-      return await (options.isSpaceLocal ?? (async id => id === null))(mountId ?? null)
+      return await (options.isSpaceLocal ?? (async id => id === null))(mountId ?? null, paths)
     } catch {
       // Cannot tell where the Space is: it gets no custom targets.
       return false
@@ -165,7 +168,7 @@ export function registerWorkspaceIpcHandlers(
       assertDesktopSender(event)
       if (
         !(await approvedWorkspaces.isPathApproved(input.path)) ||
-        !(await isSpaceLocal(input.mountId))
+        !(await isSpaceLocal(input.mountId, [input.path]))
       ) {
         return { openers: builtIn }
       }
@@ -206,7 +209,14 @@ export function registerWorkspaceIpcHandlers(
 
       // A stored definition runs only for the desktop app's own main frame, by id.
       assertDesktopSender(event)
-      if (!(await isSpaceLocal(normalized.mountId))) {
+      if (
+        !(await isSpaceLocal(
+          normalized.mountId,
+          normalized.projectRoot === undefined
+            ? [normalized.path]
+            : [normalized.path, normalized.projectRoot],
+        ))
+      ) {
         throw createAppError('common.approved_path_required', {
           debugMessage: 'workspace:open-path custom targets run only for Spaces on this computer',
         })

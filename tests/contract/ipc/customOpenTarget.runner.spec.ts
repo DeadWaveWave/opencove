@@ -183,6 +183,8 @@ describe('custom open target runner', () => {
       'C:\\tools\\x.vbs',
       'C:\\tools\\x.lnk',
       'code.cmd',
+      'ab:c',
+      'code:stream',
     ])('refuses %s and says to use the .exe', async program => {
       const { runOpenTarget, spawn, execFile } = await loadRunner('win32')
 

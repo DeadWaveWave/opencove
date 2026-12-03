@@ -154,7 +154,11 @@ async function spawnDetached(
   })
 }
 
-function assertRunnableOnWindows(target: OpenTarget): void {
+function assertRunnableOnWindows(target: OpenTarget, kind: OpenTargetProgramKind): void {
+  // A colon in a command name would name an alternate data stream, never a program.
+  if (kind.kind === 'bare' && kind.name.includes(':')) {
+    throw openTargetError(target, 'unsupported_program')
+  }
   const extension = win32.extname(target.program.trim().replace(/[\\/]+$/, '')).toLowerCase()
   if (extension !== '' && !isRunnableWindowsExtension(extension)) {
     throw openTargetError(target, 'unsupported_program')
@@ -276,7 +280,7 @@ export async function runOpenTarget(
   }
 
   if (environment.platform === 'win32') {
-    assertRunnableOnWindows(target)
+    assertRunnableOnWindows(target, kind)
   }
 
   const resolveMatch = await createMatchResolver(target.args, context.path, environment.platform)

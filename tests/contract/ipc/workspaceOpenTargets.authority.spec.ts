@@ -62,7 +62,7 @@ describe('open targets authority (real handlers, real desktop sender check)', ()
   }: {
     pathApproved?: boolean
     approve?: (path: string) => boolean
-    isSpaceLocal?: (mountId: string | null) => Promise<boolean>
+    isSpaceLocal?: (mountId: string | null, paths: string[]) => Promise<boolean>
   } = {}) {
     const spawn = createSpawnMock()
     // No program is installed, so only the file manager is detected.
@@ -394,7 +394,7 @@ describe('open targets authority (real handlers, real desktop sender check)', ()
         mountId: 'mount-local',
       })
       expect(spawn).toHaveBeenCalledTimes(1)
-      expect(isSpaceLocal).toHaveBeenCalledWith('mount-local')
+      expect(isSpaceLocal).toHaveBeenCalledWith('mount-local', ['/work/app'])
     })
 
     it('lists nothing and refuses to run for a mount on a remote endpoint or Worker, even when the same path is approved here', async () => {
@@ -416,6 +416,42 @@ describe('open targets authority (real handlers, real desktop sender check)', ()
           path: '/work/app',
           openerId: 'custom:stored-1',
           mountId: 'mount-remote',
+        }),
+      ).rejects.toMatchObject({ code: 'common.approved_path_required' })
+      expect(spawn).not.toHaveBeenCalled()
+    })
+
+    it('asks about the folder and the project root together, so containment is decided by Main', async () => {
+      await seedStore(target())
+      const isSpaceLocal = vi.fn(async () => false)
+      const { list, open, spawn } = await register({ isSpaceLocal })
+
+      await invokeHandledIpc(list, desktopEvent, { path: '/work/app', mountId: 'm' })
+      expect(isSpaceLocal).toHaveBeenLastCalledWith('m', ['/work/app'])
+      await expect(
+        invokeHandledIpc(open, desktopEvent, {
+          path: '/work/app',
+          openerId: 'custom:stored-1',
+          projectRoot: '/work',
+          mountId: 'm',
+        }),
+      ).rejects.toMatchObject({ code: 'common.approved_path_required' })
+      expect(isSpaceLocal).toHaveBeenLastCalledWith('m', ['/work/app', '/work'])
+      expect(spawn).not.toHaveBeenCalled()
+    })
+
+    it('lists nothing and refuses to run for a Space without a mount when the Home Worker is remote', async () => {
+      await seedStore(target())
+      const { list, open, spawn } = await register({ isSpaceLocal: async () => false })
+
+      expect(
+        idsOf(await invokeHandledIpc(list, desktopEvent, { path: '/work/app', mountId: null })),
+      ).not.toContain('custom:stored-1')
+      await expect(
+        invokeHandledIpc(open, desktopEvent, {
+          path: '/work/app',
+          openerId: 'custom:stored-1',
+          mountId: null,
         }),
       ).rejects.toMatchObject({ code: 'common.approved_path_required' })
       expect(spawn).not.toHaveBeenCalled()

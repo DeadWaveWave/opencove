@@ -17,14 +17,20 @@ function resolver(
   return { resolve, invoke }
 }
 
-const resolved = (endpointId: string) => ({
-  result: { ok: true, value: { mountId: 'm', endpointId } },
+const resolved = (endpointId: string, rootPath = '/work/app') => ({
+  result: { ok: true, value: { mountId: 'm', endpointId, rootPath } },
 })
 
 describe('space locality (is a Space on this computer?)', () => {
-  it('says yes for a Space without a mount and asks nobody', async () => {
+  it('says yes for a Space without a mount when the Home Worker runs here, and asks nobody', async () => {
     const { resolve, invoke } = resolver(resolved('local'))
     expect(await resolve(null)).toBe(true)
+    expect(invoke).not.toHaveBeenCalled()
+  })
+
+  it('says no for a Space without a mount when the Home Worker is remote', async () => {
+    const { resolve, invoke } = resolver(resolved('local'), { workerIsLocal: false })
+    expect(await resolve(null, ['/work/app'])).toBe(false)
     expect(invoke).not.toHaveBeenCalled()
   })
 
@@ -67,5 +73,48 @@ describe('space locality (is a Space on this computer?)', () => {
       },
     })
     expect(await failing('m')).toBe(false)
+  })
+
+  describe('containment in the mount root', () => {
+    const inside = (paths: string[], root = '/work/app', platform?: NodeJS.Platform) => {
+      const invoke = vi.fn(async () => resolved('local', root) as never)
+      return createSpaceLocalityResolver({
+        workerIsLocal: true,
+        workerEndpointResolver: async () => endpoint,
+        invoke,
+        platform,
+      })('m', paths)
+    }
+
+    it('accepts the root, a folder below it and a project root that is the root', async () => {
+      expect(await inside(['/work/app', '/work/app/src/deep'])).toBe(true)
+      expect(await inside(['/work/app/src'], '/work/app/')).toBe(true)
+    })
+
+    it('refuses a folder outside the root and an unrelated project root', async () => {
+      expect(await inside(['/other/app'])).toBe(false)
+      expect(await inside(['/work/app/src', '/work'])).toBe(false)
+    })
+
+    it('refuses a prefix trick: /a/bc is not inside /a/b', async () => {
+      expect(await inside(['/a/bc'], '/a/b')).toBe(false)
+      expect(await inside(['/work/app-evil'])).toBe(false)
+    })
+
+    it('normalises .. segments before comparing', async () => {
+      expect(await inside(['/work/app/../secret'])).toBe(false)
+      expect(await inside(['/work/app/src/../lib'])).toBe(true)
+    })
+
+    it('refuses a relative path', async () => {
+      expect(await inside(['app/src'])).toBe(false)
+    })
+
+    it('ignores case on Windows and macOS but not on Linux', async () => {
+      expect(await inside(['C:\\Work\\APP\\src'], 'c:\\work\\app', 'win32')).toBe(true)
+      expect(await inside(['C:\\Work\\App2'], 'c:\\work\\app', 'win32')).toBe(false)
+      expect(await inside(['/Users/Me/PROJ/x'], '/users/me/proj', 'darwin')).toBe(true)
+      expect(await inside(['/work/APP/x'], '/work/app', 'linux')).toBe(false)
+    })
   })
 })

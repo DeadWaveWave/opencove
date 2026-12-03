@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { applyUiLanguage } from '../../../src/app/renderer/i18n'
 import { QuickCommandsSubsection } from '../../../src/contexts/settings/presentation/renderer/settingsPanel/quickMenu/QuickCommandsSubsection'
+import { resetTooltipsForTests } from '../../../src/app/renderer/components/ui/Tooltip'
 import type { QuickCommand } from '../../../src/contexts/settings/domain/agentSettings'
 
 const lint: QuickCommand = {
@@ -145,5 +146,60 @@ describe('Settings > quick commands (the list editor shared with Open in)', () =
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(changes[0]).toEqual([lint, { ...docs, url: 'https://example.org' }])
+  })
+
+  describe('accessible names and tooltips (pinned so a refactor cannot drop them)', () => {
+    it('names every control of a row', () => {
+      setup()
+
+      expect(screen.getByRole('switch', { name: 'Lint Enabled' })).toBeInTheDocument()
+      expect(screen.getByRole('switch', { name: 'Lint Pinned' })).toBeInTheDocument()
+      expect(screen.getByRole('switch', { name: 'Docs Enabled' })).toBeInTheDocument()
+      expect(screen.getByRole('switch', { name: 'Docs Pinned' })).toBeInTheDocument()
+      expect(screen.getAllByRole('button', { name: 'Move up' })).toHaveLength(2)
+      expect(screen.getAllByRole('button', { name: 'Move down' })).toHaveLength(2)
+      expect(screen.getByTestId('settings-quick-command-edit-lint')).toHaveTextContent('Edit')
+      expect(screen.getByTestId('settings-quick-command-remove-lint')).toHaveTextContent('Remove')
+      expect(screen.getByTestId('settings-quick-command-add')).toBeInTheDocument()
+    })
+
+    it.each([
+      ['settings-quick-command-enabled-lint', 'Enabled'],
+      ['settings-quick-command-pinned-lint', 'Pinned'],
+    ])(
+      'shows the %s tooltip %s on hover, in the themed tooltip and not a native title',
+      async (testId, text) => {
+        resetTooltipsForTests()
+        setup()
+
+        const toggle = screen.getByTestId(testId)
+        const wrapper = toggle.closest('.settings-quick-menu__toggle') as HTMLElement
+        expect(wrapper.hasAttribute('title')).toBe(false)
+        fireEvent.pointerEnter(wrapper)
+
+        expect(await screen.findByRole('tooltip', {}, { timeout: 2000 })).toHaveTextContent(text)
+      },
+    )
+
+    it('shows the tooltip on keyboard focus too', async () => {
+      resetTooltipsForTests()
+      setup()
+
+      fireEvent.focus(screen.getByTestId('settings-quick-command-pinned-docs'))
+
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('Pinned')
+    })
+
+    it('names the editor window and its buttons', () => {
+      setup()
+
+      fireEvent.click(screen.getByTestId('settings-quick-command-edit-lint'))
+
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
+      expect(screen.getByRole('switch', { name: 'Enabled' })).toBeInTheDocument()
+      expect(screen.getByRole('switch', { name: 'Pinned' })).toBeInTheDocument()
+    })
   })
 })
