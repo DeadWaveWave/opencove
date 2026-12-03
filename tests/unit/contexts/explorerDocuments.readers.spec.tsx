@@ -258,8 +258,7 @@ describe('the document opening', () => {
       expect(opened).toMatchObject({ id: 'doc-a' })
     })
 
-    // #821 item 5: the window of A is still found and returned, but revealing it is a camera move,
-    // and the camera now belongs to B.
+    // #821 item 5: A's window is still returned; revealing it is a camera move, and B has the camera.
     it('does not move the camera for a window it opens after B is shown', async () => {
       const rendered = renderOpening(
         { a: { nodes: [documentNodeAt('doc-a', URI)] }, b: {} },
