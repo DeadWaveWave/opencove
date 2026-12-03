@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback } from 'react'
 import type { Node } from '@xyflow/react'
 import type { Point, TerminalNodeData } from '../../../types'
 import type { NodeCreationPlacementOptions } from '../types'
 import type { WorkspaceCanvasSpaceExplorerArgs } from './useSpaceExplorer.types'
-import { focusNodeInViewport } from '../helpers'
-import { useCanvasDocumentCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import { useCanvasCamera } from '../canvasCamera'
+import {
+  useCanvasDocumentCommands,
+  useCanvasShown,
+  useReadCanvasDocument,
+} from '../../../store/canvasStoreContext'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 import { assignNodeToSpaceAndExpand } from './useInteractions.spaceAssignment'
 import { repositionCreatedExplorerNode } from './useSpaceExplorer.materializePlacement'
@@ -37,28 +41,18 @@ export function useWorkspaceDocumentOpening({
   const readDocument = useReadCanvasDocument()
   const { requestPersistFlush } = useCanvasDocumentCommands()
   const { updateNodes, updateCanvasDocument } = useCanvasNodeWriter()
-  const activeWorkspaceRef = useRef(workspaceId)
-  activeWorkspaceRef.current = workspaceId
-  const aliveRef = useRef(true)
-  const lifecycleRef = useRef(0)
-  useEffect(() => {
-    aliveRef.current = true
-    return () => {
-      aliveRef.current = false
-      lifecycleRef.current += 1
-    }
-  }, [workspaceId])
+  // A request outlives its canvas session across the awaits below; whether the session is still the
+  // one on screen is the shown check, which a switch and a round trip both end (#821 item 5).
+  const shown = useCanvasShown()
+  const camera = useCanvasCamera(reactFlow)
   return useCallback(
     async (request: WorkspaceDocumentOpenRequest): Promise<Node<TerminalNodeData> | null> => {
-      const lifecycle = lifecycleRef.current
       const resolveSpace = () =>
         readDocument().spaces.find(candidate => candidate.id === request.spaceId) ?? null
       const isCurrent = () => {
         const space = resolveSpace()
         return (
-          aliveRef.current &&
-          lifecycleRef.current === lifecycle &&
-          activeWorkspaceRef.current === workspaceId &&
+          shown() &&
           request.isRequestCurrent?.() !== false &&
           (request.spaceId === null ||
             (!!space?.rect &&
@@ -86,7 +80,7 @@ export function useWorkspaceDocumentOpening({
         if (!expanded) {
           return null
         }
-        focusNodeInViewport(reactFlow, expanded, { duration: 120, zoom: reactFlow.getZoom() })
+        camera.focusNode(expanded, { duration: 120, zoom: reactFlow.getZoom() })
         return expanded
       }
       const existing = findExisting()
@@ -131,11 +125,13 @@ export function useWorkspaceDocumentOpening({
       return placed
     },
     [
+      camera,
       createDocumentNode,
       workspaceId,
       expandNode,
       reactFlow,
       readDocument,
+      shown,
       requestPersistFlush,
       updateNodes,
       updateCanvasDocument,

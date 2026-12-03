@@ -25,6 +25,13 @@ export type FocusRequest =
       spaceId: string
       sequence: number
     }
+  // The camera fits every Space. The active Space is written by its owner (the document); this is
+  // the request to move the camera, which no write of the active Space makes (#821).
+  | {
+      kind: 'allSpaces'
+      workspaceId: string
+      sequence: number
+    }
 
 export interface PersistNotice {
   tone: 'warning' | 'error'

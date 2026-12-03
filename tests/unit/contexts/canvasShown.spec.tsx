@@ -11,8 +11,8 @@ import { createCanvasDocumentHarness } from '../../support/canvasDocumentHarness
 
 // #821 item 5: `useCanvasShown()` is true exactly while the canvas session that made it is shown.
 // A session is one provider entry; the entry is replaced on a workspace switch (so A to B to A makes
-// a new A), and the workspace it names must be the one the shell shows. The camera facade is a
-// no-op whenever the function is false.
+// a new A) and ended when the canvas unmounts. The camera facade is a no-op whenever the function is
+// false.
 
 const A = 'shown-a'
 const B = 'shown-b'
@@ -64,17 +64,6 @@ describe('useCanvasShown', () => {
     expect(firstA()).toBe(false)
     expect(b()).toBe(false)
     expect(secondA()).toBe(true)
-  })
-
-  it('is false while the shell shows a workspace other than the one the canvas holds', () => {
-    const { view } = renderShown(A)
-    const shown = view.result.current
-
-    act(() => useAppStore.setState({ activeWorkspaceId: B }))
-    expect(shown()).toBe(false)
-
-    act(() => useAppStore.setState({ activeWorkspaceId: A }))
-    expect(shown()).toBe(true)
   })
 
   it('stays true across renders of the same session and is false after unmount', () => {

@@ -239,7 +239,9 @@ describe('the document opening', () => {
       expect(opened).toMatchObject({ id: 'doc-b' })
     })
 
-    it('keeps reading A through the callback of the render that showed A', async () => {
+    // #821 item 5: a callback of A's canvas session that runs after B is shown does nothing; it
+    // neither opens A's document nor reads B's.
+    it('does nothing from the callback of the render that showed A', async () => {
       const rendered = renderOpening(
         {
           a: { nodes: [documentNodeAt('doc-a', URI)] },
@@ -255,7 +257,9 @@ describe('the document opening', () => {
         opened = await madeInA(request())
       })
 
-      expect(opened).toMatchObject({ id: 'doc-a' })
+      expect(opened).toBeNull()
+      expect(documentCount(A)).toBe(1)
+      expect(documentCount(B)).toBe(1)
     })
   })
 })
@@ -783,7 +787,9 @@ describe('reads that only the store can answer', () => {
 })
 
 describe('the materialization after a switch during its awaits', () => {
-  it('R3 begins the drag session with the nodes of the workspace that started the drag', async () => {
+  // #821 item 5: the materialization is a callback of A's canvas session. When B is shown before
+  // its awaits finish it stops: no window is created in A, none in B, and no drag session begins.
+  it('R3 does not materialize or begin a drag session once another workspace is shown', async () => {
     let finish!: (value: unknown) => void
     // The node store's creator of the workspace that started the drag: it writes A.
     const createDocumentNode = vi.fn(
@@ -824,15 +830,13 @@ describe('the materialization after a switch during its awaits', () => {
     rendered.showB()
     await act(async () => {
       finish(LOCAL)
-      await vi.waitFor(() => expect(nodeDragSession.beginNodeDragSession).toHaveBeenCalled())
+      await new Promise(resolve => setTimeout(resolve, 0))
     })
 
-    expect(createDocumentNode).toHaveBeenCalledOnce()
-    const sessionNodeIds = (
-      nodeDragSession.beginNodeDragSession.mock.calls[0][0] as Array<{ id: string }>
-    ).map(node => node.id)
-    expect(sessionNodeIds).toContain('materialized')
-    expect(sessionNodeIds).not.toContain('b-only')
+    expect(createDocumentNode).not.toHaveBeenCalled()
+    expect(documentOf(A).nodes).toHaveLength(0)
+    expect(documentOf(B).nodes.map(node => node.id)).toEqual(['b-only'])
+    expect(nodeDragSession.beginNodeDragSession).not.toHaveBeenCalled()
     act(() => {
       window.dispatchEvent(new MouseEvent('mouseup', { clientX: 40, clientY: 40 }))
     })

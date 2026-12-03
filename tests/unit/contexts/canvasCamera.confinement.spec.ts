@@ -48,6 +48,7 @@ const ALLOWED_RAW_CAMERA_CALLS: Record<string, string> = {
     'layout effects inside the canvas lifetime, restored by their own cleanup',
   [`${CANVAS_DIR}view/WorkspaceCanvasBackground.tsx`]: 'the test-only zoom action',
   [`${CANVAS_DIR}view/WorkspaceCanvasHud.tsx`]: 'a click handler of the shown canvas, no await',
+  [`${CANVAS_DIR}view/WorkspaceMinimapDock.tsx`]: 'a click handler of the shown canvas, no await',
   [`${CANVAS_DIR}view/WorkspaceEdgeBeacons.tsx`]: 'a click handler of the shown canvas, no await',
   [`${CANVAS_DIR}collapse/WorkspaceCanvasControls.tsx`]:
     'a click handler of the shown canvas, no await',

@@ -26,7 +26,7 @@ export function useWorkspaceCanvasSpaceFeatures({
 }: {
   config: Pick<
     WorkspaceCanvasInnerProps,
-    'workspaceId' | 'workspacePath' | 'activeSpaceId' | 'agentSettings' | 'onShowMessage'
+    'workspaceId' | 'workspacePath' | 'agentSettings' | 'onShowMessage'
   >
   canvasRef: RefObject<HTMLDivElement | null>
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
@@ -46,7 +46,7 @@ export function useWorkspaceCanvasSpaceFeatures({
   >
   expandNode: (nodeId: string) => Node<TerminalNodeData> | undefined
 }) {
-  const { workspaceId, workspacePath, activeSpaceId, agentSettings, onShowMessage } = config
+  const { workspaceId, workspacePath, agentSettings, onShowMessage } = config
   const { standardWindowSizeBucket, focusNodeTargetZoom } = agentSettings
   const directoryOps = useWorkspaceCanvasSpaceDirectoryOps({
     workspacePath,
@@ -54,7 +54,6 @@ export function useWorkspaceCanvasSpaceFeatures({
   })
   const spacesApi = useWorkspaceCanvasSpaces({
     workspaceId,
-    activeSpaceId,
     workspacePath,
     focusNodeTargetZoom,
     standardWindowSizeBucket,

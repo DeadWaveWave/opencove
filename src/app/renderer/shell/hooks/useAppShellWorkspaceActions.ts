@@ -72,10 +72,23 @@ export function useAppShellWorkspaceActions({
 
   const handleSelectProjectCanvas = useCallback((workspaceId: string): void => {
     const store = useAppStore.getState()
+    // The camera of a project that is already on all Spaces stays where the user put it, as it did
+    // when the fly followed the write. From another project the entry restores that project's own.
+    const isAlreadyAllSpaces =
+      store.activeWorkspaceId === workspaceId &&
+      store.workspaces.find(workspace => workspace.id === workspaceId)?.activeSpaceId === null
     store.setIsSettingsOpen(false)
     store.setActiveWorkspaceId(workspaceId)
     setWorkspaceActiveSpace(workspaceId, null)
-    store.setFocusRequest(null)
+    store.setFocusRequest(
+      isAlreadyAllSpaces
+        ? null
+        : prev => ({
+            kind: 'allSpaces',
+            workspaceId,
+            sequence: (prev?.sequence ?? 0) + 1,
+          }),
+    )
   }, [])
 
   const handleSelectAgentNode = useCallback(
@@ -118,6 +131,23 @@ export function useAppShellWorkspaceActions({
       sequence: (prev?.sequence ?? 0) + 1,
     }))
   }, [])
+
+  // Search and the command center act for the project the user is looking at: the same write and
+  // request as the sidebar, so a Space that is already active flies too. None means all Spaces.
+  const handleSelectActiveWorkspaceSpace = useCallback(
+    (spaceId: string | null): void => {
+      const { activeWorkspaceId } = useAppStore.getState()
+      if (activeWorkspaceId === null) {
+        return
+      }
+      if (spaceId === null) {
+        handleSelectProjectCanvas(activeWorkspaceId)
+        return
+      }
+      handleSelectSpace(activeWorkspaceId, spaceId)
+    },
+    [handleSelectProjectCanvas, handleSelectSpace],
+  )
 
   const handleRequestRemoveProject = useCallback((workspaceId: string): void => {
     const store = useAppStore.getState()
@@ -217,6 +247,7 @@ export function useAppShellWorkspaceActions({
     handleSelectProjectCanvas,
     handleSelectAgentNode,
     handleSelectSpace,
+    handleSelectActiveWorkspaceSpace,
     handleRequestRemoveProject,
     handleRequestManageProjectMounts,
     handleRequestOpenProjectInFileManager,

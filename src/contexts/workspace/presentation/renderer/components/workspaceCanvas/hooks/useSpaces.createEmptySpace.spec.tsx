@@ -137,14 +137,20 @@ describe('new empty Space location', () => {
       resolve = done
     })
     const { options } = setup(vi.fn().mockReturnValue(pending))
+    // A switch changes the workspace of the provider and of the hook together, as in the app: the
+    // canvas session that started the creation is replaced (#821 item 5).
+    let shownWorkspace = 'project'
     const { result, rerender, unmount } = renderHook(props => useCreateEmptySpace(props), {
       initialProps: options,
-      wrapper: ProjectStore,
+      wrapper: ({ children }: { children: React.ReactNode }) => (
+        <CanvasStoreTestProvider workspaceId={shownWorkspace}>{children}</CanvasStoreTestProvider>
+      ),
     })
     const creation = result.current({ x: 0, y: 0 })
     if (transition === 'unmount') {
       unmount()
     } else {
+      shownWorkspace = 'next-project'
       rerender({ ...options, workspaceId: 'next-project' })
     }
     await act(async () => {

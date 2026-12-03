@@ -10,7 +10,7 @@ import type {
   WorkspaceSpaceRect,
   WorkspaceSpaceState,
 } from '../../../types'
-import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import { useCanvasShown, useReadCanvasDocument } from '../../../store/canvasStoreContext'
 import { resolveInitialAgentRuntimeStatus } from '../../../utils/agentRuntimeStatus'
 import { cleanupFailedNodePlacement } from '../../../utils/managedClaudeLifecycle'
 import { findNearestFreePositionOnRight, inflateRect, type Rect } from '../../../utils/collision'
@@ -56,6 +56,7 @@ export function useWorkspaceCanvasNodeCreation({
   const publishNodes = useCreatedNodePublisher()
   // Placement reads the committed document when a creator runs, for the workspace of this render.
   const readDocument = useReadCanvasDocument()
+  const shown = useCanvasShown()
   const notifyNodeCreated = useCallback(
     (nodeId: string, focusViewportOnCreate: boolean | undefined) => {
       if (focusViewportOnCreate === false) {
@@ -438,6 +439,7 @@ export function useWorkspaceCanvasNodeCreation({
     onShowMessage,
     workspaceId,
     readDocument,
+    shown,
     onNodeCreated,
   })
 

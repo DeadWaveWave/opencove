@@ -5,27 +5,34 @@ import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
 import { focusNodeInViewport } from '../helpers'
 import { clearWindowFocus, showWindowFocus } from '../view/windowSignals/windowFocus'
 import { requestViewportNodeInputFocus } from '../requestViewportNodeInputFocus'
+import type { CanvasFocusRequest } from '../types'
+
+function focusRequestKey(workspaceId: string, request: CanvasFocusRequest): string {
+  switch (request.kind) {
+    case 'node':
+      return `${workspaceId}:node:${request.nodeId}:${request.sequence}`
+    case 'space':
+      return `${workspaceId}:space:${request.spaceId}:${request.sequence}`
+    case 'allSpaces':
+      return `${workspaceId}:allSpaces:${request.sequence}`
+  }
+}
 
 export function useWorkspaceCanvasViewportNavigation({
   canvasRef,
   workspaceId,
   reactFlow,
-  focusNodeId,
-  focusNodeInput,
-  focusSpaceId,
-  focusSequence,
+  focusRequest,
   focusTargetExists,
   expandNode,
   focusSpaceInViewport,
+  focusAllInViewport,
   focusNodeTargetZoom,
 }: {
   canvasRef: React.RefObject<HTMLDivElement | null>
   workspaceId: string
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>, Edge>
-  focusNodeId?: string | null
-  focusNodeInput?: boolean
-  focusSpaceId?: string | null
-  focusSequence?: number
+  focusRequest?: CanvasFocusRequest | null
   /**
    * Whether the document has the window the focus request names. A request whose window has not
    * arrived yet is retried when this turns true; the document itself is read when the request runs.
@@ -33,6 +40,7 @@ export function useWorkspaceCanvasViewportNavigation({
   focusTargetExists: boolean
   expandNode: (id: string) => Node<TerminalNodeData> | undefined
   focusSpaceInViewport: (spaceId: string) => boolean
+  focusAllInViewport: () => void
   focusNodeTargetZoom: number
 }): void {
   // Stop the underlying D3 transition before this canvas's lifecycle is released.
@@ -47,8 +55,8 @@ export function useWorkspaceCanvasViewportNavigation({
     }
   }, [canvasRef, reactFlow, workspaceId])
 
-  const focusedNodeRequestKeyRef = useRef<string | null>(null)
-  const focusedSpaceRequestKeyRef = useRef<string | null>(null)
+  // The key of the request this canvas served last; null once the request is cleared.
+  const servedRequestKeyRef = useRef<string | null>(null)
   const cancelInputFocusRef = useRef<(() => void) | null>(null)
 
   // Cancel the previous workspace before layout navigation installs its next input request.
@@ -61,25 +69,20 @@ export function useWorkspaceCanvasViewportNavigation({
   // Places the camera for the focus request and the workspace as they are when it runs. `entering`
   // is true once per entry: the request's target replaces the restore, and without a target the
   // committed viewport is applied. A later run only serves a request that has not been served yet
-  // (a new sequence, or a target that appeared later) and never restores.
+  // (a new sequence, or a target that appeared later) and never restores. A request to fit all
+  // Spaces that arrives with the entry is served by the restore (the project canvas of another
+  // workspace shows that workspace's own camera); a later one is the command.
   const applyViewportIntent = useEffectEvent((entering: boolean): void => {
-    const sequence = focusSequence ?? 0
-    const nodeRequestKey = focusNodeId ? `${workspaceId}:node:${focusNodeId}:${sequence}` : null
-    const spaceRequestKey = focusSpaceId ? `${workspaceId}:space:${focusSpaceId}:${sequence}` : null
-    if (!nodeRequestKey) {
-      focusedNodeRequestKeyRef.current = null
+    const request = focusRequest ?? null
+    const requestKey = request ? focusRequestKey(workspaceId, request) : null
+    if (!requestKey) {
+      servedRequestKeyRef.current = null
     }
-    if (!spaceRequestKey) {
-      focusedSpaceRequestKeyRef.current = null
-    }
-    const hasPendingNodeRequest =
-      nodeRequestKey !== null && (entering || focusedNodeRequestKeyRef.current !== nodeRequestKey)
-    const hasPendingSpaceRequest =
-      spaceRequestKey !== null &&
-      (entering || focusedSpaceRequestKeyRef.current !== spaceRequestKey)
+    const hasPendingRequest =
+      requestKey !== null && (entering || servedRequestKeyRef.current !== requestKey)
 
-    if (!entering && !hasPendingNodeRequest && !hasPendingSpaceRequest) {
-      if (!nodeRequestKey || focusNodeInput !== true) {
+    if (!entering && !hasPendingRequest) {
+      if (request?.kind !== 'node' || request.focusInput !== true) {
         cancelInputFocusRef.current?.()
       }
       return
@@ -87,10 +90,10 @@ export function useWorkspaceCanvasViewportNavigation({
 
     cancelInputFocusRef.current?.()
 
-    if (hasPendingNodeRequest && nodeRequestKey && focusNodeId) {
-      const target = expandNode(focusNodeId)
+    if (hasPendingRequest && request?.kind === 'node') {
+      const target = expandNode(request.nodeId)
       if (target) {
-        focusedNodeRequestKeyRef.current = nodeRequestKey
+        servedRequestKeyRef.current = requestKey
         focusNodeInViewport(reactFlow, target, {
           duration: 220,
           zoom: focusNodeTargetZoom,
@@ -98,21 +101,24 @@ export function useWorkspaceCanvasViewportNavigation({
         if (canvasRef.current) {
           showWindowFocus(canvasRef.current, target.id)
         }
-        if (focusNodeInput === true) {
+        if (request.focusInput === true) {
           cancelInputFocusRef.current = requestViewportNodeInputFocus(target.id)
         }
         return
       }
     }
 
-    if (
-      hasPendingSpaceRequest &&
-      spaceRequestKey &&
-      focusSpaceId &&
-      focusSpaceInViewport(focusSpaceId)
-    ) {
-      focusedSpaceRequestKeyRef.current = spaceRequestKey
+    if (hasPendingRequest && request?.kind === 'space' && focusSpaceInViewport(request.spaceId)) {
+      servedRequestKeyRef.current = requestKey
       return
+    }
+
+    if (hasPendingRequest && request?.kind === 'allSpaces') {
+      servedRequestKeyRef.current = requestKey
+      if (!entering) {
+        focusAllInViewport()
+        return
+      }
     }
 
     if (entering) {
@@ -139,11 +145,9 @@ export function useWorkspaceCanvasViewportNavigation({
     }
   }, [
     canvasRef,
-    focusNodeId,
-    focusNodeInput,
+    focusAllInViewport,
     focusNodeTargetZoom,
-    focusSequence,
-    focusSpaceId,
+    focusRequest,
     focusSpaceInViewport,
     focusTargetExists,
     reactFlow,

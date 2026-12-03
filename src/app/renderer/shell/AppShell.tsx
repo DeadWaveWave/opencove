@@ -244,7 +244,6 @@ export default function App(): React.JSX.Element {
 
   const {
     handleWorkspaceMinimapVisibilityChange,
-    handleWorkspaceActiveSpaceChange,
     handleWorkspaceSpaceArchiveRecordRemove,
     handleAnyWorkspaceWorktreesRootChange,
     handleAnyWorkspaceEnvironmentVariablesChange,
@@ -256,6 +255,7 @@ export default function App(): React.JSX.Element {
     handleSelectProjectCanvas,
     handleSelectAgentNode,
     handleSelectSpace,
+    handleSelectActiveWorkspaceSpace,
     handleRequestRemoveProject,
     handleRequestManageProjectMounts,
     handleRequestOpenProjectInFileManager,
@@ -363,7 +363,7 @@ export default function App(): React.JSX.Element {
           <WorkspaceSearchOverlay
             isOpen={isWorkspaceSearchOpen}
             onClose={closeWorkspaceSearch}
-            onSelectSpace={handleWorkspaceActiveSpaceChange}
+            onSelectSpace={handleSelectActiveWorkspaceSpace}
             panelWidth={agentSettings.workspaceSearchPanelWidth}
             onPanelWidthChange={nextWidth => {
               setAgentSettings(prev => ({
@@ -409,7 +409,7 @@ export default function App(): React.JSX.Element {
           onSelectWorkspace={handleSelectWorkspace}
           onSelectSpace={spaceId => {
             handleCloseSettings()
-            handleWorkspaceActiveSpaceChange(spaceId)
+            handleSelectActiveWorkspaceSpace(spaceId)
           }}
           onSelectNode={handleSelectAgentNode}
           isSpaceArchivesOpen={isSpaceArchivesOpen}

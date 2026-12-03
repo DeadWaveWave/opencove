@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback } from 'react'
 import { getViewportForBounds, useStoreApi, type Node, type ReactFlowInstance } from '@xyflow/react'
 import type { FocusNodeTargetZoom } from '@contexts/settings/domain/agentSettings'
 import type { TerminalNodeData } from '../../../types'
@@ -8,6 +8,7 @@ import { useCanvasCollapseStore } from '../../../store/useCanvasCollapseStore'
 import { EMPTY_CANVAS_COLLAPSE } from '../../../utils/canvasCollapse'
 import { resolveSpaceDisplayRect } from '../collapse/spacePresentation'
 import { fitCanvasPresentation } from '../collapse/fitCanvasPresentation'
+import { useCanvasCamera } from '../canvasCamera'
 import {
   useCanvasDocumentCommands,
   useCanvasUiCommands,
@@ -19,12 +20,10 @@ const DEFAULT_VIEWPORT_HEIGHT = 900
 
 export function useWorkspaceCanvasSpaceFocus({
   workspaceId,
-  activeSpaceId,
   focusNodeTargetZoom,
   reactFlow,
 }: {
   workspaceId: string
-  activeSpaceId: string | null
   focusNodeTargetZoom: FocusNodeTargetZoom
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>>
 }): {
@@ -40,9 +39,9 @@ export function useWorkspaceCanvasSpaceFocus({
   // The size of the canvas and its zoom limits are read when a command runs, never subscribed to:
   // a resize renders no hook of `WorkspaceCanvasInner` (S9 of #647).
   const flowStore = useStoreApi()
-  const lastAppliedWorkspaceIdRef = useRef<string | null>(null)
-  const lastAppliedActiveSpaceIdRef = useRef<string | null | undefined>(undefined)
-  const skipNextActiveSpaceViewportFocusRef = useRef(false)
+  // Every move of the camera made here goes through the check that its canvas is shown, so a move
+  // that a callback makes after a switch does nothing (#821 item 5).
+  const camera = useCanvasCamera(reactFlow)
 
   const focusSpaceInViewport = useCallback(
     (spaceId: string): boolean => {
@@ -99,12 +98,12 @@ export function useWorkspaceCanvasSpaceFocus({
         0.16,
       )
 
-      void reactFlow.setViewport(nextViewport, {
+      void camera.setViewport(nextViewport, {
         ...resolveWorkspaceCanvasViewportAnimation(220),
       })
       return true
     },
-    [flowStore, focusNodeTargetZoom, readDocument, reactFlow, workspaceId],
+    [camera, flowStore, focusNodeTargetZoom, readDocument, workspaceId],
   )
 
   const focusAllInViewport = useCallback((): void => {
@@ -114,7 +113,7 @@ export function useWorkspaceCanvasSpaceFocus({
     }
 
     fitCanvasPresentation(
-      reactFlow,
+      camera,
       document.nodes,
       document.spaces,
       useCanvasCollapseStore.getState().workspaces[workspaceId] ?? EMPTY_CANVAS_COLLAPSE,
@@ -123,8 +122,11 @@ export function useWorkspaceCanvasSpaceFocus({
         ...resolveWorkspaceCanvasViewportAnimation(220),
       },
     )
-  }, [readDocument, reactFlow, workspaceId])
+  }, [camera, readDocument, workspaceId])
 
+  // The camera moves for a command, never for the write of the active Space: the pills and the
+  // shortcuts write the Space and fly in one call, the shell sends a request next to its own write,
+  // and keyboard navigation writes only (#821 item 1).
   const activateSpace = useCallback(
     (spaceId: string): void => {
       const targetSpace = readDocument().spaces.find(space => space.id === spaceId) ?? null
@@ -133,80 +135,27 @@ export function useWorkspaceCanvasSpaceFocus({
       }
 
       ui.cancelSpaceRename()
-      if (activeSpaceId === spaceId) {
-        focusSpaceInViewport(spaceId)
-        return
-      }
-
       setActiveSpace(spaceId)
+      focusSpaceInViewport(spaceId)
     },
-    [activeSpaceId, focusSpaceInViewport, readDocument, setActiveSpace, ui],
+    [focusSpaceInViewport, readDocument, setActiveSpace, ui],
   )
 
   const activateAllSpaces = useCallback((): void => {
     ui.cancelSpaceRename()
-    if (activeSpaceId === null) {
-      focusAllInViewport()
-      return
-    }
-
     setActiveSpace(null)
-  }, [activeSpaceId, focusAllInViewport, setActiveSpace, ui])
+    focusAllInViewport()
+  }, [focusAllInViewport, setActiveSpace, ui])
 
   const setActiveSpaceIdFromNodeNavigation = useCallback(
     (spaceId: string | null): void => {
       const targetSpace = spaceId
         ? (readDocument().spaces.find(space => space.id === spaceId) ?? null)
         : null
-      const nextSpaceId = targetSpace && !targetSpace.parentSpaceId ? targetSpace.id : null
-      if (activeSpaceId === nextSpaceId) {
-        return
-      }
-
-      skipNextActiveSpaceViewportFocusRef.current = true
-      setActiveSpace(nextSpaceId)
+      setActiveSpace(targetSpace && !targetSpace.parentSpaceId ? targetSpace.id : null)
     },
-    [activeSpaceId, readDocument, setActiveSpace],
+    [readDocument, setActiveSpace],
   )
-
-  useEffect(() => {
-    if (lastAppliedWorkspaceIdRef.current !== workspaceId) {
-      lastAppliedWorkspaceIdRef.current = workspaceId
-      lastAppliedActiveSpaceIdRef.current = undefined
-    }
-
-    const previousActiveSpaceId = lastAppliedActiveSpaceIdRef.current
-
-    if (previousActiveSpaceId === undefined) {
-      lastAppliedActiveSpaceIdRef.current = activeSpaceId
-      return
-    }
-
-    if (previousActiveSpaceId === activeSpaceId) {
-      return
-    }
-
-    lastAppliedActiveSpaceIdRef.current = activeSpaceId
-
-    if (skipNextActiveSpaceViewportFocusRef.current) {
-      skipNextActiveSpaceViewportFocusRef.current = false
-      return
-    }
-
-    if (activeSpaceId) {
-      focusSpaceInViewport(activeSpaceId)
-      return
-    }
-
-    if (
-      previousActiveSpaceId &&
-      !readDocument().spaces.some(space => space.id === previousActiveSpaceId)
-    ) {
-      return
-    }
-
-    focusAllInViewport()
-  }, [activeSpaceId, focusAllInViewport, focusSpaceInViewport, readDocument, workspaceId])
 
   return {
     activateSpace,

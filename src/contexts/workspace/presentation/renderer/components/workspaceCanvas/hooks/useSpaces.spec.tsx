@@ -73,10 +73,8 @@ function mountSpaces(reactFlow: ReactFlowInstance<Node<TerminalNodeData>>): {
 } {
   let api: SpacesApi | null = null
   function Body(): React.JSX.Element {
-    const activeSpaceId = useAppStore(state => state.workspaces[0]?.activeSpaceId ?? null)
     const args = {
       workspaceId: 'workspace-1',
-      activeSpaceId,
       workspacePath: '/tmp/workspace',
       focusNodeTargetZoom: 1,
       standardWindowSizeBucket: 'regular',
