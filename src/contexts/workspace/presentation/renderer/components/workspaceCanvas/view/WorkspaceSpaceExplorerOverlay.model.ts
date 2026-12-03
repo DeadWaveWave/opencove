@@ -74,7 +74,7 @@ export function useSpaceExplorerOverlayModel({
   onNavigate?: (uri: string) => void
   viewMode?: 'icons' | 'list'
   mountId: string | null
-  remoteMount?: boolean
+  remoteMount?: boolean | null
   spaceId: string
   explorerClipboard: SpaceExplorerClipboardItem | null
   setExplorerClipboard: (next: SpaceExplorerClipboardItem | null) => void

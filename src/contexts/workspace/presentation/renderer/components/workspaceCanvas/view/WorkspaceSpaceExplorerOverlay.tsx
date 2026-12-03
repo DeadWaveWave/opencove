@@ -117,7 +117,7 @@ export function WorkspaceSpaceExplorerOverlay({
     commitSpaceRepair,
   })
   const resolvedMountId = binding.status === 'ready' ? binding.mountId : null
-  const remoteMount = binding.status === 'ready' && binding.remoteMount
+  const remoteMount = binding.status === 'ready' ? binding.remoteMount : false
 
   React.useEffect(() => {
     setManualSize(null)

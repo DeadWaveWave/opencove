@@ -14,7 +14,7 @@ type WorkspaceSpaceExplorerOverlayBodyProps = {
   rootUri: string | null
   requestedDirectory?: { uri: string } | null
   mountId: string | null
-  remoteMount?: boolean
+  remoteMount?: boolean | null
   onRebind?: () => void
   rootResolveError: ExplorerReadError | null
   explorerClipboard: SpaceExplorerClipboardItem | null

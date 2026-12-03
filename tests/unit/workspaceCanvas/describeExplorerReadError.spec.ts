@@ -65,7 +65,9 @@ describe('describeExplorerReadError', () => {
 
   it('has an English outside-mount text that does not promise a retry', () => {
     const text = translate('spaceExplorer.outsideMount')
-    expect(text).toBe("This folder is outside the project's mounted folder and can't be shown here.")
+    expect(text).toBe(
+      "This folder is outside the project's mounted folder and can't be shown here.",
+    )
     expect(text).not.toMatch(/retry/i)
   })
 

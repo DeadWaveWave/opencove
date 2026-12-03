@@ -89,6 +89,15 @@ function applySpaceMountRepair(options: {
     if (index < 0) {
       return spaces
     }
+    // The repair was computed from `space`, before `mount.list` answered. A Space whose directory or
+    // mount changed meanwhile is newer than the repair: it is left as it is.
+    const stored = spaces[index]
+    if (
+      stored.directoryPath !== space.directoryPath ||
+      (stored.targetMountId ?? null) !== (space.targetMountId ?? null)
+    ) {
+      return spaces
+    }
     const patched = { ...spaces[index], ...repairFields }
     written = patched
     return spaces.map((candidate, candidateIndex) =>

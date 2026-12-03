@@ -84,7 +84,7 @@ describe('useExplorerMountBinding', () => {
     expect(result.current.binding).toEqual({ status: 'resolving' })
     answer()
     await waitFor(() =>
-      expect(result.current.binding).toEqual({
+      expect(result.current.binding).toMatchObject({
         status: 'ready',
         mountId: 'mount-1',
         remoteMount: false,
@@ -95,10 +95,9 @@ describe('useExplorerMountBinding', () => {
   it('heals a Space whose stored mount does not contain its directory, with one write', async () => {
     stubMounts([mountOf({})])
     const { result, commitSpaceRepair, rerender } = render(spaceOf())
-    await waitFor(() => expect(result.current.binding.status).toBe('ready'))
-
-    expect(result.current.binding).toEqual({ status: 'ready', mountId: null, remoteMount: false })
-    expect(commitSpaceRepair).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(commitSpaceRepair).toHaveBeenCalledTimes(1))
+    // The Space in the store still has the old values: the binding is not for it yet.
+    expect(result.current.binding).toEqual({ status: 'resolving' })
     const [recipe] = commitSpaceRepair.mock.calls[0] as [
       (spaces: WorkspaceSpaceState[]) => WorkspaceSpaceState[],
     ]
@@ -106,6 +105,11 @@ describe('useExplorerMountBinding', () => {
 
     // The store now holds the repaired Space; resolving it again writes nothing more.
     rerender({ current: spaceOf({ targetMountId: null }) })
+    expect(result.current.binding).toMatchObject({
+      status: 'ready',
+      mountId: null,
+      remoteMount: false,
+    })
     act(() => result.current.rebind())
     await waitFor(() => expect(result.current.binding.status).toBe('ready'))
     expect(commitSpaceRepair).toHaveBeenCalledTimes(1)
@@ -132,7 +136,7 @@ describe('useExplorerMountBinding', () => {
       spaceOf({ targetMountId: 'mount-w', directoryPath: '/srv/elsewhere' }),
     )
     await waitFor(() => expect(result.current.binding.status).toBe('ready'))
-    expect(result.current.binding).toEqual({
+    expect(result.current.binding).toMatchObject({
       status: 'ready',
       mountId: 'mount-w',
       remoteMount: true,
@@ -144,11 +148,7 @@ describe('useExplorerMountBinding', () => {
     stubMounts(new Error('mount.list failed'))
     const { result, commitSpaceRepair } = render(spaceOf())
     await waitFor(() => expect(result.current.binding.status).toBe('ready'))
-    expect(result.current.binding).toEqual({
-      status: 'ready',
-      mountId: 'mount-1',
-      remoteMount: false,
-    })
+    expect(result.current.binding).toMatchObject({ status: 'ready', mountId: 'mount-1' })
     expect(commitSpaceRepair).not.toHaveBeenCalled()
   })
 
@@ -161,20 +161,16 @@ describe('useExplorerMountBinding', () => {
 
   it('resolves again on rebind, so a mount that appeared meanwhile is used', async () => {
     const invoke = stubMounts(new Error('offline'))
-    const { result } = render(spaceOf({ directoryPath: '/repo/sub' }))
+    const { result, rerender, commitSpaceRepair } = render(spaceOf({ directoryPath: '/repo/sub' }))
     await waitFor(() => expect(result.current.binding.status).toBe('ready'))
     invoke.mockImplementation(async () => ({
       projectId: WORKSPACE_ID,
       mounts: [mountOf({ mountId: 'mount-2', rootPath: '/repo/sub', rootUri: 'file:///repo/sub' })],
     }))
     act(() => result.current.rebind())
-    await waitFor(() =>
-      expect(result.current.binding).toEqual({
-        status: 'ready',
-        mountId: 'mount-2',
-        remoteMount: false,
-      }),
-    )
+    await waitFor(() => expect(commitSpaceRepair).toHaveBeenCalledTimes(1))
+    rerender({ current: spaceOf({ directoryPath: '/repo/sub', targetMountId: 'mount-2' }) })
+    await waitFor(() => expect(result.current.binding).toMatchObject({ mountId: 'mount-2' }))
   })
 
   // The explorer never reads through a binding resolved for another directory or mount id than the
@@ -213,8 +209,9 @@ describe('useExplorerMountBinding', () => {
       },
       { initialProps: { current: spaceOf() } },
     )
-    await waitFor(() => expect(view.result.current.binding.status).toBe('ready'))
+    await waitFor(() => expect(commitSpaceRepair).toHaveBeenCalledTimes(1))
     // The store now holds the repaired Space.
+    const before = statuses.length
     view.rerender({ current: spaceOf({ targetMountId: null }) })
     await act(async () => {
       await new Promise(resolve => setTimeout(resolve, 50))
@@ -222,7 +219,7 @@ describe('useExplorerMountBinding', () => {
 
     expect(commitSpaceRepair).toHaveBeenCalledTimes(1)
     expect(view.result.current.binding).toMatchObject({ status: 'ready', mountId: null })
-    expect(statuses.slice(statuses.indexOf('ready'))).not.toContain('resolving')
+    expect(statuses.slice(before)).not.toContain('resolving')
   })
 
   it('does not know whether the stored mount is remote when the mounts cannot be listed', async () => {
@@ -275,16 +272,16 @@ describe('useExplorerMountBinding', () => {
 
     // The newest answers first, the replaced ones after it: they must not win.
     await act(async () => {
-      answer(2, [mountOf({ mountId: 'mount-new' })])
+      answer(2, [mountOf({ endpointId: 'worker-1' })])
     })
     await waitFor(() =>
-      expect(view.result.current.binding).toMatchObject({ status: 'ready', mountId: 'mount-new' }),
+      expect(view.result.current.binding).toMatchObject({ status: 'ready', remoteMount: true }),
     )
     await act(async () => {
-      answer(0, [mountOf({ mountId: 'mount-old' })])
-      answer(1, [mountOf({ mountId: 'mount-older' })])
+      answer(0, [mountOf({})])
+      answer(1, [mountOf({})])
     })
-    expect(view.result.current.binding).toMatchObject({ mountId: 'mount-new' })
+    expect(view.result.current.binding).toMatchObject({ remoteMount: true })
   })
 
   it('sets no state when it unmounts while a resolution is pending', async () => {

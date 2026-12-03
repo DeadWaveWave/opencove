@@ -22,7 +22,7 @@ export function useDirectoryListings({
 }: {
   rootUri: string
   mountId: string | null
-  remoteMount?: boolean
+  remoteMount?: boolean | null
   expandedDirectoryUris: Set<string>
 }) {
   const { t } = useTranslation()

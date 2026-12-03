@@ -24,7 +24,7 @@ export interface WorkspaceDirectoryBrowserProps {
   onExpandedDirectoryUrisChange: (uris: string[]) => void
   mountId: string | null
   /** The binding is a Worker mount: its folders are not the local disk's. */
-  remoteMount?: boolean
+  remoteMount?: boolean | null
   /** Resolves the Space's mount binding again; a retry of a failed root read calls it. */
   onRebind?: () => void
   rootResolveError: ExplorerReadError | null
