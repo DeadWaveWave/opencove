@@ -840,3 +840,81 @@ describe('canvas camera subscriptions', () => {
     })
   })
 })
+
+// #821 item 4: the explorer, the worktree operations, the drop warning, collapse undo and the input
+// mode live in the `ui` slice, and the leaves that show them subscribe. The same contract as the
+// other slices applies: a hook does not subscribe (the first describe), and a leaf passes the one
+// module-scope selector of its name that returns a stored value or a primitive. A selector that
+// builds an object is never equal to the last one, and under `useStore` it loops.
+const UI_SUBSCRIBERS = [
+  CANVAS_EFFECTS,
+  CANVAS_MENUS,
+  SPACE_OVERLAY,
+  COLLAPSE_PROVIDER,
+  'view/WorkspaceCanvasWindows.tsx',
+  'view/useCanvasMenuDismissals.ts',
+  'view/WorkspaceSpaceQuickPreview.tsx',
+  'WorkspaceCanvasView.tsx',
+  'WorkspaceCanvasProviders.tsx',
+].map(file => `${CANVAS_DIR}${file}`)
+
+describe('canvas ui subscriptions, selectors and callers', () => {
+  it('names useCanvasUi only in the store context and the nine leaves', () => {
+    const mentioning = trackedSourceFiles().filter(file => {
+      const text = readFileSync(file, 'utf8')
+      if (!text.includes('useCanvasUi')) {
+        return false
+      }
+      let found = false
+      walk(parse(text, file), node => {
+        if (ts.isIdentifier(node) && node.text === 'useCanvasUi') {
+          found = true
+        }
+      })
+      return found
+    })
+
+    expect(mentioning.sort()).toEqual([STORE_CONTEXT, ...UI_SUBSCRIBERS].sort())
+  })
+
+  it('every leaf passes a module-scope selector made only of reads, comparisons and primitives', () => {
+    const violations = UI_SUBSCRIBERS.flatMap(file =>
+      selectorViolations(readFileSync(file, 'utf8'), file, 'useCanvasUi'),
+    )
+    const calls = UI_SUBSCRIBERS.reduce(
+      (count, file) => count + (readFileSync(file, 'utf8').match(/\buseCanvasUi\(/g) ?? []).length,
+      0,
+    )
+
+    expect(calls).toBeGreaterThan(UI_SUBSCRIBERS.length)
+    expect(violations).toEqual([])
+  })
+
+  it('a selector that builds an object or an array is a violation', () => {
+    const header = "import { useCanvasUi } from '../store/canvasStoreContext'\n"
+    const check = (body: string) =>
+      selectorViolations(`${header}${body}`, 'source.tsx', 'useCanvasUi').length
+
+    expect(
+      check('const pick = (ui) => ({ id: ui.explorerSpaceId })\nuseCanvasUi(pick)'),
+    ).toBeGreaterThan(0)
+    expect(check('const pick = (ui) => [ui.explorerSpaceId]\nuseCanvasUi(pick)')).toBeGreaterThan(0)
+    expect(check('useCanvasUi(ui => ui.explorerSpaceId)')).toBeGreaterThan(0)
+    expect(check('const pick = (ui) => ui.explorerSpaceId\nuseCanvasUi(pick)')).toBe(0)
+  })
+
+  it('the leaves of the explorer, the operations, the warning and the undo history read them by selector', () => {
+    const read = (file: string) => readFileSync(`${CANVAS_DIR}${file}`, 'utf8')
+
+    expect(read('view/WorkspaceSpaceQuickPreview.tsx')).toMatch(
+      /\buseCanvasUi\(selectQuickPreview\)/,
+    )
+    expect(read(COLLAPSE_PROVIDER)).toMatch(/\buseCanvasUi\(selectCollapseUndo\)/)
+    expect(read('view/WorkspaceCanvasWindows.tsx')).toMatch(
+      /\buseCanvasUi\(selectWorktreeMismatchDrop\)/,
+    )
+    expect(read('view/WorkspaceCanvasWindows.tsx')).toMatch(
+      /\buseCanvasUi\(selectWorktreeOperations\)/,
+    )
+  })
+})

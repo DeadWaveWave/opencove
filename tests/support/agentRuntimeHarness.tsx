@@ -14,7 +14,15 @@ import {
   registerWorkspaceDocumentPersistFlush,
 } from '../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
 import type { CanvasInteractionCommands } from '../../src/contexts/workspace/presentation/renderer/store/canvasStore.interaction'
-import { useCanvasInteractionCommands } from '../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
+import type {
+  CanvasUiCommands,
+  CanvasUiState,
+} from '../../src/contexts/workspace/presentation/renderer/store/canvasStore.ui'
+import {
+  useCanvasInteractionCommands,
+  useCanvasUiCommands,
+  useReadCanvasUi,
+} from '../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import type { WorkspaceDocument } from '../../src/contexts/workspace/presentation/renderer/store/workspaceDocument'
 import type {
   TerminalNodeData,
@@ -142,6 +150,9 @@ export interface RuntimeCanvasContext {
   writer: CanvasNodeWriter
   /** The interaction commands of the shown workspace's canvas store. */
   interaction: CanvasInteractionCommands
+  /** The `ui` commands and reader of the shown workspace's canvas store. */
+  ui: CanvasUiCommands
+  readUi: () => CanvasUiState
 }
 
 export interface FlushRecord {
@@ -211,6 +222,8 @@ export function renderInTwoWorkspaces<Result>(
       })
       const writer = useCanvasNodeWriter()
       const interaction = useCanvasInteractionCommands()
+      const ui = useCanvasUiCommands()
+      const readUi = useReadCanvasUi()
       return useHook({
         workspaceId,
         canvasState,
@@ -218,6 +231,8 @@ export function renderInTwoWorkspaces<Result>(
         publishers,
         writer,
         interaction,
+        ui,
+        readUi,
       })
     },
     { workspaceId: () => shown },

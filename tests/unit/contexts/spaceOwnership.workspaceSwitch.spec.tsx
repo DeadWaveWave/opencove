@@ -3,6 +3,7 @@ import type { Node } from '@xyflow/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { useWorkspaceCanvasSpaceOwnership } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceOwnership'
+import { useReadCanvasUi } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import { readWorkspaceDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import {
@@ -68,11 +69,14 @@ function renderWarningInA() {
     ],
   })
   let current = 'workspace-a'
+  const renders = { count: 0 }
   const view = renderInCanvasDocument(
     () => {
       const workspaceId = current
+      renders.count += 1
+      const readUi = useReadCanvasUi()
       const nodesOf = () => readWorkspaceDocument(workspaceId)?.nodes ?? []
-      return useWorkspaceCanvasSpaceOwnership({
+      const ownership = useWorkspaceCanvasSpaceOwnership({
         workspaceId,
         workspacePath: REPO,
         reactFlow: {
@@ -89,10 +93,12 @@ function renderWarningInA() {
         onShowMessage: vi.fn(),
         hideWorktreeMismatchDropWarning: false,
       })
+      return { ...ownership, readUi }
     },
     { workspaceId: () => current },
   )
   const handlersOfA = view.result.current
+  const rendersBeforeDrop = renders.count
   act(() =>
     handlersOfA.handleNodeDragStart(
       { clientX: 10, clientY: 10, shiftKey: true } as React.MouseEvent,
@@ -115,14 +121,15 @@ function renderWarningInA() {
     current = 'workspace-b'
     view.rerender()
   }
-  return { view, handlersOfA, switchToB }
+  const warning = () => view.result.current.readUi().worktreeMismatchDrop?.warning ?? null
+  return { view, handlersOfA, switchToB, warning, renders, rendersBeforeDrop }
 }
 
 describe('a worktree-mismatch drop warning and a workspace switch', () => {
   it('opens the warning for the drop in A and puts the window back where it was', () => {
-    const { view } = renderWarningInA()
+    const { warning } = renderWarningInA()
 
-    expect(view.result.current.spaceWorktreeMismatchDropWarning).toMatchObject({
+    expect(warning()).toMatchObject({
       spaceId: 'space-c',
       terminalCount: 1,
     })
@@ -130,13 +137,13 @@ describe('a worktree-mismatch drop warning and a workspace switch', () => {
   })
 
   it('closes the warning when the workspace changes, and writes nothing to the shown workspace', () => {
-    const { view, switchToB } = renderWarningInA()
+    const { warning, switchToB } = renderWarningInA()
     const workspaceBBefore = readWorkspaceDocument('workspace-b')!
     const workspaceABefore = readWorkspaceDocument('workspace-a')!
 
     switchToB()
 
-    expect(view.result.current.spaceWorktreeMismatchDropWarning).toBeNull()
+    expect(warning()).toBeNull()
     expect(readWorkspaceDocument('workspace-b')!.nodes).toBe(workspaceBBefore.nodes)
     expect(readWorkspaceDocument('workspace-b')!.spaces).toBe(workspaceBBefore.spaces)
     expect(readWorkspaceDocument('workspace-a')!.nodes).toBe(workspaceABefore.nodes)
@@ -161,10 +168,44 @@ describe('a worktree-mismatch drop warning and a workspace switch', () => {
   })
 
   it('keeps the warning while the workspace stays the same', () => {
-    const { view } = renderWarningInA()
+    const { view, warning } = renderWarningInA()
 
     view.rerender()
 
-    expect(view.result.current.spaceWorktreeMismatchDropWarning).not.toBeNull()
+    expect(warning()).not.toBeNull()
+  })
+
+  // #821 item 4: the warning and its pending drop are one `ui` value, so opening it, Cancel and
+  // Continue render the caller of the hook (Inner) no more than the drop itself did.
+  it('renders the hook caller for the drop gesture and not for the warning it opens', () => {
+    const { warning, renders, rendersBeforeDrop } = renderWarningInA()
+
+    expect(warning()).not.toBeNull()
+    // The drag start and the drop's document write are not the warning's: the hook returns the
+    // same values for them. Only the warning's own state set rendered the caller on the base.
+    expect(renders.count - rendersBeforeDrop).toBe(0)
+  })
+
+  it('renders the hook caller no more for Cancel than for nothing', () => {
+    const { view, renders } = renderWarningInA()
+    const before = renders.count
+
+    act(() => view.result.current.cancelSpaceWorktreeMismatchDropWarning())
+
+    expect(view.result.current.readUi().worktreeMismatchDrop).toBeNull()
+    expect(renders.count - before).toBe(0)
+  })
+
+  it('renders the hook caller no more for Continue, and applies the drop once', () => {
+    const { view, renders } = renderWarningInA()
+    const before = renders.count
+
+    act(() => view.result.current.continueSpaceWorktreeMismatchDropWarning())
+
+    expect(view.result.current.readUi().worktreeMismatchDrop).toBeNull()
+    expect(readWorkspaceDocument('workspace-a')!.spaces[1].nodeIds).toEqual(['n1'])
+    expect(renders.count - before).toBe(0)
+    act(() => view.result.current.continueSpaceWorktreeMismatchDropWarning())
+    expect(readWorkspaceDocument('workspace-a')!.spaces[1].nodeIds).toEqual(['n1'])
   })
 })

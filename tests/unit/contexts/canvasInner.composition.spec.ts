@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
@@ -80,5 +81,87 @@ describe('WorkspaceCanvasInner is composition', () => {
 
     expect(effects).toMatch(/\buseWorkspaceCanvasShortcutActions\b/)
     expect(effects).toMatch(/\buseCanvasCommands\b/)
+  })
+})
+
+// #821 item 4 (I1): no hook that `WorkspaceCanvasInner` calls renders it for a user action, so none
+// holds `useState` or `useReducer` for feature state: that state lives in the `ui` slice and the
+// leaves subscribe to it. The allow-list below may only shrink. Each entry is a hook whose state
+// does not render Inner, with the reason.
+const STATE_ALLOW_LIST: Record<string, string> = {
+  'hooks/useLabelColorFilter.ts':
+    'view-owned: the view calls it, and the filter survives a workspace switch (not Inner state)',
+  'hooks/useCanvasNodeTypes.ts': 'a derivation: it holds the node types it last built, not state',
+  'hooks/useWorkspaceDocumentNavigation.ts':
+    'provider leaf: only WorkspaceCanvasProviders calls it, and the providers render for it',
+}
+
+/** The `useState` and `useReducer` calls of a source text, bare or through a namespace. */
+function stateHookCalls(fileName: string, code: string): string[] {
+  const file = ts.createSourceFile(fileName, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const found: string[] = []
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node)) {
+      const callee = ts.isPropertyAccessExpression(node.expression)
+        ? node.expression.name.text
+        : ts.isIdentifier(node.expression)
+          ? node.expression.text
+          : ''
+      if (callee === 'useState' || callee === 'useReducer') {
+        found.push(`${fileName}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`)
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return found
+}
+
+describe('no hook of WorkspaceCanvasInner holds feature state', () => {
+  const trackedFiles = execFileSync(
+    'git',
+    ['ls-files', `${CANVAS_DIR}hooks/`, `${CANVAS_DIR}collapse/`],
+    {
+      encoding: 'utf8',
+    },
+  )
+    .split('\n')
+    .filter(file => /\.tsx?$/.test(file) && !/\.(spec|test)\./.test(file))
+    .filter(file => file.includes('/hooks/') || file.endsWith('collapse/useCanvasCollapse.ts'))
+
+  it('has no useState or useReducer in hooks/ or useCanvasCollapse.ts but the allow-list', () => {
+    expect(trackedFiles.length).toBeGreaterThan(80)
+
+    const offenders = trackedFiles
+      .filter(file => !(file.slice(CANVAS_DIR.length) in STATE_ALLOW_LIST))
+      .flatMap(file => stateHookCalls(file, readFileSync(file, 'utf8')))
+
+    expect(offenders).toEqual([])
+  })
+
+  it('keeps every allow-list entry honest: each names a file that still holds state', () => {
+    for (const name of Object.keys(STATE_ALLOW_LIST)) {
+      const file = `${CANVAS_DIR}${name}`
+      expect(trackedFiles, name).toContain(file)
+      expect(stateHookCalls(file, readFileSync(file, 'utf8')).length, name).toBeGreaterThan(0)
+    }
+  })
+
+  it('names at most three exceptions, and a reason for each', () => {
+    expect(Object.keys(STATE_ALLOW_LIST).length).toBeLessThanOrEqual(3)
+    for (const reason of Object.values(STATE_ALLOW_LIST)) {
+      expect(reason.length).toBeGreaterThan(20)
+    }
+  })
+
+  describe('the check itself', () => {
+    it.each([
+      ['finds a bare useState', "import { useState } from 'react'\nuseState(0)", 1],
+      ['finds React.useState', "import React from 'react'\nReact.useState(0)", 1],
+      ['finds useReducer', "import { useReducer } from 'react'\nuseReducer(r, 0)", 1],
+      ['ignores a ref', "import { useRef } from 'react'\nuseRef(0)", 0],
+    ])('%s', (_name, code, count) => {
+      expect(stateHookCalls('x.tsx', code)).toHaveLength(count)
+    })
   })
 })
