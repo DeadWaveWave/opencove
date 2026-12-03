@@ -345,7 +345,7 @@ describe('canvas interaction subscriptions', () => {
         'useReadCanvasInteraction',
         'useReadCanvasSelection',
         'useReadCanvasUi',
-        'useReadCanvasWorktreeOperations',
+        'useReadCanvasWorktreeOperationsForTests',
       ].sort(),
     )
   })

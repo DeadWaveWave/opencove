@@ -8,7 +8,7 @@ import {
   useCanvasUiCommands,
   useCanvasWorktreeOperationCommands,
   useReadCanvasUi,
-  useReadCanvasWorktreeOperations,
+  useReadCanvasWorktreeOperationsForTests,
 } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import type { CollapseArrangeSnapshot } from '../../../src/contexts/workspace/presentation/renderer/utils/canvasCollapseArrange'
 
@@ -27,7 +27,7 @@ interface Recorder {
   commands: CanvasUiCommands | null
   readUi: ReturnType<typeof useReadCanvasUi> | null
   operations: ReturnType<typeof useCanvasWorktreeOperationCommands> | null
-  readOperations: ReturnType<typeof useReadCanvasWorktreeOperations> | null
+  readOperations: ReturnType<typeof useReadCanvasWorktreeOperationsForTests> | null
 }
 
 function mount() {
@@ -41,7 +41,7 @@ function mount() {
     recorder.commands = useCanvasUiCommands()
     recorder.readUi = useReadCanvasUi()
     recorder.operations = useCanvasWorktreeOperationCommands()
-    recorder.readOperations = useReadCanvasWorktreeOperations()
+    recorder.readOperations = useReadCanvasWorktreeOperationsForTests()
     return null
   }
   const tree = (workspaceId: string) => (

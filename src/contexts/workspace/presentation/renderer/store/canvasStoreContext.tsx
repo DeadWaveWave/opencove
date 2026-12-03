@@ -135,8 +135,13 @@ export function useCanvasWorktreeOperations<T>(selector: (state: WorktreeOperati
   return useStore(useWorktreeOperationsStore().api, selector)
 }
 
-/** A stable reader for handlers: it does not subscribe, so callers do not re-render. */
-export function useReadCanvasWorktreeOperations(): () => WorktreeOperationsState {
+/**
+ * A stable, non-subscribing reader of the worktree windows, for specs that assert what the session
+ * holds.
+ *
+ * @internal
+ */
+export function useReadCanvasWorktreeOperationsForTests(): () => WorktreeOperationsState {
   const { api } = useWorktreeOperationsStore()
   return useCallback(() => api.getState(), [api])
 }
