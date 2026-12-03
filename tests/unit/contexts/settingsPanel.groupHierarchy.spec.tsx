@@ -42,7 +42,7 @@ describe('Settings group hierarchy', () => {
     vi.restoreAllMocks()
   })
 
-  it('keeps all eight full-panel pages distinct from groups and routine actions quiet', async () => {
+  it('keeps all nine full-panel pages distinct from groups and routine actions quiet', async () => {
     const { container } = renderFullSettingsPanel()
     const panel = screen.getByTestId('settings-panel')
     expect(panel).toBeVisible()
@@ -52,6 +52,7 @@ describe('Settings group hierarchy', () => {
       'canvas',
       'agent',
       'terminal',
+      'open-in',
       'shortcuts',
       'worker',
       'experimental',

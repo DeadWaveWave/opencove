@@ -106,13 +106,14 @@ describe('SettingsPanel shell', () => {
       'agent',
       'plugins',
       'terminal',
+      'open-in',
       'shortcuts',
       'worker',
       'experimental',
     ]) {
       expect(within(sidebar).getByTestId(`settings-section-nav-${page}`)).toBeVisible()
     }
-    expect(sidebar.querySelectorAll('[data-testid^="settings-section-nav-"]')).toHaveLength(9)
+    expect(sidebar.querySelectorAll('[data-testid^="settings-section-nav-"]')).toHaveLength(10)
     for (const alias of [
       'notifications',
       'integrations',
@@ -196,7 +197,7 @@ describe('SettingsPanel shell', () => {
     expect(screen.getByTestId('settings-section-nav-agent')).toBeVisible()
     fireEvent.click(screen.getByTestId('settings-panel-page-selector-trigger'))
     const pages = within(screen.getByTestId('settings-panel-page-selector-menu'))
-    expect(pages.getAllByRole('option')).toHaveLength(9)
+    expect(pages.getAllByRole('option')).toHaveLength(10)
     expect(pages.getByRole('option', { name: 'Plugins', exact: true })).toBeVisible()
     expect(pages.queryByRole('option', { name: 'Cove App' })).not.toBeInTheDocument()
   })

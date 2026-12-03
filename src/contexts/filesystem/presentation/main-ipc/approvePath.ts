@@ -11,7 +11,7 @@ import {
 import type { ApprovePathResult } from '../../../../shared/contracts/dto'
 import { createAppError } from '../../../../shared/errors/appError'
 import { statNativePath, type ApprovedWorkspaceStore } from './nativePathAccess'
-import { assertDesktopSender } from './desktopSender'
+import { assertDesktopSender } from '../../../../app/main/ipc/assertDesktopSender'
 import { normalizeStatPayload } from './validate'
 
 type ConsentChoice = 'path' | 'folder' | 'cancel'

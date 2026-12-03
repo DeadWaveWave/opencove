@@ -68,6 +68,14 @@ Explorer 只展示 root 内条目；越界路径不会进入文件树。
 - 单击可在 Explorer 侧边预览；双击可创建媒体窗口。
 - 解码能力取决于当前 Electron / Chromium runtime。
 
+## Custom Open In Targets
+
+Settings > Open in lets the user add programs to a Space's Open in menu. A target is a name, a program and one argument per line; `{path}`, `{projectRoot}` and `{match:GLOB}` (first entry of the folder matching the glob, none hides the target) are the only placeholders, and `{{` / `}}` are literal braces. Every argument is exactly one argv element: the program is started with `shell: false`, never through a shell or `cmd.exe`, and on Windows only `.exe` and `.com` programs run.
+
+The list is device-local and owned by Main (`open-targets.json` in userData). It is written only by the desktop main frame (`workspace:write-open-targets`), is never part of synced state, `sync.writeState`, the control surface, the CLI or the Web UI, and a Web UI or session grant can neither add nor run a target. Running one sends only the stored id; the program and arguments always come from the store.
+
+A program is a full path or a bare command name. A relative path with a separator (`./code`, `bin\\tool.exe`) is refused when saving and when running. Main itself looks a bare name up on `PATH` (empty and relative entries skipped, never the current folder; on Windows only `.exe`, then `.com`); on macOS `.app` bundles go through `/usr/bin/open -a`. Custom targets are offered and run only for Spaces on this machine (no mount, or the local endpoint of a Worker running here); a Space on a remote endpoint or a remote Home Worker shows only the built-in openers, decided by Main from `mountTarget.resolve`, not by the renderer.
+
 ## Current Limits
 
 - 没有文件系统 watcher；目录刷新依赖用户触发或调用方重新读取。

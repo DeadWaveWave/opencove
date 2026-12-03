@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { join } from 'node:path'
 import { IPC_CHANNELS } from '../../../src/shared/contracts/ipc'
 import type { ApprovedWorkspaceStore } from '../../../src/contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
 import { invokeHandledIpc } from './ipcTestUtils'
 import { toFileUri } from '../../../src/contexts/filesystem/domain/fileUri'
+import { DESKTOP_RENDERER_URL } from '../../support/desktopRendererUrl'
 
 function createIpcHarness() {
   const handlers = new Map<string, (...args: unknown[]) => unknown>()
@@ -41,7 +41,7 @@ describe('IPC filesystem handlers', () => {
     vi.resetModules()
     const { handlers, ipcMain, shell } = createIpcHarness()
     const mainFrame = {
-      url: pathToFileURL(resolve('src/contexts/filesystem/presentation/renderer/index.html')).href,
+      url: DESKTOP_RENDERER_URL,
     }
     const sender = { mainFrame }
     vi.doMock('electron', () => ({

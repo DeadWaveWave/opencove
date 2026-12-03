@@ -226,6 +226,61 @@
       "allowedEdges": [
         {
           "fromPatterns": [
+            "src/contexts/settings/presentation/renderer/settingsPanel/OpenInSection.tsx"
+          ],
+          "reason": "Settings page built from the shared design-system fields and translations, like the other baselined settings sections; only the fields, icons and the i18n hook it renders are opened, and only to this file.",
+          "toLayers": ["app-renderer"],
+          "toPatterns": [
+            "src/app/renderer/components/ui/TextField.tsx",
+            "src/app/renderer/components/ui/pixelIcons.ts",
+            "src/app/renderer/i18n/index.ts"
+          ]
+        },
+        {
+          "fromPatterns": [
+            "src/contexts/settings/presentation/renderer/settingsPanel/SettingsEditableList.tsx"
+          ],
+          "reason": "The editable-list rows and editor window shared by the quick commands and the Open in settings are built from the design-system controls, tooltip and translations (the UI markup ratchet requires them); only those are opened, and only to this file.",
+          "toLayers": ["app-renderer"],
+          "toPatterns": [
+            "src/app/renderer/components/ui/Button.tsx",
+            "src/app/renderer/components/ui/Dialog.tsx",
+            "src/app/renderer/components/ui/IconButton.tsx",
+            "src/app/renderer/components/ui/Toggle.tsx",
+            "src/app/renderer/components/ui/Tooltip.tsx",
+            "src/app/renderer/components/ui/pixelIcons.ts",
+            "src/app/renderer/i18n/index.ts"
+          ]
+        },
+        {
+          "fromPatterns": [
+            "src/contexts/workspace/presentation/main-ipc/register.ts",
+            "src/contexts/filesystem/presentation/main-ipc/approvePath.ts",
+            "src/contexts/filesystem/presentation/main-ipc/droppedPath.ts"
+          ],
+          "reason": "Handlers that read native files or run programs share one desktop-sender assertion, which lives next to the IPC handler wrapper in the main-process composition code (it already depends on the navigation guards there); only that file is opened.",
+          "toLayers": ["app-main"],
+          "toPatterns": ["src/app/main/ipc/assertDesktopSender.ts"]
+        },
+        {
+          "fromPatterns": [
+            "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceCanvasMenus.tsx"
+          ],
+          "reason": "The Space menu leaf words a failed custom Open in target in the user's language; only the i18n hook is opened, and only to this file.",
+          "toLayers": ["app-renderer"],
+          "toPatterns": ["src/app/renderer/i18n/index.ts"]
+        },
+        {
+          "fromPatterns": ["src/contexts/workspace/presentation/main-ipc/register.ts"],
+          "reason": "The workspace IPC handler lists, stores and runs the device-local Open in targets; the store and the runner are the single owners and the handler only validates and dispatches, like the baselined path-opener import.",
+          "toLayers": ["infrastructure"],
+          "toPatterns": [
+            "src/contexts/workspace/infrastructure/openers/OpenTargetStore.ts",
+            "src/contexts/workspace/infrastructure/openers/customOpenTargetRunner.ts"
+          ]
+        },
+        {
+          "fromPatterns": [
             "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceFarSpaceLabels.tsx"
           ],
           "reason": "Far-view Space names are clickable controls, and the UI markup ratchet requires the shared design-system Button for them. That Button lives in app/renderer, as do the shared components the baselined canvas views already import; only Button.tsx is opened, and only to this file.",

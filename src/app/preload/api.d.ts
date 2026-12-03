@@ -38,12 +38,14 @@ import type {
   ConfigureAppUpdatesInput,
   GetCurrentReleaseNotesInput,
   ReleaseNotesCurrentResult,
+  ListWorkspacePathOpenersInput,
   ListWorkspacePathOpenersResult,
   OpenWorkspacePathInput,
   PersistWriteResult,
   ReadAppStateResult,
   ReadCanvasImageInput,
   ReadCanvasImageResult,
+  ReadOpenTargetsResult,
   WindowDisplayInfo,
   PerformanceDiagnosticsSnapshotResult,
   ReadAgentNodePlaceholderScrollbackInput,
@@ -82,6 +84,8 @@ import type {
   TerminalSessionStateEvent,
   WorkspaceDirectory,
   WriteCanvasImageInput,
+  WriteOpenTargetsInput,
+  WriteOpenTargetsResult,
   WriteAppStateInput,
   WriteAgentNodePlaceholderScrollbackInput,
   WriteNodeScrollbackInput,
@@ -279,8 +283,13 @@ export interface OpenCoveApi {
     selectDirectory: () => Promise<WorkspaceDirectory | null>
     ensureDirectory: (payload: EnsureDirectoryInput) => Promise<void>
     copyPath: (payload: CopyWorkspacePathInput) => Promise<void>
-    listPathOpeners: () => Promise<ListWorkspacePathOpenersResult>
+    listPathOpeners: (
+      payload?: ListWorkspacePathOpenersInput,
+    ) => Promise<ListWorkspacePathOpenersResult>
     openPath: (payload: OpenWorkspacePathInput) => Promise<void>
+    /** Desktop only: the Web UI has neither, so executable definitions cannot be written there. */
+    readOpenTargets?: () => Promise<ReadOpenTargetsResult>
+    writeOpenTargets?: (payload: WriteOpenTargetsInput) => Promise<WriteOpenTargetsResult>
     writeCanvasImage: (payload: WriteCanvasImageInput) => Promise<void>
     readCanvasImage: (payload: ReadCanvasImageInput) => Promise<ReadCanvasImageResult | null>
     deleteCanvasImage: (payload: DeleteCanvasImageInput) => Promise<void>

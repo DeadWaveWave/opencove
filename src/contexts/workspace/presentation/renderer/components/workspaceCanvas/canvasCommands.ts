@@ -1,6 +1,6 @@
 import type * as React from 'react'
 import type { Node } from '@xyflow/react'
-import type { WorkspacePathOpenerId } from '@shared/contracts/dto'
+import type { WorkspacePathOpenerRef } from '@shared/contracts/dto'
 import type { LabelColor, NodeLabelColorOverride } from '@shared/types/labelColor'
 import type { AgentNodeData, Point, TerminalNodeData } from '../../types'
 import type { WorkspaceArrangeStyle } from '../../utils/workspaceArrange'
@@ -96,7 +96,7 @@ export interface CanvasSpaceCommands {
   ): void
   openActionMenu(spaceId: string, anchor: FlowPoint): void
   copyPath(spaceId: string): Promise<void> | void
-  openPath(spaceId: string, openerId: WorkspacePathOpenerId): Promise<void> | void
+  openPath(spaceId: string, openerId: WorkspacePathOpenerRef): Promise<void> | void
   /** The shell's menu for a Space (the sidebar's), from the Space switcher. */
   openContextMenu?(spaceId: string, anchor: FlowPoint): void
 }

@@ -1,10 +1,11 @@
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IpcMainInvokeEvent } from 'electron'
 import { approvePath } from '@contexts/filesystem/presentation/main-ipc/approvePath'
+import { DESKTOP_RENDERER_URL } from '../../support/desktopRendererUrl'
 
 const electron = vi.hoisted(() => ({ fromWebContents: vi.fn() }))
 const os = vi.hoisted(() => ({ home: '/nonexistent-home' }))
@@ -25,7 +26,7 @@ describe('main-owned file path consent', () => {
   const readLanguage = vi.fn(async () => 'en')
   const deps = { showMessageBox, readLanguage }
   const mainFrame = {
-    url: pathToFileURL(resolve('src/contexts/filesystem/presentation/renderer/index.html')).href,
+    url: DESKTOP_RENDERER_URL,
   }
   const webContents = { mainFrame }
   const owner = { webContents }

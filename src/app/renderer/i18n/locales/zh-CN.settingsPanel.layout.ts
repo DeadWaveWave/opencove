@@ -8,6 +8,7 @@ export const zhCNSettingsPanelLayout = {
   },
   nav: {
     terminal: '终端',
+    openIn: '打开方式',
     general: '通用',
     appearance: '外观',
     canvasWindows: '画布',
@@ -41,6 +42,7 @@ export const zhCNSettingsPanelLayout = {
   },
   pageDescriptions: {
     terminal: '集中设置字体、Shell 与显示校准。',
+    openIn: '添加到 Space 菜单「打开方式」中的程序。',
     general: '设置语言、更新和常用偏好。',
     appearance: '调整主题、界面文字与视觉效果。',
     notifications: '选择 Agent 需要你时如何提醒你。',

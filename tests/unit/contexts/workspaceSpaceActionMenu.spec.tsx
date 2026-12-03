@@ -138,6 +138,51 @@ describe('WorkspaceSpaceActionMenu', () => {
     ])
   })
 
+  it('lists custom targets after the built-ins, in their own order, with their own names', () => {
+    renderMenu([
+      { id: 'custom:b', label: 'Beta', kind: 'custom' },
+      { id: 'zed', label: 'Zed' },
+      { id: 'custom:a', label: 'Alpha', kind: 'custom' },
+      { id: 'terminal', label: 'Terminal' },
+      { id: 'finder', label: 'Finder' },
+      { id: 'cursor', label: 'Cursor' },
+    ])
+
+    fireEvent.mouseEnter(screen.getByTestId('workspace-space-action-open'))
+
+    const submenu = screen.getByTestId('workspace-space-action-open-menu')
+    const labels = within(submenu)
+      .getAllByRole('button')
+      .map(button => button.textContent?.trim())
+
+    expect(labels).toEqual(['Finder', 'Terminal', 'Cursor', 'Zed', 'Beta', 'Alpha'])
+  })
+
+  it('opens a custom target by its id', () => {
+    const onOpenPath = vi.fn()
+    render(
+      <CollapseProvider>
+        <WorkspaceSpaceActionMenu
+          menu={{ spaceId: 'space-1', x: 120, y: 80 }}
+          availableOpeners={[{ id: 'custom:a', label: 'Alpha', kind: 'custom' }]}
+          canCreateWorktree={false}
+          canArchive={false}
+          closeMenu={() => undefined}
+          setSpaceLabelColor={() => undefined}
+          onCreateWorktree={() => undefined}
+          onArchive={() => undefined}
+          onCopyPath={() => undefined}
+          onOpenPath={onOpenPath}
+        />
+      </CollapseProvider>,
+    )
+
+    fireEvent.mouseEnter(screen.getByTestId('workspace-space-action-open'))
+    fireEvent.click(screen.getByTestId('workspace-space-action-open-custom:a'))
+
+    expect(onOpenPath).toHaveBeenCalledWith('custom:a')
+  })
+
   it('keeps a hover-opened submenu alive while the pointer moves into it, then closes it', () => {
     renderMenu([
       { id: 'finder', label: 'Finder' },

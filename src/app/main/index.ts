@@ -464,6 +464,7 @@ app.whenReady().then(async () => {
   ipcDisposable = registerIpcHandlers({
     approvedWorkspaces,
     workerEndpointResolver,
+    workerIsLocal: homeWorker.effectiveMode === 'local',
   })
 
   createWindow()

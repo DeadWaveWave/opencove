@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Added
 
 - Open in: WezTerm on Windows, macOS and Linux. It now shows in a Space's Open in menu whenever it is installed, and opens a new WezTerm window in that folder; on Linux it is no longer hidden behind the other terminals. All terminal apps (Terminal, iTerm, Warp, Ghostty, WezTerm) are now listed together right after the file manager. (#886, #249)
+- Open in: add your own programs to a Space's Open in menu in Settings > Open in. Each target is a program with arguments such as `{path}`, kept on this computer only.
 
 ### Changed
 

@@ -35,6 +35,7 @@ type CorePageId =
   | 'general'
   | 'appearance'
   | 'terminal'
+  | 'open-in'
   | 'canvas-windows'
   | 'worker'
   | 'endpoints'

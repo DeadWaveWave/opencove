@@ -1,5 +1,6 @@
 import { useEffect, useRef, type JSX } from 'react'
 import {
+  ExternalLinkIcon,
   KeyboardIcon,
   LayoutIcon,
   PaletteIcon,
@@ -37,6 +38,7 @@ const SETTINGS_PAGE_ICONS: Record<SettingsPageIconId, PixelIconComponent> = {
   sparkles: SparklesIcon,
   puzzle: ExtensionIcon,
   terminal: TerminalIcon,
+  'external-link': ExternalLinkIcon,
   keyboard: KeyboardIcon,
   server: ServerIcon,
   wrench: ToolsIcon,

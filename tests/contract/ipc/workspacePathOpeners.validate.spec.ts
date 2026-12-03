@@ -49,4 +49,49 @@ describe('workspace path opener validation', () => {
       expect(getAppErrorDebugMessage(error)).toBe('Invalid openerId for workspace:open-path')
     }
   })
+
+  it('accepts a custom target id and keeps nothing but the path, the id and the project root', async () => {
+    const { normalizeOpenWorkspacePathPayload } =
+      await import('../../../src/contexts/workspace/presentation/main-ipc/validate')
+
+    expect(
+      normalizeOpenWorkspacePathPayload({
+        path: '/tmp/cove-approved-workspace/project',
+        openerId: 'custom:0b1f3c52-6b0e-4f5e-9c5f-5d4f7b3e2a10',
+        projectRoot: '/tmp/cove-approved-workspace',
+        program: '/bin/sh',
+        args: ['-c', 'id'],
+        shell: true,
+      }),
+    ).toEqual({
+      path: '/tmp/cove-approved-workspace/project',
+      openerId: 'custom:0b1f3c52-6b0e-4f5e-9c5f-5d4f7b3e2a10',
+      projectRoot: '/tmp/cove-approved-workspace',
+    })
+  })
+
+  it.each(['custom:', 'custom:a b', 'custom:../x', 'custom:a;b', 'Custom:a', 'custom', 'wezterm2'])(
+    'rejects the opener id %s',
+    async openerId => {
+      const { normalizeOpenWorkspacePathPayload } =
+        await import('../../../src/contexts/workspace/presentation/main-ipc/validate')
+
+      expect(() =>
+        normalizeOpenWorkspacePathPayload({ path: '/tmp/cove-approved-workspace', openerId }),
+      ).toThrow()
+    },
+  )
+
+  it('normalizes the optional folder of the opener list', async () => {
+    const { normalizeListWorkspacePathOpenersPayload } =
+      await import('../../../src/contexts/workspace/presentation/main-ipc/validate')
+
+    expect(normalizeListWorkspacePathOpenersPayload(undefined)).toEqual({})
+    expect(normalizeListWorkspacePathOpenersPayload(null)).toEqual({})
+    expect(
+      normalizeListWorkspacePathOpenersPayload({ path: '/work/app', projectRoot: '/work', x: 1 }),
+    ).toEqual({ path: '/work/app', projectRoot: '/work' })
+    expect(() => normalizeListWorkspacePathOpenersPayload({ path: 'relative' })).toThrow()
+    expect(() => normalizeListWorkspacePathOpenersPayload({ path: 3 })).toThrow()
+  })
 })

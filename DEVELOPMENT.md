@@ -330,6 +330,7 @@ Ubuntu 五个分片、macOS 三个分片，数量只在 `scripts/lib/e2e-shards.
 -   **外部可执行发现与解析**：`docs/cli/EXTERNAL_EXECUTABLE_RESOLUTION.md`
 -   **Filesystem（URI + providers + guardrails）**：`docs/canvas/FILESYSTEM.md`
 -   **画布内文件编辑（Document Node）**：`docs/canvas/DOCUMENT_NODE.md`
+-   **Space「Open in」与自定义目标（设备本地、仅桌面写入）**：`docs/canvas/SPACE_EXPLORER.md`
 -   **画布内浏览器能力规格**：`docs/canvas/BROWSER_WINDOW_CAPABILITY_SPEC.md`
 -   **恢复模型与 owner 表**：`docs/architecture/RECOVERY_MODEL.md`
 -   **持久化（SQLite schema / migrations）**：`docs/architecture/PERSISTENCE.md`
