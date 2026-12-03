@@ -170,88 +170,119 @@ describe('SpaceWorktreeWindow create flow', () => {
     })
   })
 
-  it('clears the mount projection when binding an existing branch checked out outside the project root', async () => {
-    const create = vi.fn(async () => ({
-      worktree: {
-        path: '/external/worktrees/feature-existing',
-        head: null,
-        branch: 'feature/existing',
-      },
-    }))
-    installWorktreeApi({
-      listBranches: vi.fn(async () => ({
-        current: 'main',
-        branches: ['main', 'feature/existing'],
-      })),
-      listWorktrees: vi.fn(async () => ({
-        worktrees: [
-          { path: '/repo', head: 'abc', branch: 'main' },
-          {
-            path: '/external/worktrees/feature-existing',
-            head: 'def',
-            branch: 'feature/existing',
-          },
-        ],
-      })),
-      statusSummary: vi.fn(async () => ({
-        changedFileCount: 0,
-      })),
-      create,
-    })
-
-    const onClose = vi.fn()
-    const onUpdateSpaceDirectory = vi.fn()
-    const spaces = createSpaces('/repo').map(space => ({
-      ...space,
-      targetMountId: 'mount-1',
-    }))
-
-    render(
-      <SpaceWorktreeWindow
-        spaceId="space-1"
-        initialViewMode="create"
-        spaces={spaces}
-        nodes={createNodes()}
-        workspacePath="/repo"
-        worktreesRoot=".opencove/worktrees"
-        agentSettings={DEFAULT_AGENT_SETTINGS}
-        onClose={onClose}
-        onUpdateSpaceDirectory={onUpdateSpaceDirectory}
-        getBlockingNodes={() => ({ agentNodeIds: [], terminalNodeIds: [] })}
-        closeNodesById={async () => undefined}
-      />,
-    )
-
-    await waitFor(() => {
-      expect(screen.getByTestId('space-worktree-create')).not.toBeDisabled()
-    })
-
-    fireEvent.click(screen.getByTestId('space-worktree-mode-existing'))
-    fireEvent.click(screen.getByTestId('space-worktree-existing-branch-trigger'))
-    const existingBranchOption = screen
-      .getAllByRole('option')
-      .find(option => option.textContent?.includes('feature/existing'))
-    expect(existingBranchOption).toBeTruthy()
-    fireEvent.click(existingBranchOption as HTMLElement)
-    fireEvent.click(screen.getByTestId('space-worktree-create'))
-
-    await waitFor(() => {
-      expect(create).toHaveBeenCalledWith({
-        repoPath: '/repo',
-        worktreesRoot: '/repo/.opencove/worktrees',
-        branchMode: { kind: 'existing', name: 'feature/existing' },
-      })
-      expect(onUpdateSpaceDirectory).toHaveBeenCalledWith(
-        'space-1',
-        '/external/worktrees/feature-existing',
-        {
-          targetMountId: null,
-          renameSpaceTo: 'feature/existing',
+  // #892: only a local binding is cleared for a worktree outside the project root; a Worker's
+  // binding is never cleared by a directory write (the next launch says why it cannot start).
+  it.each([
+    ['local', 'local', { targetMountId: null, renameSpaceTo: 'feature/existing' }],
+    ['remote', 'worker-1', { renameSpaceTo: 'feature/existing' }],
+  ] as const)(
+    'binds an existing branch checked out outside the project root on a %s mount',
+    async (_kind, endpointId, expectedOptions) => {
+      const create = vi.fn(async () => ({
+        worktree: {
+          path: '/external/worktrees/feature-existing',
+          head: null,
+          branch: 'feature/existing',
         },
+      }))
+      installWorktreeApi({
+        listBranches: vi.fn(async () => ({
+          current: 'main',
+          branches: ['main', 'feature/existing'],
+        })),
+        listWorktrees: vi.fn(async () => ({
+          worktrees: [
+            { path: '/repo', head: 'abc', branch: 'main' },
+            {
+              path: '/external/worktrees/feature-existing',
+              head: 'def',
+              branch: 'feature/existing',
+            },
+          ],
+        })),
+        statusSummary: vi.fn(async () => ({
+          changedFileCount: 0,
+        })),
+        create,
+      })
+      // A mount-bound Space reaches git through the control surface, which also lists the mounts.
+      const worktreeApi = (
+        window.opencoveApi as unknown as { worktree: Record<string, () => unknown> }
+      ).worktree
+      const answers: Record<string, () => unknown> = {
+        'gitWorktree.listBranchesInMount': () => worktreeApi.listBranches(),
+        'gitWorktree.listWorktreesInMount': () => worktreeApi.listWorktrees(),
+        'gitWorktree.statusSummaryInMount': () => worktreeApi.statusSummary(),
+        'gitWorktree.createInMount': () => create(),
+        'mount.list': () => ({
+          projectId: 'ws-1',
+          mounts: [
+            {
+              mountId: 'mount-1',
+              projectId: 'ws-1',
+              name: 'Primary',
+              sortOrder: 0,
+              endpointId,
+              targetId: 'target-1',
+              rootPath: '/repo',
+              rootUri: 'file:///repo',
+              createdAt: '',
+              updatedAt: '',
+            },
+          ],
+        }),
+      }
+      ;(window.opencoveApi as unknown as Record<string, unknown>).controlSurface = {
+        invoke: vi.fn(async (request: { id: string }) => answers[request.id]()),
+      }
+      const onClose = vi.fn()
+      const onUpdateSpaceDirectory = vi.fn()
+      const spaces = createSpaces('/repo').map(space => ({
+        ...space,
+        targetMountId: 'mount-1',
+      }))
+
+      render(
+        <SpaceWorktreeWindow
+          spaceId="space-1"
+          workspaceId="ws-1"
+          initialViewMode="create"
+          spaces={spaces}
+          nodes={createNodes()}
+          workspacePath="/repo"
+          worktreesRoot=".opencove/worktrees"
+          agentSettings={DEFAULT_AGENT_SETTINGS}
+          onClose={onClose}
+          onUpdateSpaceDirectory={onUpdateSpaceDirectory}
+          getBlockingNodes={() => ({ agentNodeIds: [], terminalNodeIds: [] })}
+          closeNodesById={async () => undefined}
+        />,
       )
-      expect(onClose).toHaveBeenCalledTimes(1)
-    })
-  })
+
+      await waitFor(() => {
+        expect(screen.getByTestId('space-worktree-create')).not.toBeDisabled()
+      })
+
+      fireEvent.click(screen.getByTestId('space-worktree-mode-existing'))
+      fireEvent.click(screen.getByTestId('space-worktree-existing-branch-trigger'))
+      const existingBranchOption = screen
+        .getAllByRole('option')
+        .find(option => option.textContent?.includes('feature/existing'))
+      expect(existingBranchOption).toBeTruthy()
+      fireEvent.click(existingBranchOption as HTMLElement)
+      fireEvent.click(screen.getByTestId('space-worktree-create'))
+
+      await waitFor(() => {
+        expect(create).toHaveBeenCalledTimes(1)
+        expect(onUpdateSpaceDirectory).toHaveBeenCalledWith(
+          'space-1',
+          '/external/worktrees/feature-existing',
+          expectedOptions,
+        )
+        expect(onClose).toHaveBeenCalledTimes(1)
+      })
+    },
+  )
 
   it('surfaces an actionable error when creating a worktree in a repo with no commits', async () => {
     installWorktreeApi({

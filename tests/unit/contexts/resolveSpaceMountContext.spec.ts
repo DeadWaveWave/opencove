@@ -3,7 +3,9 @@ import {
   resolveBestMount,
   resolveSpaceMountContext,
 } from '../../../src/contexts/space/application/resolveSpaceMountContext'
+import { assertFileUriWithinRootUri } from '../../../src/app/main/controlSurface/topology/fileUriScope'
 import type { MountDto } from '../../../src/shared/contracts/dto'
+import { MOUNT_PATH_SCOPE_ROWS } from '../shared/mountPathScope.table'
 
 function createMount(overrides: Partial<MountDto>): MountDto {
   return {
@@ -101,7 +103,6 @@ describe('resolveSpaceMountContext', () => {
       space: { directoryPath: '/outside/dir', targetMountId: 'mount-1' },
       workspacePath: '/repo',
       mounts: [createMount({})],
-      remote: 'keep',
     })
 
     expect(resolved.mount).toBeNull()
@@ -109,8 +110,9 @@ describe('resolveSpaceMountContext', () => {
     expect(resolved.repair).toEqual({ targetMountId: null, directoryPath: '/outside/dir' })
   })
 
-  // A null mount means the local filesystem; a Worker's path must never be read from the local disk.
-  it('keeps a remote mount, with no repair, when the directory is outside its root and remote is keep', () => {
+  // #892: a null mount means the local filesystem; a Worker's path must never be read from it, and
+  // a launch never rewrites the binding. There is no option to ask for this: it is the rule.
+  it('keeps a remote mount, with no repair, when the directory is outside its root', () => {
     const remoteMount = createMount({
       endpointId: 'worker-1',
       rootPath: '/srv/project',
@@ -120,29 +122,71 @@ describe('resolveSpaceMountContext', () => {
       space: { directoryPath: '/srv/elsewhere', targetMountId: 'mount-1' },
       workspacePath: '/srv/project',
       mounts: [remoteMount],
-      remote: 'keep',
     })
 
     expect(resolved.mount).toBe(remoteMount)
     expect(resolved.workingDirectory).toBe('/srv/elsewhere')
+    expect(resolved.scope).toEqual({ rootPath: '/srv/project', rootUri: 'file:///srv/project' })
     expect(resolved.repair).toBeNull()
+    expect(resolved.withinMount).toBe(false)
   })
 
-  it('still clears a remote mount when the directory is outside its root and remote is not passed', () => {
+  it('reports withinMount for a directory inside the mount and for no mount at all', () => {
+    expect(
+      resolveSpaceMountContext({
+        space: { directoryPath: '/repo/a', targetMountId: 'mount-1' },
+        workspacePath: '/repo',
+        mounts: [createMount({})],
+      }).withinMount,
+    ).toBe(true)
+    expect(
+      resolveSpaceMountContext({
+        space: { directoryPath: '/outside', targetMountId: 'mount-1' },
+        workspacePath: '/repo',
+        mounts: [createMount({})],
+      }).withinMount,
+    ).toBe(true)
+  })
+
+  it('rebases a remote Space whose directory differs from the root only in letter case', () => {
     const resolved = resolveSpaceMountContext({
-      space: { directoryPath: '/srv/elsewhere', targetMountId: 'mount-1' },
-      workspacePath: '/srv/project',
+      space: { directoryPath: 'C:\\repo\\sub', targetMountId: 'mount-1' },
+      workspacePath: 'C:\\Repo',
       mounts: [
         createMount({
           endpointId: 'worker-1',
-          rootPath: '/srv/project',
-          rootUri: 'file:///srv/project',
+          rootPath: 'C:\\Repo',
+          rootUri: 'file:///C:/Repo',
         }),
       ],
     })
 
-    expect(resolved.mount).toBeNull()
-    expect(resolved.repair).toEqual({ targetMountId: null, directoryPath: '/srv/elsewhere' })
+    expect(resolved.withinMount).toBe(true)
+    expect(resolved.workingDirectory).toBe('C:\\Repo\\sub')
+    expect(resolved.repair).toEqual({ targetMountId: 'mount-1', directoryPath: 'C:\\Repo\\sub' })
+  })
+
+  it('rebases a boundary scope that differs from the root only in letter case', () => {
+    const resolved = resolveSpaceMountContext({
+      space: {
+        directoryPath: 'C:\\Repo',
+        targetMountId: 'mount-1',
+        boundary: {
+          allowedMountIds: ['mount-1'],
+          scopesByMountId: {
+            'mount-1': { rootPath: 'C:\\repo\\pkg', rootUri: 'file:///C:/repo/pkg' },
+          },
+          allowedPluginIds: null,
+          capabilities: null,
+          trustLevel: null,
+        },
+      },
+      workspacePath: 'C:\\Repo',
+      mounts: [createMount({ rootPath: 'C:\\Repo', rootUri: 'file:///C:/Repo' })],
+    })
+
+    expect(resolved.workingDirectory).toBe('C:\\Repo\\pkg')
+    expect(resolved.repair?.directoryPath).toBe('C:\\Repo\\pkg')
   })
 
   it('uses child boundary scope as the working directory and repairs projection drift', () => {
@@ -199,5 +243,54 @@ describe('resolveBestMount Windows drive roots', () => {
   it('returns null for a directory outside every mount', () => {
     const mounts = [createMount({ rootPath: 'D:\\work1', rootUri: 'file:///D:/work1' })]
     expect(resolveBestMount(mounts, 'D:\\work2\\game')).toBeNull()
+  })
+})
+
+// The shared table, through the resolver: it accepts what the table does not call `outside`, and
+// what it hands the launch always passes the fence (I2).
+describe('resolveSpaceMountContext follows the shared mount path table', () => {
+  const rows = MOUNT_PATH_SCOPE_ROWS.filter(row => row.root.trim() && row.path.trim())
+
+  it.each(rows)('local mount: $name', row => {
+    const mount = createMount({ rootPath: row.root, rootUri: row.root })
+    const resolved = resolveSpaceMountContext({
+      space: { directoryPath: row.path, targetMountId: 'mount-1' },
+      workspacePath: row.root,
+      mounts: [mount],
+    })
+
+    if (row.expected === 'outside') {
+      expect(resolved.mount).toBeNull()
+      expect(resolved.repair).toEqual({ targetMountId: null, directoryPath: row.path })
+      return
+    }
+    expect(resolved.mount).toBe(mount)
+    expect(resolved.withinMount).toBe(true)
+    expect(resolved.workingDirectory).toBe(
+      row.expected === 'exact' ? row.path : (row.rebased ?? resolved.workingDirectory),
+    )
+    expect(() =>
+      assertFileUriWithinRootUri({
+        rootUri: row.root,
+        uri: resolved.workingDirectory,
+        debugMessage: 'Outside mount',
+      }),
+    ).not.toThrow()
+  })
+
+  it.each(rows)('remote mount: $name', row => {
+    const mount = createMount({ endpointId: 'worker-1', rootPath: row.root, rootUri: row.root })
+    const resolved = resolveSpaceMountContext({
+      space: { directoryPath: row.path, targetMountId: 'mount-1' },
+      workspacePath: row.root,
+      mounts: [mount],
+    })
+
+    expect(resolved.mount).toBe(mount)
+    expect(resolved.withinMount).toBe(row.expected !== 'outside')
+    if (row.expected === 'outside') {
+      expect(resolved.repair).toBeNull()
+      expect(resolved.workingDirectory).toBe(row.path)
+    }
   })
 })

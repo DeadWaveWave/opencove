@@ -277,6 +277,49 @@ describe('node control application use cases', () => {
     expect(resolved.endpoint.endpointId).toBe('endpoint-1')
   })
 
+  // #892: a remote Space whose directory left its Worker's mount is still that Worker's Space.
+  it('keeps the Worker of a remote Space whose directory is outside its mount', async () => {
+    const state = createAppState({
+      workspaces: [
+        {
+          ...createAppState().workspaces[0],
+          spaces: [
+            createSpace({
+              id: 'space-remote',
+              directoryPath: '/srv/elsewhere',
+              targetMountId: 'mount-1',
+            }),
+          ],
+        },
+      ],
+    })
+
+    const resolved = await resolveSpaceLocatorForNodeControl(
+      state,
+      createLocatorDeps({
+        listEndpoints: async () => [localEndpoint, remoteEndpoint],
+        listMounts: async () => [
+          {
+            mountId: 'mount-1',
+            projectId: 'project-1',
+            name: 'Primary',
+            sortOrder: 0,
+            endpointId: 'endpoint-1',
+            targetId: 'target-1',
+            rootPath: '/srv/project',
+            rootUri: 'file:///srv/project',
+            createdAt: '2026-04-25T00:00:00.000Z',
+            updatedAt: '2026-04-25T00:00:00.000Z',
+          },
+        ],
+      }),
+      { kind: 'spaceId', spaceId: 'space-remote' },
+    )
+
+    expect(resolved.mount?.mountId).toBe('mount-1')
+    expect(resolved.endpoint.endpointId).toBe('endpoint-1')
+  })
+
   it('resolves node focus targets without writing app state', async () => {
     const writeAppState = vi.fn(async () => {
       throw new Error('unexpected write')

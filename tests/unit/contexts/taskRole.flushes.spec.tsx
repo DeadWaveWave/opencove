@@ -1,3 +1,5 @@
+import { createAppError } from '../../../src/shared/errors/appError'
+import { terminalSpawnApplicationDescriptor } from '../../../src/shared/errors/terminalSpawnErrorReasons'
 import { setDocumentNodes } from '../../support/documentNodes'
 import { act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -356,6 +358,21 @@ describe('the task resume flushes', () => {
     expect(rendered.flushes).toHaveLength(1)
     expect(rendered.flushes[0].notificationsBefore).toBe(1)
     expect(rendered.flushes[0].document.nodes[0].data.lastError).toBe('messages.mountListFailed')
+    expect(launch.session).not.toHaveBeenCalled()
+  })
+
+  // #892 (L5): a refusal for a folder outside the Worker's mount is not a mount-list failure.
+  it('writes the outside-mount refusal as its own message, not as a mount-list failure', async () => {
+    launch.binding.mockRejectedValue(
+      createAppError(terminalSpawnApplicationDescriptor('space_outside_worker_mount')),
+    )
+    const rendered = renderTaskActions({ a: { nodes: [withRecord()] } })
+
+    await resume(rendered)
+
+    expect(rendered.flushes[0].document.nodes[0].data.lastError).toBe(
+      'messages.spaceOutsideWorkerMount',
+    )
     expect(launch.session).not.toHaveBeenCalled()
   })
 

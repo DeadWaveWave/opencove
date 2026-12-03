@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { toErrorMessage } from '../../../src/app/renderer/shell/utils/format'
-import { applyUiLanguage } from '../../../src/app/renderer/i18n'
+import { applyUiLanguage, translate } from '../../../src/app/renderer/i18n'
 import {
   terminalSpawnApplicationDescriptor,
   publicTerminalSpawnApplicationError,
@@ -23,6 +23,7 @@ it.each([
   ['initial_prompt_contains_nul', 'Your text has been kept', '已保留你的文本'],
   ['invalid_spawn_arguments', 'launch settings', '启动设置'],
   ['wsl_arguments_unsupported', 'distribution name', '发行版'],
+  ['space_outside_worker_mount', "outside the Worker's mounted folder", '不在 Worker 的挂载目录内'],
 ] as const)('keeps fixed bilingual guidance for %s', async (reason, en, zh) => {
   const descriptor = terminalSpawnApplicationDescriptor(reason)
   expect(publicTerminalSpawnApplicationError({ ...descriptor, debugMessage: 'untrusted' })).toEqual(
@@ -32,5 +33,24 @@ it.each([
   expect(toErrorMessage(createAppError(descriptor))).toContain(en)
   await applyUiLanguage('zh-CN')
   expect(toErrorMessage(createAppError(descriptor))).toContain(zh)
+  await applyUiLanguage('en')
+})
+
+// #892 (L5): the refusal is shown as its own sentence, not as a mount-list failure.
+it('translates the outside-mount refusal in full, with no mount-list prefix', async () => {
+  const descriptor = terminalSpawnApplicationDescriptor('space_outside_worker_mount')
+  await applyUiLanguage('en')
+  expect(toErrorMessage(createAppError(descriptor))).toBe(
+    translate('messages.spaceOutsideWorkerMount'),
+  )
+  expect(toErrorMessage(createAppError(descriptor))).not.toContain('Failed to load mounts')
+  expect(descriptor.debugMessage).toBe(
+    "This Space's folder is outside the Worker's mounted folder, so terminals and agents can't start in it. Add a mount for it on the Worker, or move the Space into a mounted folder.",
+  )
+  expect(translate('messages.spaceOutsideWorkerMount')).toBe(descriptor.debugMessage)
+  await applyUiLanguage('zh-CN')
+  expect(translate('messages.spaceOutsideWorkerMount')).toBe(
+    '此 Space 的文件夹不在 Worker 的挂载目录内，无法在其中启动终端或 Agent。请在 Worker 上为它添加挂载，或把 Space 移到已挂载的文件夹内。',
+  )
   await applyUiLanguage('en')
 })
