@@ -115,12 +115,12 @@ describe('the Space menu and a custom target that cannot start', () => {
     expect(listPathOpeners).toHaveBeenCalledWith({ path: '/work/app', projectRoot: '/work' })
   })
 
-  it('does not ask for custom targets for a Space that lives on another machine', async () => {
+  it('asks Main for a Space with a mount too: Main offers targets only for approved local folders', async () => {
     const listPathOpeners = installOpeners([])
     mount(createCanvasCommandsStub(), [{ ...SPACE, targetMountId: 'mount-1' }])
     await act(async () => undefined)
 
-    expect(listPathOpeners).toHaveBeenCalledWith()
+    expect(listPathOpeners).toHaveBeenCalledWith({ path: '/work/app', projectRoot: '/work' })
   })
 
   it('does not toast when a built-in opener fails: that failure is unchanged', async () => {

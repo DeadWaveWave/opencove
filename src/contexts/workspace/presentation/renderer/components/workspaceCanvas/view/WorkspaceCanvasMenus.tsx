@@ -76,9 +76,10 @@ export function WorkspaceCanvasMenus({
   const { activeMenuSpace, canCreateWorktreeForActiveMenuSpace } = useWorkspaceCanvasSpaceMenuState(
     { spaceActionMenu, spaces, workspacePath },
   )
-  // Custom Open in targets run on this computer, so a Space that lives on another one gets none.
+  // Main offers custom targets only for folders it has approved on this computer, so a Space on
+  // another machine gets none there (the renderer cannot tell a local mount from a remote one).
   const pathOpenerScope = React.useMemo(() => {
-    if (activeMenuSpace === null || activeMenuSpace.targetMountId) {
+    if (activeMenuSpace === null) {
       return null
     }
     const directory = activeMenuSpace.directoryPath.trim()
