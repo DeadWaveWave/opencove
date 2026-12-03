@@ -80,10 +80,11 @@ export const MOUNT_PATH_SCOPE_ROWS: readonly MountPathScopeRow[] = [
     rebased: 'C:\\Repo\\sub',
   },
   {
-    name: 'folder name case, drive uri',
-    root: 'file:///C:/Repo',
+    name: 'folder name case, uri target',
+    root: 'C:\\Repo',
     path: 'file:///C:/repo/x',
     expected: 'case_insensitive',
+    rebased: 'C:\\Repo\\x',
   },
   // #894 security row: with C:\work case-sensitive, C:\work\repo is a different directory from
   // C:\work\Repo. The fence must refuse it; the resolver may only rewrite it onto the root.

@@ -1,0 +1,217 @@
+/**
+ * The one rule for "is this path inside that mount root". Pure and host-independent: it runs in the
+ * renderer, Main and the Worker, and it never asks which operating system it runs on. The root's
+ * shape decides: a drive letter or a non-WSL UNC host is a Windows volume, anything else is POSIX.
+ *
+ * - The fence accepts only `exact`: path segments compare byte for byte on every host. Only the
+ *   drive letter and the UNC host fold, because neither is a directory a sibling can differ in.
+ * - The resolver also accepts `case_insensitive` (Windows shapes, a segment differs only in case),
+ *   but only to rebase the directory onto the root's own spelling (`rebaseOntoRoot`). The folded
+ *   match grants nothing: a case-sensitive parent can hold `Repo` and `repo` side by side.
+ * - Shapes this parser does not model (device and long-path prefixes, relative and drive-relative
+ *   paths, empty input, non-`file` URIs, malformed escapes) do not parse, so they are `outside`.
+ */
+
+export type ScopePathKind = 'drive' | 'unc' | 'posix'
+
+export interface ScopePath {
+  kind: ScopePathKind
+  /** Uppercase drive letter for `drive`, lowercase host for `unc`, empty for `posix`. */
+  anchor: string
+  segments: string[]
+  /** Windows volumes fold segment case for the resolver; WSL hosts front a case-sensitive ext4. */
+  foldsCase: boolean
+}
+
+export type PathWithinRoot = 'exact' | 'case_insensitive' | 'outside'
+
+const WSL_HOSTS = new Set(['wsl$', 'wsl.localhost'])
+const PRIVATE_ALIASES = new Set(['var', 'tmp', 'etc'])
+
+function hasControlCharacter(value: string): boolean {
+  return [...value].some(character => character.charCodeAt(0) < 32)
+}
+
+function resolveDotSegments(rawSegments: string[]): string[] | null {
+  const segments: string[] = []
+  for (const segment of rawSegments) {
+    if (segment === '' || segment === '.') {
+      continue
+    }
+    if (segment === '..') {
+      if (segments.length === 0) {
+        return null
+      }
+      segments.pop()
+      continue
+    }
+    segments.push(segment)
+  }
+  return segments
+}
+
+function build(kind: ScopePathKind, anchor: string, rawSegments: string[]): ScopePath | null {
+  const segments = resolveDotSegments(rawSegments)
+  if (!segments) {
+    return null
+  }
+  if (kind === 'posix') {
+    // The macOS alias of the system folders: /private/var/x is /var/x.
+    if (segments[0] === 'private' && PRIVATE_ALIASES.has(segments[1] ?? '')) {
+      segments.shift()
+    }
+    return { kind, anchor: '', segments, foldsCase: false }
+  }
+  if (kind === 'unc') {
+    return { kind, anchor, segments, foldsCase: !WSL_HOSTS.has(anchor) }
+  }
+  return { kind, anchor, segments, foldsCase: true }
+}
+
+function parseFileUri(value: string): ScopePath | null {
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'file:' || url.search || url.hash) {
+    return null
+  }
+  let rawSegments: string[]
+  try {
+    rawSegments = url.pathname.split('/').map(decodeURIComponent)
+  } catch {
+    return null
+  }
+  if (rawSegments.some(segment => /[/\\]/.test(segment) || hasControlCharacter(segment))) {
+    return null
+  }
+  const host = url.hostname.toLowerCase()
+  if (host !== '' && host !== 'localhost') {
+    return build('unc', host, rawSegments)
+  }
+  const drive = /^([a-zA-Z]):$/.exec(rawSegments[1] ?? '')
+  return drive
+    ? build('drive', drive[1].toUpperCase(), rawSegments.slice(2))
+    : build('posix', '', rawSegments)
+}
+
+/** A filesystem path or a `file:` URI. `null` when it is not an absolute path this module models. */
+export function parseScopePath(input: string): ScopePath | null {
+  if (typeof input !== 'string') {
+    return null
+  }
+  const value = input.trim()
+  if (value.length === 0 || hasControlCharacter(value)) {
+    return null
+  }
+  const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]+):/.exec(value)
+  if (scheme) {
+    return scheme[1].toLowerCase() === 'file' ? parseFileUri(value) : null
+  }
+
+  const path = value.replace(/\\/g, '/')
+  // \\?\C:\x and \\.\x name a device namespace the lexical rule must not guess at.
+  if (/^\/\/[?.](\/|$)/.test(path)) {
+    return null
+  }
+  const drive = /^([a-zA-Z]):(\/|$)/.exec(path)
+  if (drive) {
+    // `C:` alone is the current directory of the drive, which is not an absolute path.
+    return path.length === 2
+      ? null
+      : build('drive', drive[1].toUpperCase(), path.slice(3).split('/'))
+  }
+  if (/^[a-zA-Z]:/.test(path)) {
+    return null
+  }
+  if (path.startsWith('//') && !path.startsWith('///')) {
+    const [host, ...rest] = path.slice(2).split('/')
+    return host ? build('unc', host.toLowerCase(), rest) : null
+  }
+  if (path.startsWith('/')) {
+    return build('posix', '', path.split('/'))
+  }
+  return null
+}
+
+function sameAnchor(root: ScopePath, target: ScopePath): boolean {
+  return root.kind === target.kind && root.anchor === target.anchor
+}
+
+export function classifyParsedPathWithinRoot(root: ScopePath, target: ScopePath): PathWithinRoot {
+  if (!sameAnchor(root, target) || root.segments.length > target.segments.length) {
+    return 'outside'
+  }
+  const head = target.segments.slice(0, root.segments.length)
+  if (root.segments.every((segment, index) => segment === head[index])) {
+    return 'exact'
+  }
+  return root.foldsCase &&
+    root.segments.every((segment, index) => segment.toLowerCase() === head[index].toLowerCase())
+    ? 'case_insensitive'
+    : 'outside'
+}
+
+export function classifyPathWithinRoot(root: string, target: string): PathWithinRoot {
+  const parsedRoot = parseScopePath(root)
+  const parsedTarget = parseScopePath(target)
+  return parsedRoot && parsedTarget
+    ? classifyParsedPathWithinRoot(parsedRoot, parsedTarget)
+    : 'outside'
+}
+
+/** Inside the root, or equal to it, with a Windows volume's letter case folded. */
+export function isPathWithinRoot(root: string, target: string): boolean {
+  return classifyPathWithinRoot(root, target) !== 'outside'
+}
+
+/**
+ * An identity string for a directory: equal keys mean the same directory under this rule (a Windows
+ * volume's letter case folded, trailing separators and dot segments gone). A path that does not
+ * parse keys on its trimmed spelling, so two identical relative strings still match one another.
+ */
+export function scopePathKey(path: string): string {
+  const parsed = parseScopePath(path)
+  if (!parsed) {
+    const raw = typeof path === 'string' ? path.trim().replace(/\\/g, '/').replace(/\/+$/, '') : ''
+    return raw.length > 0 ? `?${raw}` : ''
+  }
+  const segments = parsed.foldsCase
+    ? parsed.segments.map(segment => segment.toLowerCase())
+    : parsed.segments
+  return `${parsed.kind}|${parsed.anchor}|${segments.join('/')}`
+}
+
+/** The same directory, with a Windows volume's letter case folded. */
+export function isSameScopePath(left: string, right: string): boolean {
+  const key = scopePathKey(left)
+  return key.length > 0 && key === scopePathKey(right)
+}
+
+/**
+ * The target written onto the root's own spelling: the root as the mount spells it, then the target's
+ * remaining segments. The result starts with the root's bytes, so it passes the fence by
+ * construction and can never point outside the root. `null` when the target is not inside the root,
+ * or when the root is a URI (only filesystem-path roots keep a spelling to return to).
+ */
+export function rebaseOntoRoot(root: string, target: string): string | null {
+  const parsedRoot = parseScopePath(root)
+  const parsedTarget = parseScopePath(target)
+  if (
+    !parsedRoot ||
+    !parsedTarget ||
+    /^[a-zA-Z][a-zA-Z0-9+.-]+:\/\//.test(root.trim()) ||
+    classifyParsedPathWithinRoot(parsedRoot, parsedTarget) === 'outside'
+  ) {
+    return null
+  }
+  const tail = parsedTarget.segments.slice(parsedRoot.segments.length)
+  const spelling = root.trim()
+  if (tail.length === 0) {
+    return spelling
+  }
+  const separator = spelling.includes('\\') ? '\\' : '/'
+  return `${spelling.replace(/[\\/]+$/, '')}${separator}${tail.join(separator)}`
+}

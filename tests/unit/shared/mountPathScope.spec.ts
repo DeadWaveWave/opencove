@@ -47,7 +47,7 @@ describe('mount path scope', () => {
   it('parses shapes by their form', () => {
     expect(parseScopePath('C:\\Repo\\x')).toMatchObject({ kind: 'drive', segments: ['Repo', 'x'] })
     expect(parseScopePath('file:///c:/Repo')).toMatchObject({ kind: 'drive', segments: ['Repo'] })
-    expect(parseScopePath('//srv/Share/a')).toMatchObject({ kind: 'unc', host: 'srv' })
+    expect(parseScopePath('//srv/Share/a')).toMatchObject({ kind: 'unc', anchor: 'srv' })
     expect(parseScopePath('/repo/a')).toMatchObject({ kind: 'posix', segments: ['repo', 'a'] })
     expect(parseScopePath('/c:/x')).toMatchObject({ kind: 'posix' })
     expect(parseScopePath('')).toBeNull()

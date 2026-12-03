@@ -11,7 +11,7 @@ import {
 } from '@contexts/settings/domain/agentSettings'
 import type { RoleNodeData, TerminalNodeData } from '../../../types'
 import { resolveLaunchedAgentResumeBinding } from '../../../utils/agentResumeBinding'
-import { toErrorMessage } from '../helpers'
+import { toErrorMessage, toMountBindingFailureMessage } from '../helpers'
 import type { CreateNodeInput, ShowWorkspaceCanvasMessage } from '../types'
 import { resolveDefaultAgentLaunchGeometry } from './agentLaunchGeometry'
 import { assignNodeToSpaceAndExpand } from './useInteractions.spaceAssignment'
@@ -158,14 +158,24 @@ export async function runRoleNodeAction(
   }
   const owningSpace =
     context.readDocument().spaces.find(space => space.nodeIds.includes(nodeId)) ?? null
-  const initialBinding = await resolveWorkspaceAgentLaunchBinding({
-    workspaceId: context.workspaceId,
-    workspacePath: context.workspacePath,
-    currentMountId: owningSpace?.targetMountId ?? null,
-    executionDirectory: resolveSpaceWorkingDirectory(owningSpace, context.workspacePath),
-    targetSpace: owningSpace,
-    updateSpaces: context.updateSpaces,
-  })
+  let initialBinding
+  try {
+    initialBinding = await resolveWorkspaceAgentLaunchBinding({
+      workspaceId: context.workspaceId,
+      workspacePath: context.workspacePath,
+      currentMountId: owningSpace?.targetMountId ?? null,
+      executionDirectory: resolveSpaceWorkingDirectory(owningSpace, context.workspacePath),
+      targetSpace: owningSpace,
+      updateSpaces: context.updateSpaces,
+    })
+  } catch (error) {
+    setRoleNodeLastError({
+      nodeId,
+      message: toMountBindingFailureMessage(error, context.t),
+      updateNodes: context.updateNodes,
+    })
+    return
+  }
   const launchGeometry = resolveDefaultAgentLaunchGeometry({
     bucket: context.agentSettings.standardWindowSizeBucket,
     provider,

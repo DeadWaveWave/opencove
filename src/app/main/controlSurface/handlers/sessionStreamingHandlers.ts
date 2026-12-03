@@ -11,6 +11,7 @@ import { registerSessionInputHandlers } from './sessionInputHandlers'
 import { resolveDefaultShell } from '../../../../platform/process/pty/defaultShell'
 import { TerminalProfileResolver } from '../../../../platform/terminal/TerminalProfileResolver'
 import { createAppError } from '../../../../shared/errors/appError'
+import { createTerminalSpawnApplicationError } from '../../../../shared/errors/terminalSpawnError'
 import { toFileUri } from '../../../../contexts/filesystem/domain'
 import type {
   GetSessionPresentationSnapshotResult,
@@ -123,6 +124,10 @@ export function registerSessionStreamingHandlers(
         workspacePath,
         mounts: (await deps.topology.listMounts({ projectId })).mounts,
       })
+      // Before any approval check or spawn: a Worker's folder is never started on this computer.
+      if (!mountContext.withinMount) {
+        throw createTerminalSpawnApplicationError('space_outside_worker_mount')
+      }
 
       if (mountContext.mount) {
         const runtime = payload.runtime ?? 'shell'

@@ -10,6 +10,7 @@ import type {
   ListGitBranchesResult,
   ListGitWorktreesInput,
   ListGitWorktreesResult,
+  ListMountsResult,
   RemoveGitWorktreeInput,
   RemoveGitWorktreeResult,
   RenameGitBranchInput,
@@ -101,4 +102,24 @@ export function resolveGitWorktreeApiForMount(mountId: string | null): WorktreeA
   }
 
   return window.opencoveApi?.worktree ?? null
+}
+
+/** The project's mounts, or null when the control surface does not answer. */
+export async function listProjectMountsForWorktree(
+  workspaceId: string,
+): Promise<ListMountsResult['mounts'] | null> {
+  const invoke = resolveControlSurfaceInvoke()
+  if (!invoke) {
+    return null
+  }
+  try {
+    const result = (await invoke({
+      kind: 'query',
+      id: 'mount.list',
+      payload: { projectId: workspaceId },
+    })) as ListMountsResult
+    return result.mounts
+  } catch {
+    return null
+  }
 }

@@ -1,10 +1,12 @@
 import type { MountDto } from '@shared/contracts/dto'
 import type { SpaceBoundary } from '@shared/types/spaceBoundary'
 import {
-  isPathInsideOrEqual,
-  normalizeComparablePath,
-  resolveSpaceBoundaryScope,
-} from './spaceBoundaryPolicy'
+  classifyPathWithinRoot,
+  isSameScopePath,
+  parseScopePath,
+  rebaseOntoRoot,
+} from '@shared/utils/mountPathScope'
+import { resolveSpaceBoundaryScope } from './spaceBoundaryPolicy'
 
 export interface SpaceMountContextLike {
   directoryPath: string
@@ -23,6 +25,12 @@ export interface ResolvedSpaceMountContext {
     targetMountId: string | null
     directoryPath: string
   } | null
+  /**
+   * False only for a remote mount whose Space directory is outside its root. The mount stays, the
+   * binding is never cleared and nothing is repaired: a launch must refuse instead of running on a
+   * filesystem that is not the Worker's. Every other result is true (no mount counts as within).
+   */
+  withinMount: boolean
 }
 
 function normalizeOptionalString(value: unknown): string | null {
@@ -34,27 +42,29 @@ function normalizeOptionalString(value: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null
 }
 
-function isPathInside(rootPath: string, targetPath: string): boolean {
-  return isPathInsideOrEqual(rootPath, targetPath)
-}
+export { isSameScopePath as isSameComparablePath }
 
-export function isSameComparablePath(left: string, right: string): boolean {
-  const normalizedLeft = normalizeComparablePath(left)
-  return normalizedLeft.length > 0 && normalizedLeft === normalizeComparablePath(right)
+/** The directory as the mount root spells it when it is inside only by letter case. */
+function resolveWithinRoot(rootPath: string, targetPath: string): string | null {
+  const within = classifyPathWithinRoot(rootPath, targetPath)
+  return within === 'outside'
+    ? null
+    : within === 'exact'
+      ? targetPath
+      : rebaseOntoRoot(rootPath, targetPath)
 }
 
 export function resolveBestMount(mounts: MountDto[], directoryPath: string): MountDto | null {
-  const normalizedDirectoryPath = normalizeComparablePath(directoryPath)
-  if (normalizedDirectoryPath.length === 0) {
+  if (directoryPath.trim().length === 0) {
     return mounts[0] ?? null
   }
 
   const matches = mounts
-    .filter(mount => isPathInside(mount.rootPath, normalizedDirectoryPath))
+    .filter(mount => classifyPathWithinRoot(mount.rootPath, directoryPath) !== 'outside')
     .sort(
       (left, right) =>
-        normalizeComparablePath(right.rootPath).length -
-        normalizeComparablePath(left.rootPath).length,
+        (parseScopePath(right.rootPath)?.segments.length ?? 0) -
+        (parseScopePath(left.rootPath)?.segments.length ?? 0),
     )
 
   return matches[0] ?? null
@@ -65,12 +75,6 @@ export function resolveSpaceMountContext(options: {
   workspacePath: string
   mounts: MountDto[]
   fallbackToFirstMount?: boolean
-  /**
-   * `keep`: a Space bound to a remote mount keeps it when its directory is outside the mount root.
-   * A null mount means the local filesystem, which is wrong for a Worker's path. The repair hook and
-   * the Space explorer pass it; terminal and agent launches keep clearing the binding until #892.
-   */
-  remote?: 'keep'
 }): ResolvedSpaceMountContext {
   const mounts = Array.isArray(options.mounts) ? options.mounts : []
   const rawDirectoryPath = normalizeOptionalString(options.space?.directoryPath)
@@ -95,28 +99,34 @@ export function resolveSpaceMountContext(options: {
       workingDirectory: fallbackDirectory,
       scope: null,
       repair: null,
+      withinMount: true,
     }
   }
 
   const boundaryScope = resolveSpaceBoundaryScope(options.space?.boundary, fallbackMount.mountId)
-  const isBoundaryScopeWithinMount =
-    boundaryScope !== null && isPathInside(fallbackMount.rootPath, boundaryScope.rootPath)
+  const boundaryScopeRoot =
+    boundaryScope !== null
+      ? resolveWithinRoot(fallbackMount.rootPath, boundaryScope.rootPath)
+      : null
   const directoryWithinMount =
-    rawDirectoryPath !== null && isPathInside(fallbackMount.rootPath, rawDirectoryPath)
+    rawDirectoryPath !== null ? resolveWithinRoot(fallbackMount.rootPath, rawDirectoryPath) : null
 
   if (
     rawDirectoryPath !== null &&
     currentTargetMountId !== null &&
     mountById !== null &&
-    !isBoundaryScopeWithinMount &&
-    !directoryWithinMount
+    boundaryScopeRoot === null &&
+    directoryWithinMount === null
   ) {
-    if (options.remote === 'keep' && fallbackMount.endpointId !== 'local') {
+    // A Worker's path is never read from this computer's filesystem, which a null mount means, and a
+    // launch never rewrites a remote binding (#892): the mount stays and the caller refuses.
+    if (fallbackMount.endpointId !== 'local') {
       return {
         mount: fallbackMount,
         workingDirectory: rawDirectoryPath,
         scope: { rootPath: fallbackMount.rootPath, rootUri: fallbackMount.rootUri },
         repair: null,
+        withinMount: false,
       }
     }
 
@@ -130,24 +140,22 @@ export function resolveSpaceMountContext(options: {
             directoryPath: rawDirectoryPath,
           }
         : null,
+      withinMount: true,
     }
   }
 
-  const workingDirectory = isBoundaryScopeWithinMount
-    ? boundaryScope.rootPath
-    : directoryWithinMount
-      ? rawDirectoryPath
-      : fallbackMount.rootPath
-  const scope = isBoundaryScopeWithinMount
-    ? {
-        rootPath: boundaryScope.rootPath,
-        rootUri:
-          boundaryScope.rootUri.trim().length > 0 ? boundaryScope.rootUri : fallbackMount.rootUri,
-      }
-    : {
-        rootPath: fallbackMount.rootPath,
-        rootUri: fallbackMount.rootUri,
-      }
+  const workingDirectory = boundaryScopeRoot ?? directoryWithinMount ?? fallbackMount.rootPath
+  const scope =
+    boundaryScope !== null && boundaryScopeRoot !== null
+      ? {
+          rootPath: boundaryScopeRoot,
+          rootUri:
+            boundaryScope.rootUri.trim().length > 0 ? boundaryScope.rootUri : fallbackMount.rootUri,
+        }
+      : {
+          rootPath: fallbackMount.rootPath,
+          rootUri: fallbackMount.rootUri,
+        }
 
   const shouldRepairTargetMountId = currentTargetMountId !== fallbackMount.mountId
   const shouldRepairDirectoryPath =
@@ -164,5 +172,6 @@ export function resolveSpaceMountContext(options: {
             directoryPath: workingDirectory,
           }
         : null,
+    withinMount: true,
   }
 }

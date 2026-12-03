@@ -1,3 +1,5 @@
+import { classifyPathWithinRoot } from './mountPathScope'
+
 interface FileUriParts {
   host: string
   segments: string[]
@@ -41,11 +43,7 @@ function toUri({ host, segments }: FileUriParts): string {
 }
 
 function isWithin(root: FileUriParts, entry: FileUriParts): boolean {
-  return (
-    root.host === entry.host &&
-    root.segments.length <= entry.segments.length &&
-    root.segments.every((segment, index) => segment === entry.segments[index])
-  )
+  return classifyPathWithinRoot(toUri(root), toUri(entry)) === 'exact'
 }
 
 /** UI navigation scope only; filesystem and mount permissions remain owned by the backend. */
@@ -54,10 +52,9 @@ export function normalizeFileUri(uri: unknown): string | null {
   return parts ? toUri(parts) : null
 }
 
+/** The mount fence's answer (`exact`), so navigation never offers what the backend refuses. */
 export function isFileUriWithinRoot(rootUri: string, uri: string): boolean {
-  const root = readFileUriParts(rootUri)
-  const entry = readFileUriParts(uri)
-  return !!root && !!entry && isWithin(root, entry)
+  return classifyPathWithinRoot(rootUri, uri) === 'exact'
 }
 
 export function resolveFileUriParent(uri: string, rootUri: string): string | null {

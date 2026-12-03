@@ -8,7 +8,7 @@ import {
   clearResumeSessionBinding,
   resolveLaunchedAgentResumeBinding,
 } from '../../../utils/agentResumeBinding'
-import { toErrorMessage } from '../helpers'
+import { toErrorMessage, toMountBindingFailureMessage } from '../helpers'
 import {
   assignAgentNodeToTaskSpace,
   clearStaleTaskLinkedAgent,
@@ -198,14 +198,24 @@ export async function runTaskAgentAction(
     return
   }
 
-  const initialBinding = await resolveWorkspaceAgentLaunchBinding({
-    workspaceId: context.workspaceId,
-    workspacePath: context.workspacePath,
-    currentMountId: mountId,
-    executionDirectory: taskDirectory,
-    targetSpace: taskSpace,
-    updateSpaces: owned ? undefined : context.updateSpaces,
-  })
+  let initialBinding
+  try {
+    initialBinding = await resolveWorkspaceAgentLaunchBinding({
+      workspaceId: context.workspaceId,
+      workspacePath: context.workspacePath,
+      currentMountId: mountId,
+      executionDirectory: taskDirectory,
+      targetSpace: taskSpace,
+      updateSpaces: owned ? undefined : context.updateSpaces,
+    })
+  } catch (error) {
+    setTaskLastError({
+      taskNodeId,
+      message: toMountBindingFailureMessage(error, context.t),
+      updateNodes: context.updateNodes,
+    })
+    return
+  }
   mountId = initialBinding.mountId
   taskDirectory = initialBinding.executionDirectory
   if (linkedAgentNodeId) {

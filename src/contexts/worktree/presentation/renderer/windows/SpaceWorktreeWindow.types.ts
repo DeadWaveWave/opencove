@@ -11,6 +11,8 @@ import type { BlockingNodesSnapshot, UpdateSpaceDirectoryOptions } from './space
 
 export interface SpaceWorktreeWindowProps {
   spaceId: string | null
+  /** The project the Space belongs to: the key for `mount.list` when the Space moves. */
+  workspaceId?: string
   initialViewMode?: 'create' | 'archive'
   anchor?: AnchoredOperationPopoverAnchor
   operationPhase?: 'draft' | 'running' | 'error'

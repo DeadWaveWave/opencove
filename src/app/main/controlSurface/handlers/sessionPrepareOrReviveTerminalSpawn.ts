@@ -185,6 +185,18 @@ export async function resolvePrepareOrReviveLaunchContext(options: {
     mounts: mounts ?? [],
   })
 
+  // A Worker's folder outside its mount cannot be recovered here; it never becomes a local launch.
+  if (resolved.mount && !resolved.withinMount) {
+    return {
+      resolution: 'unresolved_remote',
+      mountId: resolved.mount.mountId,
+      endpointId: resolved.mount.endpointId,
+      workerBinding: { endpointId: resolved.mount.endpointId, mountId: resolved.mount.mountId },
+      workingDirectory: resolved.workingDirectory,
+      reason: 'space_outside_worker_mount',
+    }
+  }
+
   return resolvedContext({
     nodeId: options.node.id,
     workspaceId: options.workspace.id,

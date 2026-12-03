@@ -1,5 +1,5 @@
 import type { GitWorktreeInfo } from '../../../shared/contracts/dto'
-import { normalizeComparablePath } from './spaceBoundaryPolicy'
+import { scopePathKey } from '../../../shared/utils/mountPathScope'
 import { collectAncestorSpaces, collectSpaceSubtree } from './spaceTree'
 
 export interface SpaceWorktreeRecord {
@@ -31,7 +31,7 @@ export interface SpaceWorktreeEligibility<TSpace extends SpaceWorktreeRecord> {
 
 function normalizePath(value: string | null | undefined): string {
   const trimmed = typeof value === 'string' ? value.trim() : ''
-  return trimmed.length > 0 ? normalizeComparablePath(trimmed) : ''
+  return trimmed.length > 0 ? scopePathKey(trimmed) : ''
 }
 
 export function resolveSpaceOwnWorktree<TSpace extends SpaceWorktreeRecord>({

@@ -57,6 +57,9 @@ export function toErrorMessage(error: unknown): string {
       if (reason === 'invalid_spawn_arguments') {
         return translate('messages.invalidSpawnArguments')
       }
+      if (reason === 'space_outside_worker_mount') {
+        return translate('messages.spaceOutsideWorkerMount')
+      }
       if (reason === 'wsl_arguments_unsupported') {
         return translate('messages.wslArgumentsUnsupported')
       }

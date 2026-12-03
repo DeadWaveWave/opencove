@@ -13,6 +13,14 @@ export function createTerminalSpawnApplicationError(reason: TerminalSpawnApplica
   return createAppError(terminalSpawnApplicationDescriptor(reason))
 }
 
+/** A launch for a Space whose folder is outside its Worker's mount (the registry reason). */
+export function isSpaceOutsideWorkerMountError(error: unknown): boolean {
+  const details = publicTerminalSpawnApplicationError(error)?.details as
+    | { reason?: unknown }
+    | undefined
+  return details?.reason === 'space_outside_worker_mount'
+}
+
 /** Expose error codes and fixed lifecycle text, never private process argv/env from errors. */
 export function publicTerminalSpawnError(error: unknown, fallback: AppErrorCode) {
   const application = publicTerminalSpawnApplicationError(error)

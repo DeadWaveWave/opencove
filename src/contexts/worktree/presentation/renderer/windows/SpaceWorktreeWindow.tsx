@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import type { CreateGitWorktreeBranchMode, GitWorktreeInfo } from '@shared/contracts/dto'
-import { isPathInsideOrEqual } from '@contexts/space/application/spaceBoundaryPolicy'
 import { SpaceWorktreeGuardWindow, type SpaceWorktreeGuardState } from './SpaceWorktreeGuardWindow'
 import { SpaceWorktreeWindowDialog } from './SpaceWorktreeWindowDialog'
 import {
@@ -13,6 +12,8 @@ import {
   type SpaceWorktreeViewMode,
   type UpdateSpaceDirectoryOptions,
 } from './spaceWorktree.shared'
+import { resolveSpaceMountContext } from '@contexts/space/application/resolveSpaceMountContext'
+import { listProjectMountsForWorktree } from './mountAwareGitWorktreeApi'
 import { useSpaceWorktreeGuardActions } from './useSpaceWorktreeGuardActions'
 import { useSpaceWorktreeDerivedState } from './useSpaceWorktreeDerivedState'
 import { useSpaceWorktreePanelHandlers } from './useSpaceWorktreePanelHandlers'
@@ -24,6 +25,7 @@ import { useSpaceWorktreeArchiveState } from './useSpaceWorktreeArchiveState'
 import type { SpaceWorktreeWindowProps } from './SpaceWorktreeWindow.types'
 export function SpaceWorktreeWindow({
   spaceId,
+  workspaceId,
   initialViewMode = 'create',
   anchor = { x: 24, y: 24 },
   operationPhase = 'draft',
@@ -208,8 +210,21 @@ export function SpaceWorktreeWindow({
 
         const resolvedSpaceName =
           created.worktree.branch?.trim() || pending.branchMode.name.trim() || undefined
+        // Only a LOCAL binding is cleared with the directory. A Worker's binding is never cleared by a
+        // directory write (#892); without a `mount.list` answer nothing is cleared and the mount
+        // repair clears a local binding later.
+        const mounts =
+          space?.targetMountId && workspaceId
+            ? await listProjectMountsForWorktree(workspaceId)
+            : null
         const targetMountOptions =
-          space?.targetMountId && !isPathInsideOrEqual(worktreeRepoRootPath, created.worktree.path)
+          space &&
+          mounts &&
+          resolveSpaceMountContext({
+            space: { ...space, directoryPath: created.worktree.path },
+            workspacePath,
+            mounts,
+          }).repair?.targetMountId === null
             ? { targetMountId: null }
             : {}
 
@@ -255,8 +270,10 @@ export function SpaceWorktreeWindow({
       onShowMessage,
       onUpdateSpaceDirectory,
       refresh,
-      space?.targetMountId,
+      space,
       t,
+      workspaceId,
+      workspacePath,
       worktreeApi,
       worktreeRepoRootPath,
     ],

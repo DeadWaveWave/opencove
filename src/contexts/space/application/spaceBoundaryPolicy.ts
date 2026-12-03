@@ -13,46 +13,6 @@ export interface SpaceBoundaryRecord {
   boundary?: SpaceBoundary | null
 }
 
-export function normalizeComparablePath(pathValue: string): string {
-  const normalized = pathValue
-    .trim()
-    .replace(/[\\/]+$/, '')
-    .replace(/\\/g, '/')
-  const aliasNormalized = normalizeMacPrivateAlias(normalized)
-
-  // A drive root such as `D:\` loses its trailing separator above and becomes `D:`; lowercase it
-  // too so it compares equal to the lowercased paths inside it (`d:/...`).
-  return /^[a-zA-Z]:(\/|$)/.test(aliasNormalized) || aliasNormalized.startsWith('//')
-    ? aliasNormalized.toLowerCase()
-    : aliasNormalized
-}
-
-function normalizeMacPrivateAlias(pathValue: string): string {
-  if (
-    pathValue === '/private/var' ||
-    pathValue.startsWith('/private/var/') ||
-    pathValue === '/private/tmp' ||
-    pathValue.startsWith('/private/tmp/') ||
-    pathValue === '/private/etc' ||
-    pathValue.startsWith('/private/etc/')
-  ) {
-    return pathValue.slice('/private'.length)
-  }
-
-  return pathValue
-}
-
-export function isPathInsideOrEqual(rootPath: string, targetPath: string): boolean {
-  const normalizedRoot = normalizeComparablePath(rootPath)
-  const normalizedTarget = normalizeComparablePath(targetPath)
-
-  if (normalizedRoot.length === 0 || normalizedTarget.length === 0) {
-    return false
-  }
-
-  return normalizedTarget === normalizedRoot || normalizedTarget.startsWith(`${normalizedRoot}/`)
-}
-
 export function resolveSpaceBoundaryScope(
   boundary: SpaceBoundary | null | undefined,
   mountId: string | null | undefined,
