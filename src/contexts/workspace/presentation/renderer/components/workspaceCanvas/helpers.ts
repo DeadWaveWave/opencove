@@ -7,6 +7,7 @@ import {
   formatAppErrorMessage,
   isAppErrorDescriptor,
   OpenCoveAppError,
+  toAppErrorDescriptor,
 } from '@shared/errors/appError'
 import type { Point, Size, TaskPriority, TerminalNodeData, WorkspaceSpaceState } from '../../types'
 import { providerTitlePrefix } from '../../utils/agentTitle'
@@ -379,6 +380,28 @@ export function validateSpaceTransfer(
   }
 
   return null
+}
+
+/**
+ * #892: what a terminal or agent launch shows when the mount fence rejects the Space directory
+ * as outside its mount root. The mount fence is the authority (see #894 for why the resolver
+ * and the fence can disagree), so the launch is attempted and this maps the rejection. No retry
+ * is offered: retrying the same directory cannot succeed — the fix is a mount on the Worker,
+ * or moving the Space.
+ */
+export function describeSpaceMountLaunchError(
+  error: unknown,
+  options: { remoteMount: boolean; t: TranslateFn },
+): string {
+  const descriptor = toAppErrorDescriptor(error)
+  if (descriptor.code === 'common.invalid_input' && descriptor.params?.reason === 'outside_mount') {
+    return options.t(
+      options.remoteMount
+        ? 'messages.spaceDirectoryOutsideWorkerMount'
+        : 'messages.spaceDirectoryOutsideLocalMount',
+    )
+  }
+  return toErrorMessage(error)
 }
 
 export function toErrorMessage(error: unknown): string {

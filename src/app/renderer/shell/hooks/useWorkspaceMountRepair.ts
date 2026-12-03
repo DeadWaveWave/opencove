@@ -111,7 +111,6 @@ function repairSpaceBinding(options: {
     workspacePath: rootPath,
     mounts,
     fallbackToFirstMount: takesMountRoot,
-    remote: 'keep',
   })
   const targetMountId = resolved.mount?.mountId ?? null
   const directoryPath = takesMountRoot

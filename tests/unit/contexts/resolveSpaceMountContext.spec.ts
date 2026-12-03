@@ -101,7 +101,6 @@ describe('resolveSpaceMountContext', () => {
       space: { directoryPath: '/outside/dir', targetMountId: 'mount-1' },
       workspacePath: '/repo',
       mounts: [createMount({})],
-      remote: 'keep',
     })
 
     expect(resolved.mount).toBeNull()
@@ -110,7 +109,8 @@ describe('resolveSpaceMountContext', () => {
   })
 
   // A null mount means the local filesystem; a Worker's path must never be read from the local disk.
-  it('keeps a remote mount, with no repair, when the directory is outside its root and remote is keep', () => {
+  // #892: keeping a remote mount is the default for every caller; there is no opt-in.
+  it('keeps a remote mount, with no repair, when the directory is outside its root', () => {
     const remoteMount = createMount({
       endpointId: 'worker-1',
       rootPath: '/srv/project',
@@ -120,29 +120,11 @@ describe('resolveSpaceMountContext', () => {
       space: { directoryPath: '/srv/elsewhere', targetMountId: 'mount-1' },
       workspacePath: '/srv/project',
       mounts: [remoteMount],
-      remote: 'keep',
     })
 
     expect(resolved.mount).toBe(remoteMount)
     expect(resolved.workingDirectory).toBe('/srv/elsewhere')
     expect(resolved.repair).toBeNull()
-  })
-
-  it('still clears a remote mount when the directory is outside its root and remote is not passed', () => {
-    const resolved = resolveSpaceMountContext({
-      space: { directoryPath: '/srv/elsewhere', targetMountId: 'mount-1' },
-      workspacePath: '/srv/project',
-      mounts: [
-        createMount({
-          endpointId: 'worker-1',
-          rootPath: '/srv/project',
-          rootUri: 'file:///srv/project',
-        }),
-      ],
-    })
-
-    expect(resolved.mount).toBeNull()
-    expect(resolved.repair).toEqual({ targetMountId: null, directoryPath: '/srv/elsewhere' })
   })
 
   it('uses child boundary scope as the working directory and repairs projection drift', () => {

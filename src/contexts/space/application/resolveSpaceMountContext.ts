@@ -65,12 +65,6 @@ export function resolveSpaceMountContext(options: {
   workspacePath: string
   mounts: MountDto[]
   fallbackToFirstMount?: boolean
-  /**
-   * `keep`: a Space bound to a remote mount keeps it when its directory is outside the mount root.
-   * A null mount means the local filesystem, which is wrong for a Worker's path. The repair hook and
-   * the Space explorer pass it; terminal and agent launches keep clearing the binding until #892.
-   */
-  remote?: 'keep'
 }): ResolvedSpaceMountContext {
   const mounts = Array.isArray(options.mounts) ? options.mounts : []
   const rawDirectoryPath = normalizeOptionalString(options.space?.directoryPath)
@@ -111,7 +105,11 @@ export function resolveSpaceMountContext(options: {
     !isBoundaryScopeWithinMount &&
     !directoryWithinMount
   ) {
-    if (options.remote === 'keep' && fallbackMount.endpointId !== 'local') {
+    // #892: a remote binding is never cleared. A null mount means the local filesystem, which is
+    // right for a local mount and wrong for a Worker's path, so the resolver keeps the remote mount
+    // and reports the out-of-root directory instead. The launch then fails at the mount fence
+    // with a specific message, instead of running locally.
+    if (fallbackMount.endpointId !== 'local') {
       return {
         mount: fallbackMount,
         workingDirectory: rawDirectoryPath,

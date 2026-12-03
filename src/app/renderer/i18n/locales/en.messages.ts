@@ -133,6 +133,8 @@ export const enMessages = {
   projectHasNoMounts: 'Project has no mounts yet. Add a mount first.',
   spaceNodeHasNoDirectory: 'The selected node has no usable directory.',
   spaceDirectoryOutsideMounts: 'This directory is not inside any project mount.',
+  spaceDirectoryOutsideWorkerMount: "This folder is outside the Worker's mounted folder.",
+  spaceDirectoryOutsideLocalMount: "This folder is outside the project's mounted folder.",
   projectNoLocalLocationToOpen: 'This project does not have a local location to open.',
   projectOpenInFileManagerFailed: 'Failed to open the project in the file manager: {{message}}',
   openTargetFailed: '{{name}} could not be started: {{reason}}',

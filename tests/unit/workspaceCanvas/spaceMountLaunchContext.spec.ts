@@ -1,6 +1,8 @@
 import { act } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { translate } from '../../../src/app/renderer/i18n'
 import type { MountDto } from '@shared/contracts/dto'
+import { createAppError } from '../../../src/shared/errors/appError'
 import { createTerminalNodeAtFlowPosition } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useInteractions.paneNodeCreation'
 import { resolveSpaceMountLaunchContext } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/spaceMountLaunchContext'
 import type { WorkspaceSpaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
@@ -196,7 +198,9 @@ describe('resolveSpaceMountLaunchContext', () => {
       } as unknown as typeof window.opencoveApi
     }
 
-    it('keeps the binding and writes nothing when the caller passes remote keep', async () => {
+    // #888: terminals and agents keep a remote binding; #892 makes that the default for every
+    // caller, so a launch never clears it and runs locally.
+    it('keeps the binding and writes nothing for a remote Space outside its mount root', async () => {
       stubRemoteMounts()
       const commitSpaceRepair = vi.fn()
       const resolved = await resolveSpaceMountLaunchContext({
@@ -204,23 +208,10 @@ describe('resolveSpaceMountLaunchContext', () => {
         workspacePath: '/srv/project',
         space: outside,
         commitSpaceRepair,
-        remote: 'keep',
       })
       expect(resolved.mountId).toBe('mount-w')
+      expect(resolved.workingDirectory).toBe('/srv/elsewhere')
       expect(commitSpaceRepair).not.toHaveBeenCalled()
-    })
-
-    it('still clears it for a caller that does not', async () => {
-      stubRemoteMounts()
-      const commitSpaceRepair = vi.fn()
-      const resolved = await resolveSpaceMountLaunchContext({
-        workspaceId: WORKSPACE_ID,
-        workspacePath: '/srv/project',
-        space: outside,
-        commitSpaceRepair,
-      })
-      expect(resolved.mountId).toBeNull()
-      expect(commitSpaceRepair).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -321,7 +312,13 @@ describe('the mount repair of a terminal created from the pane', () => {
 
   // The launch writes the store twice at most: the repair after `mount.list`, and the push-away
   // that assigns the created node to its Space.
-  function launchOnPane(harness: CanvasDocumentHarness, persistedSpaces: WorkspaceSpaceState[]) {
+  function launchOnPane(
+    harness: CanvasDocumentHarness,
+    persistedSpaces: WorkspaceSpaceState[],
+    options: {
+      onShowMessage?: (message: string, level: 'info' | 'warning' | 'error') => void
+    } = {},
+  ) {
     const readDocument = renderCanvasDocumentReader(harness.workspaceId)
     const updateSpaces = renderCanvasDocumentCommands(harness.workspaceId).updateSpaces
     const updateCanvasDocument =
@@ -352,6 +349,7 @@ describe('the mount repair of a terminal created from the pane', () => {
       readDocument,
       updateCanvasDocument,
       updateSpaces,
+      onShowMessage: options.onShowMessage,
       createNodeForSession: vi.fn(
         async () => ({ id: '00000000-0000-4000-8000-000000000001' }) as never,
       ),
@@ -505,5 +503,48 @@ describe('the mount repair of a terminal created from the pane', () => {
     // No repair: the push-away is the only write.
     expect(harness.notifications).toHaveBeenCalledTimes(1)
     expect(harness.flush).not.toHaveBeenCalled()
+  })
+
+  // #892: a terminal in a remote Space outside its mount root never clears the binding to run
+  // locally. The spawn fails at the mount fence, and the launch says so with no retry.
+  it('fails a remote Space outside its mount root with the specific message, and keeps the binding', async () => {
+    const remoteMount: MountDto = {
+      ...mount,
+      mountId: 'mount-w',
+      endpointId: 'worker-1',
+      rootPath: '/srv/project',
+      rootUri: 'file:///srv/project',
+    }
+    const outside = spaceOf('space-1', {
+      targetMountId: 'mount-w',
+      directoryPath: '/srv/elsewhere',
+    })
+    const harness = createCanvasDocumentHarness({ spaces: [outside] })
+    window.opencoveApi = {
+      controlSurface: {
+        invoke: vi.fn(async (request: { id: string }) => {
+          if (request.id === 'mount.list') {
+            return { projectId: WORKSPACE_ID, mounts: [remoteMount] }
+          }
+          throw createAppError('common.invalid_input', { params: { reason: 'outside_mount' } })
+        }),
+      },
+    } as unknown as typeof window.opencoveApi
+    const onShowMessage = vi.fn()
+
+    const launched = await launchOnPane(harness, [outside], { onShowMessage })
+
+    expect(launched).toBeNull()
+    expect(onShowMessage).toHaveBeenCalledTimes(1)
+    expect(onShowMessage).toHaveBeenCalledWith(
+      translate('messages.terminalLaunchFailed', {
+        message: translate('messages.spaceDirectoryOutsideWorkerMount'),
+      }),
+      'error',
+    )
+    // No node was created, and the binding was not cleared.
+    expect(harness.readStoreDocument().nodes).toEqual([])
+    expect(harness.readStoreDocument().spaces).toEqual([outside])
+    expect(harness.notifications).not.toHaveBeenCalled()
   })
 })

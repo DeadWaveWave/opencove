@@ -117,6 +117,8 @@ export const zhCNMessages = {
   projectHasNoMounts: '该项目还没有 mounts，请先添加一个 mount。',
   spaceNodeHasNoDirectory: '所选节点没有可用的目录。',
   spaceDirectoryOutsideMounts: '该目录不在任何项目 mount 范围内。',
+  spaceDirectoryOutsideWorkerMount: '此文件夹不在 Worker 的挂载目录内。',
+  spaceDirectoryOutsideLocalMount: '此文件夹不在项目的挂载目录内。',
   projectNoLocalLocationToOpen: '该项目当前没有可在本地文件管理器中打开的位置。',
   projectOpenInFileManagerFailed: '在文件管理器中打开项目失败：{{message}}',
   openTargetFailed: '无法启动 {{name}}：{{reason}}',

@@ -332,4 +332,59 @@ describe('session prepare/revive node-owned worker binding', () => {
       workerBinding: { endpointId: 'endpoint-remote', mountId: 'mount-remote' },
     })
   })
+
+  // #892: a legacy node in a remote Space whose directory is outside the mount root still
+  // launches in that remote mount (the fence rejects the out-of-root cwd); it must never
+  // fall back to a local spawn.
+  it('keeps the remote mount for a legacy node whose directory is outside the mount root', async () => {
+    const invoked: Array<{ id: string; payload: Record<string, unknown> }> = []
+    const controlSurface = {
+      invoke: vi.fn(async (_ctx, request) => {
+        invoked.push({ id: request.id, payload: request.payload as Record<string, unknown> })
+        if (request.id === 'mount.list') {
+          return {
+            ok: true,
+            value: {
+              projectId: 'workspace-1',
+              mounts: [mount('mount-remote', 'endpoint-remote', '/remote/repo')],
+            },
+          }
+        }
+        return {
+          ok: true,
+          value: { sessionId: 'legacy-remote-session', profileId: null, runtimeKind: 'posix' },
+        }
+      }),
+    } as ControlSurface
+    const space = createSpace({
+      targetMountId: 'mount-remote',
+      directoryPath: '/remote/elsewhere',
+    })
+
+    const prepared = await prepareTerminalNode({
+      controlSurface,
+      ctx,
+      ptyRuntime: { write: vi.fn() } as never,
+      store: { readNodeScrollback: vi.fn(async () => null) } as never,
+      workspace: createWorkspace(space),
+      node: createNode({
+        workerBinding: null,
+        executionDirectory: '/remote/elsewhere',
+        expectedDirectory: '/remote/elsewhere',
+      }),
+      space,
+    })
+
+    const spawn = invoked.find(item => item.id === 'pty.spawnInMount')
+    expect(spawn).toBeDefined()
+    expect(spawn?.payload).toMatchObject({
+      mountId: 'mount-remote',
+      cwdUri: 'file:///remote/elsewhere',
+    })
+    expect(invoked.some(item => item.id === 'pty.spawn')).toBe(false)
+    expect(prepared).toMatchObject({
+      sessionId: 'legacy-remote-session',
+      workerBinding: { endpointId: 'endpoint-remote', mountId: 'mount-remote' },
+    })
+  })
 })

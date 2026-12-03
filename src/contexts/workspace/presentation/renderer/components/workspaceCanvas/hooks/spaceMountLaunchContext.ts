@@ -116,7 +116,6 @@ export async function resolveSpaceMountLaunchContext(options: {
   space: WorkspaceSpaceState | null
   commitSpaceRepair?: SpaceRepairCommitter
   fallbackToFirstMount?: boolean
-  remote?: 'keep'
 }): Promise<{
   space: WorkspaceSpaceState | null
   mount: MountDto | null
@@ -171,7 +170,6 @@ export async function resolveSpaceMountLaunchContext(options: {
     workspacePath: normalizedWorkspacePath,
     mounts,
     fallbackToFirstMount: options.fallbackToFirstMount,
-    remote: options.remote,
   })
   const repairedSpace = applySpaceMountRepair({
     space: options.space,

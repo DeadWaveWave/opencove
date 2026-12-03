@@ -22,7 +22,7 @@ import {
   resolveLaunchedAgentResumeBinding,
 } from '../../../utils/agentResumeBinding'
 import { invalidateCachedTerminalScreenState } from '../../terminalNode/screenStateCache'
-import { toErrorMessage } from '../helpers'
+import { describeSpaceMountLaunchError, toErrorMessage } from '../helpers'
 import { resolveSpaceMountLaunchContext } from './spaceMountLaunchContext'
 import {
   buildAgentNodeTitle as formatAgentNodeTitle,
@@ -108,7 +108,7 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
   )
 
   const resolveMountId = useCallback(
-    async (nodeId: string): Promise<string | null | undefined> => {
+    async (nodeId: string): Promise<{ mountId: string | null; remote: boolean } | undefined> => {
       const owningSpace =
         readDocument().spaces.find(space => space.nodeIds.includes(nodeId)) ?? null
       try {
@@ -118,7 +118,12 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
           space: owningSpace,
           commitSpaceRepair: recipe => documentCommands.updateSpaces(recipe, { flush: true }),
         })
-        return resolvedMountContext.mountId
+        return {
+          mountId: resolvedMountContext.mountId,
+          remote:
+            resolvedMountContext.mount !== null &&
+            resolvedMountContext.mount.endpointId !== 'local',
+        }
       } catch (error) {
         setAgentNodeFailure(
           nodeId,
@@ -188,13 +193,18 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
         setAgentNodeFailure(nodeId, t('messages.agentPromptRequired'))
         return undefined
       }
-      const mountId =
+      const mountBinding =
         binding && node.data.workerBinding
-          ? node.data.workerBinding.mountId
+          ? {
+              mountId: node.data.workerBinding.mountId,
+              remote: node.data.workerBinding.endpointId !== 'local',
+            }
           : await resolveMountId(nodeId)
-      if (mountId === undefined) {
+      if (mountBinding === undefined) {
         return undefined
       }
+      const mountId = mountBinding.mountId
+      const remoteMount = mountBinding.remote
       const env = resolveEnabledEnvForAgent({
         rows: settings.agentEnvByProvider[launchData.provider] ?? [],
       })
@@ -405,9 +415,13 @@ export function useWorkspaceCanvasAgentNodeLifecycle({
           return undefined
         }
 
+        // #892: a remote Space outside its mount root fails at the fence with a specific
+        // message and no retry; anything else keeps the existing generic message.
         setAgentNodeFailure(
           nodeId,
-          t('messages.agentLaunchFailed', { message: toErrorMessage(error) }),
+          t('messages.agentLaunchFailed', {
+            message: describeSpaceMountLaunchError(error, { remoteMount, t }),
+          }),
         )
         return undefined
       }
