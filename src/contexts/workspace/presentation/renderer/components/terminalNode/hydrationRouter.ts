@@ -1,4 +1,5 @@
 import type { Terminal } from '@xterm/xterm'
+import { formatProcessExitNotice } from '@shared/terminal/localTerminalText'
 import { finalizeTerminalHydration } from './finalizeHydration'
 import {
   extractAutomaticTerminalQuerySequences,
@@ -207,12 +208,9 @@ export function createTerminalHydrationRouter({
     }
 
     if (deferredHydratedRedrawBuffer.exitCode !== null) {
-      outputScheduler.handleChunk(
-        `\r\n[process exited with code ${deferredHydratedRedrawBuffer.exitCode}]\r\n`,
-        {
-          immediateScrollbackPublish: true,
-        },
-      )
+      outputScheduler.handleChunk(formatProcessExitNotice(deferredHydratedRedrawBuffer.exitCode), {
+        immediateScrollbackPublish: true,
+      })
     }
 
     deferredHydratedRedrawBuffer.dataChunks.length = 0
@@ -360,7 +358,7 @@ export function createTerminalHydrationRouter({
         return
       }
 
-      outputScheduler.handleChunk(`\r\n[process exited with code ${exitCode}]\r\n`, {
+      outputScheduler.handleChunk(formatProcessExitNotice(exitCode), {
         immediateScrollbackPublish: true,
       })
     },

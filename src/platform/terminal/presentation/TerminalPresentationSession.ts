@@ -2,7 +2,15 @@ import { SerializeAddon } from '@xterm/addon-serialize'
 import { Terminal } from '@xterm/xterm'
 import { serializeTerminalState } from './serializeTerminalState'
 import type { PresentationSnapshotTerminalResult } from '../../../shared/contracts/dto'
-import type { TerminalCanonicalPtyGeometry } from '../../../shared/contracts/dto'
+import type {
+  TerminalCanonicalPtyGeometry,
+  TerminalWindowsPty,
+} from '../../../shared/contracts/dto'
+import {
+  activateTerminalParserAddons,
+  createTerminalParserOptions,
+} from '../../../shared/terminal/xtermParser'
+import { resolveRuntimeWindowsPty } from './runtimeWindowsPty'
 
 const DEFAULT_COLS = 80
 const DEFAULT_ROWS = 24
@@ -36,16 +44,24 @@ export class TerminalPresentationSession {
   private rows: number
   private geometryRevision: number | null = null
 
-  public constructor(options: { sessionId: string; cols?: number; rows?: number }) {
+  public constructor(options: {
+    sessionId: string
+    cols?: number
+    rows?: number
+    /** Defaults to this machine's ConPTY, so the mirror parses as the renderer on the same PTY does. */
+    windowsPty?: TerminalWindowsPty | null
+  }) {
     this.sessionId = options.sessionId
 
     this.terminal = new Terminal({
-      allowProposedApi: true,
-      convertEol: true,
+      ...createTerminalParserOptions({
+        windowsPty:
+          options.windowsPty === undefined ? resolveRuntimeWindowsPty() : options.windowsPty,
+      }),
       cols: normalizePositiveInt(options.cols ?? DEFAULT_COLS, DEFAULT_COLS),
       rows: normalizePositiveInt(options.rows ?? DEFAULT_ROWS, DEFAULT_ROWS),
-      scrollback: 5_000,
     })
+    activateTerminalParserAddons(this.terminal)
     this.cols = this.terminal.cols
     this.rows = this.terminal.rows
 

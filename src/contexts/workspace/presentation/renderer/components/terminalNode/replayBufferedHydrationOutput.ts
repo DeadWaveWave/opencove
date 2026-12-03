@@ -1,4 +1,5 @@
 import type { Terminal } from '@xterm/xterm'
+import { formatProcessExitNotice } from '@shared/terminal/localTerminalText'
 import { resolveSuffixPrefixOverlap } from './overlap'
 import { writeTerminalChunkAndCapture } from './committedScreenState'
 
@@ -56,7 +57,7 @@ export function replayBufferedHydrationOutput({
   }
 
   if (bufferedExitCode !== null) {
-    const exitMessage = `\r\n[process exited with code ${bufferedExitCode}]\r\n`
+    const exitMessage = formatProcessExitNotice(bufferedExitCode)
     writeChunk(exitMessage)
     scrollbackBuffer.append(exitMessage)
   }

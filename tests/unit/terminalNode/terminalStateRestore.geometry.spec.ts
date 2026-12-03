@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createTerminalParserOptions } from '../../../src/shared/terminal/xtermParser'
 import { Terminal } from '@xterm/xterm'
 import { TerminalPresentationSession } from '../../../src/platform/terminal/presentation/TerminalPresentationSession'
 import { hydrateTerminalFromSnapshot } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/hydrateFromSnapshot'
@@ -32,7 +33,7 @@ describe('alternate hydration across an appearance geometry commit', () => {
     async timing => {
       const sessionId = 'appearance-state'
       const worker = new TerminalPresentationSession({ sessionId, ...originalGrid })
-      const options = { ...originalGrid, allowProposedApi: true, convertEol: true }
+      const options = { ...originalGrid, ...createTerminalParserOptions() }
       const renderer = new Terminal(options),
         source = new Terminal(options)
       // Parser/buffers/resize are real; only the unopened DOM paint leaf is omitted.
