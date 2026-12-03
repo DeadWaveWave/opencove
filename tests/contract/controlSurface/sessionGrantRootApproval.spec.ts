@@ -98,13 +98,13 @@ it.each([
   expect(f.store.writeWorkspaceStateRaw).not.toHaveBeenCalled()
 })
 
-it('the same writes from a full-access caller do approve the root (the control for the rows above)', async () => {
+it('the raw write from a full-access caller does approve the root (the control for the rows above)', async () => {
   const f = await fixture()
 
   await f.surface.invoke(base, {
     kind: 'command',
-    id: 'sync.writeState',
-    payload: { state: stateWithRoot(f.root) },
+    id: 'sync.writeWorkspaceStateRaw',
+    payload: { raw: JSON.stringify(stateWithRoot(f.root)) },
   })
 
   expect(await f.approved.isPathApproved(f.root)).toBe(true)

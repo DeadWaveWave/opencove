@@ -110,7 +110,7 @@ async function withFixture(
   }
 }
 
-describe('Control Surface HTTP server (state writes approve their workspace roots, #427)', () => {
+describe('Control Surface HTTP server (raw state writes approve their workspace roots, #427)', () => {
   it('refuses a spawn in a root no write has introduced', async () => {
     await withFixture(async (fixture, freshRoot) => {
       const refused = await spawnIn(fixture, freshRoot)
@@ -118,7 +118,7 @@ describe('Control Surface HTTP server (state writes approve their workspace root
     })
   })
 
-  it('sync.writeState approves a new workspace root and a Space directory outside it before pty.spawn', async () => {
+  it('sync.writeState approves nothing: pty.spawn in its roots is still refused', async () => {
     await withFixture(async (fixture, freshRoot) => {
       const spaceDirectory = await realpath(await mkdtemp(join(tmpdir(), 'opencove-space-dir-')))
       const state = createMinimalState(freshRoot, 'ws-1', 'space-1')
@@ -131,10 +131,10 @@ describe('Control Surface HTTP server (state writes approve their workspace root
       })
       expect(written.status, JSON.stringify(written.data)).toBe(200)
 
-      const spawned = await spawnIn(fixture, freshRoot)
-      expect((spawned.data as { ok?: boolean }).ok, JSON.stringify(spawned.data)).toBe(true)
+      const inRoot = await spawnIn(fixture, freshRoot)
+      expect(JSON.stringify(inRoot.data)).toContain('common.approved_path_required')
       const inSpace = await spawnIn(fixture, spaceDirectory)
-      expect((inSpace.data as { ok?: boolean }).ok, JSON.stringify(inSpace.data)).toBe(true)
+      expect(JSON.stringify(inSpace.data)).toContain('common.approved_path_required')
     })
   })
 

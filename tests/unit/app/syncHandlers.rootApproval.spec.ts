@@ -76,8 +76,8 @@ async function createFixture() {
   return { root, approved, store, surface, approveStateRoots, approvedWhenWritten }
 }
 
-describe('sync write handlers approve the roots of the state they write (#427)', () => {
-  it('sync.writeState approves before the store writes', async () => {
+describe('only the raw sync write approves the roots of the state it writes (#427)', () => {
+  it('sync.writeState writes the state and approves nothing: it is the renderer write', async () => {
     const f = await createFixture()
     registerSyncHandlers(f.surface, async () => f.store, {
       approveStateRoots: f.approveStateRoots,
@@ -90,8 +90,10 @@ describe('sync write handlers approve the roots of the state they write (#427)',
     })
 
     expect(result.ok, JSON.stringify(result)).toBe(true)
-    expect(f.approveStateRoots).toHaveBeenCalledTimes(1)
-    expect(f.approvedWhenWritten).toEqual([true])
+    expect(f.store.writeAppState).toHaveBeenCalledTimes(1)
+    expect(f.approveStateRoots).not.toHaveBeenCalled()
+    expect(f.approvedWhenWritten).toEqual([false])
+    expect(await f.approved.isPathApproved(f.root)).toBe(false)
   })
 
   it('sync.writeWorkspaceStateRaw approves before the store writes', async () => {
@@ -109,40 +111,6 @@ describe('sync write handlers approve the roots of the state they write (#427)',
     expect(result.ok, JSON.stringify(result)).toBe(true)
     expect(f.approveStateRoots).toHaveBeenCalledTimes(1)
     expect(f.approvedWhenWritten).toEqual([true])
-  })
-
-  it('does not write state whose roots could not be approved', async () => {
-    const f = await createFixture()
-    f.approveStateRoots.mockRejectedValueOnce(new Error('approval store unavailable'))
-    registerSyncHandlers(f.surface, async () => f.store, {
-      approveStateRoots: f.approveStateRoots,
-    })
-
-    const result = await f.surface.invoke(ctx, {
-      kind: 'command',
-      id: 'sync.writeState',
-      payload: { state: stateWithRoot(f.root) },
-    })
-
-    expect(result.ok).toBe(false)
-    expect(f.store.writeAppState).not.toHaveBeenCalled()
-  })
-
-  it('approves only after the revision check: a conflicting write approves nothing', async () => {
-    const f = await createFixture()
-    registerSyncHandlers(f.surface, async () => f.store, {
-      approveStateRoots: f.approveStateRoots,
-    })
-
-    const result = await f.surface.invoke(ctx, {
-      kind: 'command',
-      id: 'sync.writeState',
-      payload: { state: stateWithRoot(f.root), baseRevision: 7 },
-    })
-
-    expect(result.ok).toBe(false)
-    expect(f.approveStateRoots).not.toHaveBeenCalled()
-    expect(await f.approved.isPathApproved(f.root)).toBe(false)
   })
 
   it('does not write raw state whose roots could not be approved, and says so', async () => {
