@@ -43,7 +43,6 @@ describe('the Space overlay reads the drag-surface mode of the selection slice',
             },
           ]}
           spaceFramePreview={null}
-          openExplorerSpaceId={null}
         />
       </CanvasCommandsProvider>,
     )

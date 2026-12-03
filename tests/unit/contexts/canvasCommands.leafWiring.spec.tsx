@@ -184,23 +184,25 @@ describe('the menus leaf calls the command of each control', () => {
   })
 })
 
+// The worktree operations are the canvas store's (#821 item 4): the windows leaf shows what the
+// store holds, so the test opens one there, as the canvas does. Its id is the store's.
+function OpenOperation(): null {
+  const uiCommands = useCanvasUiCommands()
+  React.useLayoutEffect(() => {
+    uiCommands.openWorktreeOperation('s1', 'archive', { x: 0, y: 0 })
+  }, [uiCommands])
+  return null
+}
+
 describe('the windows leaf calls the command of each window', () => {
-  const operation = {
-    id: 'op-1',
-    spaceId: 's1',
-    initialViewMode: 'archive' as const,
-    anchor: { x: 0, y: 0 },
-    phase: 'draft' as const,
-  }
   const mount = () => {
     const commands = createCanvasCommandsStub()
     render(
       <CanvasStoreTestProvider>
         <CanvasCommandsProvider commands={commands}>
+          <OpenOperation />
           <WorkspaceCanvasWindows
             taskTagOptions={[]}
-            spaceWorktreeMismatchDropWarning={null}
-            spaceWorktreeOperations={[operation]}
             spaces={[space as never]}
             nodes={[]}
             workspacePath="/tmp/w"
@@ -264,8 +266,8 @@ describe('the windows leaf calls the command of each window', () => {
     call(seen.worktree, 'getBlockingNodes', 's1')
     call(seen.worktree, 'closeNodesById', ['n'])
 
-    expect(commands.worktrees.close).toHaveBeenCalledWith('op-1')
-    expect(commands.worktrees.setPhase).toHaveBeenCalledWith('op-1', 'running')
+    expect(commands.worktrees.close).toHaveBeenCalledWith('space-worktree-0')
+    expect(commands.worktrees.setPhase).toHaveBeenCalledWith('space-worktree-0', 'running')
     expect(commands.worktrees.close).toHaveBeenCalledTimes(1)
     expect(commands.worktrees.setPhase).toHaveBeenCalledTimes(1)
     expect(commands.worktrees.updateDirectory).toHaveBeenCalledWith('s1', '/tmp/x', {

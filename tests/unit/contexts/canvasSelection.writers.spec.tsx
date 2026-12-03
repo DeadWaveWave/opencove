@@ -280,7 +280,7 @@ describe('node selection writers in useWorkspaceCanvasInteractions', () => {
     const hook = renderInCanvasDocument(() => ({
       interactions: useWorkspaceCanvasInteractions({
         canvasRef: { current: canvas },
-        isTrackpadCanvasMode: false,
+        readIsTrackpadCanvasMode: () => false,
         focusNodeOnClick: false,
         focusNodeTargetZoom: 1,
         websiteWindowsEnabled: false,
@@ -406,7 +406,7 @@ describe('marquee in useWorkspaceCanvasSelectionDraft', () => {
       () => ({
         draft: useWorkspaceCanvasSelectionDraft({
           workspaceId: 'writers',
-          isTrackpadCanvasMode: true,
+          readIsTrackpadCanvasMode: () => true,
           reactFlow,
         }),
         ...useStoreProbe(),
@@ -796,7 +796,7 @@ describe('the Spaces the selection hooks read (#702, PR 7)', () => {
     const { view, switchTo } = switchableRender(() => ({
       draft: useWorkspaceCanvasSelectionDraft({
         workspaceId: 'writers',
-        isTrackpadCanvasMode: true,
+        readIsTrackpadCanvasMode: () => true,
         reactFlow,
       }),
       ...useStoreProbe(),
@@ -877,7 +877,7 @@ describe('the selection writers read the document when they run', () => {
     const view = renderInCanvasDocument(() => ({
       draft: useWorkspaceCanvasSelectionDraft({
         workspaceId: harness.workspaceId,
-        isTrackpadCanvasMode: true,
+        readIsTrackpadCanvasMode: () => true,
         reactFlow,
       }),
       ...useStoreProbe(),

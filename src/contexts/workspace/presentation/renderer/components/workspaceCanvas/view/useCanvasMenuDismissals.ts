@@ -1,12 +1,14 @@
 import { useEffect } from 'react'
+import type { CanvasUiState } from '../../../store/canvasStore.ui'
 import { useCanvasUi, useCanvasUiCommands } from '../../../store/canvasStoreContext'
+
+const selectIsAnyMenuOpen = (ui: CanvasUiState) =>
+  ui.contextMenu !== null || ui.spaceActionMenu !== null
 
 /** Closes the canvas menus on a left pointer-down outside them. Mounted by the menus' own leaf. */
 export function useWorkspaceCanvasMenuDismissals(): void {
   const ui = useCanvasUiCommands()
-  const isAnyMenuOpen = useCanvasUi(
-    state => state.contextMenu !== null || state.spaceActionMenu !== null,
-  )
+  const isAnyMenuOpen = useCanvasUi(selectIsAnyMenuOpen)
 
   useEffect(() => {
     if (!isAnyMenuOpen) {

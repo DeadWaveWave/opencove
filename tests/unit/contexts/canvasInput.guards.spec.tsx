@@ -32,7 +32,7 @@ function setup({ isTrackpadCanvasMode = false }: { isTrackpadCanvasMode?: boolea
   const view = renderInCanvasDocument(() => ({
     interactions: useWorkspaceCanvasInteractions({
       canvasRef: { current: canvas },
-      isTrackpadCanvasMode,
+      readIsTrackpadCanvasMode: () => isTrackpadCanvasMode,
       focusNodeOnClick: false,
       focusNodeTargetZoom: 1,
       websiteWindowsEnabled: false,

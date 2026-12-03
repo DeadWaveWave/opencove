@@ -5,7 +5,10 @@ import { useTranslation } from '@app/renderer/i18n'
 import type { DocumentNodeUnsupportedKind } from '../../DocumentNode.shared'
 import { loadDocumentNodeContent } from '../../DocumentNode.helpers'
 import { createMediaObjectUrl } from '../../DocumentNode.media'
-import type { WorkspaceCanvasQuickPreviewState } from '../types'
+import type { CanvasUiState } from '../../../store/canvasStore.ui'
+import { useCanvasUi } from '../../../store/canvasStoreContext'
+import { useCanvasCommands } from '../canvasCommands.context'
+import { useWorkspaceCanvasSpaceExplorerQuickPreviewDismiss } from '../hooks/useSpaceExplorer.quickPreviewDismiss'
 import { toErrorMessage } from '../helpers'
 import { selectViewportTransform } from './WorkspaceSpaceExplorerOverlay.helpers'
 import { resolveFilesystemApiForMount } from '../../../utils/mountAwareFilesystemApi'
@@ -19,16 +22,23 @@ type QuickPreviewContentState =
   | { kind: 'mediaUnsupported' }
   | { kind: 'unsupported'; unsupportedKind: DocumentNodeUnsupportedKind }
 
-export function WorkspaceSpaceQuickPreview({
-  preview,
-  onOpen,
-  onDragStart,
-}: {
-  preview: WorkspaceCanvasQuickPreviewState | null
-  onOpen: () => void
-  onDragStart: (event: React.MouseEvent<HTMLElement>) => void
-}): React.JSX.Element | null {
+const selectQuickPreview = (ui: CanvasUiState) => ui.quickPreview
+
+/**
+ * The preview of the file the explorer points at. It subscribes to the preview itself (the canvas
+ * store's `ui` slice, #821 item 4) and runs the listeners that dismiss it, so opening, replacing and
+ * dismissing a preview render this leaf and not the canvas around it.
+ */
+export function WorkspaceSpaceQuickPreview(): React.JSX.Element | null {
   const { t } = useTranslation()
+  const preview = useCanvasUi(selectQuickPreview)
+  const { explorer } = useCanvasCommands()
+  const onOpen = explorer.materializeQuickPreview
+  const onDragStart = explorer.beginQuickPreviewDrag
+  useWorkspaceCanvasSpaceExplorerQuickPreviewDismiss({
+    quickPreview: preview,
+    dismissQuickPreview: explorer.dismissQuickPreview,
+  })
   const transform = useStore(selectViewportTransform)
   const [contentState, setContentState] = React.useState<QuickPreviewContentState>({
     kind: 'loading',

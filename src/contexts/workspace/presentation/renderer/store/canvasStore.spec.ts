@@ -73,8 +73,9 @@ describe('canvas store', () => {
     }
     const { api } = createCanvasStore()
 
-    expect(api.getState().ui).toEqual(closed)
-    expect(api.getInitialState().ui).toEqual(closed)
+    // The feature fields (#821 item 4) have their defaults pinned in canvasStore.uiFeatures.spec.ts.
+    expect(api.getState().ui).toMatchObject(closed)
+    expect(api.getInitialState().ui).toMatchObject(closed)
   })
 
   it('notifies once per changing command', () => {

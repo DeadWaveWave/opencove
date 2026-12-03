@@ -149,13 +149,12 @@ const closeSpaceExplorer = vi.fn()
 const commandsStub = createCanvasCommandsStub()
 
 interface EffectsOptions {
-  openExplorerSpaceId?: string | null
   focusNodeId?: string | null
   focusSpaceId?: string | null
 }
 
 function effects(workspaceId: string, options: EffectsOptions = {}): ReactNode {
-  const { openExplorerSpaceId = null, focusNodeId = null, focusSpaceId = null } = options
+  const { focusNodeId = null, focusSpaceId = null } = options
   const focusRequest: CanvasFocusRequest | null = focusNodeId
     ? { kind: 'node', nodeId: focusNodeId, sequence: 0, focusInput: false }
     : focusSpaceId
@@ -182,7 +181,6 @@ function effects(workspaceId: string, options: EffectsOptions = {}): ReactNode {
           requestNodeDelete={() => undefined}
           listAgentSessions={async () => []}
           abortDragIfGrabbedWindowGone={calls.abort}
-          openExplorerSpaceId={openExplorerSpaceId}
           closeSpaceExplorer={closeSpaceExplorer}
         />
       </CanvasCommandsProvider>
@@ -326,7 +324,9 @@ describe.each([
 
   it('closes the explorer of a Space the document no longer has, and only then', () => {
     seedWorkspaceCanvasStore({ workspaceId: A, spaces: [space('s1', [], true)] })
-    const view = mount(A, { openExplorerSpaceId: 's1' })
+    const view = mount(A)
+    // The explorer's Space is the canvas store's (#821 item 4); the effect subscribes to it.
+    act(() => probe.ui.openExplorer('s1'))
     expect(closeSpaceExplorer).not.toHaveBeenCalled()
 
     act(() => {

@@ -262,7 +262,8 @@ describe('Inner composes the host and the effects in the order the camera needs'
     expect(props).toMatch(
       /\babortDragIfGrabbedWindowGone=\{changePath\.abortDragIfGrabbedWindowGone\}/,
     )
-    expect(props).toMatch(/\bopenExplorerSpaceId=\{explorer\.openExplorerSpaceId\}/)
+    // The explorer's Space is the canvas store's: CanvasEffects subscribes to it (#821 item 4).
+    expect(props).not.toMatch(/\bopenExplorerSpaceId\b/)
     expect(props).toMatch(/\bcloseSpaceExplorer=\{explorer\.closeSpaceExplorer\}/)
   })
 })

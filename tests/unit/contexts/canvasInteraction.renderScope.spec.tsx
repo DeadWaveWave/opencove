@@ -143,7 +143,7 @@ describe('a marquee across a workspace switch', () => {
         return {
           draft: useWorkspaceCanvasSelectionDraft({
             workspaceId: shown,
-            isTrackpadCanvasMode: true,
+            readIsTrackpadCanvasMode: () => true,
             reactFlow,
           }),
           readInteraction: useReadCanvasInteraction(),

@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useLayoutEffect } from 'react'
 import { act, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -14,7 +14,10 @@ import {
 } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import { useCanvasCollapseStore } from '../../../src/contexts/workspace/presentation/renderer/store/useCanvasCollapseStore'
 import { commitCanvasDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
-import { planCollapsedArrangement } from '../../../src/contexts/workspace/presentation/renderer/utils/canvasCollapseArrange'
+import {
+  planCollapsedArrangement,
+  type CollapseArrangeSnapshot,
+} from '../../../src/contexts/workspace/presentation/renderer/utils/canvasCollapseArrange'
 import { EMPTY_CANVAS_COLLAPSE } from '../../../src/contexts/workspace/presentation/renderer/utils/canvasCollapse'
 import { createRowNodes, createSpace } from '../../support/canvasSelectionFixtures'
 import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarness'
@@ -31,7 +34,6 @@ function commands(overrides: Partial<CanvasCollapseCommands> = {}): CanvasCollap
     expandNode: () => undefined,
     collapseAndArrange: noop,
     undoArrange: noop,
-    undoHistory: new Map(),
     getMotionDelay: () => 0,
     ...overrides,
   }
@@ -43,9 +45,27 @@ function Reader(): null {
   return null
 }
 
-function mount(overrides: Partial<CanvasCollapseCommands> = {}) {
+// The undo history is the `ui` slice's (#821 item 4), so a row that needs an entry records it there
+// where it used to pass `undoHistory` to the commands.
+function RecordUndo({
+  snapshots,
+}: {
+  snapshots: ReadonlyMap<string, CollapseArrangeSnapshot>
+}): null {
+  const ui = useCanvasUiCommands()
+  useLayoutEffect(() => {
+    snapshots.forEach((snapshot, spaceId) => ui.recordCollapseUndo(spaceId, snapshot))
+  }, [snapshots, ui])
+  return null
+}
+
+function mount(
+  overrides: Partial<CanvasCollapseCommands> = {},
+  undoSnapshots: ReadonlyMap<string, CollapseArrangeSnapshot> = new Map(),
+) {
   return render(
     <CanvasStoreProvider workspaceId={WORKSPACE}>
+      <RecordUndo snapshots={undoSnapshots} />
       <WorkspaceCollapseProvider workspaceId={WORKSPACE} commands={commands(overrides)}>
         <Reader />
       </WorkspaceCollapseProvider>
@@ -168,7 +188,7 @@ describe('WorkspaceCollapseProvider', () => {
         }))
       })
 
-      mount({ undoHistory: new Map([['s1', plan!.snapshot]]) })
+      mount({}, new Map([['s1', plan!.snapshot]]))
 
       expect(seen?.canUndoArrange('s1')).toBe(true)
       expect(seen?.canUndoArrange('other')).toBe(false)

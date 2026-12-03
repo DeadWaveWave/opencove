@@ -7,6 +7,7 @@ import type {
   TerminalNodeData,
   WorkspaceSpaceState,
 } from '../../../src/contexts/workspace/presentation/renderer/types'
+import { useReadCanvasUi } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { useWorkspaceCanvasSpaceOwnership } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceOwnership'
 import {
@@ -462,7 +463,7 @@ describe('the selection after a refused drop', () => {
     )
     const dropped = releaseAt(harness, 'n1', NODE_IN_C)
     stopAt(view, dropped, DROP_INTO_C)
-    expect(view.result.current.ownership.spaceWorktreeMismatchDropWarning).not.toBeNull()
+    expect(view.result.current.readUi().worktreeMismatchDrop?.warning ?? null).not.toBeNull()
     expect(shown(view)).toEqual(['n1'])
     const nodesAfterRevert = harness.readStoreDocument().nodes
     harness.notifications.mockClear()
@@ -673,7 +674,7 @@ describe('the worktree warning of a node drop', () => {
 
     stopAt(view, dropped, DROP_INTO_C)
 
-    expect(view.result.current.ownership.spaceWorktreeMismatchDropWarning).toMatchObject({
+    expect(view.result.current.readUi().worktreeMismatchDrop?.warning).toMatchObject({
       spaceId: 'space-c',
       terminalCount: 1,
     })
@@ -723,9 +724,7 @@ describe('the worktree warning of a node drop', () => {
       })
     })
 
-    expect(view.result.current.ownership.spaceWorktreeMismatchDropWarning?.spaceId).toBe(
-      'space-late',
-    )
+    expect(view.result.current.readUi().worktreeMismatchDrop?.warning.spaceId).toBe('space-late')
   })
 
   it('reads the target Space of the plain branch from the store', () => {
@@ -749,9 +748,7 @@ describe('the worktree warning of a node drop', () => {
       )
     })
 
-    expect(view.result.current.ownership.spaceWorktreeMismatchDropWarning?.spaceId).toBe(
-      'space-late',
-    )
+    expect(view.result.current.readUi().worktreeMismatchDrop?.warning.spaceId).toBe('space-late')
   })
 })
 
@@ -867,7 +864,7 @@ describe('the workspace of a node drop', () => {
           getNodes: () => [guest],
           getNode: () => guest,
         } as never
-        return useWorkspaceCanvasSpaceOwnership({
+        const ownership = useWorkspaceCanvasSpaceOwnership({
           workspaceId: current,
           workspacePath: REPO,
           reactFlow,
@@ -878,20 +875,25 @@ describe('the workspace of a node drop', () => {
           },
           hideWorktreeMismatchDropWarning: false,
         })
+        return { ...ownership, readUi: useReadCanvasUi() }
       },
       { workspaceId: () => current },
     )
     const handlerOfA = view.result.current.handleNodeDragStop
+    const readUiOfA = view.result.current.readUi
     current = 'workspace-b'
     view.rerender()
     const event = { clientX: 100, clientY: 100, shiftKey: true } as React.MouseEvent
 
     act(() => view.result.current.handleNodeDragStop(event, guest, [guest]))
-    expect(view.result.current.spaceWorktreeMismatchDropWarning?.spaceId).toBe('space-of-b')
+    expect(view.result.current.readUi().worktreeMismatchDrop?.warning.spaceId).toBe('space-of-b')
 
     act(() => view.result.current.cancelSpaceWorktreeMismatchDropWarning())
     act(() => handlerOfA(event, guest, [guest]))
-    expect(view.result.current.spaceWorktreeMismatchDropWarning?.spaceId).toBe('space-of-a')
+    // The handler of A writes the warning to the store of A, which is no longer the one shown: it
+    // names A's Space there and shows nothing in B (#821 item 4; it used to share the hook's state).
+    expect(readUiOfA().worktreeMismatchDrop?.warning.spaceId).toBe('space-of-a')
+    expect(view.result.current.readUi().worktreeMismatchDrop).toBeNull()
   })
 
   // Both workspaces hold a Space at the same place. The drop of a task that is doing work must be

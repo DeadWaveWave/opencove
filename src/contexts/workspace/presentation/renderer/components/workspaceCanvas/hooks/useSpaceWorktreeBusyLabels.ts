@@ -3,7 +3,7 @@ import { useTranslation } from '@app/renderer/i18n'
 import type { SpaceWorktreeOperationState } from '../types'
 
 export function useSpaceWorktreeBusyLabels(
-  operations: SpaceWorktreeOperationState[],
+  operations: readonly SpaceWorktreeOperationState[],
 ): ReadonlyMap<string, string> {
   const { t } = useTranslation()
 

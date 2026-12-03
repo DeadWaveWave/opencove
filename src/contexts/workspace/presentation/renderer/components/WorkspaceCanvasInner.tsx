@@ -86,7 +86,7 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     standardWindowSizeBucket,
     browserDefaultMode,
     focusNodeTargetZoom,
-    isTrackpadCanvasMode: inputMode.isTrackpadCanvasMode,
+    readIsTrackpadCanvasMode: inputMode.readIsTrackpadCanvasMode,
     focusNodeOnClick: agentSettings.focusNodeOnClick,
     websiteWindowsEnabled: agentSettings.websiteWindowPolicy.enabled,
     websiteWindowPasteEnabled: agentSettings.experimentalWebsiteWindowPasteEnabled,
@@ -169,7 +169,6 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
       collapse={collapse}
       commands={commands}
       openSpaceExplorer={explorer.openSpaceExplorer}
-      openExplorerSpaceId={explorer.openExplorerSpaceId}
       workspaceId={workspaceId}
       workspacePath={workspacePath}
       createDocumentNode={nodeStore.createDocumentNode}
@@ -188,9 +187,6 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
         terminalDisplayCalibration={terminalDisplayCalibration}
         canvasRef={canvasRef}
         nodeTypes={nodeTypes}
-        resolvedCanvasInputMode={inputMode.resolvedCanvasInputMode}
-        isCanvasWheelGestureCaptureActive={inputMode.isCanvasWheelGestureCaptureActive}
-        isTrackpadCanvasMode={inputMode.isTrackpadCanvasMode}
         useManualCanvasWheelGestures={inputMode.useManualCanvasWheelGestures}
         handleCanvasWheelCapture={inputMode.handleCanvasWheelCapture}
         onCanvasClick={spaceUi.onCanvasClick}
@@ -211,12 +207,7 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
         onSelectionDragStart={ownership.handleSelectionDragStart}
         onNodeDragStop={ownership.handleNodeDragStop}
         onSelectionDragStop={ownership.handleSelectionDragStop}
-        openExplorerSpaceId={explorer.openExplorerSpaceId}
-        explorerClipboard={explorer.explorerClipboard}
-        quickPreview={explorer.quickPreview}
         taskTagOptions={taskUi.taskTagOptions}
-        spaceWorktreeOperations={spaceUi.spaceWorktreeOperations}
-        spaceWorktreeMismatchDropWarning={ownership.spaceWorktreeMismatchDropWarning}
       />
       <CanvasEffects
         workspaceId={workspaceId}
@@ -236,7 +227,6 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
         requestNodeDelete={taskUi.requestNodeDelete}
         listAgentSessions={agentSupport.listAgentSessionsForNode}
         abortDragIfGrabbedWindowGone={changePath.abortDragIfGrabbedWindowGone}
-        openExplorerSpaceId={explorer.openExplorerSpaceId}
         closeSpaceExplorer={explorer.closeSpaceExplorer}
       />
     </WorkspaceCanvasProviders>

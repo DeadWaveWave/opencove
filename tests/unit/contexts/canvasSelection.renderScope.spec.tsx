@@ -54,7 +54,6 @@ describe('canvas selection render scope', () => {
               },
             ]}
             spaceFramePreview={null}
-            openExplorerSpaceId={null}
           />
         </CanvasCommandsProvider>
       </>,

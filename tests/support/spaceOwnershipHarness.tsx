@@ -11,6 +11,7 @@ import type { ShowWorkspaceCanvasMessage } from '@contexts/workspace/presentatio
 import {
   useCanvasSelectionCommands,
   useReadCanvasSelection,
+  useReadCanvasUi,
 } from '@contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import {
   createCanvasDocumentHarness,
@@ -70,8 +71,11 @@ export function renderSpaceOwnershipInDocument(
     })
     const reactFlowStore = useStoreApi()
     const readSelection = useReadCanvasSelection()
+    // The mismatch warning is the canvas store's `ui` slice (#821 item 4), not the hook's result.
+    const readUi = useReadCanvasUi()
     return {
       ownership,
+      readUi,
       nodeDragSession,
       selection: useCanvasSelectionCommands(),
       readSelection,

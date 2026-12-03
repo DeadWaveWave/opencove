@@ -59,8 +59,9 @@ const EMPTY_WORKSPACE_DOCUMENT: WorkspaceDocument = Object.freeze({
 
 /**
  * Owns one canvas store per workspace id; a new id gets a new store in the same render. The store
- * is empty, except for the magnetic-snapping toggle: it is a session preference, so the new store
- * starts with the value the previous one had (Decision 10 of #738).
+ * is empty, except for three values that belong to the session and the device and not to a
+ * workspace, which the new store starts with as the previous one had them: the magnetic-snapping
+ * toggle (Decision 10 of #738), the explorer clipboard and the detected input mode (D4 of #821).
  */
 export function CanvasStoreProvider({
   workspaceId,
@@ -77,10 +78,13 @@ export function CanvasStoreProvider({
 
   let current = entry
   if (entry.workspaceId !== workspaceId) {
+    const { interaction, ui } = entry.store.api.getState()
     current = {
       workspaceId,
       store: createCanvasStore({
-        magneticSnappingEnabled: entry.store.api.getState().interaction.magneticSnappingEnabled,
+        magneticSnappingEnabled: interaction.magneticSnappingEnabled,
+        explorerClipboard: ui.explorerClipboard,
+        detectedInputMode: ui.detectedInputMode,
       }),
       lifetime: { ended: false },
     }

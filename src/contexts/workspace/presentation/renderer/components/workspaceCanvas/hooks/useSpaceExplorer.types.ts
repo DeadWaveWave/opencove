@@ -2,7 +2,7 @@ import type { UseWorkspaceCanvasNodesStoreResult } from './useNodesStore.types'
 import React from 'react'
 import type { Edge, Node, ReactFlowInstance } from '@xyflow/react'
 import type { ImageNodeData, Point, TerminalNodeData, WorkspaceSpaceRect } from '../../../types'
-import type { NodeCreationPlacementOptions, WorkspaceCanvasQuickPreviewState } from '../types'
+import type { NodeCreationPlacementOptions } from '../types'
 import type { SpaceExplorerClipboardItem } from '../view/WorkspaceSpaceExplorerOverlay.operations'
 import type { WorkspaceCanvasNodeDragSession } from './useNodeDragSession'
 import type { ExplorerPlacementPx } from './useSpaceExplorer.placement'
@@ -36,10 +36,11 @@ export type WorkspaceCanvasSpaceExplorerArgs = {
   standardWindowSizeBucket: 'compact' | 'regular' | 'large'
 }
 
+/**
+ * The explorer's commands. Its Space, clipboard and preview are the canvas store's `ui` slice
+ * (#821 item 4): the leaves that show them subscribe, and this result holds no state.
+ */
 export type WorkspaceCanvasSpaceExplorerResult = {
-  openExplorerSpaceId: string | null
-  explorerClipboard: SpaceExplorerClipboardItem | null
-  quickPreview: WorkspaceCanvasQuickPreviewState | null
   openSpaceExplorer: (spaceId: string) => void
   closeSpaceExplorer: () => void
   toggleSpaceExplorer: (spaceId: string) => void

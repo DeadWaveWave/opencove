@@ -521,8 +521,9 @@ describe('WorkspaceCanvasInner render scope', () => {
       workspaceId: 'workspace-1',
       focusNodeTargetZoom: DEFAULT_AGENT_SETTINGS.focusNodeTargetZoom,
       isFocusNodeTargetZoomPreviewing: false,
-      openExplorerSpaceId: null,
     })
+    // Replaced (#821 item 4): the explorer's Space is not Inner's to hand on; CanvasEffects reads it.
+    expect(effectsProps.last).not.toHaveProperty('openExplorerSpaceId')
     expect(effectsProps.last?.focusRequest).toBe(FOCUS_REQUEST)
     for (const callback of [
       'expandNode',

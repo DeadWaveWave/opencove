@@ -3,6 +3,7 @@ import { act, render } from '@testing-library/react'
 import { ReactFlowProvider, useStoreApi, type Node, type ReactFlowInstance } from '@xyflow/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TerminalNodeData } from '../../../types'
+import { CanvasStoreProvider, useReadCanvasUi } from '../../../store/canvasStoreContext'
 import { useWorkspaceCanvasTrackpadGestures } from './useTrackpadGestures'
 import { resolveWheelZoomDelta } from './useTrackpadGestures.helpers'
 import { TRACKPAD_GESTURE_LOCK_GAP_MS, VIEWPORT_INTERACTION_SETTLE_MS } from '../constants'
@@ -11,7 +12,13 @@ import { selectViewportInteractionActive } from '../../terminalNode/reactFlowSta
 type Camera = { x: number; y: number; zoom: number }
 type FlowStore = ReturnType<typeof useStoreApi<Node<TerminalNodeData>>>
 
-type GestureResult = ReturnType<typeof useWorkspaceCanvasTrackpadGestures>
+// The detected mode and the capture flag are the canvas store's (#821 item 4), so the test reads
+// them from the store the hook writes, through the same names it used when the hook returned them.
+type HookResult = ReturnType<typeof useWorkspaceCanvasTrackpadGestures>
+type GestureResult = HookResult & {
+  detectedCanvasInputMode: 'mouse' | 'trackpad'
+  isCanvasWheelGestureCaptureActive: boolean
+}
 type HarnessProps = {
   inputMode: 'mouse' | 'trackpad' | 'auto'
   wheelBehavior: 'pan' | 'zoom'
@@ -30,7 +37,8 @@ function mountGestures({
 }: Partial<Pick<HarnessProps, 'inputMode' | 'wheelBehavior'>> & {
   withNode?: boolean
 } = {}) {
-  const resultRef = { current: null as GestureResult | null }
+  const resultRef = { current: null as HookResult | null }
+  const readUiRef = { current: null as ReturnType<typeof useReadCanvasUi> | null }
   const storeRef = { current: null as FlowStore | null }
   const canvasRef = { current: null as HTMLDivElement | null }
   const setViewport = vi.fn((viewport: Camera) => {
@@ -45,6 +53,7 @@ function mountGestures({
     workspaceId,
   }: HarnessProps): React.JSX.Element {
     const store = useStoreApi<Node<TerminalNodeData>>()
+    const readUi = useReadCanvasUi()
     const result = useWorkspaceCanvasTrackpadGestures({
       workspaceId,
       canvasInputModeSetting: inputModeSetting,
@@ -56,6 +65,7 @@ function mountGestures({
 
     useEffect(() => {
       resultRef.current = result
+      readUiRef.current = readUi
       storeRef.current = store
     })
 
@@ -75,11 +85,14 @@ function mountGestures({
   }
 
   let props: HarnessProps = { inputMode, wheelBehavior, workspaceId: 'workspace-1' }
-  const rendered = render(
-    <ReactFlowProvider>
-      <TestHarness {...props} />
-    </ReactFlowProvider>,
+  const tree = (): React.JSX.Element => (
+    <CanvasStoreProvider workspaceId={props.workspaceId}>
+      <ReactFlowProvider>
+        <TestHarness {...props} />
+      </ReactFlowProvider>
+    </CanvasStoreProvider>
   )
+  const rendered = render(tree())
 
   const canvas = canvasRef.current
   const store = storeRef.current
@@ -92,14 +105,17 @@ function mountGestures({
     nodeTarget: withNode ? rendered.getByTestId('node-target') : null,
     store: store as FlowStore,
     setViewport,
-    result: (): GestureResult => resultRef.current as GestureResult,
+    result: (): GestureResult => {
+      const ui = (readUiRef.current as ReturnType<typeof useReadCanvasUi>)()
+      return {
+        ...(resultRef.current as HookResult),
+        detectedCanvasInputMode: ui.detectedInputMode,
+        isCanvasWheelGestureCaptureActive: ui.wheelGestureCaptureActive,
+      }
+    },
     rerender: (next: Partial<HarnessProps>): void => {
       props = { ...props, ...next }
-      rendered.rerender(
-        <ReactFlowProvider>
-          <TestHarness {...props} />
-        </ReactFlowProvider>,
-      )
+      rendered.rerender(tree())
     },
     camera: (): Camera => {
       const [x, y, zoom] = (store as FlowStore).getState().transform

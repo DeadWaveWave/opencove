@@ -25,6 +25,8 @@ const SPACE: WorkspaceSpaceState = {
 function HookHost(): React.JSX.Element {
   const spaceActionMenu = useCanvasUi(state => state.spaceActionMenu)
   const openers = useSpacePathOpeners(spaceActionMenu)
+  // The operations are the canvas store's (#821 item 4), not the hook's.
+  const worktreeOperations = useCanvasUi(state => state.worktreeOperations)
 
   const ui = useWorkspaceCanvasSpaceUi({
     workspacePath: '/tmp/opencove-workspace',
@@ -37,9 +39,7 @@ function HookHost(): React.JSX.Element {
   return (
     <div>
       <span data-testid="openers-count">{openers.length}</span>
-      <output data-testid="worktree-operations">
-        {JSON.stringify(ui.spaceWorktreeOperations)}
-      </output>
+      <output data-testid="worktree-operations">{JSON.stringify(worktreeOperations)}</output>
       <button
         type="button"
         data-testid="open-space-menu"
@@ -58,7 +58,7 @@ function HookHost(): React.JSX.Element {
         type="button"
         data-testid="mark-worktree-running"
         onClick={() => {
-          const operation = ui.spaceWorktreeOperations[0]
+          const operation = worktreeOperations[0]
           if (operation) {
             ui.setSpaceWorktreeOperationPhase(operation.id, 'running')
           }

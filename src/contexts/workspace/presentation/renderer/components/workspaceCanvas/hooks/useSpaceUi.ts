@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback } from 'react'
 import type { Node } from '@xyflow/react'
 import type { WorkspacePathOpenerRef } from '@shared/contracts/dto'
 import type { TerminalNodeData } from '../../../types'
@@ -21,7 +21,6 @@ export function useWorkspaceCanvasSpaceUi({
     selectedNodes: Node<TerminalNodeData>[],
   ) => void
 }): {
-  spaceWorktreeOperations: SpaceWorktreeOperationState[]
   onCanvasClick: () => void
   onPaneClick: (event: React.MouseEvent | MouseEvent) => void
   onPaneContextMenu: (event: React.MouseEvent | MouseEvent) => void
@@ -37,10 +36,6 @@ export function useWorkspaceCanvasSpaceUi({
 } {
   const ui = useCanvasUiCommands()
   const readDocument = useReadCanvasDocument()
-  const [spaceWorktreeOperations, setSpaceWorktreeOperations] = useState<
-    SpaceWorktreeOperationState[]
-  >([])
-  const nextSpaceWorktreeOperationIdRef = useRef(0)
 
   const resolveSpacePath = useCallback(
     (spaceId: string): string => {
@@ -149,19 +144,8 @@ export function useWorkspaceCanvasSpaceUi({
       initialViewMode: SpaceWorktreeOperationState['initialViewMode'],
       anchor: { x: number; y: number },
     ) => {
-      ui.closeSpaceActionMenu()
-      const operationId = `space-worktree-${nextSpaceWorktreeOperationIdRef.current}`
-      nextSpaceWorktreeOperationIdRef.current += 1
-      setSpaceWorktreeOperations(previous => [
-        ...previous.filter(operation => operation.phase === 'running'),
-        {
-          id: operationId,
-          spaceId,
-          initialViewMode,
-          anchor,
-          phase: 'draft',
-        },
-      ])
+      // The command also closes the Space action menu the operation was opened from.
+      ui.openWorktreeOperation(spaceId, initialViewMode, anchor)
     },
     [ui],
   )
@@ -180,25 +164,10 @@ export function useWorkspaceCanvasSpaceUi({
     [openSpaceWorktreeOperation],
   )
 
-  const closeSpaceWorktree = useCallback((operationId: string) => {
-    setSpaceWorktreeOperations(previous =>
-      previous.filter(operation => operation.id !== operationId),
-    )
-  }, [])
-
-  const setSpaceWorktreeOperationPhase = useCallback(
-    (operationId: string, phase: SpaceWorktreeOperationPhase) => {
-      setSpaceWorktreeOperations(previous =>
-        previous.map(operation =>
-          operation.id === operationId ? { ...operation, phase } : operation,
-        ),
-      )
-    },
-    [],
-  )
+  const closeSpaceWorktree = ui.closeWorktreeOperation
+  const setSpaceWorktreeOperationPhase = ui.setWorktreeOperationPhase
 
   return {
-    spaceWorktreeOperations,
     onCanvasClick,
     onPaneClick,
     onPaneContextMenu,

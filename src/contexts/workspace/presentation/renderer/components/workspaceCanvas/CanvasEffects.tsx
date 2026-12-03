@@ -27,6 +27,7 @@ import { isFocusTargetShown } from './canvasEffects.helpers'
 
 const selectNodes = (document: WorkspaceDocument) => document.nodes
 const selectSpaces = (document: WorkspaceDocument) => document.spaces
+const selectExplorerSpaceId = (ui: CanvasUiState) => ui.explorerSpaceId
 const selectPendingNodeFocusId = (ui: CanvasUiState) => ui.pendingNodeFocusId
 
 export interface CanvasEffectsProps {
@@ -48,7 +49,6 @@ export interface CanvasEffectsProps {
   listAgentSessions: (nodeId: string, limit?: number) => Promise<AgentSessionSummary[]>
   /** From the change path: ends a node drag whose grabbed window is not in the nodes any more. */
   abortDragIfGrabbedWindowGone: (nodes: readonly Node<TerminalNodeData>[]) => void
-  openExplorerSpaceId: string | null
   closeSpaceExplorer: () => void
 }
 
@@ -80,7 +80,6 @@ export function CanvasEffects({
   requestNodeDelete,
   listAgentSessions,
   abortDragIfGrabbedWindowGone,
-  openExplorerSpaceId,
   closeSpaceExplorer,
 }: CanvasEffectsProps): null {
   const reactFlow = useReactFlow<Node<TerminalNodeData>, Edge>()
@@ -88,6 +87,7 @@ export function CanvasEffects({
   const nodes = useCanvasDocument(selectNodes)
   const spaces = useCanvasDocument(selectSpaces)
   const pendingNodeFocusId = useCanvasUi(selectPendingNodeFocusId)
+  const openExplorerSpaceId = useCanvasUi(selectExplorerSpaceId)
   // The selected ids only key the retain below: a selection that names a window the document does
   // not have is pruned when it is written. This component renders nothing, so it costs no paint.
   const selectedNodeIds = useCanvasSelection(selectNodeIds)

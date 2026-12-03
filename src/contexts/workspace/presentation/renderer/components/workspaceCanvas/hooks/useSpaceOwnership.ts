@@ -7,7 +7,7 @@ import {
   readCanvasInteractionState,
   resolveSnappedCanvasDropPositions,
 } from './useNodeDragSession.collapse'
-import type { ShowWorkspaceCanvasMessage, SpaceWorktreeMismatchDropWarningState } from '../types'
+import type { ShowWorkspaceCanvasMessage } from '../types'
 import {
   collectDraggedNodePositions,
   resolveSpaceAtPoint as resolveSpaceAtPointFromHelpers,
@@ -60,7 +60,6 @@ export function useWorkspaceCanvasSpaceOwnership({
     nodes: Node<TerminalNodeData>[],
   ) => void
   handleSelectionDragStop: (event: React.MouseEvent, nodes: Node<TerminalNodeData>[]) => void
-  spaceWorktreeMismatchDropWarning: SpaceWorktreeMismatchDropWarningState | null
   cancelSpaceWorktreeMismatchDropWarning: () => void
   continueSpaceWorktreeMismatchDropWarning: () => void
 } {
@@ -120,7 +119,6 @@ export function useWorkspaceCanvasSpaceOwnership({
 
   const {
     requestWorktreeMismatchDropWarning,
-    spaceWorktreeMismatchDropWarning,
     cancelSpaceWorktreeMismatchDropWarning,
     continueSpaceWorktreeMismatchDropWarning,
   } = useWorkspaceCanvasSpaceOwnershipWorktreeWarning({
@@ -129,7 +127,6 @@ export function useWorkspaceCanvasSpaceOwnership({
     resolveDropTargetSpaceAtPoint,
     hideWorktreeMismatchDropWarning,
     workspacePath,
-    workspaceId,
     t,
   })
 
@@ -382,7 +379,6 @@ export function useWorkspaceCanvasSpaceOwnership({
     handleSelectionDragStart,
     handleNodeDragStop,
     handleSelectionDragStop,
-    spaceWorktreeMismatchDropWarning,
     cancelSpaceWorktreeMismatchDropWarning,
     continueSpaceWorktreeMismatchDropWarning,
   }

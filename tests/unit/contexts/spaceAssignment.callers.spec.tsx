@@ -195,7 +195,7 @@ describe('the push-away of the interactions as the canvas composes them', () => 
   }
   const interactionParams = {
     canvasRef,
-    isTrackpadCanvasMode: false,
+    readIsTrackpadCanvasMode: () => false,
     focusNodeOnClick: false,
     focusNodeTargetZoom: 1,
     websiteWindowsEnabled: true,

@@ -5,6 +5,8 @@ import {
 import type { ReactNode } from 'react'
 import { useReactFlow, type Node } from '@xyflow/react'
 import type { TerminalNodeData } from '../../types'
+import type { CanvasUiState } from '../../store/canvasStore.ui'
+import { useCanvasUi } from '../../store/canvasStoreContext'
 import type { CanvasCommands } from './canvasCommands'
 import { CanvasCommandsContext } from './canvasCommands.context'
 import { WorkspaceCollapseProvider } from './collapse/WorkspaceCollapseProvider'
@@ -15,13 +17,14 @@ import { useFilesystemNodes, type FilesystemNodesParams } from './hooks/useFiles
 import { WorkspaceDocumentNavigationContext } from './WorkspaceDocumentNavigationContext'
 import { useWorkspaceDocumentNavigation } from './hooks/useWorkspaceDocumentNavigation'
 
+const selectExplorerSpaceId = (ui: CanvasUiState) => ui.explorerSpaceId
+
 export function WorkspaceCanvasProviders({
   collapse,
   commands,
   nodeTypesParameters,
   children,
   openSpaceExplorer,
-  openExplorerSpaceId,
   ...filesystemParams
 }: FilesystemNodesParams & {
   nodeTypesParameters: WorkspaceCanvasNodeTypesParams
@@ -29,8 +32,9 @@ export function WorkspaceCanvasProviders({
   commands: CanvasCommands
   children: ReactNode
   openSpaceExplorer: (spaceId: string) => void
-  openExplorerSpaceId: string | null
 }) {
+  // The explorer's Space is the canvas store's (#821 item 4); the navigation reads it from here.
+  const openExplorerSpaceId = useCanvasUi(selectExplorerSpaceId)
   const filesystem = useFilesystemNodes(filesystemParams)
   const reactFlow = useReactFlow<Node<TerminalNodeData>>()
   const documentNavigation = useWorkspaceDocumentNavigation({
