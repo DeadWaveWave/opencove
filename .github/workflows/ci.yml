@@ -544,8 +544,12 @@ jobs:
       - name: Execute provider Hook relays with sanitized environments
         run: pnpm exec vitest run tests/integration/agentHookRelay.spec.ts --pool=forks --maxWorkers=1
 
+      # The two WSL steps below run after an earlier failure (`!cancelled()`), so the guest they
+      # need must be prepared then too; otherwise the earlier failure is reported a second time as
+      # "the CI WSL guest was not prepared" and the WSL boundaries go untested.
       - name: Prepare WSL guest for native argument tests
         timeout-minutes: 10
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: ./scripts/prepare-wsl-native-arguments.ps1
 
