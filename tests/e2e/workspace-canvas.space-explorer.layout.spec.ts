@@ -8,6 +8,7 @@ import {
   launchApp,
   readCanvasViewport,
   removePathWithRetry,
+  seededWorkspaceId,
   testWorkspacePath,
 } from './workspace-canvas.helpers'
 import { resolveE2ETmpDir } from './workspace-canvas.testUtils'
@@ -75,11 +76,84 @@ test.describe('Workspace Canvas - Space Explorer', () => {
       const errorState = explorer.locator('.workspace-space-explorer__state--error')
       await expect(errorState).toBeVisible()
       await expect(errorState).toContainText('approved workspaces')
+      // The folder can be approved from here; retrying cannot help until it is.
+      await expect(errorState.getByRole('button', { name: 'Approve folder' })).toBeVisible()
+      await expect(errorState.getByRole('button', { name: 'Retry' })).toHaveCount(0)
 
       await testInfo.attach(`space-explorer-unapproved-${browserName}`, {
         body: await window.screenshot(),
         contentType: 'image/png',
       })
+    } finally {
+      await electronApp.close()
+      await removePathWithRetry(fixtureDir)
+    }
+  })
+
+  // #888: a Space whose directory is outside the folder its mount covers has no mount, so its
+  // Files window reads the folder it is in (approved, like any state-write folder) and lists it.
+  test('lists a Space directory outside the project folder', async () => {
+    const fixtureDir = path.join(
+      resolveE2ETmpDir(),
+      'opencove-e2e-outside-mount-space-explorer',
+      randomUUID(),
+    )
+
+    await mkdir(fixtureDir, { recursive: true })
+    await writeFile(path.join(fixtureDir, 'hello.md'), 'hello', 'utf8')
+
+    const { electronApp, window } = await launchApp()
+
+    try {
+      const seed = async (targetMountId: string | null) =>
+        await clearAndSeedWorkspace(
+          window,
+          [
+            {
+              id: 'space-outside-anchor',
+              title: 'Anchor note',
+              position: { x: 600, y: 460 },
+              width: 320,
+              height: 220,
+              kind: 'note',
+              task: { text: 'Keep this space alive' },
+            },
+          ],
+          {
+            spaces: [
+              {
+                id: 'space-outside',
+                name: 'Outside Space',
+                directoryPath: fixtureDir,
+                targetMountId,
+                nodeIds: ['space-outside-anchor'],
+                rect: { x: 340, y: 280, width: 620, height: 420 },
+              },
+            ],
+            activeSpaceId: 'space-outside',
+          },
+        )
+
+      // The state a worktree created beside the project, or a synced Space, leaves behind: the
+      // Space is bound to the project's mount while its directory is outside the mount root.
+      await seed(null)
+      const mountId = await window.evaluate(async projectId => {
+        const result = await window.opencoveApi.controlSurface.invoke<{
+          mounts: Array<{ mountId: string }>
+        }>({ kind: 'query', id: 'mount.list', payload: { projectId } })
+        return result.mounts[0]?.mountId ?? null
+      }, seededWorkspaceId)
+      expect(mountId).not.toBeNull()
+      await seed(mountId)
+
+      const filesPill = window.locator('[data-testid="workspace-space-files-space-outside"]')
+      await expect(filesPill).toBeVisible()
+      await filesPill.click()
+
+      const explorer = window.locator('[data-testid="workspace-space-explorer"]')
+      await expect(explorer).toBeVisible()
+      await expect(explorer.getByText('hello.md')).toBeVisible()
+      await expect(explorer.locator('.workspace-space-explorer__state--error')).toHaveCount(0)
     } finally {
       await electronApp.close()
       await removePathWithRetry(fixtureDir)

@@ -433,3 +433,105 @@ describe('useWorkspaceMountRepair under writes meanwhile', () => {
     expect(vi.mocked(window.opencoveApi.controlSurface.invoke).mock.calls.length).toBe(callsBefore)
   })
 })
+
+// #888: the repair applies the one mount invariant of the domain resolver. A Space whose directory
+// is outside its mount's root has no mount; it is never bound to the first mount instead.
+describe('useWorkspaceMountRepair mount invariant', () => {
+  type MountSpec = { mountId: string; endpointId: string; rootPath: string }
+
+  function seed(
+    mounts: MountSpec[],
+    spaces: Array<{ id: string; directoryPath: string; targetMountId: string | null }>,
+  ): void {
+    const base = workspace('a')
+    useAppStore.setState({
+      workspaces: [
+        {
+          ...base,
+          spaces: spaces.map(space => ({ ...base.spaces[0], name: space.id, ...space })),
+        } as WorkspaceState,
+      ],
+      activeWorkspaceId: 'a',
+    })
+    Object.defineProperty(window, 'opencoveApi', {
+      configurable: true,
+      writable: true,
+      value: {
+        meta: { platform: 'linux' },
+        controlSurface: {
+          invoke: vi.fn(async (request: { id: string }) =>
+            request.id === 'mount.list'
+              ? {
+                  projectId: 'a',
+                  mounts: mounts.map(mount => ({ ...mount, projectId: 'a', name: mount.mountId })),
+                }
+              : null,
+          ),
+        },
+      },
+    })
+  }
+
+  const LOCAL: MountSpec = { mountId: 'mount-a', endpointId: 'local', rootPath: '/tmp/a' }
+
+  const run = async (): Promise<Array<[string, string | null | undefined, string]>> => {
+    renderHook(() => useWorkspaceMountRepair({ enabled: true }))
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 400))
+    })
+    return useAppStore
+      .getState()
+      .workspaces[0].spaces.map(space => [space.id, space.targetMountId, space.directoryPath])
+  }
+
+  afterEach(() => {
+    Object.defineProperty(window, 'opencoveApi', {
+      configurable: true,
+      writable: true,
+      value: originalApi,
+    })
+    useAppStore.setState(useAppStore.getInitialState(), true)
+  })
+
+  it('leaves a Space with no mount and a directory outside every mount without a mount', async () => {
+    seed([LOCAL], [{ id: 's', directoryPath: '/elsewhere/dir', targetMountId: null }])
+    expect(await run()).toEqual([['s', null, '/elsewhere/dir']])
+  })
+
+  it('clears a stale mount id when the directory is outside every mount', async () => {
+    seed([LOCAL], [{ id: 's', directoryPath: '/elsewhere/dir', targetMountId: 'mount-gone' }])
+    expect(await run()).toEqual([['s', null, '/elsewhere/dir']])
+  })
+
+  it('clears a valid mount id when the directory is outside that mount root', async () => {
+    seed([LOCAL], [{ id: 's', directoryPath: '/elsewhere/dir', targetMountId: 'mount-a' }])
+    expect(await run()).toEqual([['s', null, '/elsewhere/dir']])
+  })
+
+  it('keeps the mount of a remote-bound Space whose directory is outside the mount root', async () => {
+    seed(
+      [{ mountId: 'mount-w', endpointId: 'worker-1', rootPath: '/srv/project' }],
+      [{ id: 's', directoryPath: '/srv/elsewhere', targetMountId: 'mount-w' }],
+    )
+    expect(await run()).toEqual([['s', 'mount-w', '/srv/elsewhere']])
+  })
+
+  it('leaves a Space inside its mount root as it is, and binds an unbound one to the best mount', async () => {
+    seed(
+      [LOCAL, { mountId: 'mount-inner', endpointId: 'local', rootPath: '/tmp/a/inner' }],
+      [
+        { id: 'inside', directoryPath: '/tmp/a/sub', targetMountId: 'mount-a' },
+        { id: 'unbound', directoryPath: '/tmp/a/inner/deep', targetMountId: null },
+      ],
+    )
+    expect(await run()).toEqual([
+      ['inside', 'mount-a', '/tmp/a/sub'],
+      ['unbound', 'mount-inner', '/tmp/a/inner/deep'],
+    ])
+  })
+
+  it('gives a Space with no directory the first mount and its root', async () => {
+    seed([LOCAL], [{ id: 's', directoryPath: '', targetMountId: null }])
+    expect(await run()).toEqual([['s', 'mount-a', '/tmp/a']])
+  })
+})

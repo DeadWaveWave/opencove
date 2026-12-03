@@ -16,6 +16,8 @@ const ctx: ControlSurfaceContext = {
   now: () => new Date('2026-03-27T00:00:00.000Z'),
 }
 
+const noMounts = { listMounts: async () => ({ projectId: 'ws1', mounts: [] }) }
+
 function createStubStore(state: unknown) {
   let writtenState: unknown | null = null
 
@@ -69,6 +71,7 @@ describe('control surface worktree handlers', () => {
         isPathApproved: async () => true,
       },
       getPersistenceStore: async () => store,
+      topology: noMounts,
       gitWorktreePort: {
         listBranches: async () => ({ current: null, branches: [] }),
         listWorktrees: async (_input: ListGitWorktreesInput): Promise<ListGitWorktreesResult> => ({
@@ -154,6 +157,7 @@ describe('control surface worktree handlers', () => {
         isPathApproved: async () => true,
       },
       getPersistenceStore: async () => store,
+      topology: noMounts,
       gitWorktreePort: {
         listBranches: async () => ({ current: null, branches: [] }),
         listWorktrees: async () => ({ worktrees: [] }),
@@ -202,6 +206,93 @@ describe('control surface worktree handlers', () => {
     expect(written.workspaces[0].spaces[0].directoryPath).toBe('/worktrees/wt1')
     expect(written.workspaces[0].spaces[0].name).toBe('feature-a')
     expect(registerRootCalls).toEqual(['/worktrees/wt1'])
+  })
+
+  // #888: a Space whose directory moves outside its mount's root has no mount, written with it.
+  async function createWorktreeForMountedSpace(worktreePath: string) {
+    const appState = {
+      formatVersion: 1,
+      activeWorkspaceId: 'ws1',
+      workspaces: [
+        {
+          id: 'ws1',
+          name: 'Workspace',
+          path: '/repo',
+          worktreesRoot: '',
+          viewport: { x: 0, y: 0, zoom: 1 },
+          isMinimapVisible: true,
+          spaces: [
+            {
+              id: 's1',
+              name: 'Space A',
+              directoryPath: '/repo',
+              targetMountId: 'mount-1',
+              labelColor: null,
+              nodeIds: [],
+              rect: null,
+            },
+          ],
+          activeSpaceId: null,
+          nodes: [],
+          spaceArchiveRecords: [],
+        },
+      ],
+      settings: {},
+    }
+    const { store, getWrittenState } = createStubStore(appState)
+    const controlSurface = createControlSurface()
+    registerWorktreeHandlers(controlSurface, {
+      approvedWorkspaces: { registerRoot: async () => undefined, isPathApproved: async () => true },
+      getPersistenceStore: async () => store,
+      topology: {
+        listMounts: async () => ({
+          projectId: 'ws1',
+          mounts: [
+            {
+              mountId: 'mount-1',
+              projectId: 'ws1',
+              name: 'Primary',
+              sortOrder: 0,
+              endpointId: 'local',
+              targetId: 'target-1',
+              rootPath: '/repo',
+              rootUri: 'file:///repo',
+              createdAt: '2026-05-10T00:00:00.000Z',
+              updatedAt: '2026-05-10T00:00:00.000Z',
+            },
+          ],
+        }),
+      },
+      gitWorktreePort: {
+        createWorktree: async (): Promise<GitWorktreeInfo> => ({
+          path: worktreePath,
+          head: null,
+          branch: 'feature-a',
+        }),
+      } as never,
+    })
+    const result = await controlSurface.invoke(ctx, {
+      kind: 'command',
+      id: 'worktree.create',
+      payload: { spaceId: 's1', name: 'feature-a' },
+    })
+    expect(result.ok).toBe(true)
+    const written = getWrittenState() as unknown as {
+      workspaces: Array<{ spaces: Array<{ directoryPath: string; targetMountId?: string | null }> }>
+    }
+    return written.workspaces[0].spaces[0]
+  }
+
+  it('clears the mount of a Space whose new worktree is outside the mount root', async () => {
+    const space = await createWorktreeForMountedSpace('/external/worktrees/wt1')
+    expect(space.directoryPath).toBe('/external/worktrees/wt1')
+    expect(space.targetMountId).toBeNull()
+  })
+
+  it('keeps the mount of a Space whose new worktree is inside the mount root', async () => {
+    const space = await createWorktreeForMountedSpace('/repo/.opencove/worktrees/wt1')
+    expect(space.directoryPath).toBe('/repo/.opencove/worktrees/wt1')
+    expect(space.targetMountId).toBe('mount-1')
   })
 
   it('registers a mount-created worktree path as an approved root', async () => {
@@ -277,6 +368,7 @@ describe('control surface worktree handlers', () => {
         isPathApproved: async () => true,
       },
       getPersistenceStore: async () => store,
+      topology: noMounts,
       gitWorktreePort: {
         listBranches: async () => ({ current: null, branches: [] }),
         listWorktrees: async () => ({ worktrees: [] }),

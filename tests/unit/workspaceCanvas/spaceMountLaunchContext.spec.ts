@@ -135,6 +135,76 @@ describe('resolveSpaceMountLaunchContext', () => {
     expect(resolved.space).toBe(target)
   })
 
+  // #888: terminals and agents keep clearing a remote binding; only a caller that opts in keeps it.
+  describe('a remote-bound Space whose directory is outside the mount root', () => {
+    const remoteMount: MountDto = {
+      ...mount,
+      mountId: 'mount-w',
+      endpointId: 'worker-1',
+      rootPath: '/srv/project',
+      rootUri: 'file:///srv/project',
+    }
+    const outside = spaceOf('space-1', {
+      targetMountId: 'mount-w',
+      directoryPath: '/srv/elsewhere',
+    })
+
+    function stubRemoteMounts(): void {
+      window.opencoveApi = {
+        controlSurface: {
+          invoke: vi.fn(async () => ({ projectId: WORKSPACE_ID, mounts: [remoteMount] })),
+        },
+      } as unknown as typeof window.opencoveApi
+    }
+
+    it('keeps the binding and writes nothing when the caller passes remote keep', async () => {
+      stubRemoteMounts()
+      const commitSpaceRepair = vi.fn()
+      const resolved = await resolveSpaceMountLaunchContext({
+        workspaceId: WORKSPACE_ID,
+        workspacePath: '/srv/project',
+        space: outside,
+        commitSpaceRepair,
+        remote: 'keep',
+      })
+      expect(resolved.mountId).toBe('mount-w')
+      expect(commitSpaceRepair).not.toHaveBeenCalled()
+    })
+
+    it('still clears it for a caller that does not', async () => {
+      stubRemoteMounts()
+      const commitSpaceRepair = vi.fn()
+      const resolved = await resolveSpaceMountLaunchContext({
+        workspaceId: WORKSPACE_ID,
+        workspacePath: '/srv/project',
+        space: outside,
+        commitSpaceRepair,
+      })
+      expect(resolved.mountId).toBeNull()
+      expect(commitSpaceRepair).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('says whether the mounts were listed, so a caller can tell no mount from no answer', async () => {
+    window.opencoveApi = {
+      controlSurface: { invoke: vi.fn(async () => ({ projectId: WORKSPACE_ID, mounts: [mount] })) },
+    } as unknown as typeof window.opencoveApi
+    const listed = await resolveSpaceMountLaunchContext({
+      workspaceId: WORKSPACE_ID,
+      workspacePath: ROOT,
+      space: spaceOf('space-1', { targetMountId: 'mount-1' }),
+    })
+    expect(listed.mountsListed).toBe(true)
+
+    window.opencoveApi = {} as unknown as typeof window.opencoveApi
+    const unlisted = await resolveSpaceMountLaunchContext({
+      workspaceId: WORKSPACE_ID,
+      workspacePath: ROOT,
+      space: spaceOf('space-1', { targetMountId: 'mount-1' }),
+    })
+    expect(unlisted.mountsListed).toBe(false)
+  })
+
   it('hands one recipe to the committer per repair, and the lifecycle committer flushes once', async () => {
     const target = spaceOf('space-1')
     const harness = createCanvasDocumentHarness({ spaces: [target] })
