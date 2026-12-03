@@ -409,7 +409,6 @@ describe('WorkspaceCanvasInner render scope', () => {
     for (const callback of [
       'expandNode',
       'focusSpaceInViewport',
-      'focusAllInViewport',
       'requestNodeDelete',
       'listAgentSessions',
       'abortDragIfGrabbedWindowGone',

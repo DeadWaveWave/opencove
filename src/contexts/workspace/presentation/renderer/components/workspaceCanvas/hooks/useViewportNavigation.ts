@@ -13,8 +13,6 @@ function focusRequestKey(workspaceId: string, request: CanvasFocusRequest): stri
       return `${workspaceId}:node:${request.nodeId}:${request.sequence}`
     case 'space':
       return `${workspaceId}:space:${request.spaceId}:${request.sequence}`
-    case 'allSpaces':
-      return `${workspaceId}:allSpaces:${request.sequence}`
   }
 }
 
@@ -26,7 +24,6 @@ export function useWorkspaceCanvasViewportNavigation({
   focusTargetExists,
   expandNode,
   focusSpaceInViewport,
-  focusAllInViewport,
   focusNodeTargetZoom,
 }: {
   canvasRef: React.RefObject<HTMLDivElement | null>
@@ -40,7 +37,6 @@ export function useWorkspaceCanvasViewportNavigation({
   focusTargetExists: boolean
   expandNode: (id: string) => Node<TerminalNodeData> | undefined
   focusSpaceInViewport: (spaceId: string) => boolean
-  focusAllInViewport: () => void
   focusNodeTargetZoom: number
 }): void {
   // Stop the underlying D3 transition before this canvas's lifecycle is released.
@@ -69,9 +65,7 @@ export function useWorkspaceCanvasViewportNavigation({
   // Places the camera for the focus request and the workspace as they are when it runs. `entering`
   // is true once per entry: the request's target replaces the restore, and without a target the
   // committed viewport is applied. A later run only serves a request that has not been served yet
-  // (a new sequence, or a target that appeared later) and never restores. A request to fit all
-  // Spaces that arrives with the entry is served by the restore (the project canvas of another
-  // workspace shows that workspace's own camera); a later one is the command.
+  // (a new sequence, or a target that appeared later) and never restores.
   const applyViewportIntent = useEffectEvent((entering: boolean): void => {
     const request = focusRequest ?? null
     const requestKey = request ? focusRequestKey(workspaceId, request) : null
@@ -113,14 +107,6 @@ export function useWorkspaceCanvasViewportNavigation({
       return
     }
 
-    if (hasPendingRequest && request?.kind === 'allSpaces') {
-      servedRequestKeyRef.current = requestKey
-      if (!entering) {
-        focusAllInViewport()
-        return
-      }
-    }
-
     if (entering) {
       void reactFlow.setViewport(readDocument().viewport, { duration: 0 })
     }
@@ -145,7 +131,6 @@ export function useWorkspaceCanvasViewportNavigation({
     }
   }, [
     canvasRef,
-    focusAllInViewport,
     focusNodeTargetZoom,
     focusRequest,
     focusSpaceInViewport,

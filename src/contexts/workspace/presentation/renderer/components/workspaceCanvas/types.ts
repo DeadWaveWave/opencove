@@ -83,7 +83,6 @@ export type CanvasFocusRequest =
       focusInput?: boolean
     }
   | { kind: 'space'; spaceId: string; sequence: number }
-  | { kind: 'allSpaces'; sequence: number }
 
 export interface WorkspaceCanvasInnerProps extends WorkspaceCanvasProps {
   terminalDisplayMetrics: TerminalPtyGeometryDisplayMetrics

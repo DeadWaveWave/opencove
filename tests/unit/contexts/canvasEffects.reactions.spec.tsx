@@ -178,7 +178,6 @@ function effects(workspaceId: string, options: EffectsOptions = {}): ReactNode {
           focusRequest={focusRequest}
           expandNode={() => undefined}
           focusSpaceInViewport={() => false}
-          focusAllInViewport={() => undefined}
           requestNodeClose={async () => undefined}
           requestNodeDelete={() => undefined}
           listAgentSessions={async () => []}

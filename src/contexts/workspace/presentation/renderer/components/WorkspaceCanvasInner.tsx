@@ -232,7 +232,6 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
         focusRequest={props.focusRequest}
         expandNode={collapse.expandNode}
         focusSpaceInViewport={spacesApi.focusSpaceInViewport}
-        focusAllInViewport={spacesApi.focusAllInViewport}
         requestNodeClose={taskUi.requestNodeClose}
         requestNodeDelete={taskUi.requestNodeDelete}
         listAgentSessions={agentSupport.listAgentSessionsForNode}

@@ -101,7 +101,6 @@ describe('SidebarWorkspaceItem', () => {
           isActive
           collapsedSpaceGroupIds={{}}
           onToggleSpaceGroup={vi.fn()}
-          onSelectProjectCanvas={vi.fn()}
           onSelectSpace={vi.fn()}
           onOpenProjectContextMenu={vi.fn()}
           onSelectAgentNode={vi.fn()}
@@ -185,7 +184,6 @@ describe('SidebarWorkspaceItem', () => {
             isActive
             collapsedSpaceGroupIds={{}}
             onToggleSpaceGroup={vi.fn()}
-            onSelectProjectCanvas={vi.fn()}
             onSelectSpace={vi.fn()}
             onOpenProjectContextMenu={vi.fn()}
             onSelectAgentNode={vi.fn()}

@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { useSpaceCreationLifetime } from './useSpaces.creationLifetime'
 import { useTranslation } from '@app/renderer/i18n'
 import type { useWorkspaceCanvasCreateSpace } from './useSpaces.createSpace'
 import type { WorkspaceSpaceRect, WorkspaceSpaceState } from '../../../types'
@@ -11,7 +12,6 @@ import { resolveNodesPlacement } from './useNodesStore.resolvePlacement'
 import { resolveSpaceMountLaunchContext } from './spaceMountLaunchContext'
 import {
   useCanvasDocumentCommands,
-  useCanvasShown,
   useCanvasUiCommands,
   useReadCanvasDocument,
 } from '../../../store/canvasStoreContext'
@@ -35,7 +35,7 @@ export function useCreateEmptySpace({
   const { t } = useTranslation()
   // The mount lookup is async: when it returns after the canvas was left, nothing is created and
   // no message is shown for a workspace the user is no longer looking at.
-  const shown = useCanvasShown()
+  const shown = useSpaceCreationLifetime(workspaceId, workspacePath)
 
   return useCallback(
     async (point: { x: number; y: number }): Promise<string | null> => {

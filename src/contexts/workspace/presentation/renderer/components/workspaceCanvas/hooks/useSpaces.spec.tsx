@@ -9,6 +9,7 @@ import {
   setWorkspaceActiveSpace,
 } from '../../../store/workspaceDocumentCommands'
 import { useWorkspaceCanvasSpaces } from './useSpaces'
+import { useCanvasUiCommands, useReadCanvasUi } from '../../../store/canvasStoreContext'
 import { CanvasStoreTestProvider } from '../../../../../../../../tests/support/canvasStoreTestHarness'
 
 const NODE: Node<TerminalNodeData> = {
@@ -70,9 +71,15 @@ function createReactFlow() {
 
 function mountSpaces(reactFlow: ReactFlowInstance<Node<TerminalNodeData>>): {
   api: () => SpacesApi
+  startRename: (spaceId: string) => void
+  renaming: () => string | null
 } {
   let api: SpacesApi | null = null
+  let uiCommands: ReturnType<typeof useCanvasUiCommands> | null = null
+  let readUi: ReturnType<typeof useReadCanvasUi> | null = null
   function Body(): React.JSX.Element {
+    uiCommands = useCanvasUiCommands()
+    readUi = useReadCanvasUi()
     const args = {
       workspaceId: 'workspace-1',
       workspacePath: '/tmp/workspace',
@@ -97,6 +104,8 @@ function mountSpaces(reactFlow: ReactFlowInstance<Node<TerminalNodeData>>): {
       }
       return api
     },
+    startRename: spaceId => act(() => uiCommands?.startSpaceRename(spaceId, 'draft')),
+    renaming: () => readUi?.().spaceRename?.spaceId ?? null,
   }
 }
 
@@ -198,6 +207,18 @@ describe('useWorkspaceCanvasSpaces', () => {
 
       act(() => spaces.api().activateAllSpaces())
       expect(reactFlow.fitView).toHaveBeenCalledTimes(2)
+    })
+
+    it('a command ends a rename that is open', () => {
+      const spaces = mountSpaces(createReactFlow())
+
+      spaces.startRename('space-2')
+      act(() => spaces.api().activateSpace('space-1'))
+      expect(spaces.renaming()).toBeNull()
+
+      spaces.startRename('space-2')
+      act(() => spaces.api().activateAllSpaces())
+      expect(spaces.renaming()).toBeNull()
     })
 
     it('activateSpace ignores a Space that does not exist', () => {

@@ -115,7 +115,6 @@ function MiniCanvas({ workspaceId }: { workspaceId: string }): React.JSX.Element
           focusRequest={focusRequest}
           expandNode={expandNode}
           focusSpaceInViewport={alwaysFalse}
-          focusAllInViewport={noop}
           requestNodeClose={async () => undefined}
           requestNodeDelete={noop}
           listAgentSessions={async () => []}

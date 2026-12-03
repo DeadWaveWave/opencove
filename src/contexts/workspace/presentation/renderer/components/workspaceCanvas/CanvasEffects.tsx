@@ -43,7 +43,6 @@ export interface CanvasEffectsProps {
   focusRequest?: CanvasFocusRequest | null
   expandNode: (id: string) => Node<TerminalNodeData> | undefined
   focusSpaceInViewport: (spaceId: string) => boolean
-  focusAllInViewport: () => void
   requestNodeClose: (nodeId: string) => Promise<void>
   requestNodeDelete: (nodeIds: readonly string[]) => void
   listAgentSessions: (nodeId: string, limit?: number) => Promise<AgentSessionSummary[]>
@@ -77,7 +76,6 @@ export function CanvasEffects({
   focusRequest,
   expandNode,
   focusSpaceInViewport,
-  focusAllInViewport,
   requestNodeClose,
   requestNodeDelete,
   listAgentSessions,
@@ -110,7 +108,6 @@ export function CanvasEffects({
     focusTargetExists,
     expandNode,
     focusSpaceInViewport,
-    focusAllInViewport,
     focusNodeTargetZoom,
   })
   useDeleteSelectionKey({ requestNodeDelete })

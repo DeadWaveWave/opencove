@@ -109,47 +109,81 @@ function cameraBindings(source: ts.SourceFile): Set<string> {
   return names
 }
 
-/** The camera calls of a file that do not go through a camera from `useCanvasCamera`. */
-function rawCameraCalls(file: string): string[] {
-  const text = readFileSync(file, 'utf8')
-  if (
-    !/\b(setViewport|setCenter|fitView|fitBounds|zoomTo|zoomIn|zoomOut|focusNodeInViewport|fitCanvasPresentation|centerFlowPositionInViewportPreservingZoom)\b/.test(
-      text,
-    )
-  ) {
+const CAMERA_PATTERN =
+  /\b(setViewport|setCenter|fitView|fitBounds|zoomTo|zoomIn|zoomOut|focusNodeInViewport|fitCanvasPresentation|centerFlowPositionInViewportPreservingZoom)\b/
+
+/**
+ * The uses of a camera method in a source text that do not go through a camera from
+ * `useCanvasCamera`: a call, but also a read of the method that is not called there (an alias, a
+ * callback argument), an element access with a literal name, and a destructuring of it.
+ */
+function rawCameraUses(file: string, text: string): string[] {
+  if (!CAMERA_PATTERN.test(text) && !/\[\s*['"`]/.test(text)) {
     return []
   }
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const cameras = cameraBindings(source)
   const found: string[] = []
+  const report = (node: ts.Node, name: string): void => {
+    const { line } = source.getLineAndCharacterOfPosition(node.getStart())
+    found.push(`${file}:${line + 1} ${name}`)
+  }
+  const isCamera = (expression: ts.Expression): boolean =>
+    ts.isIdentifier(expression) && cameras.has(expression.text)
   const visit = (node: ts.Node): void => {
+    // `x.setViewport`, called or not.
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      CAMERA_CALLS.has(node.name.text) &&
+      !isCamera(node.expression)
+    ) {
+      report(node, node.name.text)
+    }
+    // `x['setViewport']`
+    if (
+      ts.isElementAccessExpression(node) &&
+      (ts.isStringLiteral(node.argumentExpression) ||
+        ts.isNoSubstitutionTemplateLiteral(node.argumentExpression)) &&
+      CAMERA_CALLS.has(node.argumentExpression.text) &&
+      !isCamera(node.expression)
+    ) {
+      report(node, node.argumentExpression.text)
+    }
+    // `const { zoomTo } = x`
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isObjectBindingPattern(node.name) &&
+      !(node.initializer && isCamera(node.initializer))
+    ) {
+      for (const element of node.name.elements) {
+        const name = (element.propertyName ?? element.name).getText(source)
+        if (CAMERA_CALLS.has(name)) {
+          report(element, name)
+        }
+      }
+    }
+    // `focusNodeInViewport(x, ...)`: the helpers take the instance as their first argument.
     if (ts.isCallExpression(node)) {
       const name = calleeName(node.expression)
-      if (name !== null && CAMERA_CALLS.has(name)) {
-        const receiver =
-          ts.isPropertyAccessExpression(node.expression) &&
-          ts.isIdentifier(node.expression.expression)
-            ? node.expression.expression.text
-            : null
-        const firstArgument = node.arguments[0]
-        const throughCamera =
-          // `camera.setViewport(...)`
-          (receiver !== null && cameras.has(receiver)) ||
-          // `focusNodeInViewport(camera, ...)`
-          (HELPERS_OF_CAMERA.has(name) &&
-            firstArgument !== undefined &&
-            ts.isIdentifier(firstArgument) &&
-            cameras.has(firstArgument.text))
-        if (!throughCamera) {
-          const { line } = source.getLineAndCharacterOfPosition(node.getStart())
-          found.push(`${file}:${line + 1} ${name}`)
-        }
+      const firstArgument = node.arguments[0]
+      if (
+        name !== null &&
+        ts.isIdentifier(node.expression) &&
+        HELPERS_OF_CAMERA.has(name) &&
+        !(firstArgument !== undefined && isCamera(firstArgument))
+      ) {
+        report(node, name)
       }
     }
     ts.forEachChild(node, visit)
   }
   visit(source)
   return found
+}
+
+/** The camera uses of a file that do not go through a camera from `useCanvasCamera`. */
+function rawCameraCalls(file: string): string[] {
+  return rawCameraUses(file, readFileSync(file, 'utf8'))
 }
 
 describe('camera confinement (#821 item 5)', () => {
@@ -176,8 +210,42 @@ describe('camera confinement (#821 item 5)', () => {
     const source = readFileSync(CAMERA_FILE, 'utf8')
 
     expect(source).toMatch(/useCanvasShown\(\)/)
-    // Every forwarded move sits behind the same guard function.
-    const guarded = source.match(/shown\(\)/g) ?? []
-    expect(guarded.length).toBeGreaterThanOrEqual(5)
+    // Five methods and the window focus, each behind the same guard function: a new method is
+    // added here with its guard, and a guard cannot be dropped without this count moving.
+    expect(source.match(/\bshown\(\)/g) ?? []).toHaveLength(6)
+  })
+})
+
+describe('the scanner', () => {
+  const FLAGGED: Array<[string, string]> = [
+    ['a call', 'rf.setViewport({ x: 0, y: 0, zoom: 1 })'],
+    ['an alias that is called later', 'const z = rf.zoomTo\nz(1)'],
+    ['an alias passed on', 'schedule(rf.fitView)'],
+    ['an element access', "rf['zoomOut']()"],
+    ['an element access with a template', 'rf[`zoomIn`]()'],
+    ['a destructuring', 'const { setCenter } = rf'],
+    ['a destructuring that renames', 'const { fitBounds: fit } = rf'],
+    ['a helper over a raw instance', 'focusNodeInViewport(rf, node)'],
+  ]
+  const ALLOWED: Array<[string, string]> = [
+    ['a call on the camera', 'const camera = useCanvasCamera(rf)\ncamera.setViewport(v)'],
+    ['an alias of a camera method', 'const camera = useCanvasCamera(rf)\nconst z = camera.zoomTo'],
+    [
+      'a destructuring of the camera',
+      'const camera = useCanvasCamera(rf)\nconst { fitView } = camera',
+    ],
+    [
+      'a helper over the camera',
+      'const camera = useCanvasCamera(rf)\nfocusNodeInViewport(camera, node)',
+    ],
+    ['an element access of something else', "table['name']"],
+  ]
+
+  it.each(FLAGGED)('flags %s', (_name, code) => {
+    expect(rawCameraUses('probe.ts', code)).toHaveLength(1)
+  })
+
+  it.each(ALLOWED)('allows %s', (_name, code) => {
+    expect(rawCameraUses('probe.ts', code)).toEqual([])
   })
 })

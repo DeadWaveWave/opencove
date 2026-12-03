@@ -69,7 +69,7 @@ export function AppShellPopups({
   onTogglePrimarySidebar: () => void
   onAddWorkspace: (anchor?: { x: number; y: number }) => void
   onSelectWorkspace: (workspaceId: string) => void
-  onSelectSpace: (spaceId: string | null) => void
+  onSelectSpace: (spaceId: string) => void
   onSelectNode: (workspaceId: string, nodeId: string) => void
   isSpaceArchivesOpen: boolean
   canvasInputModeSetting: 'mouse' | 'trackpad' | 'auto'

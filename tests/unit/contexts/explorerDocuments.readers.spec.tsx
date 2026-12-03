@@ -239,9 +239,7 @@ describe('the document opening', () => {
       expect(opened).toMatchObject({ id: 'doc-b' })
     })
 
-    // #821 item 5: a callback of A's canvas session that runs after B is shown does nothing; it
-    // neither opens A's document nor reads B's.
-    it('does nothing from the callback of the render that showed A', async () => {
+    it('keeps reading A through the callback of the render that showed A', async () => {
       const rendered = renderOpening(
         {
           a: { nodes: [documentNodeAt('doc-a', URI)] },
@@ -257,9 +255,41 @@ describe('the document opening', () => {
         opened = await madeInA(request())
       })
 
-      expect(opened).toBeNull()
-      expect(documentCount(A)).toBe(1)
-      expect(documentCount(B)).toBe(1)
+      expect(opened).toMatchObject({ id: 'doc-a' })
+    })
+
+    // #821 item 5: the window of A is still found and returned, but revealing it is a camera move,
+    // and the camera now belongs to B.
+    it('does not move the camera for a window it opens after B is shown', async () => {
+      const rendered = renderOpening(
+        { a: { nodes: [documentNodeAt('doc-a', URI)] }, b: {} },
+        { fixedWorkspaceId: true },
+      )
+      const madeInA = rendered.view.result.current
+      rendered.showB()
+
+      await act(async () => {
+        await madeInA(request())
+      })
+
+      expect(rendered.reactFlow.setCenter).not.toHaveBeenCalled()
+      expect(rendered.reactFlow.setViewport).not.toHaveBeenCalled()
+    })
+
+    it('reveals the window while its own canvas is still shown', async () => {
+      const rendered = renderOpening(
+        { a: { nodes: [documentNodeAt('doc-a', URI)] } },
+        { fixedWorkspaceId: true },
+      )
+
+      await act(async () => {
+        await rendered.view.result.current(request())
+      })
+
+      expect(
+        vi.mocked(rendered.reactFlow.setCenter).mock.calls.length +
+          vi.mocked(rendered.reactFlow.setViewport).mock.calls.length,
+      ).toBe(1)
     })
   })
 })
@@ -787,9 +817,7 @@ describe('reads that only the store can answer', () => {
 })
 
 describe('the materialization after a switch during its awaits', () => {
-  // #821 item 5: the materialization is a callback of A's canvas session. When B is shown before
-  // its awaits finish it stops: no window is created in A, none in B, and no drag session begins.
-  it('R3 does not materialize or begin a drag session once another workspace is shown', async () => {
+  it('R3 begins the drag session with the nodes of the workspace that started the drag', async () => {
     let finish!: (value: unknown) => void
     // The node store's creator of the workspace that started the drag: it writes A.
     const createDocumentNode = vi.fn(
@@ -830,13 +858,15 @@ describe('the materialization after a switch during its awaits', () => {
     rendered.showB()
     await act(async () => {
       finish(LOCAL)
-      await new Promise(resolve => setTimeout(resolve, 0))
+      await vi.waitFor(() => expect(nodeDragSession.beginNodeDragSession).toHaveBeenCalled())
     })
 
-    expect(createDocumentNode).not.toHaveBeenCalled()
-    expect(documentOf(A).nodes).toHaveLength(0)
-    expect(documentOf(B).nodes.map(node => node.id)).toEqual(['b-only'])
-    expect(nodeDragSession.beginNodeDragSession).not.toHaveBeenCalled()
+    expect(createDocumentNode).toHaveBeenCalledOnce()
+    const sessionNodeIds = (
+      nodeDragSession.beginNodeDragSession.mock.calls[0][0] as Array<{ id: string }>
+    ).map(node => node.id)
+    expect(sessionNodeIds).toContain('materialized')
+    expect(sessionNodeIds).not.toContain('b-only')
     act(() => {
       window.dispatchEvent(new MouseEvent('mouseup', { clientX: 40, clientY: 40 }))
     })

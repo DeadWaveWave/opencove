@@ -1,9 +1,10 @@
 import { act, renderHook } from '@testing-library/react'
 import type { Node, ReactFlowInstance } from '@xyflow/react'
-import type { ReactNode } from 'react'
+import { StrictMode, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { useCanvasCamera } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/canvasCamera'
+import { useSpaceCreationLifetime } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaces.creationLifetime'
 import { useCanvasShown } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { CanvasStoreTestProvider } from '../../support/canvasStoreTestHarness'
@@ -64,6 +65,23 @@ describe('useCanvasShown', () => {
     expect(firstA()).toBe(false)
     expect(b()).toBe(false)
     expect(secondA()).toBe(true)
+  })
+
+  // The replay of a strict-mode mount runs the provider's cleanup and then its effect on the same
+  // entry: the entry must be shown again after it, or every guarded camera move would be dead.
+  it('is true after a strict-mode mount and false after its unmount', () => {
+    const view = renderHook(() => useCanvasShown(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <StrictMode>
+          <CanvasStoreTestProvider workspaceId={A}>{children}</CanvasStoreTestProvider>
+        </StrictMode>
+      ),
+    })
+    const shown = view.result.current
+
+    expect(shown()).toBe(true)
+    view.unmount()
+    expect(shown()).toBe(false)
   })
 
   it('stays true across renders of the same session and is false after unmount', () => {
@@ -162,5 +180,66 @@ describe('useCanvasCamera', () => {
       vi.mocked(reactFlow.setCenter).mock.calls.length +
         vi.mocked(reactFlow.setViewport).mock.calls.length,
     ).toBe(1)
+  })
+})
+
+describe('useSpaceCreationLifetime', () => {
+  beforeEach(seedTwoWorkspaces)
+  afterEach(() => useAppStore.setState(useAppStore.getInitialState(), true))
+
+  function render(workspaceId: string, workspacePath: string) {
+    let shownWorkspace = A
+    const view = renderHook(
+      (props: { workspaceId: string; workspacePath: string }) =>
+        useSpaceCreationLifetime(props.workspaceId, props.workspacePath),
+      {
+        initialProps: { workspaceId, workspacePath },
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <CanvasStoreTestProvider workspaceId={shownWorkspace}>{children}</CanvasStoreTestProvider>
+        ),
+      },
+    )
+    return {
+      view,
+      showB: () =>
+        act(() => {
+          shownWorkspace = B
+          view.rerender({ workspaceId, workspacePath })
+        }),
+    }
+  }
+
+  it('is true for the workspace and path it was made for', () => {
+    const { view } = render(A, '/a')
+
+    expect(view.result.current()).toBe(true)
+  })
+
+  it('is false once the path changes, and the function of the new path is true', () => {
+    const { view } = render(A, '/a')
+    const first = view.result.current
+
+    view.rerender({ workspaceId: A, workspacePath: '/moved' })
+
+    expect(first()).toBe(false)
+    expect(view.result.current()).toBe(true)
+  })
+
+  it('is false once the workspace changes', () => {
+    const { view } = render(A, '/a')
+    const first = view.result.current
+
+    view.rerender({ workspaceId: B, workspacePath: '/a' })
+
+    expect(first()).toBe(false)
+  })
+
+  it('is false once the canvas shows another workspace', () => {
+    const { view, showB } = render(A, '/a')
+    const first = view.result.current
+
+    showB()
+
+    expect(first()).toBe(false)
   })
 })
