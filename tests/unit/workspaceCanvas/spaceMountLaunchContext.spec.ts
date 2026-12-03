@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react'
+import { translate } from '@app/renderer/i18n'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MountDto } from '@shared/contracts/dto'
 import { createTerminalNodeAtFlowPosition } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useInteractions.paneNodeCreation'
@@ -174,7 +175,7 @@ describe('resolveSpaceMountLaunchContext', () => {
     expect(resolved.space).toBe(target)
   })
 
-  // #888: terminals and agents keep clearing a remote binding; only a caller that opts in keeps it.
+  // #892: a launch never changes a remote binding and never turns it into a local launch.
   describe('a remote-bound Space whose directory is outside the mount root', () => {
     const remoteMount: MountDto = {
       ...mount,
@@ -196,7 +197,7 @@ describe('resolveSpaceMountLaunchContext', () => {
       } as unknown as typeof window.opencoveApi
     }
 
-    it('keeps the binding and writes nothing when the caller passes remote keep', async () => {
+    it('keeps the binding, writes nothing and says it is not within the mount', async () => {
       stubRemoteMounts()
       const commitSpaceRepair = vi.fn()
       const resolved = await resolveSpaceMountLaunchContext({
@@ -204,14 +205,21 @@ describe('resolveSpaceMountLaunchContext', () => {
         workspacePath: '/srv/project',
         space: outside,
         commitSpaceRepair,
-        remote: 'keep',
       })
       expect(resolved.mountId).toBe('mount-w')
+      expect(resolved.withinMount).toBe(false)
       expect(commitSpaceRepair).not.toHaveBeenCalled()
     })
 
-    it('still clears it for a caller that does not', async () => {
-      stubRemoteMounts()
+    it('clears a local binding as before', async () => {
+      window.opencoveApi = {
+        controlSurface: {
+          invoke: vi.fn(async () => ({
+            projectId: WORKSPACE_ID,
+            mounts: [{ ...remoteMount, endpointId: 'local' }],
+          })),
+        },
+      } as unknown as typeof window.opencoveApi
       const commitSpaceRepair = vi.fn()
       const resolved = await resolveSpaceMountLaunchContext({
         workspaceId: WORKSPACE_ID,
@@ -220,6 +228,7 @@ describe('resolveSpaceMountLaunchContext', () => {
         commitSpaceRepair,
       })
       expect(resolved.mountId).toBeNull()
+      expect(resolved.withinMount).toBe(true)
       expect(commitSpaceRepair).toHaveBeenCalledTimes(1)
     })
   })
@@ -321,7 +330,11 @@ describe('the mount repair of a terminal created from the pane', () => {
 
   // The launch writes the store twice at most: the repair after `mount.list`, and the push-away
   // that assigns the created node to its Space.
-  function launchOnPane(harness: CanvasDocumentHarness, persistedSpaces: WorkspaceSpaceState[]) {
+  function launchOnPane(
+    harness: CanvasDocumentHarness,
+    persistedSpaces: WorkspaceSpaceState[],
+    onShowMessage?: (message: string, kind: 'error' | 'warning' | 'info') => void,
+  ) {
     const readDocument = renderCanvasDocumentReader(harness.workspaceId)
     const updateSpaces = renderCanvasDocumentCommands(harness.workspaceId).updateSpaces
     const updateCanvasDocument =
@@ -352,6 +365,7 @@ describe('the mount repair of a terminal created from the pane', () => {
       readDocument,
       updateCanvasDocument,
       updateSpaces,
+      onShowMessage,
       createNodeForSession: vi.fn(
         async () => ({ id: '00000000-0000-4000-8000-000000000001' }) as never,
       ),
@@ -505,5 +519,80 @@ describe('the mount repair of a terminal created from the pane', () => {
     // No repair: the push-away is the only write.
     expect(harness.notifications).toHaveBeenCalledTimes(1)
     expect(harness.flush).not.toHaveBeenCalled()
+  })
+})
+
+describe('a terminal created from the pane in a remote Space outside its Worker mount', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    vi.spyOn(crypto, 'randomUUID').mockReturnValue('00000000-0000-4000-8000-000000000002')
+  })
+
+  it('shows why, starts nothing locally and keeps the binding', async () => {
+    const remoteMount: MountDto = {
+      ...mount,
+      mountId: 'mount-w',
+      endpointId: 'worker-1',
+      rootPath: '/srv/project',
+      rootUri: 'file:///srv/project',
+    }
+    const outside = spaceOf('space-1', {
+      targetMountId: 'mount-w',
+      directoryPath: '/srv/elsewhere',
+    })
+    const harness = createCanvasDocumentHarness({ spaces: [outside] })
+    const invoke = vi.fn(async (request: { id: string }) =>
+      request.id === 'mount.list'
+        ? { projectId: WORKSPACE_ID, mounts: [remoteMount] }
+        : { sessionId: 'session-1', profileId: null, runtimeKind: 'posix' as const },
+    )
+    const spawn = vi.fn()
+    window.opencoveApi = {
+      controlSurface: { invoke },
+      pty: { spawn },
+      persistence: {
+        readAppState: vi.fn(async () => ({
+          state: {
+            activeWorkspaceId: WORKSPACE_ID,
+            workspaces: [
+              {
+                id: WORKSPACE_ID,
+                path: '/srv/project',
+                activeSpaceId: 'space-1',
+                spaces: [outside],
+              },
+            ],
+          },
+          recovery: null,
+        })),
+      },
+    } as unknown as typeof window.opencoveApi
+    const onShowMessage = vi.fn()
+    const createNodeForSession = vi.fn()
+
+    const created = await createTerminalNodeAtFlowPosition({
+      anchor: { x: 320, y: 180 },
+      workspaceId: WORKSPACE_ID,
+      defaultTerminalProfileId: null,
+      standardWindowSizeBucket: 'regular',
+      workspacePath: '/srv/project',
+      readDocument: renderCanvasDocumentReader(harness.workspaceId),
+      updateCanvasDocument:
+        renderCanvasNodeStore(harness).result.current.writer.updateCanvasDocument,
+      updateSpaces: renderCanvasDocumentCommands(harness.workspaceId).updateSpaces,
+      onShowMessage,
+      createNodeForSession,
+    } as Parameters<typeof createTerminalNodeAtFlowPosition>[0])
+
+    expect(created).toBeNull()
+    expect(onShowMessage).toHaveBeenCalledTimes(1)
+    expect(onShowMessage).toHaveBeenCalledWith(
+      translate('messages.spaceOutsideWorkerMount'),
+      'error',
+    )
+    expect(spawn).not.toHaveBeenCalled()
+    expect(invoke.mock.calls.map(([request]) => request.id)).toEqual(['mount.list'])
+    expect(createNodeForSession).not.toHaveBeenCalled()
+    expect(harness.readStoreDocument().spaces).toEqual([outside])
   })
 })

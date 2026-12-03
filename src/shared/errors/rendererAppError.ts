@@ -21,6 +21,7 @@ const reasons: Record<string, readonly string[]> = {
     'identityConflict',
   ],
   'agent.launch_failed': ['mountUnavailable'],
+  'common.invalid_input': ['space_outside_worker_mount'],
   'persistence.owned_node_identity_conflict': [
     'retired',
     'conflict',

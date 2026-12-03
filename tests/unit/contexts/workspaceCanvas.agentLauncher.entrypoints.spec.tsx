@@ -1,4 +1,7 @@
 import { act, waitFor } from '@testing-library/react'
+import { translate } from '@app/renderer/i18n'
+import { createAppError } from '../../../src/shared/errors/appError'
+import { terminalSpawnApplicationDescriptor } from '../../../src/shared/errors/terminalSpawnErrorReasons'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   CANVAS_STORE_TEST_WORKSPACE_ID,
@@ -323,6 +326,21 @@ describe('shared Agent launcher entrypoints', () => {
     await act(() => result.current.launchAgentAtFlowPosition({ x: 400, y: 300 }))
     expect(launchWorkspaceAgentSession).toHaveBeenCalledTimes(1)
     expect(params.createNodeForSession).toHaveBeenCalledTimes(1)
+  })
+
+  // #892 (L5): the refusal is shown as its own sentence, and a mount-list failure keeps its prefix.
+  it('shows the outside-mount refusal without the mount-list prefix', async () => {
+    const params = fixture()
+    vi.mocked(resolveWorkspaceAgentLaunchBinding).mockRejectedValueOnce(
+      createAppError(terminalSpawnApplicationDescriptor('space_outside_worker_mount')),
+    )
+    const { result } = renderHookWithCanvasStore(() => useWorkspaceCanvasAgentLauncher(params))
+    await act(() => result.current.launchAgentAtFlowPosition({ x: 400, y: 300 }))
+    expect(params.onShowMessage).toHaveBeenCalledWith(
+      translate('messages.spaceOutsideWorkerMount'),
+      'error',
+    )
+    expect(launchWorkspaceAgentSession).not.toHaveBeenCalled()
   })
 
   it.each(['claude-code', 'codex'] as const)(

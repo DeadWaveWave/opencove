@@ -111,12 +111,17 @@ function repairSpaceBinding(options: {
     workspacePath: rootPath,
     mounts,
     fallbackToFirstMount: takesMountRoot,
-    remote: 'keep',
   })
   const targetMountId = resolved.mount?.mountId ?? null
+  // A directory that differs from the root only in letter case is written back in the root's own
+  // spelling (#894): the one place the rebase is persisted besides a launch's repair.
   const directoryPath = takesMountRoot
     ? (resolved.mount?.rootPath ?? space.directoryPath)
-    : space.directoryPath
+    : resolved.mount &&
+        resolved.withinMount &&
+        isSameComparablePath(resolved.workingDirectory, space.directoryPath)
+      ? resolved.workingDirectory
+      : space.directoryPath
   if (targetMountId === (space.targetMountId ?? null) && directoryPath === space.directoryPath) {
     return space
   }

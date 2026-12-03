@@ -332,4 +332,103 @@ describe('session prepare/revive node-owned worker binding', () => {
       workerBinding: { endpointId: 'endpoint-remote', mountId: 'mount-remote' },
     })
   })
+
+  // N3: a legacy node (no binding) in a remote Space whose folder is outside the Worker's mount.
+  // The Worker may be fine, so reconnecting cannot help: it gets its own issue, writes no binding
+  // onto the node and starts nothing.
+  describe('a legacy node in a remote Space outside its Worker mount', () => {
+    function outsideMountSurface(invoked: string[]): ControlSurface {
+      return {
+        invoke: vi.fn(async (_ctx, request) => {
+          invoked.push(request.id)
+          if (request.id === 'mount.list') {
+            return {
+              ok: true,
+              value: {
+                projectId: 'workspace-1',
+                mounts: [mount('mount-remote', 'endpoint-remote', '/remote/repo')],
+              },
+            }
+          }
+          return {
+            ok: true,
+            value: { sessionId: 'must-not-launch', profileId: null, runtimeKind: 'posix' },
+          }
+        }),
+      } as ControlSurface
+    }
+
+    it('prepares a terminal node with its own issue, no binding and no spawn', async () => {
+      const invoked: string[] = []
+      const space = createSpace({ targetMountId: 'mount-remote', directoryPath: '/srv/elsewhere' })
+
+      const prepared = await prepareTerminalNode({
+        controlSurface: outsideMountSurface(invoked),
+        ctx,
+        ptyRuntime: { write: vi.fn() } as never,
+        store: { readNodeScrollback: vi.fn(async () => null) } as never,
+        workspace: createWorkspace(space),
+        node: createNode({
+          workerBinding: null,
+          executionDirectory: '/srv/elsewhere',
+          expectedDirectory: '/srv/elsewhere',
+        }),
+        space,
+      })
+
+      expect(prepared).toMatchObject({
+        recoveryState: 'fallback_terminal',
+        sessionId: '',
+        recoveryIssue: 'space_outside_worker_mount',
+        workerBinding: null,
+      })
+      expect(invoked).toEqual(['mount.list'])
+    })
+
+    it('prepares an agent node with its own issue, no binding and no launch', async () => {
+      const invoked: string[] = []
+      const space = createSpace({ targetMountId: 'mount-remote', directoryPath: '/srv/elsewhere' })
+
+      const prepared = await prepareAgentNode({
+        controlSurface: outsideMountSurface(invoked),
+        ctx,
+        store: {} as never,
+        workspace: createWorkspace(space),
+        node: createNode({
+          kind: 'agent',
+          status: 'running',
+          workerBinding: null,
+          executionDirectory: '/srv/elsewhere',
+          expectedDirectory: '/srv/elsewhere',
+        }),
+        space,
+        agent: {
+          provider: 'claude-code',
+          prompt: '',
+          model: null,
+          effectiveModel: null,
+          launchMode: 'resume',
+          resumeSessionId: 'resume-1',
+          resumeSessionIdVerified: true,
+          executionDirectory: '/srv/elsewhere',
+          expectedDirectory: '/srv/elsewhere',
+          directoryMode: 'workspace',
+          customDirectory: null,
+          shouldCreateDirectory: false,
+          taskId: null,
+        },
+        settings: DEFAULT_AGENT_SETTINGS,
+      })
+
+      expect(prepared).toMatchObject({
+        kind: 'agent',
+        recoveryState: 'fallback_terminal',
+        sessionId: '',
+        status: 'standby',
+        recoveryIssue: 'space_outside_worker_mount',
+        workerBinding: null,
+      })
+      expect(invoked).toEqual(['mount.list'])
+    })
+  })
 })

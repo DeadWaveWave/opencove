@@ -118,6 +118,11 @@ export async function createTerminalNodeAtFlowPosition({
               ),
       fallbackToFirstMount: shouldFallbackToFirstMount,
     })
+    if (!mountContext.withinMount) {
+      // The Space stays bound to its Worker; nothing is started here and nothing is written.
+      onShowMessage?.(translate('messages.spaceOutsideWorkerMount'), 'error')
+      return null
+    }
     targetSpace = mountContext.space
     mountId = mountContext.mountId
     workerBinding = nodeWorkerBindingForMount(mountContext.mount)

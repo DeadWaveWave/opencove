@@ -6,6 +6,11 @@ import type {
   WorkerEndpointDto,
 } from '../../../../shared/contracts/dto'
 import { createAppError } from '../../../../shared/errors/appError'
+import {
+  isPathWithinRoot,
+  isSameScopePath,
+  scopePathKey,
+} from '../../../../shared/utils/mountPathScope'
 import type {
   NodeControlAppState,
   NodeControlSpace,
@@ -22,6 +27,8 @@ export interface ResolvedSpaceForNodeControl {
   workingDirectory: string
   endpoint: WorkerEndpointDto
   mount: MountDto | null
+  /** False when the Space is bound to a Worker mount that does not hold its folder (#892). */
+  withinMount: boolean
 }
 
 export interface SpaceLocatorResolverDeps {
@@ -42,23 +49,6 @@ function normalizeOptionalString(value: unknown): string | null {
 
 function isAbsolutePathLike(pathValue: string): boolean {
   return /^([a-zA-Z]:[\\/]|\\\\|\/)/.test(pathValue)
-}
-
-function normalizeComparablePath(pathValue: string): string {
-  const normalized = pathValue.trim().replace(/\\/g, '/').replace(/\/+$/g, '')
-  return /^[a-zA-Z]:\//.test(normalized) || normalized.startsWith('//')
-    ? normalized.toLowerCase()
-    : normalized
-}
-
-function isPathInside(rootPath: string, targetPath: string): boolean {
-  const root = normalizeComparablePath(rootPath)
-  const target = normalizeComparablePath(targetPath)
-  return target === root || target.startsWith(`${root}/`)
-}
-
-function pathsEqual(left: string, right: string): boolean {
-  return normalizeComparablePath(left) === normalizeComparablePath(right)
 }
 
 function branchEquals(left: string | null | undefined, right: string): boolean {
@@ -148,7 +138,7 @@ function resolveMountForSpace(
   space: Space,
   mountsByProject: Map<string, MountDto[]>,
   localEndpoint: WorkerEndpointDto,
-): { mount: MountDto | null; endpointId: string; workingDirectory: string } {
+): { mount: MountDto | null; endpointId: string; workingDirectory: string; withinMount: boolean } {
   const resolved = resolveSpaceMountContext({
     space,
     workspacePath: workspace.path,
@@ -159,6 +149,7 @@ function resolveMountForSpace(
     mount: resolved.mount,
     endpointId: resolved.mount?.endpointId ?? localEndpoint.endpointId,
     workingDirectory: resolved.workingDirectory,
+    withinMount: resolved.withinMount,
   }
 }
 
@@ -192,6 +183,7 @@ async function enumerateResolvedSpaces(
         workingDirectory: resolved.workingDirectory,
         endpoint,
         mount: resolved.mount,
+        withinMount: resolved.withinMount,
       })
     }
   }
@@ -250,7 +242,7 @@ async function resolveByWorkerPath(
   const matches = (await enumerateResolvedSpaces(state, deps, locator.projectId)).filter(
     item =>
       item.endpoint.endpointId === endpoint.endpointId &&
-      isPathInside(item.workingDirectory, inputPath),
+      isPathWithinRoot(item.workingDirectory, inputPath),
   )
 
   if (matches.length === 0) {
@@ -258,7 +250,7 @@ async function resolveByWorkerPath(
   }
 
   const scored = matches
-    .map(item => ({ item, score: normalizeComparablePath(item.workingDirectory).length }))
+    .map(item => ({ item, score: scopePathKey(item.workingDirectory).length }))
     .sort((a, b) => b.score - a.score)
   const bestScore = scored[0].score
   const best = scored.filter(item => item.score === bestScore).map(item => item.item)
@@ -316,7 +308,7 @@ async function resolveByWorkerBranch(
       : (worktreesByWorkspace.get(resolved.workspace.id) ?? [])
 
     const matchedWorktree =
-      worktrees.find(worktree => pathsEqual(worktree.path, resolved.workingDirectory)) ?? null
+      worktrees.find(worktree => isSameScopePath(worktree.path, resolved.workingDirectory)) ?? null
     if (!matchedWorktree || !branchEquals(matchedWorktree.branch, branch)) {
       continue
     }

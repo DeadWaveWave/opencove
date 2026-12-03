@@ -277,6 +277,190 @@ describe('node control application use cases', () => {
     expect(resolved.endpoint.endpointId).toBe('endpoint-1')
   })
 
+  // #892: a remote Space whose directory left its Worker's mount is still that Worker's Space.
+  it('keeps the Worker of a remote Space whose directory is outside its mount', async () => {
+    const state = createAppState({
+      workspaces: [
+        {
+          ...createAppState().workspaces[0],
+          spaces: [
+            createSpace({
+              id: 'space-remote',
+              directoryPath: '/srv/elsewhere',
+              targetMountId: 'mount-1',
+            }),
+          ],
+        },
+      ],
+    })
+
+    const resolved = await resolveSpaceLocatorForNodeControl(
+      state,
+      createLocatorDeps({
+        listEndpoints: async () => [localEndpoint, remoteEndpoint],
+        listMounts: async () => [
+          {
+            mountId: 'mount-1',
+            projectId: 'project-1',
+            name: 'Primary',
+            sortOrder: 0,
+            endpointId: 'endpoint-1',
+            targetId: 'target-1',
+            rootPath: '/srv/project',
+            rootUri: 'file:///srv/project',
+            createdAt: '2026-04-25T00:00:00.000Z',
+            updatedAt: '2026-04-25T00:00:00.000Z',
+          },
+        ],
+      }),
+      { kind: 'spaceId', spaceId: 'space-remote' },
+    )
+
+    expect(resolved.mount?.mountId).toBe('mount-1')
+    expect(resolved.endpoint.endpointId).toBe('endpoint-1')
+  })
+
+  // T2: the locator matches by whole path segments, folds only what the shared rule folds, and
+  // prefers the deepest containing Space.
+  describe('worker path and branch locators', () => {
+    function stateWithSpaces(directories: string[]): NodeControlAppState {
+      return createAppState({
+        workspaces: [
+          {
+            ...createAppState().workspaces[0],
+            spaces: directories.map((directoryPath, index) =>
+              createSpace({ id: `space-${index}`, name: `Space ${index}`, directoryPath }),
+            ),
+          },
+        ],
+      })
+    }
+
+    it('does not match a sibling folder that only shares a prefix', async () => {
+      await expect(
+        resolveSpaceLocatorForNodeControl(stateWithSpaces(['/srv/project']), createLocatorDeps(), {
+          kind: 'workerPath',
+          worker: 'local',
+          path: '/srv/project2/x',
+        }),
+      ).rejects.toMatchObject({ code: 'space.not_found' })
+    })
+
+    it('matches a worktree path that differs in drive letter case or a trailing separator', async () => {
+      const resolved = await resolveSpaceLocatorForNodeControl(
+        stateWithSpaces(['C:\\Work\\Repo']),
+        createLocatorDeps({
+          listWorktreesForWorkspace: async () => [
+            { path: 'c:\\Work\\Repo\\', head: null, branch: 'feature/a' },
+          ],
+        }),
+        { kind: 'workerBranch', worker: 'local', branch: 'feature/a' },
+      )
+
+      expect(resolved.space.id).toBe('space-0')
+    })
+
+    it('matches a worktree path that differs in folder name case on a Windows volume', async () => {
+      await expect(
+        resolveSpaceLocatorForNodeControl(
+          stateWithSpaces(['C:\\Work\\Repo']),
+          createLocatorDeps({
+            listWorktreesForWorkspace: async () => [
+              { path: 'C:\\work\\repo', head: null, branch: 'feature/a' },
+            ],
+          }),
+          { kind: 'workerBranch', worker: 'local', branch: 'feature/a' },
+        ),
+      ).resolves.toMatchObject({ space: { id: 'space-0' } })
+    })
+
+    it('prefers the deepest containing Space whatever its spelling length', async () => {
+      const resolved = await resolveSpaceLocatorForNodeControl(
+        stateWithSpaces(['/srv/app//////////////', '/srv/app/pkg']),
+        createLocatorDeps(),
+        { kind: 'workerPath', worker: 'local', path: '/srv/app/pkg/src' },
+      )
+
+      expect(resolved.space.id).toBe('space-1')
+    })
+
+    it('reports two spellings of one folder as ambiguous', async () => {
+      await expect(
+        resolveSpaceLocatorForNodeControl(
+          stateWithSpaces(['C:\\Repo', 'c:/repo/']),
+          createLocatorDeps(),
+          { kind: 'workerPath', worker: 'local', path: 'C:\\Repo\\src' },
+        ),
+      ).rejects.toMatchObject({ code: 'space.ambiguous' })
+    })
+  })
+
+  // B4: a CLI node.create into a Space whose folder left its Worker's mount fails with the
+  // registry reason, before any launch and with no node inserted.
+  it('refuses node.create in a remote Space outside its mount before any launch', async () => {
+    const { store, getWrites } = createStateStore(
+      createAppState({
+        workspaces: [
+          {
+            ...createAppState().workspaces[0],
+            spaces: [
+              createSpace({
+                id: 'space-remote',
+                directoryPath: '/srv/elsewhere',
+                targetMountId: 'mount-1',
+              }),
+            ],
+          },
+        ],
+      }),
+    )
+    const spawnTerminal = vi.fn(async () => {
+      throw new Error('unexpected terminal launch')
+    })
+    const launchAgent = vi.fn(async () => {
+      throw new Error('unexpected agent launch')
+    })
+    const locatorDeps = createLocatorDeps({
+      listEndpoints: async () => [localEndpoint, remoteEndpoint],
+      listMounts: async () => [
+        {
+          mountId: 'mount-1',
+          projectId: 'project-1',
+          name: 'Primary',
+          sortOrder: 0,
+          endpointId: 'endpoint-1',
+          targetId: 'target-1',
+          rootPath: '/srv/project',
+          rootUri: 'file:///srv/project',
+          createdAt: '2026-04-25T00:00:00.000Z',
+          updatedAt: '2026-04-25T00:00:00.000Z',
+        },
+      ],
+    })
+
+    for (const input of [
+      { kind: 'terminal' as const, data: { profileId: 'default' } },
+      { kind: 'agent' as const, data: { prompt: 'hi', provider: 'codex' as const, model: null } },
+    ]) {
+      await expect(
+        createNodeForNodeControl({
+          store,
+          locatorDeps,
+          runtime: { launchAgent, spawnTerminal, killSession: async () => undefined },
+          now: ctx.now(),
+          input: { ...input, space: { kind: 'spaceId', spaceId: 'space-remote' } } as never,
+        }),
+      ).rejects.toMatchObject({
+        code: 'common.invalid_input',
+        details: { reason: 'space_outside_worker_mount' },
+      })
+    }
+
+    expect(spawnTerminal).not.toHaveBeenCalled()
+    expect(launchAgent).not.toHaveBeenCalled()
+    expect(getWrites()).toEqual([])
+  })
+
   it('resolves node focus targets without writing app state', async () => {
     const writeAppState = vi.fn(async () => {
       throw new Error('unexpected write')

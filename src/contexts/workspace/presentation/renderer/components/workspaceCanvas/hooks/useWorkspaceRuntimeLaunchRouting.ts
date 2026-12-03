@@ -1,4 +1,4 @@
-import { isPathInsideOrEqual } from '@contexts/space/application/spaceBoundaryPolicy'
+import { isPathWithinRoot } from '@shared/utils/mountPathScope'
 
 export type ControlSurfaceInvoke = <TResult>(
   request: import('@shared/contracts/controlSurface').ControlSurfaceInvokeRequest,
@@ -21,5 +21,5 @@ export function shouldUseControlSurfacePlainRuntime(options: {
     return false
   }
 
-  return !isPathInsideOrEqual(workspacePath, executionDirectory)
+  return !isPathWithinRoot(workspacePath, executionDirectory)
 }

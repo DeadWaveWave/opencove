@@ -69,6 +69,9 @@ export async function resolvePluginTarget(
     mounts,
     fallbackToFirstMount: !space,
   })
+  if (context.mount && !context.withinMount) {
+    throw new Error("Plugin target directory is outside the Worker's mounted folder.")
+  }
   if (!context.mount) {
     throw new Error('Plugin target has no valid mount; configure its project or Space location.')
   }

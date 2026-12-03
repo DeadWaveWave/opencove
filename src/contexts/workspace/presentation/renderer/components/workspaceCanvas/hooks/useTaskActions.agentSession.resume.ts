@@ -1,5 +1,5 @@
 import { isResumeSessionBindingVerified } from '../../../utils/agentResumeBinding'
-import { toErrorMessage } from '../helpers'
+import { toErrorMessage, toMountBindingFailureMessage } from '../helpers'
 import {
   assignAgentNodeToTaskSpace,
   createTaskAgentAnchor,
@@ -74,7 +74,7 @@ export async function resumeTaskAgentSessionAction(
   } catch (error) {
     setTaskLastError({
       taskNodeId,
-      message: context.t('messages.mountListFailed', { message: toErrorMessage(error) }),
+      message: toMountBindingFailureMessage(error, context.t),
       updateNodes: context.updateNodes,
       flush: true,
     })

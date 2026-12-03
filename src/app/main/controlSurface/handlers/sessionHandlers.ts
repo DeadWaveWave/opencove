@@ -14,7 +14,10 @@ import type { ControlSurface } from '../controlSurface'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
 import type { ApprovedWorkspaceStore } from '../../../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
 import { createAppError } from '../../../../shared/errors/appError'
-import { publicTerminalSpawnError } from '../../../../shared/errors/terminalSpawnError'
+import {
+  createTerminalSpawnApplicationError,
+  publicTerminalSpawnError,
+} from '../../../../shared/errors/terminalSpawnError'
 import { toFileUri } from '../../../../contexts/filesystem/domain'
 import type { AgentProviderRegistry } from '../../../../contexts/agent/application/services/AgentProviderRegistry'
 import { captureGeminiSessionDiscoveryCursor } from '../../../../contexts/agent/infrastructure/cli/AgentSessionLocatorProviders'
@@ -136,6 +139,10 @@ export function registerSessionHandlers(
           workspacePath: resolvedSpace.workspacePath,
           mounts: (await deps.topology.listMounts({ projectId: resolvedSpace.projectId })).mounts,
         })
+        // Before any approval check or spawn: a Worker's folder is never started on this computer.
+        if (!mountContext.withinMount) {
+          throw createTerminalSpawnApplicationError('space_outside_worker_mount')
+        }
 
         if (mountContext.mount) {
           const cwdUri =
