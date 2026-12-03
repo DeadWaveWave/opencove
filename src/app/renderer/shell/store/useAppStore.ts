@@ -38,6 +38,8 @@ export interface AppStoreState {
   focusRequest: FocusRequest | null
   workerConnectionError: import('@shared/contracts/dto').AppErrorDescriptor | null
   persistNotice: PersistNotice | null
+  // #427: windows whose preparation is being retried; owned here so it resets with the store.
+  nodesBeingPrepared: ReadonlySet<string>
   // @compat managed-claude-worker-support
   managedClaudeCompatibilityNotice: { scope: number; notice: PersistNotice } | null
 
@@ -54,6 +56,7 @@ export interface AppStoreState {
   setSettingsOpenPageId: (action: SetStateAction<SettingsPageId | null>) => void
   setFocusRequest: (action: SetStateAction<FocusRequest | null>) => void
   setPersistNotice: (action: SetStateAction<PersistNotice | null>) => void
+  setNodeBeingPrepared: (nodeId: string, active: boolean) => void
   reorderWorkspaces: (activeId: string, overId: string) => boolean
   reorderWorkspaceRootSpaces: (
     workspaceId: string,
@@ -91,6 +94,7 @@ export const useAppStore = create<AppStoreState>(set => ({
   settingsOpenPageId: null,
   focusRequest: null,
   persistNotice: null,
+  nodesBeingPrepared: new Set<string>(),
   // @compat managed-claude-worker-support
   managedClaudeCompatibilityNotice: null,
   workerConnectionError: null,
@@ -121,6 +125,16 @@ export const useAppStore = create<AppStoreState>(set => ({
     })),
   setFocusRequest: action =>
     set(state => ({ focusRequest: applySetStateAction(state.focusRequest, action) })),
+  setNodeBeingPrepared: (nodeId, active) =>
+    set(state => {
+      const next = new Set(state.nodesBeingPrepared)
+      if (active) {
+        next.add(nodeId)
+      } else {
+        next.delete(nodeId)
+      }
+      return { nodesBeingPrepared: next }
+    }),
   setPersistNotice: action =>
     set(state => ({ persistNotice: applySetStateAction(state.persistNotice, action) })),
   reorderWorkspaces: (activeId, overId) => {

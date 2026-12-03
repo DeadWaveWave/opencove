@@ -16,8 +16,6 @@ import { mergeHydratedNode, prepareRuntimeNode } from './useHydrateAppState.help
 type WorkspaceState = AppStoreState['workspaces'][number]
 type RuntimeNode = WorkspaceState['nodes'][number]
 
-const nodesBeingPrepared = new Set<string>()
-
 function locateNode(
   workspaceId: string | null,
   nodeId: string,
@@ -53,7 +51,7 @@ async function stopUnownedSession(sessionId: string): Promise<void> {
 }
 
 export async function retryTerminalPreparation(nodeId: string): Promise<void> {
-  if (nodesBeingPrepared.has(nodeId)) {
+  if (useAppStore.getState().nodesBeingPrepared.has(nodeId)) {
     return
   }
   const located = locateNode(null, nodeId)
@@ -62,7 +60,7 @@ export async function retryTerminalPreparation(nodeId: string): Promise<void> {
   }
 
   const { workspace, node } = located
-  nodesBeingPrepared.add(nodeId)
+  useAppStore.getState().setNodeBeingPrepared(nodeId, true)
   try {
     const prepared = await prepareRuntimeNode({
       workspaceId: workspace.id,
@@ -98,11 +96,19 @@ export async function retryTerminalPreparation(nodeId: string): Promise<void> {
         }
       }),
     )
+    // A window that already holds this very session (a concurrent hydration reattached it) owns
+    // it: only a session no window holds is stopped.
     if (!merged) {
-      await stopUnownedSession(preparedSessionId)
+      const holder = locateNode(workspace.id, nodeId)?.node
+      const isHeldByWindow =
+        prepared.data.isLiveSessionReattach === true ||
+        holder?.data.sessionId.trim() === preparedSessionId.trim()
+      if (!isHeldByWindow) {
+        await stopUnownedSession(preparedSessionId)
+      }
     }
   } finally {
-    nodesBeingPrepared.delete(nodeId)
+    useAppStore.getState().setNodeBeingPrepared(nodeId, false)
   }
 }
 

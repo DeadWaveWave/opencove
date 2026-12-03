@@ -6,6 +6,12 @@ import { normalizePersistedAppState } from './normalize'
  * `persistence.writeWorkspaceStateRaw`) is built with it and awaits it before the write reaches the
  * store, so no reader can see a state whose workspace roots are not approved yet. The Worker's
  * approved-roots store owns approval; this is only the seam the writers cannot be built without.
+ *
+ * Accepted residual: approval runs after the write's own checks (revision, schema, size) but before
+ * the store's transactional ones, so a store-level rejection (identity conflict, io, a revision bump
+ * during the awaited approval) leaves the roots approved without the write. That is accepted:
+ * approval is idempotent and only grows, the caller is already a full-access writer, and the next
+ * successful write or the startup gate would approve the same roots.
  */
 export type ApproveStateRoots = (state: unknown) => Promise<void>
 

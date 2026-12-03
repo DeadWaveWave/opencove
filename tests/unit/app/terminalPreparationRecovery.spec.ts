@@ -290,6 +290,36 @@ describe('terminal preparation recovery (#427)', () => {
     expect(storedNode('t1')!.data.sessionId).toBe('other-session')
   })
 
+  it('keeps the live session the node itself now owns when a concurrent hydration reattached it', async () => {
+    const { kill } = installApi(request => {
+      useAppStore.setState({
+        workspaces: [
+          workspace(
+            useAppStore
+              .getState()
+              .workspaces[0]!.nodes.map(candidate =>
+                candidate.id === 't1'
+                  ? { ...candidate, data: { ...candidate.data, sessionId: 'session-t1' } }
+                  : candidate,
+              ),
+          ),
+        ],
+      })
+      return {
+        workspaceId: 'ws-1',
+        nodes: request.payload.nodeIds!.map(id => ({
+          ...prepared(id, `session-${id}`, null),
+          isLiveSessionReattach: true,
+        })),
+      }
+    })
+
+    await retryTerminalPreparation('t1')
+
+    expect(storedNode('t1')!.data.sessionId).toBe('session-t1')
+    expect(kill).not.toHaveBeenCalled()
+  })
+
   it('Approve folder approves exactly the folder it was given, not the workspace path, then prepares', async () => {
     const { invoke } = installApi(request =>
       request.id === 'workspace.approveRoot' ? null : startsEveryNode(request),
