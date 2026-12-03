@@ -190,6 +190,18 @@ describe('pixel frame scheduler', () => {
       expect(h.draw.mock.calls.length).toBeLessThanOrEqual(PIXEL_FRAME_RATE.focused + 1)
     })
 
+    it('repeating the same focus state paints nothing more', () => {
+      const h = stillHarness()
+      h.scheduler.setFocused(false)
+      h.run(60, 0, 200)
+      h.draw.mockClear()
+      h.scheduler.setFocused(false)
+      expect(h.frames.size).toBe(0)
+      h.scheduler.setFocused(true)
+      h.scheduler.setFocused(true)
+      expect(h.frames.size).toBe(1)
+    })
+
     it('keeps a hidden window stopped whatever its focus does', () => {
       const h = stillHarness()
       h.scheduler.invalidate()

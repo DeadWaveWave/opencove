@@ -51,11 +51,15 @@ describe('broadcastWindowFocus', () => {
 
     window.isFocused.mockReturnValue(false)
     window.emit('restore')
+    window.emit('show')
     window.isFocused.mockReturnValue(true)
     window.emit('show')
+    window.emit('restore')
 
     expect(window.webContents.send.mock.calls).toEqual([
       [IPC_CHANNELS.windowChromeFocusChanged, { isFocused: false }],
+      [IPC_CHANNELS.windowChromeFocusChanged, { isFocused: false }],
+      [IPC_CHANNELS.windowChromeFocusChanged, { isFocused: true }],
       [IPC_CHANNELS.windowChromeFocusChanged, { isFocused: true }],
     ])
   })

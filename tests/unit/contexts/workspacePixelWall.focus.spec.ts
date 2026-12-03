@@ -64,8 +64,6 @@ describe('pixel wall focus', () => {
     const focus = observeWallFocus(onChange)
     expect(focus.isFocused()).toBe(true)
 
-    // The document still reports focus: only main knows the window is behind another app,
-    // or minimised, or hidden.
     env.mainEvent(false)
     expect(focus.isFocused()).toBe(false)
     expect(onChange).toHaveBeenLastCalledWith(false)
@@ -76,13 +74,17 @@ describe('pixel wall focus', () => {
     focus.dispose()
   })
 
-  it('also stops when the document loses focus, and needs both to be in front', () => {
+  it('takes the window’s focus as the only source: the document losing focus to a Website view changes nothing', () => {
     const env = installWindow()
-    const focus = observeWallFocus(vi.fn())
+    const onChange = vi.fn()
+    const focus = observeWallFocus(onChange)
 
+    // A Website node's view takes document focus while the window stays the focused one.
     env.setDocumentFocus(false)
-    expect(focus.isFocused()).toBe(false)
+    expect(focus.isFocused()).toBe(true)
+    expect(onChange).not.toHaveBeenCalled()
     env.mainEvent(false)
+    expect(focus.isFocused()).toBe(false)
     env.setDocumentFocus(true)
     expect(focus.isFocused()).toBe(false)
     env.mainEvent(true)
@@ -129,21 +131,59 @@ describe('pixel wall focus', () => {
     focus.dispose()
   })
 
-  it('falls back to the document alone without a window chrome bridge, and stops listening on dispose', () => {
+  it('stops listening on dispose, and ignores a late answer from main', async () => {
     const env = installWindow()
-    const focus = observeWallFocus(vi.fn())
+    const onChange = vi.fn()
+    const focus = observeWallFocus(onChange)
     focus.dispose()
     expect(env.unsubscribe).toHaveBeenCalledTimes(1)
     expect(env.listeners.size).toBe(0)
 
-    Object.defineProperty(window, 'opencoveApi', {
-      configurable: true,
-      writable: true,
-      value: undefined,
+    await env.answerGetFocus(false)
+    expect(onChange).not.toHaveBeenCalled()
+    expect(focus.isFocused()).toBe(true)
+  })
+
+  describe('without a window chrome bridge', () => {
+    beforeEach(() => {
+      Object.defineProperty(window, 'opencoveApi', {
+        configurable: true,
+        writable: true,
+        value: undefined,
+      })
     })
-    const bare = observeWallFocus(vi.fn())
-    env.setDocumentFocus(false)
-    expect(bare.isFocused()).toBe(false)
-    bare.dispose()
+
+    it('starts from the document’s focus and follows its focus and blur events', () => {
+      let documentFocused = false
+      vi.spyOn(document, 'hasFocus').mockImplementation(() => documentFocused)
+      const onChange = vi.fn()
+      const focus = observeWallFocus(onChange)
+      expect(focus.isFocused()).toBe(false)
+
+      documentFocused = true
+      window.dispatchEvent(new Event('focus'))
+      expect(focus.isFocused()).toBe(true)
+      expect(onChange).toHaveBeenLastCalledWith(true)
+
+      documentFocused = false
+      window.dispatchEvent(new Event('blur'))
+      expect(focus.isFocused()).toBe(false)
+      expect(onChange).toHaveBeenLastCalledWith(false)
+      focus.dispose()
+    })
+
+    it('stops listening to the document on dispose', () => {
+      let documentFocused = true
+      vi.spyOn(document, 'hasFocus').mockImplementation(() => documentFocused)
+      const onChange = vi.fn()
+      const focus = observeWallFocus(onChange)
+      focus.dispose()
+
+      documentFocused = false
+      window.dispatchEvent(new Event('blur'))
+      documentFocused = true
+      window.dispatchEvent(new Event('focus'))
+      expect(onChange).not.toHaveBeenCalled()
+    })
   })
 })
