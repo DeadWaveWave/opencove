@@ -34,7 +34,16 @@ for (const uiTheme of ['dark', 'light'] as const) {
         terminal
           .locator('.terminal-node__terminal')
           .evaluate(element => ({ width: element.clientWidth, height: element.clientHeight }))
-      const heightBeforeNotice = (await containerSize()).height
+      // Let the kill settle first: a banner that shows after it is not the geometry notice.
+      let heightBeforeNotice = -1
+      await expect
+        .poll(async () => {
+          const first = (await containerSize()).height
+          await window.waitForTimeout(100)
+          heightBeforeNotice = (await containerSize()).height
+          return first === heightBeforeNotice
+        })
+        .toBe(true)
       const resizer = await readLocatorClientRect(terminal.getByTestId('terminal-resizer-right'))
       await window.mouse.move(resizer.x + resizer.width / 2, resizer.y + resizer.height / 2)
       await window.mouse.down()

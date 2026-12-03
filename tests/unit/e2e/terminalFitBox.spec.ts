@@ -36,15 +36,16 @@ describe('readTerminalFitBox', () => {
   })
 
   it('measures the grid against the container minus the .xterm padding', () => {
-    mountTerminal({ xtermPadding: '8px' })
+    mountTerminal({ xtermPadding: '4px 8px' })
     stubApi({ cols: 40, rows: 20 }, { w: 9, h: 15 })
 
     const reading = readTerminalFitBox({ nodeId: 'n1' })
 
+    // Asymmetric on purpose: 4px top and bottom, 8px left and right.
     expect(reading?.fitWidth).toBe(384)
-    expect(reading?.fitHeight).toBe(284)
+    expect(reading?.fitHeight).toBe(292)
     expect(reading?.contentHeight).toBe(300)
-    expect(reading?.verticalOverflowPx).toBe(16)
+    expect(reading?.verticalOverflowPx).toBe(8)
     expect(reading?.horizontalOverflowPx).toBe(0)
   })
 
@@ -64,4 +65,18 @@ describe('readTerminalFitBox', () => {
     expect(reading?.fitHeight).toBeNull()
     expect(reading?.verticalOverflowPx).toBeNull()
   })
+
+  it.each(['auto', 'calc(var(--missing) * 1px)'])(
+    'reports no measurement, never a zero-padding one, when the .xterm padding is %s',
+    padding => {
+      mountTerminal({ xtermPadding: padding })
+      stubApi({ cols: 40, rows: 20 }, { w: 9, h: 15 })
+
+      const reading = readTerminalFitBox({ nodeId: 'n1' })
+
+      expect(reading?.fitWidth).toBeNull()
+      expect(reading?.fitHeight).toBeNull()
+      expect(reading?.verticalOverflowPx).toBeNull()
+    },
+  )
 })
