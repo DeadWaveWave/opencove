@@ -201,7 +201,7 @@ describe('a remote Space outside its Worker mount (Main)', () => {
     ).rejects.toThrow(/outside the Worker's mounted folder/)
   })
 
-  it('recovers a legacy terminal as unresolved_remote, not as a local launch', async () => {
+  it('recovers a legacy terminal as outside the mount, not as a local launch or a lost Worker', async () => {
     const state = appStateOf('/srv/elsewhere')
     const workspace = state.workspaces[0]
     const context = await resolvePrepareOrReviveLaunchContext({
@@ -218,7 +218,7 @@ describe('a remote Space outside its Worker mount (Main)', () => {
       cwd: '/srv/elsewhere',
     })
 
-    expect(context.resolution).toBe('unresolved_remote')
-    expect(context.reason).not.toBe('legacy_space_without_mount')
+    expect(context.resolution).toBe('outside_mount')
+    expect(context.reason).toBe('space_outside_worker_mount')
   })
 })

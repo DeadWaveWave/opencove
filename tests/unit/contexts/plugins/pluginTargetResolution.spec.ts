@@ -6,6 +6,7 @@ import {
   pluginTargetInput,
   resolvePluginTarget,
 } from '../../../../src/app/main/controlSurface/handlers/pluginTargetResolution'
+import { assertFileUriWithinRootUri } from '../../../../src/app/main/controlSurface/topology/fileUriScope'
 import type { PersistenceStore } from '../../../../src/platform/persistence/sqlite/PersistenceStore'
 import type { MountDto } from '../../../../src/shared/contracts/dto'
 import { resolve } from 'node:path'
@@ -87,6 +88,43 @@ describe('plugin execution targets', () => {
       endpointId: 'remote',
       cwdUri: 'file:///remote/repo/sub',
     })
+  })
+  it('a case-only boundary scope gives a target whose rootUri and cwdUri agree and pass the fence', async () => {
+    const winMount: MountDto = {
+      ...mount,
+      rootPath: 'C:\\Work\\Repo',
+      rootUri: 'file:///C:/Work/Repo',
+    }
+    const deps = fixture()
+    const raw = await (await deps.getPersistenceStore()).readAppState()
+    const space = (raw as { workspaces: { spaces: Record<string, unknown>[] }[] }).workspaces[0]
+      .spaces[0]
+    space.directoryPath = 'C:\\work\\repo\\sub\\x'
+    space.boundary = {
+      allowedMountIds: ['m'],
+      scopesByMountId: {
+        m: { rootPath: 'C:\\work\\repo\\sub', rootUri: 'file:///C:/work/repo/sub' },
+      },
+      allowedPluginIds: null,
+      capabilities: null,
+      trustLevel: null,
+    }
+    const resolved = await resolvePluginTarget(
+      { projectId: 'p', spaceId: 's' },
+      {
+        ...deps,
+        topology: {
+          listMounts: async () => ({ projectId: 'p', mounts: [winMount] }),
+          resolveMountTarget: async () => winMount,
+        },
+      },
+    )
+
+    const fence = (rootUri: string, uri: string) =>
+      assertFileUriWithinRootUri({ rootUri, uri, debugMessage: 'Outside mount' })
+    expect(() => fence(winMount.rootUri, resolved.rootUri)).not.toThrow()
+    expect(() => fence(winMount.rootUri, resolved.cwdUri)).not.toThrow()
+    expect(() => fence(resolved.rootUri, resolved.cwdUri)).not.toThrow()
   })
   it('rejects disappeared explicit mounts and wrong Space ownership', async () => {
     await expect(

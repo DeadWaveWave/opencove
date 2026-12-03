@@ -6,8 +6,19 @@ import {
   resolveFileUriName,
   resolveFileUriParent,
 } from '@shared/utils/fileUriScope'
+import { MOUNT_PATH_SCOPE_ROWS } from './mountPathScope.table'
 
 describe('file URI navigation scope', () => {
+  // The comparator offers what the backend fence accepts: inside exactly when the table says exact.
+  it.each(MOUNT_PATH_SCOPE_ROWS)('follows the shared table: $name', row => {
+    expect(isFileUriWithinRoot(row.root, row.path)).toBe(row.expected === 'exact')
+  })
+
+  it('does not offer a folder that differs only in letter case', () => {
+    expect(isFileUriWithinRoot('file:///C:/Repo', 'file:///C:/repo/x')).toBe(false)
+    expect(isFileUriWithinRoot('file:///C:/Repo', 'file:///c:/Repo/x')).toBe(true)
+  })
+
   it('normalizes directory spelling without losing encoded names or filesystem roots', () => {
     expect(normalizeFileUri(' file:///repo/design%20notes/ ')).toBe('file:///repo/design%20notes')
     expect(normalizeFileUri('file:///')).toBe('file:///')

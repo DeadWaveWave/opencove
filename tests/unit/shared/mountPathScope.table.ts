@@ -183,4 +183,119 @@ export const MOUNT_PATH_SCOPE_ROWS: readonly MountPathScopeRow[] = [
   },
   // Win32 strips a trailing dot, which a lexical fence must not guess at.
   { name: 'trailing-dot segment', root: 'C:\\Repo', path: 'C:\\Repo.\\x', expected: 'outside' },
+  // B5: Win32 also strips a trailing dot or space from a middle segment before it reads `..`, so a
+  // drive or UNC path with such a segment is unparseable. POSIX names like these are legal.
+  {
+    name: 'win32 dot-dot-space segment',
+    root: 'C:\\Repo',
+    path: 'C:\\Repo\\.. \\x',
+    expected: 'outside',
+  },
+  {
+    name: 'win32 dot-dot-space segment, uri',
+    root: 'file:///C:/Repo',
+    path: 'file:///C:/Repo/..%20/x',
+    expected: 'outside',
+  },
+  {
+    name: 'win32 all-dots segment',
+    root: 'C:\\Repo',
+    path: 'C:\\Repo\\...\\x',
+    expected: 'outside',
+  },
+  {
+    name: 'win32 trailing-dot middle segment',
+    root: 'C:\\Repo',
+    path: 'C:\\Repo\\x.\\y',
+    expected: 'outside',
+  },
+  {
+    name: 'win32 trailing-space segment',
+    root: 'C:\\Repo',
+    path: 'C:\\Repo\\x \\y',
+    expected: 'outside',
+  },
+  {
+    name: 'unc trailing-dot segment',
+    root: '//srv/share',
+    path: '//srv/share/x./y',
+    expected: 'outside',
+  },
+  {
+    name: 'posix trailing-dot segment stays legal',
+    root: '/srv/a',
+    path: '/srv/a/x./y',
+    expected: 'exact',
+  },
+  {
+    name: 'posix all-dots segment stays legal',
+    root: '/srv/a',
+    path: '/srv/a/.../y',
+    expected: 'exact',
+  },
+  // T8: shapes the parser does not model, and spellings it folds.
+  {
+    name: 'device root, same device target',
+    root: '\\\\.\\C:\\Repo',
+    path: '\\\\.\\C:\\Repo\\x',
+    expected: 'outside',
+  },
+  {
+    name: 'long-path unc root and target',
+    root: '\\\\?\\UNC\\server\\share',
+    path: '\\\\?\\UNC\\server\\share\\x',
+    expected: 'outside',
+  },
+  { name: 'bare drive root', root: 'C:', path: 'C:\\x', expected: 'outside' },
+  {
+    name: 'localhost host is the local filesystem',
+    root: 'file:///repo',
+    path: 'file://localhost/repo/x',
+    expected: 'exact',
+  },
+  {
+    name: 'localhost host, other case',
+    root: 'file://LocalHost/repo',
+    path: 'file:///repo/x',
+    expected: 'exact',
+  },
+  { name: 'nul in a posix path', root: '/repo', path: '/repo/x\u0000', expected: 'outside' },
+  {
+    name: 'nul in a drive path',
+    root: 'C:\\Repo',
+    path: 'C:\\Repo\\x\u0000y',
+    expected: 'outside',
+  },
+  {
+    name: 'uri with a query',
+    root: 'file:///repo',
+    path: 'file:///repo/x?y=1',
+    expected: 'outside',
+  },
+  {
+    name: 'uri with a hash',
+    root: 'file:///repo',
+    path: 'file:///repo/x#top',
+    expected: 'outside',
+  },
+  { name: 'private alias of tmp', root: '/tmp', path: '/private/tmp/x', expected: 'exact' },
+  { name: 'private alias of etc', root: '/etc', path: '/private/etc/x', expected: 'exact' },
+  {
+    name: 'private is only an alias of var, tmp, etc',
+    root: '/home',
+    path: '/private/home/x',
+    expected: 'outside',
+  },
+  {
+    name: 'unc host case in uris',
+    root: 'file://srv/share',
+    path: 'file://SRV/share/x',
+    expected: 'exact',
+  },
+  {
+    name: 'dot-dot before the drive folder leaves the root',
+    root: 'C:\\Repo',
+    path: 'C:\\..\\Repo\\x',
+    expected: 'outside',
+  },
 ]

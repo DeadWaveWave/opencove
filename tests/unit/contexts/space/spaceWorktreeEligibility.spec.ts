@@ -98,4 +98,45 @@ describe('spaceWorktreeEligibility', () => {
 
     expect(result).toMatchObject({ canCreate: true, reason: null })
   })
+
+  // T9: a Windows volume does not tell two spellings of one directory apart.
+  it('recognises a worktree whose path differs from the Space directory only in letter case', () => {
+    const space = createSpace('space', 'C:\\Repo\\.opencove\\worktrees\\Backend')
+    const own = worktree('c:\\repo\\.opencove\\worktrees\\backend/', 'space/backend')
+
+    expect(
+      resolveSpaceOwnWorktree({
+        space,
+        spaces: [space],
+        worktrees: [own],
+        repoRootPath: 'C:\\Repo',
+      }),
+    ).toBe(own)
+  })
+
+  it('does not treat the repository root spelled in another case as its own worktree', () => {
+    const space = createSpace('space', 'c:\\repo')
+
+    expect(
+      resolveSpaceOwnWorktree({
+        space,
+        spaces: [space],
+        worktrees: [worktree('C:\\Repo', 'main')],
+        repoRootPath: 'C:\\Repo',
+      }),
+    ).toBeNull()
+  })
+
+  it('keeps POSIX directories that differ in case apart', () => {
+    const space = createSpace('space', '/repo/.opencove/worktrees/Backend')
+
+    expect(
+      resolveSpaceOwnWorktree({
+        space,
+        spaces: [space],
+        worktrees: [worktree('/repo/.opencove/worktrees/backend', 'space/backend')],
+        repoRootPath: '/repo',
+      }),
+    ).toBeNull()
+  })
 })

@@ -20,6 +20,7 @@ export function renderArchiveWindow(overrides: Partial<SpaceWorktreeWindowProps>
   render(
     <SpaceWorktreeWindow
       spaceId={overrides.spaceId ?? 'space-1'}
+      workspaceId={overrides.workspaceId ?? 'ws-1'}
       initialViewMode="archive"
       spaces={overrides.spaces ?? createSpaces()}
       nodes={overrides.nodes ?? createNodes()}

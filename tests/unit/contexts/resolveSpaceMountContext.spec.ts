@@ -3,6 +3,7 @@ import {
   resolveBestMount,
   resolveSpaceMountContext,
 } from '../../../src/contexts/space/application/resolveSpaceMountContext'
+import { toFileUri } from '../../../src/contexts/filesystem/domain'
 import { assertFileUriWithinRootUri } from '../../../src/app/main/controlSurface/topology/fileUriScope'
 import type { MountDto } from '../../../src/shared/contracts/dto'
 import { MOUNT_PATH_SCOPE_ROWS } from '../shared/mountPathScope.table'
@@ -187,6 +188,70 @@ describe('resolveSpaceMountContext', () => {
 
     expect(resolved.workingDirectory).toBe('C:\\Repo\\pkg')
     expect(resolved.repair?.directoryPath).toBe('C:\\Repo\\pkg')
+  })
+
+  // I2: every value the resolver returns passes the mount fence. The boundary root is rebased onto
+  // the mount's spelling, so its URI must follow it (B's probe: mount C:\\Work\\Repo, boundary
+  // C:\\work\\repo\\sub).
+  it.each([
+    ['local', 'local'],
+    ['remote', 'worker-1'],
+  ])(
+    'a case-only boundary scope on a %s mount returns a rootUri that passes the fence',
+    (_name, endpointId) => {
+      const mount = createMount({
+        endpointId,
+        rootPath: 'C:\\Work\\Repo',
+        rootUri: 'file:///C:/Work/Repo',
+      })
+      const resolved = resolveSpaceMountContext({
+        space: {
+          directoryPath: 'C:\\work\\repo\\sub\\x',
+          targetMountId: 'mount-1',
+          boundary: {
+            allowedMountIds: ['mount-1'],
+            scopesByMountId: {
+              'mount-1': { rootPath: 'C:\\work\\repo\\sub', rootUri: 'file:///C:/work/repo/sub' },
+            },
+            allowedPluginIds: null,
+            capabilities: null,
+            trustLevel: null,
+          },
+        },
+        workspacePath: 'C:\\Work\\Repo',
+        mounts: [mount],
+      })
+
+      expect(resolved.scope?.rootPath).toBe('C:\\Work\\Repo\\sub')
+      expect(resolved.scope?.rootUri).toBe(toFileUri(resolved.scope?.rootPath as string))
+      const fence = (rootUri: string, uri: string) =>
+        assertFileUriWithinRootUri({ rootUri, uri, debugMessage: 'Outside mount' })
+      expect(() => fence(mount.rootUri, resolved.scope?.rootUri as string)).not.toThrow()
+      expect(() => fence(mount.rootUri, toFileUri(resolved.workingDirectory))).not.toThrow()
+      expect(() =>
+        fence(resolved.scope?.rootUri as string, toFileUri(resolved.workingDirectory)),
+      ).not.toThrow()
+    },
+  )
+
+  it('keeps the boundary scope URI it was given when its path needs no rebase', () => {
+    const resolved = resolveSpaceMountContext({
+      space: {
+        directoryPath: '/repo/pkg',
+        targetMountId: 'mount-1',
+        boundary: {
+          allowedMountIds: ['mount-1'],
+          scopesByMountId: { 'mount-1': { rootPath: '/repo/pkg', rootUri: 'file:///repo/pkg' } },
+          allowedPluginIds: null,
+          capabilities: null,
+          trustLevel: null,
+        },
+      },
+      workspacePath: '/repo',
+      mounts: [createMount({})],
+    })
+
+    expect(resolved.scope).toEqual({ rootPath: '/repo/pkg', rootUri: 'file:///repo/pkg' })
   })
 
   it('uses child boundary scope as the working directory and repairs projection drift', () => {

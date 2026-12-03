@@ -38,6 +38,11 @@ describe('mount path scope', () => {
     expect(classifyPathWithinRoot('C:\\work\\Repo', rebased as string)).toBe('exact')
   })
 
+  it('keeps no spelling to return to when the root is a URI', () => {
+    expect(rebaseOntoRoot('file:///C:/Repo', 'C:\\repo\\x')).toBeNull()
+    expect(rebaseOntoRoot('file:///C:/Repo', 'file:///C:/repo/x')).toBeNull()
+  })
+
   it('keeps the separator style of the root when rebasing', () => {
     expect(rebaseOntoRoot('C:/Repo', 'C:\\repo\\a\\b')).toBe('C:/Repo/a/b')
     expect(rebaseOntoRoot('C:\\Repo\\', 'c:\\repo\\a')).toBe('C:\\Repo\\a')

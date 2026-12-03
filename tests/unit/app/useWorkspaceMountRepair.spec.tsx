@@ -518,6 +518,42 @@ describe('useWorkspaceMountRepair mount invariant', () => {
     expect(await run()).toEqual([['s', 'mount-w', '/srv/elsewhere']])
   })
 
+  // T6, #894: a Space whose directory differs from the mount root only in letter case is written
+  // back once in the root's own spelling, through the repair's guarded write. Its binding stays.
+  it.each([
+    ['local', 'local'],
+    ['remote', 'worker-1'],
+  ])(
+    'rebases a case-only directory on a %s mount and persists it once',
+    async (_kind, endpointId) => {
+      seed(
+        [{ mountId: 'mount-w', endpointId, rootPath: 'C:\\Repo' }],
+        [{ id: 's', directoryPath: 'C:\\repo\\sub', targetMountId: 'mount-w' }],
+      )
+      let writes = 0
+      const unsubscribe = useAppStore.subscribe(() => {
+        writes += 1
+      })
+      expect(await run()).toEqual([['s', 'mount-w', 'C:\\Repo\\sub']])
+      unsubscribe()
+      expect(writes).toBe(1)
+    },
+  )
+
+  it('writes nothing for a directory that matches the mount root exactly', async () => {
+    seed(
+      [{ mountId: 'mount-w', endpointId: 'worker-1', rootPath: 'C:\\Repo' }],
+      [{ id: 's', directoryPath: 'c:\\Repo\\sub', targetMountId: 'mount-w' }],
+    )
+    let writes = 0
+    const unsubscribe = useAppStore.subscribe(() => {
+      writes += 1
+    })
+    expect(await run()).toEqual([['s', 'mount-w', 'c:\\Repo\\sub']])
+    unsubscribe()
+    expect(writes).toBe(0)
+  })
+
   it('leaves a Space inside its mount root as it is, and binds an unbound one to the best mount', async () => {
     seed(
       [LOCAL, { mountId: 'mount-inner', endpointId: 'local', rootPath: '/tmp/a/inner' }],

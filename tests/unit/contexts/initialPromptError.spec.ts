@@ -5,6 +5,7 @@ import {
   terminalSpawnApplicationDescriptor,
   publicTerminalSpawnApplicationError,
 } from '../../../src/shared/errors/terminalSpawnErrorReasons'
+import { toErrorMessage as toCanvasErrorMessage } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers'
 import { createAppError } from '../../../src/shared/errors/appError'
 
 it('keeps fixed recovery guidance across public errors and both UI languages', async () => {
@@ -53,4 +54,15 @@ it('translates the outside-mount refusal in full, with no mount-list prefix', as
     '此 Space 的文件夹不在 Worker 的挂载目录内，无法在其中启动终端或 Agent。请在 Worker 上为它添加挂载，或把 Space 移到已挂载的文件夹内。',
   )
   await applyUiLanguage('en')
+})
+
+// B8: the canvas formatter says it in the UI language too, never the English registry text.
+it('translates the outside-mount refusal in the canvas formatter, in both languages', async () => {
+  const error = createAppError(terminalSpawnApplicationDescriptor('space_outside_worker_mount'))
+  await applyUiLanguage('zh-CN')
+  expect(toCanvasErrorMessage(error)).toBe(translate('messages.spaceOutsideWorkerMount'))
+  expect(toCanvasErrorMessage(error)).toContain('不在 Worker 的挂载目录内')
+  expect(toCanvasErrorMessage(error.toDescriptor())).toContain('不在 Worker 的挂载目录内')
+  await applyUiLanguage('en')
+  expect(toCanvasErrorMessage(error)).toBe(translate('messages.spaceOutsideWorkerMount'))
 })

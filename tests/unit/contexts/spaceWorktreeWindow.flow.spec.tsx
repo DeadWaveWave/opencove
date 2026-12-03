@@ -21,6 +21,7 @@ describe('SpaceWorktreeWindow flow', () => {
     const { rerender } = render(
       <SpaceWorktreeWindow
         spaceId="space-1"
+        workspaceId="ws-1"
         initialViewMode="archive"
         spaces={createSpaces()}
         nodes={createNodes()}
@@ -57,6 +58,7 @@ describe('SpaceWorktreeWindow flow', () => {
     rerender(
       <SpaceWorktreeWindow
         spaceId="space-1"
+        workspaceId="ws-1"
         initialViewMode="create"
         spaces={createSpaces('/repo')}
         nodes={createNodes()}
@@ -95,6 +97,7 @@ describe('SpaceWorktreeWindow flow', () => {
     render(
       <SpaceWorktreeWindow
         spaceId="space-1"
+        workspaceId="ws-1"
         initialViewMode="create"
         spaces={createSpaces('/repo')}
         nodes={createNodes()}
