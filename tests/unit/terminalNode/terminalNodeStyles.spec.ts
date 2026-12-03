@@ -83,7 +83,7 @@ describe('terminal node styles', () => {
       // Find is a stack item, not a second absolutely positioned layer.
       expect(find).not.toMatch(/\bposition:\s*absolute\b/)
       expect(find).toMatch(/\balign-self:\s*flex-end\b/)
-      expect(find).toMatch(/\bmargin:\s*8px 8px 0 0\b/)
+      expect(find).toMatch(/\bmargin:\s*var\(--cove-spacing-2\) var\(--cove-spacing-2\) 0 0\b/)
       expect(find).toMatch(/\bpointer-events:\s*auto\b/)
       expect(find).toMatch(/\bwidth:\s*min\(430px,\s*calc\(100% - 16px\)\)/)
     })

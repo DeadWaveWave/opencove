@@ -167,7 +167,7 @@
 .terminal-node__find {
   flex: none;
   align-self: flex-end;
-  margin: 8px 8px 0 0;
+  margin: var(--cove-spacing-2) var(--cove-spacing-2) 0 0;
   pointer-events: auto;
   width: min(430px, calc(100% - 16px));
   max-width: calc(100% - 16px);
