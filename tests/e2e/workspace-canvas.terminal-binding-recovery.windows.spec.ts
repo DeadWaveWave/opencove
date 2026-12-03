@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { clearAndSeedWorkspace, launchApp, readLocatorClientRect } from './workspace-canvas.helpers'
-import { recoveredTerminalHasFreshOutput } from './terminal-binding-recovery.helpers'
+import {
+  readTerminalFitBox,
+  recoveredTerminalHasFreshOutput,
+} from './terminal-binding-recovery.helpers'
 
 for (const uiTheme of ['dark', 'light'] as const) {
   test(`Windows recovered terminals publish their binding and accept fresh input (${uiTheme})`, async () => {
@@ -24,9 +27,51 @@ for (const uiTheme of ['dark', 'light'] as const) {
       )
       await expect.poll(runtimeId).toBeTruthy()
       const oldSessionId = (await runtimeId())!
+      // Kill only once the first fit is confirmed. A commit that fails before it keeps xterm's
+      // default 80 x 24 grid, which overflows this window whatever the notice does.
+      await expect
+        .poll(() =>
+          window.evaluate(
+            async ({ id, sessionId }) => {
+              const api = window.__opencoveTerminalSelectionTestApi
+              const grid = api?.getSize(id)
+              const proposed = api?.getProposedGeometry(id)
+              const snapshot = await window.opencoveApi.pty.presentationSnapshot({ sessionId })
+              return (
+                !!grid &&
+                grid.cols === proposed?.cols &&
+                grid.rows === proposed?.rows &&
+                grid.cols === snapshot.cols &&
+                grid.rows === snapshot.rows
+              )
+            },
+            { id: nodeId, sessionId: oldSessionId },
+          ),
+        )
+        .toBe(true)
+      const fitBoxBeforeNotice = await window.evaluate(readTerminalFitBox, { nodeId })
+      expect(fitBoxBeforeNotice?.verticalOverflowPx).not.toBeNull()
+      expect(
+        fitBoxBeforeNotice!.verticalOverflowPx!,
+        JSON.stringify(fitBoxBeforeNotice),
+      ).toBeLessThanOrEqual(2)
       await window.evaluate(async sessionId => {
         await window.opencoveApi.pty.kill({ sessionId })
       }, oldSessionId)
+      const containerSize = () =>
+        terminal
+          .locator('.terminal-node__terminal')
+          .evaluate(element => ({ width: element.clientWidth, height: element.clientHeight }))
+      // Let the kill settle first: a banner that shows after it is not the geometry notice.
+      let heightBeforeNotice = -1
+      await expect
+        .poll(async () => {
+          const first = (await containerSize()).height
+          await window.waitForTimeout(100)
+          heightBeforeNotice = (await containerSize()).height
+          return first === heightBeforeNotice
+        })
+        .toBe(true)
       const resizer = await readLocatorClientRect(terminal.getByTestId('terminal-resizer-right'))
       await window.mouse.move(resizer.x + resizer.width / 2, resizer.y + resizer.height / 2)
       await window.mouse.down()
@@ -36,8 +81,15 @@ for (const uiTheme of ['dark', 'light'] as const) {
       await expect(feedback).toBeVisible()
       const warningRect = await readLocatorClientRect(feedback)
       const bodyRect = await readLocatorClientRect(terminal.locator('.terminal-node__body'))
-      expect(bodyRect.y).toBeGreaterThanOrEqual(warningRect.y + warningRect.height - 1)
-      await test.info().attach('geometry-warning-above-content', {
+      // The notice floats over the top edge of the body and takes no layout space (#712).
+      expect(warningRect.y).toBeGreaterThanOrEqual(bodyRect.y - 1)
+      expect(warningRect.y + warningRect.height).toBeLessThanOrEqual(bodyRect.y + bodyRect.height)
+      // The drag only changed the width, so the notice must not have changed the height.
+      expect((await containerSize()).height).toBe(heightBeforeNotice)
+      const fitBox = await window.evaluate(readTerminalFitBox, { nodeId })
+      expect(fitBox?.verticalOverflowPx).not.toBeNull()
+      expect(fitBox!.verticalOverflowPx!, JSON.stringify(fitBox)).toBeLessThanOrEqual(2)
+      await test.info().attach('geometry-warning-over-content', {
         body: await terminal.screenshot(),
         contentType: 'image/png',
       })

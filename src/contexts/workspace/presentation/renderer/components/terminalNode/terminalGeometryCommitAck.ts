@@ -4,7 +4,10 @@ import type {
   TerminalGeometryCommitReason,
   TerminalGeometryCommitResult,
 } from '@shared/contracts/dto'
-import { getTerminalGeometryCommitRequest } from './terminalGeometryCoordinator'
+import {
+  getTerminalGeometryCommitRequest,
+  noteTerminalGeometryCommitRequest,
+} from './terminalGeometryCoordinator'
 import { TERMINAL_GEOMETRY_ACK_TIMEOUT_MS } from '@shared/runtime/terminalGeometryTimeouts'
 
 function normalizeGeometryRevision(value: number | null | undefined): number | null {
@@ -102,6 +105,9 @@ export async function requestTerminalGeometryCommitAck({
     reason,
     geometryRevision: revision,
   })
+  if (terminal && revision !== null) {
+    noteTerminalGeometryCommitRequest(terminal, revision, { cols, rows, reason })
+  }
   return {
     revision,
     result: await waitForTerminalGeometryCommitResult(payload),

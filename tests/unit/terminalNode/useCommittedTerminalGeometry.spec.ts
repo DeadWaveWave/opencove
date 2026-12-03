@@ -9,7 +9,10 @@ import {
   fitTerminalNodeToMeasuredSize,
   refreshTerminalNodeSize,
 } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/syncTerminalNodeSize'
-import { canWriteTerminalOutput } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/terminalGeometryCoordinator'
+import {
+  canWriteTerminalOutput,
+  getTerminalGeometryFailureRecord,
+} from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/terminalGeometryCoordinator'
 
 vi.mock(
   '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/syncTerminalNodeSize',
@@ -73,6 +76,22 @@ describe('commitTerminalGeometryForCurrentSession', () => {
 
     expect(params.lastCommittedPtySizeRef.current).toStrictEqual({ cols: 100, rows: 32 })
     expect(params.scheduleWebglCanvasTransformCleanup).toHaveBeenCalledTimes(1)
+  })
+
+  it('records the caller reason and the error name when a commit throws before it asks the owner', async () => {
+    const params = createCommitParams()
+    const terminal = createTerminalMock()
+    params.terminalRef.current = terminal
+    commitSettledMock.mockRejectedValueOnce(new TypeError('measure failed'))
+
+    await commitTerminalGeometryForCurrentSession(params, 'appearance_commit')
+
+    expect(getTerminalGeometryFailureRecord(terminal)).toMatchObject({
+      reason: 'appearance_commit',
+      cols: null,
+      rows: null,
+      outcome: { kind: 'error', name: 'TypeError' },
+    })
   })
 
   it('keeps the current session geometry when an async commit finishes after session switch', async () => {

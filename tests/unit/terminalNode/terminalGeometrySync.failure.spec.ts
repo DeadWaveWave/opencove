@@ -2,6 +2,7 @@ import { commitInitialTerminalNodeGeometry } from '../../../src/contexts/workspa
 import { createRuntimeInitialGeometryCommitter } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/useTerminalRuntimeSession.initialGeometry'
 import {
   canWriteTerminalOutput,
+  getTerminalGeometryFailureRecord,
   hasTerminalGeometryCommitFailed,
 } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/terminalGeometryCoordinator'
 import {
@@ -102,5 +103,47 @@ describe('unconfirmed terminal geometry', () => {
     expect(options.lastCommittedPtySizeRef.current).toEqual({ cols: 100, rows: 30 })
     expect(replacement.resize).not.toHaveBeenCalled()
     expect(canWriteTerminalOutput(terminal as never)).toBe(true)
+  })
+
+  it('records the request and the error name when the acknowledgement throws', async () => {
+    const { terminal, options } = fixture()
+    ptyResize.mockRejectedValueOnce(new RangeError('ack lost'))
+    const commit = createRuntimeInitialGeometryCommitter({
+      ...options,
+      canonicalInitialGeometry: { cols: 80, rows: 24 },
+      preferMeasuredGeometryCommit: true,
+    })
+
+    await expect(commit(null)).resolves.toBeNull()
+
+    expect(getTerminalGeometryFailureRecord(terminal as never)).toMatchObject({
+      reason: 'frame_commit',
+      cols: 65,
+      rows: 44,
+      outcome: { kind: 'error', name: 'RangeError' },
+    })
+  })
+
+  it('names frame_commit for an initial commit that fails before it asks the owner', async () => {
+    const { terminal, options } = fixture()
+    options.fitAddonRef.current = {
+      proposeDimensions: () => {
+        throw new TypeError('fit unavailable')
+      },
+    } as never
+    const commit = createRuntimeInitialGeometryCommitter({
+      ...options,
+      canonicalInitialGeometry: { cols: 80, rows: 24 },
+      preferMeasuredGeometryCommit: true,
+    })
+
+    await expect(commit(null)).resolves.toBeNull()
+
+    expect(getTerminalGeometryFailureRecord(terminal as never)).toMatchObject({
+      reason: 'frame_commit',
+      cols: null,
+      rows: null,
+      outcome: { kind: 'error', name: 'TypeError' },
+    })
   })
 })

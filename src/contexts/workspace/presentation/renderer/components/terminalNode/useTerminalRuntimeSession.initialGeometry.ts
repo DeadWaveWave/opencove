@@ -201,7 +201,7 @@ export function createRuntimeInitialGeometryCommitter({
         geometryRevision,
         shouldCommit: () => isCurrent() && terminalRef.current === terminal,
       })
-    } catch {
+    } catch (error) {
       if (
         !isCurrent() ||
         terminalRef.current !== terminal ||
@@ -216,7 +216,10 @@ export function createRuntimeInitialGeometryCommitter({
       }
       lastCommittedPtySizeRef.current = null
       if (terminal && geometryRevision !== null) {
-        markTerminalGeometryCommitFailed(terminal, geometryRevision)
+        markTerminalGeometryCommitFailed(terminal, geometryRevision, {
+          reason: 'frame_commit',
+          error,
+        })
       }
       return null
     }

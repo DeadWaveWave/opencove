@@ -24,7 +24,11 @@ import type { ResizeEdges } from '../../utils/nodeFrameResize'
 
 interface TerminalNodeFrameProps {
   linkOptions?: TerminalLinkHostOptions
-  geometryFeedback?: React.ReactNode
+  /**
+   * Floats over the top edge of the body without taking layout space: a notice here must never
+   * change the size of the box the terminal fits into.
+   */
+  overlay?: React.ReactNode
   title: string
   fixedTitlePrefix?: string | null
   kind: WorkspaceNodeKind
@@ -111,7 +115,7 @@ function RecoveryAction({
 
 export function TerminalNodeFrame({
   linkOptions,
-  geometryFeedback,
+  overlay,
   title,
   fixedTitlePrefix,
   kind,
@@ -196,6 +200,15 @@ export function TerminalNodeFrame({
       onPointerUp={handleTerminalBodyPointerUp}
       onClickCapture={event => {
         if (event.button !== 0) {
+          return
+        }
+
+        // The geometry notice owns its clicks: it neither releases terminal focus nor selects the
+        // node. Find shares its overlay stack but keeps the frame's click handling.
+        if (
+          event.target instanceof Element &&
+          event.target.closest('.terminal-node__geometry-feedback')
+        ) {
           return
         }
 
@@ -363,7 +376,6 @@ export function TerminalNodeFrame({
         </div>
       ) : null}
 
-      {geometryFeedback}
       <WindowPlate />
       <div
         className="terminal-node__body"
@@ -385,21 +397,24 @@ export function TerminalNodeFrame({
           sessionId={sessionId}
           options={linkOptions ?? {}}
         />
-        <TerminalNodeFindBar
-          isOpen={find.isOpen}
-          query={find.query}
-          resultIndex={find.resultIndex}
-          resultCount={find.resultCount}
-          caseSensitive={find.caseSensitive}
-          useRegex={find.useRegex}
-          terminalElementId={terminalElementId}
-          onQueryChange={onFindQueryChange}
-          onFindNext={onFindNext}
-          onFindPrevious={onFindPrevious}
-          onClose={onFindClose}
-          onToggleCaseSensitive={onFindToggleCaseSensitive}
-          onToggleUseRegex={onFindToggleUseRegex}
-        />
+        <div className="terminal-node__overlay-layer">
+          {overlay}
+          <TerminalNodeFindBar
+            isOpen={find.isOpen}
+            query={find.query}
+            resultIndex={find.resultIndex}
+            resultCount={find.resultCount}
+            caseSensitive={find.caseSensitive}
+            useRegex={find.useRegex}
+            terminalElementId={terminalElementId}
+            onQueryChange={onFindQueryChange}
+            onFindNext={onFindNext}
+            onFindPrevious={onFindPrevious}
+            onClose={onFindClose}
+            onToggleCaseSensitive={onFindToggleCaseSensitive}
+            onToggleUseRegex={onFindToggleUseRegex}
+          />
+        </div>
 
         {isRecoveringAgentOutput ? (
           <div className="terminal-node__recovering" role="status">
