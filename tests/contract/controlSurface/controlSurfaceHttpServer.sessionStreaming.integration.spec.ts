@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto'
 import WebSocket from 'ws'
 import { describe, expect, it } from 'vitest'
 import { registerControlSurfaceHttpServer } from '../../../src/app/main/controlSurface/controlSurfaceHttpServer'
+import { resolveRuntimeWindowsPty } from '../../../src/platform/terminal/presentation/runtimeWindowsPty'
 import type { TerminalSessionStateEvent } from '../../../src/shared/contracts/dto'
 import type { ControlSurfacePtyRuntime } from '../../../src/app/main/controlSurface/handlers/sessionPtyRuntime'
 import { createApprovedWorkspaceStoreForPath } from '../../../src/contexts/workspace/infrastructure/approval/ApprovedWorkspaceStoreCore'
@@ -339,6 +340,8 @@ describe('Control Surface HTTP server (session streaming integration)', () => {
       expect(presentationSnapshot.data.value?.cols).toBe(100)
       expect(presentationSnapshot.data.value?.rows).toBe(32)
       expect(presentationSnapshot.data.value?.serializedScreen).toContain('presentation-ready')
+      // The Worker states the ConPTY its own mirror parses with (null off Windows), never omits it.
+      expect(presentationSnapshot.data.value?.windowsPty).toEqual(resolveRuntimeWindowsPty())
 
       const controllerStatePromise = waitForMessage<{ type: string; state: string }>(
         controller,
