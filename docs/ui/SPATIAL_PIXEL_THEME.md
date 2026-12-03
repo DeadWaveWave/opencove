@@ -181,8 +181,8 @@ world, under every window and the effects layer.
   the context, then WebGL takes over again. The wall uses one WebGL context and releases it on
   unmount.
 - Ambient motion follows the decorative scheduler: 30fps focused; one still frame and no frame
-  loop while the window is not the focused one (main's `blur`, `minimize` and `hide` count, not only
-  `document.hasFocus()`); none while hidden or with reduced motion (a still wall). Focus resumes
+  loop while the window is not the focused one (the window's focus as main reports it: `blur`,
+  `minimize` and `hide` count, and a Website view holding the keyboard does not); none while hidden or with reduced motion (a still wall). Focus resumes
   from the still frame. A pan, zoom or window move repaints on the next display frame so the wall
   never trails the windows.
 - First frame (5.5): the wall host itself paints a static CSS grid of the theme's cells and seams,

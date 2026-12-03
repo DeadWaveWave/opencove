@@ -342,9 +342,13 @@ describe('activatePreferredTerminalRenderer', () => {
     } =
       await import('../../../src/contexts/workspace/presentation/renderer/components/terminalNode/preferredRenderer')
     const terminals = Array.from({ length: 3 }, () =>
-      activatePreferredTerminalRenderer({ loadAddon: vi.fn() } as never, 'codex', {
-        terminalKind: 'terminal',
-      }),
+      activatePreferredTerminalRenderer(
+        { loadAddon: vi.fn(), rows: 24, refresh: vi.fn() } as never,
+        'codex',
+        {
+          terminalKind: 'terminal',
+        },
+      ),
     )
     expect(getDemotableWebglRendererCountForTests()).toBe(3)
 

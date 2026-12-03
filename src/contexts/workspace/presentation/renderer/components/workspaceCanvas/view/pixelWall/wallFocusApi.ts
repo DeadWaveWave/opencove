@@ -8,17 +8,20 @@ declare global {
 /**
  * Whether the window is the one the user is working in, for the wall's frame loop.
  *
- * Main knows best (a smaller app in front of OpenCove, minimise and hide never make the page
- * hidden); the document's own focus covers the browser build and a focus that moves away
- * without main hearing of it. The window counts as in front only while both agree. It is in
+ * The window's focus, as main reports it, is the only source: it sees a smaller app in front,
+ * minimise and hide, and it stays on while a Website node's view holds the keyboard (which takes
+ * document focus away from this page). The browser build supplies the same bridge from the
+ * document's focus. Only without a bridge does the document's own focus decide. The window is in
  * front until main answers, so a slow answer never starts the wall dark.
  */
 export function observeWallFocus(onChange: (focused: boolean) => void): {
   isFocused: () => boolean
   dispose: () => void
 } {
-  let documentFocused = typeof document === 'undefined' || document.hasFocus()
-  let mainFocused = true
+  const windowChrome = window.opencoveApi?.windowChrome
+  const hasBridge =
+    typeof windowChrome?.onFocusChange === 'function' && typeof windowChrome.getFocus === 'function'
+  let focused = hasBridge || typeof document === 'undefined' ? true : document.hasFocus()
   let reported = true
 
   const compute = (): boolean => {
@@ -26,7 +29,7 @@ export function observeWallFocus(onChange: (focused: boolean) => void): {
     if (window.opencoveApi?.meta?.isTest && !window.__opencovePixelWallRealFocus) {
       return true
     }
-    return documentFocused && mainFocused
+    return focused
   }
   const sync = (): void => {
     const next = compute()
@@ -35,41 +38,48 @@ export function observeWallFocus(onChange: (focused: boolean) => void): {
       onChange(next)
     }
   }
-  const onDocumentFocus = (): void => {
-    documentFocused = document.hasFocus()
-    sync()
+  reported = compute()
+
+  let disposed = false
+  if (!hasBridge || !windowChrome) {
+    const onDocumentFocus = (): void => {
+      focused = document.hasFocus()
+      sync()
+    }
+    window.addEventListener('focus', onDocumentFocus)
+    window.addEventListener('blur', onDocumentFocus)
+    return {
+      isFocused: () => reported,
+      dispose: () => {
+        disposed = true
+        window.removeEventListener('focus', onDocumentFocus)
+        window.removeEventListener('blur', onDocumentFocus)
+      },
+    }
   }
 
-  window.addEventListener('focus', onDocumentFocus)
-  window.addEventListener('blur', onDocumentFocus)
-
-  const windowChrome = window.opencoveApi?.windowChrome
-  let disposed = false
   // A change that lands while the first answer is in flight is newer than that answer.
   let hasChanged = false
-  const unsubscribe = windowChrome?.onFocusChange?.(state => {
+  const unsubscribe = windowChrome.onFocusChange(state => {
     hasChanged = true
-    mainFocused = state.isFocused
+    focused = state.isFocused
     sync()
   })
   void windowChrome
-    ?.getFocus?.()
+    .getFocus()
     .then(state => {
       if (!disposed && !hasChanged) {
-        mainFocused = state.isFocused
+        focused = state.isFocused
         sync()
       }
     })
     .catch(() => undefined)
 
-  reported = compute()
   return {
     isFocused: () => reported,
     dispose: () => {
       disposed = true
-      unsubscribe?.()
-      window.removeEventListener('focus', onDocumentFocus)
-      window.removeEventListener('blur', onDocumentFocus)
+      unsubscribe()
     },
   }
 }

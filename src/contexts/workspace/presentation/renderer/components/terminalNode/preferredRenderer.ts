@@ -104,6 +104,11 @@ function requiresWebglRenderer(
   return terminalProvider === 'opencode' && options.terminalKind === 'agent'
 }
 
+/** @internal Test seam: how many live WebGL renderers could give their slot up. */
+export function getDemotableWebglRendererCountForTests(): number {
+  return demotableWebglRenderers.size
+}
+
 /** @internal Test seam: only specs call this. */
 export function resetPreferredTerminalRendererStateForTests(): void {
   activeWebglRendererCount = 0
