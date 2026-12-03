@@ -30,6 +30,8 @@ export function restorePlatform(originalPlatform: string) {
   vi.restoreAllMocks()
   vi.doUnmock('node:child_process')
   vi.doUnmock('electron')
+  vi.doUnmock('node:fs/promises')
+  vi.unstubAllEnvs()
   vi.resetModules()
   Object.defineProperty(process, 'platform', {
     value: originalPlatform,

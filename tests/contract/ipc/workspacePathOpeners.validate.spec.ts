@@ -26,6 +26,16 @@ describe('workspace path opener validation', () => {
       openerId: 'terminal',
     })
 
+    expect(
+      normalizeOpenWorkspacePathPayload({
+        path: '/tmp/cove-approved-workspace/project',
+        openerId: 'wezterm',
+      }),
+    ).toEqual({
+      path: '/tmp/cove-approved-workspace/project',
+      openerId: 'wezterm',
+    })
+
     try {
       normalizeOpenWorkspacePathPayload({
         path: '/tmp/cove-approved-workspace/project',

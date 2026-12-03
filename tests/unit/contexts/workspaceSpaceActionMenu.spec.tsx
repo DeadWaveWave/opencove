@@ -108,6 +108,23 @@ describe('WorkspaceSpaceActionMenu', () => {
     expect(labels).toEqual(['Finder', 'Terminal', 'Android Studio', 'Cursor', 'Zed'])
   })
 
+  it('ranks WezTerm right after Finder, with the terminals', () => {
+    renderMenu([
+      { id: 'zed', label: 'Zed' },
+      { id: 'wezterm', label: 'WezTerm' },
+      { id: 'finder', label: 'Finder' },
+      { id: 'android-studio', label: 'Android Studio' },
+    ])
+
+    fireEvent.mouseEnter(screen.getByTestId('workspace-space-action-open'))
+
+    const submenu = screen.getByTestId('workspace-space-action-open-menu')
+    const labels = within(submenu)
+      .getAllByRole('button')
+      .map(button => button.textContent?.trim())
+    expect(labels).toEqual(['Finder', 'WezTerm', 'Android Studio', 'Zed'])
+  })
+
   it('keeps a hover-opened submenu alive while the pointer moves into it, then closes it', () => {
     renderMenu([
       { id: 'finder', label: 'Finder' },
