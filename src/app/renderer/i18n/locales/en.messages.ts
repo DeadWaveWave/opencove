@@ -140,6 +140,7 @@ export const enMessages = {
     program_not_found: 'program not found',
     permission_denied: 'permission denied',
     unsupported_program: "use the program's .exe",
+    relative_program: 'use a full path or a command name',
     no_match: 'no matching file',
     start_failed: 'it could not start',
   },

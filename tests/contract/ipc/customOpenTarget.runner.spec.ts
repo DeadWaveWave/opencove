@@ -25,7 +25,9 @@ async function loadRunner(
   options: {
     directoryNames?: string[]
     spawnOutcome?: SpawnOutcome
-    pathCommands?: string[]
+    /** The PATH variable the runner sees, and the files that exist in it. */
+    pathVariable?: string
+    existingFiles?: string[]
     macApplications?: string[]
     readdirNeverResolves?: boolean
   } = {},
@@ -51,11 +53,11 @@ async function loadRunner(
       args: string[],
       callback: (error: Error | null, stdout?: string, stderr?: string) => void,
     ) => {
-      if (file === 'which' && (options.pathCommands ?? []).includes(args[0])) {
-        callback(null, `/usr/bin/${args[0]}`, '')
+      if (file === 'open') {
+        callback(new Error('open must be called by its absolute path'))
         return
       }
-      if (file === 'open' && args[0] === '-Ra') {
+      if (file === '/usr/bin/open' && args[0] === '-Ra') {
         if ((options.macApplications ?? []).includes(args[1])) {
           callback(null, '', '')
           return
@@ -63,7 +65,7 @@ async function loadRunner(
         callback(new Error('not found'))
         return
       }
-      if (file === 'open') {
+      if (file === '/usr/bin/open') {
         callback(null, '', '')
         return
       }
@@ -97,7 +99,17 @@ async function loadRunner(
 
   const runner =
     await import('../../../src/contexts/workspace/infrastructure/openers/customOpenTargetRunner')
-  return { ...runner, spawn, execFile, readdir, stat, access }
+  const environment = {
+    platform: platform as NodeJS.Platform,
+    env: { PATH: options.pathVariable ?? '' },
+    isFile: async (path: string) => (options.existingFiles ?? []).includes(path),
+  }
+  const runOpenTarget = (
+    openTarget: OpenTarget,
+    context: Parameters<typeof runner.runOpenTarget>[1],
+    overrides: Partial<typeof environment> = {},
+  ) => runner.runOpenTarget(openTarget, context, { ...environment, ...overrides })
+  return { ...runner, runOpenTarget, spawn, execFile, readdir, stat, access }
 }
 
 describe('custom open target runner', () => {
@@ -134,15 +146,18 @@ describe('custom open target runner', () => {
       )
     })
 
-    it('resolves a bare program name through the OS, not through cmd.exe', async () => {
-      const { runOpenTarget, spawn } = await loadRunner('win32')
+    it('resolves a bare program name on PATH itself, not through cmd.exe', async () => {
+      const { runOpenTarget, spawn } = await loadRunner('win32', {
+        pathVariable: 'C:\\Tools;C:\\Apps',
+        existingFiles: ['C:\\Apps\\rider64.exe'],
+      })
 
       await runOpenTarget(target({ program: 'rider64.exe', args: ['{path}'] }), {
         path: 'C:\\work\\app',
       })
 
       expect(spawn).toHaveBeenCalledWith(
-        'rider64.exe',
+        'C:\\Apps\\rider64.exe',
         ['C:\\work\\app'],
         expect.objectContaining({ shell: false }),
       )
@@ -204,7 +219,7 @@ describe('custom open target runner', () => {
       })
 
       expect(execFile).toHaveBeenCalledWith(
-        'open',
+        '/usr/bin/open',
         ['-a', '/Applications/Rider.app', '/Users/dev/app'],
         expect.any(Function),
       )
@@ -227,14 +242,15 @@ describe('custom open target runner', () => {
 
     it('tries a bare name as a PATH command first', async () => {
       const { runOpenTarget, spawn, execFile } = await loadRunner('darwin', {
-        pathCommands: ['code'],
+        pathVariable: '/usr/local/bin:/usr/bin',
+        existingFiles: ['/usr/local/bin/code'],
         macApplications: ['code'],
       })
 
       await runOpenTarget(target({ program: 'code' }), { path: '/p' })
 
-      expect(spawn).toHaveBeenCalledWith('code', ['/p'], expect.anything())
-      expect(execFile).not.toHaveBeenCalledWith('open', expect.anything(), expect.anything())
+      expect(spawn).toHaveBeenCalledWith('/usr/local/bin/code', ['/p'], expect.anything())
+      expect(execFile).not.toHaveBeenCalled()
     })
 
     it('then falls back to open -a for a bare application name', async () => {
@@ -245,7 +261,11 @@ describe('custom open target runner', () => {
       await runOpenTarget(target({ program: 'Rider' }), { path: '/p' })
 
       expect(spawn).not.toHaveBeenCalled()
-      expect(execFile).toHaveBeenCalledWith('open', ['-a', 'Rider', '/p'], expect.any(Function))
+      expect(execFile).toHaveBeenCalledWith(
+        '/usr/bin/open',
+        ['-a', 'Rider', '/p'],
+        expect.any(Function),
+      )
     })
 
     it('reports a bare name that is neither a command nor an application', async () => {
@@ -263,7 +283,11 @@ describe('custom open target runner', () => {
     it('reports a .app that open cannot find', async () => {
       const { runOpenTarget, execFile } = await loadRunner('darwin')
       execFile.mockImplementationOnce((_file, _args, callback) => {
-        callback(new Error('Unable to find application'))
+        callback(
+          Object.assign(new Error('exit 1'), {
+            stderr: "Unable to find application named 'Gone'",
+          }),
+        )
       })
 
       await expect(
@@ -291,11 +315,14 @@ describe('custom open target runner', () => {
     })
 
     it('spawns a PATH command by name', async () => {
-      const { runOpenTarget, spawn } = await loadRunner('linux')
+      const { runOpenTarget, spawn } = await loadRunner('linux', {
+        pathVariable: '/usr/local/bin:/usr/bin',
+        existingFiles: ['/usr/bin/code'],
+      })
 
       await runOpenTarget(target({ program: 'code', args: ['{path}'] }), { path: '/p' })
 
-      expect(spawn).toHaveBeenCalledWith('code', ['/p'], expect.anything())
+      expect(spawn).toHaveBeenCalledWith('/usr/bin/code', ['/p'], expect.anything())
     })
 
     it.each([
@@ -451,6 +478,210 @@ describe('custom open target runner', () => {
       vi.resetModules()
       const without = await loadRunner('linux', { directoryNames: ['App.txt'] })
       expect(await without.listCustomPathOpeners(targets, { path: '/p' })).toEqual([])
+    })
+  })
+
+  describe('program resolution (nothing is looked up in the opened folder)', () => {
+    it('never runs a planted <folder>/code on POSIX', async () => {
+      const { runOpenTarget, spawn } = await loadRunner('linux', {
+        pathVariable: '/usr/local/bin:/usr/bin',
+        existingFiles: ['/work/app/code'],
+      })
+
+      await expect(
+        runOpenTarget(target({ program: 'code' }), { path: '/work/app' }),
+      ).rejects.toMatchObject({ params: { reason: 'program_not_found' } })
+      expect(spawn).not.toHaveBeenCalled()
+    })
+
+    it('never runs a planted <folder>\\code.exe on Windows', async () => {
+      const { runOpenTarget, spawn } = await loadRunner('win32', {
+        pathVariable: 'C:\\Tools',
+        existingFiles: ['C:\\work\\app\\code.exe', 'C:\\work\\app\\code.com'],
+      })
+
+      await expect(
+        runOpenTarget(target({ program: 'code' }), { path: 'C:\\work\\app' }),
+      ).rejects.toMatchObject({ params: { reason: 'program_not_found' } })
+      await expect(
+        runOpenTarget(target({ program: 'code.exe' }), { path: 'C:\\work\\app' }),
+      ).rejects.toMatchObject({ params: { reason: 'program_not_found' } })
+      expect(spawn).not.toHaveBeenCalled()
+    })
+
+    it('skips empty and relative PATH entries and never asks about the folder', async () => {
+      const isFile = vi.fn(async () => true)
+      const { runOpenTarget, spawn } = await loadRunner('linux', {
+        pathVariable: ':.:bin:./x::/opt/tools',
+      })
+
+      await runOpenTarget(target({ program: 'code' }), { path: '/work/app' }, { isFile })
+
+      expect(isFile).toHaveBeenCalledTimes(1)
+      expect(isFile).toHaveBeenCalledWith('/opt/tools/code')
+      expect(spawn).toHaveBeenCalledWith('/opt/tools/code', expect.anything(), expect.anything())
+    })
+
+    it('uses the absolute path it found, with the opened folder as the working directory', async () => {
+      const { runOpenTarget, spawn } = await loadRunner('linux', {
+        pathVariable: '/usr/bin',
+        existingFiles: ['/usr/bin/code'],
+      })
+
+      await runOpenTarget(target({ program: 'code' }), { path: '/work/app' })
+
+      expect(spawn).toHaveBeenCalledWith(
+        '/usr/bin/code',
+        ['/work/app'],
+        expect.objectContaining({ cwd: '/work/app' }),
+      )
+    })
+
+    it.each([
+      ['linux', 'bin/tool.sh'],
+      ['linux', './tool'],
+      ['linux', '../tool'],
+      ['linux', '~/bin/tool'],
+      ['darwin', 'tools/Rider.app'],
+      ['win32', 'bin\\tool.exe'],
+      ['win32', '.\\tool.exe'],
+    ])('refuses the relative path %s on %s without running anything', async (platform, program) => {
+      const { runOpenTarget, spawn, execFile } = await loadRunner(platform, {
+        pathVariable: '/usr/bin',
+        existingFiles: ['/work/app/bin/tool.sh', '/work/app/tool'],
+      })
+
+      await expect(runOpenTarget(target({ program }), { path: '/work/app' })).rejects.toMatchObject(
+        { code: 'workspace.open_target_failed', params: { reason: 'relative_program' } },
+      )
+      expect(spawn).not.toHaveBeenCalled()
+      expect(execFile).not.toHaveBeenCalled()
+    })
+
+    it('Windows: a bare name tries .exe before .com, directory by directory', async () => {
+      const both = await loadRunner('win32', {
+        pathVariable: 'C:\\Tools',
+        existingFiles: ['C:\\Tools\\code.com', 'C:\\Tools\\code.exe'],
+      })
+      await both.runOpenTarget(target({ program: 'code' }), { path: 'C:\\w' })
+      expect(both.spawn).toHaveBeenCalledWith(
+        'C:\\Tools\\code.exe',
+        expect.anything(),
+        expect.anything(),
+      )
+
+      vi.resetModules()
+      const onlyCom = await loadRunner('win32', {
+        pathVariable: 'C:\\Tools;C:\\Apps',
+        existingFiles: ['C:\\Tools\\code.com', 'C:\\Apps\\code.exe'],
+      })
+      await onlyCom.runOpenTarget(target({ program: 'code' }), { path: 'C:\\w' })
+      expect(onlyCom.spawn).toHaveBeenCalledWith(
+        'C:\\Tools\\code.com',
+        expect.anything(),
+        expect.anything(),
+      )
+    })
+
+    it('Windows: a bare name that is on PATH only as .cmd is "not found", never run', async () => {
+      const { runOpenTarget, spawn } = await loadRunner('win32', {
+        pathVariable: 'C:\\Tools',
+        existingFiles: ['C:\\Tools\\code.cmd', 'C:\\Tools\\code.bat'],
+      })
+
+      await expect(
+        runOpenTarget(target({ program: 'code' }), { path: 'C:\\w' }),
+      ).rejects.toMatchObject({ params: { reason: 'program_not_found' } })
+      expect(spawn).not.toHaveBeenCalled()
+    })
+
+    it('Windows: reads PATH whatever the case of the variable name', async () => {
+      const { runOpenTarget, spawn } = await loadRunner('win32', {
+        existingFiles: ['C:\\Tools\\code.exe'],
+      })
+
+      await runOpenTarget(
+        target({ program: 'code' }),
+        { path: 'C:\\w' },
+        { env: { Path: 'C:\\Tools' } },
+      )
+
+      expect(spawn).toHaveBeenCalledWith(
+        'C:\\Tools\\code.exe',
+        expect.anything(),
+        expect.anything(),
+      )
+    })
+  })
+
+  describe('macOS details', () => {
+    it.each(['/Applications/Rider.app/', '/Applications/Rider.APP', 'Rider.app/'])(
+      'opens %s with open -a, as an application bundle',
+      async program => {
+        const { runOpenTarget, execFile, spawn } = await loadRunner('darwin')
+
+        await runOpenTarget(target({ program }), { path: '/p' })
+
+        expect(spawn).not.toHaveBeenCalled()
+        expect(execFile).toHaveBeenCalledWith(
+          '/usr/bin/open',
+          ['-a', expect.stringMatching(/Rider\.app/i), '/p'],
+          expect.any(Function),
+        )
+      },
+    )
+
+    it('treats a name with a dot but no separator as a bare name: PATH first, then open -a', async () => {
+      const fromPath = await loadRunner('darwin', {
+        pathVariable: '/usr/bin',
+        existingFiles: ['/usr/bin/foo.bar'],
+      })
+      await fromPath.runOpenTarget(target({ program: 'foo.bar' }), { path: '/p' })
+      expect(fromPath.spawn).toHaveBeenCalledWith('/usr/bin/foo.bar', ['/p'], expect.anything())
+
+      vi.resetModules()
+      const fromOpen = await loadRunner('darwin', { macApplications: ['Rider 2025.3'] })
+      await fromOpen.runOpenTarget(target({ program: 'Rider 2025.3' }), { path: '/p' })
+      expect(fromOpen.spawn).not.toHaveBeenCalled()
+      expect(fromOpen.execFile).toHaveBeenCalledWith(
+        '/usr/bin/open',
+        ['-a', 'Rider 2025.3', '/p'],
+        expect.any(Function),
+      )
+    })
+
+    it('says "not found" only when open says it cannot find the application', async () => {
+      const { runOpenTarget, execFile } = await loadRunner('darwin')
+      execFile.mockImplementationOnce((_file, _args, callback) => {
+        callback(Object.assign(new Error('exit 1'), { stderr: 'The file /p does not exist.' }))
+      })
+
+      await expect(
+        runOpenTarget(target({ program: '/Applications/Rider.app' }), { path: '/p' }),
+      ).rejects.toMatchObject({ params: { reason: 'start_failed' } })
+    })
+  })
+
+  describe('launch details', () => {
+    it('detaches the child from Main so it cannot keep Main alive', async () => {
+      const { runOpenTarget, spawn } = await loadRunner('linux')
+
+      await runOpenTarget(target(), { path: '/p' })
+
+      const child = spawn.mock.results[0].value as { unref: ReturnType<typeof vi.fn> }
+      expect(child.unref).toHaveBeenCalledTimes(1)
+    })
+
+    it('fills {projectRoot} with the folder when the caller gives no project', async () => {
+      const { runOpenTarget, spawn } = await loadRunner('linux')
+
+      await runOpenTarget(target({ args: ['--root', '{projectRoot}'] }), { path: '/work/app' })
+
+      expect(spawn).toHaveBeenCalledWith(
+        '/opt/rider/bin/rider.sh',
+        ['--root', '/work/app'],
+        expect.anything(),
+      )
     })
   })
 })

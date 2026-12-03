@@ -74,6 +74,8 @@ Settings > Open in lets the user add programs to a Space's Open in menu. A targe
 
 The list is device-local and owned by Main (`open-targets.json` in userData). It is written only by the desktop main frame (`workspace:write-open-targets`), is never part of synced state, `sync.writeState`, the control surface, the CLI or the Web UI, and a Web UI or session grant can neither add nor run a target. Running one sends only the stored id; the program and arguments always come from the store.
 
+A program is a full path or a bare command name. A relative path with a separator (`./code`, `bin\\tool.exe`) is refused when saving and when running. Main itself looks a bare name up on `PATH` (empty and relative entries skipped, never the current folder; on Windows only `.exe`, then `.com`); on macOS `.app` bundles go through `/usr/bin/open -a`. Custom targets are offered and run only for Spaces on this machine (no mount, or the local endpoint of a Worker running here); a Space on a remote endpoint or a remote Home Worker shows only the built-in openers, decided by Main from `mountTarget.resolve`, not by the renderer.
+
 ## Current Limits
 
 - 没有文件系统 watcher；目录刷新依赖用户触发或调用方重新读取。

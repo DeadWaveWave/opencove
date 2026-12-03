@@ -27,14 +27,33 @@ describe('useSpacePathOpeners and custom open targets', () => {
     ])
 
     const { result } = renderHook(() =>
-      useSpacePathOpeners(menu, { path: '/work/app', projectRoot: '/work' }),
+      useSpacePathOpeners(menu, { path: '/work/app', projectRoot: '/work', mountId: null }),
     )
 
     await waitFor(() => expect(result.current).toHaveLength(2))
-    expect(listPathOpeners).toHaveBeenCalledWith({ path: '/work/app', projectRoot: '/work' })
+    expect(listPathOpeners).toHaveBeenCalledWith({
+      path: '/work/app',
+      projectRoot: '/work',
+      mountId: null,
+    })
   })
 
-  it('does not send a folder for a Space on another machine, so no custom target shows', async () => {
+  it('sends the mount of the Space, so that Main can tell whether it is on this computer', async () => {
+    const listPathOpeners = installList()
+
+    renderHook(() =>
+      useSpacePathOpeners(menu, { path: '/work/app', projectRoot: '/work', mountId: 'mount-1' }),
+    )
+
+    await waitFor(() => expect(listPathOpeners).toHaveBeenCalledTimes(1))
+    expect(listPathOpeners).toHaveBeenCalledWith({
+      path: '/work/app',
+      projectRoot: '/work',
+      mountId: 'mount-1',
+    })
+  })
+
+  it('asks for the detected apps only when the menu has no Space to ask about', async () => {
     const listPathOpeners = installList([{ id: 'finder', label: 'Finder' }])
 
     renderHook(() => useSpacePathOpeners(menu, null))
@@ -46,7 +65,8 @@ describe('useSpacePathOpeners and custom open targets', () => {
   it('asks again when the folder changes while the menu stays open', async () => {
     const listPathOpeners = installList()
     const { rerender } = renderHook(
-      ({ path }: { path: string }) => useSpacePathOpeners(menu, { path, projectRoot: '/work' }),
+      ({ path }: { path: string }) =>
+        useSpacePathOpeners(menu, { path, projectRoot: '/work', mountId: null }),
       { initialProps: { path: '/work/a' } },
     )
     await waitFor(() => expect(listPathOpeners).toHaveBeenCalledTimes(1))
@@ -56,6 +76,10 @@ describe('useSpacePathOpeners and custom open targets', () => {
     })
 
     await waitFor(() => expect(listPathOpeners).toHaveBeenCalledTimes(2))
-    expect(listPathOpeners).toHaveBeenLastCalledWith({ path: '/work/b', projectRoot: '/work' })
+    expect(listPathOpeners).toHaveBeenLastCalledWith({
+      path: '/work/b',
+      projectRoot: '/work',
+      mountId: null,
+    })
   })
 })

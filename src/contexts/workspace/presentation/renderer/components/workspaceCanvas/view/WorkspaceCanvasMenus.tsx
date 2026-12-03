@@ -76,14 +76,17 @@ export function WorkspaceCanvasMenus({
   const { activeMenuSpace, canCreateWorktreeForActiveMenuSpace } = useWorkspaceCanvasSpaceMenuState(
     { spaceActionMenu, spaces, workspacePath },
   )
-  // Main offers custom targets only for folders it has approved on this computer, so a Space on
-  // another machine gets none there (the renderer cannot tell a local mount from a remote one).
+  // Main decides from the mount whether the Space is on this computer; the renderer cannot.
   const pathOpenerScope = React.useMemo(() => {
     if (activeMenuSpace === null) {
       return null
     }
     const directory = activeMenuSpace.directoryPath.trim()
-    return { path: directory.length > 0 ? directory : workspacePath, projectRoot: workspacePath }
+    return {
+      path: directory.length > 0 ? directory : workspacePath,
+      projectRoot: workspacePath,
+      mountId: activeMenuSpace.targetMountId ?? null,
+    }
   }, [activeMenuSpace, workspacePath])
   const availablePathOpeners = useSpacePathOpeners(spaceActionMenu, pathOpenerScope)
   const isAnyMenuOpen = contextMenu !== null || spaceActionMenu !== null
@@ -192,11 +195,14 @@ export function WorkspaceCanvasMenus({
           try {
             await spaceCommands.openPath(activeMenuSpace.id, openerId)
           } catch (error) {
-            const reason = readOpenTargetFailureReason(error)
             const opener = availablePathOpeners.find(candidate => candidate.id === openerId)
-            if (opener?.kind !== 'custom' || reason === null) {
+            if (opener?.kind !== 'custom') {
               throw error
             }
+
+            // Any other failure of a custom target (a refused request, a lost Worker) reads as
+            // "could not start": the user asked for a program to run and it did not.
+            const reason = readOpenTargetFailureReason(error) ?? 'start_failed'
 
             shell.showMessage?.(
               t('messages.openTargetFailed', {

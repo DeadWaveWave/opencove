@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   OPEN_TARGET_LIMITS,
+  classifyOpenTargetProgram,
   collectOpenTargetMatchGlobs,
   expandOpenTargetArgs,
   matchOpenTargetGlob,
+  matchesOpenTargetGlob,
   normalizeStoredOpenTargets,
   parseOpenTargetArg,
   validateOpenTargets,
@@ -282,5 +284,113 @@ describe('open target {match:} glob', () => {
     expect(matchOpenTargetGlob(['a(1).x', 'a1.x'], 'a(1).x')).toBe('a(1).x')
     expect(matchOpenTargetGlob(['aXb'], 'a.b')).toBeNull()
     expect(matchOpenTargetGlob(['a+b'], 'a+b')).toBe('a+b')
+  })
+})
+
+describe('open target program', () => {
+  it.each([
+    ['code', { kind: 'bare', name: 'code' }],
+    ['Rider 2025.3', { kind: 'bare', name: 'Rider 2025.3' }],
+    ['Foo.app/', { kind: 'bare', name: 'Foo.app' }],
+    ['/usr/bin/code', { kind: 'absolute', path: '/usr/bin/code' }],
+    ['/Applications/Rider.app/', { kind: 'absolute', path: '/Applications/Rider.app' }],
+    ['C:\\tools\\code.exe', { kind: 'absolute', path: 'C:\\tools\\code.exe' }],
+    ['C:/tools/code.exe', { kind: 'absolute', path: 'C:/tools/code.exe' }],
+    ['\\\\server\\share\\code.exe', { kind: 'absolute', path: '\\\\server\\share\\code.exe' }],
+    ['bin/tool.sh', { kind: 'relative' }],
+    ['./tool', { kind: 'relative' }],
+    ['../tool', { kind: 'relative' }],
+    ['~/bin/tool', { kind: 'relative' }],
+    ['bin\\tool.exe', { kind: 'relative' }],
+    ['C:tool.exe', { kind: 'relative' }],
+  ])('classifies %s', (program, expected) => {
+    expect(classifyOpenTargetProgram(program)).toEqual(expected)
+  })
+
+  it.each(['bin/tool.sh', './tool', '..\\tool.exe', '~/bin/tool'])(
+    'refuses the relative program %s at save time',
+    program => {
+      expect(validateOpenTargets([target({ program })])).toEqual({
+        ok: false,
+        errors: [{ index: 0, field: 'program', reason: 'relative_program' }],
+      })
+    },
+  )
+
+  it('drops a stored relative program on read instead of ever running it', () => {
+    const stored = {
+      version: 1,
+      targets: [target({ program: 'bin/tool.sh' }), target({ id: 'b2' })],
+    }
+    expect(normalizeStoredOpenTargets(stored, fixedIds()).map(entry => entry.id)).toEqual(['b2'])
+  })
+})
+
+describe('open target limits and characters', () => {
+  it('accepts a name of 80 characters and refuses 81', () => {
+    const ok = validateOpenTargets([target({ name: 'n'.repeat(OPEN_TARGET_LIMITS.maxName) })])
+    expect(ok.ok).toBe(true)
+    expect(
+      validateOpenTargets([target({ name: 'n'.repeat(OPEN_TARGET_LIMITS.maxName + 1) })]),
+    ).toEqual({
+      ok: false,
+      errors: [{ index: 0, field: 'name', reason: 'too_long' }],
+    })
+  })
+
+  it('refuses DEL and C0 controls in name, program and arguments', () => {
+    for (const bad of ['a\u007fb', 'a\u0000b', 'a\u001bb']) {
+      expect(validateOpenTargets([target({ name: bad })]).ok).toBe(false)
+      expect(validateOpenTargets([target({ program: bad })]).ok).toBe(false)
+      expect(validateOpenTargets([target({ args: [bad] })]).ok).toBe(false)
+    }
+  })
+
+  it('treats a missing enabled as on and only an explicit false as off', () => {
+    const { enabled: _enabled, ...withoutEnabled } = target()
+    const result = validateOpenTargets([withoutEnabled, target({ id: 'b2', enabled: false })])
+    expect(result.ok && result.targets.map(entry => entry.enabled)).toEqual([true, false])
+  })
+
+  it('keeps an id of 64 characters and replaces one of 65', () => {
+    const result = validateOpenTargets(
+      [target({ id: 'a'.repeat(64) }), target({ id: 'b'.repeat(65) })],
+      fixedIds(),
+    )
+    expect(result.ok && result.targets.map(entry => entry.id)).toEqual([
+      'a'.repeat(64),
+      'generated-1',
+    ])
+  })
+
+  it('refuses more than 8 stars in a {match:} glob', () => {
+    expect(parseOpenTargetArg('{match:********}')).not.toBeNull()
+    expect(parseOpenTargetArg('{match:*********}')).toBeNull()
+  })
+})
+
+describe('open target glob matching is linear', () => {
+  it('finishes a 6-star glob on a 120-character name in under 50 ms', () => {
+    const name = 'a'.repeat(120)
+    const started = performance.now()
+    expect(matchesOpenTargetGlob(name, '*a*a*a*a*a*b')).toBe(false)
+    expect(matchOpenTargetGlob([name, `${name}b`], '*a*a*a*a*a*b')).toBe(`${name}b`)
+    expect(performance.now() - started).toBeLessThan(50)
+  })
+
+  it.each([
+    ['App.sln', '*.sln', true],
+    ['APP.SLN', '*.sln', true],
+    ['app.slnx', '*.sln', false],
+    ['a', '?', true],
+    ['ab', '?', false],
+    ['abc', 'a*c', true],
+    ['abbc', 'a*c', true],
+    ['ac', 'a*c', true],
+    ['acb', 'a*c', false],
+    ['', '*', true],
+    ['x', '', false],
+  ])('matches %s against %s: %s', (name, glob, expected) => {
+    expect(matchesOpenTargetGlob(name, glob)).toBe(expected)
   })
 })

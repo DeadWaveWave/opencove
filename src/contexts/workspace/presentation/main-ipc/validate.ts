@@ -17,6 +17,21 @@ import {
 import { createAppError } from '../../../../shared/errors/appError'
 import { parseCustomOpenerId } from '../../domain/openTarget'
 
+function normalizeMountIdValue(value: unknown, channel: string): string | null {
+  if (value === null) {
+    return null
+  }
+
+  const mountId = typeof value === 'string' ? value.trim() : ''
+  if (mountId.length === 0 || mountId.length > 256) {
+    throw createAppError('common.invalid_input', {
+      debugMessage: `Invalid mountId for ${channel}`,
+    })
+  }
+
+  return mountId
+}
+
 function normalizePathValue(value: unknown, channel: string): string {
   const path = typeof value === 'string' ? value.trim() : ''
 
@@ -203,6 +218,9 @@ export function normalizeOpenWorkspacePathPayload(payload: unknown): OpenWorkspa
     ...(record.projectRoot !== undefined
       ? { projectRoot: normalizePathValue(record.projectRoot, 'workspace:open-path') }
       : {}),
+    ...(record.mountId !== undefined
+      ? { mountId: normalizeMountIdValue(record.mountId, 'workspace:open-path') }
+      : {}),
   }
 }
 
@@ -226,6 +244,9 @@ export function normalizeListWorkspacePathOpenersPayload(
       : {}),
     ...(record.projectRoot !== undefined
       ? { projectRoot: normalizePathValue(record.projectRoot, 'workspace:list-path-openers') }
+      : {}),
+    ...(record.mountId !== undefined
+      ? { mountId: normalizeMountIdValue(record.mountId, 'workspace:list-path-openers') }
       : {}),
   }
 }

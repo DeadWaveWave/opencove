@@ -1,9 +1,10 @@
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IpcMainInvokeEvent } from 'electron'
+import { DESKTOP_RENDERER_URL } from '../../support/desktopRendererUrl'
 import { resolveDroppedPath } from '@contexts/filesystem/presentation/main-ipc/droppedPath'
 import { createApprovedWorkspaceStoreForPath } from '@contexts/workspace/infrastructure/approval/ApprovedWorkspaceStoreCore'
 
@@ -13,9 +14,8 @@ vi.mock('electron', () => ({
   BrowserWindow: { fromWebContents: electron.fromWebContents },
 }))
 
-const modulePath = resolve('src/contexts/filesystem/presentation/main-ipc')
 function sender() {
-  const mainFrame = { url: pathToFileURL(resolve(modulePath, '../renderer/index.html')).href }
+  const mainFrame = { url: DESKTOP_RENDERER_URL }
   const webContents = { mainFrame }
   electron.fromWebContents.mockReturnValue({ webContents })
   return { sender: webContents, senderFrame: mainFrame } as unknown as IpcMainInvokeEvent

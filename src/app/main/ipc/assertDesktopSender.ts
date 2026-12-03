@@ -1,10 +1,7 @@
 import { resolve } from 'node:path'
 import { app, BrowserWindow, type IpcMainInvokeEvent } from 'electron'
-import { createAppError } from '../../../../shared/errors/appError'
-import {
-  isAllowedNavigationTarget,
-  resolveDevRendererOrigin,
-} from '../../../../app/main/navigationGuards'
+import { createAppError } from '../../../shared/errors/appError'
+import { isAllowedNavigationTarget, resolveDevRendererOrigin } from '../navigationGuards'
 
 export function assertDesktopSender(event: IpcMainInvokeEvent): BrowserWindow {
   const owner = BrowserWindow.fromWebContents(event.sender)
@@ -20,7 +17,7 @@ export function assertDesktopSender(event: IpcMainInvokeEvent): BrowserWindow {
     )
   ) {
     throw createAppError('common.invalid_input', {
-      debugMessage: 'Native file access requires the desktop application main frame.',
+      debugMessage: 'This action requires the desktop application main frame.',
     })
   }
   return owner

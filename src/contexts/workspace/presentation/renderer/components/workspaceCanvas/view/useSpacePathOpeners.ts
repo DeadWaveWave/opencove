@@ -6,11 +6,13 @@ export interface SpacePathOpenerScope {
   /** The folder of the Space; custom Open in targets are offered for it. */
   path: string
   projectRoot: string
+  /** The Space's `targetMountId`; Main decides whether that mount is on this computer. */
+  mountId: string | null
 }
 
 /**
  * Loads the path openers each time the Space action menu opens; only that menu shows them.
- * Without a scope (a Space on another machine) only the detected apps come back.
+ * Without a scope only the detected apps come back.
  */
 export function useSpacePathOpeners(
   menu: SpaceActionMenuState | null,
@@ -19,6 +21,7 @@ export function useSpacePathOpeners(
   const [openers, setOpeners] = useState<WorkspacePathOpener[]>([])
   const path = scope?.path ?? null
   const projectRoot = scope?.projectRoot ?? null
+  const mountId = scope?.mountId ?? null
 
   useEffect(() => {
     if (menu === null) {
@@ -31,7 +34,7 @@ export function useSpacePathOpeners(
     if (typeof listPathOpeners === 'function') {
       const request =
         path !== null && projectRoot !== null
-          ? listPathOpeners({ path, projectRoot })
+          ? listPathOpeners({ path, projectRoot, mountId })
           : listPathOpeners()
       void request
         .then(result => {
@@ -49,7 +52,7 @@ export function useSpacePathOpeners(
     return () => {
       active = false
     }
-  }, [menu, path, projectRoot])
+  }, [menu, path, projectRoot, mountId])
 
   return openers
 }

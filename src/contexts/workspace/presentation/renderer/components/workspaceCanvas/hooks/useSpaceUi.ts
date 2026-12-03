@@ -130,14 +130,17 @@ export function useWorkspaceCanvasSpaceUi({
       }
 
       const path = resolveSpacePath(spaceId)
-      // Only a custom target uses the project root ({projectRoot}); built-ins are called as before.
+      // Only a custom target uses the project root ({projectRoot}) and the mount, which Main uses to
+      // decide whether the Space is on this computer; built-ins are called as before.
+      const mountId =
+        readDocument().spaces.find(candidate => candidate.id === spaceId)?.targetMountId ?? null
       await openPath(
         openerId.startsWith('custom:')
-          ? { path, openerId, projectRoot: workspacePath }
+          ? { path, openerId, projectRoot: workspacePath, mountId }
           : { path, openerId },
       )
     },
-    [resolveSpacePath, workspacePath],
+    [readDocument, resolveSpacePath, workspacePath],
   )
 
   const openSpaceWorktreeOperation = useCallback(

@@ -124,6 +124,7 @@ export const zhCNMessages = {
     program_not_found: '找不到程序',
     permission_denied: '没有权限',
     unsupported_program: '请改用程序的 .exe 文件',
+    relative_program: '请使用完整路径或命令名',
     no_match: '没有匹配的文件',
     start_failed: '启动失败',
   },

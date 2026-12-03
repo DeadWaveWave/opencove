@@ -167,6 +167,8 @@ export const enSettingsPanel = {
       tooLong: 'Too long.',
       tooMany: 'Too many.',
       invalidCharacters: 'Contains characters that are not allowed.',
+      relativeProgram: 'Use a full path or a command name.',
+      readFailed: 'Could not read the list.',
       saveFailed: 'Could not save the list.',
     },
   },

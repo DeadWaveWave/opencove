@@ -225,4 +225,92 @@ describe('Settings > Open in', () => {
 
     expect(screen.getByTestId('settings-open-in-add')).not.toHaveTextContent('Add')
   })
+
+  it('says the list could not be read when Main fails to read it, and offers no way to save over it', async () => {
+    const { writeOpenTargets, readOpenTargets } = installApi([rider])
+    readOpenTargets.mockRejectedValueOnce(new Error('EBUSY'))
+    await renderSection()
+
+    expect(screen.getByTestId('settings-open-in-unreadable')).toHaveTextContent(
+      'Could not read the list.',
+    )
+    expect(screen.queryByTestId('settings-open-in-add')).toBeNull()
+    expect(screen.queryByTestId('settings-open-in-list')).toBeNull()
+    expect(writeOpenTargets).not.toHaveBeenCalled()
+  })
+
+  it('keeps saying a corrupt list was set aside until a save replaces it', async () => {
+    const { writeOpenTargets } = installApi([], { recoveredFromCorruption: true })
+    await renderSection()
+    expect(screen.getByTestId('settings-open-in-recovered')).toBeVisible()
+
+    fireEvent.click(screen.getByTestId('settings-open-in-add'))
+    fillEditor({ name: 'Notepad', program: 'notepad.exe' })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(writeOpenTargets).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.queryByTestId('settings-open-in-recovered')).toBeNull())
+  })
+
+  it('asks for a full path or a command name when the program is a relative path', async () => {
+    const { writeOpenTargets } = installApi([])
+    await renderSection()
+
+    fireEvent.click(screen.getByTestId('settings-open-in-add'))
+    fillEditor({ name: 'Tool', program: 'bin/tool.sh' })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(document.getElementById('settings-open-in-program-error')).toHaveTextContent(
+      'Use a full path or a command name.',
+    )
+    expect(writeOpenTargets).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['too_many', 'Too many.'],
+    ['invalid_characters', 'Contains characters that are not allowed.'],
+  ])('shows the Main error %s as "%s"', async (reason, message) => {
+    installApi([], {
+      writeResult: { ok: false, errors: [{ index: 0, field: 'args', reason }] },
+    })
+    await renderSection()
+
+    fireEvent.click(screen.getByTestId('settings-open-in-add'))
+    fillEditor({ name: 'X', program: 'x' })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(document.getElementById('settings-open-in-args-error')).toHaveTextContent(message),
+    )
+  })
+
+  it('reads Windows line breaks in the Arguments box as one argument per line', async () => {
+    const { writeOpenTargets } = installApi([])
+    await renderSection()
+
+    fireEvent.click(screen.getByTestId('settings-open-in-add'))
+    fillEditor({ name: 'X', program: 'x', args: '--a\r\n{path}\r\n' })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(writeOpenTargets).toHaveBeenCalledWith({
+        targets: [expect.objectContaining({ args: ['--a', '{path}'] })],
+      }),
+    )
+  })
+
+  it('shows a Main failure to save and keeps the editor open', async () => {
+    const { writeOpenTargets } = installApi([])
+    writeOpenTargets.mockRejectedValueOnce(new Error('disk full'))
+    await renderSection()
+
+    fireEvent.click(screen.getByTestId('settings-open-in-add'))
+    fillEditor({ name: 'X', program: 'x' })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByTestId('settings-open-in-error')).toHaveTextContent(
+      'Could not save the list.',
+    )
+    expect(field('settings-open-in-name').value).toBe('X')
+  })
 })

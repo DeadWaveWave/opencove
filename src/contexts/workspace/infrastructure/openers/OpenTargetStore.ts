@@ -19,23 +19,53 @@ export interface OpenTargetStore {
   write: (targets: OpenTarget[]) => Promise<void>
 }
 
-export function createOpenTargetStoreForPath(filePath: string | (() => string)): OpenTargetStore {
-  const resolvePath = typeof filePath === 'function' ? filePath : () => filePath
-  let pendingWrite: Promise<unknown> = Promise.resolve()
-  let recoveredPending = false
+export interface OpenTargetStoreFs {
+  readFile: (path: string, encoding: 'utf8') => Promise<string>
+  writeFile: (path: string, data: string, encoding: 'utf8') => Promise<void>
+  rename: (from: string, to: string) => Promise<void>
+  rm: (path: string, options: { force: true }) => Promise<void>
+  mkdir: (path: string, options: { recursive: true }) => Promise<unknown>
+}
 
-  const setCorruptFileAside = async (path: string): Promise<void> => {
-    recoveredPending = true
-    await rename(path, `${path}.corrupt-${Date.now()}`).catch(() => undefined)
+// Looked up per call, so importing this module never touches the fs bindings.
+const defaultFs: OpenTargetStoreFs = {
+  readFile: (path, encoding) => readFile(path, encoding),
+  writeFile: (path, data, encoding) => writeFile(path, data, encoding),
+  rename: (from, to) => rename(from, to),
+  rm: (path, options) => rm(path, options),
+  mkdir: (path, options) => mkdir(path, options),
+}
+
+export function createOpenTargetStoreForPath(
+  filePath: string | (() => string),
+  fs: OpenTargetStoreFs = defaultFs,
+): OpenTargetStore {
+  const resolvePath = typeof filePath === 'function' ? filePath : () => filePath
+  // Reads and writes share one queue, so a read that finds a corrupt file can never move aside a
+  // good file that a write has just put in place. Two Settings windows: the last writer wins; the
+  // list is device-local and has one user, so there is no merge or revision check.
+  let queue: Promise<unknown> = Promise.resolve()
+  // True from the moment a corrupt file is set aside until the next successful write; reads only
+  // report it, so the Space menu's reads can neither show nor clear it.
+  let recovered = false
+
+  const enqueue = <T>(task: () => Promise<T>): Promise<T> => {
+    const next = queue.then(task, task)
+    queue = next.catch(() => undefined)
+    return next
   }
 
-  const read = async (): Promise<ReadOpenTargetsResult> => {
+  const readNow = async (): Promise<ReadOpenTargetsResult> => {
     const path = resolvePath()
     let raw: string
     try {
-      raw = await readFile(path, 'utf8')
-    } catch {
-      return { targets: [], recoveredFromCorruption: false }
+      raw = await fs.readFile(path, 'utf8')
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') {
+        return { targets: [], recoveredFromCorruption: recovered }
+      }
+      // A file that cannot be read now (a virus scanner holding it) is not an empty list.
+      throw error
     }
 
     let parsed: unknown
@@ -46,41 +76,37 @@ export function createOpenTargetStoreForPath(filePath: string | (() => string)):
     }
 
     if (!isOpenTargetStoreDocument(parsed)) {
-      await setCorruptFileAside(path)
+      recovered = true
+      await fs.rename(path, `${path}.corrupt-${Date.now()}`).catch(() => undefined)
     }
 
-    const recoveredFromCorruption = recoveredPending
-    recoveredPending = false
     return {
       targets: normalizeStoredOpenTargets(parsed),
-      recoveredFromCorruption,
+      recoveredFromCorruption: recovered,
     }
   }
 
-  const write = (targets: OpenTarget[]): Promise<void> => {
-    const run = async (): Promise<void> => {
-      const path = resolvePath()
-      await mkdir(dirname(path), { recursive: true })
-      const tempPath = `${path}.tmp-${randomUUID()}`
-      try {
-        await writeFile(
-          tempPath,
-          `${JSON.stringify({ version: OPEN_TARGET_STORE_VERSION, targets }, null, 2)}\n`,
-          'utf8',
-        )
-        await rename(tempPath, path)
-        recoveredPending = false
-      } finally {
-        await rm(tempPath, { force: true }).catch(() => undefined)
-      }
+  const writeNow = async (targets: OpenTarget[]): Promise<void> => {
+    const path = resolvePath()
+    await fs.mkdir(dirname(path), { recursive: true })
+    const tempPath = `${path}.tmp-${randomUUID()}`
+    try {
+      await fs.writeFile(
+        tempPath,
+        `${JSON.stringify({ version: OPEN_TARGET_STORE_VERSION, targets }, null, 2)}\n`,
+        'utf8',
+      )
+      await fs.rename(tempPath, path)
+      recovered = false
+    } finally {
+      await fs.rm(tempPath, { force: true }).catch(() => undefined)
     }
-
-    const next = pendingWrite.then(run, run)
-    pendingWrite = next.catch(() => undefined)
-    return next
   }
 
-  return { read, write }
+  return {
+    read: () => enqueue(readNow),
+    write: targets => enqueue(() => writeNow(targets)),
+  }
 }
 
 export function createOpenTargetStore(): OpenTargetStore {

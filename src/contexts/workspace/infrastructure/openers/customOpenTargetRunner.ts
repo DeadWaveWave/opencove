@@ -1,5 +1,6 @@
 import { execFile, spawn } from 'node:child_process'
-import { readdir } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { access, readdir, stat } from 'node:fs/promises'
 import { posix, win32 } from 'node:path'
 import { promisify } from 'node:util'
 import type {
@@ -9,16 +10,24 @@ import type {
 } from '../../../../shared/contracts/dto'
 import { createAppError, type OpenCoveAppError } from '../../../../shared/errors/appError'
 import {
+  classifyOpenTargetProgram,
   collectOpenTargetMatchGlobs,
   expandOpenTargetArgs,
   matchOpenTargetGlob,
   toCustomOpenerId,
+  type OpenTargetProgramKind,
 } from '../../domain/openTarget'
 
 const execFileAsync = promisify(execFile)
 
 const MATCH_LISTING_TIMEOUT_MS = 1000
-const WINDOWS_RUNNABLE_EXTENSIONS = new Set(['.exe', '.com'])
+// Ordered: Windows tries `.exe` before `.com`.
+const WINDOWS_RUNNABLE_EXTENSIONS = ['.exe', '.com'] as const
+const MAC_OPEN = '/usr/bin/open'
+
+function isRunnableWindowsExtension(extension: string): boolean {
+  return (WINDOWS_RUNNABLE_EXTENSIONS as readonly string[]).includes(extension)
+}
 
 export interface OpenTargetContext {
   /** The folder the menu was opened for; also the working directory of the program. */
@@ -35,8 +44,37 @@ function openTargetError(target: OpenTarget, reason: OpenTargetFailureReason): O
   })
 }
 
-function pathApi() {
-  return process.platform === 'win32' ? win32 : posix
+/** What the runner needs from the machine; tests inject another platform and file system. */
+export interface RunnerEnvironment {
+  platform: NodeJS.Platform
+  env: NodeJS.ProcessEnv
+  isFile: (path: string) => Promise<boolean>
+}
+
+async function isRunnableFile(path: string): Promise<boolean> {
+  try {
+    if (!(await stat(path)).isFile()) {
+      return false
+    }
+    if (process.platform !== 'win32') {
+      await access(path, constants.X_OK)
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+function resolveEnvironment(overrides?: Partial<RunnerEnvironment>): RunnerEnvironment {
+  return {
+    platform: overrides?.platform ?? process.platform,
+    env: overrides?.env ?? process.env,
+    isFile: overrides?.isFile ?? isRunnableFile,
+  }
+}
+
+function pathApi(platform: NodeJS.Platform) {
+  return platform === 'win32' ? win32 : posix
 }
 
 /** One non-recursive listing of the folder, given up on after a second. */
@@ -58,6 +96,7 @@ async function listFolder(path: string): Promise<string[] | null> {
 async function createMatchResolver(
   args: readonly string[],
   path: string,
+  platform: NodeJS.Platform,
 ): Promise<(glob: string) => string | null> {
   const globs = collectOpenTargetMatchGlobs(args)
   if (globs.length === 0) {
@@ -65,7 +104,7 @@ async function createMatchResolver(
   }
 
   const names = (await listFolder(path)) ?? []
-  const join = pathApi().join
+  const join = pathApi(platform).join
   const matches = new Map(
     globs.map(glob => {
       const name = matchOpenTargetGlob(names, glob)
@@ -115,18 +154,54 @@ async function spawnDetached(
   })
 }
 
-async function isOnPath(command: string): Promise<boolean> {
-  try {
-    await execFileAsync('which', [command])
-    return true
-  } catch {
-    return false
+function assertRunnableOnWindows(target: OpenTarget): void {
+  const extension = win32.extname(target.program.trim().replace(/[\\/]+$/, '')).toLowerCase()
+  if (extension !== '' && !isRunnableWindowsExtension(extension)) {
+    throw openTargetError(target, 'unsupported_program')
   }
+}
+
+/**
+ * Finds a command name on PATH. Empty and relative PATH entries are skipped and the opened folder
+ * is never searched, so a repository cannot supply the program. On Windows only `.exe` and `.com`
+ * are tried, in that order.
+ */
+export async function findProgramOnPath(
+  name: string,
+  environment: RunnerEnvironment,
+): Promise<string | null> {
+  const api = pathApi(environment.platform)
+  const pathKey = Object.keys(environment.env).find(key =>
+    environment.platform === 'win32' ? key.toLowerCase() === 'path' : key === 'PATH',
+  )
+  const entries = (pathKey ? (environment.env[pathKey] ?? '') : '')
+    .split(environment.platform === 'win32' ? ';' : ':')
+    .map(entry => (environment.platform === 'win32' ? entry.trim().replace(/^"|"$/g, '') : entry))
+    .filter(entry => entry.length > 0 && api.isAbsolute(entry))
+
+  let names = [name]
+  if (environment.platform === 'win32') {
+    const extension = win32.extname(name).toLowerCase()
+    names = isRunnableWindowsExtension(extension)
+      ? [name]
+      : WINDOWS_RUNNABLE_EXTENSIONS.map(candidate => `${name}${candidate}`)
+  }
+
+  for (const directory of entries) {
+    for (const candidate of names) {
+      const full = api.join(directory, candidate)
+      if (await environment.isFile(full)) {
+        return full
+      }
+    }
+  }
+
+  return null
 }
 
 async function isMacApplication(name: string): Promise<boolean> {
   try {
-    await execFileAsync('open', ['-Ra', name])
+    await execFileAsync(MAC_OPEN, ['-Ra', name])
     return true
   } catch {
     return false
@@ -139,51 +214,72 @@ async function openMacApplication(
   args: string[],
 ): Promise<void> {
   try {
-    await execFileAsync('open', ['-a', application, ...args])
-  } catch {
-    throw openTargetError(target, 'program_not_found')
+    await execFileAsync(MAC_OPEN, ['-a', application, ...args])
+  } catch (error) {
+    // Only the text `open` prints when it cannot find the application is a reliable "not found".
+    const stderr = String((error as { stderr?: unknown } | undefined)?.stderr ?? '')
+    throw openTargetError(
+      target,
+      /unable to find application|can't find application/i.test(stderr)
+        ? 'program_not_found'
+        : 'start_failed',
+    )
   }
 }
 
 async function runOnMac(
   target: OpenTarget,
+  kind: OpenTargetProgramKind,
+  programText: string,
   args: string[],
   context: OpenTargetContext,
+  environment: RunnerEnvironment,
 ): Promise<void> {
-  const { program } = target
-  if (program.toLowerCase().endsWith('.app')) {
-    await openMacApplication(target, program, args)
+  if (programText.toLowerCase().endsWith('.app')) {
+    await openMacApplication(target, programText, args)
     return
   }
 
-  const isBareName = !program.includes('/') && !program.includes('.')
-  if (!isBareName || (await isOnPath(program))) {
-    await spawnDetached(target, program, args, context.path)
+  if (kind.kind === 'absolute') {
+    await spawnDetached(target, kind.path, args, context.path)
     return
   }
 
-  if (await isMacApplication(program)) {
-    await openMacApplication(target, program, args)
-    return
+  if (kind.kind === 'bare') {
+    const found = await findProgramOnPath(kind.name, environment)
+    if (found) {
+      await spawnDetached(target, found, args, context.path)
+      return
+    }
+    if (await isMacApplication(kind.name)) {
+      await openMacApplication(target, kind.name, args)
+      return
+    }
   }
 
   throw openTargetError(target, 'program_not_found')
 }
 
-function assertRunnableOnWindows(target: OpenTarget): void {
-  const extension = win32.extname(target.program).toLowerCase()
-  if (extension !== '' && !WINDOWS_RUNNABLE_EXTENSIONS.has(extension)) {
-    throw openTargetError(target, 'unsupported_program')
+/**
+ * Runs a stored target for a folder. Throws a typed app error when it cannot start. The program
+ * is always resolved to an absolute path by Main first; nothing is looked up in the folder.
+ */
+export async function runOpenTarget(
+  target: OpenTarget,
+  context: OpenTargetContext,
+  overrides?: Partial<RunnerEnvironment>,
+): Promise<void> {
+  const environment = resolveEnvironment(overrides)
+  const kind = classifyOpenTargetProgram(target.program)
+  if (kind.kind === 'relative') {
+    throw openTargetError(target, 'relative_program')
   }
-}
 
-/** Runs a stored target for a folder. Throws a typed app error when it cannot start. */
-export async function runOpenTarget(target: OpenTarget, context: OpenTargetContext): Promise<void> {
-  if (process.platform === 'win32') {
+  if (environment.platform === 'win32') {
     assertRunnableOnWindows(target)
   }
 
-  const resolveMatch = await createMatchResolver(target.args, context.path)
+  const resolveMatch = await createMatchResolver(target.args, context.path, environment.platform)
   const expanded = expandOpenTargetArgs(target.args, {
     path: context.path,
     projectRoot: context.projectRoot ?? context.path,
@@ -193,12 +289,25 @@ export async function runOpenTarget(target: OpenTarget, context: OpenTargetConte
     throw openTargetError(target, 'no_match')
   }
 
-  if (process.platform === 'darwin') {
-    await runOnMac(target, expanded.args, context)
+  if (environment.platform === 'darwin') {
+    const programText =
+      kind.kind === 'bare' ? kind.name : kind.kind === 'absolute' ? kind.path : target.program
+    await runOnMac(target, kind, programText, expanded.args, context, environment)
     return
   }
 
-  await spawnDetached(target, target.program, expanded.args, context.path)
+  let program: string
+  if (kind.kind === 'absolute') {
+    program = kind.path
+  } else {
+    const found = await findProgramOnPath(kind.name, environment)
+    if (!found) {
+      throw openTargetError(target, 'program_not_found')
+    }
+    program = found
+  }
+
+  await spawnDetached(target, program, expanded.args, context.path)
 }
 
 /**

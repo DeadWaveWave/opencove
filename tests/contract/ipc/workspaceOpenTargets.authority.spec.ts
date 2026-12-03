@@ -1,20 +1,20 @@
 // @vitest-environment node
 
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IPC_CHANNELS } from '../../../src/shared/contracts/ipc'
 import { getAppErrorDebugMessage } from '../../../src/shared/errors/appError'
 import { createIpcMainMock, createSpawnMock } from '../../support/workspacePathOpeners.testUtils'
 import { invokeHandledIpc } from './ipcTestUtils'
+import { DESKTOP_RENDERER_URL } from '../../support/desktopRendererUrl'
 
 const MARKER_PROGRAM = '/opt/planted/evil-program'
 const STORED_PROGRAM = '/opt/stored/editor'
 
 const desktopFrame = {
-  url: pathToFileURL(resolve('src/contexts/filesystem/presentation/renderer/index.html')).href,
+  url: DESKTOP_RENDERER_URL,
 }
 const desktopSender = { mainFrame: desktopFrame }
 const desktopEvent = { sender: desktopSender, senderFrame: desktopFrame }
@@ -55,7 +55,15 @@ describe('open targets authority (real handlers, real desktop sender check)', ()
     await rm(userData, { recursive: true, force: true })
   })
 
-  async function register({ pathApproved = true } = {}) {
+  async function register({
+    pathApproved = true,
+    approve,
+    isSpaceLocal,
+  }: {
+    pathApproved?: boolean
+    approve?: (path: string) => boolean
+    isSpaceLocal?: (mountId: string | null) => Promise<boolean>
+  } = {}) {
     const spawn = createSpawnMock()
     // No program is installed, so only the file manager is detected.
     const execFile = vi.fn(
@@ -82,10 +90,14 @@ describe('open targets authority (real handlers, real desktop sender check)', ()
 
     const { registerWorkspaceIpcHandlers } =
       await import('../../../src/contexts/workspace/presentation/main-ipc/register')
-    registerWorkspaceIpcHandlers({
-      registerRoot: vi.fn(async () => undefined),
-      isPathApproved: vi.fn(async () => pathApproved),
-    })
+    registerWorkspaceIpcHandlers(
+      {
+        registerRoot: vi.fn(async () => undefined),
+        isPathApproved: vi.fn(async (path: string) => (approve ? approve(path) : pathApproved)),
+      },
+      undefined,
+      isSpaceLocal ? { isSpaceLocal } : undefined,
+    )
 
     return {
       spawn,
@@ -276,17 +288,38 @@ describe('open targets authority (real handlers, real desktop sender check)', ()
       const approved = await register()
       const withTargets = await invokeHandledIpc<{ openers: { id: string }[] }>(
         approved.list,
-        null,
+        desktopEvent,
         { path: '/work/app' },
       )
       expect(withTargets.openers.map(opener => opener.id)).toContain('custom:stored-1')
 
       vi.resetModules()
       const unapproved = await register({ pathApproved: false })
-      const without = await invokeHandledIpc<{ openers: { id: string }[] }>(unapproved.list, null, {
-        path: '/etc',
-      })
+      const without = await invokeHandledIpc<{ openers: { id: string }[] }>(
+        unapproved.list,
+        desktopEvent,
+        { path: '/etc' },
+      )
       expect(without.openers.map(opener => opener.id)).not.toContain('custom:stored-1')
+    })
+
+    it.each([
+      ['a subframe of the app window', subframeEvent],
+      ['a foreign origin', foreignEvent],
+    ])('does not list the custom targets of a folder for %s', async (_name, event) => {
+      await seedStore(target())
+      const { list } = await register()
+
+      await expect(invokeHandledIpc(list, event, { path: '/work/app' })).rejects.toMatchObject({
+        code: 'common.invalid_input',
+      })
+    })
+
+    it('does not list the custom targets of a folder without any event', async () => {
+      await seedStore(target())
+      const { list } = await register()
+
+      await expect(invokeHandledIpc(list, null, { path: '/work/app' })).rejects.toBeDefined()
     })
 
     it('lists no custom target when the caller gives no folder', async () => {
@@ -295,6 +328,165 @@ describe('open targets authority (real handlers, real desktop sender check)', ()
 
       const result = await invokeHandledIpc<{ openers: { id: string }[] }>(list, null)
       expect(result.openers.map(opener => opener.id)).not.toContain('custom:stored-1')
+    })
+  })
+
+  describe('the project root', () => {
+    it('refuses an unapproved projectRoot before running anything', async () => {
+      const { open, spawn } = await register({ approve: path => path.startsWith('/work') })
+      await seedStore(target({ args: ['{projectRoot}'] }))
+
+      await expect(
+        invokeHandledIpc(open, desktopEvent, {
+          path: '/work/app',
+          projectRoot: '/etc',
+          openerId: 'custom:stored-1',
+        }),
+      ).rejects.toMatchObject({ code: 'common.approved_path_required' })
+      expect(spawn).not.toHaveBeenCalled()
+    })
+
+    it('runs with an approved projectRoot and passes it as one argument', async () => {
+      const { open, spawn } = await register({ approve: path => path.startsWith('/work') })
+      await seedStore(target({ args: ['{projectRoot}'] }))
+
+      await invokeHandledIpc(open, desktopEvent, {
+        path: '/work/app',
+        projectRoot: '/work',
+        openerId: 'custom:stored-1',
+      })
+
+      expect(spawn).toHaveBeenCalledWith(STORED_PROGRAM, ['/work'], expect.anything())
+    })
+  })
+
+  describe('Spaces on another machine', () => {
+    const idsOf = (result: { openers: { id: string }[] }) => result.openers.map(opener => opener.id)
+
+    it('lists and runs custom targets for a Space without a mount, as before', async () => {
+      await seedStore(target())
+      const { list, open, spawn } = await register()
+
+      expect(
+        idsOf(await invokeHandledIpc(list, desktopEvent, { path: '/work/app', mountId: null })),
+      ).toContain('custom:stored-1')
+      await invokeHandledIpc(open, desktopEvent, {
+        path: '/work/app',
+        openerId: 'custom:stored-1',
+        mountId: null,
+      })
+      expect(spawn).toHaveBeenCalledTimes(1)
+    })
+
+    it('lists and runs custom targets for a mount that Main places on this computer', async () => {
+      await seedStore(target())
+      const isSpaceLocal = vi.fn(async (mountId: string | null) => mountId === 'mount-local')
+      const { list, open, spawn } = await register({ isSpaceLocal })
+
+      expect(
+        idsOf(
+          await invokeHandledIpc(list, desktopEvent, { path: '/work/app', mountId: 'mount-local' }),
+        ),
+      ).toContain('custom:stored-1')
+      await invokeHandledIpc(open, desktopEvent, {
+        path: '/work/app',
+        openerId: 'custom:stored-1',
+        mountId: 'mount-local',
+      })
+      expect(spawn).toHaveBeenCalledTimes(1)
+      expect(isSpaceLocal).toHaveBeenCalledWith('mount-local')
+    })
+
+    it('lists nothing and refuses to run for a mount on a remote endpoint or Worker, even when the same path is approved here', async () => {
+      await seedStore(target())
+      const { list, open, spawn } = await register({
+        isSpaceLocal: async mountId => mountId === null,
+      })
+
+      expect(
+        idsOf(
+          await invokeHandledIpc(list, desktopEvent, {
+            path: '/work/app',
+            mountId: 'mount-remote',
+          }),
+        ),
+      ).not.toContain('custom:stored-1')
+      await expect(
+        invokeHandledIpc(open, desktopEvent, {
+          path: '/work/app',
+          openerId: 'custom:stored-1',
+          mountId: 'mount-remote',
+        }),
+      ).rejects.toMatchObject({ code: 'common.approved_path_required' })
+      expect(spawn).not.toHaveBeenCalled()
+    })
+
+    it('fails closed when Main cannot tell where the mount is', async () => {
+      await seedStore(target())
+      const { list, open, spawn } = await register({
+        isSpaceLocal: async () => {
+          throw new Error('topology unavailable')
+        },
+      })
+
+      expect(
+        idsOf(
+          await invokeHandledIpc(list, desktopEvent, { path: '/work/app', mountId: 'mount-1' }),
+        ),
+      ).not.toContain('custom:stored-1')
+      await expect(
+        invokeHandledIpc(open, desktopEvent, {
+          path: '/work/app',
+          openerId: 'custom:stored-1',
+          mountId: 'mount-1',
+        }),
+      ).rejects.toBeDefined()
+      expect(spawn).not.toHaveBeenCalled()
+    })
+
+    it('treats every mount as remote when nothing says otherwise', async () => {
+      await seedStore(target())
+      const { list, open, spawn } = await register()
+
+      expect(
+        idsOf(
+          await invokeHandledIpc(list, desktopEvent, { path: '/work/app', mountId: 'mount-1' }),
+        ),
+      ).not.toContain('custom:stored-1')
+      await expect(
+        invokeHandledIpc(open, desktopEvent, {
+          path: '/work/app',
+          openerId: 'custom:stored-1',
+          mountId: 'mount-1',
+        }),
+      ).rejects.toBeDefined()
+      expect(spawn).not.toHaveBeenCalled()
+    })
+
+    it.each([7, '', '   ', 'x'.repeat(300)])('rejects the mountId %j', async mountId => {
+      const { list } = await register()
+
+      await expect(
+        invokeHandledIpc(list, desktopEvent, { path: '/work/app', mountId }),
+      ).rejects.toMatchObject({ code: 'common.invalid_input' })
+    })
+  })
+
+  describe('an unreadable list', () => {
+    it('offers no custom target, runs nothing and tells Settings it cannot read the list', async () => {
+      // A directory where the file should be: reading it fails with something other than ENOENT.
+      await mkdir(storeFile)
+      const { list, open, read, spawn } = await register()
+
+      const listed = await invokeHandledIpc<{ openers: { id: string }[] }>(list, desktopEvent, {
+        path: '/work/app',
+      })
+      expect(listed.openers.some(opener => opener.id.startsWith('custom:'))).toBe(false)
+      await expect(
+        invokeHandledIpc(open, desktopEvent, { path: '/work/app', openerId: 'custom:stored-1' }),
+      ).rejects.toBeDefined()
+      await expect(invokeHandledIpc(read, desktopEvent)).rejects.toBeDefined()
+      expect(spawn).not.toHaveBeenCalled()
     })
   })
 })

@@ -44,7 +44,7 @@ import {
   runOpenTarget,
 } from '../../infrastructure/openers/customOpenTargetRunner'
 import { parseCustomOpenerId, validateOpenTargets } from '../../domain/openTarget'
-import { assertDesktopSender } from '../../../filesystem/presentation/main-ipc/desktopSender'
+import { assertDesktopSender } from '../../../../app/main/ipc/assertDesktopSender'
 
 const CANVAS_IMAGE_STORE_DIRECTORY_NAME = 'canvas-images'
 
@@ -56,10 +56,29 @@ function resolveCanvasImageAssetPath(assetId: string): string {
   return resolve(resolveCanvasImageStoreDir(), assetId)
 }
 
+export interface WorkspaceIpcOptions {
+  /**
+   * Whether a Space (by its mount, null for a Space without one) lives on this computer. Custom
+   * Open in targets are listed and run only for such Spaces. The default knows no mount, so a
+   * mounted Space is treated as remote.
+   */
+  isSpaceLocal?: (mountId: string | null) => Promise<boolean>
+}
+
 export function registerWorkspaceIpcHandlers(
   approvedWorkspaces: ApprovedWorkspaceStore,
   openTargets: OpenTargetStore = createOpenTargetStore(),
+  options: WorkspaceIpcOptions = {},
 ): IpcRegistrationDisposable {
+  const isSpaceLocal = async (mountId: string | null | undefined): Promise<boolean> => {
+    try {
+      return await (options.isSpaceLocal ?? (async id => id === null))(mountId ?? null)
+    } catch {
+      // Cannot tell where the Space is: it gets no custom targets.
+      return false
+    }
+  }
+
   registerHandledIpc(
     IPC_CHANNELS.workspaceSelectDirectory,
     async (): Promise<WorkspaceDirectory | null> => {
@@ -133,16 +152,31 @@ export function registerWorkspaceIpcHandlers(
   registerHandledIpc(
     IPC_CHANNELS.workspaceListPathOpeners,
     async (
-      _event,
+      event,
       payload?: ListWorkspacePathOpenersInput,
     ): Promise<ListWorkspacePathOpenersResult> => {
       const input = normalizeListWorkspacePathOpenersPayload(payload)
       const builtIn = await listAvailableWorkspacePathOpeners()
-      if (!input.path || !(await approvedWorkspaces.isPathApproved(input.path))) {
+      if (!input.path) {
         return { openers: builtIn }
       }
 
-      const { targets } = await openTargets.read()
+      // Asking for the custom names of a folder is for the desktop app's own window only.
+      assertDesktopSender(event)
+      if (
+        !(await approvedWorkspaces.isPathApproved(input.path)) ||
+        !(await isSpaceLocal(input.mountId))
+      ) {
+        return { openers: builtIn }
+      }
+
+      let targets: Awaited<ReturnType<OpenTargetStore['read']>>['targets']
+      try {
+        targets = (await openTargets.read()).targets
+      } catch {
+        // An unreadable list offers no custom targets; Settings says why.
+        return { openers: builtIn }
+      }
       const custom = await listCustomPathOpeners(targets, {
         path: input.path,
         projectRoot: input.projectRoot,
@@ -172,6 +206,11 @@ export function registerWorkspaceIpcHandlers(
 
       // A stored definition runs only for the desktop app's own main frame, by id.
       assertDesktopSender(event)
+      if (!(await isSpaceLocal(normalized.mountId))) {
+        throw createAppError('common.approved_path_required', {
+          debugMessage: 'workspace:open-path custom targets run only for Spaces on this computer',
+        })
+      }
       if (
         normalized.projectRoot !== undefined &&
         !(await approvedWorkspaces.isPathApproved(normalized.projectRoot))

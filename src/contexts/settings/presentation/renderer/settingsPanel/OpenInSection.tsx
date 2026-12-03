@@ -1,19 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Button } from '@app/renderer/components/ui/Button'
-import { Dialog } from '@app/renderer/components/ui/Dialog'
-import { IconButton } from '@app/renderer/components/ui/IconButton'
 import { TextAreaField, TextField } from '@app/renderer/components/ui/TextField'
-import { Toggle } from '@app/renderer/components/ui/Toggle'
-import {
-  ChevronDownIcon,
-  ChevronUpIcon,
-  PackageIcon,
-  PlusIcon,
-  PowerIcon,
-} from '@app/renderer/components/ui/pixelIcons'
+import { PackageIcon } from '@app/renderer/components/ui/pixelIcons'
 import { useTranslation } from '@app/renderer/i18n'
 import { validateOpenTargets } from '@contexts/workspace/domain'
 import type { OpenTarget, OpenTargetFieldError } from '@shared/contracts/dto'
+import {
+  SettingsEditableList,
+  SettingsEditorDialog,
+  SettingsEditorToggleField,
+  type SettingsEditableListRow,
+} from './SettingsEditableList'
 import { SettingsGroup } from './SettingsGroup'
 import { moveItem } from './quickMenu/moveItem'
 import { getOpenTargetsBridge } from './openTargetsApi'
@@ -31,6 +27,7 @@ type FieldMessages = Partial<Record<'name' | 'program' | 'args', string>>
 type SectionState =
   | { status: 'loading' }
   | { status: 'unavailable' }
+  | { status: 'unreadable' }
   | { status: 'ready'; targets: OpenTarget[]; recovered: boolean }
 
 function toDraft(target: OpenTarget): OpenInDraft {
@@ -93,8 +90,9 @@ export function OpenInSection(): React.JSX.Element {
         }
       })
       .catch(() => {
+        // The stored list could not be read: show that, and never save over it.
         if (active) {
-          setState({ status: 'ready', targets: [], recovered: false })
+          setState({ status: 'unreadable' })
         }
       })
 
@@ -116,6 +114,8 @@ export function OpenInSection(): React.JSX.Element {
             error.field === 'name'
               ? t('settingsPanel.openIn.errors.nameRequired')
               : t('settingsPanel.openIn.errors.programRequired')
+        } else if (error.reason === 'relative_program') {
+          messages[error.field] = t('settingsPanel.openIn.errors.relativeProgram')
         } else if (error.reason === 'invalid_placeholder') {
           messages[error.field] = t('settingsPanel.openIn.errors.argsInvalid', {
             line: error.line ?? 1,
@@ -133,12 +133,12 @@ export function OpenInSection(): React.JSX.Element {
     [t],
   )
 
-  /** Saves the whole list through Main; the answer is the field errors, or null when saved. */
+  /** Saves the whole list through Main; the answer is the field errors, or whether it was saved. */
   const save = useCallback(
-    async (next: OpenTarget[]): Promise<FieldMessages | null> => {
+    async (next: OpenTarget[]): Promise<FieldMessages | 'saved' | 'failed'> => {
       const bridge = getOpenTargetsBridge()
       if (!bridge) {
-        return null
+        return 'failed'
       }
 
       try {
@@ -148,25 +148,35 @@ export function OpenInSection(): React.JSX.Element {
         }
 
         setListError(null)
-        setState(previous => ({
+        setState({
           status: 'ready',
+          // Saving replaces the list, so the "set aside" notice is over.
           targets: result.targets,
-          recovered: previous.status === 'ready' ? previous.recovered : false,
-        }))
-        return null
+          recovered: false,
+        })
+        return 'saved'
       } catch {
         setListError(t('settingsPanel.openIn.errors.saveFailed'))
-        return null
+        return 'failed'
       }
     },
     [describeErrors, t],
   )
 
-  if (state.status === 'unavailable') {
+  if (state.status === 'unavailable' || state.status === 'unreadable') {
     return (
       <SettingsGroup id="settings-section-open-in" title={t('settingsPanel.openIn.title')}>
-        <p className="settings-panel__group-description" data-testid="settings-open-in-unavailable">
-          {t('settingsPanel.openIn.unavailable')}
+        <p
+          className="settings-panel__group-description"
+          data-testid={
+            state.status === 'unavailable'
+              ? 'settings-open-in-unavailable'
+              : 'settings-open-in-unreadable'
+          }
+        >
+          {state.status === 'unavailable'
+            ? t('settingsPanel.openIn.unavailable')
+            : t('settingsPanel.openIn.errors.readFailed')}
         </p>
       </SettingsGroup>
     )
@@ -212,16 +222,39 @@ export function OpenInSection(): React.JSX.Element {
       editor.mode === 'create'
         ? [...targets, candidate]
         : targets.map(existing => (existing.id === candidate.id ? candidate : existing))
-    const errors = await save(next)
-    if (errors === null) {
+    const outcome = await save(next)
+    if (outcome === 'saved') {
       setEditor(null)
-      return
+    } else if (outcome !== 'failed') {
+      setEditor(previous => (previous ? { ...previous, errors: outcome } : null))
     }
-
-    setEditor(previous => (previous ? { ...previous, errors } : null))
   }
 
-  const toggleId = editor ? `settings-open-in-enabled-draft-${editor.draft.id}` : undefined
+  const rows: SettingsEditableListRow[] = targets.map(target => ({
+    id: target.id,
+    icon: <PackageIcon className="workspace-context-menu__icon" />,
+    title: target.name,
+    subtitle: target.program,
+    toggles: [
+      {
+        key: 'enabled',
+        hint: t('settingsPanel.openIn.enabled'),
+        label: `${target.name} ${t('settingsPanel.openIn.enabled')}`,
+        checked: target.enabled,
+        onChange: enabled => {
+          void save(
+            targets.map(existing =>
+              existing.id === target.id ? { ...existing, enabled } : existing,
+            ),
+          )
+        },
+      },
+    ],
+  }))
+
+  const toggleId = editor
+    ? `settings-open-in-enabled-draft-${editor.draft.id}`
+    : 'settings-open-in-enabled-draft'
 
   return (
     <SettingsGroup
@@ -235,76 +268,21 @@ export function OpenInSection(): React.JSX.Element {
         </p>
       ) : null}
 
-      <div className="settings-list-container" data-testid="settings-open-in-list">
-        {targets.map((target, index) => (
-          <div className="settings-list-item" key={target.id}>
-            <div className="settings-list-item__left" style={{ cursor: 'default' }}>
-              <PackageIcon className="workspace-context-menu__icon" />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <span style={{ color: 'var(--cove-text)', fontWeight: 500 }}>{target.name}</span>
-                <span style={{ fontSize: '11px', color: 'var(--cove-text-muted)' }}>
-                  {target.program}
-                </span>
-              </div>
-            </div>
-
-            <div className="settings-agent-order__actions">
-              <div
-                className="settings-quick-menu__toggle"
-                data-active={target.enabled ? 'true' : 'false'}
-              >
-                <PowerIcon className="settings-quick-menu__toggle-icon" />
-                <Toggle
-                  data-testid={`settings-open-in-enabled-${target.id}`}
-                  checked={target.enabled}
-                  label={`${target.name} ${t('settingsPanel.openIn.enabled')}`}
-                  onCheckedChange={enabled => {
-                    void save(
-                      targets.map(existing =>
-                        existing.id === target.id ? { ...existing, enabled } : existing,
-                      ),
-                    )
-                  }}
-                />
-              </div>
-
-              <IconButton
-                variant="secondary"
-                label={t('settingsPanel.agent.moveUp')}
-                data-testid={`settings-open-in-move-up-${target.id}`}
-                disabled={index === 0}
-                onClick={() => void save(moveItem(targets, index, index - 1))}
-              >
-                <ChevronUpIcon className="settings-agent-order__icon" />
-              </IconButton>
-              <IconButton
-                variant="secondary"
-                label={t('settingsPanel.agent.moveDown')}
-                data-testid={`settings-open-in-move-down-${target.id}`}
-                disabled={index === targets.length - 1}
-                onClick={() => void save(moveItem(targets, index, index + 1))}
-              >
-                <ChevronDownIcon className="settings-agent-order__icon" />
-              </IconButton>
-
-              <Button
-                variant="secondary"
-                data-testid={`settings-open-in-edit-${target.id}`}
-                onClick={() => setEditor({ mode: 'edit', draft: toDraft(target), errors: {} })}
-              >
-                {t('settingsPanel.quickMenu.edit')}
-              </Button>
-              <Button
-                variant="secondary"
-                data-testid={`settings-open-in-remove-${target.id}`}
-                onClick={() => void save(targets.filter(existing => existing.id !== target.id))}
-              >
-                {t('common.remove')}
-              </Button>
-            </div>
-          </div>
-        ))}
-      </div>
+      <SettingsEditableList
+        prefix="settings-open-in"
+        listTestId="settings-open-in-list"
+        rows={rows}
+        addLabel={t('settingsPanel.openIn.add')}
+        onAdd={openCreate}
+        onEdit={id => {
+          const target = targets.find(existing => existing.id === id)
+          if (target) {
+            setEditor({ mode: 'edit', draft: toDraft(target), errors: {} })
+          }
+        }}
+        onRemove={id => void save(targets.filter(existing => existing.id !== id))}
+        onMove={(from, to) => void save(moveItem(targets, from, to))}
+      />
 
       {listError ? (
         <p className="cove-window__error" data-testid="settings-open-in-error">
@@ -312,33 +290,18 @@ export function OpenInSection(): React.JSX.Element {
         </p>
       ) : null}
 
-      <div style={{ marginTop: 12 }}>
-        <Button data-testid="settings-open-in-add" onClick={openCreate}>
-          <PlusIcon size={18} />
-          {t('settingsPanel.openIn.add')}
-        </Button>
-      </div>
-
       {editor ? (
-        <Dialog
-          open
-          backdropClassName="cove-window-backdrop"
-          backdropTestId="settings-open-in-editor-backdrop"
-          className="cove-window"
-          aria-label={
+        <SettingsEditorDialog
+          prefix="settings-open-in"
+          title={
             editor.mode === 'create'
               ? t('settingsPanel.openIn.createTitle')
               : t('settingsPanel.openIn.editTitle')
           }
+          help={t('settingsPanel.openIn.editorHelp')}
           onDismiss={() => setEditor(null)}
+          onSave={() => void saveDraft()}
         >
-          <h3>
-            {editor.mode === 'create'
-              ? t('settingsPanel.openIn.createTitle')
-              : t('settingsPanel.openIn.editTitle')}
-          </h3>
-          <p className="cove-window__meta">{t('settingsPanel.openIn.editorHelp')}</p>
-
           <TextField
             label={t('settingsPanel.openIn.nameLabel')}
             id="settings-open-in-name"
@@ -368,28 +331,14 @@ export function OpenInSection(): React.JSX.Element {
             onChange={event => updateDraft({ argsText: event.target.value })}
           />
 
-          <div className="cove-window__field-row">
-            <div className="cove-window__label-row">
-              <label htmlFor={toggleId}>{t('settingsPanel.openIn.enabled')}</label>
-              <Toggle
-                id={toggleId}
-                checked={editor.draft.enabled}
-                label={t('settingsPanel.openIn.enabled')}
-                onCheckedChange={enabled => updateDraft({ enabled })}
-              />
-            </div>
-            <span className="cove-window__hint">{t('settingsPanel.openIn.enabledHelp')}</span>
-          </div>
-
-          <div className="cove-window__actions">
-            <Button variant="ghost" onClick={() => setEditor(null)}>
-              {t('common.cancel')}
-            </Button>
-            <Button variant="primary" onClick={() => void saveDraft()}>
-              {t('common.save')}
-            </Button>
-          </div>
-        </Dialog>
+          <SettingsEditorToggleField
+            id={toggleId}
+            label={t('settingsPanel.openIn.enabled')}
+            hint={t('settingsPanel.openIn.enabledHelp')}
+            checked={editor.draft.enabled}
+            onChange={enabled => updateDraft({ enabled })}
+          />
+        </SettingsEditorDialog>
       ) : null}
     </SettingsGroup>
   )

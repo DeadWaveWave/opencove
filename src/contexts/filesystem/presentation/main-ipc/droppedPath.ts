@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { IpcMainInvokeEvent } from 'electron'
-import { assertDesktopSender } from './desktopSender'
+import { assertDesktopSender } from '../../../../app/main/ipc/assertDesktopSender'
 import type { FileSystemStat } from '../../../../shared/contracts/dto'
 import { createAppError } from '../../../../shared/errors/appError'
 import { statNativePath, type ApprovedWorkspaceStore } from './nativePathAccess'

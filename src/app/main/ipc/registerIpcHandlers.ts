@@ -38,6 +38,7 @@ import {
 import { createRemotePersistenceStore } from '../controlSurface/remote/remotePersistenceStore'
 import { createRemotePtyRuntime } from '../controlSurface/remote/remotePtyRuntime'
 import { registerWorkerSyncBridge } from '../controlSurface/remote/workerSyncBridge'
+import { createSpaceLocalityResolver } from './spaceLocality'
 import { registerLocalWorkerIpcHandlers } from './registerLocalWorkerIpcHandlers'
 import { registerWorkerClientIpcHandlers } from './registerWorkerClientIpcHandlers'
 import { registerCliIpcHandlers } from './registerCliIpcHandlers'
@@ -59,6 +60,8 @@ export function registerIpcHandlers(deps?: {
   approvedWorkspaces?: ReturnType<typeof createApprovedWorkspaceStore>
   workerEndpoint?: ControlSurfaceRemoteEndpoint
   workerEndpointResolver?: ControlSurfaceRemoteEndpointResolver
+  /** True when the Home Worker runs on this computer (its `local` endpoint is this machine). */
+  workerIsLocal?: boolean
 }): IpcRegistrationDisposable {
   const approvedWorkspaces = deps?.approvedWorkspaces ?? createApprovedWorkspaceStore()
   const appUpdateService = createAppUpdateService()
@@ -198,7 +201,12 @@ export function registerIpcHandlers(deps?: {
     registerClipboardIpcHandlers(),
     registerAppUpdateIpcHandlers(appUpdateService),
     registerReleaseNotesIpcHandlers(releaseNotesService),
-    registerWorkspaceIpcHandlers(guardedApprovedWorkspaces),
+    registerWorkspaceIpcHandlers(guardedApprovedWorkspaces, undefined, {
+      isSpaceLocal: createSpaceLocalityResolver({
+        workerIsLocal: deps?.workerIsLocal === true,
+        workerEndpointResolver: workerEndpointResolver ?? null,
+      }),
+    }),
     registerFilesystemIpcHandlers(
       guardedApprovedWorkspaces,
       workspaceApprovedWorkspaces,

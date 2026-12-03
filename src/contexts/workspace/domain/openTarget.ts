@@ -20,6 +20,7 @@ export const OPEN_TARGET_LIMITS = {
 export const OPEN_TARGET_STORE_VERSION = 1
 
 const CUSTOM_OPENER_PREFIX = 'custom:'
+const MAX_GLOB_STARS = 8
 const TARGET_ID_PATTERN = /^[A-Za-z0-9-]{1,64}$/
 // NUL, C0 controls and DEL. Arguments are one per line in Settings, so a newline is never data.
 // eslint-disable-next-line no-control-regex
@@ -38,6 +39,34 @@ export function parseCustomOpenerId(openerId: string): string | null {
   return TARGET_ID_PATTERN.test(targetId) ? targetId : null
 }
 
+export type OpenTargetProgramKind =
+  | { kind: 'bare'; name: string }
+  | { kind: 'absolute'; path: string }
+  | { kind: 'relative' }
+
+function isAbsoluteProgramPath(path: string): boolean {
+  return path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path) || path.startsWith('\\\\')
+}
+
+/**
+ * A program is a command name (searched on PATH by Main, never in the opened folder), an absolute
+ * path, or a relative path, which is refused. A trailing separator is ignored (`Foo.app/`).
+ */
+export function classifyOpenTargetProgram(program: string): OpenTargetProgramKind {
+  const trimmed = program.trim()
+  const core = trimmed.replace(/[\\/]+$/, '')
+  if (core.length === 0) {
+    return trimmed.length > 0 && isAbsoluteProgramPath(trimmed)
+      ? { kind: 'absolute', path: trimmed }
+      : { kind: 'relative' }
+  }
+  // `C:tool.exe` is a drive-relative path on Windows, not a command name.
+  if (!/[\\/]/.test(core) && !/^[A-Za-z]:/.test(core)) {
+    return { kind: 'bare', name: core }
+  }
+  return isAbsoluteProgramPath(core) ? { kind: 'absolute', path: core } : { kind: 'relative' }
+}
+
 export type OpenTargetArgPart =
   | { type: 'text'; value: string }
   | { type: 'path' }
@@ -52,7 +81,8 @@ function isValidGlob(glob: string): boolean {
     !glob.includes('..') &&
     !glob.includes('{') &&
     !glob.includes('}') &&
-    !CONTROL_CHARACTERS.test(glob)
+    !CONTROL_CHARACTERS.test(glob) &&
+    [...glob].filter(char => char === '*').length <= MAX_GLOB_STARS
   )
 }
 
@@ -130,19 +160,42 @@ export function collectOpenTargetMatchGlobs(args: readonly string[]): string[] {
   return [...globs]
 }
 
-function globToRegExp(glob: string): RegExp {
-  const source = [...glob]
-    .map(char => {
-      if (char === '*') {
-        return '.*'
-      }
-      if (char === '?') {
-        return '.'
-      }
-      return char.replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    })
-    .join('')
-  return new RegExp(`^${source}$`, 'is')
+/**
+ * `*` (any run) and `?` (one character), ignoring case, matched in linear time: only the latest
+ * star is ever retried, so no folder entry name can make this slow.
+ */
+export function matchesOpenTargetGlob(name: string, glob: string): boolean {
+  const text = name.toLowerCase()
+  const pattern = glob.toLowerCase()
+  let textIndex = 0
+  let patternIndex = 0
+  let starIndex = -1
+  let starTextIndex = 0
+
+  while (textIndex < text.length) {
+    if (patternIndex < pattern.length && pattern[patternIndex] === '*') {
+      starIndex = patternIndex
+      starTextIndex = textIndex
+      patternIndex += 1
+    } else if (
+      patternIndex < pattern.length &&
+      (pattern[patternIndex] === '?' || pattern[patternIndex] === text[textIndex])
+    ) {
+      patternIndex += 1
+      textIndex += 1
+    } else if (starIndex !== -1) {
+      patternIndex = starIndex + 1
+      starTextIndex += 1
+      textIndex = starTextIndex
+    } else {
+      return false
+    }
+  }
+
+  while (patternIndex < pattern.length && pattern[patternIndex] === '*') {
+    patternIndex += 1
+  }
+  return patternIndex === pattern.length
 }
 
 function compareNames(left: string, right: string): number {
@@ -156,8 +209,7 @@ function compareNames(left: string, right: string): number {
 
 /** The first matching name in case-insensitive name order, or null. Case is ignored when matching. */
 export function matchOpenTargetGlob(names: readonly string[], glob: string): string | null {
-  const pattern = globToRegExp(glob)
-  const matches = names.filter(name => pattern.test(name)).sort(compareNames)
+  const matches = names.filter(name => matchesOpenTargetGlob(name, glob)).sort(compareNames)
   return matches[0] ?? null
 }
 
@@ -233,6 +285,10 @@ function validateText(
   }
   if (text.length > maxLength) {
     errors.push({ index, field, reason: 'too_long' })
+    return null
+  }
+  if (field === 'program' && classifyOpenTargetProgram(text).kind === 'relative') {
+    errors.push({ index, field, reason: 'relative_program' })
     return null
   }
   return text

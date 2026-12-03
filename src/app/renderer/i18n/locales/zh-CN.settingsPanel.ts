@@ -177,6 +177,8 @@ export const zhCNSettingsPanel = {
       tooLong: '内容太长。',
       tooMany: '数量太多。',
       invalidCharacters: '包含不允许的字符。',
+      relativeProgram: '请使用完整路径或命令名。',
+      readFailed: '无法读取列表。',
       saveFailed: '无法保存列表。',
     },
   },

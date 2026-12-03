@@ -102,6 +102,8 @@ export interface ListWorkspacePathOpenersInput {
   /** The folder the menu is opened for; custom targets are only offered for an approved folder. */
   path?: string
   projectRoot?: string
+  /** The Space's mount (`targetMountId`), or null; Main decides whether it is on this computer. */
+  mountId?: string | null
 }
 
 export interface ListWorkspacePathOpenersResult {
@@ -124,6 +126,7 @@ export type OpenTargetFieldErrorReason =
   | 'too_many'
   | 'invalid_characters'
   | 'invalid_placeholder'
+  | 'relative_program'
   | 'not_an_object'
 
 export interface OpenTargetFieldError {
@@ -137,7 +140,7 @@ export interface OpenTargetFieldError {
 
 export interface ReadOpenTargetsResult {
   targets: OpenTarget[]
-  /** True once after an unreadable file was set aside and the list started empty. */
+  /** True from the moment an unreadable file was set aside until the next successful write. */
   recoveredFromCorruption: boolean
 }
 
@@ -153,6 +156,7 @@ export const OPEN_TARGET_FAILURE_REASONS = [
   'program_not_found',
   'permission_denied',
   'unsupported_program',
+  'relative_program',
   'no_match',
   'start_failed',
 ] as const
@@ -164,4 +168,6 @@ export interface OpenWorkspacePathInput {
   openerId: WorkspacePathOpenerRef
   /** The project the folder belongs to; only used to fill `{projectRoot}` of a custom target. */
   projectRoot?: string
+  /** The Space's mount (`targetMountId`), or null; only custom targets look at it. */
+  mountId?: string | null
 }
