@@ -263,8 +263,12 @@ describe('registerIpcHandlers', () => {
     vi.doMock('../../../src/platform/persistence/sqlite/PersistenceStore', () => ({
       createPersistenceStore,
     }))
+    let persistenceOptions: { approveStateRoots?: (state: unknown) => Promise<void> } | null = null
     vi.doMock('../../../src/platform/persistence/sqlite/ipc/register', () => ({
-      registerPersistenceIpcHandlers: () => ({ dispose: vi.fn() }),
+      registerPersistenceIpcHandlers: (_getStore: unknown, options: typeof persistenceOptions) => {
+        persistenceOptions = options
+        return { dispose: vi.fn() }
+      },
     }))
     vi.doMock('../../../src/app/main/ipc/registerWindowChromeIpcHandlers', () => ({
       registerWindowChromeIpcHandlers: () => ({ dispose: vi.fn() }),
@@ -326,6 +330,18 @@ describe('registerIpcHandlers', () => {
     await expect(
       invokeHandledIpc(copyHandler, null, { path: '/tmp/persisted-workspace' }),
     ).rejects.toBeDefined()
+
+    // #427: Main's persistence write boundary is built with the port that approves the roots of
+    // a written state, on the same guarded store the path checks use.
+    await persistenceOptions?.approveStateRoots?.({
+      formatVersion: 1,
+      activeWorkspaceId: 'workspace-2',
+      workspaces: [
+        { id: 'workspace-2', name: 'Written', path: '/tmp/written-workspace', nodes: [] },
+      ],
+    })
+    expect(approvedWorkspaces.registerRoot).toHaveBeenCalledWith('/tmp/written-workspace')
+    expect(approvedRoots.has('/tmp/written-workspace')).toBe(true)
 
     disposable.dispose()
   })
