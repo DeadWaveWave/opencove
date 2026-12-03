@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { clearAndSeedWorkspace, launchApp, readCanvasViewport } from './workspace-canvas.helpers'
 import {
   PIXEL_EFFECTS_ENABLED,
@@ -15,6 +15,22 @@ import {
 import { wheelToZoom } from './workspace-canvas.zoom.helpers'
 
 type LoseContextWindow = Window & { __wallLoseContext?: WEBGL_lose_context | null }
+
+/** Plays one of main's own window events, so `broadcastWindowFocus` sends the real IPC. */
+async function emitMainWindowEvent(
+  electronApp: ElectronApplication,
+  event: 'focus' | 'blur' | 'minimize',
+) {
+  await electronApp.evaluate(({ BrowserWindow }, name) => {
+    BrowserWindow.getAllWindows()[0]?.emit(name)
+  }, event)
+}
+
+async function framesAfter(window: Page, ms: number) {
+  const before = (await readWallProbe(window))?.frames ?? 0
+  await window.waitForTimeout(ms)
+  return ((await readWallProbe(window))?.frames ?? 0) - before
+}
 
 async function seed(window: Page) {
   await window.emulateMedia({ reducedMotion: 'no-preference' })
@@ -259,6 +275,41 @@ test.describe('Workspace Canvas - Wall first frame', () => {
         body: await window.screenshot(),
         contentType: 'image/png',
       })
+    } finally {
+      await electronApp.close()
+    }
+  })
+  test('rests on one still frame while OpenCove is not the focused window and resumes on focus', async ({
+    browserName,
+  }, testInfo) => {
+    void browserName
+    const { electronApp, window } = await launchApp()
+    try {
+      await seed(window)
+      await expectPaintedWall(window)
+      await expectAnimatedWall(window, testInfo)
+      // E2E windows never have focus, so the wall ignores it until a spec asks for the real thing.
+      const session = await window.context().newCDPSession(window)
+      await session.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+      await window.evaluate(() => {
+        window.__opencovePixelWallRealFocus = true
+      })
+      await emitMainWindowEvent(electronApp, 'focus')
+      await expectAnimatedWall(window, testInfo)
+
+      for (const event of ['blur', 'minimize'] as const) {
+        await emitMainWindowEvent(electronApp, event)
+        // One still frame may land as the window leaves; after that nothing paints.
+        await window.waitForTimeout(500)
+        expect(await framesAfter(window, 2000), `frames painted after main ${event}`).toBe(0)
+        await testInfo.attach(`pixel-wall-after-${event}`, {
+          body: await window.screenshot(),
+          contentType: 'image/png',
+        })
+
+        await emitMainWindowEvent(electronApp, 'focus')
+        await expectAnimatedWall(window, testInfo)
+      }
     } finally {
       await electronApp.close()
     }
