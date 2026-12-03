@@ -3,7 +3,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useWorkspaceCanvasSpaceUi } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useSpaceUi'
 import { useSpacePathOpeners } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/useSpacePathOpeners'
-import { useCanvasUi } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
+import {
+  useCanvasUi,
+  useCanvasWorktreeOperations,
+} from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import { createCanvasDocumentHarness } from '../../support/canvasDocumentHarness'
 import {
   CANVAS_STORE_TEST_WORKSPACE_ID,
@@ -26,7 +29,7 @@ function HookHost(): React.JSX.Element {
   const spaceActionMenu = useCanvasUi(state => state.spaceActionMenu)
   const openers = useSpacePathOpeners(spaceActionMenu)
   // The operations are the canvas store's (#821 item 4), not the hook's.
-  const worktreeOperations = useCanvasUi(state => state.worktreeOperations)
+  const worktreeOperations = useCanvasWorktreeOperations(state => state.operations)
 
   const ui = useWorkspaceCanvasSpaceUi({
     workspacePath: '/tmp/opencove-workspace',
@@ -39,6 +42,7 @@ function HookHost(): React.JSX.Element {
   return (
     <div>
       <span data-testid="openers-count">{openers.length}</span>
+      <output data-testid="space-menu-open">{String(spaceActionMenu !== null)}</output>
       <output data-testid="worktree-operations">{JSON.stringify(worktreeOperations)}</output>
       <button
         type="button"
@@ -193,6 +197,20 @@ describe('useWorkspaceCanvasSpaceUi (web UI differences)', () => {
     })
 
     expect(listPathOpeners).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes the Space action menu it was opened from when it opens a worktree window', () => {
+    render(
+      <CanvasStoreTestProvider>
+        <HookHost />
+      </CanvasStoreTestProvider>,
+    )
+    fireEvent.click(screen.getByTestId('open-space-menu'))
+    expect(screen.getByTestId('space-menu-open')).toHaveTextContent('true')
+
+    fireEvent.click(screen.getByTestId('open-create-worktree'))
+
+    expect(screen.getByTestId('space-menu-open')).toHaveTextContent('false')
   })
 
   it('keeps a submitted operation while opening another anchored draft', () => {

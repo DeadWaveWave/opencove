@@ -13,7 +13,10 @@ import {
   type WorkspaceCollapseValue,
 } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/WorkspaceCollapseContext'
 import { TERMINAL_LAYOUT_SYNC_EVENT } from '@contexts/workspace/presentation/renderer/components/terminalNode/constants'
-import { useCanvasSelectionCommands } from '@contexts/workspace/presentation/renderer/store/canvasStoreContext'
+import {
+  useCanvasSelectionCommands,
+  useReadCanvasUi,
+} from '@contexts/workspace/presentation/renderer/store/canvasStoreContext'
 
 import { useCanvasCollapseStore } from '@contexts/workspace/presentation/renderer/store/useCanvasCollapseStore'
 import type {
@@ -130,6 +133,7 @@ const mounted = {
   context: null as null | WorkspaceCollapseValue,
   expandNode: null as unknown,
   commands: null as null | ReturnType<typeof useCanvasCollapseCommands>,
+  readUi: null as null | ReturnType<typeof useReadCanvasUi>,
 }
 
 function CollapseValue(): null {
@@ -146,6 +150,7 @@ function CollapseUnderTest({ workspaceId }: { workspaceId: string }): React.JSX.
   })
   mounted.expandNode = commands.expandNode
   mounted.commands = commands
+  mounted.readUi = useReadCanvasUi()
   return (
     <WorkspaceCollapseProvider workspaceId={workspaceId} commands={commands}>
       <CollapseValue />
@@ -488,6 +493,18 @@ describe('collapse and arrange, and its undo', () => {
     expect(actions.harness.flush).toHaveBeenCalledTimes(1)
     expect(layoutSyncs).not.toHaveBeenCalled()
     expect(actions.collapse().canUndoArrange('space-1')).toBe(false)
+  })
+
+  // `canUndoArrange` cannot tell: once the layout has been restored it is false whatever the history
+  // holds, so the entry itself is read from the slice.
+  it('discards the undo entry of the Space it undid', () => {
+    const actions = arrangedSpace()
+    act(() => actions.collapse().collapseAndArrange('space-1'))
+    expect(mounted.readUi!().collapseUndo.has('space-1')).toBe(true)
+
+    act(() => actions.collapse().undoArrange('space-1'))
+
+    expect(mounted.readUi!().collapseUndo.has('space-1')).toBe(false)
   })
 
   // #821 item 4: the undo history is the `ui` slice's, and `undoArrange` reads it when it runs, so

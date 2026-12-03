@@ -144,4 +144,46 @@ describe('the explorer hook and the ui slice', () => {
     expect(view.result.current.readUi().quickPreview).toBeNull()
     expect(view.result.current.readUi().explorerSpaceId).toBe('space-a')
   })
+
+  // The commands replace the dismiss effects the hook used to run: each one drops a request that
+  // is still in flight, so a late result cannot show a preview of an explorer the user has left.
+  describe('a preview request in flight is dropped by', () => {
+    async function previewAfter(commands: (view: ReturnType<typeof mount>['view']) => void) {
+      let resolve!: (value: unknown) => void
+      mocks.preview.mockReturnValue(new Promise(done => (resolve = done)))
+      const { view } = mount()
+      act(() => view.result.current.openSpaceExplorer('space-a'))
+      act(() => view.result.current.previewFileInSpace('space-a', URI))
+      commands(view)
+      await act(async () => {
+        resolve({ kind: 'document', size: { width: 300, height: 200 } })
+        await new Promise(done => setTimeout(done, 20))
+      })
+      return view.result.current.readUi().quickPreview
+    }
+
+    it('a toggle that closes the explorer and opens it again', async () => {
+      expect(
+        await previewAfter(view => {
+          act(() => view.result.current.toggleSpaceExplorer('space-a'))
+          act(() => view.result.current.toggleSpaceExplorer('space-a'))
+        }),
+      ).toBeNull()
+    })
+
+    it('opening another Space and coming back', async () => {
+      expect(
+        await previewAfter(view => {
+          act(() => view.result.current.openSpaceExplorer('space-b'))
+          act(() => view.result.current.openSpaceExplorer('space-a'))
+        }),
+      ).toBeNull()
+    })
+
+    it('a dismiss that keeps the explorer open', async () => {
+      expect(
+        await previewAfter(view => act(() => view.result.current.dismissQuickPreview())),
+      ).toBeNull()
+    })
+  })
 })

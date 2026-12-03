@@ -6,7 +6,7 @@ import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import {
   CanvasStoreProvider,
   useCanvasDocumentCommands,
-  useCanvasUiCommands,
+  useCanvasWorktreeOperationCommands,
   type CanvasDocumentCommands,
 } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import { readWorkspaceDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
@@ -82,13 +82,13 @@ const RECORD = { id: 'record-1' } as unknown as SpaceArchiveRecord
 // #647 S9 (Decision 2): the canvas writes the three document fields through commands bound to its
 // own workspace. Today the shell's handlers write "the workspace that is active when the call
 // runs", and the Space archive flow calls one after three awaits.
-// The worktree operations are the canvas store's (#821 item 4): the windows leaf shows what the
-// store holds, so the test opens one there, as the canvas does. Its id is the store's.
+// The worktree operations are the session's (#821 item 4): the windows leaf shows what that store
+// holds, so the test opens one there, as the canvas does. Its id is the store's.
 function OpenOperation(): null {
-  const ui = useCanvasUiCommands()
+  const operations = useCanvasWorktreeOperationCommands()
   React.useLayoutEffect(() => {
-    ui.openWorktreeOperation('s1', 'archive', { x: 0, y: 0 })
-  }, [ui])
+    operations.open('s1', 'archive', { x: 0, y: 0 })
+  }, [operations])
   return null
 }
 

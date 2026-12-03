@@ -342,6 +342,30 @@ describe('useWorkspaceCanvasTrackpadGestures', () => {
     expect(mounted.camera().x).toBe(-50)
   })
 
+  // The timer that settles the interaction flag is private to the hook and ends with the hook. A
+  // switch gives the hook new store commands, which must not end it: React Flow's store is shared
+  // across the switch, so a flag left on would defer the pixel-ratio updates until the next wheel.
+  it('settles the interaction flag after a switch inside the settle window', async () => {
+    const mounted = mountGestures()
+    mounted.wheel(mounted.canvas, { deltaX: 100 })
+    expect(selectViewportInteractionActive(mounted.store.getState())).toBe(true)
+
+    mounted.rerender({ workspaceId: 'workspace-2' })
+    await mounted.advance(VIEWPORT_INTERACTION_SETTLE_MS + 50)
+
+    expect(selectViewportInteractionActive(mounted.store.getState())).toBe(false)
+  })
+
+  it('clears the capture flag when the input mode setting changes inside one workspace', () => {
+    const mounted = mountGestures({ inputMode: 'trackpad', wheelBehavior: 'pan' })
+    mounted.wheel(mounted.canvas, { deltaX: 40, timeStamp: 100 })
+    expect(mounted.result().isCanvasWheelGestureCaptureActive).toBe(true)
+
+    mounted.rerender({ inputMode: 'mouse' })
+
+    expect(mounted.result().isCanvasWheelGestureCaptureActive).toBe(false)
+  })
+
   it('a switch keeps the detected input mode: the modality belongs to the device, not to a workspace', () => {
     const mounted = mountGestures({ inputMode: 'auto', wheelBehavior: 'zoom' })
 

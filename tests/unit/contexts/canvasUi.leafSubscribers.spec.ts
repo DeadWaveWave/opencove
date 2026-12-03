@@ -846,17 +846,38 @@ describe('canvas camera subscriptions', () => {
 // other slices applies: a hook does not subscribe (the first describe), and a leaf passes the one
 // module-scope selector of its name that returns a stored value or a primitive. A selector that
 // builds an object is never equal to the last one, and under `useStore` it loops.
-const UI_SUBSCRIBERS = [
-  CANVAS_EFFECTS,
-  CANVAS_MENUS,
-  SPACE_OVERLAY,
-  COLLAPSE_PROVIDER,
-  'view/WorkspaceCanvasWindows.tsx',
-  'view/useCanvasMenuDismissals.ts',
-  'view/WorkspaceSpaceQuickPreview.tsx',
-  'WorkspaceCanvasView.tsx',
-  'WorkspaceCanvasProviders.tsx',
-].map(file => `${CANVAS_DIR}${file}`)
+// Each subscriber and why it is one: a leaf that renders only for what it shows, or a larger
+// component that must subscribe because it derives props for children that are not memoized.
+const UI_SUBSCRIBER_REASONS: Record<string, string> = {
+  [CANVAS_EFFECTS]:
+    'renders nothing: it reads the pending focus and the explorer Space for its effects, so a change costs no paint',
+  [CANVAS_MENUS]: 'the two menus it shows (context, Space action) open and close in the slice',
+  [SPACE_OVERLAY]: 'the Space rename it shows (which Space, the draft) is the slice',
+  [COLLAPSE_PROVIDER]:
+    'builds the collapse context value, whose canUndoArrange reads the undo history; it re-renders the collapse leaves',
+  'view/WorkspaceCanvasWindows.tsx':
+    'the dialogs, the drop warning and the worktree windows are what it shows; it re-renders only itself',
+  'view/useCanvasMenuDismissals.ts':
+    'a leaf hook, called by the menus leaf: it listens only while a menu is open',
+  'view/WorkspaceSpaceQuickPreview.tsx':
+    'shows the preview and listens for its dismissal; it renders only itself',
+  'WorkspaceCanvasView.tsx':
+    'derives React Flow props from the explorer Space, the clipboard, the input mode and the capture flag (selectionOnDrag, panOnDrag, data attributes); it re-renders the view and its children that are not memoized, below Inner and the flow host',
+  'WorkspaceCanvasProviders.tsx':
+    'the document navigation context it provides depends on the explorer Space; it re-renders the providers and the subtree under them whose value changes',
+}
+const UI_SUBSCRIBERS = Object.keys(UI_SUBSCRIBER_REASONS).map(file => `${CANVAS_DIR}${file}`)
+
+// The worktree operations are written by flows that finish after a workspace switch, so the
+// session owns them (the rule of L1 in the fix round of #821) and their hook is its own.
+const OPERATIONS_SUBSCRIBER_REASONS: Record<string, string> = {
+  'view/WorkspaceCanvasWindows.tsx': 'shows one window per operation, and nothing else',
+  'WorkspaceCanvasView.tsx':
+    'derives the busy label of each Space from the operations; it re-renders the view, as for the other ui values it subscribes to',
+}
+const OPERATIONS_SUBSCRIBERS = Object.keys(OPERATIONS_SUBSCRIBER_REASONS).map(
+  file => `${CANVAS_DIR}${file}`,
+)
 
 describe('canvas ui subscriptions, selectors and callers', () => {
   it('names useCanvasUi only in the store context and the nine leaves', () => {
@@ -875,6 +896,45 @@ describe('canvas ui subscriptions, selectors and callers', () => {
     })
 
     expect(mentioning.sort()).toEqual([STORE_CONTEXT, ...UI_SUBSCRIBERS].sort())
+  })
+
+  it('gives every subscriber a reason', () => {
+    for (const reason of [
+      ...Object.values(UI_SUBSCRIBER_REASONS),
+      ...Object.values(OPERATIONS_SUBSCRIBER_REASONS),
+    ]) {
+      expect(reason.length).toBeGreaterThan(20)
+    }
+  })
+
+  it('names useCanvasWorktreeOperations only in the store context and the two leaves', () => {
+    const mentioning = trackedSourceFiles().filter(file => {
+      const text = readFileSync(file, 'utf8')
+      let found = false
+      if (text.includes('useCanvasWorktreeOperations')) {
+        walk(parse(text, file), node => {
+          if (ts.isIdentifier(node) && node.text === 'useCanvasWorktreeOperations') {
+            found = true
+          }
+        })
+      }
+      return found
+    })
+
+    expect(mentioning.sort()).toEqual([STORE_CONTEXT, ...OPERATIONS_SUBSCRIBERS].sort())
+  })
+
+  it('the operation subscribers pass a module-scope selector', () => {
+    const violations = OPERATIONS_SUBSCRIBERS.flatMap(file =>
+      selectorViolations(readFileSync(file, 'utf8'), file, 'useCanvasWorktreeOperations'),
+    )
+
+    expect(violations).toEqual([])
+    for (const file of OPERATIONS_SUBSCRIBERS) {
+      expect(readFileSync(file, 'utf8')).toMatch(
+        /\buseCanvasWorktreeOperations\(selectOperations\)/,
+      )
+    }
   })
 
   it('every leaf passes a module-scope selector made only of reads, comparisons and primitives', () => {
@@ -903,7 +963,7 @@ describe('canvas ui subscriptions, selectors and callers', () => {
     expect(check('const pick = (ui) => ui.explorerSpaceId\nuseCanvasUi(pick)')).toBe(0)
   })
 
-  it('the leaves of the explorer, the operations, the warning and the undo history read them by selector', () => {
+  it('the leaves of the explorer, the warning and the undo history read them by selector', () => {
     const read = (file: string) => readFileSync(`${CANVAS_DIR}${file}`, 'utf8')
 
     expect(read('view/WorkspaceSpaceQuickPreview.tsx')).toMatch(
@@ -912,9 +972,6 @@ describe('canvas ui subscriptions, selectors and callers', () => {
     expect(read(COLLAPSE_PROVIDER)).toMatch(/\buseCanvasUi\(selectCollapseUndo\)/)
     expect(read('view/WorkspaceCanvasWindows.tsx')).toMatch(
       /\buseCanvasUi\(selectWorktreeMismatchDrop\)/,
-    )
-    expect(read('view/WorkspaceCanvasWindows.tsx')).toMatch(
-      /\buseCanvasUi\(selectWorktreeOperations\)/,
     )
   })
 })

@@ -59,25 +59,6 @@ const deleteConfirmation: NodeDeleteConfirmationState = {
 }
 
 describe('canvas store', () => {
-  it('starts with every menu, dialog and rename closed', () => {
-    const closed = {
-      contextMenu: null,
-      spaceActionMenu: null,
-      spaceRename: null,
-      spaceTargetMountPicker: null,
-      taskEditor: null,
-      roleCreator: null,
-      nodeDeleteConfirmation: null,
-      spaceNavigationAnchorId: null,
-      pendingNodeFocusId: null,
-    }
-    const { api } = createCanvasStore()
-
-    // The feature fields (#821 item 4) have their defaults pinned in canvasStore.uiFeatures.spec.ts.
-    expect(api.getState().ui).toMatchObject(closed)
-    expect(api.getInitialState().ui).toMatchObject(closed)
-  })
-
   it('notifies once per changing command', () => {
     const { api, commands } = createCanvasStore()
     const listener = vi.fn()

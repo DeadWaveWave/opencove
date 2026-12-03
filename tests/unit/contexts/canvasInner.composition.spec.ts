@@ -88,22 +88,36 @@ describe('WorkspaceCanvasInner is composition', () => {
 // holds `useState` or `useReducer` for feature state: that state lives in the `ui` slice and the
 // leaves subscribe to it. The allow-list below may only shrink. Each entry is a hook whose state
 // does not render Inner, with the reason.
+//
+// Scope, on purpose: the check covers `hooks/` and `collapse/useCanvasCollapse.ts`, the hooks that
+// Inner calls. A leaf component or a hook that only a leaf calls (the overlay's mount binding,
+// the menus' dismissals) renders itself and not Inner, so its state is not what I1 forbids, and it
+// lives next to its leaf instead of in `hooks/`. Keying the rule on Inner's call graph instead would
+// need the type checker and was not worth it for this list.
 const STATE_ALLOW_LIST: Record<string, string> = {
   'hooks/useLabelColorFilter.ts':
     'view-owned: the view calls it, and the filter survives a workspace switch (not Inner state)',
   'hooks/useCanvasNodeTypes.ts': 'a derivation: it holds the node types it last built, not state',
   'hooks/useWorkspaceDocumentNavigation.ts':
     'provider leaf: only WorkspaceCanvasProviders calls it, and the providers render for it',
-  // Arrived with #895 after this list was set: the overlay is its only caller and Inner never calls
-  // it, so its state renders the overlay and not the canvas. Its place is the lead's decision.
-  'hooks/useExplorerMountBinding.ts':
-    'overlay leaf: only WorkspaceSpaceExplorerOverlay calls it, so its state renders the overlay and not Inner',
 }
 
-/** The `useState` and `useReducer` calls of a source text, bare or through a namespace. */
+const STATE_HOOKS = new Set(['useState', 'useReducer'])
+
+/**
+ * Where a source text calls `useState` or `useReducer`, or makes a way to call them: a call (bare
+ * or through a namespace), an import or a re-export of either from 'react' under any name, and a
+ * destructuring of either out of React or a namespace import. An alias hides the call from a check
+ * that reads callee names, so the place that binds the name counts as well.
+ */
 function stateHookCalls(fileName: string, code: string): string[] {
   const file = ts.createSourceFile(fileName, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const found: string[] = []
+  const report = (node: ts.Node): void => {
+    found.push(`${fileName}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`)
+  }
+  const fromReact = (specifier: ts.Expression | undefined): boolean =>
+    specifier !== undefined && ts.isStringLiteral(specifier) && specifier.text === 'react'
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node)) {
       const callee = ts.isPropertyAccessExpression(node.expression)
@@ -111,8 +125,29 @@ function stateHookCalls(fileName: string, code: string): string[] {
         : ts.isIdentifier(node.expression)
           ? node.expression.text
           : ''
-      if (callee === 'useState' || callee === 'useReducer') {
-        found.push(`${fileName}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`)
+      if (STATE_HOOKS.has(callee)) {
+        report(node)
+      }
+    } else if (ts.isImportSpecifier(node)) {
+      const declaration = node.parent.parent.parent
+      if (
+        STATE_HOOKS.has((node.propertyName ?? node.name).text) &&
+        fromReact(declaration.moduleSpecifier)
+      ) {
+        report(node)
+      }
+    } else if (ts.isExportSpecifier(node)) {
+      const declaration = node.parent.parent
+      if (
+        STATE_HOOKS.has((node.propertyName ?? node.name).text) &&
+        fromReact(declaration.moduleSpecifier)
+      ) {
+        report(node)
+      }
+    } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
+      const key = node.propertyName ?? node.name
+      if ((ts.isIdentifier(key) || ts.isStringLiteral(key)) && STATE_HOOKS.has(key.text)) {
+        report(node)
       }
     }
     ts.forEachChild(node, visit)
@@ -151,8 +186,8 @@ describe('no hook of WorkspaceCanvasInner holds feature state', () => {
     }
   })
 
-  it('names at most four exceptions, and a reason for each', () => {
-    expect(Object.keys(STATE_ALLOW_LIST).length).toBeLessThanOrEqual(4)
+  it('names at most three exceptions, and a reason for each', () => {
+    expect(Object.keys(STATE_ALLOW_LIST).length).toBeLessThanOrEqual(3)
     for (const reason of Object.values(STATE_ALLOW_LIST)) {
       expect(reason.length).toBeGreaterThan(20)
     }
@@ -160,12 +195,34 @@ describe('no hook of WorkspaceCanvasInner holds feature state', () => {
 
   describe('the check itself', () => {
     it.each([
-      ['finds a bare useState', "import { useState } from 'react'\nuseState(0)", 1],
-      ['finds React.useState', "import React from 'react'\nReact.useState(0)", 1],
-      ['finds useReducer', "import { useReducer } from 'react'\nuseReducer(r, 0)", 1],
-      ['ignores a ref', "import { useRef } from 'react'\nuseRef(0)", 0],
-    ])('%s', (_name, code, count) => {
-      expect(stateHookCalls('x.tsx', code)).toHaveLength(count)
+      ['finds a bare useState', "import { useState } from 'react'\nuseState(0)"],
+      ['finds React.useState', "import React from 'react'\nReact.useState(0)"],
+      ['finds useReducer', "import { useReducer } from 'react'\nuseReducer(r, 0)"],
+      ['finds a renamed import of useState', "import { useState as useS } from 'react'\nuseS(0)"],
+      [
+        'finds a renamed import of useReducer',
+        "import { useReducer as useR } from 'react'\nuseR(r, 0)",
+      ],
+      [
+        'finds a destructuring out of React',
+        "import React from 'react'\nconst { useState: u } = React\nu(0)",
+      ],
+      [
+        'finds a destructuring out of a namespace',
+        "import * as R from 'react'\nconst { useReducer } = R",
+      ],
+      ['finds a re-export of useState', "export { useState as makeState } from 'react'"],
+      ['finds a re-export of useReducer', "export { useReducer } from 'react'"],
+    ])('%s', (_name, code) => {
+      expect(stateHookCalls('x.tsx', code).length).toBeGreaterThan(0)
+    })
+
+    it.each([
+      ['ignores a ref', "import { useRef } from 'react'\nuseRef(0)"],
+      ['ignores another module that exports the name', "import { useState } from './mine'"],
+      ['ignores a destructuring of other names', 'const { current } = ref\nconst { a: b } = c'],
+    ])('%s', (_name, code) => {
+      expect(stateHookCalls('x.tsx', code)).toHaveLength(0)
     })
   })
 })

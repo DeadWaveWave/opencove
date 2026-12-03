@@ -2,7 +2,10 @@ import React from 'react'
 import { act, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
-import { useCanvasUiCommands } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
+import {
+  useCanvasUiCommands,
+  useCanvasWorktreeOperationCommands,
+} from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import { CanvasStoreTestProvider } from '../../support/canvasStoreTestHarness'
 import {
   CanvasCommandsProvider,
@@ -184,13 +187,13 @@ describe('the menus leaf calls the command of each control', () => {
   })
 })
 
-// The worktree operations are the canvas store's (#821 item 4): the windows leaf shows what the
-// store holds, so the test opens one there, as the canvas does. Its id is the store's.
+// The worktree operations are the session's (#821 item 4): the windows leaf shows what that store
+// holds, so the test opens one there, as the canvas does. Its id is the store's.
 function OpenOperation(): null {
-  const uiCommands = useCanvasUiCommands()
+  const operations = useCanvasWorktreeOperationCommands()
   React.useLayoutEffect(() => {
-    uiCommands.openWorktreeOperation('s1', 'archive', { x: 0, y: 0 })
-  }, [uiCommands])
+    operations.open('s1', 'archive', { x: 0, y: 0 })
+  }, [operations])
   return null
 }
 

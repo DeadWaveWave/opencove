@@ -6,7 +6,9 @@ import type { CanvasUiCommands } from '../../../src/contexts/workspace/presentat
 import {
   CanvasStoreProvider,
   useCanvasUiCommands,
+  useCanvasWorktreeOperationCommands,
   useReadCanvasUi,
+  useReadCanvasWorktreeOperations,
 } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import type { CollapseArrangeSnapshot } from '../../../src/contexts/workspace/presentation/renderer/utils/canvasCollapseArrange'
 
@@ -24,13 +26,22 @@ const clipboardItem = {
 interface Recorder {
   commands: CanvasUiCommands | null
   readUi: ReturnType<typeof useReadCanvasUi> | null
+  operations: ReturnType<typeof useCanvasWorktreeOperationCommands> | null
+  readOperations: ReturnType<typeof useReadCanvasWorktreeOperations> | null
 }
 
 function mount() {
-  const recorder: Recorder = { commands: null, readUi: null }
+  const recorder: Recorder = {
+    commands: null,
+    readUi: null,
+    operations: null,
+    readOperations: null,
+  }
   function Probe(): null {
     recorder.commands = useCanvasUiCommands()
     recorder.readUi = useReadCanvasUi()
+    recorder.operations = useCanvasWorktreeOperationCommands()
+    recorder.readOperations = useReadCanvasWorktreeOperations()
     return null
   }
   const tree = (workspaceId: string) => (
@@ -55,7 +66,6 @@ function fillEveryField(commands: CanvasUiCommands): void {
       createAnchor: { x: 0, y: 0 },
     })
     commands.setExplorerClipboard(clipboardItem)
-    commands.openWorktreeOperation('space-1', 'create', { x: 0, y: 0 })
     commands.openWorktreeMismatchDrop(
       {
         spaceId: 'space-1',
@@ -90,7 +100,6 @@ describe('the ui slice across a workspace switch', () => {
     const ui = recorder.readUi!()
     expect(ui.explorerSpaceId).toBeNull()
     expect(ui.quickPreview).toBeNull()
-    expect(ui.worktreeOperations).toEqual([])
     expect(ui.worktreeMismatchDrop).toBeNull()
     expect(ui.collapseUndo.size).toBe(0)
     expect(ui.wheelGestureCaptureActive).toBe(false)
@@ -129,5 +138,38 @@ describe('the ui slice across a workspace switch', () => {
 
     expect(recorder.readUi!().explorerClipboard).toBeNull()
     expect(recorder.readUi!().detectedInputMode).toBe('mouse')
+  })
+
+  // L1 of the fix round: a flow that opened a worktree operation finishes after the user has gone
+  // to another workspace, and writes to the owner it captured. That owner is the provider's, so it
+  // is the same one after the switch and the operation is still there when the user comes back.
+  describe('the worktree operations, which are owned by the session', () => {
+    it('keep their owner, and what it holds, across A to B to A', () => {
+      const { recorder, switchTo } = mount()
+      const ownerOfA = recorder.operations!
+      const id = ownerOfA.open('space-1', 'archive', { x: 0, y: 0 })
+      act(() => ownerOfA.setPhase(id, 'running'))
+
+      switchTo('workspace-b')
+      expect(recorder.operations).toBe(ownerOfA)
+      expect(recorder.readOperations!().operations.map(item => item.phase)).toEqual(['running'])
+
+      switchTo('workspace-a')
+      expect(recorder.operations).toBe(ownerOfA)
+      expect(recorder.readOperations!().operations.map(item => item.phase)).toEqual(['running'])
+    })
+
+    it('take a write that a flow of A makes while B is shown', () => {
+      const { recorder, switchTo } = mount()
+      const ownerOfA = recorder.operations!
+      const id = ownerOfA.open('space-1', 'archive', { x: 0, y: 0 })
+      act(() => ownerOfA.setPhase(id, 'running'))
+      switchTo('workspace-b')
+
+      act(() => ownerOfA.setPhase(id, 'error'))
+      switchTo('workspace-a')
+
+      expect(recorder.readOperations!().operations.map(item => item.phase)).toEqual(['error'])
+    })
   })
 })

@@ -63,8 +63,6 @@ describe('canvas store, feature-local UI state (#821 item 4)', () => {
       explorerSpaceId: null,
       quickPreview: null,
       explorerClipboard: null,
-      worktreeOperations: [],
-      nextWorktreeOperationId: 0,
       worktreeMismatchDrop: null,
       detectedInputMode: 'mouse',
       wheelGestureCaptureActive: false,
@@ -117,6 +115,10 @@ describe('canvas store, feature-local UI state (#821 item 4)', () => {
       commands.ui.setQuickPreview(preview('space-1'))
       commands.ui.openExplorer('space-2')
       expect(ui()).toMatchObject({ explorerSpaceId: 'space-2', quickPreview: null })
+
+      commands.ui.setQuickPreview(preview('space-2'))
+      commands.ui.toggleExplorer('space-3')
+      expect(ui()).toMatchObject({ explorerSpaceId: 'space-3', quickPreview: null })
     })
 
     it('keeps the preview when the explorer opens the Space it already shows', () => {
@@ -140,6 +142,14 @@ describe('canvas store, feature-local UI state (#821 item 4)', () => {
 
       commands.ui.toggleExplorer('space-2')
       expect(ui().explorerSpaceId).toBe('space-2')
+    })
+
+    it('notifies nobody for closing an explorer that is closed', () => {
+      const { commands, listener } = observed()
+
+      commands.ui.closeExplorer()
+
+      expect(listener).not.toHaveBeenCalled()
     })
 
     it('notifies nobody for an equal write', () => {
@@ -171,69 +181,6 @@ describe('canvas store, feature-local UI state (#821 item 4)', () => {
     })
   })
 
-  describe('worktree operations', () => {
-    it('opens a draft, returns its id, and keeps only the running operations beside it', () => {
-      const { commands, ui } = observed()
-
-      const first = commands.ui.openWorktreeOperation('space-1', 'create', { x: 1, y: 2 })
-      expect(ui().worktreeOperations).toEqual([
-        {
-          id: first,
-          spaceId: 'space-1',
-          initialViewMode: 'create',
-          anchor: { x: 1, y: 2 },
-          phase: 'draft',
-        },
-      ])
-
-      commands.ui.setWorktreeOperationPhase(first, 'running')
-      const second = commands.ui.openWorktreeOperation('space-2', 'archive', { x: 3, y: 4 })
-      expect(second).not.toBe(first)
-      expect(ui().worktreeOperations.map(operation => [operation.id, operation.phase])).toEqual([
-        [first, 'running'],
-        [second, 'draft'],
-      ])
-
-      const third = commands.ui.openWorktreeOperation('space-3', 'create', { x: 0, y: 0 })
-      expect(ui().worktreeOperations.map(operation => operation.id)).toEqual([first, third])
-    })
-
-    it('closes an operation, and a write to a closed one is a no-op', () => {
-      const { commands, ui, listener } = observed()
-      const id = commands.ui.openWorktreeOperation('space-1', 'create', { x: 0, y: 0 })
-      commands.ui.closeWorktreeOperation(id)
-      expect(ui().worktreeOperations).toEqual([])
-      listener.mockClear()
-
-      commands.ui.closeWorktreeOperation(id)
-      commands.ui.setWorktreeOperationPhase(id, 'error')
-
-      expect(ui().worktreeOperations).toEqual([])
-      expect(listener).not.toHaveBeenCalled()
-    })
-
-    it('notifies nobody for an equal phase', () => {
-      const { commands, listener } = observed()
-      const id = commands.ui.openWorktreeOperation('space-1', 'create', { x: 0, y: 0 })
-      listener.mockClear()
-
-      commands.ui.setWorktreeOperationPhase(id, 'draft')
-
-      expect(listener).not.toHaveBeenCalled()
-    })
-
-    it('closes the Space action menu in the same write', () => {
-      const { commands, ui, listener } = observed()
-      commands.ui.openSpaceActionMenu({ spaceId: 'space-1', x: 1, y: 1 })
-      listener.mockClear()
-
-      commands.ui.openWorktreeOperation('space-1', 'create', { x: 0, y: 0 })
-
-      expect(ui().spaceActionMenu).toBeNull()
-      expect(listener).toHaveBeenCalledTimes(1)
-    })
-  })
-
   describe('the worktree mismatch drop', () => {
     it('is one value: the warning and the pending drop open and resolve together', () => {
       const { commands, ui } = observed()
@@ -252,6 +199,17 @@ describe('canvas store, feature-local UI state (#821 item 4)', () => {
       expect(commands.ui.resolveWorktreeMismatchDrop()).toBe(pending)
       expect(ui().worktreeMismatchDrop).toBeNull()
       expect(commands.ui.resolveWorktreeMismatchDrop()).toBeNull()
+    })
+
+    it('notifies nobody when the same warning and the same drop are opened again', () => {
+      const { commands, listener } = observed()
+      const pending = pendingDrop('n1')
+      commands.ui.openWorktreeMismatchDrop(warning, pending)
+      listener.mockClear()
+
+      commands.ui.openWorktreeMismatchDrop(warning, pending)
+
+      expect(listener).not.toHaveBeenCalled()
     })
 
     it('a second open replaces the first as one value', () => {
@@ -325,7 +283,6 @@ describe('canvas store, feature-local UI state (#821 item 4)', () => {
         detectedInputMode: 'trackpad',
         explorerSpaceId: null,
         quickPreview: null,
-        worktreeOperations: [],
         worktreeMismatchDrop: null,
         wheelGestureCaptureActive: false,
       })
