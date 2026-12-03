@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react'
+import { act, render as renderTree, renderHook } from '@testing-library/react'
 import type { Node, ReactFlowInstance } from '@xyflow/react'
 import { StrictMode, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -70,18 +70,22 @@ describe('useCanvasShown', () => {
   // The replay of a strict-mode mount runs the provider's cleanup and then its effect on the same
   // entry: the entry must be shown again after it, or every guarded camera move would be dead.
   it('is true after a strict-mode mount and false after its unmount', () => {
-    const view = renderHook(() => useCanvasShown(), {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <StrictMode>
-          <CanvasStoreTestProvider workspaceId={A}>{children}</CanvasStoreTestProvider>
-        </StrictMode>
-      ),
-    })
-    const shown = view.result.current
+    let shown: (() => boolean) | null = null
+    function Probe(): null {
+      shown = useCanvasShown()
+      return null
+    }
+    const view = renderTree(
+      <StrictMode>
+        <CanvasStoreTestProvider workspaceId={A}>
+          <Probe />
+        </CanvasStoreTestProvider>
+      </StrictMode>,
+    )
 
-    expect(shown()).toBe(true)
+    expect(shown!()).toBe(true)
     view.unmount()
-    expect(shown()).toBe(false)
+    expect(shown!()).toBe(false)
   })
 
   it('stays true across renders of the same session and is false after unmount', () => {
