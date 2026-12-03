@@ -15,10 +15,17 @@ export function createPixelFrameScheduler({
   draw,
   requestFrame,
   cancelFrame,
+  unfocused = 'slow',
 }: {
   draw: (now: number) => boolean
   requestFrame: (callback: FrameRequestCallback) => number
   cancelFrame: (id: number) => void
+  /**
+   * What an unfocused window does: `slow` keeps animating at the unfocused rate; `still` paints
+   * one frame when focus is lost (or an event asks for one) and then runs no frame loop at all,
+   * so a window behind other apps costs nothing. Focus returning resumes from that frame.
+   */
+  unfocused?: 'slow' | 'still'
 }) {
   let frame: number | null = null
   let visible = true
@@ -64,7 +71,7 @@ export function createPixelFrameScheduler({
       if (accumulated < 0 || accumulated >= step) {
         accumulated = 0
       }
-      if (draw(now)) {
+      if (draw(now) && (focused || unfocused === 'slow')) {
         invalidate()
       } else {
         lastFrame = null
@@ -82,9 +89,16 @@ export function createPixelFrameScheduler({
 
   return {
     invalidate,
-    /** Unfocused windows keep animating, more slowly. */
     setFocused(next: boolean): void {
+      if (focused === next) {
+        return
+      }
       focused = next
+      if (unfocused === 'still') {
+        // Losing focus paints the still frame the wall rests on; regaining it picks the loop up
+        // again from that frame, so nothing jumps.
+        invalidate({ immediate: true })
+      }
     },
     setVisible(next: boolean): void {
       if (disposed || visible === next) {

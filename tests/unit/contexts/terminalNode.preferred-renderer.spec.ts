@@ -244,6 +244,148 @@ describe('activatePreferredTerminalRenderer', () => {
     renderers.forEach(renderer => renderer.dispose())
   })
 
+  it('counts OpenCode agents in the budget: a late one takes a slot from another terminal', async () => {
+    installCanvasContexts(['webgl2'])
+
+    const { activatePreferredTerminalRenderer } =
+      await import('../../../src/contexts/workspace/presentation/renderer/components/terminalNode/preferredRenderer')
+    const onRendererKindChange = vi.fn()
+    const onRendererIssue = vi.fn()
+    const firstTerminal = { loadAddon: vi.fn(), rows: 24, refresh: vi.fn() }
+    const terminals = Array.from({ length: 8 }, (_, index) =>
+      activatePreferredTerminalRenderer(
+        (index === 0 ? firstTerminal : { loadAddon: vi.fn(), rows: 24, refresh: vi.fn() }) as never,
+        'codex',
+        {
+          terminalKind: 'terminal',
+          ...(index === 0 ? { onRendererKindChange, onRendererIssue } : {}),
+        },
+      ),
+    )
+    const agent = activatePreferredTerminalRenderer(
+      { loadAddon: vi.fn(), rows: 24, refresh: vi.fn() } as never,
+      'opencode',
+      { terminalKind: 'agent' },
+    )
+
+    const all = [...terminals, agent]
+    expect(agent.kind).toBe('webgl')
+    expect(all.filter(renderer => renderer.kind === 'webgl')).toHaveLength(8)
+    // The terminal that gave way keeps working on the DOM renderer; it is not a context loss.
+    expect(terminals[0]!.kind).toBe('dom')
+    expect(onRendererKindChange).toHaveBeenCalledWith('dom')
+    expect(onRendererIssue).not.toHaveBeenCalled()
+    // The DOM renderer that takes over repaints every row, or the terminal would show nothing.
+    expect(firstTerminal.refresh).toHaveBeenCalledWith(0, 23)
+    expect(webglAddonConstructor).toHaveBeenCalledTimes(9)
+    expect(webglAddonDispose).toHaveBeenCalledTimes(1)
+    all.forEach(renderer => renderer.dispose())
+    // Slots are returned exactly once: nine renderers, one of them already released.
+    expect(webglAddonDispose).toHaveBeenCalledTimes(9)
+  })
+
+  it('keeps live WebGL renderers within the budget however OpenCode agents and terminals interleave', async () => {
+    installCanvasContexts(['webgl2'])
+
+    const { activatePreferredTerminalRenderer } =
+      await import('../../../src/contexts/workspace/presentation/renderer/components/terminalNode/preferredRenderer')
+    const budget = 3
+    const all = ['codex', 'opencode', 'codex', 'codex', 'opencode', 'codex', 'opencode'].map(
+      provider =>
+        activatePreferredTerminalRenderer(
+          { loadAddon: vi.fn(), rows: 24, refresh: vi.fn() } as never,
+          provider as 'codex' | 'opencode',
+          { terminalKind: 'agent', webglRendererBudget: budget },
+        ),
+    )
+
+    const live = all.filter(renderer => renderer.kind === 'webgl')
+    expect(live.length).toBeLessThanOrEqual(budget)
+    // Every OpenCode agent needs WebGL; with three of them the budget is theirs.
+    expect(all.filter((_, index) => [1, 4, 6].includes(index)).map(r => r.kind)).toEqual([
+      'webgl',
+      'webgl',
+      'webgl',
+    ])
+    expect(live).toHaveLength(3)
+    all.forEach(renderer => renderer.dispose())
+  })
+
+  it('lets OpenCode agents beyond the budget keep WebGL only when they hold every slot themselves', async () => {
+    installCanvasContexts(['webgl2'])
+
+    const { activatePreferredTerminalRenderer } =
+      await import('../../../src/contexts/workspace/presentation/renderer/components/terminalNode/preferredRenderer')
+    const agents = Array.from({ length: 3 }, () =>
+      activatePreferredTerminalRenderer({ loadAddon: vi.fn() } as never, 'opencode', {
+        terminalKind: 'agent',
+        webglRendererBudget: 2,
+      }),
+    )
+    const terminal = activatePreferredTerminalRenderer({ loadAddon: vi.fn() } as never, 'codex', {
+      terminalKind: 'terminal',
+      webglRendererBudget: 2,
+    })
+
+    expect(agents.map(agent => agent.kind)).toEqual(['webgl', 'webgl', 'webgl'])
+    expect(terminal.kind).toBe('dom')
+    agents.forEach(agent => agent.dispose())
+  })
+
+  it('forgets a terminal that unmounted, and clears the inventory on reset', async () => {
+    installCanvasContexts(['webgl2'])
+
+    const {
+      activatePreferredTerminalRenderer,
+      getDemotableWebglRendererCountForTests,
+      resetPreferredTerminalRendererStateForTests,
+    } =
+      await import('../../../src/contexts/workspace/presentation/renderer/components/terminalNode/preferredRenderer')
+    const terminals = Array.from({ length: 3 }, () =>
+      activatePreferredTerminalRenderer(
+        { loadAddon: vi.fn(), rows: 24, refresh: vi.fn() } as never,
+        'codex',
+        {
+          terminalKind: 'terminal',
+        },
+      ),
+    )
+    expect(getDemotableWebglRendererCountForTests()).toBe(3)
+
+    terminals[0]!.dispose()
+    expect(getDemotableWebglRendererCountForTests()).toBe(2)
+
+    // A terminal that fell back after context loss is no longer a candidate either.
+    contextLossListener?.()
+    expect(getDemotableWebglRendererCountForTests()).toBe(1)
+
+    resetPreferredTerminalRendererStateForTests()
+    expect(getDemotableWebglRendererCountForTests()).toBe(0)
+  })
+
+  it('demotes as many terminals as an agent needs to bring the count back inside its budget', async () => {
+    installCanvasContexts(['webgl2'])
+
+    const { activatePreferredTerminalRenderer } =
+      await import('../../../src/contexts/workspace/presentation/renderer/components/terminalNode/preferredRenderer')
+    const terminals = Array.from({ length: 3 }, () =>
+      activatePreferredTerminalRenderer(
+        { loadAddon: vi.fn(), rows: 24, refresh: vi.fn() } as never,
+        'codex',
+        { terminalKind: 'terminal', webglRendererBudget: 3 },
+      ),
+    )
+    const agent = activatePreferredTerminalRenderer(
+      { loadAddon: vi.fn(), rows: 24, refresh: vi.fn() } as never,
+      'opencode',
+      { terminalKind: 'agent', webglRendererBudget: 1 },
+    )
+
+    expect(agent.kind).toBe('webgl')
+    expect(terminals.map(terminal => terminal.kind)).toEqual(['dom', 'dom', 'dom'])
+    agent.dispose()
+  })
+
   it('keeps the DOM renderer when webgl rendering is unavailable', async () => {
     installCanvasContexts([])
 
