@@ -22,14 +22,8 @@ import { useCanvasCommitProbe } from './shared/windowCommitProbe'
  */
 export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
   const { workspaceId, workspacePath, environmentVariables, worktreesRoot, activeSpaceId } = props
-  const {
-    agentSettings,
-    readAgentSettings,
-    onShowMessage,
-    terminalDisplayMetrics,
-    retryNodePreparation,
-    approveNodeFolder,
-  } = props
+  const { agentSettings, readAgentSettings, onShowMessage, terminalDisplayMetrics } = props
+  const { retryNodePreparation, approveNodeFolder } = props
   const { terminalDisplayCalibration = null } = props
   const { shortcutsEnabled = true, isFocusNodeTargetZoomPreviewing = false } = props
   const { standardWindowSizeBucket, focusNodeTargetZoom, browserDefaultMode } = agentSettings
