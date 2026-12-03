@@ -286,9 +286,11 @@ export function useWorkspaceCanvasTrackpadGestures({
         window.clearTimeout(gestureSessionClearTimerRef.current)
         gestureSessionClearTimerRef.current = null
       }
-      ui.setWheelGestureCapture(false)
+      // No capture-flag write here: the flag lives in the store, which goes with the provider on an
+      // unmount, and a switch is cleared by the effect on `workspaceId` above. Depending on `ui`
+      // would run this cleanup at every switch and cancel the settle timer of a live interaction.
     }
-  }, [ui])
+  }, [])
 
   useEffect(() => {
     const canvasElement = canvasRef.current

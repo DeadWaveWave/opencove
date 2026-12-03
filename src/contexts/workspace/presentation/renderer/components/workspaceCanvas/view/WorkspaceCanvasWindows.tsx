@@ -8,9 +8,11 @@ import {
 import {
   useCanvasDocumentCommands,
   useCanvasUi,
+  useCanvasWorktreeOperations,
   useCanvasUiCommands,
 } from '../../../store/canvasStoreContext'
 import type { CanvasUiState } from '../../../store/canvasStore.ui'
+import type { WorktreeOperationsState } from '../../../store/canvasSession.worktreeOperations'
 import type { WorkspaceCanvasViewProps } from '../WorkspaceCanvasView.types'
 import { useCanvasCommands } from '../canvasCommands.context'
 import { NodeDeleteConfirmationWindow } from '../windows/NodeDeleteConfirmationWindow'
@@ -25,7 +27,7 @@ const selectTaskEditor = (ui: CanvasUiState) => ui.taskEditor
 const selectSpaceTargetMountPicker = (ui: CanvasUiState) => ui.spaceTargetMountPicker
 const selectNodeDeleteConfirmation = (ui: CanvasUiState) => ui.nodeDeleteConfirmation
 const selectWorktreeMismatchDrop = (ui: CanvasUiState) => ui.worktreeMismatchDrop
-const selectWorktreeOperations = (ui: CanvasUiState) => ui.worktreeOperations
+const selectOperations = (state: WorktreeOperationsState) => state.operations
 
 export function WorkspaceCanvasWindows({
   taskTagOptions,
@@ -51,7 +53,7 @@ export function WorkspaceCanvasWindows({
   const spaceTargetMountPicker = useCanvasUi(selectSpaceTargetMountPicker)
   const nodeDeleteConfirmation = useCanvasUi(selectNodeDeleteConfirmation)
   const worktreeMismatchDrop = useCanvasUi(selectWorktreeMismatchDrop)
-  const spaceWorktreeOperations = useCanvasUi(selectWorktreeOperations)
+  const spaceWorktreeOperations = useCanvasWorktreeOperations(selectOperations)
 
   return (
     <>

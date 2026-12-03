@@ -339,10 +339,13 @@ describe('canvas interaction subscriptions', () => {
         'useCanvasUi',
         'useCanvasUiCommands',
         'useCanvasWorkspaceId',
+        'useCanvasWorktreeOperationCommands',
+        'useCanvasWorktreeOperations',
         'useReadCanvasDocument',
         'useReadCanvasInteraction',
         'useReadCanvasSelection',
         'useReadCanvasUi',
+        'useReadCanvasWorktreeOperations',
       ].sort(),
     )
   })
@@ -434,14 +437,16 @@ describe('canvas interaction subscriptions', () => {
   // renders. It may serve the `ui` and `selection` slices and nothing else, so a generic slice hook
   // added to the context (and used by a third leaf) fails here. The one `subscribe` call is the
   // arm B hook's.
-  it('the store context subscribes with useStore only to ui and selection, and with subscribe once', () => {
+  it('the store context subscribes with useStore only to ui, selection and the session operations, and with subscribe once', () => {
     const source = readFileSync(STORE_CONTEXT, 'utf8')
 
-    expect(source.match(/\buseStore\s*\(/g)).toHaveLength(2)
+    expect(source.match(/\buseStore\s*\(/g)).toHaveLength(3)
     expect(source.match(/\buseStore\(api, state => selector\(state\.(\w+)\)\)/g)).toEqual([
       'useStore(api, state => selector(state.ui))',
       'useStore(api, state => selector(state.selection))',
     ])
+    // The session's worktree operations are the third, and the only one outside the canvas store.
+    expect(source).toContain('useStore(useWorktreeOperationsStore().api, selector)')
     expect(source.match(/\.subscribe\s*\(/g)).toHaveLength(1)
     // The one `useSyncExternalStore` is the document's subscription (S9 of #647).
     expect(source.match(/\buseSyncExternalStore\s*\(/g)).toHaveLength(1)

@@ -1,6 +1,6 @@
 import React from 'react'
 import type { WorkspaceSpaceState } from '../../../types'
-import { resolveSpaceMountLaunchContext } from './spaceMountLaunchContext'
+import { resolveSpaceMountLaunchContext } from '../hooks/spaceMountLaunchContext'
 
 type ResolvedExplorerMountBinding = {
   status: 'ready'

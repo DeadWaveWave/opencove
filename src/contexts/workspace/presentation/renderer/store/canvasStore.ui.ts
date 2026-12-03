@@ -6,8 +6,6 @@ import type {
   SpaceTargetMountPickerState,
   SpaceWorktreeMismatchDropWarningState,
   SpaceWorktreeMismatchPendingDrop,
-  SpaceWorktreeOperationPhase,
-  SpaceWorktreeOperationState,
   TaskEditorState,
   WorkspaceCanvasQuickPreviewState,
 } from '../components/workspaceCanvas/types'
@@ -51,10 +49,6 @@ export interface CanvasUiState {
   readonly quickPreview: WorkspaceCanvasQuickPreviewState | null
   /** The copied or cut explorer entry. A session value: the provider carries it across a switch. */
   readonly explorerClipboard: SpaceExplorerClipboardItem | null
-  /** The create and archive worktree windows that are open, in the order they were opened. */
-  readonly worktreeOperations: readonly SpaceWorktreeOperationState[]
-  /** The id the next operation gets. */
-  readonly nextWorktreeOperationId: number
   readonly worktreeMismatchDrop: CanvasWorktreeMismatchDrop | null
   /** What the Space's last collapse-and-arrange can be undone to, by Space. */
   readonly collapseUndo: ReadonlyMap<string, CollapseArrangeSnapshot>
@@ -116,19 +110,6 @@ export interface CanvasUiCommands {
   /** A preview of a Space other than the open one is refused, so the preview never outlives it. */
   setQuickPreview(preview: WorkspaceCanvasQuickPreviewState | null): void
   setExplorerClipboard(item: SpaceExplorerClipboardItem | null): void
-  /**
-   * Opens a draft operation beside the running ones, closes the Space action menu, and returns the
-   * id of the new operation.
-   */
-  openWorktreeOperation(
-    spaceId: string,
-    initialViewMode: SpaceWorktreeOperationState['initialViewMode'],
-    anchor: { x: number; y: number },
-  ): string
-  /** A no-op for an operation that is not open. */
-  closeWorktreeOperation(operationId: string): void
-  /** A no-op for an operation that is not open, so a late completion never reopens it. */
-  setWorktreeOperationPhase(operationId: string, phase: SpaceWorktreeOperationPhase): void
   openWorktreeMismatchDrop(
     warning: SpaceWorktreeMismatchDropWarningState,
     pending: SpaceWorktreeMismatchPendingDrop,
@@ -155,8 +136,6 @@ export function createInitialCanvasUiState(initial: CanvasUiInitialState = {}): 
     explorerSpaceId: null,
     quickPreview: null,
     explorerClipboard: initial.explorerClipboard ?? null,
-    worktreeOperations: [],
-    nextWorktreeOperationId: 0,
     worktreeMismatchDrop: null,
     collapseUndo: new Map(),
     detectedInputMode: initial.detectedInputMode ?? 'mouse',
@@ -240,48 +219,12 @@ export function createCanvasUiCommands(write: CanvasSliceWrite<CanvasUiState>): 
       ),
     setExplorerClipboard: item =>
       write(ui => (ui.explorerClipboard === item ? ui : { ...ui, explorerClipboard: item })),
-    openWorktreeOperation: (spaceId, initialViewMode, anchor) => {
-      let operationId = ''
-      write(ui => {
-        operationId = `space-worktree-${ui.nextWorktreeOperationId}`
-        return {
-          ...ui,
-          spaceActionMenu: null,
-          nextWorktreeOperationId: ui.nextWorktreeOperationId + 1,
-          worktreeOperations: [
-            ...ui.worktreeOperations.filter(operation => operation.phase === 'running'),
-            { id: operationId, spaceId, initialViewMode, anchor, phase: 'draft' },
-          ],
-        }
-      })
-      return operationId
-    },
-    closeWorktreeOperation: operationId =>
-      write(ui =>
-        ui.worktreeOperations.some(operation => operation.id === operationId)
-          ? {
-              ...ui,
-              worktreeOperations: ui.worktreeOperations.filter(
-                operation => operation.id !== operationId,
-              ),
-            }
-          : ui,
-      ),
-    setWorktreeOperationPhase: (operationId, phase) =>
-      write(ui =>
-        ui.worktreeOperations.some(
-          operation => operation.id === operationId && operation.phase !== phase,
-        )
-          ? {
-              ...ui,
-              worktreeOperations: ui.worktreeOperations.map(operation =>
-                operation.id === operationId ? { ...operation, phase } : operation,
-              ),
-            }
-          : ui,
-      ),
     openWorktreeMismatchDrop: (warning, pending) =>
-      write(ui => ({ ...ui, worktreeMismatchDrop: { warning, pending } })),
+      write(ui =>
+        ui.worktreeMismatchDrop?.warning === warning && ui.worktreeMismatchDrop.pending === pending
+          ? ui
+          : { ...ui, worktreeMismatchDrop: { warning, pending } },
+      ),
     resolveWorktreeMismatchDrop: () => {
       let pending: SpaceWorktreeMismatchPendingDrop | null = null
       write(ui => {

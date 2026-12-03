@@ -6,7 +6,7 @@ import type { ResolveMountTargetResult } from '@shared/contracts/dto'
 import type { ShowWorkspaceCanvasMessage, WorkspaceCanvasProps } from '../types'
 import type { SpaceExplorerOpenDocumentBlock } from '../hooks/useSpaceExplorer.guards'
 import { useCanvasDocumentCommands } from '../../../store/canvasStoreContext'
-import { useExplorerMountBinding } from '../hooks/useExplorerMountBinding'
+import { useExplorerMountBinding } from './useExplorerMountBinding'
 import {
   describeExplorerReadError,
   type ExplorerReadError,

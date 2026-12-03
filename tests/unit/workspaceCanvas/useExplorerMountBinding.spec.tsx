@@ -1,7 +1,7 @@
 import { renderHook, waitFor, act } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MountDto } from '@shared/contracts/dto'
-import { useExplorerMountBinding } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useExplorerMountBinding'
+import { useExplorerMountBinding } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/useExplorerMountBinding'
 import type { WorkspaceSpaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
 
 // #888: the explorer reads through the binding the one resolver gives the Space, not through the

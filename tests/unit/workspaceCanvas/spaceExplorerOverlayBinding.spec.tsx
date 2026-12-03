@@ -27,7 +27,7 @@ vi.mock('../../../src/contexts/workspace/presentation/renderer/store/canvasStore
   useCanvasDocumentCommands: () => ({ updateSpaces: binding.updateSpaces }),
 }))
 vi.mock(
-  '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useExplorerMountBinding',
+  '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/useExplorerMountBinding',
   () => ({
     useExplorerMountBinding: (args: { commitSpaceRepair: (recipe: unknown) => void }) => {
       binding.hookArgs = args

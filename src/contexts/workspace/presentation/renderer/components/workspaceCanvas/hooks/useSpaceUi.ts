@@ -3,7 +3,11 @@ import type { Node } from '@xyflow/react'
 import type { WorkspacePathOpenerRef } from '@shared/contracts/dto'
 import type { TerminalNodeData } from '../../../types'
 import type { SpaceWorktreeOperationPhase, SpaceWorktreeOperationState } from '../types'
-import { useCanvasUiCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import {
+  useCanvasUiCommands,
+  useCanvasWorktreeOperationCommands,
+  useReadCanvasDocument,
+} from '../../../store/canvasStoreContext'
 
 export function useWorkspaceCanvasSpaceUi({
   workspacePath,
@@ -35,6 +39,7 @@ export function useWorkspaceCanvasSpaceUi({
   setSpaceWorktreeOperationPhase: (operationId: string, phase: SpaceWorktreeOperationPhase) => void
 } {
   const ui = useCanvasUiCommands()
+  const operations = useCanvasWorktreeOperationCommands()
   const readDocument = useReadCanvasDocument()
 
   const resolveSpacePath = useCallback(
@@ -144,10 +149,10 @@ export function useWorkspaceCanvasSpaceUi({
       initialViewMode: SpaceWorktreeOperationState['initialViewMode'],
       anchor: { x: number; y: number },
     ) => {
-      // The command also closes the Space action menu the operation was opened from.
-      ui.openWorktreeOperation(spaceId, initialViewMode, anchor)
+      ui.closeSpaceActionMenu()
+      operations.open(spaceId, initialViewMode, anchor)
     },
-    [ui],
+    [operations, ui],
   )
 
   const openSpaceCreateWorktree = useCallback(
@@ -164,8 +169,8 @@ export function useWorkspaceCanvasSpaceUi({
     [openSpaceWorktreeOperation],
   )
 
-  const closeSpaceWorktree = ui.closeWorktreeOperation
-  const setSpaceWorktreeOperationPhase = ui.setWorktreeOperationPhase
+  const closeSpaceWorktree = operations.close
+  const setSpaceWorktreeOperationPhase = operations.setPhase
 
   return {
     onCanvasClick,

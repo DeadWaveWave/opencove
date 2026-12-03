@@ -17,10 +17,12 @@ import { useWorkspaceCanvasGlobalDismissals } from './hooks/useGlobalDismissals'
 import {
   useCanvasSelection,
   useCanvasUi,
+  useCanvasWorktreeOperations,
   useCanvasUiCommands,
   useReadCanvasDocument,
 } from '../../store/canvasStoreContext'
 import type { CanvasUiState } from '../../store/canvasStore.ui'
+import type { WorktreeOperationsState } from '../../store/canvasSession.worktreeOperations'
 import { resolveCanvasInputMode } from '../../utils/inputModality'
 import { useCanvasCommands } from './canvasCommands.context'
 import { useWorkspaceCanvasLabelColorFilter } from './hooks/useLabelColorFilter'
@@ -50,7 +52,7 @@ const selectExplorerSpaceId = (ui: CanvasUiState) => ui.explorerSpaceId
 const selectExplorerClipboard = (ui: CanvasUiState) => ui.explorerClipboard
 const selectDetectedInputMode = (ui: CanvasUiState) => ui.detectedInputMode
 const selectWheelGestureCaptureActive = (ui: CanvasUiState) => ui.wheelGestureCaptureActive
-const selectWorktreeOperations = (ui: CanvasUiState) => ui.worktreeOperations
+const selectOperations = (state: WorktreeOperationsState) => state.operations
 
 export function WorkspaceCanvasView({
   workspaceId,
@@ -93,7 +95,7 @@ export function WorkspaceCanvasView({
   const explorerClipboard = useCanvasUi(selectExplorerClipboard)
   const detectedInputMode = useCanvasUi(selectDetectedInputMode)
   const isCanvasWheelGestureCaptureActive = useCanvasUi(selectWheelGestureCaptureActive)
-  const spaceWorktreeOperations = useCanvasUi(selectWorktreeOperations)
+  const spaceWorktreeOperations = useCanvasWorktreeOperations(selectOperations)
   const resolvedCanvasInputMode = resolveCanvasInputMode(
     agentSettings.canvasInputMode,
     detectedInputMode,
