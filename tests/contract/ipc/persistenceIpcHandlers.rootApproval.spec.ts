@@ -28,6 +28,29 @@ async function loadHandlers() {
   return { handlers, registerPersistenceIpcHandlers }
 }
 
+function stateRaw(root: string): string {
+  return JSON.stringify({
+    formatVersion: 1,
+    activeWorkspaceId: 'ws-1',
+    workspaces: [
+      {
+        id: 'ws-1',
+        name: 'Workspace',
+        path: root,
+        worktreesRoot: root,
+        pullRequestBaseBranchOptions: [],
+        spaceArchiveRecords: [],
+        viewport: { x: 0, y: 0, zoom: 1 },
+        isMinimapVisible: true,
+        spaces: [],
+        activeSpaceId: null,
+        nodes: [],
+      },
+    ],
+    settings: {},
+  })
+}
+
 describe('persistence IPC writeWorkspaceStateRaw approves workspace roots (#427)', () => {
   it('approves the roots of the written state before the store write', async () => {
     const { handlers, registerPersistenceIpcHandlers } = await loadHandlers()
@@ -84,5 +107,57 @@ describe('persistence IPC writeWorkspaceStateRaw approves workspace roots (#427)
     expect(() =>
       registerPersistenceIpcHandlers(async () => ({}) as PersistenceStore, {} as never),
     ).toThrow(/approveStateRoots/)
+  })
+
+  it('does not write, and reports an error, when the roots cannot be approved', async () => {
+    const { handlers, registerPersistenceIpcHandlers } = await loadHandlers()
+    const store = {
+      writeWorkspaceStateRaw: vi.fn(
+        async (): Promise<PersistWriteResult> => ({
+          ok: true,
+          level: 'full',
+          bytes: 0,
+        }),
+      ),
+    } as unknown as PersistenceStore
+    registerPersistenceIpcHandlers(async () => store, {
+      approveStateRoots: async () => {
+        throw new Error('approval store unavailable')
+      },
+    })
+
+    const result = await invokeHandledIpc<PersistWriteResult>(
+      handlers.get(IPC_CHANNELS.persistenceWriteWorkspaceStateRaw),
+      null,
+      { raw: stateRaw('/srv/project') },
+    )
+
+    expect(result.ok).toBe(false)
+    expect(store.writeWorkspaceStateRaw).not.toHaveBeenCalled()
+  })
+
+  it("never approves a root for the renderer's writeAppState", async () => {
+    const { handlers, registerPersistenceIpcHandlers } = await loadHandlers()
+    const approveStateRoots = vi.fn(async () => undefined)
+    const store = {
+      writeAppState: vi.fn(
+        async (): Promise<PersistWriteResult> => ({
+          ok: true,
+          level: 'full',
+          bytes: 0,
+        }),
+      ),
+    } as unknown as PersistenceStore
+    registerPersistenceIpcHandlers(async () => store, { approveStateRoots })
+
+    const result = await invokeHandledIpc<PersistWriteResult>(
+      handlers.get(IPC_CHANNELS.persistenceWriteAppState),
+      null,
+      { state: JSON.parse(stateRaw('/srv/new-root')) },
+    )
+
+    expect(result.ok).toBe(true)
+    expect(store.writeAppState).toHaveBeenCalledTimes(1)
+    expect(approveStateRoots).not.toHaveBeenCalled()
   })
 })

@@ -2,8 +2,12 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { useWorkspaceMountRepair } from '../../../src/app/renderer/shell/hooks/useWorkspaceMountRepair'
-import { registerTerminalPreparationRecoveryPort } from '../../../src/contexts/workspace/presentation/renderer'
 import type { WorkspaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
+
+const recoverNodesAwaitingApproval = vi.hoisted(() => vi.fn(async () => undefined))
+vi.mock('../../../src/app/renderer/shell/hooks/terminalPreparationRecovery', () => ({
+  recoverNodesAwaitingApproval,
+}))
 
 // The topology event only re-runs the repair; its state update is not what is under test here.
 vi.mock('../../../src/app/renderer/shell/utils/topologyEvents', () => ({
@@ -76,22 +80,15 @@ it('tells the terminal recovery once that a project root was approved by creatin
     writable: true,
     value: { meta: { platform: 'linux' }, controlSurface: { invoke } },
   })
-  const recoverAfterRootApproval = vi.fn(async () => undefined)
-  const unregister = registerTerminalPreparationRecoveryPort({
-    retryNode: vi.fn(async () => undefined),
-    approveFolder: vi.fn(async () => undefined),
-    recoverAfterRootApproval,
-  })
 
   const { unmount } = renderHook(() =>
     useWorkspaceMountRepair({ enabled: true, requestPersistFlush: vi.fn() }),
   )
   try {
-    await waitFor(() => expect(recoverAfterRootApproval).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(recoverNodesAwaitingApproval).toHaveBeenCalledTimes(1))
     expect(created).toEqual(['a'])
   } finally {
     // Unmount before the store is reset: a reset under a mounted hook is an update outside act.
     unmount()
-    unregister()
   }
 })

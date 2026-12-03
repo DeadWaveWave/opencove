@@ -1,10 +1,9 @@
 import React from 'react'
 import { render } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { TerminalNodeProps } from '../../../src/contexts/workspace/presentation/renderer/components/TerminalNode.types'
 import { NodeCommandsProvider, withTerminalCommands } from '../../support/nodeCommandsFixture'
 import { WorkspaceCanvasTerminalNodeType } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/nodeTypes.terminal'
-import { registerTerminalPreparationRecoveryPort } from '../../../src/contexts/workspace/presentation/renderer/utils/terminalPreparationRecovery'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 
 // #427: the terminal body hands its window Approve folder and Retry only while the node waits for
@@ -44,8 +43,12 @@ const data = (patch: Partial<TerminalNodeData>): TerminalNodeData => ({
 })
 
 function renderBody(nodeData: TerminalNodeData) {
+  const spies = {
+    retryPreparation: vi.fn(async () => undefined),
+    approveFolder: vi.fn(async () => undefined),
+  }
   render(
-    <NodeCommandsProvider commands={withTerminalCommands({})}>
+    <NodeCommandsProvider commands={withTerminalCommands(spies)}>
       <WorkspaceCanvasTerminalNodeType
         id="t-1"
         data={nodeData}
@@ -56,51 +59,58 @@ function renderBody(nodeData: TerminalNodeData) {
       />
     </NodeCommandsProvider>,
   )
-  return captured.props!
+  return { spies, props: captured.props! }
 }
 
 describe('terminal body approved-path actions', () => {
-  let unregister: (() => void) | null = null
-  afterEach(() => {
-    unregister?.()
-    unregister = null
-  })
+  it('names the folder and hands Approve folder and Retry to the terminal commands with the node id', async () => {
+    const { spies, props } = renderBody(
+      data({ recoveryIssue: 'approved_path_required', executionDirectory: '/repo/new-root' }),
+    )
 
-  it('wires Approve folder and Retry to the recovery port with the node id', async () => {
-    const port = {
-      retryNode: vi.fn(async () => undefined),
-      approveFolder: vi.fn(async () => undefined),
-      recoverAfterRootApproval: vi.fn(async () => undefined),
-    }
-    unregister = registerTerminalPreparationRecoveryPort(port)
-
-    const props = renderBody(data({ recoveryIssue: 'approved_path_required' }))
+    expect(props.approvalFolder).toBe('/repo/new-root')
     await props.onApproveFolder?.()
     await props.onRetryPreparation?.()
 
-    expect(props.recoveryIssue).toBe('approved_path_required')
-    expect(port.approveFolder).toHaveBeenCalledWith('t-1')
-    expect(port.retryNode).toHaveBeenCalledWith('t-1')
+    expect(spies.approveFolder).toHaveBeenCalledWith('t-1', '/repo/new-root')
+    expect(spies.retryPreparation).toHaveBeenCalledWith('t-1')
   })
 
-  it('keeps a refused approval inside the window instead of rejecting the click', async () => {
-    unregister = registerTerminalPreparationRecoveryPort({
-      retryNode: vi.fn(async () => undefined),
-      approveFolder: vi.fn(async () => {
-        throw new Error('denied')
-      }),
-      recoverAfterRootApproval: vi.fn(async () => undefined),
-    })
+  it('lets a refused approval reach the window, which shows it', async () => {
+    const { props } = renderBody(
+      data({ recoveryIssue: 'approved_path_required', executionDirectory: '/repo/new-root' }),
+    )
+    const failing = renderBody(
+      data({ recoveryIssue: 'approved_path_required', executionDirectory: '/repo/new-root' }),
+    )
+    failing.spies.approveFolder.mockRejectedValueOnce(new Error('denied'))
 
-    const props = renderBody(data({ recoveryIssue: 'approved_path_required' }))
-
-    await expect(props.onApproveFolder?.()).resolves.toBeUndefined()
+    await expect(failing.props.onApproveFolder?.()).rejects.toThrow('denied')
+    expect(props.onApproveFolder).toBeTypeOf('function')
   })
 
-  it('offers neither action for any other state', () => {
-    const props = renderBody(data({ recoveryIssue: 'remote_worker_unavailable' }))
+  it('offers no Approve folder when the window names no folder', () => {
+    const { props } = renderBody(data({ recoveryIssue: 'approved_path_required' }))
 
     expect(props.onApproveFolder).toBeUndefined()
-    expect(props.onRetryPreparation).toBeUndefined()
+    expect(props.onRetryPreparation).toBeTypeOf('function')
+  })
+
+  it('offers Retry, and no Approve folder, for a terminal that failed to start for another reason', async () => {
+    const { spies, props } = renderBody(data({ lastError: 'Terminal launch failed' }))
+
+    expect(props.onApproveFolder).toBeUndefined()
+    await props.onRetryPreparation?.()
+    expect(spies.retryPreparation).toHaveBeenCalledWith('t-1')
+  })
+
+  it('offers neither action for a terminal that is running, or for another recovery issue', () => {
+    expect(renderBody(data({ sessionId: 'pty-1' })).props.onRetryPreparation).toBeUndefined()
+    expect(
+      renderBody(data({ sessionId: 'pty-1', lastError: 'stale' })).props.onRetryPreparation,
+    ).toBeUndefined()
+    const remote = renderBody(data({ recoveryIssue: 'remote_worker_unavailable' })).props
+    expect(remote.onApproveFolder).toBeUndefined()
+    expect(remote.onRetryPreparation).toBeUndefined()
   })
 })

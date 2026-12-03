@@ -18,7 +18,10 @@ import {
 // Worker's approved-roots store owns approval, so the write approves the roots it carries before
 // any reader (here: the next pty.spawn) can observe the state.
 
-async function createServer(store = createInMemoryPersistenceStore()) {
+async function createServer(
+  store = createInMemoryPersistenceStore(),
+  spawnSession: () => Promise<{ sessionId: string }> = async () => ({ sessionId: 'test-session' }),
+) {
   const userDataPath = await mkdtemp(join(tmpdir(), 'opencove-state-root-approval-'))
   const connectionFileName = 'control-surface.state-root-approval.test.json'
   const approvedWorkspaces = createApprovedWorkspaceStoreForPath(
@@ -33,7 +36,7 @@ async function createServer(store = createInMemoryPersistenceStore()) {
     approvedWorkspaces,
     createPersistenceStore: async () => store,
     ptyRuntime: {
-      spawnSession: async () => ({ sessionId: 'test-session' }),
+      spawnSession,
       write: () => undefined,
       resize: () => undefined,
       kill: () => undefined,
@@ -63,6 +66,8 @@ async function spawnIn(fixture: Fixture, cwd: string) {
 async function withFixture(
   run: (fixture: Fixture, freshRoot: string) => Promise<void>,
   store?: PersistenceStore,
+  spawnSession?: () => Promise<{ sessionId: string }>,
+  omitNodeDirectories = false,
 ) {
   const freshRoot = await realpath(await mkdtemp(join(tmpdir(), 'opencove-fresh-root-')))
   if (store) {
@@ -84,15 +89,15 @@ async function withFixture(
         exitCode: null,
         lastError: null,
         scrollback: null,
-        executionDirectory: freshRoot,
-        expectedDirectory: freshRoot,
+        executionDirectory: omitNodeDirectories ? null : freshRoot,
+        expectedDirectory: omitNodeDirectories ? null : freshRoot,
         agent: null,
         task: null,
       } as never,
     ]
     await store.writeAppState(state)
   }
-  const fixture = await createServer(store)
+  const fixture = await createServer(store, spawnSession)
   try {
     await run(fixture, freshRoot)
   } finally {
@@ -113,9 +118,9 @@ describe('Control Surface HTTP server (state writes approve their workspace root
     })
   })
 
-  it('sync.writeState approves a new workspace root and its Space directories before pty.spawn', async () => {
+  it('sync.writeState approves a new workspace root and a Space directory outside it before pty.spawn', async () => {
     await withFixture(async (fixture, freshRoot) => {
-      const spaceDirectory = join(freshRoot, 'packages', 'app')
+      const spaceDirectory = await realpath(await mkdtemp(join(tmpdir(), 'opencove-space-dir-')))
       const state = createMinimalState(freshRoot, 'ws-1', 'space-1')
       state.workspaces[0]!.spaces[0]!.directoryPath = spaceDirectory
 
@@ -179,6 +184,7 @@ describe('Control Surface HTTP server (state writes approve their workspace root
           prepared.data as {
             value?: {
               nodes?: Array<{
+                executionDirectory?: string | null
                 sessionId?: string
                 lastError?: string | null
                 recoveryIssue?: string | null
@@ -192,6 +198,8 @@ describe('Control Surface HTTP server (state writes approve their workspace root
       expect(refused?.sessionId).toBe('')
       expect(refused?.recoveryIssue).toBe('approved_path_required')
       expect(refused?.lastError ?? null).toBeNull()
+      // The refused folder travels with the issue: the window shows it and approves exactly it.
+      expect(refused?.executionDirectory).toBe(freshRoot)
 
       const approved = await invoke(fixture.baseUrl, 'test-token', {
         kind: 'command',
@@ -204,5 +212,69 @@ describe('Control Surface HTTP server (state writes approve their workspace root
       expect(started?.sessionId).toBe('test-session')
       expect(started?.recoveryIssue ?? null).toBeNull()
     }, store)
+  })
+
+  it('keeps any other launch failure as its own lastError, with no approval issue', async () => {
+    const store = createInMemoryPersistenceStore()
+    await withFixture(
+      async (fixture, freshRoot) => {
+        await invoke(fixture.baseUrl, 'test-token', {
+          kind: 'command',
+          id: 'workspace.approveRoot',
+          payload: { path: freshRoot },
+        })
+
+        const prepared = await invoke(fixture.baseUrl, 'test-token', {
+          kind: 'command',
+          id: 'session.prepareOrRevive',
+          payload: { workspaceId: 'ws-1', nodeIds: ['terminal-1'] },
+        })
+        const node = (
+          prepared.data as {
+            value?: {
+              nodes?: Array<{
+                sessionId?: string
+                lastError?: string | null
+                recoveryIssue?: string | null
+              }>
+            }
+          }
+        ).value?.nodes?.[0]
+
+        expect(node?.sessionId).toBe('')
+        expect(node?.recoveryIssue ?? null).toBeNull()
+        expect(node?.lastError).toContain('Terminal launch failed')
+      },
+      store,
+      async () => {
+        throw new Error('shell is missing')
+      },
+    )
+  })
+
+  it('names the workspace folder as the refused folder when the node has no directory of its own', async () => {
+    const store = createInMemoryPersistenceStore()
+    await withFixture(
+      async (fixture, freshRoot) => {
+        const prepared = await invoke(fixture.baseUrl, 'test-token', {
+          kind: 'command',
+          id: 'session.prepareOrRevive',
+          payload: { workspaceId: 'ws-1', nodeIds: ['terminal-1'] },
+        })
+        const node = (
+          prepared.data as {
+            value?: {
+              nodes?: Array<{ recoveryIssue?: string | null; executionDirectory?: string | null }>
+            }
+          }
+        ).value?.nodes?.[0]
+
+        expect(node?.recoveryIssue).toBe('approved_path_required')
+        expect(node?.executionDirectory).toBe(freshRoot)
+      },
+      store,
+      undefined,
+      true,
+    )
   })
 })

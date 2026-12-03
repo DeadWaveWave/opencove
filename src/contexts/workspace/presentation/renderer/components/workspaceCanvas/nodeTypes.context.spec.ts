@@ -264,7 +264,7 @@ describe('the node types context (#647 S7, PRs 4 to 7)', () => {
     >().toEqualTypeOf<never>()
   })
 
-  it('has a terminal family of the eight commands the terminal window calls', () => {
+  it('has a terminal family of the ten commands the terminal window calls', () => {
     expectTypeOf<keyof CanvasNodeCommands['terminal']>().toEqualTypeOf<
       | 'updateScrollback'
       | 'recordCommandRun'
@@ -274,6 +274,8 @@ describe('the node types context (#647 S7, PRs 4 to 7)', () => {
       | 'reloadAgentSession'
       | 'listAgentSessions'
       | 'switchAgentSession'
+      | 'retryPreparation'
+      | 'approveFolder'
     >()
     expectTypeOf<WorkspaceCanvasNodeTypesParams['commands']['terminal']>().toEqualTypeOf<
       CanvasNodeCommands['terminal']
