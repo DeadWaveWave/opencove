@@ -2,10 +2,13 @@ import { FitAddon } from '@xterm/addon-fit'
 import { LigaturesAddon } from '@xterm/addon-ligatures'
 import { SearchAddon } from '@xterm/addon-search'
 import { SerializeAddon } from '@xterm/addon-serialize'
-import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { Terminal } from '@xterm/xterm'
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import type { TerminalDiagnosticsLogInput, TerminalWindowsPty } from '@shared/contracts/dto'
+import {
+  activateTerminalParserAddons,
+  createTerminalParserOptions,
+} from '@shared/terminal/xtermParser'
 import { withTerminalBackgroundTransparency } from './terminalBackgroundTransparency'
 import { DEFAULT_TERMINAL_FONT_FAMILY } from './constants'
 import { installTerminalLinks } from './links/installTerminalLinks'
@@ -131,11 +134,8 @@ export function createMountedXtermSession({
       { ...initialAppearance.xtermTheme },
       transparentBackground,
     ),
-    allowProposedApi: true,
-    convertEol: true,
-    scrollback: 5000,
+    ...createTerminalParserOptions({ windowsPty }),
     overviewRuler: { width: XTERM_SCROLLBAR_GUTTER_WIDTH },
-    ...(windowsPty ? { windowsPty } : {}),
     ...(initialDimensions ?? {}),
   })
   const initialAppearanceOwner = getOrCreateTerminalAppearanceOwner(terminal, initialAppearance, {
@@ -144,7 +144,6 @@ export function createMountedXtermSession({
   const fitAddon = new FitAddon()
   installFitAddonDetachedRendererGuard(fitAddon)
   const serializeAddon = new SerializeAddon()
-  const unicode11Addon = new Unicode11Addon()
   terminal.loadAddon(fitAddon)
   ;(
     terminal as Terminal & {
@@ -153,8 +152,7 @@ export function createMountedXtermSession({
   ).__opencoveXtermSessionInstanceId = nextXtermSessionInstanceId++
   terminal.loadAddon(serializeAddon)
   try {
-    terminal.loadAddon(unicode11Addon)
-    unicode11Addon.activate(terminal)
+    activateTerminalParserAddons(terminal)
   } catch {
     // Degrade gracefully in environments without unicode11 support (e.g., test mocks)
   }

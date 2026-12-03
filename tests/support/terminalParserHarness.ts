@@ -71,8 +71,14 @@ export function readCell(terminal: Terminal, row: number, column: number): strin
 export async function mirrorAfter(
   data: string,
   options: { cols: number; rows: number },
+  windowsPty?: TerminalWindowsPty | null,
 ): Promise<{ session: TerminalPresentationSession; terminal: Terminal }> {
-  const session = new TerminalPresentationSession({ sessionId: 'parser-harness', ...options })
+  const session = new TerminalPresentationSession({
+    sessionId: 'parser-harness',
+    ...options,
+    // The test machine is not Windows: an unspecified mirror must not pick up a host-specific value.
+    windowsPty: windowsPty ?? null,
+  })
   await session.applyOutput(1, data)
   const terminal = (session as unknown as { terminal: Terminal }).terminal
   return { session, terminal }

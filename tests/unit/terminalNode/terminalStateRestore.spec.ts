@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Terminal } from '@xterm/xterm'
 import { TerminalPresentationSession } from '../../../src/platform/terminal/presentation/TerminalPresentationSession'
+import { createTerminalParserOptions } from '../../../src/shared/terminal/xtermParser'
 import { hydrateTerminalFromSnapshot } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/hydrateFromSnapshot'
 import { readTerminalEmulationStateForTest } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/terminalRenderTestProbe'
 
@@ -9,7 +10,7 @@ const disposables: Array<{ dispose(): void }> = []
 const write = (terminal: Terminal, data: string) =>
   new Promise<void>(resolve => terminal.write(data, resolve))
 const createTerminal = () => {
-  const terminal = new Terminal({ ...grid, allowProposedApi: true, convertEol: true })
+  const terminal = new Terminal({ ...grid, ...createTerminalParserOptions() })
   disposables.push(terminal)
   return terminal
 }

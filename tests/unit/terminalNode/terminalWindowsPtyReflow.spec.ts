@@ -26,7 +26,6 @@ describe('Windows ConPTY terminal scrollback reflow', () => {
       cols: 10,
       rows: 3,
       scrollback: 100,
-      convertEol: true,
       windowsPty: {
         backend: 'conpty',
         buildNumber: 19045,

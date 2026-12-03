@@ -6,6 +6,7 @@ import type {
   WorkspaceState,
 } from '@contexts/workspace/presentation/renderer/types'
 import type { AgentHookInstallState, TerminalSessionStateSource } from '@shared/contracts/dto'
+import { formatProcessExitNotice } from '@shared/terminal/localTerminalText'
 import { truncateScrollback } from '@contexts/workspace/presentation/renderer/components/terminalNode/scrollback'
 import { useScrollbackStore } from '@contexts/workspace/presentation/renderer/store/useScrollbackStore'
 import { scheduleNodeScrollbackWrite } from '@contexts/workspace/presentation/renderer/utils/persistence/scrollbackSchedule'
@@ -336,10 +337,7 @@ export function usePtyWorkspaceRuntimeSync(): void {
       readCapabilities: createWorkerCapabilitiesReader(),
     })
     const unsubscribeExit = ptyEventHub.onExit(event => {
-      appendInactiveTerminalChunk(
-        event.sessionId,
-        `\r\n[process exited with code ${event.exitCode}]\r\n`,
-      )
+      appendInactiveTerminalChunk(event.sessionId, formatProcessExitNotice(event.exitCode))
 
       // The Worker records the exit; only a Worker that cannot gets the renderer's write.
       void exitWriter.onExit(event)

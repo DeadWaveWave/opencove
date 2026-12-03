@@ -38,6 +38,24 @@ describe('mirror and renderer parse the same PTY output into the same cells', ()
   })
 })
 
+describe('both parsers share the ConPTY wrapping heuristics', () => {
+  // Below build 21376 xterm infers soft wraps from the cursor position, so a line that fills the row
+  // before a line feed is marked as wrapped. The two instances must agree, or a snapshot differs.
+  const OLD_CONPTY = { backend: 'conpty', buildNumber: 19045 } as const
+  const FULL_ROW_THEN_LINE = `${'A'.repeat(GRID.cols)}\r\nB`
+
+  it('mark the same rows as wrapped', async () => {
+    const { session, terminal: mirror } = await mirrorAfter(FULL_ROW_THEN_LINE, GRID, OLD_CONPTY)
+    disposers.push(() => session.dispose())
+    const renderer = createRendererTerminal({ ...GRID, windowsPty: OLD_CONPTY })
+    disposers.push(renderer.dispose)
+    await writeAndWait(renderer.terminal, FULL_ROW_THEN_LINE)
+
+    expect(readCellGrid(mirror)).toEqual(readCellGrid(renderer.terminal))
+    expect(readCellGrid(renderer.terminal).wrapped.slice(0, 2)).toEqual([false, true])
+  })
+})
+
 describe('both parsers use Unicode 11 character widths', () => {
   it.each([
     [
