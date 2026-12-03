@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- Canvas: the animated background now stops while OpenCove is not the focused window, so OpenCove uses far less CPU and GPU when you work in other apps, and the other apps stay smooth. It picks up again where it was when you come back. (#PR_NUMBER)
 - Linux: the OpenCove window now identifies itself as `OpenCove`, matching its launcher entry, instead of `opencove`. On Wayland desktops, which match these names exactly, the dock or taskbar can now link the window to the OpenCove icon. (#876)
 - Agents: restored Claude Code and Codex windows no longer stay on Working after OpenCove restarts when the conversation was compacted or cut off mid-turn. (#872)
 - Windows: `opencove` now also works in Git Bash after Settings → Install CLI; if you installed the CLI before this version, run Install CLI once more to add the Git Bash launcher. In WSL, the Windows launcher now says it does not run there instead of failing. (#839, #850)
