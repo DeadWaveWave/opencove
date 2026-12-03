@@ -1,7 +1,9 @@
 import { act } from '@testing-library/react'
 import type { Node } from '@xyflow/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { translate } from '../../../src/app/renderer/i18n'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
+import { createAppError } from '../../../src/shared/errors/appError'
 import { DEFAULT_AGENT_ENV_BY_PROVIDER } from '../../../src/contexts/settings/domain/agentEnv'
 import { useWorkspaceCanvasAgentNodeLifecycle } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useAgentNodeLifecycle'
 import { readWorkspaceDocument } from '../../../src/contexts/workspace/presentation/renderer/store/workspaceDocumentCommands'
@@ -342,5 +344,70 @@ describe('agent relaunch mount repair', () => {
       ['space-a', 'Renamed', 'mount-of-workspace-a'],
       ['space-late', 'space-late', 'mount-stale'],
     ])
+  })
+
+  // #892: an agent in a remote Space outside its mount root never clears the binding to run
+  // locally. The launch fails at the mount fence, and the node says so with no retry.
+  it('fails an agent outside its Worker mount with the specific message, and keeps the binding', async () => {
+    const remoteNode = agentNode()
+    remoteNode.data.agent = {
+      ...remoteNode.data.agent!,
+      executionDirectory: '/srv/elsewhere',
+      expectedDirectory: '/srv/elsewhere',
+    }
+    const remoteSpace = owningSpace('space-a', {
+      targetMountId: 'mount-w',
+      directoryPath: '/srv/elsewhere',
+    })
+    harness = createCanvasDocumentHarness({
+      workspaceId: 'workspace-a',
+      nodes: [remoteNode],
+      spaces: [remoteSpace],
+    })
+    window.opencoveApi = {
+      controlSurface: {
+        invoke: vi.fn(async (request: { id: string }) => {
+          if (request.id === 'mount.list') {
+            return {
+              mounts: [
+                {
+                  mountId: 'mount-w',
+                  projectId: 'workspace-a',
+                  name: 'Worker',
+                  sortOrder: 0,
+                  endpointId: 'worker-1',
+                  targetId: 'target-w',
+                  rootPath: '/srv/project',
+                  rootUri: 'file:///srv/project',
+                  createdAt: '',
+                  updatedAt: '',
+                },
+              ],
+            }
+          }
+          throw createAppError('common.invalid_input', { params: { reason: 'outside_mount' } })
+        }),
+      },
+      agent: { launch: vi.fn() },
+      pty: { kill: vi.fn() },
+    } as unknown as typeof window.opencoveApi
+
+    const view = renderLifecycle()
+    let launched!: Promise<void>
+    act(() => {
+      launched = view.result.current.launchAgentInNode(NODE_ID, 'new')
+    })
+    await act(async () => {
+      await launched
+    })
+
+    const node = readWorkspaceDocument('workspace-a')?.nodes.find(item => item.id === NODE_ID)
+    expect(node?.data.lastError).toBe(
+      translate('messages.agentLaunchFailed', {
+        message: translate('messages.spaceDirectoryOutsideWorkerMount'),
+      }),
+    )
+    expect(node?.data.status).toBe('failed')
+    expect(spacesOf('workspace-a')).toEqual([remoteSpace])
   })
 })
