@@ -8,10 +8,12 @@ function fakeWindow() {
   const window = new EventEmitter() as EventEmitter & {
     destroyed: boolean
     isDestroyed: () => boolean
+    isFocused: ReturnType<typeof vi.fn>
     webContents: { send: ReturnType<typeof vi.fn>; isDestroyed: () => boolean }
   }
   window.destroyed = false
   window.isDestroyed = () => window.destroyed
+  window.isFocused = vi.fn(() => false)
   window.webContents = { send: vi.fn(), isDestroyed: () => window.destroyed }
   return window
 }
@@ -23,6 +25,34 @@ describe('broadcastWindowFocus', () => {
 
     window.emit('blur')
     window.emit('focus')
+
+    expect(window.webContents.send.mock.calls).toEqual([
+      [IPC_CHANNELS.windowChromeFocusChanged, { isFocused: false }],
+      [IPC_CHANNELS.windowChromeFocusChanged, { isFocused: true }],
+    ])
+  })
+
+  it('tells the renderer when its window is minimised or hidden, which are not in front either', () => {
+    const window = fakeWindow()
+    broadcastWindowFocus(window as unknown as BrowserWindow)
+
+    window.emit('minimize')
+    window.emit('hide')
+
+    expect(window.webContents.send.mock.calls).toEqual([
+      [IPC_CHANNELS.windowChromeFocusChanged, { isFocused: false }],
+      [IPC_CHANNELS.windowChromeFocusChanged, { isFocused: false }],
+    ])
+  })
+
+  it('asks the window, not an assumption, when it is restored or shown again', () => {
+    const window = fakeWindow()
+    broadcastWindowFocus(window as unknown as BrowserWindow)
+
+    window.isFocused.mockReturnValue(false)
+    window.emit('restore')
+    window.isFocused.mockReturnValue(true)
+    window.emit('show')
 
     expect(window.webContents.send.mock.calls).toEqual([
       [IPC_CHANNELS.windowChromeFocusChanged, { isFocused: false }],

@@ -118,4 +118,97 @@ describe('pixel frame scheduler', () => {
     expect(h.frames.size).toBe(0)
     expect(h.draw).not.toHaveBeenCalled()
   })
+  describe('unfocused: still', () => {
+    const stillHarness = (draw = vi.fn((_now: number) => true)) => {
+      const frames = new Map<number, FrameRequestCallback>()
+      let nextId = 0
+      const requestFrame = vi.fn((callback: FrameRequestCallback) => {
+        frames.set(++nextId, callback)
+        return nextId
+      })
+      const cancelFrame = vi.fn((id: number) => {
+        frames.delete(id)
+      })
+      const scheduler = createPixelFrameScheduler({
+        draw,
+        requestFrame,
+        cancelFrame,
+        unfocused: 'still',
+      })
+      const tick = (now: number) => {
+        const pending = [...frames.values()]
+        frames.clear()
+        pending.forEach(callback => callback(now))
+      }
+      const run = (hz: number, from: number, ms: number) => {
+        for (let now = from; now < from + ms; now += 1000 / hz) {
+          tick(now)
+        }
+      }
+      return { scheduler, draw, frames, tick, run, requestFrame }
+    }
+
+    it('paints one still frame when focus is lost, then schedules nothing', () => {
+      const h = stillHarness()
+      h.scheduler.invalidate()
+      h.run(60, 0, 500)
+      h.draw.mockClear()
+      h.requestFrame.mockClear()
+
+      h.scheduler.setFocused(false)
+      h.run(60, 500, 2000)
+
+      expect(h.draw).toHaveBeenCalledTimes(1)
+      expect(h.frames.size).toBe(0)
+      // No requestAnimationFrame is left running: later display frames never reach the scheduler.
+      expect(h.requestFrame).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not start a frame loop for an invalidation while unfocused beyond the frame it asks for', () => {
+      const h = stillHarness()
+      h.scheduler.setFocused(false)
+      h.run(60, 0, 100)
+      h.draw.mockClear()
+
+      // An event (a ripple, a light) may draw once; it never keeps the loop running.
+      h.scheduler.invalidate()
+      h.run(60, 100, 2000)
+      expect(h.draw).toHaveBeenCalledTimes(1)
+      expect(h.frames.size).toBe(0)
+    })
+
+    it('resumes at the focused rate from the next frame once focus returns', () => {
+      const h = stillHarness()
+      h.scheduler.setFocused(false)
+      h.run(60, 0, 500)
+      h.draw.mockClear()
+
+      h.scheduler.setFocused(true)
+      expect(h.frames.size).toBe(1)
+      h.run(120, 1000, 1000)
+      expect(h.draw.mock.calls.length).toBeGreaterThanOrEqual(PIXEL_FRAME_RATE.focused - 1)
+      expect(h.draw.mock.calls.length).toBeLessThanOrEqual(PIXEL_FRAME_RATE.focused + 1)
+    })
+
+    it('keeps a hidden window stopped whatever its focus does', () => {
+      const h = stillHarness()
+      h.scheduler.invalidate()
+      h.scheduler.setVisible(false)
+      h.draw.mockClear()
+
+      h.scheduler.setFocused(false)
+      h.scheduler.setFocused(true)
+      h.scheduler.invalidate({ immediate: true })
+      expect(h.frames.size).toBe(0)
+      h.run(60, 0, 1000)
+      expect(h.draw).not.toHaveBeenCalled()
+
+      // Visible again but unfocused: one still frame, then stillness.
+      h.scheduler.setFocused(false)
+      h.scheduler.setVisible(true)
+      h.run(60, 1000, 1000)
+      expect(h.draw).toHaveBeenCalledTimes(1)
+      expect(h.frames.size).toBe(0)
+    })
+  })
 })
