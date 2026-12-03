@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { clearAndSeedWorkspace, launchApp, readLocatorClientRect } from './workspace-canvas.helpers'
-import { recoveredTerminalHasFreshOutput } from './terminal-binding-recovery.helpers'
+import {
+  readTerminalFitBox,
+  recoveredTerminalHasFreshOutput,
+} from './terminal-binding-recovery.helpers'
 
 for (const uiTheme of ['dark', 'light'] as const) {
   test(`Windows recovered terminals publish their binding and accept fresh input (${uiTheme})`, async () => {
@@ -27,6 +30,11 @@ for (const uiTheme of ['dark', 'light'] as const) {
       await window.evaluate(async sessionId => {
         await window.opencoveApi.pty.kill({ sessionId })
       }, oldSessionId)
+      const containerSize = () =>
+        terminal
+          .locator('.terminal-node__terminal')
+          .evaluate(element => ({ width: element.clientWidth, height: element.clientHeight }))
+      const heightBeforeNotice = (await containerSize()).height
       const resizer = await readLocatorClientRect(terminal.getByTestId('terminal-resizer-right'))
       await window.mouse.move(resizer.x + resizer.width / 2, resizer.y + resizer.height / 2)
       await window.mouse.down()
@@ -36,8 +44,15 @@ for (const uiTheme of ['dark', 'light'] as const) {
       await expect(feedback).toBeVisible()
       const warningRect = await readLocatorClientRect(feedback)
       const bodyRect = await readLocatorClientRect(terminal.locator('.terminal-node__body'))
-      expect(bodyRect.y).toBeGreaterThanOrEqual(warningRect.y + warningRect.height - 1)
-      await test.info().attach('geometry-warning-above-content', {
+      // The notice floats over the top edge of the body and takes no layout space (#712).
+      expect(warningRect.y).toBeGreaterThanOrEqual(bodyRect.y - 1)
+      expect(warningRect.y + warningRect.height).toBeLessThanOrEqual(bodyRect.y + bodyRect.height)
+      // The drag only changed the width, so the notice must not have changed the height.
+      expect((await containerSize()).height).toBe(heightBeforeNotice)
+      const fitBox = await window.evaluate(readTerminalFitBox, { nodeId })
+      expect(fitBox?.verticalOverflowPx).not.toBeNull()
+      expect(fitBox!.verticalOverflowPx!).toBeLessThanOrEqual(2)
+      await test.info().attach('geometry-warning-over-content', {
         body: await terminal.screenshot(),
         contentType: 'image/png',
       })

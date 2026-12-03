@@ -1,4 +1,5 @@
 import { getBinding } from './recovery.managed-claude-launch-lifecycle.helpers'
+import { readTerminalFitBox } from './terminal-binding-recovery.helpers'
 import { expect, test, type Page } from '@playwright/test'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -13,6 +14,8 @@ import {
 const recoveryEnv = {
   OPENCOVE_TEST_ENABLE_SESSION_STATE_WATCHER: '1',
   OPENCOVE_TEST_AGENT_SESSION_SCENARIO: 'jsonl-stdin-submit-driven-turn',
+  // The Main-side resize log lands in the job log, next to the geometry failure record below.
+  OPENCOVE_TERMINAL_DIAGNOSTICS: '1',
 } as const
 
 async function readWorkspaceStateRaw(window: Page): Promise<unknown | null> {
@@ -65,72 +68,66 @@ async function readTaskLinkedAgentBinding(window: Page): Promise<{
 }
 
 async function readFirstAgentGeometry(window: Page) {
-  return await window.evaluate(async () => {
+  const nodeId = await window.evaluate(() => {
     const agentNode = document.querySelector('.terminal-node')
-    const container = agentNode?.querySelector('.terminal-node__terminal')
-    if (!(agentNode instanceof HTMLElement) || !(container instanceof HTMLElement)) {
-      return {
-        terminalSize: null,
-        snapshotSize: null,
-        horizontalOverflowPx: null,
-        verticalOverflowPx: null,
-        diagnostics: { agentNodePresent: !!agentNode, containerPresent: !!container },
-      }
-    }
-
-    const nodeId =
-      agentNode.closest('.react-flow__node')?.getAttribute('data-id') ??
-      agentNode.closest('[data-id]')?.getAttribute('data-id') ??
+    return (
+      agentNode?.closest('.react-flow__node')?.getAttribute('data-id') ??
+      agentNode?.closest('[data-id]')?.getAttribute('data-id') ??
       ''
-    const terminalSize = window.__opencoveTerminalSelectionTestApi?.getSize(nodeId) ?? null
-    const runtimeSessionId =
-      window.__opencoveTerminalSelectionTestApi?.getRuntimeSessionId(nodeId) ?? null
-    const metrics = window.__opencoveTerminalSelectionTestApi?.getRenderMetrics?.(nodeId) ?? null
-    let snapshotError: string | null = null
-    const snapshot =
-      typeof runtimeSessionId === 'string' && runtimeSessionId.length > 0
-        ? await window.opencoveApi.pty
-            .presentationSnapshot({ sessionId: runtimeSessionId })
-            .catch((error: unknown) => {
-              snapshotError = error instanceof Error ? error.message : String(error)
-              return null
-            })
-        : null
-    const screen =
-      container.querySelector('.xterm-screen canvas') ?? container.querySelector('.xterm-screen')
-    const screenRect = screen instanceof HTMLElement ? screen.getBoundingClientRect() : null
-    const contentWidth =
-      terminalSize && metrics?.cssCellWidth && metrics.cssCellWidth > 0
-        ? terminalSize.cols * metrics.cssCellWidth
-        : (screenRect?.width ?? null)
-    const contentHeight =
-      terminalSize && metrics?.cssCellHeight && metrics.cssCellHeight > 0
-        ? terminalSize.rows * metrics.cssCellHeight
-        : (screenRect?.height ?? null)
-
-    return {
-      terminalSize,
-      snapshotSize: snapshot ? { cols: snapshot.cols, rows: snapshot.rows } : null,
-      horizontalOverflowPx:
-        contentWidth === null ? null : Math.max(0, contentWidth - container.clientWidth),
-      verticalOverflowPx:
-        contentHeight === null ? null : Math.max(0, contentHeight - container.clientHeight),
-      diagnostics: {
-        nodeId,
-        runtimeSessionId,
-        snapshotError,
-        snapshotGeometryRevision: snapshot?.geometryRevision ?? null,
-        containerWidth: container.clientWidth,
-        containerHeight: container.clientHeight,
-        metrics,
-        geometryFeedback:
-          agentNode.querySelector('[data-testid="terminal-geometry-feedback"]')?.textContent ??
-          null,
-        visibilityState: document.visibilityState,
-        hasFocus: document.hasFocus(),
-      },
-    }
+    )
   })
+  // Overflow is measured against the box xterm fits into (the container minus the `.xterm`
+  // padding), read from the page, not a constant.
+  const fitBox = await window.evaluate(readTerminalFitBox, { nodeId })
+  return await window.evaluate(
+    async ({ nodeId: id, fitBox: box }) => {
+      const agentNode = document.querySelector('.terminal-node')
+      if (!(agentNode instanceof HTMLElement) || !box) {
+        return {
+          terminalSize: null,
+          snapshotSize: null,
+          horizontalOverflowPx: null,
+          verticalOverflowPx: null,
+          diagnostics: { agentNodePresent: !!agentNode, fitBoxPresent: !!box },
+        }
+      }
+      const api = window.__opencoveTerminalSelectionTestApi
+      const runtimeSessionId = api?.getRuntimeSessionId(id) ?? null
+      let snapshotError: string | null = null
+      const snapshot =
+        typeof runtimeSessionId === 'string' && runtimeSessionId.length > 0
+          ? await window.opencoveApi.pty
+              .presentationSnapshot({ sessionId: runtimeSessionId })
+              .catch((error: unknown) => {
+                snapshotError = error instanceof Error ? error.message : String(error)
+                return null
+              })
+          : null
+
+      return {
+        terminalSize: box.grid,
+        snapshotSize: snapshot ? { cols: snapshot.cols, rows: snapshot.rows } : null,
+        horizontalOverflowPx: box.horizontalOverflowPx,
+        verticalOverflowPx: box.verticalOverflowPx,
+        diagnostics: {
+          nodeId: id,
+          runtimeSessionId,
+          snapshotError,
+          snapshotGeometryRevision: snapshot?.geometryRevision ?? null,
+          fitBox: box,
+          metrics: api?.getRenderMetrics?.(id) ?? null,
+          geometryFeedback:
+            agentNode.querySelector('[data-testid="terminal-geometry-feedback"]')?.textContent ??
+            null,
+          // The coordinator's record of the last failed commit (reason, requested size, outcome).
+          geometryFailure: api?.getGeometryFailure?.(id) ?? null,
+          visibilityState: document.visibilityState,
+          hasFocus: document.hasFocus(),
+        },
+      }
+    },
+    { nodeId, fitBox },
+  )
 }
 
 test.describe('Recovery - task Claude agent (Windows)', () => {
@@ -305,6 +302,17 @@ test.describe('Recovery - task Claude agent (Windows)', () => {
               )
             })
             .toBe(true)
+          // A failed commit is not a failure of this case: overflow decides. It is recorded so a
+          // green run still shows when the notice appeared (root cause tracked separately).
+          const geometryFailure = (
+            lastGeometry as { diagnostics?: { geometryFailure?: unknown } } | null
+          )?.diagnostics?.geometryFailure
+          if (geometryFailure) {
+            test.info().annotations.push({
+              type: 'terminal-geometry-commit-failed',
+              description: JSON.stringify(geometryFailure),
+            })
+          }
         } catch (cause) {
           // Preserve the failed poll's sample; a later read could hide the race.
           throw new Error(`Restored Claude terminal geometry: ${JSON.stringify(lastGeometry)}`, {
