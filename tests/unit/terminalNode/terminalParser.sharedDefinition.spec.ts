@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { Terminal } from '@xterm/xterm'
+import os from 'node:os'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TerminalPresentationSession } from '../../../src/platform/terminal/presentation/TerminalPresentationSession'
 import {
@@ -25,6 +26,8 @@ const disposers: Array<() => void> = []
 afterEach(() => {
   disposers.splice(0).forEach(dispose => dispose())
   vi.clearAllMocks()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('shared terminal parser definition', () => {
@@ -65,6 +68,53 @@ describe('both xterm instances are built from the shared definition', () => {
     expect(createTerminalParserOptions).toHaveBeenCalledWith({ windowsPty: WINDOWS_PTY })
     expect(activateTerminalParserAddons).toHaveBeenCalledWith(terminal)
     expect(terminal.options.convertEol).toBe(false)
+  })
+
+  it('a mirror built without windowsPty resolves the ConPTY of the machine it runs on', () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+    vi.stubGlobal(
+      'process',
+      Object.assign(Object.create(process), { getSystemVersion: () => '10.0.26200' }),
+    )
+    vi.spyOn(os, 'release').mockReturnValue('10.0.19045')
+
+    const session = new TerminalPresentationSession({ sessionId: 'default-windows-pty' })
+    disposers.push(() => session.dispose())
+    const terminal = (session as unknown as { terminal: Terminal }).terminal
+
+    expect(terminal.options.windowsPty).toEqual(WINDOWS_PTY)
+  })
+
+  it('a mirror given windowsPty: null stays without ConPTY on a Windows machine', () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+    vi.stubGlobal(
+      'process',
+      Object.assign(Object.create(process), { getSystemVersion: () => '10.0.26200' }),
+    )
+
+    const session = new TerminalPresentationSession({
+      sessionId: 'null-windows-pty',
+      windowsPty: null,
+    })
+    disposers.push(() => session.dispose())
+    const terminal = (session as unknown as { terminal: Terminal }).terminal
+
+    expect(terminal.options.windowsPty?.backend).toBeUndefined()
+  })
+
+  it('both instances keep the shared scrollback', () => {
+    // A literal on purpose: scrollback decides which rows a snapshot can restore, so changing it is
+    // a decision that must change this line, not a side effect.
+    expect(TERMINAL_SCROLLBACK_LINES).toBe(5000)
+
+    const session = new TerminalPresentationSession({ sessionId: 'scrollback', windowsPty: null })
+    disposers.push(() => session.dispose())
+    const mirror = (session as unknown as { terminal: Terminal }).terminal
+    const renderer = createRendererTerminal({ cols: 20, rows: 4 })
+    disposers.push(renderer.dispose)
+
+    expect(mirror.options.scrollback).toBe(TERMINAL_SCROLLBACK_LINES)
+    expect(renderer.terminal.options.scrollback).toBe(TERMINAL_SCROLLBACK_LINES)
   })
 
   it('the renderer terminal', () => {

@@ -2,7 +2,12 @@ import { expect, type Page } from '@playwright/test'
 import { clearAndSeedWorkspace } from './workspace-canvas.helpers'
 
 export const LINE_FEED_NODE_ID = 'terminal-line-feed'
-export const LINE_FEED_DONE_MARKER = 'OC_LINE_FEED_DONE'
+/**
+ * The marker is built by the program (the shell's `printf '%s_%s'`), never typed: a typed command is
+ * echoed back, and an echoed marker would end the wait before the program has drawn anything.
+ */
+export const LINE_FEED_DONE_PARTS = ['OC_LINE_FEED', 'DONE'] as const
+export const LINE_FEED_DONE_MARKER = LINE_FEED_DONE_PARTS.join('_')
 export const LINE_ONE = 'line-one-........................'
 export const LINE_TWO = 'line-two-........................'
 

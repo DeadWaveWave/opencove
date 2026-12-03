@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { launchApp } from './workspace-canvas.helpers'
 import {
   expectedRowsAfterPartialRepaint,
-  LINE_FEED_DONE_MARKER,
+  LINE_FEED_DONE_PARTS,
   LINE_ONE,
   LINE_TWO,
   seedLineFeedTerminal,
@@ -29,7 +29,8 @@ test.describe('Workspace Canvas - Terminal line feeds (Linux)', () => {
         sessionId,
         [
           'stty -opost',
-          `printf '\\033[2J\\033[H${LINE_ONE}\\r\\n${LINE_TWO}\\033[1;21HA\\nB\\033[4;1H${LINE_FEED_DONE_MARKER}'`,
+          // The marker is two printf arguments, so the echo of this command line cannot contain it.
+          `printf '\\033[2J\\033[H${LINE_ONE}\\r\\n${LINE_TWO}\\033[1;21HA\\nB\\033[4;1H%s_%s' ${LINE_FEED_DONE_PARTS.join(' ')}`,
           'stty opost',
         ].join('; '),
       )

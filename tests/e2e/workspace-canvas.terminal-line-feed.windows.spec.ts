@@ -44,26 +44,29 @@ test.describe('Workspace Canvas - Terminal line feeds (Windows)', () => {
         buildNodeEvalCommand(`require(${JSON.stringify(scriptPath)})`),
       )
 
-      const lines = await waitForDoneMarker(window)
-      const expected = expectedRowsAfterPartialRepaint()
-      expect(lines[0]).toBe(expected.row1)
-      expect(lines[1]).toBe(expected.row2)
-
-      // Evidence for the pull request, not an assertion: did ConPTY send a bare line feed?
-      const writes = await readRawOutputWrites(window)
-      const bareLineFeeds = writes.filter(data => /(?<!\r)\n/.test(data))
-      await testInfo.attach('conpty-bare-line-feed.json', {
-        body: JSON.stringify(
-          {
-            writeCount: writes.length,
-            writesWithBareLineFeed: bareLineFeeds.length,
-            sample: bareLineFeeds.slice(0, 3).map(data => JSON.stringify(data.slice(-200))),
-          },
-          null,
-          2,
-        ),
-        contentType: 'application/json',
-      })
+      try {
+        const lines = await waitForDoneMarker(window)
+        const expected = expectedRowsAfterPartialRepaint()
+        expect(lines[0]).toBe(expected.row1)
+        expect(lines[1]).toBe(expected.row2)
+      } finally {
+        // Evidence for the pull request, attached on pass and on failure alike, not an assertion:
+        // did ConPTY send a bare line feed?
+        const writes = await readRawOutputWrites(window).catch(() => [])
+        const bareLineFeeds = writes.filter(data => /(?<!\r)\n/.test(data))
+        await testInfo.attach('conpty-bare-line-feed.json', {
+          body: JSON.stringify(
+            {
+              writeCount: writes.length,
+              writesWithBareLineFeed: bareLineFeeds.length,
+              sample: bareLineFeeds.slice(0, 3).map(data => JSON.stringify(data.slice(-200))),
+            },
+            null,
+            2,
+          ),
+          contentType: 'application/json',
+        })
+      }
     } finally {
       await electronApp.close()
       await removePathWithRetry(directory)

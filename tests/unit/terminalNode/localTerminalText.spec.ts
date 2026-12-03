@@ -53,6 +53,11 @@ describe('local writers start their text at column 1', () => {
     )
   })
 
+  it('formatProcessExitNotice holds no bare line feed', () => {
+    expect(formatProcessExitNotice(3)).not.toMatch(/(?<!\r)\n/)
+    expect(formatProcessExitNotice(null)).not.toMatch(/(?<!\r)\n/)
+  })
+
   it('the hydration router writes the exit notice through the output scheduler', async () => {
     vi.stubGlobal('requestAnimationFrame', ((callback: FrameRequestCallback) => {
       callback(0)
