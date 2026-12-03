@@ -203,10 +203,11 @@ export function TerminalNodeFrame({
           return
         }
 
-        // Overlay notices own their clicks: they neither release terminal focus nor select the node.
+        // The geometry notice owns its clicks: it neither releases terminal focus nor selects the
+        // node. Find shares its overlay stack but keeps the frame's click handling.
         if (
           event.target instanceof Element &&
-          event.target.closest('.terminal-node__overlay-layer')
+          event.target.closest('.terminal-node__geometry-feedback')
         ) {
           return
         }

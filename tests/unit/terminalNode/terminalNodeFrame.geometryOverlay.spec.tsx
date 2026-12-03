@@ -167,4 +167,18 @@ describe('TerminalNodeFrame geometry notice overlay', () => {
     expect(terminalFocus).toHaveFocus()
     terminalFocus.remove()
   })
+
+  it('leaves Find clicks to the frame as before: only the notice owns its clicks', () => {
+    const terminal = {} as never
+    act(() => markTerminalGeometryCommitFailed(terminal, beginTerminalGeometryCommit(terminal)))
+    render(<Harness terminal={terminal} onRetry={vi.fn()} onInteractionStart={vi.fn()} findOpen />)
+    const toggle = screen.getByTestId('terminal-find-case-sensitive')
+    // Chromium focuses a button on mousedown; the frame's chrome-click rule then releases that
+    // terminal-scope focus, as it does on the base.
+    toggle.focus()
+
+    pointerClick(toggle)
+
+    expect(toggle).not.toHaveFocus()
+  })
 })
