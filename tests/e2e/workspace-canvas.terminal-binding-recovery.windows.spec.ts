@@ -27,6 +27,34 @@ for (const uiTheme of ['dark', 'light'] as const) {
       )
       await expect.poll(runtimeId).toBeTruthy()
       const oldSessionId = (await runtimeId())!
+      // Kill only once the first fit is confirmed. A commit that fails before it keeps xterm's
+      // default 80 x 24 grid, which overflows this window whatever the notice does.
+      await expect
+        .poll(() =>
+          window.evaluate(
+            async ({ id, sessionId }) => {
+              const api = window.__opencoveTerminalSelectionTestApi
+              const grid = api?.getSize(id)
+              const proposed = api?.getProposedGeometry(id)
+              const snapshot = await window.opencoveApi.pty.presentationSnapshot({ sessionId })
+              return (
+                !!grid &&
+                grid.cols === proposed?.cols &&
+                grid.rows === proposed?.rows &&
+                grid.cols === snapshot.cols &&
+                grid.rows === snapshot.rows
+              )
+            },
+            { id: nodeId, sessionId: oldSessionId },
+          ),
+        )
+        .toBe(true)
+      const fitBoxBeforeNotice = await window.evaluate(readTerminalFitBox, { nodeId })
+      expect(fitBoxBeforeNotice?.verticalOverflowPx).not.toBeNull()
+      expect(
+        fitBoxBeforeNotice!.verticalOverflowPx!,
+        JSON.stringify(fitBoxBeforeNotice),
+      ).toBeLessThanOrEqual(2)
       await window.evaluate(async sessionId => {
         await window.opencoveApi.pty.kill({ sessionId })
       }, oldSessionId)
@@ -60,7 +88,7 @@ for (const uiTheme of ['dark', 'light'] as const) {
       expect((await containerSize()).height).toBe(heightBeforeNotice)
       const fitBox = await window.evaluate(readTerminalFitBox, { nodeId })
       expect(fitBox?.verticalOverflowPx).not.toBeNull()
-      expect(fitBox!.verticalOverflowPx!).toBeLessThanOrEqual(2)
+      expect(fitBox!.verticalOverflowPx!, JSON.stringify(fitBox)).toBeLessThanOrEqual(2)
       await test.info().attach('geometry-warning-over-content', {
         body: await terminal.screenshot(),
         contentType: 'image/png',
