@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Open in: WezTerm on Windows, macOS and Linux. It now shows in a Space's Open in menu whenever it is installed, and opens a new WezTerm window in that folder; on Linux it is no longer hidden behind the other terminals.
+
 ### Changed
 
 - Desktop: OpenCove now runs on Electron 45 (Chromium 156, Node 24) instead of Electron 41, which no longer gets security fixes. macOS 13 (Ventura) or later is now required; on macOS 12 the app does not start. Installers are a few MB smaller. (#858, #864)

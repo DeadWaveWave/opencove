@@ -63,7 +63,7 @@ function getWorkspacePathOpenerSortRank(openerId: WorkspacePathOpenerId): number
     return 0
   }
 
-  if (openerId === 'terminal') {
+  if (openerId === 'terminal' || openerId === 'wezterm') {
     return 1
   }
 
@@ -452,7 +452,7 @@ export function WorkspaceSpaceActionMenu({
             >
               {opener.id === 'finder' ? (
                 <FolderOpenIcon className="workspace-context-menu__icon" />
-              ) : ['terminal', 'iterm', 'warp', 'ghostty'].includes(opener.id) ? (
+              ) : ['terminal', 'iterm', 'warp', 'ghostty', 'wezterm'].includes(opener.id) ? (
                 <TerminalIcon className="workspace-context-menu__icon" />
               ) : (
                 <CodeIcon className="workspace-context-menu__icon" />
