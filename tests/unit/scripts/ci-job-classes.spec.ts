@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   NOT_ACQUIRED_MESSAGE,
+  REQUIRED_CHECK_NAME,
   annotationCandidates,
   classifyAttempt,
   classifyAttemptFromApi,
@@ -117,6 +118,40 @@ describe('classifyJob', () => {
 
   it('treats a failure without a runner as failed, not as a lost job', () => {
     expect(classifyJob(lost({ conclusion: 'failure' }), [NOT_ACQUIRED])?.class).toBe('failed')
+  })
+
+  // The required PR check only reports the jobs it waits for: its failure is never a cause.
+  it('classifies the required PR check as derived, whatever its conclusion', () => {
+    for (const conclusion of ['failure', 'cancelled']) {
+      const job = lost({ name: REQUIRED_CHECK_NAME, conclusion, runner_name: 'x', steps: [{}] })
+      expect(classifyJob(job, [])?.class, conclusion).toBe('derived')
+    }
+  })
+})
+
+describe('classifyAttempt with the required PR check', () => {
+  const required = lost({
+    id: 9,
+    name: REQUIRED_CHECK_NAME,
+    conclusion: 'failure',
+    runner_name: 'GitHub Actions 9',
+    steps: [{ name: 'Require every pull request job to succeed', conclusion: 'failure' }],
+  })
+
+  it('keeps an attempt capacity-only when the check failed because a shard was never acquired', () => {
+    const result = classifyAttempt([lost(), required], { 1: [NOT_ACQUIRED] })
+    expect(result.capacityOnly).toBe(true)
+  })
+
+  it('does not make an attempt capacity-only on its own', () => {
+    expect(classifyAttempt([required], {}).capacityOnly).toBe(false)
+  })
+
+  it('does not hide a real failure next to a lost shard', () => {
+    const failed = lost({ id: 2, name: 'ci-ubuntu', conclusion: 'failure', runner_name: 'y' })
+    expect(classifyAttempt([lost(), failed, required], { 1: [NOT_ACQUIRED] }).capacityOnly).toBe(
+      false,
+    )
   })
 })
 

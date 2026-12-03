@@ -213,11 +213,15 @@ function statusProblems(workflow: string): string[] {
   }
   // A job that push runs skip has the result `skipped` in the needs context, which the status
   // report counts as not green (report-main-ci-status.spec.ts), so main-status must not wait for it.
-  const skippedOnPush = ids.filter(id =>
-    [PULL_REQUESTS_ONLY_CONDITION, "github.event_name != 'push'"].includes(
-      jobLevel(jobText(workflow, id), 'if') ?? '',
-    ),
-  )
+  // The required PR check runs on pull requests only, always: `<pull requests only> && always()`.
+  const skippedOnPush = ids.filter(id => {
+    const condition = jobLevel(jobText(workflow, id), 'if') ?? ''
+    return [
+      PULL_REQUESTS_ONLY_CONDITION,
+      `${PULL_REQUESTS_ONLY_CONDITION} && always()`,
+      "github.event_name != 'push'",
+    ].includes(condition)
+  })
   const expected = ids
     .filter(
       id => id !== 'main-status' && id !== 'e2e-duration-summary' && !skippedOnPush.includes(id),

@@ -601,6 +601,43 @@ jobs:
             artifacts/e2e-durations/report.json
           retention-days: 7
 
+  # The one check the "CI required" ruleset requires before a pull request can merge. It waits for
+  # every job a pull request runs and fails unless each one succeeded. always(), not !cancelled():
+  # a skipped job reports success to a required check, so a cancelled run must fail here instead.
+  # A new pull request job goes into needs; tests/unit/scripts/ci-required-check.spec.ts refuses a
+  # gap. The capacity re-run treats this job as derived (scripts/lib/ci-job-classes.mjs).
+  pr-checks:
+    name: PR checks
+    needs:
+      [
+        ci-ubuntu,
+        unit-ubuntu,
+        e2e-ubuntu,
+        web-canvas-continuity-ubuntu,
+        macos-platform,
+        platform-e2e-windows,
+      ]
+    if: github.event_name == 'pull_request' && always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require every pull request job to succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          if [ "$(jq 'length' <<<"$NEEDS")" -eq 0 ]; then
+            echo "::error::PR checks waits for no job"
+            exit 1
+          fi
+          not_green=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")
+          if [ -n "$not_green" ]; then
+            echo "::error::Pull request jobs that did not succeed:"
+            echo "$not_green"
+            exit 1
+          fi
+          echo "Every pull request job succeeded."
+
   # Reports the state of a push run to the ci-red issue. It waits for every job, whatever their
   # result, so that a red run is reported and a green one closes the issue.
   main-status:
