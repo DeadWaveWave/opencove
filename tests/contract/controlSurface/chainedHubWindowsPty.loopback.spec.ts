@@ -19,11 +19,17 @@ import { resolveRuntimeWindowsPty } from '../../../src/platform/terminal/present
 async function withChainedHub(
   upstream: { windowsPty?: unknown; include: boolean },
   run: (context: {
+    /** Resolves once the front hub has completed its handshake with the upstream Worker. */
+    connected: () => Promise<void>
     snapshot: () => Promise<{ windowsPty?: unknown }>
     upstreamSnapshotRequests: () => number
   }) => Promise<void>,
 ): Promise<void> {
   let snapshotRequests = 0
+  let attachRequested: () => void = () => undefined
+  const attachSeen = new Promise<void>(resolvePromise => {
+    attachRequested = resolvePromise
+  })
   const server = createServer(async (request, response) => {
     if (request.method !== 'POST' || request.url !== '/invoke') {
       response.writeHead(404).end()
@@ -73,11 +79,16 @@ async function withChainedHub(
           JSON.stringify({
             type: 'hello_ack',
             protocolVersion: 1,
-            server: { instanceId: 'remote-worker-instance' },
+            server: {
+              instanceId: 'remote-worker-instance',
+              ...(upstream.include ? { windowsPty: upstream.windowsPty } : {}),
+            },
             capabilities: { geometryCommitAck: 1 },
           }),
         )
       } else if (message.type === 'attach') {
+        // The proxy attaches only after it has processed hello_ack.
+        attachRequested()
         ws.send(
           JSON.stringify({
             type: 'attached',
@@ -139,6 +150,7 @@ async function withChainedHub(
       rows: 24,
     })
     await run({
+      connected: () => attachSeen,
       snapshot: () => service.hub.presentationSnapshotSession(homeSessionId),
       upstreamSnapshotRequests: () => snapshotRequests,
     })
@@ -153,33 +165,49 @@ async function withChainedHub(
 describe('a renderer behind a chained hub gets the PTY host windowsPty', () => {
   it('describes an upstream ConPTY host, whatever the front machine is', async () => {
     const upstream = { backend: 'conpty', buildNumber: 19045 }
-    await withChainedHub({ windowsPty: upstream, include: true }, async ({ snapshot }) => {
-      expect((await snapshot()).windowsPty).toEqual(upstream)
-    })
-  })
-
-  it('describes an upstream host without ConPTY as an explicit null', async () => {
-    await withChainedHub({ windowsPty: null, include: true }, async ({ snapshot }) => {
-      expect((await snapshot()).windowsPty).toBeNull()
-    })
-  })
-
-  it('learns the upstream value once per endpoint, not once per snapshot', async () => {
     await withChainedHub(
-      { windowsPty: { backend: 'conpty', buildNumber: 19045 }, include: true },
-      async ({ snapshot, upstreamSnapshotRequests }) => {
-        await snapshot()
-        await snapshot()
-        await snapshot()
-
-        expect(upstreamSnapshotRequests()).toBe(1)
+      { windowsPty: upstream, include: true },
+      async ({ connected, snapshot }) => {
+        await connected()
+        expect((await snapshot()).windowsPty).toEqual(upstream)
       },
     )
   })
 
-  it('an old upstream Worker (field absent) leaves the front mirror as it is today', async () => {
-    await withChainedHub({ include: false }, async ({ snapshot }) => {
+  it('describes an upstream host without ConPTY as an explicit null', async () => {
+    await withChainedHub({ windowsPty: null, include: true }, async ({ connected, snapshot }) => {
+      await connected()
+      expect((await snapshot()).windowsPty).toBeNull()
+    })
+  })
+
+  it('learns the value from the handshake, without asking the upstream for a snapshot', async () => {
+    await withChainedHub(
+      { windowsPty: { backend: 'conpty', buildNumber: 19045 }, include: true },
+      async ({ connected, snapshot, upstreamSnapshotRequests }) => {
+        await connected()
+        await snapshot()
+        await snapshot()
+
+        expect(upstreamSnapshotRequests()).toBe(0)
+      },
+    )
+  })
+
+  it('an old upstream Worker (handshake without the field) leaves the front mirror as it is today', async () => {
+    await withChainedHub({ include: false }, async ({ connected, snapshot }) => {
+      await connected()
       expect((await snapshot()).windowsPty).toEqual(resolveRuntimeWindowsPty())
     })
+  })
+
+  it('ignores a malformed value in the handshake', async () => {
+    await withChainedHub(
+      { windowsPty: { backend: 'conpty', buildNumber: 'x' }, include: true },
+      async ({ connected, snapshot }) => {
+        await connected()
+        expect((await snapshot()).windowsPty).toEqual(resolveRuntimeWindowsPty())
+      },
+    )
   })
 })

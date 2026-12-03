@@ -31,6 +31,7 @@ import {
 import {
   shouldReusePreservedXtermSession,
   scheduleTestEnvironmentTerminalAutoFocus,
+  createHostWindowsPtySync,
   prepareRuntimePresentationAttach,
   registerRuntimeRendererAndThemeSync,
   shouldAwaitRestoredAgentVisibleOutput,
@@ -285,6 +286,7 @@ export function useTerminalRuntimeSession({
         }),
         isCurrent: () => !isDisposed && terminalRef.current === terminal,
       }),
+      onHostWindowsPty: createHostWindowsPtySync(terminal),
       requirePostGeometrySnapshotOutput: shouldRequirePostGeometrySnapshotOutput({
         kind,
         isLiveSessionReattach,

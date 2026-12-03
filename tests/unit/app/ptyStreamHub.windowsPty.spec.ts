@@ -16,7 +16,7 @@ function createHub(
       kill: vi.fn(),
       onData: vi.fn(() => () => undefined),
       onExit: vi.fn(() => () => undefined),
-      ...(resolve ? { resolveSessionWindowsPty: resolve } : {}),
+      ...(resolve ? { getSessionWindowsPty: resolve } : {}),
     },
   })
   hub.registerSessionMetadata({
@@ -34,7 +34,7 @@ function createHub(
 
 describe('PtyStreamHub presentation snapshot windowsPty', () => {
   it('reports the PTY host value its runtime resolves', async () => {
-    const hub = createHub(async () => OLD_CONPTY)
+    const hub = createHub(() => OLD_CONPTY)
 
     expect((await hub.presentationSnapshotSession('session-1')).windowsPty).toEqual(OLD_CONPTY)
   })
@@ -42,7 +42,7 @@ describe('PtyStreamHub presentation snapshot windowsPty', () => {
   it('reports this machine when the runtime does not know a host (local PTY)', async () => {
     const { resolveRuntimeWindowsPty } =
       await import('../../../src/platform/terminal/presentation/runtimeWindowsPty')
-    const hub = createHub(async () => undefined)
+    const hub = createHub(() => undefined)
 
     expect((await hub.presentationSnapshotSession('session-1')).windowsPty).toEqual(
       resolveRuntimeWindowsPty(),
@@ -50,7 +50,9 @@ describe('PtyStreamHub presentation snapshot windowsPty', () => {
   })
 
   it('keeps the host value after the mirror is replaced from an upstream snapshot', async () => {
-    const hub = createHub(async () => OLD_CONPTY)
+    // The runtime answers once; whatever the new mirror reports afterwards it carried over itself.
+    const resolve = vi.fn().mockReturnValueOnce(OLD_CONPTY).mockReturnValue(undefined)
+    const hub = createHub(resolve)
     const before = await hub.presentationSnapshotSession('session-1')
 
     await hub.replaceSessionPresentationCurrent({
@@ -62,7 +64,7 @@ describe('PtyStreamHub presentation snapshot windowsPty', () => {
   })
 
   it('takes the upstream answer carried by a reset snapshot', async () => {
-    const hub = createHub(async () => undefined)
+    const hub = createHub(() => undefined)
     const before = await hub.presentationSnapshotSession('session-1')
 
     await hub.replaceSessionPresentationCurrent({

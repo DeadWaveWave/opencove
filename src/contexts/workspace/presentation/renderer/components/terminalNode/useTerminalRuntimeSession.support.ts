@@ -1,5 +1,6 @@
 import type { MutableRefObject } from 'react'
 import type { Terminal } from '@xterm/xterm'
+import { syncTerminalWindowsPty } from '@shared/terminal/xtermParser'
 import type {
   AttachTerminalResult,
   PresentationSnapshotTerminalResult,
@@ -302,6 +303,13 @@ export {
   requestPresentationSnapshotAfterGeometry,
 } from './presentationSnapshotGeometry'
 
+/** Applies the PTY host's ConPTY answer to the runtime terminal as presentation snapshots arrive. */
+export function createHostWindowsPtySync(
+  terminal: Pick<Terminal, 'options'>,
+): (windowsPty: PresentationSnapshotTerminalResult['windowsPty']) => void {
+  return windowsPty => syncTerminalWindowsPty(terminal, windowsPty)
+}
+
 export function prepareRuntimePresentationAttach(options: {
   ptyApi: AttachablePtyApi
   sessionId: string
@@ -311,11 +319,24 @@ export function prepareRuntimePresentationAttach(options: {
     attached: AttachTerminalResult | undefined,
   ) => Promise<InitialTerminalNodeGeometryCommitResult | null>
   requirePostGeometrySnapshotOutput?: boolean
+  /** Receives the PTY host's ConPTY answer from every presentation snapshot, before attach. */
+  onHostWindowsPty?: (windowsPty: PresentationSnapshotTerminalResult['windowsPty']) => void
 }): {
   attachPromise: Promise<AttachTerminalResult | undefined>
   presentationSnapshotPromise: Promise<PresentationSnapshotTerminalResult | null>
 } {
-  const preAttachPresentationSnapshotPromise = requestPresentationSnapshot(options.sessionId)
+  const tapHostWindowsPty = (
+    snapshot: PresentationSnapshotTerminalResult | null,
+  ): PresentationSnapshotTerminalResult | null => {
+    if (snapshot) {
+      options.onHostWindowsPty?.(snapshot.windowsPty)
+    }
+    return snapshot
+  }
+  // Applied inside the promise attach waits on, so the host answer precedes any live byte.
+  const preAttachPresentationSnapshotPromise = requestPresentationSnapshot(options.sessionId).then(
+    tapHostWindowsPty,
+  )
   const attachPromise = attachAfterPresentationSnapshot({
     ptyApi: options.ptyApi,
     sessionId: options.sessionId,
@@ -349,7 +370,9 @@ export function prepareRuntimePresentationAttach(options: {
         sessionId: options.sessionId,
         expectedGeometry,
         maxAttempts: initialGeometry.changed === true ? 8 : 1,
-      }).then(snapshot => snapshot ?? (initialGeometry.changed === true ? null : baselineSnapshot))
+      })
+        .then(tapHostWindowsPty)
+        .then(snapshot => snapshot ?? (initialGeometry.changed === true ? null : baselineSnapshot))
     }
 
     const baselineHasMeaningfulScreen =
@@ -367,7 +390,7 @@ export function prepareRuntimePresentationAttach(options: {
         : null,
       requireMeaningfulSerializedScreen: shouldRequireFreshMeaningfulScreen,
       maxAttempts: shouldRequireFreshMeaningfulScreen ? 80 : 8,
-    })
+    }).then(tapHostWindowsPty)
   })
 
   return { attachPromise, presentationSnapshotPromise }

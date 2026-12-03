@@ -9,6 +9,7 @@ import type {
 import {
   activateTerminalParserAddons,
   createTerminalParserOptions,
+  syncTerminalWindowsPty,
 } from '../../../shared/terminal/xtermParser'
 import { resolveRuntimeWindowsPty } from './runtimeWindowsPty'
 
@@ -43,6 +44,7 @@ export class TerminalPresentationSession {
   private cols: number
   private rows: number
   private geometryRevision: number | null = null
+  private windowsPty: TerminalWindowsPty | null
 
   public constructor(options: {
     sessionId: string
@@ -52,12 +54,11 @@ export class TerminalPresentationSession {
     windowsPty?: TerminalWindowsPty | null
   }) {
     this.sessionId = options.sessionId
+    this.windowsPty =
+      options.windowsPty === undefined ? resolveRuntimeWindowsPty() : options.windowsPty
 
     this.terminal = new Terminal({
-      ...createTerminalParserOptions({
-        windowsPty:
-          options.windowsPty === undefined ? resolveRuntimeWindowsPty() : options.windowsPty,
-      }),
+      ...createTerminalParserOptions({ windowsPty: this.windowsPty }),
       cols: normalizePositiveInt(options.cols ?? DEFAULT_COLS, DEFAULT_COLS),
       rows: normalizePositiveInt(options.rows ?? DEFAULT_ROWS, DEFAULT_ROWS),
     })
@@ -71,6 +72,16 @@ export class TerminalPresentationSession {
       this.title = title.length > 0 ? title : null
       this.presentationRevision += 1
     })
+  }
+
+  public getWindowsPty(): TerminalWindowsPty | null {
+    return this.windowsPty
+  }
+
+  /** For a PTY whose host is another machine, once that machine has said which ConPTY it runs. */
+  public setWindowsPty(windowsPty: TerminalWindowsPty | null): void {
+    this.windowsPty = windowsPty
+    syncTerminalWindowsPty(this.terminal, windowsPty)
   }
 
   private enqueue(operation: () => void | Promise<void>): Promise<void> {
@@ -271,6 +282,7 @@ export class TerminalPresentationSession {
         },
         title: this.title,
         serializedScreen,
+        windowsPty: this.windowsPty,
       }
     })
     if (!snapshot) {

@@ -11,6 +11,7 @@ import type {
   ControlSurfaceRemoteEndpoint,
   ControlSurfaceRemoteEndpointResolver,
 } from './controlSurfaceHttpClient'
+import { normalizeWindowsPty } from '../../../../shared/terminal/windowsPtyMeta'
 import { invokeControlSurface } from './controlSurfaceHttpClient'
 
 export function resolveRemotePtyWsUrl(endpoint: { hostname: string; port: number }): string {
@@ -143,6 +144,7 @@ export function parsePresentationSnapshot(
   }
 
   const record = value as Record<string, unknown>
+  const windowsPty = normalizeWindowsPty(record.windowsPty)
   return {
     sessionId,
     epoch:
@@ -195,5 +197,6 @@ export function parsePresentationSnapshot(
         : { x: 0, y: 0 },
     title: typeof record.title === 'string' ? record.title : null,
     serializedScreen: typeof record.serializedScreen === 'string' ? record.serializedScreen : '',
+    ...(windowsPty !== undefined ? { windowsPty } : {}),
   }
 }

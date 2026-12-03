@@ -21,6 +21,7 @@ import type {
   TerminalSessionStateEvent,
   WriteTerminalInput,
 } from '@shared/contracts/dto'
+import { normalizeWindowsPty } from '@shared/terminal/windowsPtyMeta'
 import { invokeBrowserControlSurface } from './browserControlSurface'
 import { BrowserPtyGeometryAckCoordinator } from './BrowserPtyGeometryAckCoordinator'
 import { BrowserPtyClientMetadataWatcher } from './BrowserPtyClientMetadataWatcher'
@@ -421,11 +422,17 @@ export class BrowserPtyClient {
   public async presentationSnapshot(
     payload: PresentationSnapshotTerminalInput,
   ): Promise<PresentationSnapshotTerminalResult> {
-    const snapshot = await invokeBrowserControlSurface<PresentationSnapshotTerminalResult>({
-      kind: 'query',
-      id: 'session.presentationSnapshot',
-      payload,
-    })
+    const { windowsPty: reportedWindowsPty, ...reported } =
+      await invokeBrowserControlSurface<PresentationSnapshotTerminalResult>({
+        kind: 'query',
+        id: 'session.presentationSnapshot',
+        payload,
+      })
+    const windowsPty = normalizeWindowsPty(reportedWindowsPty)
+    const snapshot: PresentationSnapshotTerminalResult = {
+      ...reported,
+      ...(windowsPty !== undefined ? { windowsPty } : {}),
+    }
 
     const existing = this.attachedSessions.get(payload.sessionId)
     if (existing) {

@@ -43,6 +43,11 @@ export async function replacePtyStreamPresentationCurrent(options: {
       sessionId: options.sessionId,
       cols: options.snapshot.cols,
       rows: options.snapshot.rows,
+      // The new mirror describes the same PTY host as the one it replaces.
+      windowsPty:
+        options.snapshot.windowsPty !== undefined
+          ? options.snapshot.windowsPty
+          : session.presentationSession.getWindowsPty(),
     })
     replacement.resize(
       options.snapshot.cols,

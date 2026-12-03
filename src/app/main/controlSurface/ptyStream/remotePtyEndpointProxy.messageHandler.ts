@@ -8,11 +8,13 @@ import type {
   TerminalAgentReexecResult,
   TerminalSessionMetadataEvent,
   TerminalSessionStateEvent,
+  TerminalWindowsPty,
 } from '../../../../shared/contracts/dto'
 import {
   parseTerminalForegroundEvent,
   parseTerminalGeometryCommitResult,
 } from '../remote/remotePtyStreamMessageHandler'
+import { normalizeWindowsPty } from '../../../../shared/terminal/windowsPtyMeta'
 import { normalizeTerminalAgentActivitySnapshot } from '../../../../shared/runtime/terminalAgentActivity'
 import { normalizeTerminalAgentReexecResult } from '../../../../shared/runtime/terminalAgentReexec'
 
@@ -47,6 +49,8 @@ export function createRemotePtyEndpointProxyMessageHandler(options: {
     agentReexecSupported: boolean
     geometryCommitAckSupported: boolean
     serverInstanceId: string | null
+    /** `undefined`: the Worker did not say (an older one). */
+    serverWindowsPty: TerminalWindowsPty | null | undefined
   }) => void
   onAgentReexecResult: (result: TerminalAgentReexecResult) => void
   onError: (input: { sessionId: string | null; message: string }) => void
@@ -80,6 +84,9 @@ export function createRemotePtyEndpointProxyMessageHandler(options: {
         serverInstanceId: isRecord(parsed.server)
           ? normalizeOptionalRawString(parsed.server.instanceId)
           : null,
+        serverWindowsPty: isRecord(parsed.server)
+          ? normalizeWindowsPty(parsed.server.windowsPty)
+          : undefined,
       })
       return
     }

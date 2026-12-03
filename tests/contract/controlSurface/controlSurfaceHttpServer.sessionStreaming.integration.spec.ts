@@ -182,7 +182,12 @@ describe('Control Surface HTTP server (session streaming integration)', () => {
       })
 
       sendJson(controller, { type: 'hello', protocolVersion: 1, client: { kind: 'cli' } })
-      await waitForMessage(controller, message => message && message.type === 'hello_ack')
+      const controllerHello = await waitForMessage<{ server?: { windowsPty?: unknown } }>(
+        controller,
+        message => message && message.type === 'hello_ack',
+      )
+      // The handshake names this machine's ConPTY (null off Windows) for a hub that fronts this Worker.
+      expect(controllerHello.server?.windowsPty).toEqual(resolveRuntimeWindowsPty())
       sendJson(controller, { type: 'attach', sessionId, role: 'controller' })
       const controllerAttached = await waitForMessage<{ type: string; role: string }>(
         controller,

@@ -8,6 +8,7 @@ import type {
   ResizeTerminalInput,
   TerminalForegroundEvent,
   TerminalGeometryCommitResult,
+  TerminalWindowsPty,
   TerminalAgentReexecInput,
   TerminalAgentReexecResult,
   AgentHookInstallState,
@@ -57,6 +58,11 @@ export interface ControlSurfacePtyRuntime extends ClaudeTranscriptPort {
   onPresentationResetCommitted?: (
     listener: (event: { sessionId: string; committed: boolean }) => void,
   ) => () => void
+  /**
+   * The ConPTY the PTY host of a session runs, when that host is another machine. `undefined`
+   * means this machine hosts it, or the host has not said (yet, or because it is older).
+   */
+  getSessionWindowsPty?: (sessionId: string) => TerminalWindowsPty | null | undefined
   /** Freezes and drains runtime-owned presentation recovery before event listeners are removed. */
   drainPresentationRecovery?: () => Promise<void>
   startSessionStateWatcher?: (input: SessionStateWatcherStartInput) => void

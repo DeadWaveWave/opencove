@@ -7,7 +7,10 @@ import type {
 import { normalizeWindowsPty } from '../../../src/shared/terminal/windowsPtyMeta'
 import { syncTerminalWindowsPty } from '../../../src/shared/terminal/xtermParser'
 import { prepareRuntimePresentationAttach } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/useTerminalRuntimeSession.support'
-import { resizeTerminalWithWindowsConptyScrollbackReflow } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/terminalWindowsPtyReflow'
+import {
+  resizeTerminalWithWindowsConptyScrollbackReflow,
+  shouldForceWindowsConptyResizeReflow,
+} from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/terminalWindowsPtyReflow'
 
 const OLD_CONPTY: TerminalWindowsPty = { backend: 'conpty', buildNumber: 19045 }
 const NEW_CONPTY: TerminalWindowsPty = { backend: 'conpty', buildNumber: 26200 }
@@ -147,11 +150,13 @@ describe('the resize shim follows the host answer', () => {
     expect(terminal.options.windowsPty).toEqual(OLD_CONPTY)
   })
 
-  it('leaves the plain resize after a sync to a host without ConPTY', async () => {
+  it('does not apply the shim after a sync to a host without ConPTY', () => {
     const terminal = createTerminal(OLD_CONPTY)
+    expect(shouldForceWindowsConptyResizeReflow(terminal.options.windowsPty)).toBe(true)
+
     syncTerminalWindowsPty(terminal, null)
 
-    expect(await overflowThenWiden(terminal)).not.toContain('abcdefghijklmnopqrst')
+    expect(shouldForceWindowsConptyResizeReflow(terminal.options.windowsPty)).toBe(false)
   })
 })
 
