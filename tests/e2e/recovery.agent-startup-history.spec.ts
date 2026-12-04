@@ -1,3 +1,9 @@
+import {
+  buildGeometryEvidenceLine,
+  readGeometryEvidenceHistory,
+  startGeometryEvidenceObserver,
+  type GeometryEvidenceHistory,
+} from './geometry-failure-evidence'
 import { getBinding } from './recovery.managed-claude-launch-lifecycle.helpers'
 import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -139,6 +145,10 @@ for (const provider of ['claude-code', 'codex'] as const) {
       }
 
       const second = await launchApp(options)
+      // Records every geometry failure and notice change from the first moment the window exists.
+      await startGeometryEvidenceObserver(second.window)
+      // The reload below wipes the page-side history, so keep the last read from before it.
+      let geometryHistory: GeometryEvidenceHistory | null = null
       try {
         const terminal = second.window.locator('[data-id="history-agent"] .terminal-node')
         await expect(terminal).toContainText('STARTUP_HISTORY_READY')
@@ -168,6 +178,7 @@ for (const provider of ['claude-code', 'codex'] as const) {
         await expect(second.window.locator('.app-notification')).toHaveCount(1)
         await expect.poll(() => sounds(second.window)).toHaveLength(1)
         const endedId = (await state(second.window))?.lastEndedTurn?.id
+        geometryHistory = (await readGeometryEvidenceHistory(second.window)) ?? geometryHistory
         await second.window.reload()
         await expect(terminal).toContainText('STARTUP_HISTORY_READY')
         await expect.poll(() => state(second.window)).toMatchObject({ state: 'idle', turn: null })
@@ -215,6 +226,14 @@ for (const provider of ['claude-code', 'codex'] as const) {
         })
         throw error
       } finally {
+        // One line per run in the job log, pass or fail: a green CI job uploads no attachment.
+        geometryHistory = (await readGeometryEvidenceHistory(second.window)) ?? geometryHistory
+        process.stdout.write(
+          `${buildGeometryEvidenceLine({
+            history: geometryHistory,
+            mainOutput: second.readProcessOutput(),
+          })}\n`,
+        )
         await second.electronApp.close()
       }
     } finally {
