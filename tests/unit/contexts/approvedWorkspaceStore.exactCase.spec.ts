@@ -76,8 +76,12 @@ describe('approved workspace store: exact segment comparison (#901)', () => {
       readdir: volume.readdir,
     })
 
-  const readFile = async (): Promise<{ version: number; spelling?: string; roots: string[] }> =>
-    JSON.parse(await fs.readFile(storePath, 'utf8'))
+  const readFile = async (): Promise<{
+    version: number
+    spelling?: string
+    roots: string[]
+    pendingLegacyRoots?: string[]
+  }> => JSON.parse(await fs.readFile(storePath, 'utf8'))
 
   const caseSensitive = (...dirs: string[]) => new FakeVolume(['C:\\', 'C:\\work', ...dirs], false)
   const caseInsensitive = (...dirs: string[]) => new FakeVolume(['C:\\', 'C:\\work', ...dirs], true)
@@ -162,10 +166,17 @@ describe('approved workspace store: exact segment comparison (#901)', () => {
     const store = open(volume)
 
     expect(await store.isPathApproved('C:\\share\\proj\\x')).toBe(false)
-    expect(await readFile()).toEqual({ version: 1, roots: ['c:\\share\\proj'] })
+    expect(await readFile()).toEqual({
+      version: 1,
+      spelling: 'exact',
+      roots: [],
+      pendingLegacyRoots: ['c:\\share\\proj'],
+    })
 
     volume.dirs.push('C:\\share', 'C:\\share\\Proj')
     expect(await store.isPathApproved('C:\\share\\Proj\\x')).toBe(true)
+    // B3: the entry moves into `roots` and the pending list is gone.
+    expect(await readFile()).toEqual({ version: 1, spelling: 'exact', roots: ['C:\\share\\Proj'] })
   })
 
   it('V8: no request is approved that the old folded comparison refused', async () => {
@@ -236,5 +247,88 @@ describe('approved workspace store: exact segment comparison (#901)', () => {
     const restarted = open(volume)
     expect(await restarted.isPathApproved('C:\\work\\Repo\\x')).toBe(true)
     expect(await readFile()).toEqual({ version: 1, spelling: 'exact', roots: ['C:\\work\\Repo'] })
+  })
+
+  it('T2: with realpath failing, the UNC host/share and the drive letter fold and nothing else does', async () => {
+    const failing = createApprovedWorkspaceStoreForPath(storePath, {
+      platform: 'win32',
+      realpath: async () => {
+        throw new Error('ENOENT')
+      },
+      readdir: async () => [],
+    })
+    await failing.registerRoot('\\\\Server\\Share\\Repo')
+    await failing.registerRoot('C:\\Repo')
+
+    expect(await failing.isPathApproved('\\\\server\\share\\Repo\\x')).toBe(true)
+    expect(await failing.isPathApproved('\\\\server\\share\\repo\\x')).toBe(false)
+    expect(await failing.isPathApproved('c:\\Repo\\x')).toBe(true)
+    expect(await failing.isPathApproved('c:\\repo\\x')).toBe(false)
+  })
+
+  describe('B3: pending entries are listed explicitly, the rest of the file stays exact', () => {
+    it('an exact lowercase root with a case sibling survives next to a pending entry, over two starts', async () => {
+      await fs.writeFile(
+        storePath,
+        `${JSON.stringify({
+          version: 1,
+          spelling: 'exact',
+          roots: ['C:\\work\\repo'],
+          pendingLegacyRoots: ['c:\\share\\proj'],
+        })}\n`,
+      )
+      const volume = caseSensitive('C:\\work\\Repo', 'C:\\work\\repo')
+
+      for (let start = 0; start < 2; start += 1) {
+        const store = open(volume)
+        expect(await store.isPathApproved('C:\\work\\repo\\x'), `start ${start}`).toBe(true)
+        expect(await store.isPathApproved('C:\\work\\Repo\\x'), `start ${start}`).toBe(false)
+        await store.registerRoot('C:\\work')
+      }
+      expect((await readFile()).pendingLegacyRoots).toEqual(['c:\\share\\proj'])
+      expect((await readFile()).roots).toContain('C:\\work\\repo')
+    })
+
+    it('an older build drops the pending list; the roots re-migrate and the pending entry is not approved', async () => {
+      const volume = caseInsensitive('C:\\work\\Repo')
+      await fs.writeFile(
+        storePath,
+        `${JSON.stringify({
+          version: 1,
+          spelling: 'exact',
+          roots: ['C:\\work\\Repo'],
+          pendingLegacyRoots: ['c:\\share\\proj'],
+        })}\n`,
+      )
+      // An older build reads `roots`, lowercases and rebuilds `{ version, roots }`.
+      const written = await readFile()
+      await fs.writeFile(
+        storePath,
+        `${JSON.stringify({ version: written.version, roots: written.roots.map(r => r.toLowerCase()) })}\n`,
+      )
+
+      const restarted = open(volume)
+      expect(await restarted.isPathApproved('C:\\work\\Repo\\x')).toBe(true)
+      expect(await restarted.isPathApproved('C:\\share\\proj\\x')).toBe(false)
+      expect(await readFile()).toEqual({ version: 1, spelling: 'exact', roots: ['C:\\work\\Repo'] })
+    })
+  })
+
+  describe('P-C: a root registered for adoption must have been written', () => {
+    it('registerRootOrThrow rejects when the file cannot be written, registerRoot stays silent', async () => {
+      const blocked = join(directory, 'blocker')
+      await fs.writeFile(blocked, 'a file, not a directory')
+      const store = createApprovedWorkspaceStoreForPath(join(blocked, 'approved.json'))
+
+      await expect(store.registerRoot(join(directory, 'a'))).resolves.toBeUndefined()
+      await expect(store.registerRootOrThrow(join(directory, 'b'))).rejects.toThrow()
+    })
+
+    it('registerRootOrThrow resolves when written, and when already approved', async () => {
+      const store = createApprovedWorkspaceStoreForPath(storePath)
+      await store.registerRootOrThrow(join(directory, 'a'))
+      await store.registerRootOrThrow(join(directory, 'a', 'child'))
+      expect(await store.isPathApproved(join(directory, 'a', 'child'))).toBe(true)
+    })
   })
 })

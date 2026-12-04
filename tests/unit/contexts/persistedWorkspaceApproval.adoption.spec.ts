@@ -2,6 +2,8 @@ import fs from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApprovedWorkspaceStoreForPath } from '../../../src/contexts/workspace/infrastructure/approval/ApprovedWorkspaceStoreCore'
+import { createWorkerWorkspaceApproval } from '../../../src/contexts/workspace/infrastructure/approval/WorkerWorkspaceApproval'
 import { createApprovedRootsAdoptionMarker } from '../../../src/contexts/workspace/infrastructure/approval/ApprovedRootsAdoption'
 import { createPersistedWorkspaceApprovalGate } from '../../../src/contexts/workspace/infrastructure/approval/PersistedWorkspaceApproval'
 
@@ -265,6 +267,118 @@ describe('startup adoption of persisted roots (#889)', () => {
       }).ready
 
       expect(approvedWorkspaces.registerRoot).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('T1: the marker follows the approvals file from a fresh install on', () => {
+    it('upgrades storeFile once the file appears, so a later loss re-adopts', async () => {
+      const readState = async () => stateWith('/tmp/a')
+      // Fresh install: no approvals file yet.
+      await createPersistedWorkspaceApprovalGate({
+        approvedWorkspaces: store(),
+        adoption: marker(),
+        readAppState: readState,
+      }).ready
+      expect(JSON.parse(await fs.readFile(markerPath, 'utf8')).storeFile).toBe(false)
+
+      // The first approval by a person creates the file; the next start upgrades the marker.
+      await fs.writeFile(storePath, `${JSON.stringify({ version: 1, roots: ['/tmp/a'] })}\n`)
+      await createPersistedWorkspaceApprovalGate({
+        approvedWorkspaces: store(),
+        adoption: marker(),
+        readAppState: readState,
+      }).ready
+      expect(JSON.parse(await fs.readFile(markerPath, 'utf8')).storeFile).toBe(true)
+
+      // The file is lost: the next start adopts again.
+      await fs.rm(storePath)
+      const approvedWorkspaces = store()
+      await createPersistedWorkspaceApprovalGate({
+        approvedWorkspaces,
+        adoption: marker(),
+        readAppState: async () => stateWith('/tmp/a', '/tmp/b'),
+      }).ready
+      expect([...approvedWorkspaces.approved].sort()).toEqual(['/tmp/a', '/tmp/b'])
+    })
+  })
+
+  describe('B2 / P-C: the marker means every root reached the store that owns it', () => {
+    const strictStore = (register: (rootPath: string) => Promise<void>) => ({
+      ...store(),
+      registerRoot: vi.fn(async () => undefined),
+      registerRootOrThrow: vi.fn(register),
+    })
+
+    it('adoption uses the rejecting registration: a failure leaves no marker, a later start completes', async () => {
+      let reachable = false
+      const approvedWorkspaces = strictStore(async () => {
+        if (!reachable) {
+          throw new Error('Worker unreachable')
+        }
+      })
+      const onError = vi.fn()
+      const gate = createPersistedWorkspaceApprovalGate({
+        approvedWorkspaces,
+        adoption: marker(),
+        readAppState: async () => stateWith('/tmp/a'),
+        onError,
+      })
+      await gate.ready
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect(await markerExists()).toBe(false)
+
+      reachable = true
+      expect(await gate.approvedWorkspaces.isPathApproved('/tmp/a')).toBe(false)
+      expect(await markerExists()).toBe(true)
+    })
+
+    it('a Worker approval forwards strictly for adoption and keeps its silent fallback for the rest', async () => {
+      const local = createApprovedWorkspaceStoreForPath(storePath)
+      const worker = createWorkerWorkspaceApproval(local, async () => false)
+
+      await expect(worker.registerRoot('/tmp/a')).resolves.toBeUndefined()
+      await expect(worker.registerRootOrThrow?.('/tmp/b')).rejects.toThrow()
+
+      const throwing = createWorkerWorkspaceApproval(local, async () => {
+        throw new Error('offline')
+      })
+      await expect(throwing.registerRoot('/tmp/c')).resolves.toBeUndefined()
+      await expect(throwing.registerRootOrThrow?.('/tmp/d')).rejects.toThrow()
+
+      const accepted = createWorkerWorkspaceApproval(local, async () => true)
+      await expect(accepted.registerRootOrThrow?.('/tmp/e')).resolves.toBeUndefined()
+      expect(await accepted.isPathApproved('/tmp/e')).toBe(true)
+    })
+  })
+
+  describe('P-E: the marker is replaced atomically', () => {
+    it('a failed publish leaves no marker and no temporary file, and adoption retries', async () => {
+      const rename = vi.spyOn(fs, 'rename').mockRejectedValueOnce(new Error('disk full'))
+      const onError = vi.fn()
+      const gate = createPersistedWorkspaceApprovalGate({
+        approvedWorkspaces: store(),
+        adoption: marker(),
+        readAppState: async () => stateWith('/tmp/a'),
+        onError,
+      })
+      await gate.ready
+      rename.mockRestore()
+
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect(await markerExists()).toBe(false)
+      expect((await fs.readdir(directory)).filter(name => name.endsWith('.tmp'))).toEqual([])
+    })
+
+    it('a truncated marker is not a marker: the next start adopts', async () => {
+      await fs.writeFile(markerPath, '{"version":1,"adopt')
+      const approvedWorkspaces = store()
+      await createPersistedWorkspaceApprovalGate({
+        approvedWorkspaces,
+        adoption: marker(),
+        readAppState: async () => stateWith('/tmp/a'),
+      }).ready
+      expect([...approvedWorkspaces.approved]).toEqual(['/tmp/a'])
+      expect(JSON.parse(await fs.readFile(markerPath, 'utf8')).version).toBe(1)
     })
   })
 })

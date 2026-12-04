@@ -2,8 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // #889: the raw workspace-state write is a test-only API. The preload exposes it only when it was
 // built for a test run (`meta.isTest`); a production renderer never gets the method.
-async function loadPreloadBridge(nodeEnv: string) {
+async function loadPreloadBridge(nodeEnv: string, userDataDir?: string) {
   vi.resetModules()
+  vi.unstubAllEnvs()
+  if (userDataDir !== undefined) {
+    vi.stubEnv('OPENCOVE_TEST_USER_DATA_DIR', userDataDir)
+  } else {
+    delete process.env.OPENCOVE_TEST_USER_DATA_DIR
+  }
   Reflect.deleteProperty(window, '__opencoveBridge')
   vi.stubEnv('NODE_ENV', nodeEnv)
   vi.doMock('electron', () => ({
@@ -33,6 +39,12 @@ describe('preload persistence surface', () => {
 
   it('exposes writeWorkspaceStateRaw when the build runs under test', async () => {
     const bridge = await loadPreloadBridge('test')
+
+    expect(bridge.persistence.writeWorkspaceStateRaw).toBeTypeOf('function')
+  })
+
+  it('exposes it under the same gate as Main: OPENCOVE_TEST_USER_DATA_DIR without NODE_ENV=test', async () => {
+    const bridge = await loadPreloadBridge('production', '/tmp/opencove-scripts')
 
     expect(bridge.persistence.writeWorkspaceStateRaw).toBeTypeOf('function')
   })
