@@ -2,6 +2,28 @@ import { withWorkerCompatibility } from '../../support/workerCompatibilityFetch'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRemotePersistenceStore } from '../../../src/app/main/controlSurface/remote/remotePersistenceStore'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
+import { createTerminalDisplayReference } from '../../../src/contexts/settings/domain/terminalDisplayCalibration'
+
+function createDisplayReference(measuredAt: string) {
+  return createTerminalDisplayReference({
+    measurement: {
+      fontSize: 14,
+      fontFamily: 'monospace',
+      lineHeight: 20,
+      letterSpacing: 0,
+      cols: 80,
+      rows: 24,
+      cssCellWidth: 8.4,
+      cssCellHeight: 20,
+      effectiveDpr: 1,
+      windowDevicePixelRatio: 1,
+      visualViewportScale: null,
+      runtime: 'browser',
+      measuredAt,
+    },
+    rendererKind: 'dom',
+  })
+}
 
 function createSettings(source: string) {
   return { ...DEFAULT_AGENT_SETTINGS, releaseNotesSeenVersion: source }
@@ -352,6 +374,80 @@ describe('remote persistence store', () => {
       }
     }
     expect(retryRequest.payload?.state?.workspaces?.[0]?.nodes?.[0]?.position?.x).toBe(10)
+  })
+
+  it('keeps the first saved display baseline on a concurrent first capture', async () => {
+    const initialState = createMergeState(0, 'initial')
+    const remoteState = {
+      ...createMergeState(10, 'remote'),
+      settings: {
+        ...createSettings('remote'),
+        terminalDisplayReference: createDisplayReference('2026-12-04T04:47:59.996Z'),
+      },
+    }
+    const localState = {
+      ...createMergeState(0, 'remote'),
+      settings: {
+        ...createSettings('remote'),
+        terminalDisplayReference: createDisplayReference('2026-12-04T04:48:00.196Z'),
+      },
+    }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        text: async () =>
+          JSON.stringify({
+            __opencoveControlEnvelope: true,
+            ok: true,
+            value: { revision: 1, state: initialState },
+          }),
+        status: 200,
+      })
+      .mockResolvedValueOnce({
+        text: async () =>
+          JSON.stringify({
+            __opencoveControlEnvelope: true,
+            ok: false,
+            error: {
+              code: 'persistence.invalid_state',
+              debugMessage: 'revision conflict',
+            },
+          }),
+        status: 409,
+      })
+      .mockResolvedValueOnce({
+        text: async () =>
+          JSON.stringify({
+            __opencoveControlEnvelope: true,
+            ok: true,
+            value: { revision: 2, state: remoteState },
+          }),
+        status: 200,
+      })
+      .mockResolvedValueOnce({
+        text: async () =>
+          JSON.stringify({
+            __opencoveControlEnvelope: true,
+            ok: true,
+            value: { revision: 3 },
+          }),
+        status: 200,
+      })
+    vi.stubGlobal('fetch', withWorkerCompatibility(fetchMock as typeof fetch))
+    const store = createRemotePersistenceStore(async () => ({
+      hostname: '127.0.0.1',
+      port: 4310,
+      token: 'token-1',
+    }))
+
+    // #911 I3: the merged candidate equals the remote snapshot (the first writer's
+    // baseline wins), so the retry is a no-op and no second write is attempted.
+    await expect(store.writeAppState(localState)).resolves.toMatchObject({
+      ok: true,
+      revision: 2,
+      merged: true,
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
   it('fails a write closed when its required base snapshot is malformed', async () => {
