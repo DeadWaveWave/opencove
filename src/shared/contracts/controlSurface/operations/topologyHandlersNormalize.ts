@@ -129,6 +129,7 @@ function normalizeCreateMountPayload(payload: unknown): CreateMountInput {
     name: normalizeOptionalString(payload.name),
     endpointId: normalizeRequiredString(payload.endpointId, 'mount.create endpointId'),
     rootPath: normalizeRequiredString(payload.rootPath, 'mount.create rootPath'),
+    ...(payload.approve === false ? { approve: false } : {}),
   }
 }
 

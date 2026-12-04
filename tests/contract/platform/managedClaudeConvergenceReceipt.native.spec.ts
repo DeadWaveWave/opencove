@@ -114,6 +114,7 @@ describeWithElectronNativeModules('managed Claude adapter correction provenance'
       const { vi } = await import('vitest')
       const { createBrowserPersistenceApi } =
         await import('@app/renderer/browser/browserOpenCoveApi.persistence')
+      const { withWebRawWrite } = await import('../../support/convergence/webRawWrite')
       const { createRemotePersistenceStore } =
         await import('@app/main/controlSurface/remote/remotePersistenceStore')
       const { normalizeAgentSettings } = await import('@contexts/settings/domain/agentSettings')
@@ -157,7 +158,8 @@ describeWithElectronNativeModules('managed Claude adapter correction provenance'
         const api =
           adapter === 'web'
             ? (() => {
-                const web = createBrowserPersistenceApi()
+                // #889: the Web client has no raw write; another client's replacement is simulated.
+                const web = withWebRawWrite(createBrowserPersistenceApi())
                 return {
                   read: web.readAppState,
                   write: (state: unknown) => web.writeAppState({ state }),

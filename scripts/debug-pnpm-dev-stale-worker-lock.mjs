@@ -278,6 +278,8 @@ async function main() {
     const env = cleanEnv({
       ...process.env,
       OPENCOVE_DEV_USER_DATA_DIR: userDataDir,
+      // The raw state write is test-only (#889); this names the same dir for the gate, not for userData.
+      OPENCOVE_TEST_USER_DATA_DIR: userDataDir,
       OPENCOVE_TERMINAL_DIAGNOSTICS: '1',
       OPENCOVE_TERMINAL_TEST_API: '1',
     })

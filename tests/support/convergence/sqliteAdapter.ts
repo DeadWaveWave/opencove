@@ -2,6 +2,7 @@ import { vi } from 'vitest'
 import type { createPersistenceStore } from '@platform/persistence/sqlite/PersistenceStore'
 import { createRemotePersistenceStore } from '@app/main/controlSurface/remote/remotePersistenceStore'
 import { createBrowserPersistenceApi } from '@app/renderer/browser/browserOpenCoveApi.persistence'
+import { withWebRawWrite } from './webRawWrite'
 import { persistWriteWireResult } from '@platform/persistence/sqlite/appStateWriteResult'
 export function connectSqliteAdapter(
   store: Awaited<ReturnType<typeof createPersistenceStore>>,
@@ -37,7 +38,7 @@ export function connectSqliteAdapter(
     }),
   )
   if (adapter === 'web') {
-    const api = createBrowserPersistenceApi()
+    const api = withWebRawWrite(createBrowserPersistenceApi())
     return {
       write: (state: unknown) => api.writeAppState({ state }),
       raw: (raw: string) => api.writeWorkspaceStateRaw({ raw }),

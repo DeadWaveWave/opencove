@@ -89,7 +89,6 @@ import type {
   WriteAppStateInput,
   WriteAgentNodePlaceholderScrollbackInput,
   WriteNodeScrollbackInput,
-  WriteWorkspaceStateRawInput,
   WriteTerminalInput,
   DeleteCanvasImageInput,
   CopyEntryInput,
@@ -220,7 +219,6 @@ export interface OpenCoveApi {
   }
   persistence: {
     readWorkspaceStateRaw: () => Promise<string | null>
-    writeWorkspaceStateRaw: (payload: WriteWorkspaceStateRawInput) => Promise<PersistWriteResult>
     readAppState: () => Promise<ReadAppStateResult>
     writeAppState: (payload: WriteAppStateInput) => Promise<PersistWriteResult>
     readNodeScrollback: (payload: ReadNodeScrollbackInput) => Promise<string | null>

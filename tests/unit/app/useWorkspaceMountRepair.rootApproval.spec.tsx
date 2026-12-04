@@ -15,7 +15,7 @@ vi.mock('../../../src/app/renderer/shell/utils/topologyEvents', () => ({
   subscribeTopologyChanged: () => () => undefined,
 }))
 
-// #427: mount.create approves the project root, so windows that could not start in it start now.
+// #889: mount repair runs without a click, so it re-creates the mount without approving the root.
 const originalApi = window.opencoveApi
 
 beforeEach(() => {
@@ -58,9 +58,13 @@ afterEach(() => {
   useAppStore.setState(useAppStore.getInitialState(), true)
 })
 
-it('tells the terminal recovery once that a project root was approved by creating its mount', async () => {
+it('creates the mount without approving the root and does not announce an approval', async () => {
   const created: string[] = []
+  const createPayloads: unknown[] = []
   const invoke = vi.fn(async (request: { id: string; payload: { projectId?: string } }) => {
+    if (request.id === 'mount.create') {
+      createPayloads.push(request.payload)
+    }
     if (request.id === 'mount.list') {
       return {
         projectId: 'a',
@@ -85,8 +89,11 @@ it('tells the terminal recovery once that a project root was approved by creatin
     useWorkspaceMountRepair({ enabled: true, requestPersistFlush: vi.fn() }),
   )
   try {
-    await waitFor(() => expect(recoverNodesAwaitingApproval).toHaveBeenCalledTimes(1))
-    expect(created).toEqual(['a'])
+    await waitFor(() => expect(created).toEqual(['a']))
+    expect(createPayloads).toEqual([
+      expect.objectContaining({ approve: false, rootPath: '/tmp/a' }),
+    ])
+    expect(recoverNodesAwaitingApproval).not.toHaveBeenCalled()
   } finally {
     // Unmount before the store is reset: a reset under a mounted hook is an update outside act.
     unmount()

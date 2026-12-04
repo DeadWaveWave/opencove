@@ -20,6 +20,7 @@ import {
   normalizeWriteWorkspaceStateRawPayload,
 } from './validate'
 import { createAppErrorDescriptor, toAppErrorDescriptor } from '../../../../shared/errors/appError'
+import { isTestGateEnabled } from '../../../../shared/runtime/testGate'
 
 async function delay(ms: number): Promise<void> {
   if (!Number.isFinite(ms) || ms <= 0) {
@@ -54,46 +55,49 @@ export function registerPersistenceIpcHandlers(
     { defaultErrorCode: 'persistence.io_failed' },
   )
 
-  registerHandledIpc(
-    IPC_CHANNELS.persistenceWriteWorkspaceStateRaw,
-    async (_event, payload: unknown): Promise<PersistWriteResult> => {
-      let normalized: { raw: string }
+  // Test-only: this write approves the roots it carries, so a production renderer gets no handler.
+  if (isTestGateEnabled()) {
+    registerHandledIpc(
+      IPC_CHANNELS.persistenceWriteWorkspaceStateRaw,
+      async (_event, payload: unknown): Promise<PersistWriteResult> => {
+        let normalized: { raw: string }
 
-      try {
-        normalized = normalizeWriteWorkspaceStateRawPayload(payload, options)
-      } catch (error) {
-        return {
-          ok: false,
-          reason: error instanceof PayloadTooLargeError ? 'payload_too_large' : 'unknown',
-          error:
-            error instanceof PayloadTooLargeError
-              ? createAppErrorDescriptor('persistence.payload_too_large', {
-                  params: {
-                    bytes: error.bytes,
-                    maxBytes: error.maxBytes,
-                  },
-                  debugMessage: error.message,
-                })
-              : createAppErrorDescriptor('persistence.invalid_state', {
-                  debugMessage: toAppErrorDescriptor(error).debugMessage,
-                }),
+        try {
+          normalized = normalizeWriteWorkspaceStateRawPayload(payload, options)
+        } catch (error) {
+          return {
+            ok: false,
+            reason: error instanceof PayloadTooLargeError ? 'payload_too_large' : 'unknown',
+            error:
+              error instanceof PayloadTooLargeError
+                ? createAppErrorDescriptor('persistence.payload_too_large', {
+                    params: {
+                      bytes: error.bytes,
+                      maxBytes: error.maxBytes,
+                    },
+                    debugMessage: error.message,
+                  })
+                : createAppErrorDescriptor('persistence.invalid_state', {
+                    debugMessage: toAppErrorDescriptor(error).debugMessage,
+                  }),
+          }
         }
-      }
 
-      try {
-        const store = await getStore()
-        await approveRawStateRoots(approveStateRoots, normalized.raw)
-        return persistWriteWireResult(await store.writeWorkspaceStateRaw(normalized.raw))
-      } catch (error) {
-        return {
-          ok: false,
-          reason: 'io',
-          error: toAppErrorDescriptor(error, 'persistence.io_failed'),
+        try {
+          const store = await getStore()
+          await approveRawStateRoots(approveStateRoots, normalized.raw)
+          return persistWriteWireResult(await store.writeWorkspaceStateRaw(normalized.raw))
+        } catch (error) {
+          return {
+            ok: false,
+            reason: 'io',
+            error: toAppErrorDescriptor(error, 'persistence.io_failed'),
+          }
         }
-      }
-    },
-    { defaultErrorCode: 'persistence.io_failed' },
-  )
+      },
+      { defaultErrorCode: 'persistence.io_failed' },
+    )
+  }
 
   registerHandledIpc(
     IPC_CHANNELS.persistenceReadAppState,

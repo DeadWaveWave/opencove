@@ -9,7 +9,10 @@ import { registerTaskIpcHandlers } from '../../../contexts/task/presentation/mai
 import { registerClipboardIpcHandlers } from '../../../contexts/clipboard/presentation/main-ipc/register'
 import { registerWorkspaceIpcHandlers } from '../../../contexts/workspace/presentation/main-ipc/register'
 import { createApprovedWorkspaceStore } from '../../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
-import { createWorkerWorkspaceApproval } from '../../../contexts/workspace/infrastructure'
+import {
+  createApprovedRootsAdoptionMarker,
+  createWorkerWorkspaceApproval,
+} from '../../../contexts/workspace/infrastructure'
 import { resolve } from 'node:path'
 import { registerWorktreeIpcHandlers } from '../../../contexts/worktree/presentation/main-ipc/register'
 import { registerIntegrationIpcHandlers } from '../../../contexts/integration/presentation/main-ipc/register'
@@ -184,6 +187,15 @@ export function registerIpcHandlers(deps?: {
       const store = await getPersistenceStore()
       return await store.readAppState()
     },
+    // Persisted state is data and never approves a root; only the one-time adoption of roots
+    // stored before that rule does (#889). Main sees the approvals file unless the Worker is remote.
+    adoption: createApprovedRootsAdoptionMarker({
+      markerPath: resolve(app.getPath('userData'), 'approved-roots-adoption.json'),
+      storePath:
+        workerEndpointResolver && deps?.workerIsLocal !== true
+          ? null
+          : resolve(app.getPath('userData'), 'approved-workspaces.json'),
+    }),
     extraRoots: startupApprovalRoots,
     onError: error => {
       const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error)

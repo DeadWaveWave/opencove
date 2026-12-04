@@ -4,6 +4,9 @@ import {
   listPersistedWorkspaceApprovalRoots,
 } from '../../../src/contexts/workspace/infrastructure/approval/PersistedWorkspaceApproval'
 
+// #889: persisted roots are approved only through the adoption port; these rows run the adoption.
+const pendingAdoption = { isComplete: async () => false, markComplete: async () => undefined }
+
 describe('PersistedWorkspaceApproval', () => {
   it('lists unique persisted workspace roots from app state', () => {
     expect(
@@ -65,6 +68,7 @@ describe('PersistedWorkspaceApproval', () => {
 
     const gate = createPersistedWorkspaceApprovalGate({
       approvedWorkspaces,
+      adoption: pendingAdoption,
       readAppState: async () => ({
         activeWorkspaceId: 'workspace-1',
         workspaces: [{ id: 'workspace-1', name: 'One', path: '/tmp/persisted', nodes: [] }],
@@ -101,6 +105,7 @@ describe('PersistedWorkspaceApproval', () => {
 
     const gate = createPersistedWorkspaceApprovalGate({
       approvedWorkspaces,
+      adoption: pendingAdoption,
       readAppState: async () => {
         throw new Error('Storage is unavailable')
       },
@@ -132,6 +137,7 @@ describe('PersistedWorkspaceApproval', () => {
 
     const gate = createPersistedWorkspaceApprovalGate({
       approvedWorkspaces,
+      adoption: pendingAdoption,
       readAppState,
       onError,
     })
@@ -167,6 +173,7 @@ describe('PersistedWorkspaceApproval', () => {
 
     const gate = createPersistedWorkspaceApprovalGate({
       approvedWorkspaces,
+      adoption: pendingAdoption,
       readAppState,
     })
 
@@ -199,6 +206,7 @@ describe('PersistedWorkspaceApproval', () => {
         registerRoots,
         isPathApproved: vi.fn(async () => false),
       },
+      adoption: pendingAdoption,
       readAppState: async () => {
         await hydrationBarrier
         return null

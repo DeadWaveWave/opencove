@@ -12,6 +12,7 @@ export const mountCreateOperation = defineOperation({
     endpointId: z.string(),
     rootPath: z.string(),
     name: z.unknown().optional(),
+    approve: z.boolean().optional(),
   }),
   normalize: normalizeMountCreate,
   compat: 'control-surface-legacy-validation',

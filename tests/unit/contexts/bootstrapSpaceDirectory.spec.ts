@@ -16,6 +16,9 @@ import { WorkspaceBootstrapMutationOwner } from '../../../src/contexts/workspace
 import type { MountDto } from '../../../src/shared/contracts/dto'
 import type { NodeControlAppState } from '../../../src/contexts/workspace/application/nodeControl/nodeControlState'
 
+// #889: the first start after the upgrade adopts the persisted roots; that run is the "restart".
+const pendingAdoption = { isComplete: async () => false, markComplete: async () => undefined }
+
 it('rejects traversal and symlink escape before persistence and restart approval', async () => {
   await mkdir(resolve('.codex-out/tmp'), { recursive: true })
   const temp = await mkdtemp(resolve('.codex-out/tmp/space-directory-'))
@@ -65,6 +68,7 @@ it('rejects traversal and symlink escape before persistence and restart approval
     expect(writes).toBe(0)
     const approved: string[] = []
     await createPersistedWorkspaceApprovalGate({
+      adoption: pendingAdoption,
       readAppState: async () => state,
       approvedWorkspaces: {
         registerRoot: async value => {
@@ -142,6 +146,7 @@ it('does not turn a remote default root into a local approval after restart', as
   expect(writes).toBe(0)
   const approved: string[] = []
   await createPersistedWorkspaceApprovalGate({
+    adoption: pendingAdoption,
     readAppState: async () => state,
     approvedWorkspaces: {
       registerRoot: async value => {

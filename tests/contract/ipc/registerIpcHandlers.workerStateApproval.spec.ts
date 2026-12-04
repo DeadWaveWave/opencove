@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { IPC_CHANNELS } from '../../../src/shared/contracts/ipc'
-import { invokeHandledIpc } from './ipcTestUtils'
+import { createTestUserDataDir, invokeHandledIpc, removeTestUserDataDirs } from './ipcTestUtils'
 
 // #427: with a Worker, the Worker owns the approved-roots file. Main's persistence write goes to
 // the Worker's sync handler, which approves in its own store; Main must not approve a second time.
@@ -33,6 +33,7 @@ describe('registerIpcHandlers with a Worker (#427)', () => {
   afterEach(() => {
     vi.resetModules()
     vi.clearAllMocks()
+    removeTestUserDataDirs()
   })
 
   it('forwards the raw state write to the Worker and never approves in Main', async () => {
@@ -54,8 +55,9 @@ describe('registerIpcHandlers with a Worker (#427)', () => {
       request,
     }))
 
+    const userDataDir = createTestUserDataDir()
     vi.doMock('electron', () => ({
-      app: { getPath: vi.fn(() => '/tmp/opencove-user-data') },
+      app: { getPath: vi.fn(() => userDataDir) },
       ipcMain,
       clipboard: { readText: vi.fn(() => ''), writeText: vi.fn() },
       dialog: { showOpenDialog: vi.fn() },

@@ -32,7 +32,7 @@ const expected: Record<
     },
   },
   'mount.create': {
-    fields: ['projectId', 'endpointId', 'rootPath', 'name'],
+    fields: ['projectId', 'endpointId', 'rootPath', 'name', 'approve'],
     required: ['projectId', 'endpointId', 'rootPath'],
     types: {
       projectId: 'string',
