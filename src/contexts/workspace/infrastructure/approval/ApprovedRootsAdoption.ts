@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
 import { isApprovedWorkspaceFileReadable } from './ApprovedWorkspaceStoreCore'
 
@@ -33,8 +34,16 @@ async function readMarker(markerPath: string): Promise<AdoptionMarker | null> {
 }
 
 async function writeMarker(markerPath: string, marker: AdoptionMarker): Promise<void> {
-  await fs.mkdir(dirname(markerPath), { recursive: true })
-  await fs.writeFile(markerPath, `${JSON.stringify(marker)}\n`, 'utf8')
+  // Same pattern as the approvals file: a temporary file, then a rename, so a crash never leaves
+  // a half-written marker.
+  const temporaryPath = `${markerPath}.${randomUUID()}.tmp`
+  try {
+    await fs.mkdir(dirname(markerPath), { recursive: true })
+    await fs.writeFile(temporaryPath, `${JSON.stringify(marker)}\n`, 'utf8')
+    await fs.rename(temporaryPath, markerPath)
+  } finally {
+    await fs.unlink(temporaryPath).catch(() => undefined)
+  }
 }
 
 /**

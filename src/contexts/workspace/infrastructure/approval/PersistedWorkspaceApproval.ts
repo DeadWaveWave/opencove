@@ -73,9 +73,12 @@ export function createPersistedWorkspaceApprovalGate(options: {
     const appState = await options.readAppState()
     const persistedRoots = normalizeRoots(listPersistedWorkspaceApprovalRoots(appState))
 
+    const { approvedWorkspaces } = options
     await Promise.all(
       persistedRoots.map(async rootPath => {
-        await options.approvedWorkspaces.registerRoot(rootPath)
+        // The rejecting registration where the store has one: a root that did not reach its owner
+        // must keep the marker unwritten.
+        await (approvedWorkspaces.registerRootOrThrow ?? approvedWorkspaces.registerRoot)(rootPath)
       }),
     )
     // Only after every root was approved: a failure above leaves it unmarked and retries.

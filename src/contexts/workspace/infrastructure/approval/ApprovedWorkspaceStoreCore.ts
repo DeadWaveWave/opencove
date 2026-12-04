@@ -13,6 +13,8 @@ interface ApprovedWorkspaceSnapshot {
   version: number
   exact: boolean
   roots: string[]
+  /** Pre-change (case-folded) entries that could not be resolved yet; only read from an exact file. */
+  pending: string[]
 }
 
 export interface ApprovedWorkspaceStoreOptions {
@@ -99,7 +101,12 @@ async function readSnapshot(filePath: string): Promise<ApprovedWorkspaceSnapshot
       return null
     }
 
-    const record = parsed as { version?: unknown; spelling?: unknown; roots?: unknown }
+    const record = parsed as {
+      version?: unknown
+      spelling?: unknown
+      roots?: unknown
+      pendingLegacyRoots?: unknown
+    }
     const version = typeof record.version === 'number' ? record.version : null
     const roots = Array.isArray(record.roots) ? record.roots : null
 
@@ -107,12 +114,18 @@ async function readSnapshot(filePath: string): Promise<ApprovedWorkspaceSnapshot
       return null
     }
 
-    const normalizedRoots = roots
-      .filter((value): value is string => typeof value === 'string')
-      .map(value => value.trim())
-      .filter(value => value.length > 0)
+    const toEntries = (values: unknown[]): string[] =>
+      values
+        .filter((value): value is string => typeof value === 'string')
+        .map(value => value.trim())
+        .filter(value => value.length > 0)
 
-    return { version, exact: record.spelling === EXACT_SPELLING, roots: normalizedRoots }
+    return {
+      version,
+      exact: record.spelling === EXACT_SPELLING,
+      roots: toEntries(roots),
+      pending: Array.isArray(record.pendingLegacyRoots) ? toEntries(record.pendingLegacyRoots) : [],
+    }
   } catch {
     return null
   }
@@ -137,15 +150,17 @@ export async function isApprovedWorkspaceFileReadable(filePath: string): Promise
 async function writeSnapshot(
   filePath: string,
   roots: string[],
-  exact: boolean,
+  pending: string[],
 ): Promise<string | null> {
   const temporaryPath = `${filePath}.${randomUUID()}.tmp`
   try {
     await fs.mkdir(nodePath.dirname(filePath), { recursive: true })
+    // An older build reads `roots` and drops the rest: a pending entry is then simply not approved.
     const payload = {
       version: STORE_VERSION,
-      ...(exact ? { spelling: EXACT_SPELLING } : {}),
+      spelling: EXACT_SPELLING,
       roots,
+      ...(pending.length > 0 ? { pendingLegacyRoots: pending } : {}),
     }
     await fs.writeFile(temporaryPath, `${JSON.stringify(payload)}\n`, 'utf8')
     // Stat our inode before publishing it: another process may replace the target
@@ -182,6 +197,12 @@ function isApprovedOrCovered(
 export interface ApprovedWorkspaceStore {
   registerRoot: (rootPath: string) => Promise<void>
   /**
+   * For the startup adoption only: like `registerRoot`, but it rejects when the root did not reach
+   * the store that owns it (a failed file write, an unreachable Worker), so a marker is never
+   * written over a root that was not approved.
+   */
+  registerRootOrThrow?: (rootPath: string) => Promise<void>
+  /**
    * Approves many roots with one snapshot write. A root already approved, or inside an approved
    * root, is skipped: it changes no answer of `isPathApproved`.
    */
@@ -193,6 +214,7 @@ export interface ApprovedWorkspaceStore {
 // is the file's writer), so this process only needs it in its cache.
 export interface CacheableApprovedWorkspaceStore extends ApprovedWorkspaceStore {
   registerRoot: (rootPath: string, options?: { persist: boolean }) => Promise<void>
+  registerRootOrThrow: (rootPath: string) => Promise<void>
 }
 
 type FoldedResolution =
@@ -277,11 +299,7 @@ export function createApprovedWorkspaceStoreForPath(
   }
 
   const writeCurrent = async (): Promise<string | null> =>
-    await writeSnapshot(
-      storePath,
-      [...approved.values(), ...pendingFolded],
-      pendingFolded.size === 0,
-    )
+    await writeSnapshot(storePath, [...approved.values()], [...pendingFolded])
 
   const mergeSnapshot = async (): Promise<void> => {
     const snapshot = await readSnapshot(storePath)
@@ -296,6 +314,11 @@ export function createApprovedWorkspaceStoreForPath(
     }
     const canonical = await Promise.all(snapshot.roots.map(root => canonicalOf(root)))
     canonical.forEach(({ key, spelling }) => approved.set(key, spelling))
+    // Only the entries listed as pending get the pre-change treatment; `roots` is never dropped.
+    if (platform === 'win32' && snapshot.pending.length > 0) {
+      readFoldedFile = true
+      await Promise.all(snapshot.pending.map(adoptFoldedEntry))
+    }
   }
 
   const refreshIfChanged = (): Promise<void> =>
@@ -318,8 +341,9 @@ export function createApprovedWorkspaceStoreForPath(
     pendingFolded.size === 0
       ? Promise.resolve()
       : enqueueIo(async () => {
+          const before = pendingFolded.size
           await Promise.all([...pendingFolded].map(adoptFoldedEntry))
-          if (pendingFolded.size === 0) {
+          if (pendingFolded.size < before) {
             lastReadIdentity = (await writeCurrent()) ?? lastReadIdentity
           }
         })
@@ -334,9 +358,10 @@ export function createApprovedWorkspaceStoreForPath(
     return await loadPromise
   }
 
-  const persist = async (): Promise<void> => {
+  const persist = async (): Promise<boolean> => {
     await mergeSnapshot()
     lastReadIdentity = await writeCurrent()
+    return lastReadIdentity !== null
   }
 
   const contains = (targetKey: string): boolean => {
@@ -348,29 +373,37 @@ export function createApprovedWorkspaceStoreForPath(
     return false
   }
 
+  const register = async (
+    rootPath: string,
+    options: { persist?: boolean; strict?: boolean },
+  ): Promise<void> => {
+    const trimmed = rootPath.trim()
+    if (trimmed.length === 0) {
+      return
+    }
+
+    await loadOnce()
+
+    const { key, spelling } = await canonicalOf(trimmed)
+    if (options.persist === false) {
+      approved.set(key, spelling)
+      return
+    }
+
+    await enqueueIo(async () => {
+      if (approved.has(key)) {
+        return
+      }
+      approved.set(key, spelling)
+      if (!(await persist()) && options.strict) {
+        throw new Error('The approved workspace file could not be written.')
+      }
+    })
+  }
+
   return {
-    registerRoot: async (rootPath, options) => {
-      const trimmed = rootPath.trim()
-      if (trimmed.length === 0) {
-        return
-      }
-
-      await loadOnce()
-
-      const { key, spelling } = await canonicalOf(trimmed)
-      if (options?.persist === false) {
-        approved.set(key, spelling)
-        return
-      }
-
-      await enqueueIo(async () => {
-        if (approved.has(key)) {
-          return
-        }
-        approved.set(key, spelling)
-        await persist()
-      })
-    },
+    registerRoot: async (rootPath, options) => register(rootPath, { persist: options?.persist }),
+    registerRootOrThrow: async rootPath => register(rootPath, { strict: true }),
     registerRoots: async rootPaths => {
       const trimmed = [...new Set(rootPaths.map(rootPath => rootPath.trim()))].filter(
         rootPath => rootPath.length > 0,

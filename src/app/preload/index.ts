@@ -118,6 +118,7 @@ import { invokeIpc } from './ipcInvoke'
 import { resolveDroppedFile } from './filesystemDrop'
 import { onApplicationShortcut } from './applicationShortcutApi'
 import { createIssueReportPreloadApi } from './issueReportApi'
+import { isTestGateEnabled } from '../../shared/runtime/testGate'
 import { resolveOpenCoveMeta } from './opencoveMeta'
 import { createPerformanceDiagnosticsPreloadApi } from './performanceDiagnosticsApi'
 import { createWebsiteWindowPreloadApi } from './websiteWindowApi'
@@ -199,7 +200,7 @@ const opencoveApi: OpenCoveApi = {
     readWorkspaceStateRaw: (): Promise<string | null> =>
       invokeIpc(IPC_CHANNELS.persistenceReadWorkspaceStateRaw),
     // Test-only (#889): Main registers the handler under the same gate. Not part of `OpenCoveApi`.
-    ...(resolveOpenCoveMeta().isTest
+    ...(isTestGateEnabled()
       ? {
           writeWorkspaceStateRaw: (
             payload: WriteWorkspaceStateRawInput,

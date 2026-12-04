@@ -283,7 +283,7 @@ describe('approved workspace store: exact segment comparison (#901)', () => {
         const store = open(volume)
         expect(await store.isPathApproved('C:\\work\\repo\\x'), `start ${start}`).toBe(true)
         expect(await store.isPathApproved('C:\\work\\Repo\\x'), `start ${start}`).toBe(false)
-        await store.registerRoot('C:\\work')
+        await store.registerRoot('C:\\other')
       }
       expect((await readFile()).pendingLegacyRoots).toEqual(['c:\\share\\proj'])
       expect((await readFile()).roots).toContain('C:\\work\\repo')
