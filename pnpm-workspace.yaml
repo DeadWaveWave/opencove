@@ -25,10 +25,3 @@ overrides:
 patchedDependencies:
   '@xterm/addon-webgl@0.19.0': patches/@xterm__addon-webgl@0.19.0.patch
   node-pty@1.1.0: patches/node-pty@1.1.0.patch
-
-# pnpm 11 and later refuse versions published less than a day ago (minimumReleaseAge, default
-# 1440 minutes), also when the lockfile already pins them. These two were pinned by #877 on the
-# day they were published.
-minimumReleaseAgeExclude:
-  - vite@8.4.1
-  - '@vitejs/plugin-react@6.3.1'
