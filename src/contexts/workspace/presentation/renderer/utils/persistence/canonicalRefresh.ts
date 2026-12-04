@@ -1,6 +1,6 @@
 export interface CanonicalRefreshRequest {
   minimumRevision?: number
-  reason: 'corrected' | 'merged' | 'identity-conflict' | 'uncertain' | 'connect'
+  reason: 'corrected' | 'merged' | 'identity-conflict' | 'uncertain' | 'connect' | 'retry'
 }
 let demand: (CanonicalRefreshRequest & { generation: number }) | null = null
 let generation = 0

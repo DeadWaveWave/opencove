@@ -8,6 +8,7 @@ import { enqueuePublication } from './publicationQueue'
 import { getPersistencePort, publishLocalSyncWriteRevision } from './port'
 import { publishSharedState } from './reconcilePublication'
 import { requestCanonicalRefresh } from './canonicalRefresh'
+import { nextPublicationRetry } from './publicationRetry'
 import {
   getPublicationConnectionError,
   content,
@@ -16,6 +17,7 @@ import {
   getAcceptedRevision,
   getPendingPublication,
   recordPendingPublication,
+  attachPendingRetry,
   acceptPublicationBase,
   rememberRetiredManagedNode,
   isPublicationBlocked,
@@ -37,6 +39,8 @@ export function consumeResult(
   ancestorRaw: string | null,
   submittedRaw?: string,
   presentationRaw?: string,
+  /** False for a failed variant that a smaller variant of the same publication still retries. */
+  recordRetry = true,
 ): PersistWriteResult {
   if (persistenceScope() !== generation) {
     return result
@@ -95,6 +99,25 @@ export function consumeResult(
       },
       generation,
     )
+  } else if (recordRetry && !isPublicationBlocked()) {
+    // Every other failure leaves an unconfirmed local delta. It stays pending and is rebased onto
+    // each snapshot the client pulls; the retry state decides when it is published again.
+    const previous = getPendingPublication()
+    const retry = nextPublicationRetry(previous?.retry, result, raw)
+    if (retry && previous && previous.kind !== 'rejected-rebase') {
+      attachPendingRetry(retry, generation)
+    } else if (retry) {
+      recordPendingPublication(
+        {
+          candidateRaw: raw,
+          ancestorRaw: previous?.ancestorRaw ?? ancestorRaw,
+          minimumRevision: null,
+          kind: 'rejected-rebase',
+          retry,
+        },
+        generation,
+      )
+    }
   }
   return result
 }
@@ -123,7 +146,13 @@ async function publishPersistedState(
   const base = getSyncedPersistedState()
   const ancestorRaw = base ? content(base) : null
   const pending = getPendingPublication()
-  if (isPublicationBlocked(pending) || pending?.candidateRaw === raw) {
+  const stalled = pending?.retry?.status === 'stalled' ? pending.retry : null
+  if (stalled && stalled.candidateRaw === raw && !isPublicationBlocked(pending)) {
+    // Nothing changed since the publication stalled: report the same failure, not a success.
+    return stalled.failure
+  }
+  // A retry pending is owed a publication even when the candidate is unchanged.
+  if (isPublicationBlocked(pending) || (!pending?.retry && pending?.candidateRaw === raw)) {
     if (isPublicationBlocked(pending)) {
       retainBlockedPublicationDraft(shared)
     }
@@ -163,7 +192,7 @@ async function publishPersistedState(
     ],
     [{ ...shared, workspaces: [], activeWorkspaceId: shared.activeWorkspaceId }, 'settings_only'],
   ]
-  for (const [candidate, level] of variants) {
+  for (const [index, [candidate, level]] of variants.entries()) {
     const attempt = await publishSharedState(port, candidate, pending, options)
     const consumed = consumeResult(
       classifyWriteResult(attempt.result),
@@ -171,6 +200,8 @@ async function publishPersistedState(
       generation,
       attempt.submission?.ancestorRaw ?? ancestorRaw,
       attempt.submission ? content(attempt.submission.state) : undefined,
+      undefined,
+      !(isQuotaLike(attempt.result) && index < variants.length - 1),
     )
     if (consumed.ok) {
       return { ...consumed, level }
@@ -180,6 +211,9 @@ async function publishPersistedState(
     }
   }
   return unavailableResult()
+}
+function isQuotaLike(result: PersistWriteResult): boolean {
+  return !result.ok && (result.reason === 'quota' || result.reason === 'payload_too_large')
 }
 export function markPersistedStateAsSynced(
   state: PersistedAppState,

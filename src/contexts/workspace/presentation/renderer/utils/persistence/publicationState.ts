@@ -11,6 +11,7 @@ import {
   resetCanonicalRefresh,
   getCanonicalRefreshDemand,
 } from './canonicalRefresh'
+import type { PublicationRetryState } from './publicationRetry'
 
 export interface PendingPublication {
   publicationId: number
@@ -25,6 +26,27 @@ export interface PendingPublication {
   presentationRaw?: string
   blockedReason?: 'conflict'
   submittedRaw?: string
+  /**
+   * A rejected-rebase pending that still owns an unconfirmed local delta. The pending is rebased onto
+   * every accepted snapshot until a save succeeds, so a failed save never stops the client reading.
+   */
+  retry?: PublicationRetryState
+}
+const pendingListeners = new Set<(value: PendingPublication | null) => void>()
+/** The write scheduler follows the pending: it arms a backoff timer only while one is owed. */
+export function subscribePendingPublication(
+  listener: (value: PendingPublication | null) => void,
+): () => void {
+  pendingListeners.add(listener)
+  return () => {
+    pendingListeners.delete(listener)
+  }
+}
+function setPending(next: PendingPublication | null): void {
+  pending = next
+  for (const listener of pendingListeners) {
+    listener(pending)
+  }
 }
 let connectionError: import('@shared/contracts/dto').AppErrorDescriptor | null = null
 export function setPublicationConnectionError(error: typeof connectionError): void {
@@ -52,7 +74,7 @@ export function persistenceScope(): number {
     refreshAfterSubmission = false
     accepted = null
     connectionError = null
-    pending = null
+    setPending(null)
     retired.clear()
     resetCanonicalRefresh()
   }
@@ -150,9 +172,18 @@ export function acceptPublicationBase(state: PersistedAppState, revision: number
   }
   // An unknown transport outcome remains an unconfirmed draft, never automatic replay.
   if (!isPublicationBlocked(pending) && (pending?.minimumRevision ?? 0) <= (revision ?? 0)) {
-    pending = null
+    // A retry pending still owns an unsaved delta: the store was rebased onto this snapshot, so
+    // the snapshot becomes its ancestor instead of the pending being dropped.
+    setPending(pending?.retry ? { ...pending, ancestorRaw: raw } : null)
   }
   return true
+}
+/** The unsaved delta is gone (a remote commit already contains it): nothing is owed any more. */
+export function settleRetryPublication(): void {
+  persistenceScope()
+  if (pending?.retry) {
+    setPending(null)
+  }
 }
 export function recordPendingPublication(
   input: Omit<PendingPublication, 'publicationId' | 'scopeGeneration'>,
@@ -167,17 +198,38 @@ export function recordPendingPublication(
     accepted &&
     accepted.revision! >= input.minimumRevision
   ) {
+    // The commit is already covered by the accepted base; a retry it satisfied is done.
+    if (pending?.retry) {
+      setPending(null)
+    }
     return
   }
-  pending = { ...input, publicationId: ++publicationId, scopeGeneration }
+  setPending({ ...input, publicationId: ++publicationId, scopeGeneration })
   requestCanonicalRefresh({
-    reason:
-      input.kind === 'rejected-rebase'
+    reason: input.retry
+      ? 'retry'
+      : input.kind === 'rejected-rebase'
         ? 'identity-conflict'
         : input.kind === 'uncertain-refresh'
           ? 'uncertain'
           : 'corrected',
     ...(input.minimumRevision !== null ? { minimumRevision: input.minimumRevision } : {}),
+  })
+}
+/** A lost race is retried quietly; it is worth a banner only once the backoff reached its cap. */
+export function isConflictRetryAtCap(): boolean {
+  const retry = getPendingPublication()?.retry
+  return retry?.status === 'backoff' && retry.atCap
+}
+/** Keep a committed or corrected pending, and its revision floor, while a later save is retried. */
+export function attachPendingRetry(retry: PublicationRetryState, generation: number): void {
+  if (persistenceScope() !== generation || !pending) {
+    return
+  }
+  setPending({ ...pending, retry })
+  requestCanonicalRefresh({
+    reason: 'retry',
+    ...(pending.minimumRevision !== null ? { minimumRevision: pending.minimumRevision } : {}),
   })
 }
 /** Remove live references only; historical archives intentionally remain untouched. */

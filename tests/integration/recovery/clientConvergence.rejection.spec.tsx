@@ -28,6 +28,10 @@ it.each(['local', 'remote', 'web', 'raw', 'raw-remote', 'raw-web'] as Adapter[])
       outcome: 'rejected',
       error: { code: 'persistence.invalid_state' },
     })
+    // An external commit is applied before any local edit: a rejection never gates pulling.
+    await c.step('third-party')
+    await c.step('event')
+    expect(c.state().workspaces[0].name).toBe(c.server.model.value.name)
     await c.step('rename')
     expect(await c.write()).toMatchObject({ ok: true })
     await c.quiet()

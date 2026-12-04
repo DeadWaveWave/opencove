@@ -5,6 +5,7 @@ import { useTranslation } from '@app/renderer/i18n'
 import type { PersistedAppState } from '@contexts/workspace/presentation/renderer/types'
 import {
   flushScheduledPersistedStateWrite,
+  isConflictRetryAtCap,
   type PersistWriteResult,
   schedulePersistedStateWrite,
 } from '@contexts/workspace/presentation/renderer/utils/persistence'
@@ -47,6 +48,8 @@ export function usePersistedAppState({
     (result: PersistWriteResult) => {
       const noticeKey = result.ok ? null : persistenceFailureNoticeKey(result)
       diagnosticsRef.current?.(result, noticeKey, Date.now())
+      // A lost race is retried quietly; the user hears about it only once the backoff hit its cap.
+      const quietConflict = !result.ok && result.reason === 'conflict' && !isConflictRetryAtCap()
       setPersistNotice(previous => {
         if (previous?.kind === 'connection') {
           return previous
@@ -70,6 +73,10 @@ export function usePersistedAppState({
             previous.kind === next.kind
             ? previous
             : next
+        }
+
+        if (quietConflict) {
+          return previous
         }
 
         const identityConflict = result.error.code === 'persistence.owned_node_identity_conflict'
