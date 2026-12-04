@@ -162,7 +162,6 @@ describe('repeatInvocation', () => {
     expect(REPEAT_EACH).toBe(2)
     expect(invocation.args).toEqual([
       'test:e2e',
-      '--',
       fileFilter(spec('a')),
       fileFilter(spec('b')),
       '--repeat-each',

@@ -8,7 +8,7 @@ const realWorkflow = readFileSync(resolve(root, '.github/workflows/ci.yml'), 'ut
 
 const UNIT_JOB = 'unit-ubuntu'
 const NOT_ON_PUSH = "if: github.event_name != 'push'"
-const SHARD_COMMAND = /^pnpm test -- --run --shard=\$\{\{ matrix\.shard \}\}\/(\d+)$/
+const SHARD_COMMAND = /^pnpm test --run --shard=\$\{\{ matrix\.shard \}\}\/(\d+)$/
 
 // The text of one job: from its `  <id>:` line to the next job.
 function jobText(workflow: string, id: string): string {
@@ -48,7 +48,7 @@ function unitShardProblems(workflow: string): string[] {
   const shardCommands = commands.filter(command => SHARD_COMMAND.test(command))
   if (shardCommands.length !== 1 || commands.length !== 1) {
     problems.push(
-      `${UNIT_JOB} must run exactly one test command, pnpm test -- --run --shard=\${{ matrix.shard }}/N (got ${commands.join(' | ') || 'none'})`,
+      `${UNIT_JOB} must run exactly one test command, pnpm test --run --shard=\${{ matrix.shard }}/N (got ${commands.join(' | ') || 'none'})`,
     )
     return problems
   }
@@ -62,7 +62,7 @@ function unitShardProblems(workflow: string): string[] {
   if (count < 2) {
     problems.push(`${UNIT_JOB} must split the suite into at least 2 shards`)
   }
-  const stepStart = unit.lastIndexOf('      - name:', unit.indexOf('run: pnpm test -- --run'))
+  const stepStart = unit.lastIndexOf('      - name:', unit.indexOf('run: pnpm test --run'))
   const stepBody = unit.slice(
     stepStart,
     unit.indexOf('\n      - name:', stepStart + 1) + 1 || undefined,
@@ -77,7 +77,7 @@ function ciUbuntuProblems(workflow: string): string[] {
   const problems: string[] = []
   const job = jobText(workflow, 'ci-ubuntu')
   const commands = runCommands(job)
-  if (commands.some(command => command.startsWith('pnpm test -- --run'))) {
+  if (commands.some(command => command.startsWith('pnpm test --run'))) {
     problems.push('ci-ubuntu must not run the unit suite on pull requests: the shards do')
   }
   if (
@@ -95,7 +95,7 @@ function mutate(text: string, from: string, to: string): string {
   return text.replace(from, to)
 }
 
-const CANONICAL = 'pnpm test -- --run --shard=${{ matrix.shard }}/2'
+const CANONICAL = 'pnpm test --run --shard=${{ matrix.shard }}/2'
 
 describe('ci.yml unit test shards', () => {
   it('runs the whole unit suite on pull requests as a matrix of shards', () => {
@@ -122,7 +122,7 @@ describe('ci.yml unit test shards', () => {
     ],
     [
       'a shard count larger than the matrix',
-      inUnit(CANONICAL, 'pnpm test -- --run --shard=${{ matrix.shard }}/3'),
+      inUnit(CANONICAL, 'pnpm test --run --shard=${{ matrix.shard }}/3'),
       'must be [1, 2, 3] to match /3',
     ],
     ['a changed-only run', inUnit(CANONICAL, `${CANONICAL} --changed`), 'exactly one test command'],
@@ -133,10 +133,10 @@ describe('ci.yml unit test shards', () => {
     ],
     [
       'a related-files run',
-      inUnit(CANONICAL, 'pnpm test -- --run --related src/main.ts'),
+      inUnit(CANONICAL, 'pnpm test --run --related src/main.ts'),
       'exactly one test command',
     ],
-    ['no shard at all', inUnit(CANONICAL, 'pnpm test -- --run'), 'exactly one test command'],
+    ['no shard at all', inUnit(CANONICAL, 'pnpm test --run'), 'exactly one test command'],
     ['also on push', inUnit(`    ${NOT_ON_PUSH}\n`, ''), 'must run on every event but push'],
     ['fail-fast on', inUnit('      fail-fast: false\n', ''), 'must set fail-fast: false'],
     [
@@ -163,7 +163,7 @@ describe('ci.yml unit test shards', () => {
         mutate(
           realWorkflow,
           '      - name: Unit tests with coverage (main)\n',
-          `      - name: Unit tests (PR)\n        ${NOT_ON_PUSH}\n        run: pnpm test -- --run\n\n      - name: Unit tests with coverage (main)\n`,
+          `      - name: Unit tests (PR)\n        ${NOT_ON_PUSH}\n        run: pnpm test --run\n\n      - name: Unit tests with coverage (main)\n`,
         ),
       'must not run the unit suite on pull requests',
     ],

@@ -145,7 +145,12 @@ See [CLI documentation](docs/cli/README.md) or `opencove skill read` for details
 
 #### Prerequisites
 - Node.js `>= 22.12.0`
-- pnpm `9.6.0`
+- pnpm `12`, the version pinned in `packageManager` of `package.json`. Run `corepack enable` once (Corepack ships with Node.js; on Node.js 25 and later install it first with `npm install -g corepack`) and the pinned pnpm is downloaded on first use. If a different pnpm is already on your `PATH` (an npm, Homebrew, or standalone install of pnpm 9 or older), remove it or run `corepack enable --overwrite` so the `pnpm` command resolves to Corepack's shim; check with `pnpm --version`. pnpm 9 stops with `ERROR packages field missing or empty` on this repository: that means the old pnpm is still first on your `PATH`. pnpm 10.28 and later switch themselves to the version pinned in `packageManager`, so they need no removal. On Windows, `corepack enable` writes into the Node.js install folder and needs an administrator shell when Node.js is under `Program Files`.
+- Python 3, which `node-gyp` needs to build the native modules (`node-pty`, `better-sqlite3`).
+- A C/C++ toolchain for those native modules:
+  - **macOS**: Xcode Command Line Tools (`xcode-select --install`).
+  - **Linux**: `make`, `g++` and `python3` (Debian and Ubuntu: `sudo apt install build-essential python3`).
+  - **Windows**: Visual Studio 2022 Build Tools with the **Desktop development with C++** workload, which includes MSVC v143, the Windows SDK, and the MSVC Spectre-mitigated libraries. CI and release builds use this version (`windows-2022`); Visual Studio 2026 is not yet verified.
 - (Recommended) Globally install `Claude Code` or `Codex` to experience full agent workflows.
 
 #### Build Instructions

@@ -2,14 +2,15 @@ import { spawnSync } from 'node:child_process'
 import { cpSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { extractClaudeBaseline } from './lib/claude-baseline.mjs'
+import { resolvePnpmCommand } from './lib/pnpm-command.mjs'
 const root = resolve(import.meta.dirname, '..')
 const base = resolve(root, 'tests/fixtures/claude/non-clear')
 const { temporary, manifest, entries, commit } = extractClaudeBaseline(process.argv[2])
 try {
-  const runner = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+  const runner = resolvePnpmCommand()
   const result = spawnSync(
     runner,
-    ['test', '--', '--run', 'tests/unit/app/claudeNonClearCompatibility.spec.ts', '--maxWorkers=1'],
+    ['test', '--run', 'tests/unit/app/claudeNonClearCompatibility.spec.ts', '--maxWorkers=1'],
     {
       cwd: root,
       stdio: 'inherit',

@@ -187,7 +187,7 @@ describe('duration-weighted E2E shards', () => {
       OPENCOVE_E2E_JSON_REPORT: 'artifacts/e2e-durations/ubuntu-1.json',
     }
     const invocation = shardInvocation(plan, 'ubuntu', 1, 2, env)
-    expect(invocation?.args).toEqual(['test:e2e', '--', fileFilter(file('a')), '--max-failures=2'])
+    expect(invocation?.args).toEqual(['test:e2e', fileFilter(file('a')), '--max-failures=2'])
     expect(invocation?.env).toMatchObject(env)
     expect(JSON.parse(invocation!.env.OPENCOVE_E2E_SHARD_PLAN)).toEqual({
       os: 'ubuntu',

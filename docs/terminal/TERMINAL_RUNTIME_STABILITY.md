@@ -58,7 +58,9 @@ the owner alone decides whether the runtime resize can safely be skipped.
 Windows dependency installation builds node-pty from source to include the query extension. The
 observer checks that native capability before its ready handshake. Developer/CI builds need MSVC C++
 tools, Windows SDK and Spectre libraries; packaged users receive the native module. Windows CI and
-release jobs use `windows-2022` with VS 2022 because pnpm 9's bundled node-gyp cannot discover VS 2026.
+release jobs use `windows-2022` with VS 2022, the version the source build is verified on; developers
+need Visual Studio 2022 Build Tools with the "Desktop development with C++" workload. pnpm 9's
+bundled node-gyp could not discover VS 2026; whether pnpm 12's can is tracked separately.
 The additional observer is shared by all sessions in one Host. Creating the first Windows session
 pre-warms it alongside PTY startup without delaying spawn or input. Its own five-second startup
 bound retires a hung child; the 500 ms query bound remains unchanged. Session cancellation cancels

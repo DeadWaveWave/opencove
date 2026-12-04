@@ -8,8 +8,9 @@ import {
   selectPrecommitE2E,
   shouldRunWorkerCliContracts,
 } from './precommit-e2e-selection.mjs'
+import { resolvePnpmCommand } from './lib/pnpm-command.mjs'
 
-const PNPM_COMMAND = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+const PNPM_COMMAND = resolvePnpmCommand()
 const args = process.argv.slice(2)
 if (args.some(arg => arg !== '--full') || args.length > 1) {
   process.stderr.write('Usage: node scripts/run-precommit-e2e.mjs [--full]\n')

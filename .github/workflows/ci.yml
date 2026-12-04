@@ -25,15 +25,14 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
+        uses: ./.github/actions/setup-pnpm
         with:
-          version: 9.6.0
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -102,21 +101,18 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 9.6.0
+        uses: ./.github/actions/setup-pnpm
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Unit tests (shard)
-        run: pnpm test -- --run --shard=${{ matrix.shard }}/2
+        run: pnpm test --run --shard=${{ matrix.shard }}/2
 
   e2e-ubuntu:
     strategy:
@@ -137,15 +133,12 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || (github.event_name == 'workflow_dispatch' && '0' || 1) }}
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 9.6.0
+        uses: ./.github/actions/setup-pnpm
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -225,15 +218,12 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 9.6.0
+        uses: ./.github/actions/setup-pnpm
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -256,7 +246,7 @@ jobs:
         env:
           OPENCOVE_E2E_SKIP_BUILD: '1'
           OPENCOVE_E2E_RETRIES: '0'
-        run: pnpm test:e2e:web-canvas -- --project=chromium --retries=0
+        run: pnpm test:e2e:web-canvas --project=chromium --retries=0
 
       # WebKit subset: these files measure text metrics and theme colours, where WebKit differs from Chromium. The other files have never been run on WebKit.
       - name: WebKit calibration and theme tests
@@ -268,7 +258,7 @@ jobs:
           # Its own result and report directories: this run must not clear the Chromium run's.
           OPENCOVE_WEB_CANVAS_ARTIFACT_SUFFIX: '-webkit'
         run: >-
-          pnpm test:e2e:web-canvas --
+          pnpm test:e2e:web-canvas
           tests/e2e-web-canvas/workerWebCanvas.terminal-auto-calibration.spec.ts
           tests/e2e-web-canvas/workerWebCanvas.themes.spec.ts
           --project=webkit --retries=0
@@ -279,7 +269,7 @@ jobs:
         env:
           OPENCOVE_E2E_SKIP_BUILD: '1'
           OPENCOVE_E2E_RETRIES: '0'
-        run: pnpm test:e2e:web-shell -- --retries=0
+        run: pnpm test:e2e:web-shell --retries=0
 
       - name: Upload Web Canvas artifacts
         if: failure()
@@ -319,14 +309,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 9.6.0
+        uses: ./.github/actions/setup-pnpm
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Build
@@ -377,15 +364,14 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
+        uses: ./.github/actions/setup-pnpm
         with:
-          version: 9.6.0
+          save-cache: ${{ github.ref == 'refs/heads/main' && matrix.shard == 1 }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -497,7 +483,7 @@ jobs:
         run: node scripts/report-e2e-durations.mjs artifacts/e2e-durations --expect ${{ github.event_name == 'pull_request' && 'ubuntu' || 'ubuntu,macos' }}
 
   platform-e2e-windows:
-    # pnpm 9's node-gyp requires VS 2022 for the node-pty source build.
+    # The node-pty source build is verified on the VS 2022 image; windows-2025 (VS 2026) is not.
     runs-on: windows-2022
 
     steps:
@@ -505,15 +491,14 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
+        uses: ./.github/actions/setup-pnpm
         with:
-          version: 9.6.0
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: pnpm
 
       # Windows runners sometimes mount D: as a ReFS Dev Drive. There the real path of a hard-linked
       # file resolves to its pnpm-store name, so node-gyp misses node-addon-api's relative include
@@ -521,6 +506,8 @@ jobs:
       # 20 install-only jobs passed (5 on ReFS), without it 5 of 12 failed, all 5 on ReFS.
       - name: Install dependencies
         env:
+          # Both names: pnpm 9 reads only npm_config_*, pnpm 12 only pnpm_config_*.
+          pnpm_config_package_import_method: copy
           npm_config_package_import_method: copy
         run: pnpm install --frozen-lockfile
 

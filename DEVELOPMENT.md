@@ -234,7 +234,7 @@ E2E 数量门禁：`pnpm e2e:budget` 用 Playwright `--list` 检查全部 Electr
 
 Ubuntu/macOS 每个 Electron 分片保留 list 日志并上传 `e2e-durations-<OS>-<shard>` JSON artifact（成功或失败均上传）。CI 的 `e2e-duration-summary` job summary 展示总串行/分片耗时、最慢 20 例、新增超过 15 秒的用例和相对 `tests/e2e/budget/duration-*.json` 中位数基线的增长。计时仅供观察；缺失、损坏或中断报告显示警告，不阻断 CI，也不视为节省。基线来源和更新方法见该目录的 `README.md`。
 
-Ubuntu 五个分片、macOS 三个分片，数量只在 `scripts/lib/e2e-shards.mjs` 的 `E2E_SHARD_COUNTS` 定义；workflow 的 matrix 必须与之相等（`tests/unit/scripts/ci-e2e-budget.spec.ts` 校验），运行行不再带 `--shards`。分片由 `scripts/plan-e2e-shards.mjs` 按文件内用例的 OS 基线耗时之和分配，不拆文件；新文件/未计时用例采用该 OS 正数基线的中位数，无样本时为 10 秒；只有显式零值计为未运行，缺失记录不能当作 skip；刷新耗时基线即重新平衡分片；静态 job 与每个分片执行前均校验完整、互斥、无非必要空分片。本地查看计划：`node scripts/plan-e2e-shards.mjs --os ubuntu`（也支持 `macos`；加 `--shard 1 --run` 执行该分片；`--shards <n>` 仅作本地覆盖，`--check` 不接受它）；原有 `pnpm test:e2e -- --shard=1/3` 和 pre-commit 选组保持不变。分配规则（LPT、同分次序、无样本基线）与 `--expect` 见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#e2e-分片规划)。
+Ubuntu 五个分片、macOS 三个分片，数量只在 `scripts/lib/e2e-shards.mjs` 的 `E2E_SHARD_COUNTS` 定义；workflow 的 matrix 必须与之相等（`tests/unit/scripts/ci-e2e-budget.spec.ts` 校验），运行行不再带 `--shards`。分片由 `scripts/plan-e2e-shards.mjs` 按文件内用例的 OS 基线耗时之和分配，不拆文件；新文件/未计时用例采用该 OS 正数基线的中位数，无样本时为 10 秒；只有显式零值计为未运行，缺失记录不能当作 skip；刷新耗时基线即重新平衡分片；静态 job 与每个分片执行前均校验完整、互斥、无非必要空分片。本地查看计划：`node scripts/plan-e2e-shards.mjs --os ubuntu`（也支持 `macos`；加 `--shard 1 --run` 执行该分片；`--shards <n>` 仅作本地覆盖，`--check` 不接受它）；原有 `pnpm test:e2e --shard=1/3` 和 pre-commit 选组保持不变。分配规则（LPT、同分次序、无样本基线）与 `--expect` 见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#e2e-分片规划)。
 
 快速 E2E 首个失败即停止，保留 trace 后先定向修复。一次代码版本的一组定向 E2E 只构建一次；只有确认源码与构建产物一致时才可复用，代码改动后重新构建。完整 CI 保留现有分片策略；本地快速通过不代表完整回归通过，汇报必须分别列出通过、跳过与尚未执行的范围。
 
@@ -280,7 +280,7 @@ Ubuntu 五个分片、macOS 三个分片，数量只在 `scripts/lib/e2e-shards.
     -   通过上述检查后，再执行 `pnpm pre-commit` （type, lint, format, test）。
     -   **门禁通过后必须立即 `git commit`，然后才能汇报完成。** 只 `git add` 不 `git commit` 的工作不算交付：暂存区不是持久状态，清理 worktree、`git checkout`、`git stash` 都会让它消失。汇报前用 `git log --oneline <base>..HEAD` 确认自己的提交在列，且 `git status --short` 为空——这两条是「已交付」的判据，`pnpm pre-commit` 通过不是。
 -   **测试失败排查前置**：
-    -   凡遇到 `pnpm pre-commit`、`pnpm test -- --run`、`pnpm test:e2e` 或单独 `Playwright` 用例失败，继续排查前**必须先阅读** `docs/development/DEBUGGING.md`。
+    -   凡遇到 `pnpm pre-commit`、`pnpm test --run`、`pnpm test:e2e` 或单独 `Playwright` 用例失败，继续排查前**必须先阅读** `docs/development/DEBUGGING.md`。
     -   需要复现/定位 bug 时：先阅读 `docs/development/DEBUGGING.md` 选择合适的调试方法与测试层级；若没有覆盖到的合适方法，则自行探索新方法；当用户反馈“确实解决了困难问题”后，应补充对应案例到 `docs/cases/`，并按需更新 `docs/development/DEBUGGING.md`（方法+适用场景）及其它必要信息。
 -   **安全（Electron Security）**：
     -   始终开启 Context Isolation。
@@ -293,7 +293,7 @@ Ubuntu 五个分片、macOS 三个分片，数量只在 `scripts/lib/e2e-shards.
 -   **安装依赖**：`pnpm install`
 -   **启动开发环境**：`pnpm dev`
     - 默认使用独立的 `userData` 目录（避免污染已安装版本的数据）
-    - 如需临时复用已安装包的数据：`OPENCOVE_DEV_USE_SHARED_USER_DATA=1 pnpm dev` 或 `pnpm dev -- --shared-user-data`
+    - 如需临时复用已安装包的数据：`OPENCOVE_DEV_USE_SHARED_USER_DATA=1 pnpm dev` 或 `pnpm dev --shared-user-data`
     - 如需自定义 dev 的数据目录：`OPENCOVE_DEV_USER_DATA_DIR=/path/to/userData pnpm dev`
     - 每个 `userData` 只允许一个 Desktop 实例（Electron single-instance lock）：再次启动同一 profile 只会聚焦已有窗口，第二个进程立即以 0 退出。因此在 macOS/Linux 上，已安装的 OpenCove 运行时 `OPENCOVE_DEV_USE_SHARED_USER_DATA=1 pnpm dev` 会直接退出（Windows 上可执行文件名不同，两者仍可同时运行）
 -   **使用 Worker/Web UI（dev）**：先执行 `pnpm build`
@@ -302,7 +302,7 @@ Ubuntu 五个分片、macOS 三个分片，数量只在 `scripts/lib/e2e-shards.
     - 旧数据说明（M6 mounts / locations）：若你的 profile 早于 M6，引入 mounts 后首次启动会尝试自动修复旧项目数据（为缺失 mounts 的本地项目创建一个默认本地位置，并修复 Space 的 target mount 绑定）。若项目是 remote-only 且缺失位置数据，无法凭空推断远程路径，需要在项目菜单中手动添加位置后才能正常运行相关能力。
 -   **运行 CLI**：先 `pnpm build`，再 `pnpm opencove --help`；仅 CLI 迭代可用 `pnpm build:cli`，产物为 `out/cli/opencove.mjs`，不随 dev HMR 更新。
 -   **类型检查**：`pnpm check`（`tsc -b`）。`typescript` 是 7.x（原生编译器，只提供 `tsc`，主入口没有编译器 API）；需要解析源码或使用 checker 的工具（`harness/architecture/lib/`、`scripts/lib/` 与读源码的 spec）一律 `import ts from 'typescript6'`，它是 `npm:@typescript/typescript6@6.0.2` 的别名，新代码不要再 `import 'typescript'`。`@ts-expect-error` 在 TS 7 报错行可能与 5.x 不同（重载失败落在出错的属性上），移动指令后要用 `pnpm check` 确认；`tsconfig` 不再使用 `baseUrl`，`paths` 目标以 `./` 开头。
--   **运行单元测试**：`pnpm test -- --run`
+-   **运行单元测试**：`pnpm test --run`
     - 覆盖率运行（`pnpm test:coverage`，只在 `main` 的 push run 中执行）把用例默认超时设为 30 秒，其余运行保持 Vitest 默认的 5 秒（插桩使 CPU 密集用例慢约 4 倍）。因此只在覆盖率下超时的用例不要单独加超时参数；本身就需要更久的用例显式写出超时并注明实测值。该参数由 `tests/unit/scripts/coverage-timeout.spec.ts` 校验（实测数据见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#覆盖率超时的实测数据)）。
 -   **真实 Worker / CLI 契约**：先 `pnpm build`，再 `pnpm test:contract:worker-cli`；重复验证可加 `--repeat-each=5`。
     - 独立 Playwright runner 不启动 Desktop 或浏览器；每例隔离 userData、workspace、真实 PTY 和生产 session grant。Worker 使用 `ELECTRON_RUN_AS_NODE=1`，复用 postinstall 的 Electron ABI 原生模块，不另行构建 Node ABI。

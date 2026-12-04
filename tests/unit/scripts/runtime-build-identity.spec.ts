@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HmrContext, Plugin } from 'vite'
 import config from '../../../electron.vite.config'
@@ -76,5 +79,24 @@ describe('runtime source identity', () => {
         ['pnpm-lock.yaml', 'v1'],
       ]),
     ).not.toBe(baseline)
+  })
+
+  it('changes the build identity when pnpm-workspace.yaml changes', () => {
+    // Overrides, patches and install-script policy live there since pnpm 11.
+    const root = mkdtempSync(join(tmpdir(), 'opencove-build-identity-'))
+    try {
+      for (const directory of ['src', 'scripts', 'patches']) {
+        mkdirSync(join(root, directory))
+      }
+      writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '1.0.0' }))
+      writeFileSync(join(root, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n')
+      writeFileSync(join(root, 'electron.vite.config.ts'), 'export default {}\n')
+      writeFileSync(join(root, 'pnpm-workspace.yaml'), 'overrides:\n  node-abi: 4.35.0\n')
+      const before = buildIdentity.createRuntimeBuildIdentity(root, false).buildId
+      writeFileSync(join(root, 'pnpm-workspace.yaml'), 'overrides:\n  node-abi: 4.36.0\n')
+      expect(buildIdentity.createRuntimeBuildIdentity(root, false).buildId).not.toBe(before)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

@@ -5,8 +5,9 @@ import { existsSync, readdirSync, realpathSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { resolveFileReadDependentTests } from './lib/file-read-dependents.mjs'
+import { resolvePnpmCommand } from './lib/pnpm-command.mjs'
 
-const PNPM_COMMAND = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+const PNPM_COMMAND = resolvePnpmCommand()
 const WINDOWS_UNSUPPORTED_TEST_GLOBS = [
   'tests/contract/ipc/ipcApprovedWorkspaceGuard.spec.ts',
   'tests/integration/recovery/agentResolveResumeSession.ipc.spec.ts',

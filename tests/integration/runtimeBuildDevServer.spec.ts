@@ -29,6 +29,7 @@ describe('runtime build identity in the Vite development server', () => {
         JSON.stringify({ version: '1.0.0', type: 'module' }),
       )
       await writeFile(join(root, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n')
+      await writeFile(join(root, 'pnpm-workspace.yaml'), 'overrides: {}\n')
       await writeFile(join(root, 'electron.vite.config.ts'), 'export default {}\n')
       const source = join(root, 'src/app/worker/index.ts')
       await writeFile(source, 'export const revision = 1\n')

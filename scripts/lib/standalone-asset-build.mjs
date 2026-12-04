@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
+import { resolvePnpmCommand as resolvePnpm } from './pnpm-command.mjs'
 
-export function resolvePnpmCommand(platform = process.platform) {
-  return platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+export function resolvePnpmCommand(platform = process.platform, env = process.env) {
+  return resolvePnpm({ platform, env })
 }
 
 function assertSpawnSucceeded(result) {
@@ -23,7 +24,7 @@ export function runStandaloneAssetBuild({
 } = {}) {
   const electronBuilderResult = assertSpawnSucceeded(
     spawnSyncImpl(
-      resolvePnpmCommand(platform),
+      resolvePnpmCommand(platform, env),
       ['exec', 'electron-builder', '--dir', '--publish', 'never'],
       {
         cwd,

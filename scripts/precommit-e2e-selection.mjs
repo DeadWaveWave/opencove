@@ -269,7 +269,7 @@ export function shouldRunWorkerCliContracts(changes, full = false) {
   return (
     full ||
     changes.some(({ path }) =>
-      /^(?:src\/(?:app\/(?:cli|worker|main\/controlSurface)\/|contexts\/(?:worker|agent|terminal|plugins)\/|shared\/contracts\/|platform\/process\/)|tests\/contract\/worker-cli\/|tests\/e2e\/(?:cli\.|worker-|plugins\.commands)|tests\/support\/(?:cliSessionGrant|sessionGrantCases|boundedSpawning|cliLineageAgent)\.ts$|scripts\/(?:build-cli|run-precommit-e2e|precommit-e2e-selection)|(?:package\.json|pnpm-lock\.yaml|electron\.vite\.config\.ts)$)/.test(
+      /^(?:src\/(?:app\/(?:cli|worker|main\/controlSurface)\/|contexts\/(?:worker|agent|terminal|plugins)\/|shared\/contracts\/|platform\/process\/)|tests\/contract\/worker-cli\/|tests\/e2e\/(?:cli\.|worker-|plugins\.commands)|tests\/support\/(?:cliSessionGrant|sessionGrantCases|boundedSpawning|cliLineageAgent)\.ts$|scripts\/(?:build-cli|run-precommit-e2e|precommit-e2e-selection)|(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|electron\.vite\.config\.ts)$)/.test(
         path.replaceAll('\\', '/'),
       ),
     )

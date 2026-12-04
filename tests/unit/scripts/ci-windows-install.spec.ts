@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest'
 // Windows runners sometimes mount D: as a ReFS Dev Drive. There, the real path of a hard-linked
 // file resolves to the pnpm store name, so node-gyp cannot find node-addon-api's relative
 // include and `pnpm install` fails in node-pty's postinstall. pnpm must copy, not hard-link.
-const FIX = 'npm_config_package_import_method'
+// pnpm 11 and later read the setting from `pnpm_config_*` and ignore `npm_config_*`; pnpm 9 reads
+// only `npm_config_*`. A release of an older ref installs with its own pnpm, so both names are set.
+const FIXES = ['pnpm_config_package_import_method', 'npm_config_package_import_method']
 
 function read(name: string): string {
   return readFileSync(resolve(import.meta.dirname, `../../../.github/workflows/${name}`), 'utf8')
@@ -31,16 +33,22 @@ describe('Windows pnpm install copies instead of hard-linking', () => {
     const job = ci.slice(start + 1).split(/\n {2}[a-z0-9-]+:\n/)[0]!
     const installs = installSteps(job)
     expect(installs).toHaveLength(1)
-    expect(installs[0]).toMatch(new RegExp(`${FIX}: copy`))
+    for (const fix of FIXES) {
+      expect(installs[0]).toMatch(new RegExp(`(?:^|\\s)${fix}: copy`))
+    }
   })
 
   it('release.yml: the install step is copy-only on Windows runners', () => {
     const installs = installSteps(read('release.yml'))
     expect(installs.length).toBeGreaterThan(0)
     for (const step of installs) {
-      expect(step).toMatch(
-        new RegExp(`${FIX}: \\$\\{\\{ runner\\.os == 'Windows' && 'copy' \\|\\| 'auto' \\}\\}`),
-      )
+      for (const fix of FIXES) {
+        expect(step).toMatch(
+          new RegExp(
+            `(?:^|\\s)${fix}: \\$\\{\\{ runner\\.os == 'Windows' && 'copy' \\|\\| 'auto' \\}\\}`,
+          ),
+        )
+      }
     }
   })
 

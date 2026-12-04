@@ -71,8 +71,8 @@ const RUNNER_ROWS: RunnerRow[] = [
       startsWith('tests/integration/')(file) ||
       (startsWith('tests/contract/')(file) && !startsWith('tests/contract/worker-cli/')(file)),
     runsIn: workflow =>
-      /^\s+run: pnpm test -- --run --shard=\$\{\{ matrix\.shard \}\}\/\d+\s*$/m.test(workflow),
-    stepRun: /^pnpm test -- --run --shard=/,
+      /^\s+run: pnpm test --run --shard=\$\{\{ matrix\.shard \}\}\/\d+\s*$/m.test(workflow),
+    stepRun: /^pnpm test --run --shard=/,
     // The only job that runs this command is unit-ubuntu, which has
     // `if: github.event_name != 'push'` because pushes run test:coverage instead; its wiring is
     // pinned by ci-unit-shards.spec.ts.
@@ -103,7 +103,7 @@ const RUNNER_ROWS: RunnerRow[] = [
       readRunCommand(readStep(webJob, 'Web canvas tests (chromium)')).startsWith(
         'pnpm test:e2e:web-canvas --',
       ),
-    stepRun: /^pnpm test:e2e:web-canvas -- --project=chromium /,
+    stepRun: /^pnpm test:e2e:web-canvas --project=chromium /,
   },
   {
     runner: 'Playwright, web shell',
@@ -182,7 +182,7 @@ describe('CI web suites', () => {
     const { webJob } = await readWorkflow()
     const step = readStep(webJob, 'Web canvas tests (chromium)')
 
-    expect(readRunCommand(step)).toBe('pnpm test:e2e:web-canvas -- --project=chromium --retries=0')
+    expect(readRunCommand(step)).toBe('pnpm test:e2e:web-canvas --project=chromium --retries=0')
     expect(readRunCommand(step)).not.toContain('tests/')
     expect(step.text).toContain("OPENCOVE_E2E_RETRIES: '0'")
     expect(step.text).toMatch(/^ {8}timeout-minutes: 30$/m)
@@ -276,7 +276,7 @@ describe('CI web suites', () => {
     const { webJob } = await readWorkflow()
     const step = readStep(webJob, 'Web shell tests (chromium)')
 
-    expect(readRunCommand(step)).toBe('pnpm test:e2e:web-shell -- --retries=0')
+    expect(readRunCommand(step)).toBe('pnpm test:e2e:web-shell --retries=0')
     expect(step.text).toContain("OPENCOVE_E2E_RETRIES: '0'")
     expect(step.text).toContain("OPENCOVE_E2E_SKIP_BUILD: '1'")
     expect(step.text).toMatch(/^ {8}timeout-minutes: 10$/m)
@@ -367,7 +367,7 @@ describe('CI web suites', () => {
 
     it('fails when the web canvas step no longer runs the directory runner', async () => {
       const { workflow, webJob } = await readWorkflow()
-      const broken = webJob.replace('pnpm test:e2e:web-canvas -- --project=chromium', 'pnpm other')
+      const broken = webJob.replace('pnpm test:e2e:web-canvas --project=chromium', 'pnpm other')
       expect(findRunnersWithoutCiStep(workflow, broken)).toContain('Playwright, web canvas')
     })
   })

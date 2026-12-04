@@ -14,10 +14,11 @@ import {
   scoreTerminalDisplayCalibrationCandidate,
   summarizeTerminalDisplayCalibration,
 } from './lib/terminal-display-calibration.mjs'
+import { resolvePnpmCommand } from './lib/pnpm-command.mjs'
 
 const repoPath = path.resolve(fileURLToPath(new URL('..', import.meta.url)))
 const artifactRoot = path.join(repoPath, 'artifacts', 'terminal-display-parity-profile')
-const PNPM_COMMAND = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+const PNPM_COMMAND = resolvePnpmCommand()
 
 const nodeId = process.env.OPENCOVE_PROFILE_TERMINAL_NODE_ID ?? 'display-parity-terminal'
 const terminalFontSize = parsePositiveInt(process.env.OPENCOVE_PROFILE_TERMINAL_FONT_SIZE, 13)

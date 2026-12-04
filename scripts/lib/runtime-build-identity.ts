@@ -18,7 +18,7 @@ export function createRuntimeBuildIdentity(
   root: string,
   development: boolean,
 ): RuntimeBuildIdentity {
-  const paths = ['package.json', 'pnpm-lock.yaml', 'electron.vite.config.ts']
+  const paths = ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'electron.vite.config.ts']
   const collect = (directory: string): void => {
     for (const entry of readdirSync(join(root, directory), { withFileTypes: true })) {
       const path = join(directory, entry.name)

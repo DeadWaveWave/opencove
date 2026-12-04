@@ -73,7 +73,7 @@
   },
   "engines": {
     "node": ">=22.12.0",
-    "pnpm": ">=9"
+    "pnpm": ">=12"
   },
   "scripts": {
     "dev": "node scripts/run-electron-vite-dev.mjs",
@@ -139,7 +139,7 @@
     "impact": "node scripts/impact.mjs",
     "impact:index": "node scripts/impact-index.mjs",
     "verify:quick": "pnpm verify:checks && pnpm test:staged && pnpm test:terminal-recovery:native && pnpm test:e2e:pre-commit && pnpm impact --staged --brief",
-    "verify:full": "pnpm verify:checks && pnpm test -- --run && pnpm test:terminal-recovery:native && pnpm test:e2e:pre-commit --full",
+    "verify:full": "pnpm verify:checks && pnpm test --run && pnpm test:terminal-recovery:native && pnpm test:e2e:pre-commit --full",
     "e2e:budget": "node scripts/check-e2e-budget.mjs",
     "e2e:budget:update": "node scripts/check-e2e-budget.mjs --update"
   },
@@ -205,26 +205,5 @@
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "better-sqlite3",
-      "node-pty"
-    ],
-    "overrides": {
-      "@electron/rebuild": "4.0.4",
-      "ajv@6.12.6": "6.14.0",
-      "ajv@8.17.1": "8.18.0",
-      "esbuild@0.18.20": "0.25.12",
-      "minimatch@3.1.2": "3.1.4",
-      "minimatch@5.1.6": "5.1.8",
-      "minimatch@9.0.5": "9.0.7",
-      "minimatch@10.1.2": "10.2.3",
-      "node-abi": "4.35.0"
-    },
-    "patchedDependencies": {
-      "@xterm/addon-webgl@0.19.0": "patches/@xterm__addon-webgl@0.19.0.patch",
-      "node-pty@1.1.0": "patches/node-pty@1.1.0.patch"
-    }
-  },
-  "packageManager": "pnpm@9.6.0"
+  "packageManager": "pnpm@12.26.0"
 }

@@ -2,7 +2,7 @@
 
 ## 规则
 
-- 凡遇到 `pnpm pre-commit`、`pnpm test -- --run`、`pnpm test:e2e` 或单独 `Playwright` 用例失败，**继续排查前先读本文件**。
+- 凡遇到 `pnpm pre-commit`、`pnpm test --run`、`pnpm test:e2e` 或单独 `Playwright` 用例失败，**继续排查前先读本文件**。
 - 先缩小复现范围，再改代码；不要一上来跑全量。
 - 若 UI 表现与代码不一致，先怀疑是否跑到了旧构建产物。
 - Web UI（Worker Web Canvas / Debug Shell）常见问题速查见：`docs/runtime/WEB_UI_TROUBLESHOOTING.md`。
@@ -210,7 +210,7 @@ Codex SessionStart 只绑定身份；Working 需要任务证据。可信会话 I
 运行：
 
 ```bash
-pnpm test -- --run tests/unit/<target>.spec.ts
+pnpm test --run tests/unit/<target>.spec.ts
 ```
 
 ### Contract（边界正确性）
@@ -223,7 +223,7 @@ pnpm test -- --run tests/unit/<target>.spec.ts
 运行：
 
 ```bash
-pnpm test -- --run tests/contract/<target>.spec.ts
+pnpm test --run tests/contract/<target>.spec.ts
 ```
 
 ### E2E（用户可见/跨边界）

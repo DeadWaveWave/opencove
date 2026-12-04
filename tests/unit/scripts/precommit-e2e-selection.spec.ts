@@ -217,6 +217,14 @@ it('keeps moved contracts selected for CLI, Worker, native process and control-s
   expect(shouldRunWorkerCliContracts([changed('README.md')])).toBe(false)
 })
 
+it.each(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml'])(
+  'runs the Worker CLI contracts when dependency policy %s changes',
+  path => {
+    // Install-script policy, overrides and patches live in pnpm-workspace.yaml since pnpm 11.
+    expect(shouldRunWorkerCliContracts([changed(path)])).toBe(true)
+  },
+)
+
 it.each(['cliSessionGrant', 'sessionGrantCases'])(
   'keeps the shared %s oracle covered by Worker and Desktop grant boundaries',
   name => {

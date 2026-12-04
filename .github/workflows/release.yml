@@ -82,16 +82,22 @@ jobs:
           ref: ${{ env.OPENCOVE_RELEASE_TARGET }}
           fetch-depth: 0
 
+      # Not the local setup-pnpm action: this job builds OPENCOVE_RELEASE_TARGET, which can be a
+      # commit older than that action, and a local action is read from the checked-out tree. The
+      # inputs equal the action's (the pnpm-toolchain spec pins that); the cache is off because a
+      # release job runs once per tag and would only fill the repository cache.
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/setup@v3
         with:
-          version: 9.6.0
+          version: 12.26.0
+          install: 'false'
+          cache: 'false'
+          node-version-file: 'false'
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: pnpm
 
       - name: Cache Electron binaries
         uses: actions/cache@v6
@@ -107,6 +113,9 @@ jobs:
       # 20 install-only jobs passed (5 on ReFS), without it 5 of 12 failed, all 5 on ReFS.
       - name: Install dependencies
         env:
+          # Both names: pnpm 9 reads only npm_config_*, pnpm 12 only pnpm_config_*. An older
+          # target_ref still pins pnpm 9 in its packageManager, and pnpm switches itself to that version.
+          pnpm_config_package_import_method: ${{ runner.os == 'Windows' && 'copy' || 'auto' }}
           npm_config_package_import_method: ${{ runner.os == 'Windows' && 'copy' || 'auto' }}
         run: pnpm install --frozen-lockfile
 

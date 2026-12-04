@@ -40,8 +40,12 @@ To keep the Project healthy and to preserve future distribution options (includi
 ### Prerequisites
 
 - **Node.js**: `>= 22.12.0`
-- **pnpm**: `9.6.0`
-- **OS**: macOS, Windows, or Linux
+- **pnpm**: `12`, the version pinned in `packageManager`. Run `corepack enable` once and Corepack downloads it on first use. If another pnpm is already on your `PATH` (pnpm 9 or older from npm, Homebrew, or a standalone install), remove it or run `corepack enable --overwrite`; check with `pnpm --version`. pnpm 9 stops with `ERROR packages field missing or empty` on this repository: the old pnpm is still first on your `PATH`. pnpm 10.28 and later switch themselves to the pinned version through `packageManager`, so they need no removal. On Windows, `corepack enable` needs an administrator shell when Node.js is under `Program Files`. `pnpm run` and `pnpm exec` never install on their own here (`verifyDepsBeforeRun: warn` in `pnpm-workspace.yaml`): after a pull that changes dependencies, a warning that `node_modules` is out of sync means you run `pnpm install`.
+- **Python 3**: needed by `node-gyp` to build the native modules (`node-pty`, `better-sqlite3`).
+- **Native build tools**:
+  - **macOS**: Xcode Command Line Tools (`xcode-select --install`).
+  - **Linux**: `make`, `g++` and `python3` (Debian and Ubuntu: `sudo apt install build-essential python3`).
+  - **Windows**: Visual Studio 2022 Build Tools with the **Desktop development with C++** workload (MSVC v143, the Windows SDK, and the MSVC Spectre-mitigated libraries). CI and release builds use this version (`windows-2022`); Visual Studio 2026 is not yet verified.
 
 ### Setup
 
@@ -65,7 +69,7 @@ Before submitting a Pull Request, you must ensure your code meets our quality ba
 | :--- | :--- |
 | `pnpm verify:quick` / `pnpm pre-commit` | Local commit gate: code checks, related tests, native contracts, and core plus affected E2E groups. Stage the change first. |
 | `pnpm verify:full` | Optional full local regression after staging. Full PR CI is required before merge. |
-| `pnpm test -- --run` | Runs the unit test suite natively. |
+| `pnpm test --run` | Runs the unit test suite natively. |
 | `pnpm test:e2e` | Builds the app and runs Playwright E2E; pass test paths for focused iteration. |
 
 ---

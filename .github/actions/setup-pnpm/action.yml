@@ -1,0 +1,47 @@
+name: Set up pnpm
+description: >-
+  Installs the pinned pnpm from its native release binary and caches the pnpm store. It installs no
+  dependencies and no Node.js: the job runs actions/setup-node after this step, and then
+  `pnpm install --frozen-lockfile`.
+
+# Why pnpm/setup and not pnpm/action-setup: action-setup installs pnpm with `npm install`, and that
+# install has no retry. On a Windows runner it hit EIDLETIMEOUT against the npm registry and failed
+# the whole job (#902, run 47188597416). pnpm/setup downloads pnpm's self-contained binary and checks
+# it against npm's signature, so it needs neither Node.js nor npm. Its README (v3.2.0, "How it
+# works", step 1) says: "Requests that fail transiently (a reset connection, a timeout, a 429 or
+# 5xx) are retried." With `cache: true` it also keeps the binary in the Actions cache, keyed on the
+# exact version, so most runs do not touch the registry for pnpm at all.
+#
+# Every workflow job that runs pnpm calls this action, with one exception: release.yml's build job
+# calls pnpm/setup directly, because it may build an older target_ref that has no copy of this
+# action. tests/unit/scripts/pnpm-toolchain.spec.ts fails when any other file calls pnpm/action-setup
+# or pnpm/setup, when the release exception's inputs drift from these, and when `version` differs
+# from the `packageManager` field of package.json (the next pnpm bump edits both).
+#
+# The version is explicit on purpose. When omitted, pnpm/setup reads `packageManager` and refuses
+# anything older than pnpm 11, which a release of an older target_ref still has. With pnpm 12
+# installed here, pnpm switches itself to the `packageManager` version of whatever is checked out.
+#
+# Cache saving: pnpm/setup saves the store under a key that is unique to each invocation, so after
+# a lockfile change every job that saves writes a full copy, which can exceed the repository's cache
+# limit and evict the Electron and Playwright caches. Every job restores; `save-cache` is true for
+# one job per OS, on main only (the pnpm-toolchain spec lists them).
+
+inputs:
+  save-cache:
+    description: Save the pnpm store at the end of the job. Restoring always happens.
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Install pnpm
+      uses: pnpm/setup@v3
+      with:
+        version: 12.26.0
+        install: 'false'
+        cache: 'true'
+        save-cache: ${{ inputs.save-cache }}
+        # The repository has a .nvmrc, which pnpm/setup would otherwise install Node.js from.
+        node-version-file: 'false'
