@@ -14,6 +14,13 @@ const deb822 = [
   'Suites: noble',
   '',
 ].join('\n')
+// Current runner images: the sources read this list through `mirror+file:`, regional host first.
+const mirrors = [
+  'http://us-east-1.ec2.archive.ubuntu.com/ubuntu/\tpriority:1',
+  'https://archive.ubuntu.com/ubuntu/\tpriority:2',
+  'https://security.ubuntu.com/ubuntu/\tpriority:3',
+  '',
+].join('\n')
 const legacy = [
   'deb https://azure.archive.ubuntu.com/ubuntu noble main',
   'deb https://packages.microsoft.com/repos/edge stable main',
@@ -41,6 +48,7 @@ async function run(failing: number[], env: Record<string, string> = {}) {
   await mkdir(join(etc, 'sources.list.d'), { recursive: true })
   await writeFile(join(etc, 'sources.list.d', 'ubuntu.sources'), deb822)
   await writeFile(join(etc, 'sources.list'), legacy)
+  await writeFile(join(etc, 'apt-mirrors.txt'), mirrors)
   const log = join(dir, 'calls.log')
   await stub(bin, 'sudo', 'exec "$@"')
   await stub(bin, 'timeout', `echo "timeout $1" >> "${log}"\nshift\nexec "$@"`)
@@ -61,6 +69,7 @@ async function run(failing: number[], env: Record<string, string> = {}) {
     calls: lines.filter(l => l.startsWith('apt-get ')),
     deb822: await readFile(join(etc, 'sources.list.d', 'ubuntu.sources'), 'utf8'),
     legacy: await readFile(join(etc, 'sources.list'), 'utf8'),
+    mirrors: await readFile(join(etc, 'apt-mirrors.txt'), 'utf8'),
   }
 }
 
@@ -71,6 +80,7 @@ describe('CI apt package index refresh', () => {
     expect(r.calls).toEqual(['apt-get update -q --error-on=any'])
     expect(r.deb822).toBe(deb822)
     expect(r.legacy).toBe(legacy)
+    expect(r.mirrors).toBe(mirrors)
   })
 
   it('switches to archive.ubuntu.com and tries exactly once more after a failure', async () => {
@@ -80,6 +90,21 @@ describe('CI apt package index refresh', () => {
     expect(r.stdout).toContain('::warning::')
     expect(r.deb822).toBe(deb822.replace('azure.archive.ubuntu.com', 'archive.ubuntu.com'))
     expect(r.legacy).toContain('deb https://archive.ubuntu.com/ubuntu noble main')
+    expect(r.mirrors).toBe(
+      mirrors.replace('us-east-1.ec2.archive.ubuntu.com', 'archive.ubuntu.com'),
+    )
+  })
+
+  it('switches any regional archive host in the mirror list and keeps the other entries', async () => {
+    const r = await run([1])
+    expect(r.mirrors).toBe(
+      [
+        'http://archive.ubuntu.com/ubuntu/\tpriority:1',
+        'https://archive.ubuntu.com/ubuntu/\tpriority:2',
+        'https://security.ubuntu.com/ubuntu/\tpriority:3',
+        '',
+      ].join('\n'),
+    )
   })
 
   it('fails after exactly two attempts when both fail', async () => {

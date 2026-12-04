@@ -12,7 +12,8 @@ description: >-
 # slowdowns it kept arriving at several hundred kB/s while the package files crawled, until it
 # stalled too (#909). Every apt call in the job now fails a dead connection after 30 s, and the
 # index refresh (update-package-index.sh) is bounded as a whole: when the first attempt fails or
-# times out, it switches the Ubuntu sources to archive.ubuntu.com and tries once more. The browsers
+# times out, it switches the regional Ubuntu mirror, in the sources and in the runner's mirror list,
+# to archive.ubuntu.com and tries once more. The browsers
 # themselves still download from Playwright's CDN, which has not stalled.
 #
 # Integrity: apt reuses a file already in its archive directory when only its size matches, so
