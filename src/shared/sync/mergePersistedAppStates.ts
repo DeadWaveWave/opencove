@@ -6,11 +6,41 @@ import type {
 } from '@shared/contracts/normalizedPersistedAppState'
 import { isSpaceBoundaryEqual } from './spaceBoundaryEquality'
 import { mergeSnapshotField } from './mergeSnapshotField'
-import { mergeValue } from './mergeValue'
+import { canonicalContent, mergeValue } from './mergeValue'
 import { mergePersistedNode } from './mergePersistedNode'
 export { isPersistedAppState } from './persistedAppStateValidation'
 
 type PersistedAppState<TSettings extends object> = NormalizedPersistedAppStateContract<TSettings>
+
+/**
+ * The first saved terminal display baseline wins (#911 I3): two clients that
+ * capture a baseline from "none" at the same time must not keep re-asserting
+ * their own value against each other. Once any client has saved a baseline,
+ * a concurrent first capture does not replace it. A later deliberate
+ * recalibration (the ancestor already has a baseline) still merges normally,
+ * with the local value winning as before.
+ */
+function mergeTerminalDisplayReferenceFirstWins<TSettings extends object>(
+  merged: TSettings,
+  latest: TSettings,
+  ancestor: TSettings | null,
+): TSettings {
+  const mergedReference = (merged as { terminalDisplayReference?: unknown })
+    .terminalDisplayReference
+  const latestReference = (latest as { terminalDisplayReference?: unknown })
+    .terminalDisplayReference
+  const ancestorReference = (ancestor as { terminalDisplayReference?: unknown } | null)
+    ?.terminalDisplayReference
+  if (
+    (ancestorReference === null || ancestorReference === undefined) &&
+    latestReference !== null &&
+    latestReference !== undefined &&
+    canonicalContent(mergedReference) !== canonicalContent(latestReference)
+  ) {
+    return { ...merged, terminalDisplayReference: latestReference }
+  }
+  return merged
+}
 
 // Preserve the former comparators' null/absent and trimmed task-link semantics.
 function canonicalNode(node: PersistedTerminalNode): PersistedTerminalNode {
@@ -420,8 +450,16 @@ export function mergePersistedAppStates<TSettings extends object>(
     mergedWorkspaces.push(localWorkspace)
   }
 
+  const merged = baseSnapshot ? mergeValue(base, local, baseSnapshot) : { ...base, ...local }
   return {
-    ...(baseSnapshot ? mergeValue(base, local, baseSnapshot) : { ...base, ...local }),
+    ...merged,
+    settings: baseSnapshot
+      ? mergeTerminalDisplayReferenceFirstWins(
+          merged.settings,
+          base.settings,
+          baseSnapshot.settings,
+        )
+      : merged.settings,
     // View state belongs to each client; retain the latest shared placeholder.
     activeWorkspaceId: base.activeWorkspaceId,
     workspaces: mergedWorkspaces,
