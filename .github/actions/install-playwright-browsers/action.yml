@@ -9,7 +9,11 @@ description: >-
 # regional mirror usually delivers that in seconds, but it has slowed to tens of kB/s for hours at
 # a time, which failed the install step after its 15-minute limit (#749) and hung jobs before the
 # limit existed. The package index (about 13 MB) is still fetched on every run; during those
-# slowdowns it kept arriving at several hundred kB/s while the package files crawled. The browsers
+# slowdowns it kept arriving at several hundred kB/s while the package files crawled, until it
+# stalled too (#909). Every apt call in the job now fails a dead connection after 30 s, and the
+# index refresh (update-package-index.sh) is bounded as a whole: when the first attempt fails or
+# times out, it switches the regional Ubuntu mirror, in the sources and in the runner's mirror list,
+# to archive.ubuntu.com and tries once more. The browsers
 # themselves still download from Playwright's CDN, which has not stalled.
 #
 # Integrity: apt reuses a file already in its archive directory when only its size matches, so
@@ -31,6 +35,13 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Bound apt's network waits
+      shell: bash
+      run: |
+        set -euo pipefail
+        printf '%s\n' 'Acquire::Retries "3";' 'Acquire::http::Timeout "30";' \
+          'Acquire::https::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/80-opencove-ci-network
+
     - name: Compute the package cache key
       id: key
       shell: bash
@@ -71,9 +82,9 @@ runs:
       run: |
         set -euo pipefail
         shopt -s nullglob
+        bash "$GITHUB_ACTION_PATH/update-package-index.sh"
         present=(/var/cache/apt/archives/*.deb)
         if [ "${#present[@]}" -gt 0 ]; then
-          sudo apt-get update -qq
           bash "$GITHUB_ACTION_PATH/drop-unverified-packages.sh" /var/cache/apt/archives
         else
           echo "No package files to verify."
