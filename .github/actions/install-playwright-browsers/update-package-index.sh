@@ -8,6 +8,9 @@
 # archive.ubuntu.com and exactly one more attempt follows; its exit status is this script's. The
 # main archive is signed with the same Ubuntu key, so the index stays verified. `-q` (not `-qq`)
 # keeps the host of every Hit/Get line in the log, so a stall shows which host it was.
+# The first attempt passes --error-on=any because apt otherwise reports a failed index fetch (a dead
+# connection, apt's own 30 s timeout) as a warning and exits 0, which would skip the fallback; the
+# second attempt does not, so a hiccup of a third-party repository still only warns.
 #
 # Usage: update-package-index.sh
 # Environment: APT_ETC (default /etc/apt), APT_INDEX_FIRST_TIMEOUT_S (default 240),
@@ -18,7 +21,7 @@ apt_etc="${APT_ETC:-/etc/apt}"
 first="${APT_INDEX_FIRST_TIMEOUT_S:-240}"
 second="${APT_INDEX_SECOND_TIMEOUT_S:-300}"
 
-if timeout "$first" sudo apt-get update -q; then
+if timeout "$first" sudo apt-get update -q --error-on=any; then
   exit 0
 fi
 

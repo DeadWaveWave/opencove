@@ -47,7 +47,7 @@ async function run(failing: number[], env: Record<string, string> = {}) {
   await stub(
     bin,
     'apt-get',
-    `echo "apt-get $*" >> "${log}"\nn=$(grep -c '^apt-get' "${log}")\ncase " ${failing.join(' ')} " in *" $n "*) exit 1;; esac`,
+    `echo "apt-get $*" >> "${log}"\nn=$(grep -c '^apt-get' "${log}")\n[ "\${FAIL_FETCH:-}" = 1 ] && case " $* " in *" --error-on=any "*) exit 100;; esac\ncase " ${failing.join(' ')} " in *" $n "*) exit 1;; esac`,
   )
   const result = spawnSync('bash', [script], {
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, APT_ETC: etc, ...env },
@@ -68,7 +68,7 @@ describe('CI apt package index refresh', () => {
   it('makes one attempt and leaves the sources alone when it succeeds', async () => {
     const r = await run([])
     expect(r.status).toBe(0)
-    expect(r.calls).toEqual(['apt-get update -q'])
+    expect(r.calls).toEqual(['apt-get update -q --error-on=any'])
     expect(r.deb822).toBe(deb822)
     expect(r.legacy).toBe(legacy)
   })
@@ -109,5 +109,12 @@ describe('CI apt package index refresh', () => {
     )
     expect(r.deb822).toContain('Types: deb\n')
     expect(r.deb822).toContain('Suites: noble\n')
+  })
+
+  it('errors on any failed fetch in the first attempt only, so a fetch failure switches the mirror', async () => {
+    const r = await run([], { FAIL_FETCH: '1' })
+    expect(r.status).toBe(0)
+    expect(r.calls).toEqual(['apt-get update -q --error-on=any', 'apt-get update -q'])
+    expect(r.deb822).toContain('URIs: http://archive.ubuntu.com/ubuntu/')
   })
 })
