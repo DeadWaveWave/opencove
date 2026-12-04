@@ -22,7 +22,7 @@ import {
 
 type StoredNode = { id: string; terminalGeometry?: { cols: number; rows: number } | null }
 
-async function setup() {
+async function setup(timing: { trailingMs: number; maxWaitMs: number }) {
   const userDataPath = await mkdtemp(join(tmpdir(), 'opencove-geometry-record-'))
   const workspacePath = await mkdtemp(join(tmpdir(), 'opencove-geometry-record-workspace-'))
   const connectionFileName = 'control-surface.geometry.test.json'
@@ -30,7 +30,24 @@ async function setup() {
     resolve(userDataPath, 'approved-workspaces.json'),
   )
   await approvedWorkspaces.registerRoot(workspacePath)
-  const store = createInMemoryPersistenceStore()
+  const inner = createInMemoryPersistenceStore()
+  // A closed store refuses every read and write, as the real one does: ordering is enforced, not assumed.
+  let closed = false
+  const refuse = async (): Promise<never> => {
+    throw new Error('store is closed')
+  }
+  const store: typeof inner = {
+    ...inner,
+    readAppState: async () => (closed ? await refuse() : await inner.readAppState()),
+    readAppStateRevision: async () =>
+      closed ? await refuse() : await inner.readAppStateRevision(),
+    writeAppState: async (...args) =>
+      closed ? await refuse() : await inner.writeAppState(...args),
+    dispose: () => {
+      closed = true
+      inner.dispose()
+    },
+  }
   const ptyRuntime: ControlSurfacePtyRuntime = {
     spawnSession: async () => ({ sessionId: 'geometry-session' }),
     write: () => undefined,
@@ -55,6 +72,7 @@ async function setup() {
     approvedWorkspaces,
     createPersistenceStore: async () => store,
     ptyRuntime,
+    terminalGeometryTiming: timing,
   })
   const info = await server.ready
   const baseUrl = `http://${info.hostname}:${info.port}`
@@ -118,10 +136,17 @@ async function setup() {
     socket,
     message => message && message.type === 'attached' && message.sessionId === sessionId,
   )
-  const resize = (cols: number, rows: number) =>
+  // Resolves once the hub has committed and broadcast the size, so a test never sleeps for it.
+  const resize = async (cols: number, rows: number) => {
+    const committed = waitForMessage(
+      socket,
+      message => message && message.type === 'geometry' && message.cols === cols,
+    )
     sendJson(socket, { type: 'resize', sessionId, cols, rows, reason: 'frame_commit' })
+    await committed
+  }
   const recorded = async (): Promise<StoredNode['terminalGeometry']> => {
-    const state = (await store.readAppState()) as { workspaces: { nodes: StoredNode[] }[] }
+    const state = (await inner.readAppState()) as { workspaces: { nodes: StoredNode[] }[] }
     return state.workspaces[0].nodes[0].terminalGeometry
   }
   return {
@@ -129,7 +154,7 @@ async function setup() {
     socket,
     resize,
     recorded,
-    revision: async () => await store.readAppStateRevision(),
+    revision: async () => await inner.readAppStateRevision(),
     cleanup: async () =>
       await disposeAndCleanup({
         server,
@@ -142,12 +167,12 @@ async function setup() {
 
 describe('Control Surface records committed terminal geometry (#913)', () => {
   it('ends a stream resize with the node geometry in the store, written by the Worker', async () => {
-    const t = await setup()
+    const t = await setup({ trailingMs: 1_000, maxWaitMs: 5_000 })
     try {
       const before = await t.revision()
-      t.resize(100, 32)
-      t.resize(120, 40)
-      await waitForCondition(async () => (await t.recorded())?.cols === 120, { timeoutMs: 5_000 })
+      await t.resize(100, 32)
+      await t.resize(120, 40)
+      await waitForCondition(async () => (await t.recorded())?.cols === 120, { timeoutMs: 10_000 })
 
       expect(await t.recorded()).toEqual({ cols: 120, rows: 40 })
       // Two commits of one burst are one revision bump.
@@ -159,15 +184,14 @@ describe('Control Surface records committed terminal geometry (#913)', () => {
   })
 
   it('flushes a pending geometry on graceful shutdown, before the store closes', async () => {
-    const t = await setup()
+    // The quiet period is far longer than the test, so only the shutdown flush can record the size.
+    const t = await setup({ trailingMs: 600_000, maxWaitMs: 600_000 })
     try {
-      t.resize(132, 44)
-      // The hub commits asynchronously; dispose well inside the 400 ms quiet period.
-      await new Promise(resolveDelay => setTimeout(resolveDelay, 60))
+      await t.resize(132, 44)
       expect(await t.recorded()).toBeUndefined()
       t.socket.close()
       t.server.dispose()
-      await waitForCondition(async () => (await t.recorded())?.cols === 132, { timeoutMs: 5_000 })
+      await waitForCondition(async () => (await t.recorded())?.cols === 132, { timeoutMs: 10_000 })
 
       expect(await t.recorded()).toEqual({ cols: 132, rows: 44 })
     } finally {

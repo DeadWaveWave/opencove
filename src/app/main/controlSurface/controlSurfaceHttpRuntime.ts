@@ -176,6 +176,7 @@ export function createControlSurfaceHttpRuntime(
   // Declared before the stream service so its hub can report committed geometry; it reads the
   // store lazily, after `getPersistenceStore` below is initialized.
   const geometryRecorder = createTerminalGeometryRecorder({
+    ...options.terminalGeometryTiming,
     getStore: async () => toNodeControlStateStore(await getPersistenceStore()),
     now: ctx.now,
     log: line => {

@@ -14,6 +14,7 @@ import {
   applyRuntimeObservation,
   createWorkerCapabilitiesReader,
 } from '@contexts/workspace/presentation/renderer'
+import { logRuntimeDiagnostics } from '@app/renderer/debug/runtimeDiagnostics'
 import { getPtyEventHub } from '../utils/ptyEventHub'
 import { useAppStore } from '../store/useAppStore'
 import { isAgentTreatedNode } from '@contexts/workspace/presentation/renderer/utils/terminalAgentOverlay'
@@ -279,8 +280,27 @@ export function usePtyWorkspaceRuntimeSync(): void {
       readCapabilities: createWorkerCapabilitiesReader(),
     })
     // The Worker records committed geometry; only a Worker that cannot gets the renderer's write.
+    const reportGeometryWriteFailure = (error: unknown): void => {
+      try {
+        void Promise.resolve(
+          logRuntimeDiagnostics({
+            source: 'renderer-persistence',
+            level: 'error',
+            event: 'terminal-geometry-write-failed',
+            message: 'The compat write of a terminal geometry failed.',
+            details: { error: error instanceof Error ? error.message : String(error) },
+          }),
+        ).catch(() => undefined)
+      } catch {
+        // Reporting must never raise into the PTY event hub.
+      }
+    }
     const unsubscribeGeometry = ptyEventHub.onGeometry(event => {
-      void geometryWriter.onGeometry(event)
+      try {
+        void Promise.resolve(geometryWriter.onGeometry(event)).catch(reportGeometryWriteFailure)
+      } catch (error) {
+        reportGeometryWriteFailure(error)
+      }
     })
 
     // @compat agent-exit-renderer-writer

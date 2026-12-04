@@ -5,11 +5,13 @@ import { updateWorkspacesWithTerminalGeometry } from './updateWorkspacesWithTerm
 
 /**
  * Invariant I1 (#913): the Worker that commits a session's geometry is the only writer of
- * `terminalGeometry` in the shared document. Desktop can still reuse an older Worker that does not
+ * `terminalGeometry` in the shared document. A renderer writes the field only as the launch input of
+ * a session it starts (create, launch, relaunch, resume, the prepare/publish projection and
+ * hydration's prepared value), never from an observation. Desktop can still reuse an older Worker that does not
  * record it, and only for that Worker may the renderer write it, as before. This module is the
- * renderer's single write path for the live field, and a write needs a permit that only the
+ * renderer's single write path for the observed field, and a write needs a permit that only the
  * capability gate below can mint, so while a Worker advertises `features.terminalGeometryObservationV1`
- * the renderer has no way to write it (it neither changes the store nor asks for a save).
+ * the renderer has no way to write an observation (it neither changes the store nor asks for a save).
  */
 declare const permitBrand: unique symbol
 export type LegacyGeometryWritePermit = { readonly [permitBrand]: true }
@@ -64,6 +66,10 @@ function advertisesGeometryObservation(capabilities: unknown): boolean {
  * itself. Without a Control Surface there is no Worker to advertise anything, so the write is
  * immediate. A failed query is not cached and falls back to the write, which is harmless beside a
  * Worker that records the same value (both are CAS-serialized and agree).
+ *
+ * Accepted limits, as in `legacyAgentExitWriter`: the answer is cached for the hook's lifetime, so
+ * a reconnect to a Worker of another version is not noticed until reload; a failed query fails
+ * open (writes); and a query that never settles holds geometry events until it does.
  */
 export function createLegacyTerminalGeometryWriter(options: {
   readCapabilities?: () => Promise<unknown>

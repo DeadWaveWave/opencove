@@ -55,6 +55,7 @@ function createStore(nodes: NodeControlNode[]) {
   let conflicts = 0
   let onConflict: (() => void) | null = null
   let failReads: Error | null = null
+  let hold: Promise<void> | null = null
   const writes: NodeControlAppState[] = []
   const store: NodeControlAppStateStore = {
     readAppState: async () => {
@@ -65,6 +66,9 @@ function createStore(nodes: NodeControlNode[]) {
     },
     readAppStateRevision: async () => revision,
     writeAppState: async (next, options) => {
+      if (hold) {
+        await hold
+      }
       if (conflicts > 0) {
         conflicts -= 1
         onConflict?.()
@@ -94,6 +98,20 @@ function createStore(nodes: NodeControlNode[]) {
       conflicts = 1
       onConflict = mutate
     },
+    conflictTimes: (count: number) => {
+      conflicts = count
+      onConflict = null
+    },
+    holdWrites: () => {
+      let release!: () => void
+      hold = new Promise<void>(resolve => {
+        release = resolve
+      })
+      return () => {
+        hold = null
+        release()
+      }
+    },
     rename: (id: string, title: string) => {
       state = structuredClone(state)
       state.workspaces[0].nodes.find(n => n.id === id)!.title = title
@@ -111,7 +129,12 @@ function createStore(nodes: NodeControlNode[]) {
 
 function setup(
   nodes: NodeControlNode[],
-  options: { trailingMs?: number; maxWaitMs?: number; pendingTtlMs?: number } = {},
+  options: {
+    trailingMs?: number
+    maxWaitMs?: number
+    pendingTtlMs?: number
+    maxFailedDrains?: number
+  } = {},
 ) {
   const fixture = createStore(nodes)
   const log = vi.fn()
@@ -254,19 +277,105 @@ describe('terminalGeometryRecorder', () => {
     expect(t.writes).toHaveLength(1)
   })
 
-  it('never throws into the caller, reports a failing store once and retries on the next bound commit', async () => {
+  it('never throws into the caller and reports a failing store once, however often it retries', async () => {
     const t = setup([node('a', { sessionId: 's-a' })])
     t.failReads(new Error('disk gone'))
 
     expect(() => t.recorder.observe({ sessionId: 's-a', cols: 100, rows: 30 })).not.toThrow()
     await settle(400)
+    await settle(400)
     expect(t.log).toHaveBeenCalledTimes(1)
     expect(t.log.mock.calls[0][0]).toContain('disk gone')
+  })
+
+  it('retries a failed bound entry on the trailing timer without waiting for another commit', async () => {
+    const t = setup([node('a', { sessionId: 's-a' })])
+    t.failReads(new Error('disk gone'))
+    t.recorder.observe({ sessionId: 's-a', cols: 100, rows: 30 })
+    await settle(400)
+    expect(t.writes).toHaveLength(0)
 
     t.failReads(null)
+    await settle(400)
+
+    expect(t.geometry('a')).toEqual({ cols: 100, rows: 30 })
+  })
+
+  it('retries an entry whose conflict retries were exhausted, on the timer', async () => {
+    const t = setup([node('a', { sessionId: 's-a' })])
+    t.conflictTimes(3)
+    t.recorder.observe({ sessionId: 's-a', cols: 100, rows: 30 })
+    await settle(400)
+    expect(t.writes).toHaveLength(0)
+
+    await settle(400)
+
+    expect(t.geometry('a')).toEqual({ cols: 100, rows: 30 })
+  })
+
+  it('gives up retrying after a bounded number of failed drains and waits for the next committed state', async () => {
+    const t = setup([node('a', { sessionId: 's-a' })], { maxFailedDrains: 2 })
+    t.failReads(new Error('disk gone'))
+    t.recorder.observe({ sessionId: 's-a', cols: 100, rows: 30 })
+    await settle(400)
+    await settle(400)
+    await settle(400)
+    expect(vi.getTimerCount()).toBe(0)
+
+    t.failReads(null)
+    await settle(5_000)
+    expect(t.writes).toHaveLength(0)
     t.recorder.reconcile(t.boundState())
     await settle(400)
+
     expect(t.geometry('a')).toEqual({ cols: 100, rows: 30 })
+  })
+
+  it('flush also writes a retained entry whose node got bound without a reconcile', async () => {
+    const t = setup([node('a')])
+    t.recorder.observe({ sessionId: 's-a', cols: 100, rows: 30 })
+    await settle(400)
+
+    t.bind('a', 's-a')
+    await t.recorder.flush()
+
+    expect(t.geometry('a')).toEqual({ cols: 100, rows: 30 })
+  })
+
+  it('flush also writes a bound entry whose earlier write failed', async () => {
+    const t = setup([node('a', { sessionId: 's-a' })])
+    t.failReads(new Error('disk gone'))
+    t.recorder.observe({ sessionId: 's-a', cols: 100, rows: 30 })
+    await settle(400)
+
+    t.failReads(null)
+    await t.recorder.flush()
+
+    expect(t.geometry('a')).toEqual({ cols: 100, rows: 30 })
+  })
+
+  it('does not retain an unbound entry whose session exits while its batch is in flight', async () => {
+    const t = setup([node('a')])
+    const release = t.holdWrites()
+    t.recorder.observe({ sessionId: 's-a', cols: 100, rows: 30 })
+    await settle(400)
+
+    t.recorder.onExit('s-a')
+    release()
+    await settle(0)
+    t.bind('a', 's-a')
+    t.recorder.reconcile(t.boundState())
+    await settle(1_000)
+
+    expect(t.writes).toHaveLength(0)
+  })
+
+  it('ignores a blank session id', async () => {
+    const t = setup([node('a', { sessionId: ' ' }), node('b', { sessionId: '' })])
+    t.recorder.observe({ sessionId: '', cols: 100, rows: 30 })
+    t.recorder.observe({ sessionId: '  ', cols: 100, rows: 30 })
+    await settle(1_000)
+    expect(t.writes).toHaveLength(0)
   })
 
   it('ignores observations and clears its timers once closed', async () => {

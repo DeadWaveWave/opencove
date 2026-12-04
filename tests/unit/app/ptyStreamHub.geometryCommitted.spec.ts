@@ -102,6 +102,23 @@ describe('PtyStreamHub reports every committed geometry (#913)', () => {
     expect(onGeometryCommitted).not.toHaveBeenCalled()
   })
 
+  it('does not report a resize that was rejected for authority', async () => {
+    const onGeometryCommitted = vi.fn()
+    const runtime = vi.fn(async (input: ResizeTerminalInput) => accepted(input))
+    const { hub, register } = createHub(runtime, onGeometryCommitted)
+    register('session-1')
+    hub.registerClient({ clientId: 'viewer', kind: 'web', ws: openSocket().ws })
+    hub.attach({ clientId: 'viewer', sessionId: 'session-1', role: 'viewer' })
+
+    const notController = await hub.resize({ ...resizeInput('session-1'), clientId: 'viewer' })
+    const stale = await hub.resize({ ...resizeInput('session-1'), authorityEpoch: 99 })
+
+    expect(notController.status).toBe('rejected_not_controller')
+    expect(stale.status).toBe('rejected_stale_authority')
+    expect(runtime).not.toHaveBeenCalled()
+    expect(onGeometryCommitted).not.toHaveBeenCalled()
+  })
+
   it('reports the canonical correction broadcast after the lease was lost', async () => {
     const first = deferred<TerminalGeometryCommitResult>()
     const resize = vi

@@ -3,6 +3,10 @@ import {
   type NodeControlAppState,
   type NodeControlAppStateStore,
 } from './nodeControlState'
+import {
+  isLiveSessionId,
+  nodeKindHostsPtySession,
+} from '../../../../shared/contracts/nodeKindDescriptors'
 import { createAppError } from '../../../../shared/errors/appError'
 
 export type TerminalGeometryRecord = { sessionId: string; cols: number; rows: number }
@@ -16,13 +20,17 @@ function planGeometries(
   records: readonly TerminalGeometryRecord[],
 ): { next: NodeControlAppState; outcomes: Map<string, 'recorded' | 'unchanged'> } {
   const outcomes = new Map<string, 'recorded' | 'unchanged'>()
-  const bySession = new Map(records.map(record => [record.sessionId, record] as const))
+  const bySession = new Map(
+    records
+      .filter(record => isLiveSessionId(record.sessionId))
+      .map(record => [record.sessionId, record] as const),
+  )
   let changed = false
   const workspaces = state.workspaces.map(workspace => {
     let workspaceChanged = false
     const nodes = workspace.nodes.map(node => {
       const record = node.sessionId ? bySession.get(node.sessionId) : undefined
-      if (!record) {
+      if (!record || !nodeKindHostsPtySession(node.kind)) {
         return node
       }
       if (
