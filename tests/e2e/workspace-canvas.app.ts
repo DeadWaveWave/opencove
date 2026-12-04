@@ -17,6 +17,13 @@ import { resolveElectronCoreLimitLaunch } from './electron-core-limit'
 import { createTestUserDataDir } from './workspace-canvas.testUtils'
 
 type ProcessDiagnostics = ReturnType<typeof captureElectronProcessDiagnostics>
+
+export type LaunchedApp = {
+  electronApp: ElectronApplication
+  window: Page
+  /** Everything the app wrote to stdout/stderr since launch (retained tail), for log evidence. */
+  readProcessOutput: () => string
+}
 const electronAppPath = path.resolve(__dirname, '../../')
 const testAgentStubScriptPath = path.resolve(__dirname, '../../scripts/test-agent-session-stub.mjs')
 const testWorkspacePath = path.resolve(__dirname, '../../')
@@ -342,7 +349,7 @@ async function launchAppInMode(
     recordVideo?: E2EVideoOptions
   } = {},
   attempt = 0,
-): Promise<{ electronApp: ElectronApplication; window: Page }> {
+): Promise<LaunchedApp> {
   const userDataDir = options.userDataDir ?? (await createTestUserDataDir())
   // The complete launch owns the profile until an app is ready. Failed attempts
   // must close their processes without deleting state needed by the next attempt.
@@ -404,7 +411,7 @@ async function launchAppInMode(
       () => typeof globalThis.window.opencoveApi?.controlSurface?.invoke === 'function',
     )
     cleanupUserDataDir = options.cleanupUserDataDir ?? true
-    return { electronApp, window }
+    return { electronApp, window, readProcessOutput: () => diagnostics.text() }
   } catch (error) {
     if (electronApp) {
       await electronApp.close().catch(() => undefined)
@@ -435,7 +442,7 @@ async function launchAppWithModes(
     recordVideo?: E2EVideoOptions
   } = {},
   index = 0,
-): Promise<{ electronApp: ElectronApplication; window: Page }> {
+): Promise<LaunchedApp> {
   const launchMode = launchModes[index]
   if (!launchMode) {
     throw new Error('No E2E window mode available for Electron launch')
@@ -460,7 +467,7 @@ export async function launchApp(options?: {
   cleanupUserDataDir?: boolean
   deviceScaleFactor?: number
   recordVideo?: E2EVideoOptions
-}): Promise<{ electronApp: ElectronApplication; window: Page }> {
+}): Promise<LaunchedApp> {
   const launchModes = resolveLaunchModes(options?.windowMode)
   const userDataDir = options?.userDataDir ?? (await createTestUserDataDir())
   try {
