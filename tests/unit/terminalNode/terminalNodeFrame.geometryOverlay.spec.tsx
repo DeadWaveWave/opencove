@@ -125,6 +125,14 @@ describe('TerminalNodeFrame geometry notice overlay', () => {
     )
   })
 
+  it('wears the shared notice classes, so it keeps their tint and opaque backing', () => {
+    renderFailedNotice()
+    const notice = screen.getByTestId('terminal-geometry-feedback')
+
+    expect(notice).toHaveClass('terminal-node__recovery-issue')
+    expect(notice).toHaveClass('terminal-node__geometry-feedback')
+  })
+
   it('keeps role=status and a keyboard-reachable Retry sizing button', () => {
     renderFailedNotice()
 

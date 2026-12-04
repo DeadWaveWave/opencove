@@ -1,8 +1,7 @@
 import React, { act } from 'react'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { scanStylesheets } from '../../support/stylesheetScan'
 import { TerminalNodeFrame } from '@/contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeFrame'
 import { TerminalGeometryFeedback } from '@/contexts/workspace/presentation/renderer/components/terminalNode/TerminalGeometryFeedback'
 import { useTerminalBodyClickFallback } from '@/contexts/workspace/presentation/renderer/components/terminalNode/useTerminalBodyClickFallback'
@@ -33,6 +32,7 @@ interface FrameOptions {
   sessionId?: string
   findOpen?: boolean
   geometryFailed?: boolean
+  hydrated?: boolean
   directoryMismatch?: { executionDirectory: string; expectedDirectory: string } | null
   onApproveFolder?: () => Promise<void>
   onRetryPreparation?: () => Promise<void>
@@ -58,7 +58,7 @@ function Harness(options: FrameOptions & { terminal: never }): React.JSX.Element
       recoveryIssue={options.recoveryIssue ?? null}
       approvalFolder="/repo/new-root"
       sessionId={options.sessionId ?? ''}
-      isTerminalHydrated
+      isTerminalHydrated={options.hydrated ?? true}
       transcriptRef={React.createRef<HTMLDivElement>()}
       sizeStyle={{ width: 520, height: 360 }}
       containerRef={React.createRef<HTMLDivElement>()}
@@ -118,32 +118,6 @@ function pointerClick(target: Element): void {
   fireEvent.click(target, { button: 0 })
 }
 
-function stylesheetText(): string {
-  const dir = join(process.cwd(), 'src', 'app', 'renderer', 'styles')
-  return ['terminal-node.css', 'terminal-node.recovery.css', 'window-plate.css']
-    .map(file => readFileSync(join(dir, file), 'utf8'))
-    .join('\n')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-}
-
-/** What the loaded stylesheet says about this element's own class selectors. */
-function takesNoLayoutSpace(element: Element, css: string): boolean {
-  const declared = new Set<string>()
-  for (const match of css.matchAll(/([^{}]+){([^{}]*)}/g)) {
-    const selectors = match[1].split(',').map(entry => entry.trim())
-    const applies = selectors.some(
-      selector => /^\.[\w-]+$/.test(selector) && element.classList.contains(selector.slice(1)),
-    )
-    if (!applies) {
-      continue
-    }
-    for (const declaration of match[2].split(';')) {
-      declared.add(declaration.replace(/\s+/g, ' ').trim())
-    }
-  }
-  return declared.has('position: absolute') || declared.has('display: none')
-}
-
 const everyNotice: FrameOptions = {
   kind: 'agent',
   sessionId: 'fallback-shell',
@@ -156,23 +130,67 @@ const everyNotice: FrameOptions = {
   },
 }
 
+function expectOnlyTitleBarAndBodyInFlow(
+  { node, body }: { node: HTMLElement; body: HTMLElement },
+  minimumFloating: number,
+): void {
+  const title = node.querySelector('[data-cove-part="window-header"]')
+
+  const scan = scanStylesheets()
+  // The scan read the whole of src/, not a hand-picked list.
+  expect(scan.sheetCount).toBeGreaterThan(100)
+
+  // In flow by construction: the title bar and the body (its terminal container fills it).
+  const columnChildren = Array.from(node.children)
+  const bodyChildren = Array.from(body.children)
+  const floating = [
+    ...columnChildren.filter(child => child !== title && child !== body),
+    ...bodyChildren.filter(child => !child.classList.contains('terminal-node__terminal')),
+  ]
+  expect(floating.length).toBeGreaterThanOrEqual(minimumFloating)
+
+  for (const child of floating) {
+    const label = `${child.tagName.toLowerCase()}.${Array.from(child.classList).join('.')}`
+    const classes = Array.from(child.classList)
+    const targeting = scan.rulesTargeting(classes)
+    const positions = targeting.flatMap(rule => {
+      const position = rule.declarations.get('position')
+      return position ? [position] : []
+    })
+    const displayNone = targeting.some(rule => rule.declarations.get('display') === 'none')
+
+    // No rule anywhere (any sheet, any modifier class, any nesting) may put it back in flow...
+    expect(
+      positions.filter(position => position !== 'absolute' && position !== 'fixed'),
+      `${label} is put in flow by a rule`,
+    ).toEqual([])
+    // ...and something must take it out of flow.
+    expect(
+      positions.length > 0 || displayNone,
+      `${label} has no rule that takes it out of flow`,
+    ).toBe(true)
+  }
+}
+
 describe('TerminalNodeFrame notice stack', () => {
   afterEach(() => {
     vi.useRealTimers()
   })
 
   it('F1: the only in-flow children of the window are the title bar and the body', async () => {
-    const { node, body } = renderFrame(everyNotice)
+    const view = renderFrame(everyNotice)
     fireEvent.click(screen.getByRole('button', { name: /approve folder|批准文件夹/i }))
+    // Every notice at once, the action error included.
     expect(await screen.findByRole('alert')).toHaveTextContent('The approval was refused')
 
-    const css = stylesheetText()
-    const inFlow = Array.from(node.children).filter(child => !takesNoLayoutSpace(child, css))
+    expectOnlyTitleBarAndBodyInFlow(view, 3)
+  })
 
-    expect(inFlow).toEqual([
-      node.querySelector('[data-cove-part="window-header"], .terminal-node__header'),
-      body,
-    ])
+  it('F1: the recovering status floats too', () => {
+    const view = renderFrame({ kind: 'agent', sessionId: 'live', hydrated: false })
+    expect(view.body.querySelector('.terminal-node__recovering')).not.toBeNull()
+
+    expectOnlyTitleBarAndBodyInFlow(view, 2)
   })
 
   it('F2: the stack runs agent error, recovery, action error, geometry notice; Find is after it', async () => {
