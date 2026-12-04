@@ -80,7 +80,7 @@ describe('approved workspace store: exact segment comparison (#901)', () => {
     version: number
     spelling?: string
     roots: string[]
-    pendingLegacyRoots?: string[]
+    pendingFoldedRoots?: string[]
   }> => JSON.parse(await fs.readFile(storePath, 'utf8'))
 
   const caseSensitive = (...dirs: string[]) => new FakeVolume(['C:\\', 'C:\\work', ...dirs], false)
@@ -170,7 +170,7 @@ describe('approved workspace store: exact segment comparison (#901)', () => {
       version: 1,
       spelling: 'exact',
       roots: [],
-      pendingLegacyRoots: ['c:\\share\\proj'],
+      pendingFoldedRoots: ['c:\\share\\proj'],
     })
 
     volume.dirs.push('C:\\share', 'C:\\share\\Proj')
@@ -274,7 +274,7 @@ describe('approved workspace store: exact segment comparison (#901)', () => {
           version: 1,
           spelling: 'exact',
           roots: ['C:\\work\\repo'],
-          pendingLegacyRoots: ['c:\\share\\proj'],
+          pendingFoldedRoots: ['c:\\share\\proj'],
         })}\n`,
       )
       const volume = caseSensitive('C:\\work\\Repo', 'C:\\work\\repo')
@@ -285,7 +285,7 @@ describe('approved workspace store: exact segment comparison (#901)', () => {
         expect(await store.isPathApproved('C:\\work\\Repo\\x'), `start ${start}`).toBe(false)
         await store.registerRoot('C:\\other')
       }
-      expect((await readFile()).pendingLegacyRoots).toEqual(['c:\\share\\proj'])
+      expect((await readFile()).pendingFoldedRoots).toEqual(['c:\\share\\proj'])
       expect((await readFile()).roots).toContain('C:\\work\\repo')
     })
 
@@ -297,7 +297,7 @@ describe('approved workspace store: exact segment comparison (#901)', () => {
           version: 1,
           spelling: 'exact',
           roots: ['C:\\work\\Repo'],
-          pendingLegacyRoots: ['c:\\share\\proj'],
+          pendingFoldedRoots: ['c:\\share\\proj'],
         })}\n`,
       )
       // An older build reads `roots`, lowercases and rebuilds `{ version, roots }`.

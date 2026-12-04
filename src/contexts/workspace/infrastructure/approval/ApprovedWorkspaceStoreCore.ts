@@ -105,7 +105,7 @@ async function readSnapshot(filePath: string): Promise<ApprovedWorkspaceSnapshot
       version?: unknown
       spelling?: unknown
       roots?: unknown
-      pendingLegacyRoots?: unknown
+      pendingFoldedRoots?: unknown
     }
     const version = typeof record.version === 'number' ? record.version : null
     const roots = Array.isArray(record.roots) ? record.roots : null
@@ -124,7 +124,7 @@ async function readSnapshot(filePath: string): Promise<ApprovedWorkspaceSnapshot
       version,
       exact: record.spelling === EXACT_SPELLING,
       roots: toEntries(roots),
-      pending: Array.isArray(record.pendingLegacyRoots) ? toEntries(record.pendingLegacyRoots) : [],
+      pending: Array.isArray(record.pendingFoldedRoots) ? toEntries(record.pendingFoldedRoots) : [],
     }
   } catch {
     return null
@@ -160,7 +160,7 @@ async function writeSnapshot(
       version: STORE_VERSION,
       spelling: EXACT_SPELLING,
       roots,
-      ...(pending.length > 0 ? { pendingLegacyRoots: pending } : {}),
+      ...(pending.length > 0 ? { pendingFoldedRoots: pending } : {}),
     }
     await fs.writeFile(temporaryPath, `${JSON.stringify(payload)}\n`, 'utf8')
     // Stat our inode before publishing it: another process may replace the target
