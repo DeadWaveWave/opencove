@@ -90,7 +90,7 @@ describe('commitTerminalGeometryForCurrentSession', () => {
       reason: 'appearance_commit',
       cols: null,
       rows: null,
-      outcome: { kind: 'error', name: 'TypeError' },
+      outcome: { kind: 'error', name: 'TypeError', code: null },
     })
   })
 

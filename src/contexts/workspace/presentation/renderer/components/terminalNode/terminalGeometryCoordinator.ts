@@ -1,18 +1,33 @@
 import type { Terminal } from '@xterm/xterm'
 import type {
+  AppErrorCode,
   TerminalGeometryAuthority,
   TerminalGeometryCommitReason,
   TerminalGeometryCommitResult,
 } from '@shared/contracts/dto'
+import { OpenCoveAppError } from '@shared/errors/appError'
 
 type GateListener = () => void
+
+/** Diagnostics only: the code, never the message, params or details (they can hold paths). */
+function describeGeometryCommitError(error: unknown): {
+  kind: 'error'
+  name: string
+  code: AppErrorCode | null
+} {
+  return {
+    kind: 'error',
+    name: error instanceof Error ? error.name : typeof error,
+    code: error instanceof OpenCoveAppError ? error.code : null,
+  }
+}
 
 /** What the last failed geometry commit asked for and how it ended; diagnostics only. */
 export type TerminalGeometryFailureRecord = {
   reason: TerminalGeometryCommitReason | null
   cols: number | null
   rows: number | null
-  outcome: { kind: 'result'; status: string } | { kind: 'error'; name: string } | null
+  outcome: { kind: 'result'; status: string } | { kind: 'error'; name: string; code: AppErrorCode | null } | null
   sinceDomainStartMs: number
 }
 
@@ -330,7 +345,7 @@ export function markTerminalGeometryCommitFailed(
     state.pendingResultStatus
       ? { kind: 'result', status: state.pendingResultStatus }
       : error !== undefined
-        ? { kind: 'error', name: error instanceof Error ? error.name : typeof error }
+        ? describeGeometryCommitError(error)
         : null,
     details.reason,
   )
