@@ -145,7 +145,7 @@ describe('pnpm setup in CI', () => {
     // .nvmrc would otherwise make pnpm/setup install Node.js; actions/setup-node owns Node.js.
     expect(action).toMatch(/^\s+node-version-file: 'false'\s*$/m)
     expect(withoutComments(action)).not.toMatch(/^\s+runtime:/m)
-    expect(withoutComments(action)).not.toMatch(/npm install|npx /)
+    expect(withoutComments(action)).not.toMatch(/\bnpm install|\bnpx /)
   })
 
   it('pins the same exact pnpm in the composite action as in packageManager', () => {
@@ -170,7 +170,7 @@ describe('pnpm setup in CI', () => {
       for (const job of jobs(read(name))) {
         // Only the steps count: a matrix entry such as `build_command: pnpm build:win` comes first.
         const text = withoutComments(job.text.slice(Math.max(0, job.text.search(/^ {4}steps:/m))))
-        const firstPnpm = text.search(/\bpnpm\s+[a-z:-]/)
+        const firstPnpm = text.search(/(?<![\w/-])pnpm[ \t]+[a-z:-]/)
         const setup = text.search(COMPOSITE_USE)
         if (firstPnpm === -1) {
           continue

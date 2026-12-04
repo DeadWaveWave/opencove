@@ -83,13 +83,12 @@ jobs:
           fetch-depth: 0
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
+        uses: ./.github/actions/setup-pnpm
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: pnpm
 
       - name: Cache Electron binaries
         uses: actions/cache@v6
@@ -106,7 +105,7 @@ jobs:
       - name: Install dependencies
         env:
           # Both names: pnpm 9 reads only npm_config_*, pnpm 12 only pnpm_config_*. An older
-          # target_ref still pins pnpm 9 in its packageManager, and pnpm/action-setup follows it.
+          # target_ref still pins pnpm 9 in its packageManager, and pnpm switches itself to that version.
           pnpm_config_package_import_method: ${{ runner.os == 'Windows' && 'copy' || 'auto' }}
           npm_config_package_import_method: ${{ runner.os == 'Windows' && 'copy' || 'auto' }}
         run: pnpm install --frozen-lockfile

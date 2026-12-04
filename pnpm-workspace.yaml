@@ -25,3 +25,9 @@ overrides:
 patchedDependencies:
   '@xterm/addon-webgl@0.19.0': patches/@xterm__addon-webgl@0.19.0.patch
   node-pty@1.1.0: patches/node-pty@1.1.0.patch
+
+# pnpm 11 and later run `pnpm install` before `pnpm run` and `pnpm exec` when node_modules is out
+# of date (default `install`), which would put an install and registry traffic inside a script or
+# the quick gate. Warn instead: a stale node_modules stays visible, and installing is the developer's
+# explicit `pnpm install`.
+verifyDepsBeforeRun: warn
