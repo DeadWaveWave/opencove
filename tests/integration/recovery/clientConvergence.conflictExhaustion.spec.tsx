@@ -72,7 +72,33 @@ describe.each(['web', 'remote'] as Adapter[])('conflict exhaustion on the %s ada
       c.server.model.value.title,
     )
     expect(getPendingPublication()).toBeNull()
+    expect(notice()).toBeNull()
     await c.quiet()
+  })
+
+  it('tells the user about a lost race only once the backoff reaches its cap', async () => {
+    const c = (client = new Client(false, adapter, 'committed'))
+    const writer = installHotWriter(c)
+    await act(async () => {
+      hook = autosave(c)
+    })
+    await c.settle()
+    writer.hot = 10_000 // a hot external writer that never lets B in
+    await c.step('title')
+    await advance(200)
+    expect(notice()).toBeNull()
+    // 250 ms, 500 ms, ... : the cap (5 s) is reached after the sixth failed publication.
+    await advance(1_000)
+    expect(notice()).toBeNull()
+    await advance(30_000)
+    expect(notice()?.message).toMatch(/workspace changed while saving/i)
+    expect(notice()?.message).not.toMatch(/I\/O/i)
+    expect(getPendingPublication()?.retry).toMatchObject({ status: 'backoff', atCap: true })
+    // The race ends: the next retry succeeds and the banner clears.
+    writer.hot = 0
+    await advance(10_000)
+    expect(notice()).toBeNull()
+    expect(getPendingPublication()).toBeNull()
   })
 
   it('applies an external close that lands after the retries ran out, with no local edit after them', async () => {
@@ -122,5 +148,6 @@ describe.each(['web', 'remote'] as Adapter[])('conflict exhaustion on the %s ada
     expect(useAppStore.getState().agentSettings.terminalDisplayReference).toEqual(theirs)
     expect(c.server.template.settings.terminalDisplayReference).toEqual(theirs)
     expect(getPendingPublication()).toBeNull()
+    expect(notice()).toBeNull()
   })
 })

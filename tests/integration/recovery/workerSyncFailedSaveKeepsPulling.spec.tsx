@@ -62,6 +62,7 @@ describe('a failed save does not stop the client from pulling', () => {
     await advance(40_000)
     expect(writer.calls).toBe(attemptsBefore + 1)
     expect(c.server.model.value.title).toBe(failedTitle)
+    expect(notice()).toBeNull()
     expect(getPendingPublication()).toBeNull()
     await c.quiet()
   })

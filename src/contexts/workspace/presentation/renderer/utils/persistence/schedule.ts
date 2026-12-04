@@ -19,6 +19,11 @@ let scheduledPersistedStateProducer: Producer | null = null
 let scheduledPersistedStateScope = -1
 let scheduledPersistedStateTimer: number | null = null
 let scheduledPersistedStateOnResult: ((result: PersistWriteResult) => void) | null = null
+/**
+ * The latest result consumer. A write scheduled by the sync refresh names none, yet its result
+ * (a retry that finally succeeds, or fails again) must reach the same banner owner.
+ */
+let latestPersistedStateOnResult: ((result: PersistWriteResult) => void) | null = null
 /** The timer is a retry backoff, not a debounce: its write is HELD until the backoff elapses. */
 let scheduledPersistedStateHeld = false
 /** The queued producer only re-publishes a failed save; no newer edit asked for it. */
@@ -111,7 +116,11 @@ export function schedulePersistedStateWrite(
   scheduledPersistedStateScope = persistenceScope()
   scheduledPersistedStateProducer = producer
   scheduledPersistedStateRetained = false
-  scheduledPersistedStateOnResult = options.onResult ?? null
+  if (options.onResult) {
+    latestPersistedStateOnResult = options.onResult
+  }
+  scheduledPersistedStateOnResult =
+    options.onResult ?? scheduledPersistedStateOnResult ?? latestPersistedStateOnResult
 
   // A held backoff timer keeps holding: the newest producer is published when it fires.
   armWriteTimer(options.delayMs)
