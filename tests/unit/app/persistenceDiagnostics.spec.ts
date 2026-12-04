@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { PersistWriteResult } from '../../../src/shared/contracts/dto'
-import { createPersistenceDiagnostics } from '../../../src/app/renderer/shell/hooks/persistenceDiagnostics'
+import {
+  createPersistenceDiagnostics,
+  persistenceFailureNoticeKey,
+} from '../../../src/app/renderer/shell/hooks/persistenceDiagnostics'
 
 const failure: PersistWriteResult = {
   ok: false,
@@ -34,6 +37,17 @@ describe('persistence diagnostics', () => {
       },
     })
     expect(JSON.stringify(log.mock.calls)).not.toContain('PRIVATE')
+  })
+
+  it('maps an exhausted conflict to the conflict notice, not the I/O notice', () => {
+    expect(
+      persistenceFailureNoticeKey({
+        ok: false,
+        reason: 'conflict',
+        outcome: 'rejected',
+        error: { code: 'persistence.invalid_state' },
+      }),
+    ).toBe('persistence.saveConflict')
   })
 
   it('uses null for missing fields and renderer for untagged failures', () => {
