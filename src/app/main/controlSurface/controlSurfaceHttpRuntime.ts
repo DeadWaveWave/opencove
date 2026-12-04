@@ -1,4 +1,5 @@
 import { createManagedClaudeClearRuntime } from './managedClaudeClearRuntime'
+import { createTerminalGeometryRecorder } from './terminalGeometryRecorder'
 import { createAgentExitRecorder } from './agentExitRecorder'
 import { toNodeControlStateStore } from './handlers/nodeControlStateStore'
 import { createAgentSpawnRuntime } from './agentSpawnRuntime'
@@ -172,7 +173,17 @@ export function createControlSurfaceHttpRuntime(
     agentStateSources: terminalAgents.stateSources,
     agentMetadataSources: terminalAgents.metadataSources,
   })
+  // Declared before the stream service so its hub can report committed geometry; it reads the
+  // store lazily, after `getPersistenceStore` below is initialized.
+  const geometryRecorder = createTerminalGeometryRecorder({
+    getStore: async () => toNodeControlStateStore(await getPersistenceStore()),
+    now: ctx.now,
+    log: line => {
+      process.stderr.write(line)
+    },
+  })
   const ptyStreamService = createPtyStreamService({
+    onGeometryCommitted: event => geometryRecorder.observe(event),
     agentRuns,
     sessionGrants: sessionAccess.grants,
     token,
@@ -197,12 +208,16 @@ export function createControlSurfaceHttpRuntime(
       process.stderr.write(line)
     },
   })
-  const disposeExitRecording = ptyRuntime.onExit(event => exitRecorder.observe(event))
+  const disposeExitRecording = ptyRuntime.onExit(event => {
+    exitRecorder.observe(event)
+    geometryRecorder.onExit(event.sessionId)
+  })
   const { syncClients, syncEventBuffer, commitPublisher, managedClaude, getPersistenceStore } =
     createManagedClaudeDeliveryRuntime({
-      getStore: withAgentRunBindings(turnArchive.getPersistenceStore, agentRuns, state =>
-        exitRecorder.reconcile(state),
-      ),
+      getStore: withAgentRunBindings(turnArchive.getPersistenceStore, agentRuns, state => {
+        exitRecorder.reconcile(state)
+        geometryRecorder.reconcile(state)
+      }),
       killExactRuntime: async id => {
         ptyRuntime.kill(id)
       },
@@ -478,6 +493,9 @@ export function createControlSurfaceHttpRuntime(
         }
         disposeExitRecording()
         await exitRecorder.drain()
+        // No PTY commits geometry any more and the store is still open: land the last resizes.
+        await geometryRecorder.flush().catch(() => undefined)
+        geometryRecorder.close()
         try {
           await managedSshOperations.dispose()
           await managedSshRuntime.dispose()

@@ -74,6 +74,7 @@ export function createPtyStreamService(options: {
   ptyRuntime: ControlSurfacePtyRuntime
   replayWindowMaxBytes: number
   allowQueryToken?: boolean
+  onGeometryCommitted?: (event: { sessionId: string; cols: number; rows: number }) => void
 }): PtyStreamService {
   const allowQueryToken = options.allowQueryToken === true
   let recoveryOwner: TerminalRecoveryOwner | null = null
@@ -83,6 +84,7 @@ export function createPtyStreamService(options: {
     ptyRuntime: options.ptyRuntime,
     agentRuns: options.agentRuns,
     replayWindowMaxBytes: options.replayWindowMaxBytes,
+    onGeometryCommitted: options.onGeometryCommitted,
     onPresentationMutation: sessionId => {
       recoveryOwner?.notePresentationMutation({ sessionId })
     },
