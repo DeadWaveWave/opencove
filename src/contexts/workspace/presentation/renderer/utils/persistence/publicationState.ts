@@ -42,6 +42,14 @@ export function subscribePendingPublication(
     pendingListeners.delete(listener)
   }
 }
+const settledListeners = new Set<() => void>()
+/** The banner owner learns that a retry was settled without a write, so it can clear its notice. */
+export function subscribeRetrySettled(listener: () => void): () => void {
+  settledListeners.add(listener)
+  return () => {
+    settledListeners.delete(listener)
+  }
+}
 function setPending(next: PendingPublication | null): void {
   pending = next
   for (const listener of pendingListeners) {
@@ -183,6 +191,9 @@ export function settleRetryPublication(): void {
   persistenceScope()
   if (pending?.retry) {
     setPending(null)
+    for (const listener of settledListeners) {
+      listener()
+    }
   }
 }
 export function recordPendingPublication(

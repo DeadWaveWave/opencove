@@ -122,6 +122,17 @@ describe('mergeAgentSettings terminal display baseline', () => {
     )
   })
 
+  it('falls back to latest for a settings key that local does not carry (no ancestor)', () => {
+    const { uiFontSize: _omitted, ...withoutUiFontSize } = settings(B)
+    const merged = mergeAgentSettings(
+      settings(A, { uiFontSize: 20 }),
+      withoutUiFontSize as AgentSettings,
+      null,
+    )
+    expect(merged.uiFontSize).toBe(20)
+    expect(merged.terminalDisplayReference).toEqual(A)
+  })
+
   it('still merges the other settings fields from the 3-way rule', () => {
     const merged = mergeAgentSettings(
       settings(A, { uiFontSize: 20 }),

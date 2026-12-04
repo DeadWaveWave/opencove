@@ -8,12 +8,18 @@ export const CONFLICT_BACKOFF = { initialMs: 250, capMs: 5_000 } as const
 export const IO_BACKOFF = { initialMs: 1_000, capMs: 30_000 } as const
 export const BACKOFF_JITTER_RATIO = 0.2
 
+/**
+ * A failure that is known not to have committed. The unknown outcome is not here on purpose: it
+ * may have committed, so it is never replayed and has its own blocked-draft mode.
+ */
+export type RetryableWriteFailure = Omit<WriteFailure, 'outcome'> & {
+  outcome: 'rejected' | 'notSubmitted'
+}
+
 export type PublicationFailureClass =
   | { kind: 'backoff'; cause: 'conflict' | 'io' }
   /** Validation-like rejection: only a changed candidate can succeed, so retry once per change. */
   | { kind: 'rebase'; code: string }
-  /** The write may have committed: never replayed, handled by the blocked-draft mode. */
-  | { kind: 'unknown' }
 
 /** Discriminated: the retry timer, the one-shot rebase and the stall are never loose booleans. */
 export type PublicationRetryState =
@@ -46,23 +52,34 @@ export function configurePublicationRetryEnvForTests(
   env = next ? { ...defaultEnv, ...next } : defaultEnv
 }
 
-export function classifyPublicationFailure(failure: WriteFailure): PublicationFailureClass {
-  if (failure.outcome === 'unknown') {
-    return { kind: 'unknown' }
+/** Total: a new reason or outcome fails to compile here instead of leaving an edit unowned. */
+export function classifyPublicationFailure(
+  failure: RetryableWriteFailure,
+): PublicationFailureClass {
+  switch (failure.reason) {
+    case 'conflict':
+      return { kind: 'backoff', cause: 'conflict' }
+    case 'unavailable':
+    case 'quota':
+      return { kind: 'backoff', cause: 'io' }
+    case 'io':
+    case 'payload_too_large':
+    case 'unknown':
+      switch (failure.outcome) {
+        case 'notSubmitted':
+          return { kind: 'backoff', cause: 'io' }
+        case 'rejected':
+          return { kind: 'rebase', code: failure.error.code }
+        default: {
+          const unreachable: never = failure.outcome
+          return unreachable
+        }
+      }
+    default: {
+      const unreachable: never = failure.reason
+      return unreachable
+    }
   }
-  if (failure.reason === 'conflict') {
-    return { kind: 'backoff', cause: 'conflict' }
-  }
-  if (failure.reason === 'unavailable' || failure.reason === 'quota') {
-    return { kind: 'backoff', cause: 'io' }
-  }
-  if (failure.reason === 'io' && failure.outcome === 'notSubmitted') {
-    return { kind: 'backoff', cause: 'io' }
-  }
-  if (failure.outcome === 'rejected') {
-    return { kind: 'rebase', code: failure.error.code }
-  }
-  return { kind: 'unknown' }
 }
 
 function backoffDelay(
@@ -75,16 +92,13 @@ function backoffDelay(
   return { delayMs: base * jitter, atCap: base >= capMs }
 }
 
-/** The state after one more failed publication of `candidateRaw`; null when it must not be retried. */
+/** The state after one more failed publication of `candidateRaw`. Total: every failure is owned. */
 export function nextPublicationRetry(
   previous: PublicationRetryState | undefined,
-  failure: WriteFailure,
+  failure: RetryableWriteFailure,
   candidateRaw: string,
-): PublicationRetryState | null {
+): PublicationRetryState {
   const classified = classifyPublicationFailure(failure)
-  if (classified.kind === 'unknown') {
-    return null
-  }
   if (classified.kind === 'backoff') {
     const attempt =
       previous?.status === 'backoff' && previous.cause === classified.cause
@@ -100,12 +114,14 @@ export function nextPublicationRetry(
       failure,
     }
   }
-  const repeated =
-    (previous?.status === 'rebase' || previous?.status === 'stalled') &&
-    previous.code === classified.code &&
-    previous.candidateRaw === candidateRaw
+  // A stalled publication earns exactly one attempt per changed candidate, so it stays stalled.
+  const stalls =
+    (previous?.status === 'stalled' && previous.code === classified.code) ||
+    (previous?.status === 'rebase' &&
+      previous.code === classified.code &&
+      previous.candidateRaw === candidateRaw)
   return {
-    status: repeated ? 'stalled' : 'rebase',
+    status: stalls ? 'stalled' : 'rebase',
     code: classified.code,
     candidateRaw,
     failure,

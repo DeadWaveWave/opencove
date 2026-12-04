@@ -6,6 +6,7 @@ import type { PersistedAppState } from '@contexts/workspace/presentation/rendere
 import {
   flushScheduledPersistedStateWrite,
   isConflictRetryAtCap,
+  subscribeRetrySettled,
   type PersistWriteResult,
   schedulePersistedStateWrite,
 } from '@contexts/workspace/presentation/renderer/utils/persistence'
@@ -95,6 +96,18 @@ export function usePersistedAppState({
       })
     },
     [setPersistNotice, t],
+  )
+
+  // A remote commit that already contains the unsaved change settles it without any write; the
+  // failure notice it left behind is then stale.
+  useEffect(
+    () =>
+      subscribeRetrySettled(() => {
+        setPersistNotice(previous =>
+          previous?.kind === 'write' && previous.tone === 'error' ? null : previous,
+        )
+      }),
+    [setPersistNotice],
   )
 
   const requestPersistFlush = useCallback(() => {

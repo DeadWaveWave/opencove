@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
-import type { PersistWriteResult } from '../../../src/shared/contracts/dto'
 import {
   classifyPublicationFailure,
   configurePublicationRetryEnvForTests,
   nextPublicationRetry,
   type PublicationRetryState,
+  type RetryableWriteFailure,
 } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/publicationRetry'
 import {
   getPendingPublication,
@@ -15,9 +15,14 @@ import {
   flushScheduledPersistedStateWriteAsync,
   schedulePersistedStateWrite,
 } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/schedule'
+import { fixture } from '../../support/convergence/fixture'
+import {
+  markPersistedStateAsSynced,
+  writeSharedPersistedState,
+} from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/sharedPublication'
 import { toPersistedState } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/toPersistedState'
 
-type Failure = Extract<PersistWriteResult, { ok: false }>
+type Failure = RetryableWriteFailure
 const conflict: Failure = {
   ok: false,
   reason: 'conflict',
@@ -77,7 +82,13 @@ describe('publication failure classification', () => {
       kind: 'rebase',
       code: 'persistence.invalid_state',
     })
-    expect(classifyPublicationFailure({ ...io, outcome: 'unknown' })).toEqual({ kind: 'unknown' })
+    // Not submitted is always retryable I/O, whatever the reason; any other rejection rebases.
+    expect(
+      classifyPublicationFailure({ ...io, reason: 'payload_too_large', outcome: 'notSubmitted' }),
+    ).toEqual({ kind: 'backoff', cause: 'io' })
+    expect(
+      classifyPublicationFailure({ ...io, reason: 'payload_too_large', outcome: 'rejected' }),
+    ).toEqual({ kind: 'rebase', code: 'persistence.io_failed' })
   })
 })
 
@@ -137,8 +148,6 @@ describe('publication retry backoff', () => {
     state = nextPublicationRetry(state ?? undefined, io, 'raw')
     expect(delayOf(state)).toBe(2000)
     expect(delayOf(nextPublicationRetry(state ?? undefined, conflict, 'raw'))).toBe(250)
-    // A success clears the pending, so the next failure has no previous state.
-    expect(delayOf(nextPublicationRetry(undefined, io, 'raw'))).toBe(1000)
   })
 })
 
@@ -150,15 +159,30 @@ describe('publication stall rule', () => {
     expect(second).toMatchObject({ status: 'stalled', candidateRaw: 'candidate-1' })
   })
 
-  it('allows one more attempt when the candidate changed', () => {
+  it('allows a changed candidate one more rebase attempt before it stalls', () => {
     const first = nextPublicationRetry(undefined, validation, 'candidate-1')
-    const stalled = nextPublicationRetry(first ?? undefined, validation, 'candidate-1')
-    expect(nextPublicationRetry(first ?? undefined, validation, 'candidate-2')?.status).toBe(
-      'rebase',
+    expect(nextPublicationRetry(first, validation, 'candidate-2').status).toBe('rebase')
+  })
+
+  it('gives a stalled publication exactly one attempt per changed candidate', () => {
+    const first = nextPublicationRetry(undefined, validation, 'candidate-1')
+    const stalled = nextPublicationRetry(first, validation, 'candidate-1')
+    expect(stalled.status).toBe('stalled')
+    // The changed candidate was attempted once and failed again: stalled again, with the new one.
+    expect(nextPublicationRetry(stalled, validation, 'candidate-2')).toMatchObject({
+      status: 'stalled',
+      candidateRaw: 'candidate-2',
+    })
+  })
+
+  it('leaves a stall when the failure is a different code', () => {
+    const stalled = nextPublicationRetry(
+      nextPublicationRetry(undefined, validation, 'c'),
+      validation,
+      'c',
     )
-    expect(nextPublicationRetry(stalled ?? undefined, validation, 'candidate-2')?.status).toBe(
-      'rebase',
-    )
+    const other = { ...validation, error: { code: 'persistence.invalid_node_id' } } as Failure
+    expect(nextPublicationRetry(stalled, other, 'c').status).toBe('rebase')
   })
 
   it('does not stall on a different failure code', () => {
@@ -168,10 +192,6 @@ describe('publication stall rule', () => {
       error: { code: 'persistence.invalid_node_id' },
     } as Failure
     expect(nextPublicationRetry(first ?? undefined, other, 'c')?.status).toBe('rebase')
-  })
-
-  it('records no retry state for an unknown outcome', () => {
-    expect(nextPublicationRetry(undefined, { ...io, outcome: 'unknown' }, 'c')).toBeNull()
   })
 })
 
@@ -240,6 +260,131 @@ describe('publication retry timer', () => {
     expect(write).toHaveBeenCalledTimes(3)
     expect(getPendingPublication()?.retry).toBeUndefined()
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('starts again at attempt 1 after a retry succeeded', async () => {
+    revision = 1
+    const ioFailure = {
+      ok: false as const,
+      reason: 'io' as const,
+      outcome: 'notSubmitted' as const,
+      error: { code: 'persistence.io_failed' as const },
+    }
+    const write = vi.fn(async () => ({
+      ok: true as const,
+      level: 'full' as const,
+      bytes: 1,
+      revision: ++revision,
+    }))
+    installStore(write)
+    schedulePersistedStateWrite(draft, { delayMs: 0 })
+    await vi.advanceTimersByTimeAsync(0)
+    const change = (size: number) => () => ({
+      ...draft(),
+      settings: { ...DEFAULT_AGENT_SETTINGS, uiFontSize: size },
+    })
+    // Two failures in a row: the backoff doubles (1 s, then 2 s).
+    write.mockResolvedValueOnce(ioFailure as never).mockResolvedValueOnce(ioFailure as never)
+    schedulePersistedStateWrite(change(20), { delayMs: 0 })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(getPendingPublication()?.retry).toMatchObject({ status: 'backoff', attempt: 1 })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(getPendingPublication()?.retry).toMatchObject({ status: 'backoff', attempt: 2 })
+    // The next retry succeeds and settles the pending.
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(getPendingPublication()?.retry).toBeUndefined()
+    expect(vi.getTimerCount()).toBe(0)
+
+    write.mockResolvedValueOnce(ioFailure as never)
+    schedulePersistedStateWrite(change(21), { delayMs: 0 })
+    await vi.advanceTimersByTimeAsync(0)
+    const retry = getPendingPublication()?.retry
+    expect(retry).toMatchObject({ status: 'backoff', attempt: 1 })
+    expect((retry as { dueAt: number }).dueAt - Date.now()).toBe(1000)
+  })
+
+  it.each([
+    [
+      'payload_too_large that was not submitted',
+      {
+        ok: false,
+        reason: 'payload_too_large',
+        outcome: 'notSubmitted',
+        error: { code: 'persistence.payload_too_large' },
+      },
+      'backoff',
+    ],
+    [
+      'a legacy unknown reason without an outcome',
+      { ok: false, reason: 'unknown', error: { code: 'persistence.invalid_state' } },
+      'rebase',
+    ],
+  ])(
+    'records a retry pending for %s (no failure leaves an edit unowned)',
+    async (_name, failure, status) => {
+      const base = fixture(false)
+      const write = vi.fn(async () => failure as never)
+      Object.defineProperty(window, 'opencoveApi', {
+        configurable: true,
+        value: {
+          persistence: {
+            readAppState: async () => ({ revision: 1, state: base, recovery: null }),
+            writeAppState: write,
+          },
+        },
+      })
+      persistenceScope()
+      markPersistedStateAsSynced(base, 1)
+      await writeSharedPersistedState({
+        ...base,
+        settings: { ...DEFAULT_AGENT_SETTINGS, uiFontSize: 20 },
+      })
+      expect(getPendingPublication()?.retry?.status).toBe(status)
+    },
+  )
+
+  it('stalls on the full candidate even when the last variant is the one that failed', async () => {
+    const base = fixture(false)
+    const candidate = {
+      ...base,
+      settings: { ...DEFAULT_AGENT_SETTINGS, uiFontSize: 20 },
+    }
+    const reject = (reason: 'quota' | 'payload_too_large', code: string) =>
+      ({
+        ok: false as const,
+        reason,
+        outcome: 'rejected' as const,
+        error: { code },
+      }) as never
+    const write = vi.fn()
+    // Every publication tries the full, no-scrollback and settings-only variants in turn.
+    for (let publication = 0; publication < 2; publication++) {
+      write
+        .mockResolvedValueOnce(reject('quota', 'persistence.quota_exceeded'))
+        .mockResolvedValueOnce(reject('quota', 'persistence.quota_exceeded'))
+        .mockResolvedValueOnce(reject('payload_too_large', 'persistence.payload_too_large'))
+    }
+    Object.defineProperty(window, 'opencoveApi', {
+      configurable: true,
+      value: {
+        persistence: {
+          readAppState: async () => ({ revision: 1, state: base, recovery: null }),
+          writeAppState: write,
+        },
+      },
+    })
+    persistenceScope()
+    markPersistedStateAsSynced(base, 1)
+
+    await writeSharedPersistedState(candidate)
+    expect(write).toHaveBeenCalledTimes(3)
+    expect(getPendingPublication()?.retry?.status).toBe('rebase')
+    await writeSharedPersistedState(candidate)
+    expect(write).toHaveBeenCalledTimes(6)
+    expect(getPendingPublication()?.retry?.status).toBe('stalled')
+    // Unchanged state: the stall short-circuits, no write is issued.
+    expect(await writeSharedPersistedState(candidate)).toMatchObject({ ok: false })
+    expect(write).toHaveBeenCalledTimes(6)
   })
 
   it('does not fire a retry for a pending of a replaced persistence scope', async () => {

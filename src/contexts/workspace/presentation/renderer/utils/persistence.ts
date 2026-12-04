@@ -9,7 +9,7 @@ export {
   flushDebouncedPersistedStateWriteAsync,
   schedulePersistedStateWrite,
 } from './persistence/schedule'
-export { isConflictRetryAtCap } from './persistence/publicationState'
+export { isConflictRetryAtCap, subscribeRetrySettled } from './persistence/publicationState'
 export { readPersistedState, readPersistedStateWithMeta } from './persistence/read'
 export { acceptPersistedStateSnapshot } from './persistence/accept'
 export { toPersistedState } from './persistence/toPersistedState'

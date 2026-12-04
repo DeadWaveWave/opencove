@@ -230,6 +230,11 @@ export function flushScheduledPersistedStateWrite(options: { timer?: true } = {}
     })
 }
 
+/** @internal Test seam: whether a write timer (debounce or backoff hold) is armed. */
+export function isPersistedStateWriteTimerArmedForTests(): boolean {
+  return scheduledPersistedStateTimer !== null
+}
+
 /**
  * Flush and wait. Resolves true when none of the writes that finished during this wait failed;
  * the answer concerns this wait only, never an earlier write.

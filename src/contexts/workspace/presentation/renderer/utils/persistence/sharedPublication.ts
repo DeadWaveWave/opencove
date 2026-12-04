@@ -8,7 +8,7 @@ import { enqueuePublication } from './publicationQueue'
 import { getPersistencePort, publishLocalSyncWriteRevision } from './port'
 import { publishSharedState } from './reconcilePublication'
 import { requestCanonicalRefresh } from './canonicalRefresh'
-import { nextPublicationRetry } from './publicationRetry'
+import { nextPublicationRetry, type RetryableWriteFailure } from './publicationRetry'
 import {
   getPublicationConnectionError,
   content,
@@ -39,9 +39,14 @@ export function consumeResult(
   ancestorRaw: string | null,
   submittedRaw?: string,
   presentationRaw?: string,
-  /** False for a failed variant that a smaller variant of the same publication still retries. */
-  recordRetry = true,
+  /**
+   * The full shared candidate that retry and stall compare; null for a failed variant that a
+   * smaller variant of the same publication still retries. Defaults to `state`.
+   */
+  retryRaw?: string | null,
 ): PersistWriteResult {
+  // Idempotent: an undefined outcome is decided here, before any branch looks at it.
+  result = classifyWriteResult(result)
   if (persistenceScope() !== generation) {
     return result
   }
@@ -85,7 +90,7 @@ export function consumeResult(
       { candidateRaw: raw, ancestorRaw, minimumRevision: null, kind: 'rejected-rebase' },
       generation,
     )
-  } else if (result.outcome === 'unknown') {
+  } else if ((result.outcome ?? 'unknown') === 'unknown') {
     recordPendingPublication(
       {
         candidateRaw: raw,
@@ -99,17 +104,22 @@ export function consumeResult(
       },
       generation,
     )
-  } else if (recordRetry && !isPublicationBlocked()) {
+  } else if (retryRaw !== null && !isPublicationBlocked()) {
+    const candidateRaw = retryRaw ?? raw
+    const failure: RetryableWriteFailure = {
+      ...result,
+      outcome: result.outcome === 'notSubmitted' ? 'notSubmitted' : 'rejected',
+    }
     // Every other failure leaves an unconfirmed local delta. It stays pending and is rebased onto
     // each snapshot the client pulls; the retry state decides when it is published again.
     const previous = getPendingPublication()
-    const retry = nextPublicationRetry(previous?.retry, result, raw)
-    if (retry && previous && previous.kind !== 'rejected-rebase') {
+    const retry = nextPublicationRetry(previous?.retry, failure, candidateRaw)
+    if (previous && previous.kind !== 'rejected-rebase') {
       attachPendingRetry(retry, generation)
-    } else if (retry) {
+    } else {
       recordPendingPublication(
         {
-          candidateRaw: raw,
+          candidateRaw,
           ancestorRaw: previous?.ancestorRaw ?? ancestorRaw,
           minimumRevision: null,
           kind: 'rejected-rebase',
@@ -201,7 +211,7 @@ async function publishPersistedState(
       attempt.submission?.ancestorRaw ?? ancestorRaw,
       attempt.submission ? content(attempt.submission.state) : undefined,
       undefined,
-      !(isQuotaLike(attempt.result) && index < variants.length - 1),
+      isQuotaLike(attempt.result) && index < variants.length - 1 ? null : raw,
     )
     if (consumed.ok) {
       return { ...consumed, level }

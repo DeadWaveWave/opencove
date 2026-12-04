@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, waitFor } from '@testing-library/react'
+import { act, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_AGENT_SETTINGS,
@@ -292,7 +292,8 @@ describe('useTerminalDisplayReferenceAutoCapture', () => {
       />,
     )
     window.dispatchEvent(new Event('resize'))
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await act(async () => {})
+    await act(async () => {})
 
     expect(measureTerminalDisplayReferenceBaseline).toHaveBeenCalledTimes(1)
     expect(setAgentSettings).toHaveBeenCalledTimes(1)
