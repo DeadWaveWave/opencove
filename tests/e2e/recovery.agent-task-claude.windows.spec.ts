@@ -1,4 +1,9 @@
 import { getBinding } from './recovery.managed-claude-launch-lifecycle.helpers'
+import {
+  buildGeometryEvidenceLine,
+  readGeometryEvidenceHistory,
+  startGeometryEvidenceObserver,
+} from './geometry-failure-evidence'
 import { readTerminalFitBox } from './terminal-binding-recovery.helpers'
 import { expect, test, type Page } from '@playwright/test'
 import fs from 'node:fs/promises'
@@ -248,7 +253,11 @@ test.describe('Recovery - task Claude agent (Windows)', () => {
         await electronApp.close()
       }
 
-      const { electronApp: restartedApp, window: restartedWindow } = await launchApp({
+      const {
+        electronApp: restartedApp,
+        window: restartedWindow,
+        readProcessOutput,
+      } = await launchApp({
         windowMode: 'offscreen',
         userDataDir,
         cleanupUserDataDir: true,
@@ -256,6 +265,8 @@ test.describe('Recovery - task Claude agent (Windows)', () => {
       })
 
       try {
+        // Records every failure and notice change from the first moment the window exists.
+        await startGeometryEvidenceObserver(restartedWindow)
         const terminalNode = restartedWindow.locator('.terminal-node').first()
         await expect(restartedWindow.locator('.task-node')).toHaveCount(1, { timeout: 30_000 })
         await expect(restartedWindow.locator('.terminal-node')).toHaveCount(1, { timeout: 30_000 })
@@ -286,6 +297,14 @@ test.describe('Recovery - task Claude agent (Windows)', () => {
           })
           .toBe(true)
 
+        // One line per run in the job log: a green CI job uploads no report or attachment.
+        const printGeometryEvidence = async (): Promise<void> => {
+          const line = buildGeometryEvidenceLine({
+            history: await readGeometryEvidenceHistory(restartedWindow),
+            mainOutput: readProcessOutput(),
+          })
+          process.stdout.write(`${line}\n`)
+        }
         let lastGeometry: Awaited<ReturnType<typeof readFirstAgentGeometry>> | null = null
         try {
           await expect
@@ -313,7 +332,9 @@ test.describe('Recovery - task Claude agent (Windows)', () => {
               description: JSON.stringify(geometryFailure),
             })
           }
+          await printGeometryEvidence()
         } catch (cause) {
+          await printGeometryEvidence()
           // Preserve the failed poll's sample; a later read could hide the race.
           throw new Error(`Restored Claude terminal geometry: ${JSON.stringify(lastGeometry)}`, {
             cause,

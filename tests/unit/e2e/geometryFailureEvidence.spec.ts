@@ -36,7 +36,10 @@ describe('selectResizeLogLines', () => {
   })
 
   it('caps to the last N lines', () => {
-    const text = Array.from({ length: RESIZE_LOG_LIMIT + 5 }, (_, i) => `[opencove-pty-resize] ${i}`)
+    const text = Array.from(
+      { length: RESIZE_LOG_LIMIT + 5 },
+      (_, i) => `[opencove-pty-resize] ${i}`,
+    )
     const lines = selectResizeLogLines(text.join('\n'))
     expect(lines).toHaveLength(RESIZE_LOG_LIMIT)
     expect(lines.at(-1)).toBe(`[opencove-pty-resize] ${RESIZE_LOG_LIMIT + 4}`)
