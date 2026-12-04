@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import {
   beginDragMouse,
   clearAndSeedWorkspace,
@@ -10,6 +10,31 @@ import {
   storageKey,
   testWorkspacePath,
 } from './workspace-canvas.helpers'
+
+type PersistedFrame = {
+  position?: { x?: number; y?: number }
+  width: number
+  height: number
+}
+
+// The saved frame of `nodeId` in the first workspace. A resize saves at once, but since #920 the
+// Worker also writes the document about 400 ms after each committed terminal geometry, and a save
+// that meets that write can land a moment later. A step that needs the new frame reads until it
+// shows (#921).
+async function readPersistedFrame(window: Page, nodeId: string): Promise<PersistedFrame | null> {
+  return await window.evaluate(async id => {
+    const raw = await window.opencoveApi.persistence.readWorkspaceStateRaw()
+    if (!raw) {
+      return null
+    }
+
+    const state = JSON.parse(raw) as {
+      workspaces?: Array<{ nodes?: Array<PersistedFrame & { id: string }> }>
+    }
+
+    return state.workspaces?.[0]?.nodes?.find(node => node.id === id) ?? null
+  }, nodeId)
+}
 
 test.describe('Workspace Canvas - Drag & Resize', () => {
   test('keeps terminal visible after drag, resize, and node interactions', async () => {
@@ -96,26 +121,10 @@ test.describe('Workspace Canvas - Drag & Resize', () => {
       await window.mouse.move(bottomStartX, bottomStartY + 120, { steps: 12 })
       await window.mouse.up()
 
-      const heightResizedNode = await window.evaluate(async key => {
-        void key
-
-        const raw = await window.opencoveApi.persistence.readWorkspaceStateRaw()
-        if (!raw) {
-          return null
-        }
-
-        const state = JSON.parse(raw) as {
-          workspaces?: Array<{
-            nodes?: Array<{
-              id: string
-              width: number
-              height: number
-            }>
-          }>
-        }
-
-        return state.workspaces?.[0]?.nodes?.find(node => node.id === 'node-1') ?? null
-      }, storageKey)
+      await expect
+        .poll(async () => (await readPersistedFrame(window, 'node-1'))?.height ?? 0)
+        .toBeGreaterThan(300)
+      const heightResizedNode = await readPersistedFrame(window, 'node-1')
 
       expect(heightResizedNode).toBeTruthy()
       expect(heightResizedNode?.width ?? 0).toBeGreaterThanOrEqual(460)
@@ -136,27 +145,14 @@ test.describe('Workspace Canvas - Drag & Resize', () => {
       await window.mouse.move(topLeftStartX - 140, topLeftStartY - 90, { steps: 12 })
       await window.mouse.up()
 
-      const cornerResizedNode = await window.evaluate(async key => {
-        void key
-
-        const raw = await window.opencoveApi.persistence.readWorkspaceStateRaw()
-        if (!raw) {
-          return null
-        }
-
-        const state = JSON.parse(raw) as {
-          workspaces?: Array<{
-            nodes?: Array<{
-              id: string
-              position?: { x?: number; y?: number }
-              width: number
-              height: number
-            }>
-          }>
-        }
-
-        return state.workspaces?.[0]?.nodes?.find(node => node.id === 'node-1') ?? null
-      }, storageKey)
+      // The corner resize moves the frame's origin, so the saved x shows when it has landed.
+      await expect
+        .poll(
+          async () =>
+            (await readPersistedFrame(window, 'node-1'))?.position?.x ?? Number.POSITIVE_INFINITY,
+        )
+        .toBeLessThan(120)
+      const cornerResizedNode = await readPersistedFrame(window, 'node-1')
 
       expect(cornerResizedNode).toBeTruthy()
       expect(cornerResizedNode?.position?.x ?? Number.POSITIVE_INFINITY).toBeLessThan(120)
