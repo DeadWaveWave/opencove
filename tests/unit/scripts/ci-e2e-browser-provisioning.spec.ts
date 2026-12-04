@@ -101,11 +101,15 @@ describe('CI E2E browser provisioning', () => {
     // The check runs whenever package files are present, whatever the restore step reported.
     const verifyStep = readStep(steps, verify)
     expect(verifyStep).not.toMatch(/\n {6}if:/)
-    expect(verifyStep).toContain('sudo apt-get update')
+    // The index refresh moved into update-package-index.sh, which runs unconditionally and first.
+    expect(verifyStep).toContain('bash "$GITHUB_ACTION_PATH/update-package-index.sh"')
     expect(verifyStep).toContain(
       'bash "$GITHUB_ACTION_PATH/drop-unverified-packages.sh" /var/cache/apt/archives',
     )
-    expect(verifyStep.indexOf('sudo apt-get update')).toBeLessThan(
+    expect(verifyStep.indexOf('update-package-index.sh')).toBeLessThan(
+      verifyStep.indexOf('present=('),
+    )
+    expect(verifyStep.indexOf('present=(')).toBeLessThan(
       verifyStep.indexOf('drop-unverified-packages.sh'),
     )
 
@@ -118,5 +122,22 @@ describe('CI E2E browser provisioning', () => {
     expect(installStep).toContain("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: ''")
     expect(installStep).toContain('pnpm exec playwright install --with-deps $BROWSERS')
     expect(readStep(steps, save)).toContain("steps.restore.outputs.cache-hit != 'true'")
+  })
+
+  it('bounds apt network waits in the first step, before any apt call', async () => {
+    const action = await readRepoFile('.github/actions/install-playwright-browsers/action.yml')
+    const steps = readSteps(action, '    ')
+    const [firstName, firstStep] = [...steps.entries()][0]!
+
+    expect(firstName).toBe("Bound apt's network waits")
+    expect(firstStep).toContain('/etc/apt/apt.conf.d/80-opencove-ci-network')
+    for (const option of [
+      'Acquire::Retries "3";',
+      'Acquire::http::Timeout "30";',
+      'Acquire::https::Timeout "30";',
+    ]) {
+      expect(firstStep).toContain(option)
+    }
+    expect(firstStep).not.toContain('apt-get')
   })
 })
