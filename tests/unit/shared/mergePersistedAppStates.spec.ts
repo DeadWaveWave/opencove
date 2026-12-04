@@ -159,11 +159,11 @@ describe('mergePersistedAppStates', () => {
     ).toEqual(localBaseline)
   })
 
-it('keeps base space rect when local did not change it (snapshot-aware)', () => {
+  it('keeps base space rect when local did not change it (snapshot-aware)', () => {
     const snapshotRect: WorkspaceSpaceRect = { x: 0, y: 0, width: 100, height: 100 }
     const expandedRect: WorkspaceSpaceRect = { x: 0, y: 0, width: 180, height: 120 }
 
-      const baseSnapshot = createState({ rect: snapshotRect, nodeTitle: 'snapshot' })
+    const baseSnapshot = createState({ rect: snapshotRect, nodeTitle: 'snapshot' })
     const base = createState({
       rect: expandedRect,
       nodeTitle: 'base',
