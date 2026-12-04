@@ -27,7 +27,10 @@ export type TerminalGeometryFailureRecord = {
   reason: TerminalGeometryCommitReason | null
   cols: number | null
   rows: number | null
-  outcome: { kind: 'result'; status: string } | { kind: 'error'; name: string; code: AppErrorCode | null } | null
+  outcome:
+    | { kind: 'result'; status: string }
+    | { kind: 'error'; name: string; code: AppErrorCode | null }
+    | null
   sinceDomainStartMs: number
 }
 
@@ -51,7 +54,17 @@ type TerminalGeometryCoordinatorState = {
   listeners: Set<GateListener>
   acceptedGeometryListeners: Set<GateListener>
   snapshotApplication: { pendingGeometry: (() => void) | null } | null
+  /** Per session: whether its pty.attach has settled. Commits for a session wait for it. */
+  attachGates: Map<
+    string,
+    {
+      result: TerminalGeometryAttachOutcome | null
+      outcome: Promise<TerminalGeometryAttachOutcome>
+    }
+  >
 }
+
+export type TerminalGeometryAttachOutcome = 'attached' | 'dropped'
 
 const terminalGeometryStates = new WeakMap<Terminal, TerminalGeometryCoordinatorState>()
 
@@ -74,6 +87,7 @@ function getTerminalGeometryState(terminal: Terminal): TerminalGeometryCoordinat
     listeners: new Set(),
     acceptedGeometryListeners: new Set(),
     snapshotApplication: null,
+    attachGates: new Map(),
   }
   terminalGeometryStates.set(terminal, created)
   return created
@@ -183,6 +197,54 @@ export function resetTerminalGeometryRevisionDomain(terminal: Terminal): void {
   if (hadPendingCommit) {
     notifyGateListeners(state)
   }
+}
+
+/**
+ * Main resizes only sessions it tracks, and a restored session is tracked by the renderer's attach.
+ * So a commit for `sessionId` must not be sent before this attach resolves (a rejected attach
+ * drops it). The gate is keyed by session: a Terminal reused for another session never inherits it.
+ */
+export function registerTerminalGeometryAttach(
+  terminal: Terminal,
+  sessionId: string,
+  attachPromise: Promise<unknown>,
+): void {
+  const gate = {
+    result: null as TerminalGeometryAttachOutcome | null,
+    outcome: attachPromise.then(
+      (): TerminalGeometryAttachOutcome => 'attached',
+      (): TerminalGeometryAttachOutcome => 'dropped',
+    ),
+  }
+  void gate.outcome.then(result => {
+    gate.result = result
+  })
+  getTerminalGeometryState(terminal).attachGates.set(sessionId, gate)
+}
+
+/** True while a registered attach for this session has not settled. */
+export function isTerminalGeometryAttachPending(terminal: Terminal, sessionId: string): boolean {
+  const gate = getTerminalGeometryState(terminal).attachGates.get(sessionId)
+  return gate !== undefined && gate.result === null
+}
+
+/** False only when the session's attach is known to have resolved (or was never registered). */
+export function mustWaitForTerminalGeometryAttach(terminal: Terminal, sessionId: string): boolean {
+  const gate = getTerminalGeometryState(terminal).attachGates.get(sessionId)
+  return gate !== undefined && gate.result !== 'attached'
+}
+
+/**
+ * Resolves once the session's attach settled. A session with no registration passes at once: the
+ * only non-empty-session mount path (the runtime session) registers synchronously with its terminal.
+ */
+export async function waitForTerminalGeometryAttach(
+  terminal: Terminal,
+  sessionId: string,
+): Promise<TerminalGeometryAttachOutcome> {
+  return (
+    (await getTerminalGeometryState(terminal).attachGates.get(sessionId)?.outcome) ?? 'attached'
+  )
 }
 
 export function getAcceptedTerminalGeometryRevision(terminal: Terminal): number | null {

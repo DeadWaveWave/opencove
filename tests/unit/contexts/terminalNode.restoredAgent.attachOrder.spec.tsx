@@ -185,103 +185,187 @@ describe('restored agent geometry commit versus attach (#900)', () => {
     }
   })
 
-  // Known failing (#900): recorded order today is presentationSnapshot:start, resize, attach:start,
-  // attach:resolved, resize. Remove `.fails` together with the fix.
-  it.fails(
-    'sends no pty.resize for a session before its pty.attach has resolved',
-    async () => {
-      const events: string[] = []
-      const snapshotDeferred = createDeferred<null>()
-      const attachDeferred = createDeferred<unknown>()
+  // Before the fix the recorded order was presentationSnapshot:start, resize, attach:start,
+  // attach:resolved, resize.
+  it('sends no pty.resize for a session before its pty.attach has resolved', async () => {
+    const events: string[] = []
+    const snapshotDeferred = createDeferred<null>()
+    const attachDeferred = createDeferred<unknown>()
 
-      Object.defineProperty(window, 'opencoveApi', {
-        configurable: true,
-        writable: true,
-        value: {
-          meta: { isTest: true },
-          pty: {
-            presentationSnapshot: vi.fn(() => {
-              events.push('presentationSnapshot:start')
-              return snapshotDeferred.promise
-            }),
-            attach: vi.fn(() => {
-              events.push('attach:start')
-              return attachDeferred.promise.then(value => {
-                events.push('attach:resolved')
-                return value
-              })
-            }),
-            detach: vi.fn(async () => undefined),
-            snapshot: vi.fn(async () => ({ data: '' })),
-            onData: vi.fn(() => () => undefined),
-            onExit: vi.fn(() => () => undefined),
-            write: vi.fn(async () => undefined),
-            resize: vi.fn(
-              async (payload: {
-                sessionId: string
-                operationId: string
-                cols: number
-                rows: number
-              }) => {
-                events.push(`resize:${payload.sessionId}`)
-                return {
-                  sessionId: payload.sessionId,
-                  operationId: payload.operationId,
-                  status: 'accepted',
-                  changed: true,
-                  geometry: { cols: payload.cols, rows: payload.rows, revision: 1 },
-                  authority: { role: 'controller', epoch: 1 },
-                }
-              },
-            ),
-          },
+    Object.defineProperty(window, 'opencoveApi', {
+      configurable: true,
+      writable: true,
+      value: {
+        meta: { isTest: true },
+        pty: {
+          presentationSnapshot: vi.fn(() => {
+            events.push('presentationSnapshot:start')
+            return snapshotDeferred.promise
+          }),
+          attach: vi.fn(() => {
+            events.push('attach:start')
+            return attachDeferred.promise.then(value => {
+              events.push('attach:resolved')
+              return value
+            })
+          }),
+          detach: vi.fn(async () => undefined),
+          snapshot: vi.fn(async () => ({ data: '' })),
+          onData: vi.fn(() => () => undefined),
+          onExit: vi.fn(() => () => undefined),
+          write: vi.fn(async () => undefined),
+          resize: vi.fn(
+            async (payload: {
+              sessionId: string
+              operationId: string
+              cols: number
+              rows: number
+            }) => {
+              events.push(`resize:${payload.sessionId}`)
+              return {
+                sessionId: payload.sessionId,
+                operationId: payload.operationId,
+                status: 'accepted',
+                changed: true,
+                geometry: { cols: payload.cols, rows: payload.rows, revision: 1 },
+                authority: { role: 'controller', epoch: 1 },
+              }
+            },
+          ),
         },
-      })
+      },
+    })
 
-      const { TerminalNode } =
-        await import('../../../src/contexts/workspace/presentation/renderer/components/TerminalNode')
+    const { TerminalNode } =
+      await import('../../../src/contexts/workspace/presentation/renderer/components/TerminalNode')
 
-      render(
-        <TerminalNode
-          nodeId="node-1"
-          sessionId="session-1"
-          title="t"
-          kind="agent"
-          agentLaunchMode="resume"
-          agentResumeSessionIdVerified
-          status={null}
-          lastError={null}
-          position={{ x: 0, y: 0 }}
-          width={520}
-          height={360}
-          terminalFontSize={13}
-          terminalDisplayCalibration={calibration}
-          scrollback={null}
-          onClose={() => undefined}
-          onResize={() => undefined}
-        />,
-      )
+    render(
+      <TerminalNode
+        nodeId="node-1"
+        sessionId="session-1"
+        title="t"
+        kind="agent"
+        agentLaunchMode="resume"
+        agentResumeSessionIdVerified
+        status={null}
+        lastError={null}
+        position={{ x: 0, y: 0 }}
+        width={520}
+        height={360}
+        terminalFontSize={13}
+        terminalDisplayCalibration={calibration}
+        scrollback={null}
+        onClose={() => undefined}
+        onResize={() => undefined}
+      />,
+    )
 
-      // The presentation snapshot is slow (cold Worker): attach has not started yet.
-      await sleep(800)
-      const beforeRelease = [...events]
+    // The presentation snapshot is slow (cold Worker): attach has not started yet.
+    await sleep(800)
+    const beforeRelease = [...events]
 
-      snapshotDeferred.resolve(null)
-      await sleep(100)
-      attachDeferred.resolve({
-        sessionId: 'session-1',
-        authority: { role: 'controller', epoch: 1 },
-      })
-      await sleep(800)
+    snapshotDeferred.resolve(null)
+    await sleep(100)
+    attachDeferred.resolve({
+      sessionId: 'session-1',
+      authority: { role: 'controller', epoch: 1 },
+    })
+    await sleep(800)
 
-      expect(beforeRelease).toEqual(['presentationSnapshot:start'])
-      const resizeIndex = events.findIndex(event => event.startsWith('resize:'))
-      const attachResolvedIndex = events.indexOf('attach:resolved')
-      if (resizeIndex !== -1) {
-        expect(attachResolvedIndex).toBeGreaterThan(-1)
-        expect(resizeIndex).toBeGreaterThan(attachResolvedIndex)
-      }
-    },
-    20_000,
-  )
+    expect(beforeRelease).toEqual(['presentationSnapshot:start'])
+    const resizeIndex = events.findIndex(event => event.startsWith('resize:'))
+    const attachResolvedIndex = events.indexOf('attach:resolved')
+    if (resizeIndex !== -1) {
+      expect(attachResolvedIndex).toBeGreaterThan(-1)
+      expect(resizeIndex).toBeGreaterThan(attachResolvedIndex)
+    }
+  }, 20_000)
+
+  it('lets hydration finish while a geometry commit waits for the attach', async () => {
+    const events: string[] = []
+    const snapshotDeferred = createDeferred<null>()
+    const attachDeferred = createDeferred<unknown>()
+
+    Object.defineProperty(window, 'opencoveApi', {
+      configurable: true,
+      writable: true,
+      value: {
+        meta: { isTest: true },
+        pty: {
+          presentationSnapshot: vi.fn(() => {
+            events.push('presentationSnapshot:start')
+            return snapshotDeferred.promise
+          }),
+          attach: vi.fn(() => {
+            events.push('attach:start')
+            return attachDeferred.promise.then(value => {
+              events.push('attach:resolved')
+              return value
+            })
+          }),
+          detach: vi.fn(async () => undefined),
+          snapshot: vi.fn(async () => ({ data: '' })),
+          onData: vi.fn(() => () => undefined),
+          onExit: vi.fn(() => () => undefined),
+          write: vi.fn(async () => undefined),
+          resize: vi.fn(
+            async (payload: {
+              sessionId: string
+              operationId: string
+              cols: number
+              rows: number
+            }) => {
+              events.push(`resize:${payload.sessionId}`)
+              return {
+                sessionId: payload.sessionId,
+                operationId: payload.operationId,
+                status: 'accepted',
+                changed: true,
+                geometry: { cols: payload.cols, rows: payload.rows, revision: 1 },
+                authority: { role: 'controller', epoch: 1 },
+              }
+            },
+          ),
+        },
+      },
+    })
+
+    const { TerminalNode } =
+      await import('../../../src/contexts/workspace/presentation/renderer/components/TerminalNode')
+
+    const { container } = render(
+      <TerminalNode
+        nodeId="node-1"
+        sessionId="session-1"
+        title="t"
+        kind="terminal"
+        status={null}
+        lastError={null}
+        position={{ x: 0, y: 0 }}
+        width={520}
+        height={360}
+        terminalFontSize={13}
+        terminalDisplayCalibration={calibration}
+        scrollback={null}
+        onClose={() => undefined}
+        onResize={() => undefined}
+      />,
+    )
+
+    snapshotDeferred.resolve(null)
+    await sleep(800)
+    // The attach is still in flight: the appearance commit is waiting, nothing was sent.
+    expect(events.filter(event => event.startsWith('resize:'))).toEqual([])
+
+    attachDeferred.resolve({
+      sessionId: 'session-1',
+      authority: { role: 'controller', epoch: 1 },
+    })
+    await sleep(800)
+
+    expect(container.querySelector('.terminal-node__terminal')).not.toHaveClass(
+      'terminal-node__terminal--hydrating',
+    )
+    expect(events.indexOf('resize:session-1')).toBeGreaterThan(events.indexOf('attach:resolved'))
+  }, 20_000)
 })
