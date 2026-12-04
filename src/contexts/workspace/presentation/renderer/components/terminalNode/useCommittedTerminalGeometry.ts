@@ -12,6 +12,8 @@ import {
   isTerminalGeometryCommitCurrent,
   markTerminalGeometryCommitSettled,
   markTerminalGeometryCommitFailed,
+  isTerminalGeometryAttachPending,
+  waitForTerminalGeometryAttach,
 } from './terminalGeometryCoordinator'
 import { logTerminalGeometryDiagnostics } from './terminalGeometryDiagnostics'
 
@@ -47,6 +49,7 @@ export async function commitTerminalGeometryForCurrentSession(
     scheduleWebglCanvasTransformCleanup,
   }: CommittedTerminalGeometryParams,
   reason: CommitTerminalGeometryReason,
+  onAttachSettled?: () => void,
 ): Promise<void> {
   const terminal = terminalRef.current
   if (sessionId.trim().length === 0) {
@@ -70,6 +73,21 @@ export async function commitTerminalGeometryForCurrentSession(
   }
 
   const committedSessionId = sessionId
+  if (terminal && isTerminalGeometryAttachPending(terminal, committedSessionId)) {
+    // Before any revision is taken (I3), and with no failure record when it ends (I2).
+    const attach = await waitForTerminalGeometryAttach(terminal, committedSessionId)
+    onAttachSettled?.()
+    if (
+      attach === 'dropped' ||
+      latestSessionIdRef.current !== committedSessionId ||
+      terminalRef.current !== terminal ||
+      suppressPtyResizeRef.current
+    ) {
+      return
+    }
+    // Safe to take the revision just after the post-attach initial commit's baseline: this send
+    // comes at least 4 stable-measurement frames later, and a superseded revision returns quietly.
+  }
   const geometryRevision = terminal ? beginTerminalGeometryCommit(terminal) : null
   const pendingCommittedPtySizeRef: MutableRefObject<PtySize | null> = {
     current: lastCommittedPtySizeRef.current,
@@ -157,6 +175,8 @@ export function useCommittedTerminalGeometry(
     sessionId: string
     terminal: Terminal | null
     chain: Promise<void>
+    /** A commit is waiting for the attach: later requests join it (it measures when it sends). */
+    waitingForAttach: boolean
   } | null>(null)
 
   return useCallback(
@@ -170,9 +190,19 @@ export function useCommittedTerminalGeometry(
           sessionId,
           terminal: currentTerminal,
           chain: Promise.resolve(),
+          waitingForAttach: false,
         }
       }
       const queue = commitQueueRef.current
+      if (queue.waitingForAttach) {
+        return
+      }
+      if (currentTerminal && isTerminalGeometryAttachPending(currentTerminal, sessionId)) {
+        queue.waitingForAttach = true
+      }
+      const settleWaiting = (): void => {
+        queue.waitingForAttach = false
+      }
       const commit = () => {
         if (
           terminalRef.current !== queue.terminal ||
@@ -193,9 +223,10 @@ export function useCommittedTerminalGeometry(
             scheduleWebglCanvasTransformCleanup,
           },
           reason,
+          settleWaiting,
         )
       }
-      queue.chain = queue.chain.then(commit, commit)
+      queue.chain = queue.chain.then(commit, commit).finally(settleWaiting)
     },
     [
       containerRef,

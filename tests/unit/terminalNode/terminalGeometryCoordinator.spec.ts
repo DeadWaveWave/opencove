@@ -12,6 +12,7 @@ import {
   recordTerminalGeometryCommitResult,
   resetTerminalGeometryRevisionDomain,
 } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/terminalGeometryCoordinator'
+import { OpenCoveAppError } from '../../../src/shared/errors/appError'
 
 function createTerminal(): Terminal {
   return {} as Terminal
@@ -153,7 +154,7 @@ describe('terminal geometry coordinator failure record (#712)', () => {
       reason: 'frame_commit',
       cols: 68,
       rows: 44,
-      outcome: { kind: 'error', name: 'TypeError' },
+      outcome: { kind: 'error', name: 'TypeError', code: null },
       sinceDomainStartMs: 1500,
     })
   })
@@ -305,7 +306,7 @@ describe('terminal geometry coordinator failure record (#712)', () => {
     expect(getTerminalGeometryFailureRecord(terminal)).toMatchObject({
       cols: null,
       rows: null,
-      outcome: { kind: 'error', name: 'TypeError' },
+      outcome: { kind: 'error', name: 'TypeError', code: null },
     })
   })
 
@@ -329,6 +330,37 @@ describe('terminal geometry coordinator failure record (#712)', () => {
     expect(getTerminalGeometryFailureRecord(terminal)?.outcome).toEqual({
       kind: 'error',
       name: 'string',
+      code: null,
+    })
+  })
+
+  it('records only the code of a thrown OpenCoveAppError, never its message or details', () => {
+    const terminal = createTerminal()
+    const revision = beginTerminalGeometryCommit(terminal)
+
+    markTerminalGeometryCommitFailed(terminal, revision, {
+      error: new OpenCoveAppError({
+        code: 'session.not_found',
+        details: { path: '/secret/path' },
+        debugMessage: '/secret/path',
+      }),
+    })
+
+    const outcome = getTerminalGeometryFailureRecord(terminal)?.outcome
+    expect(outcome).toEqual({ kind: 'error', name: 'OpenCoveAppError', code: 'session.not_found' })
+    expect(JSON.stringify(outcome)).not.toContain('secret')
+  })
+
+  it('records code null for a plain Error', () => {
+    const terminal = createTerminal()
+    const revision = beginTerminalGeometryCommit(terminal)
+
+    markTerminalGeometryCommitFailed(terminal, revision, { error: new Error('plain') })
+
+    expect(getTerminalGeometryFailureRecord(terminal)?.outcome).toEqual({
+      kind: 'error',
+      name: 'Error',
+      code: null,
     })
   })
 

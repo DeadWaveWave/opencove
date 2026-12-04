@@ -1,18 +1,36 @@
 import type { Terminal } from '@xterm/xterm'
 import type {
+  AppErrorCode,
   TerminalGeometryAuthority,
   TerminalGeometryCommitReason,
   TerminalGeometryCommitResult,
 } from '@shared/contracts/dto'
+import { OpenCoveAppError } from '@shared/errors/appError'
 
 type GateListener = () => void
+
+/** Diagnostics only: the code, never the message, params or details (they can hold paths). */
+function describeGeometryCommitError(error: unknown): {
+  kind: 'error'
+  name: string
+  code: AppErrorCode | null
+} {
+  return {
+    kind: 'error',
+    name: error instanceof Error ? error.name : typeof error,
+    code: error instanceof OpenCoveAppError ? error.code : null,
+  }
+}
 
 /** What the last failed geometry commit asked for and how it ended; diagnostics only. */
 export type TerminalGeometryFailureRecord = {
   reason: TerminalGeometryCommitReason | null
   cols: number | null
   rows: number | null
-  outcome: { kind: 'result'; status: string } | { kind: 'error'; name: string } | null
+  outcome:
+    | { kind: 'result'; status: string }
+    | { kind: 'error'; name: string; code: AppErrorCode | null }
+    | null
   sinceDomainStartMs: number
 }
 
@@ -36,7 +54,17 @@ type TerminalGeometryCoordinatorState = {
   listeners: Set<GateListener>
   acceptedGeometryListeners: Set<GateListener>
   snapshotApplication: { pendingGeometry: (() => void) | null } | null
+  /** Per session: whether its pty.attach has settled. Commits for a session wait for it. */
+  attachGates: Map<
+    string,
+    {
+      result: TerminalGeometryAttachOutcome | null
+      outcome: Promise<TerminalGeometryAttachOutcome>
+    }
+  >
 }
+
+export type TerminalGeometryAttachOutcome = 'attached' | 'dropped'
 
 const terminalGeometryStates = new WeakMap<Terminal, TerminalGeometryCoordinatorState>()
 
@@ -59,6 +87,7 @@ function getTerminalGeometryState(terminal: Terminal): TerminalGeometryCoordinat
     listeners: new Set(),
     acceptedGeometryListeners: new Set(),
     snapshotApplication: null,
+    attachGates: new Map(),
   }
   terminalGeometryStates.set(terminal, created)
   return created
@@ -168,6 +197,54 @@ export function resetTerminalGeometryRevisionDomain(terminal: Terminal): void {
   if (hadPendingCommit) {
     notifyGateListeners(state)
   }
+}
+
+/**
+ * Main resizes only sessions it tracks, and a restored session is tracked by the renderer's attach.
+ * So a commit for `sessionId` must not be sent before this attach resolves (a rejected attach
+ * drops the commits already waiting). The gate is keyed by session: a Terminal reused for another session never inherits it.
+ */
+export function registerTerminalGeometryAttach(
+  terminal: Terminal,
+  sessionId: string,
+  attachPromise: Promise<unknown>,
+): void {
+  const gate = {
+    result: null as TerminalGeometryAttachOutcome | null,
+    outcome: attachPromise.then(
+      (): TerminalGeometryAttachOutcome => 'attached',
+      (): TerminalGeometryAttachOutcome => 'dropped',
+    ),
+  }
+  const { attachGates } = getTerminalGeometryState(terminal)
+  void gate.outcome.then(result => {
+    gate.result = result
+    // A rejection drops only the commits already waiting; it never blocks later ones (other
+    // clients re-attach without a renderer promise). A newer registration for the session wins.
+    if (result === 'dropped' && attachGates.get(sessionId) === gate) {
+      attachGates.delete(sessionId)
+    }
+  })
+  attachGates.set(sessionId, gate)
+}
+
+/** True while a registered attach for this session has not settled. */
+export function isTerminalGeometryAttachPending(terminal: Terminal, sessionId: string): boolean {
+  const gate = getTerminalGeometryState(terminal).attachGates.get(sessionId)
+  return gate !== undefined && gate.result === null
+}
+
+/**
+ * Resolves once the session's attach settled. A session with no registration passes at once: the
+ * only non-empty-session mount path (the runtime session) registers synchronously with its terminal.
+ */
+export async function waitForTerminalGeometryAttach(
+  terminal: Terminal,
+  sessionId: string,
+): Promise<TerminalGeometryAttachOutcome> {
+  return (
+    (await getTerminalGeometryState(terminal).attachGates.get(sessionId)?.outcome) ?? 'attached'
+  )
 }
 
 export function getAcceptedTerminalGeometryRevision(terminal: Terminal): number | null {
@@ -330,7 +407,7 @@ export function markTerminalGeometryCommitFailed(
     state.pendingResultStatus
       ? { kind: 'result', status: state.pendingResultStatus }
       : error !== undefined
-        ? { kind: 'error', name: error instanceof Error ? error.name : typeof error }
+        ? describeGeometryCommitError(error)
         : null,
     details.reason,
   )

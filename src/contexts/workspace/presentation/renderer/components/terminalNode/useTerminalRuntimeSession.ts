@@ -44,7 +44,10 @@ import { createOptionalOpenCodeThemeBridge } from './openCodeThemeBridgeFactory'
 import { createRestoredAgentVisibilityGate } from './restoredAgentVisibilityGate'
 import { startRuntimeTerminalHydration } from './runtimeHydrationStarter'
 import { subscribeRuntimeTerminalEvents } from './useTerminalRuntimeSession.events'
-import { resetTerminalGeometryRevisionDomain } from './terminalGeometryCoordinator'
+import {
+  registerTerminalGeometryAttach,
+  resetTerminalGeometryRevisionDomain,
+} from './terminalGeometryCoordinator'
 export function useTerminalRuntimeSession({
   nodeId,
   sessionId,
@@ -294,6 +297,7 @@ export function useTerminalRuntimeSession({
         agentLaunchMode: agentLaunchModeRef.current,
       }),
     })
+    registerTerminalGeometryAttach(terminal, sessionId, attachPromise)
     const committedScreenStateRecorder = createCommittedScreenStateRecorder({
       serializeAddon,
       sessionId,
