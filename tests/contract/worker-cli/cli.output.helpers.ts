@@ -10,9 +10,14 @@ export async function createOutputTerminal(
 ) {
   const binding = await worker.createTerminal(projectId, kind, spaceId)
   // With no renderer attached, the real Worker owns this fixed grid for the entire test.
+  // A CLI-created terminal spawns at the estimate for its frame (#905). The helper asks for a
+  // 760 x 540 frame, clamped to the terminal maximum of 720 x 520. At font size 13 a cell is
+  // 7.8 x 14.95 px: cols = floor((720 - 26) / 7.8) = 88 and rows = floor((520 - 50) / 14.95) = 31.
+  // A CLI-launched agent does not take this path and keeps its 80 x 24 launch size.
+  const expected = kind === 'terminal' ? { cols: 88, rows: 31 } : { cols: 80, rows: 24 }
   expect(
     await worker.invoke('session.presentationSnapshot', { sessionId: binding.sessionId }, 'query'),
-  ).toMatchObject({ cols: 80, rows: 24 })
+  ).toMatchObject(expected)
   return binding
 }
 

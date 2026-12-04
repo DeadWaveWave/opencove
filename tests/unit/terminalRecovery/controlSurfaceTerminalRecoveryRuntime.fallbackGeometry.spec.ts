@@ -43,6 +43,7 @@ function recordWith(checkpoint: TerminalRecoveryRecord['checkpoint']): TerminalR
 async function restoreAndReadRegisteredSize(
   record: TerminalRecoveryRecord,
   fallbackGeometry: { cols: number; rows: number },
+  remoteSnapshotSize: { cols: number; rows: number } | null = null,
 ): Promise<{ cols: number; rows: number }> {
   repositoryFactory.mockResolvedValue({
     read: vi.fn(async () => record),
@@ -67,8 +68,22 @@ async function restoreAndReadRegisteredSize(
   const ptyRuntime = {
     restoreRemoteSession: vi.fn(
       async (input: Parameters<MultiEndpointPtyRuntime['restoreRemoteSession']>[0]) => {
-        // The Remote Hub reported no presentation snapshot.
-        await input.beforeAttach?.(remoteSession, null, () => undefined)
+        // Without a size the Remote Hub reported no presentation snapshot.
+        const snapshot = remoteSnapshotSize
+          ? {
+              sessionId: 'remote-session-1',
+              epoch: 1,
+              appliedSeq: 8,
+              presentationRevision: 2,
+              ...remoteSnapshotSize,
+              geometryRevision: 1,
+              bufferKind: 'normal' as const,
+              cursor: { x: 0, y: 0 },
+              title: null,
+              serializedScreen: 'REMOTE_SCREEN',
+            }
+          : null
+        await input.beforeAttach?.(remoteSession, snapshot, () => undefined)
         return remoteSession
       },
     ),
@@ -136,5 +151,28 @@ describe('remote terminal recovery restore size without a snapshot (#905)', () =
     await expect(
       restoreAndReadRegisteredSize(recordWith(checkpoint), { cols: 63, rows: 44 }),
     ).resolves.toEqual({ cols: 120, rows: 40 })
+  })
+
+  it('prefers the remote presentation snapshot size over both the checkpoint and the fallback', async () => {
+    const checkpoint = {
+      checkpointRevision: 1,
+      appliedSeq: 5,
+      presentationRevision: 1,
+      cols: 120,
+      rows: 40,
+      geometryRevision: 1,
+      bufferKind: 'normal' as const,
+      cursor: { x: 0, y: 0 },
+      title: null,
+      serializedScreen: 'SCREEN',
+      downstreamReplayCursor: 5,
+    }
+    await expect(
+      restoreAndReadRegisteredSize(
+        recordWith(checkpoint),
+        { cols: 63, rows: 44 },
+        { cols: 91, rows: 27 },
+      ),
+    ).resolves.toEqual({ cols: 91, rows: 27 })
   })
 })

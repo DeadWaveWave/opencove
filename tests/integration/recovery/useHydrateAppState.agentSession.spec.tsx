@@ -14,11 +14,13 @@ function createPersistedState({
   status,
   startedAt,
   profileId = null,
+  terminalGeometry,
 }: {
   prompt: string
   status: 'running' | 'standby'
   startedAt: string
   profileId?: string | null
+  terminalGeometry?: { cols: number; rows: number }
 }) {
   return {
     activeWorkspaceId: 'workspace-1',
@@ -46,6 +48,7 @@ function createPersistedState({
             lastError: null,
             scrollback: null,
             profileId,
+            ...(terminalGeometry ? { terminalGeometry } : {}),
             agent: {
               provider: 'codex',
               prompt,
@@ -379,5 +382,51 @@ describe('useHydrateAppState agent session restore', () => {
     })
     expect(screen.getByTestId('agent-session-id')).toHaveTextContent('fallback-shell-session')
     expect(screen.getByTestId('agent-status')).toHaveTextContent('failed')
+  })
+  async function hydrateShellForPromptedAgent(options: {
+    terminalGeometry?: { cols: number; rows: number }
+    terminalFontSize?: number
+  }) {
+    const storage = installMockStorage()
+    storage.setItem(
+      'opencove:m0:workspace-state',
+      JSON.stringify(
+        createPersistedState({
+          prompt: 'implement login flow',
+          status: 'running',
+          startedAt: '2026-03-08T09:00:00.000Z',
+          terminalGeometry: options.terminalGeometry,
+        }),
+      ),
+    )
+    if (options.terminalFontSize) {
+      useAppStore.setState({
+        agentSettings: { ...DEFAULT_AGENT_SETTINGS, terminalFontSize: options.terminalFontSize },
+      })
+    }
+    const spawn = vi.fn(async () => ({ sessionId: 'spawned-agent-session' }))
+    installMockApi({ spawn, launch: vi.fn() })
+
+    const { useHydrateAppState } =
+      await import('../../../src/app/renderer/shell/hooks/useHydrateAppState')
+    render(React.createElement(createHarness(useHydrateAppState)))
+    await waitFor(() => {
+      expect(screen.getByTestId('hydrated')).toHaveTextContent('true')
+    })
+    return spawn
+  }
+
+  it('hosts the agent shell at the persisted terminal geometry instead of the frame estimate (#905)', async () => {
+    const spawn = await hydrateShellForPromptedAgent({ terminalGeometry: { cols: 101, rows: 33 } })
+
+    expect(spawn).toHaveBeenCalledWith(expect.objectContaining({ cols: 101, rows: 33 }))
+  })
+
+  it('scales the agent shell estimate with the terminal font size setting (#905)', async () => {
+    const spawn = await hydrateShellForPromptedAgent({ terminalFontSize: 20 })
+
+    // The 520 x 360 frame is raised to the agent minimum, 520 x 520, at font 20:
+    // (520 - 26) / (20 * 0.6) = 41.2 and (520 - 50) / (20 * 1.15) = 20.4.
+    expect(spawn).toHaveBeenCalledWith(expect.objectContaining({ cols: 41, rows: 20 }))
   })
 })

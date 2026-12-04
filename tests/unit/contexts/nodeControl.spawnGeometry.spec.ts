@@ -5,8 +5,11 @@ import type { NodeControlAppStateStore } from '../../../src/contexts/workspace/a
 import type { SpaceLocatorResolverDeps } from '../../../src/contexts/workspace/application/nodeControl/spaceLocator'
 import { createMinimalState } from '../../contract/controlSurface/controlSurfaceHttpServer.sessionStreaming.testUtils'
 
-function fixture() {
+function fixture(terminalFontSize?: number) {
   let state = createMinimalState('/repo', 'project', 'space')
+  if (terminalFontSize) {
+    state = { ...state, settings: { ...state.settings, terminalFontSize } } as typeof state
+  }
   let revision = 1
   const store: NodeControlAppStateStore = {
     readAppState: async () => state,
@@ -59,6 +62,24 @@ it('spawns a CLI-created terminal at the estimate for its frame and font (#905)'
   // and (500 - 50) / (13 * 1.15) = 30.1 at the default font size.
   expect(f.spawnTerminal).toHaveBeenCalledTimes(1)
   expect(f.spawnTerminal.mock.calls[0]?.[2]).toEqual({ cols: 88, rows: 30 })
+})
+
+it('estimates the CLI terminal size from the terminal font size setting (#905)', async () => {
+  const f = fixture(20)
+  await createNodeForNodeControl({
+    store: f.store,
+    locatorDeps: f.locatorDeps,
+    runtime: f.runtime,
+    now: new Date(),
+    input: {
+      kind: 'terminal',
+      space: { kind: 'spaceId', spaceId: 'space' },
+      frame: { width: 720, height: 500 },
+    },
+  })
+
+  // At font 20 a cell is 12 x 23 px: (720 - 26) / 12 = 57.8 and (500 - 50) / 23 = 19.6.
+  expect(f.spawnTerminal.mock.calls[0]?.[2]).toEqual({ cols: 57, rows: 19 })
 })
 
 it('sends the resolved size to the PTY instead of 80 x 24', async () => {
