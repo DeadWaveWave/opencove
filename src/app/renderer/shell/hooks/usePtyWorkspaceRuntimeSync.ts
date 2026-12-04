@@ -18,6 +18,7 @@ import { getPtyEventHub } from '../utils/ptyEventHub'
 import { useAppStore } from '../store/useAppStore'
 import { isAgentTreatedNode } from '@contexts/workspace/presentation/renderer/utils/terminalAgentOverlay'
 import { createLegacyAgentExitWriter } from './legacyAgentExitWriter'
+import { createLegacyTerminalGeometryWriter } from './legacyTerminalGeometryWriter'
 import { createTerminalAgentWatcherOwner } from '../utils/terminalAgentWatcherOwner'
 import { createTerminalAgentOverlayReconciliationOwner } from '../utils/terminalAgentOverlayReconciliationOwner'
 import {
@@ -110,53 +111,6 @@ export function updateWorkspacesWithAgentRunState({
   })
 
   return { ...result, durableDidChange }
-}
-
-export function updateWorkspacesWithTerminalGeometry({
-  workspaces,
-  sessionId,
-  cols,
-  rows,
-}: {
-  workspaces: readonly WorkspaceState[]
-  sessionId: string
-  cols: number
-  rows: number
-}): { nextWorkspaces: WorkspaceState[]; didChange: boolean } {
-  let didChange = false
-
-  const nextWorkspaces = workspaces.map(workspace => {
-    let workspaceDidChange = false
-
-    const nextNodes = workspace.nodes.map(node => {
-      const nodeKind = node.data.kind
-      if (
-        (nodeKind !== 'terminal' && nodeKind !== 'agent') ||
-        node.data.sessionId !== sessionId ||
-        (node.data.terminalGeometry?.cols === cols && node.data.terminalGeometry.rows === rows)
-      ) {
-        return node
-      }
-
-      workspaceDidChange = true
-      return {
-        ...node,
-        data: {
-          ...node.data,
-          terminalGeometry: { cols, rows },
-        },
-      }
-    })
-
-    if (!workspaceDidChange) {
-      return workspace
-    }
-
-    didChange = true
-    return { ...workspace, nodes: nextNodes }
-  })
-
-  return { nextWorkspaces, didChange }
 }
 
 export function resolveInactiveTerminalNodeForSession({
@@ -320,16 +274,13 @@ export function usePtyWorkspaceRuntimeSync(): void {
     reconcileActivitySnapshots()
     const unsubscribeActivityReconciliation = useAppStore.subscribe(reconcileActivitySnapshots)
 
+    // @compat terminal-geometry-renderer-writer
+    const geometryWriter = createLegacyTerminalGeometryWriter({
+      readCapabilities: createWorkerCapabilitiesReader(),
+    })
+    // The Worker records committed geometry; only a Worker that cannot gets the renderer's write.
     const unsubscribeGeometry = ptyEventHub.onGeometry(event => {
-      applyRuntimeObservation(workspaces => {
-        const result = updateWorkspacesWithTerminalGeometry({
-          workspaces,
-          sessionId: event.sessionId,
-          cols: event.cols,
-          rows: event.rows,
-        })
-        return { ...result, durableDidChange: result.didChange }
-      })
+      void geometryWriter.onGeometry(event)
     })
 
     // @compat agent-exit-renderer-writer

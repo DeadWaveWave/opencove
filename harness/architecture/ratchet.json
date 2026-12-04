@@ -817,7 +817,7 @@
     "src/app/renderer/shell/hooks/useHydrateAppState.helpers.ts": 14,
     "src/app/renderer/shell/hooks/useHydrateAppState.ts": 3,
     "src/app/renderer/shell/hooks/usePtyWorkspaceRuntimeSync.terminalAgentActivity.ts": 1,
-    "src/app/renderer/shell/hooks/usePtyWorkspaceRuntimeSync.ts": 3,
+    "src/app/renderer/shell/hooks/usePtyWorkspaceRuntimeSync.ts": 1,
     "src/app/renderer/shell/hooks/workerSync/mergeWorkspaceStateForSync.ts": 1,
     "src/app/renderer/shell/utils/sidebarAgents.ts": 1,
     "src/app/renderer/shell/utils/terminalAgentOverlayReconciliationOwner.ts": 1,
