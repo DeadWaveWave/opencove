@@ -31,6 +31,8 @@ export interface RegisterControlSurfaceHttpServerOptions {
   approvedWorkspaces: ApprovedWorkspaceStore
   ptyRuntime: ControlSurfacePtyRuntime & { dispose?: () => void | Promise<void> }
   ownsPtyRuntime?: boolean
+  /** Test seam: the recorder's quiet period and cap (milliseconds). */
+  terminalGeometryTiming?: { trailingMs?: number; maxWaitMs?: number }
   deleteEntry?: (uri: string) => Promise<void>
   enableWebShell?: boolean
   webUiPasswordHash?: string | null

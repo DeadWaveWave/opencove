@@ -58,11 +58,14 @@ import { registerPtyClient, unregisterPtyClient } from './ptyStreamHub.clients'
 import { writeAutomationInput } from './ptyStreamAutomation'
 import { forgetPtyStreamSession, PtyStreamRetiredSessions } from './ptyStreamHub.retirement'
 
+export type PtyStreamCommittedGeometry = { sessionId: string; cols: number; rows: number }
+
 export class PtyStreamHub {
   public readonly agentRuns: AgentRunStateRuntime
   private readonly ptyRuntime: ControlSurfacePtyRuntime
   private readonly replayWindowMaxBytes: number
   private readonly onPresentationMutation: ((sessionId: string) => void) | undefined
+  private readonly onGeometryCommitted: ((event: PtyStreamCommittedGeometry) => void) | undefined
 
   private readonly inputEvidence: PtyStreamInputEvidence
   public watchInput(
@@ -92,12 +95,15 @@ export class PtyStreamHub {
     agentRuns?: AgentRunStateRuntime
     replayWindowMaxBytes: number
     onPresentationMutation?: (sessionId: string) => void
+    /** Every geometry the hub commits and broadcasts. A throw is logged, never raised into the resize. */
+    onGeometryCommitted?: (event: PtyStreamCommittedGeometry) => void
     now?: () => number
   }) {
     this.inputEvidence = new PtyStreamInputEvidence(options.ptyRuntime)
     this.ptyRuntime = this.inputEvidence.observedRuntime()
     this.replayWindowMaxBytes = Math.max(64_000, Math.floor(options.replayWindowMaxBytes))
     this.onPresentationMutation = options.onPresentationMutation
+    this.onGeometryCommitted = options.onGeometryCommitted
     this.agentRuns =
       options.agentRuns ?? createWorkerAgentRunState(undefined, options.now ?? Date.now)
     connectAgentRunStateTransport(
@@ -501,6 +507,14 @@ export class PtyStreamHub {
         resize: options,
         broadcastGeometry: (sessionId, cols, rows, reason, revision) => {
           this.broadcast.geometry(sessionId, cols, rows, reason, revision)
+          try {
+            this.onGeometryCommitted?.({ sessionId, cols, rows })
+          } catch (error) {
+            const detail = error instanceof Error ? error.message : String(error)
+            process.stderr.write(
+              `[opencove] geometry observer failed for ${sessionId}: ${detail}\n`,
+            )
+          }
         },
       }).then(result => {
         if (result.changed) {

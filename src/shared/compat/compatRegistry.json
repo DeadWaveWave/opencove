@@ -211,6 +211,14 @@
       "reason": "Desktop can reuse an older Worker that does not record agent exits; the renderer writes exit fields only when the connected Worker lacks features.agentExitObservationV1.",
       "decidedIn": "#786"
     },
+    "terminal-geometry-renderer-writer": {
+      "kind": "peer-version",
+      "expires": {
+        "until": "0.7.0"
+      },
+      "reason": "Desktop can reuse an older Worker that does not record committed terminal geometry; the renderer writes terminalGeometry only when the connected Worker lacks features.terminalGeometryObservationV1.",
+      "decidedIn": "#913"
+    },
     "approved-roots-folded-spelling": {
       "kind": "user-data",
       "expires": {

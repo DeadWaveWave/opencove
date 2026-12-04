@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { updateWorkspacesWithTerminalGeometry } from '../../../src/app/renderer/shell/hooks/usePtyWorkspaceRuntimeSync'
+import { updateWorkspacesWithTerminalGeometry } from '../../../src/app/renderer/shell/hooks/updateWorkspacesWithTerminalGeometry'
 import type { WorkspaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
 
 function createWorkspace(): WorkspaceState[] {
