@@ -7,7 +7,29 @@ import { expect, it, vi } from 'vitest'
 import { createBrowserPersistenceApi } from '@app/renderer/browser/browserOpenCoveApi.persistence'
 import { invokeBrowserControlSurface } from '@app/renderer/browser/browserControlSurface'
 import { DEFAULT_AGENT_SETTINGS } from '@contexts/settings/domain/agentSettings'
+import { createTerminalDisplayReference } from '@contexts/settings/domain/terminalDisplayCalibration'
 import { createAppError } from '@shared/errors/appError'
+
+function createDisplayReference(measuredAt: string) {
+  return createTerminalDisplayReference({
+    measurement: {
+      fontSize: 14,
+      fontFamily: 'monospace',
+      lineHeight: 20,
+      letterSpacing: 0,
+      cols: 80,
+      rows: 24,
+      cssCellWidth: 8.4,
+      cssCellHeight: 20,
+      effectiveDpr: 1,
+      windowDevicePixelRatio: 1,
+      visualViewportScale: null,
+      runtime: 'browser',
+      measuredAt,
+    },
+    rendererKind: 'dom',
+  })
+}
 
 vi.mock('@app/renderer/browser/browserControlSurface', () => ({
   invokeBrowserControlSurface: vi.fn(),
@@ -46,6 +68,48 @@ it.each(['persistence.invalid_state'] as const)(
     ])
   },
 )
+
+it('keeps the first saved display baseline on a concurrent first capture', async () => {
+  const api = createBrowserPersistenceApi()
+  const state = {
+    formatVersion: 1,
+    activeWorkspaceId: null,
+    workspaces: [],
+    settings: DEFAULT_AGENT_SETTINGS,
+  }
+  const firstBaseline = createDisplayReference('2026-12-04T04:47:59.996Z')
+  const secondBaseline = createDisplayReference('2026-12-04T04:48:00.196Z')
+  const latest = {
+    ...state,
+    settings: { ...state.settings, terminalDisplayReference: firstBaseline },
+  }
+  const local = {
+    ...state,
+    settings: { ...state.settings, terminalDisplayReference: secondBaseline },
+  }
+  const invoke = vi.mocked(invokeBrowserControlSurface)
+  invoke.mockReset()
+  invoke
+    .mockResolvedValueOnce({ state, revision: 1 })
+    .mockResolvedValueOnce({ state: latest, revision: 2 })
+    .mockRejectedValueOnce(
+      createAppError('persistence.invalid_state', {
+        details: { reason: 'revisionConflict' },
+      }),
+    )
+    .mockResolvedValueOnce({ state: latest, revision: 2 })
+    .mockResolvedValueOnce({ state: latest, revision: 3 })
+  expect(await api.readAppState()).toMatchObject({ revision: 1 })
+  await api.readAppState()
+  // #911 I3: the merged candidate equals the remote snapshot (the first writer's
+  // baseline wins), so the retry is a no-op and no second write is attempted.
+  expect(await api.writeAppState({ state: local, baseRevision: 1 })).toMatchObject({
+    ok: true,
+    merged: true,
+    revision: 2,
+  })
+  expect(invoke.mock.calls.filter(([call]) => call.id === 'sync.writeState')).toHaveLength(1)
+})
 
 it.each(rejectedManagedClaudeAgents)(
   'preserves the complete browser rejection for $label',

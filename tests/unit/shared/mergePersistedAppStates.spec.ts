@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mergePersistedAppStates } from '@shared/sync/mergePersistedAppStates'
 import { DEFAULT_AGENT_SETTINGS } from '@contexts/settings/domain/agentSettings'
+import { createTerminalDisplayReference } from '@contexts/settings/domain/terminalDisplayCalibration'
 import type {
   PersistedAppState,
   WorkspaceSpaceRect,
@@ -61,6 +62,103 @@ function createState(options: {
 }
 
 describe('mergePersistedAppStates', () => {
+    it('keeps the first saved terminal display baseline when two clients capture concurrently', () => {
+    const ancestor = createState({
+      rect: { x: 0, y: 0, width: 100, height: 100 },
+      nodeTitle: 'old',
+    })
+    const first = structuredClone(ancestor)
+    const second = structuredClone(ancestor)
+    const firstBaseline = createTerminalDisplayReference({
+      measurement: {
+        fontSize: 14,
+        fontFamily: 'monospace',
+        lineHeight: 20,
+        letterSpacing: 0,
+        cols: 80,
+        rows: 24,
+        cssCellWidth: 8.4,
+        cssCellHeight: 20,
+        effectiveDpr: 1,
+        windowDevicePixelRatio: 1,
+        visualViewportScale: null,
+        runtime: 'browser',
+        measuredAt: '2026-12-04T04:47:59.996Z',
+      },
+      rendererKind: 'dom',
+    })
+    const secondBaseline = createTerminalDisplayReference({
+      measurement: {
+        fontSize: 14,
+        fontFamily: 'monospace',
+        lineHeight: 20,
+        letterSpacing: 0,
+        cols: 80,
+        rows: 24,
+        cssCellWidth: 8.4,
+        cssCellHeight: 20,
+        effectiveDpr: 1,
+        windowDevicePixelRatio: 1,
+        visualViewportScale: null,
+        runtime: 'browser',
+        measuredAt: '2026-12-04T04:48:00.196Z',
+      },
+      rendererKind: 'dom',
+    })
+    first.settings = { ...first.settings, terminalDisplayReference: firstBaseline }
+    second.settings = { ...second.settings, terminalDisplayReference: secondBaseline }
+
+    // #911 I3: both captured from "no baseline"; the first writer's value wins so the
+    // loser stops re-asserting its own capture against a moving remote.
+    expect(
+      mergePersistedAppStates(first, second, ancestor).settings.terminalDisplayReference,
+    ).toEqual(firstBaseline)
+  })
+
+  it('still prefers the local baseline when recalibrating an existing one', () => {
+    const ancestor = createState({
+      rect: { x: 0, y: 0, width: 100, height: 100 },
+      nodeTitle: 'old',
+    })
+    const existingBaseline = createTerminalDisplayReference({
+      measurement: {
+        fontSize: 14,
+        fontFamily: 'monospace',
+        lineHeight: 20,
+        letterSpacing: 0,
+        cols: 80,
+        rows: 24,
+        cssCellWidth: 8.4,
+        cssCellHeight: 20,
+        effectiveDpr: 1,
+        windowDevicePixelRatio: 1,
+        visualViewportScale: null,
+        runtime: 'browser',
+        measuredAt: '2026-12-04T04:40:00.000Z',
+      },
+      rendererKind: 'dom',
+    })
+    ancestor.settings = { ...ancestor.settings, terminalDisplayReference: existingBaseline }
+    const latest = structuredClone(ancestor)
+    const local = structuredClone(ancestor)
+    const latestBaseline = createTerminalDisplayReference({
+      measurement: { ...existingBaseline.measurement, measuredAt: '2026-12-04T04:47:59.996Z' },
+      rendererKind: 'dom',
+    })
+    const localBaseline = createTerminalDisplayReference({
+      measurement: { ...existingBaseline.measurement, measuredAt: '2026-12-04T04:48:00.196Z' },
+      rendererKind: 'dom',
+    })
+    latest.settings = { ...latest.settings, terminalDisplayReference: latestBaseline }
+    local.settings = { ...local.settings, terminalDisplayReference: localBaseline }
+
+    // A deliberate recalibration race keeps the existing local-wins rule; first-wins
+    // applies only to the first capture, when the ancestor has no baseline.
+    expect(
+      mergePersistedAppStates(latest, local, ancestor).settings.terminalDisplayReference,
+    ).toEqual(localBaseline)
+  })
+
   it('keeps base space rect when local did not change it (snapshot-aware)', () => {
     const snapshotRect: WorkspaceSpaceRect = { x: 0, y: 0, width: 100, height: 100 }
     const expandedRect: WorkspaceSpaceRect = { x: 0, y: 0, width: 180, height: 120 }
