@@ -271,6 +271,33 @@ describe('useTerminalDisplayReferenceAutoCapture', () => {
     expect(nextSettings?.terminalDisplayReference).toBe(concurrentReference)
   })
 
+  it('does not recapture after a rebase delivers another client baseline for the same profile', async () => {
+    const settings = { ...DEFAULT_AGENT_SETTINGS, terminalDisplayReference: null }
+    const otherClientReference = {
+      version: 1 as const,
+      capture: { algorithmVersion: 1 as const, rendererKind: 'dom' as const },
+      measurement: createMeasurement({ effectiveDpr: 1, windowDevicePixelRatio: 1, cols: 99 }),
+    }
+    const setAgentSettings = vi.fn()
+    vi.mocked(measureTerminalDisplayReferenceBaseline).mockResolvedValue(createMeasurement())
+
+    const view = render(<Harness settings={settings} setAgentSettings={setAgentSettings} />)
+    await waitFor(() => expect(setAgentSettings).toHaveBeenCalledTimes(1))
+    expect(measureTerminalDisplayReferenceBaseline).toHaveBeenCalledTimes(1)
+
+    view.rerender(
+      <Harness
+        settings={{ ...settings, terminalDisplayReference: otherClientReference }}
+        setAgentSettings={setAgentSettings}
+      />,
+    )
+    window.dispatchEvent(new Event('resize'))
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    expect(measureTerminalDisplayReferenceBaseline).toHaveBeenCalledTimes(1)
+    expect(setAgentSettings).toHaveBeenCalledTimes(1)
+  })
+
   it('does not capture a shared reference when automatic alignment is disabled', () => {
     const settings = { ...DEFAULT_AGENT_SETTINGS, terminalDisplayReference: null }
     const setAgentSettings = vi.fn()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mergePersistedAppStates } from '@shared/sync/mergePersistedAppStates'
+import { mergePersistedAppStates } from '../../support/mergePersistedAppStatesForTest'
 import { DEFAULT_AGENT_SETTINGS } from '@contexts/settings/domain/agentSettings'
 import type {
   PersistedAppState,

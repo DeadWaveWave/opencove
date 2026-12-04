@@ -3,6 +3,7 @@ import { ensurePersistedWorkspace } from './ensure'
 import { canonicalContent } from '@shared/sync/mergeValue'
 import { normalizePersistedAppStateForMerge } from '@shared/sync/normalizePersistedAppStateForMerge'
 import { mergePersistedAppStates } from '@shared/sync/mergePersistedAppStates'
+import { mergeAgentSettings } from '@contexts/settings/domain'
 import { normalizeAgentSettings } from '@contexts/settings/domain/agentSettings'
 import type { PersistedAppState } from '../../types'
 import {
@@ -279,7 +280,7 @@ export function rebasePublication(
   if (!latest || !local || !ancestor) {
     throw new Error('Cannot reconcile the saved workspace.')
   }
-  const rebased = mergePersistedAppStates(latest, local, ancestor)
+  const rebased = mergePersistedAppStates(latest, local, ancestor, mergeAgentSettings)
   return filterRetiredManagedNodes({
     ...rebased,
     workspaces: rebased.workspaces

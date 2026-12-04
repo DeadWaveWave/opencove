@@ -12,7 +12,7 @@ import {
 } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/schedule'
 import type { PersistedAppState } from '../../../src/contexts/workspace/presentation/renderer/types'
 import type { SyncEventPayload } from '../../../src/shared/contracts/dto'
-import { mergePersistedAppStates } from '../../../src/shared/sync/mergePersistedAppStates'
+import { mergePersistedAppStates } from '../../support/mergePersistedAppStatesForTest'
 import { normalizePersistedAppStateForMerge } from '../../../src/shared/sync/normalizePersistedAppStateForMerge'
 import { normalizeAgentSettings } from '../../../src/contexts/settings/domain/agentSettings'
 

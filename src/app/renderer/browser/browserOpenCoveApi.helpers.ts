@@ -12,11 +12,19 @@ import {
   normalizeAgentSettings,
   type AgentSettings,
 } from '@contexts/settings/domain/agentSettings'
-import { mergePersistedAppStates } from '@shared/sync/mergePersistedAppStates'
+import { mergePersistedAppStates as mergePersistedAppStatesWithSettings } from '@shared/sync/mergePersistedAppStates'
+import { mergeAgentSettings } from '@contexts/settings/domain'
 import { canonicalizePersistedAppState as normalizeSharedPersistedAppStateForMerge } from '@shared/sync/canonicalizePersistedAppState'
 
 export type BrowserPersistedAppState = NormalizedPersistedAppStateContract<AgentSettings>
-export { mergePersistedAppStates }
+
+export function mergePersistedAppStates(
+  latest: BrowserPersistedAppState,
+  local: BrowserPersistedAppState,
+  ancestor: BrowserPersistedAppState | null,
+): BrowserPersistedAppState {
+  return mergePersistedAppStatesWithSettings(latest, local, ancestor, mergeAgentSettings)
+}
 
 export function normalizePersistedAppStateForMerge(
   value: unknown,

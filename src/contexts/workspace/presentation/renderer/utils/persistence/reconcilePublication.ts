@@ -9,6 +9,7 @@ import {
 import { persistenceWriteFailure } from '@shared/sync/persistenceWriteOutcome'
 import { normalizeAgentSettings } from '@contexts/settings/domain/agentSettings'
 import { mergePersistedAppStates } from '@shared/sync/mergePersistedAppStates'
+import { mergeAgentSettings } from '@contexts/settings/domain'
 import { normalizePersistedAppStateForMerge } from '@shared/sync/normalizePersistedAppStateForMerge'
 import type { PersistedAppState } from '../../types'
 import type { PersistWriteResult } from './types'
@@ -52,7 +53,7 @@ export async function publishSharedState(
         throw new Error('The saved workspace is not available yet.')
       }
       state = filterRetiredManagedNodes(
-        mergePersistedAppStates(latest, local, ancestor) as PersistedAppState,
+        mergePersistedAppStates(latest, local, ancestor, mergeAgentSettings) as PersistedAppState,
       )
       ancestorRaw = content(latest as PersistedAppState)
       if (content(state) === ancestorRaw) {
