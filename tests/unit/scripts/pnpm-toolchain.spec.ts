@@ -188,7 +188,7 @@ describe('pnpm setup in CI', () => {
 
   it('leaves Node.js to actions/setup-node, and the pnpm store cache to the composite action', () => {
     for (const name of workflowFiles) {
-      for (const job of jobs(read(name)).filter(job => COMPOSITE_USE.test(job.text))) {
+      for (const job of jobs(read(name)).filter(candidate => COMPOSITE_USE.test(candidate.text))) {
         const text = withoutComments(job.text)
         expect(text, `${name} ${job.name}`).toMatch(/uses: actions\/setup-node@/)
         expect(text, `${name} ${job.name}`).not.toMatch(/^\s+cache: pnpm\s*$/m)
