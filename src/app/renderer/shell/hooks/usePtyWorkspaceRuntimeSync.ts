@@ -287,7 +287,7 @@ export function usePtyWorkspaceRuntimeSync(): void {
             source: 'renderer-persistence',
             level: 'error',
             event: 'terminal-geometry-write-failed',
-            message: 'The compat write of a terminal geometry failed.',
+            message: 'The renderer's terminal geometry write failed.',
             details: { error: error instanceof Error ? error.message : String(error) },
           }),
         ).catch(() => undefined)
