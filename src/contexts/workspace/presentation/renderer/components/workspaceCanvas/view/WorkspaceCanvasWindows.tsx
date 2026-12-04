@@ -10,6 +10,7 @@ import {
   useCanvasUi,
   useCanvasWorktreeOperations,
   useCanvasUiCommands,
+  useCanvasWorkspaceId,
 } from '../../../store/canvasStoreContext'
 import type { CanvasUiState } from '../../../store/canvasStore.ui'
 import type { WorktreeOperationsState } from '../../../store/canvasSession.worktreeOperations'
@@ -44,6 +45,7 @@ export function WorkspaceCanvasWindows({
   const taskTitleProviderLabel = AGENT_PROVIDER_LABEL[resolveTaskTitleProvider(agentSettings)]
   const taskTitleModelLabel = resolveTaskTitleModel(agentSettings) ?? t('common.defaultModel')
   const ui = useCanvasUiCommands()
+  const workspaceId = useCanvasWorkspaceId()
   const { roles, tasks, spaces: spaceCommands, worktrees, drops, shell } = useCanvasCommands()
   // The archive flow completes after several awaits. The command is bound to the workspace of
   // this render, so its record lands in the workspace the flow started in (S9 of #647).
@@ -98,6 +100,7 @@ export function WorkspaceCanvasWindows({
         <SpaceWorktreeWindow
           key={operation.id}
           spaceId={operation.spaceId}
+          workspaceId={workspaceId}
           initialViewMode={operation.initialViewMode}
           anchor={operation.anchor}
           operationPhase={operation.phase}

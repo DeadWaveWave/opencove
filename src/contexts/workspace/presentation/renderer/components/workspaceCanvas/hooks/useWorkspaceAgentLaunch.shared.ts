@@ -1,4 +1,11 @@
-import { isAppErrorDescriptor } from '@shared/errors/appError'
+import { createAppError, isAppErrorDescriptor } from '@shared/errors/appError'
+import { terminalSpawnApplicationDescriptor } from '@shared/errors/terminalSpawnErrorReasons'
+import {
+  classifyPathWithinRoot,
+  isSameScopePath,
+  rebaseOntoRoot,
+} from '@shared/utils/mountPathScope'
+import { resolveBestMount } from './spaceMountLaunchContext'
 import { prepareManagedClaudeCreationIntent } from '../../../utils/managedClaudeCreation'
 import {
   ABSENT_MANAGED_CLAUDE_BINDING,
@@ -62,48 +69,6 @@ export function resolveAgentExecutableOverride(
   return resolveAgentExecutablePathOverride(agentSettings, provider)
 }
 
-export function normalizePathForMountComparison(path: string): string {
-  return path
-    .trim()
-    .replace(/[\\/]+$/, '')
-    .replace(/\\/g, '/')
-}
-
-function mountContainsPath(mountRootPath: string, targetPath: string): boolean {
-  const normalizedRoot = normalizePathForMountComparison(mountRootPath)
-  const normalizedTarget = normalizePathForMountComparison(targetPath)
-
-  if (normalizedRoot.length === 0 || normalizedTarget.length === 0) {
-    return false
-  }
-
-  return normalizedTarget === normalizedRoot || normalizedTarget.startsWith(`${normalizedRoot}/`)
-}
-
-export function resolveBestWorkspaceMount(
-  mounts: ListMountsResult['mounts'],
-  executionDirectory: string,
-): ListMountsResult['mounts'][number] | null {
-  if (!Array.isArray(mounts) || mounts.length === 0) {
-    return null
-  }
-
-  const normalizedDirectory = normalizePathForMountComparison(executionDirectory)
-  if (normalizedDirectory.length === 0) {
-    return mounts[0] ?? null
-  }
-
-  const matches = mounts
-    .filter(mount => mountContainsPath(mount.rootPath, normalizedDirectory))
-    .sort(
-      (a, b) =>
-        normalizePathForMountComparison(b.rootPath).length -
-        normalizePathForMountComparison(a.rootPath).length,
-    )
-
-  return matches[0] ?? null
-}
-
 async function listWorkspaceMounts(
   workspaceId: string,
 ): Promise<ListMountsResult['mounts'] | null> {
@@ -157,6 +122,19 @@ function updateSpaceTargetMountId({
   )
 }
 
+/**
+ * The directory on the mount root's own spelling when it is inside only by letter case (#894): the
+ * Main fence compares segments exactly, so the raw spelling would be refused there. An exact or
+ * outside directory is returned as it is.
+ */
+function onMountSpelling(
+  rootPath: string,
+  directory: string,
+  within = classifyPathWithinRoot(rootPath, directory),
+): string {
+  return (within === 'case_insensitive' ? rebaseOntoRoot(rootPath, directory) : null) ?? directory
+}
+
 export async function resolveWorkspaceAgentLaunchBinding({
   workspaceId,
   workspacePath,
@@ -177,11 +155,10 @@ export async function resolveWorkspaceAgentLaunchBinding({
   let mountId = currentMountId
   let nextExecutionDirectory = executionDirectory
   let mounts: ListMountsResult['mounts'] | null = null
-  const normalizedDirectory = normalizePathForMountComparison(executionDirectory)
-  const normalizedWorkspacePath = normalizePathForMountComparison(workspacePath)
+  const isWorkspaceDirectory =
+    executionDirectory.trim().length === 0 || isSameScopePath(executionDirectory, workspacePath)
   const usesProjectPlaceholder =
-    isAllocateProjectPlaceholderPath(workspacePath, workspaceId) &&
-    (normalizedDirectory.length === 0 || normalizedDirectory === normalizedWorkspacePath)
+    isAllocateProjectPlaceholderPath(workspacePath, workspaceId) && isWorkspaceDirectory
 
   try {
     mounts = await listWorkspaceMounts(workspaceId)
@@ -210,9 +187,16 @@ export async function resolveWorkspaceAgentLaunchBinding({
   const currentMount = mounts.find(mount => mount.mountId === mountId) ?? null
 
   if (currentMount) {
+    const within = classifyPathWithinRoot(currentMount.rootPath, nextExecutionDirectory)
+    // A Worker's folder is never launched from a directory outside its mount (#892).
+    if (currentMount.endpointId !== 'local' && !usesProjectPlaceholder && within === 'outside') {
+      throw createAppError(terminalSpawnApplicationDescriptor('space_outside_worker_mount'))
+    }
     return {
       mountId,
-      executionDirectory: usesProjectPlaceholder ? currentMount.rootPath : nextExecutionDirectory,
+      executionDirectory: usesProjectPlaceholder
+        ? currentMount.rootPath
+        : onMountSpelling(currentMount.rootPath, nextExecutionDirectory, within),
     }
   }
 
@@ -220,7 +204,7 @@ export async function resolveWorkspaceAgentLaunchBinding({
   // Match terminal launch semantics while preserving explicit worktree directories.
   const resolvedMount = usesProjectPlaceholder
     ? mounts[0]
-    : resolveBestWorkspaceMount(mounts, nextExecutionDirectory)
+    : resolveBestMount(mounts, nextExecutionDirectory)
   if (!resolvedMount) {
     return {
       mountId,
@@ -235,9 +219,9 @@ export async function resolveWorkspaceAgentLaunchBinding({
     updateSpaces,
   })
 
-  if (normalizedDirectory.length === 0 || normalizedDirectory === normalizedWorkspacePath) {
-    nextExecutionDirectory = resolvedMount.rootPath
-  }
+  nextExecutionDirectory = isWorkspaceDirectory
+    ? resolvedMount.rootPath
+    : onMountSpelling(resolvedMount.rootPath, nextExecutionDirectory)
 
   return {
     mountId,

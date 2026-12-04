@@ -12,7 +12,8 @@ export interface UpdateSpaceDirectoryOptions {
   targetMountId?: string | null
   /**
    * The project's mounts. With them, and no explicit `targetMountId`, a Space whose new directory is
-   * outside its local mount's root has no mount (the one mount invariant).
+   * outside its local mount's root has no mount (the one mount invariant). A remote binding is never
+   * cleared by a directory write.
    */
   mounts?: MountDto[]
 }
@@ -67,7 +68,6 @@ export function computeSpaceDirectoryUpdate<TSpace extends SpaceDirectoryRecord>
           space: { ...targetSpace, directoryPath },
           workspacePath,
           mounts: options.mounts,
-          remote: 'keep',
         }).repair?.targetMountId === null
       ? null
       : undefined

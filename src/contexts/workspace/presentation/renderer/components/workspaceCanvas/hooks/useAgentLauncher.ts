@@ -9,7 +9,11 @@ import {
 import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
 import type { AgentNodeData, Point, TerminalNodeData } from '../../../types'
 import { resolveLaunchedAgentResumeBinding } from '../../../utils/agentResumeBinding'
-import { resolveNodePlacementAnchorFromViewportCenter, toErrorMessage } from '../helpers'
+import {
+  resolveNodePlacementAnchorFromViewportCenter,
+  toErrorMessage,
+  toMountBindingFailureMessage,
+} from '../helpers'
 import type { CreateNodeInput, ShowWorkspaceCanvasMessage, WorkspaceCanvasProps } from '../types'
 import {
   assignNodeToSpaceAndExpand,
@@ -106,10 +110,7 @@ export function useWorkspaceCanvasAgentLauncher({
             mountQueryFailurePolicy: anchorSpace ? 'ignore' : 'throw',
           })
         } catch (error) {
-          onShowMessage?.(
-            t('messages.mountListFailed', { message: toErrorMessage(error) }),
-            'error',
-          )
+          onShowMessage?.(toMountBindingFailureMessage(error, t), 'error')
           return
         }
         const canvasNodeId = crypto.randomUUID()

@@ -10,6 +10,7 @@ import type {
   ListGitBranchesResult,
   ListGitWorktreesInput,
   ListGitWorktreesResult,
+  ListMountsResult,
   RemoveGitWorktreeInput,
   RemoveGitWorktreeResult,
   RenameGitBranchInput,
@@ -101,4 +102,34 @@ export function resolveGitWorktreeApiForMount(mountId: string | null): WorktreeA
   }
 
   return window.opencoveApi?.worktree ?? null
+}
+
+/** How long a window waits for the project's mounts before it carries on without them. */
+export const LIST_PROJECT_MOUNTS_TIMEOUT_MS = 3_000
+
+/**
+ * The project's mounts, or null when the control surface does not answer: it is absent, it fails, or
+ * it does not answer within `LIST_PROJECT_MOUNTS_TIMEOUT_MS`. "No answer" decides nothing.
+ */
+export async function listProjectMountsForWorktree(
+  workspaceId: string,
+): Promise<ListMountsResult['mounts'] | null> {
+  const invoke = resolveControlSurfaceInvoke()
+  if (!invoke) {
+    return null
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const result = await Promise.race([
+      invoke({ kind: 'query', id: 'mount.list', payload: { projectId: workspaceId } }),
+      new Promise<null>(resolve => {
+        timer = setTimeout(() => resolve(null), LIST_PROJECT_MOUNTS_TIMEOUT_MS)
+      }),
+    ])
+    return result ? (result as ListMountsResult).mounts : null
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
 }

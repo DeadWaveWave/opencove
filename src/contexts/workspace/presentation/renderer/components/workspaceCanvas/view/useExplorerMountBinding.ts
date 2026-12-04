@@ -80,7 +80,6 @@ export function useExplorerMountBinding({
           workspacePath,
           space: current,
           commitSpaceRepair: commit,
-          remote: 'keep',
         })
         next = result.mountsListed
           ? {

@@ -102,4 +102,59 @@ describe('TerminalNodeFrame recovery issue', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/original remote worker|原远程 Worker/i)
     expect(screen.queryByRole('button', { name: /retry|重试/i })).not.toBeInTheDocument()
   })
+
+  // N3 (L10): the Worker is fine, its mount does not hold the Space's folder; reconnecting cannot help.
+  it.each(['terminal', 'agent'] as const)(
+    'presents the outside-mount sentence for a %s node with no retry',
+    kind => {
+      const onReloadSession = vi.fn(async () => undefined)
+      render(
+        <TerminalNodeFrame
+          title="Remote window"
+          kind={kind}
+          isSelected={false}
+          isDragging={false}
+          status={null}
+          agentStateSource={null}
+          agentHookInstallState={null}
+          agentStateDegraded={false}
+          lastError={null}
+          recoveryIssue="space_outside_worker_mount"
+          sessionId=""
+          isTerminalHydrated={false}
+          transcriptRef={React.createRef<HTMLDivElement>()}
+          sizeStyle={{ width: 520, height: 360 }}
+          containerRef={React.createRef<HTMLDivElement>()}
+          handleTerminalBodyPointerDownCapture={vi.fn()}
+          handleTerminalBodyPointerMoveCapture={vi.fn()}
+          handleTerminalBodyPointerUp={vi.fn()}
+          consumeIgnoredTerminalBodyClick={vi.fn(() => false)}
+          onClose={vi.fn()}
+          onReloadSession={onReloadSession}
+          onRetryPreparation={onReloadSession}
+          find={{
+            isOpen: false,
+            query: '',
+            resultIndex: -1,
+            resultCount: 0,
+            caseSensitive: false,
+            useRegex: false,
+          }}
+          onFindQueryChange={vi.fn()}
+          onFindNext={vi.fn()}
+          onFindPrevious={vi.fn()}
+          onFindClose={vi.fn()}
+          onFindToggleCaseSensitive={vi.fn()}
+          onFindToggleUseRegex={vi.fn()}
+          handleResizePointerDown={vi.fn(() => vi.fn())}
+        />,
+      )
+
+      expect(screen.getByRole('status')).toHaveTextContent(
+        "This Space's folder is outside the Worker's mounted folder, so terminals and agents can't start in it. Add a mount for it on the Worker, or move the Space into a mounted folder.",
+      )
+      expect(screen.queryByRole('button', { name: /retry|重试/i })).not.toBeInTheDocument()
+      expect(screen.queryByText(/original remote worker|原远程 Worker/i)).not.toBeInTheDocument()
+    },
+  )
 })

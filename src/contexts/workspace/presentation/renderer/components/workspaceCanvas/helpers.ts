@@ -8,6 +8,10 @@ import {
   isAppErrorDescriptor,
   OpenCoveAppError,
 } from '@shared/errors/appError'
+import {
+  isSpaceOutsideWorkerMountError,
+  spaceOutsideWorkerMountMessageKey,
+} from '@shared/errors/terminalSpawnError'
 import type { Point, Size, TaskPriority, TerminalNodeData, WorkspaceSpaceState } from '../../types'
 import { providerTitlePrefix } from '../../utils/agentTitle'
 import { TASK_PRIORITIES } from './constants'
@@ -381,8 +385,28 @@ export function validateSpaceTransfer(
   return null
 }
 
+/**
+ * A launch binding that failed: the refusal for a Space outside its Worker's mount is its own
+ * sentence, anything else is a failure to load the mounts.
+ */
+export function toMountBindingFailureMessage(
+  error: unknown,
+  t: (
+    key: 'messages.spaceOutsideWorkerMount' | 'messages.mountListFailed',
+    options?: { message: string },
+  ) => string,
+): string {
+  return isSpaceOutsideWorkerMountError(error)
+    ? t('messages.spaceOutsideWorkerMount')
+    : t('messages.mountListFailed', { message: toErrorMessage(error) })
+}
+
 export function toErrorMessage(error: unknown): string {
   if (error instanceof OpenCoveAppError || isAppErrorDescriptor(error)) {
+    const outsideWorkerMountKey = spaceOutsideWorkerMountMessageKey(error)
+    if (outsideWorkerMountKey) {
+      return translate(outsideWorkerMountKey)
+    }
     if (error.code === 'agent.managed_launch_commit_failed') {
       return translate('messages.managedAgentLaunchUncertain')
     }

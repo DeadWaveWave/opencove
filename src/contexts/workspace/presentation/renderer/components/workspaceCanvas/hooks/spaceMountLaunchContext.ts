@@ -116,12 +116,13 @@ export async function resolveSpaceMountLaunchContext(options: {
   space: WorkspaceSpaceState | null
   commitSpaceRepair?: SpaceRepairCommitter
   fallbackToFirstMount?: boolean
-  remote?: 'keep'
 }): Promise<{
   space: WorkspaceSpaceState | null
   mount: MountDto | null
   mountId: string | null
   workingDirectory: string
+  /** False when a remote mount's Space directory is outside its root: refuse, never launch. */
+  withinMount: boolean
   /** False when `mount.list` was not asked or not available: no mount then means no answer. */
   mountsListed: boolean
 }> {
@@ -144,6 +145,7 @@ export async function resolveSpaceMountLaunchContext(options: {
       mountId: null,
       workingDirectory: fallbackWorkingDirectory,
       mountsListed: false,
+      withinMount: true,
     }
   }
 
@@ -159,6 +161,7 @@ export async function resolveSpaceMountLaunchContext(options: {
       mountId: null,
       workingDirectory: fallbackWorkingDirectory,
       mountsListed: false,
+      withinMount: true,
     }
   }
 
@@ -171,7 +174,6 @@ export async function resolveSpaceMountLaunchContext(options: {
     workspacePath: normalizedWorkspacePath,
     mounts,
     fallbackToFirstMount: options.fallbackToFirstMount,
-    remote: options.remote,
   })
   const repairedSpace = applySpaceMountRepair({
     space: options.space,
@@ -185,5 +187,6 @@ export async function resolveSpaceMountLaunchContext(options: {
     mountId: resolved.mount?.mountId ?? null,
     workingDirectory: resolved.workingDirectory,
     mountsListed: true,
+    withinMount: resolved.withinMount,
   }
 }
