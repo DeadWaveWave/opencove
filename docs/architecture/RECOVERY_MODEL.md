@@ -112,11 +112,17 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
 13. Agent 的退出事实（`status` 为 `exited`/`failed`、`exitCode`、`endedAt`）只由观察到该 PTY 退出的
     Worker 写入，且只写当时仍持有该 session 的节点；节点持有该 session 期间，renderer 的保存不得
     替换这些字段。旧 Worker 不声明 `features.agentExitObservationV1` 时由 renderer 兼容写入。
-14. 存活 session 的 `terminalGeometry` 只由提交该几何的 Worker（`PtyStreamHub`）写入共享文档：按 session
-    取最新值，经 400 ms trailing（首个脏项起最长 1 s）合并为一次 CAS 写，优雅关闭时在 store 关闭前
-    flush。Renderer 不写，也不改 store；旧 Worker 不声明 `features.terminalGeometryObservationV1` 时由
-    renderer 兼容写入。例外：hydration 可保存 prepare 结果里的几何，仅当文档没有该值时它才与文档不同
-    （live reattach 的 prepared 值可能比文档新，由下一次提交收敛）。
+14. 存活 session 的 `terminalGeometry` 只由提交该几何的 Worker（`PtyStreamHub`）根据观察写入共享文档：按
+    session 取最新值，经 400 ms trailing（首个脏项起最长 1 s）合并为一次 CAS 写；写失败或冲突耗尽的条目
+    在同一 timer 上重试（连续最多 5 次，之后等下一次已提交 state 的 `reconcile`）；优雅关闭时在 store
+    关闭前 flush（包括保留和失败的条目）。Renderer 不根据观察写入，也不改 store；旧 Worker 不声明
+    `features.terminalGeometryObservationV1` 时由 renderer 兼容写入。Renderer 只把 `terminalGeometry` 作为它
+    自己启动的 session 的启动输入写入，且只在这些路径上：创建、launch、relaunch、resume
+    （`useAgentNodeLifecycle`、`useRoleActions.run`、`useTaskActions.agentSession.{run,resume}`），
+    prepare/publish 投影（`runtimeSessionBinding.ts`，在共享 state 确认绑定前保留启动方的投影），以及
+    hydration 保存的 prepared 值（仅当文档没有该值时才与文档不同）。启动或 hydration 的值在合并中胜过
+    Worker 首次记录的值是已接受的竞态：尺寸在下一次提交前偏旧。只有拥有 PTY session 的 node kind
+    （`nodeKindHostsPtySession`）会被写，空白 `sessionId` 不匹配任何节点。
 
 ## Ownership Table
 

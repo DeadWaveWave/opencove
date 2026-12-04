@@ -308,7 +308,11 @@ Current geometry transaction:
   `onGeometryCommitted` (a throwing observer never affects the resize); `terminalGeometryRecorder`
   keeps the latest value per session, writes one CAS transaction after 400 ms of quiet (at most 1 s
   from the first dirty entry), keeps a session no node is bound to until a committed state binds it
-  (dropped on exit or TTL), and flushes before the store closes at shutdown. Renderers neither change
+  (dropped on exit or TTL), reschedules a failed write on the same timer (at most 5 failed drains in a
+  row, then it waits for the next committed state), and flushes retained and failed entries before the
+  store closes at shutdown. A renderer writes the field only as the launch input of a session it starts
+  (create, launch, relaunch, resume, the prepare/publish projection, hydration's prepared value), never
+  from an observation. Renderers neither change
   the document nor save on a `geometry` event while the Worker advertises
   `features.terminalGeometryObservationV1`; against an older Worker the compat writer
   (`legacyTerminalGeometryWriter.ts`) keeps the old write.
