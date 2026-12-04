@@ -1,8 +1,9 @@
 import './lib/isolateHostEnvironment.mjs'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
+import { resolvePnpmCommand } from './lib/pnpm-command.mjs'
 
-const PNPM_COMMAND = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+const PNPM_COMMAND = resolvePnpmCommand()
 
 export function isTruthyEnv(rawValue) {
   if (!rawValue) {

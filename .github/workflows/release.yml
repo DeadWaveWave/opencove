@@ -82,8 +82,17 @@ jobs:
           ref: ${{ env.OPENCOVE_RELEASE_TARGET }}
           fetch-depth: 0
 
+      # Not the local setup-pnpm action: this job builds OPENCOVE_RELEASE_TARGET, which can be a
+      # commit older than that action, and a local action is read from the checked-out tree. The
+      # inputs equal the action's (the pnpm-toolchain spec pins that); the cache is off because a
+      # release job runs once per tag and would only fill the repository cache.
       - name: Install pnpm
-        uses: ./.github/actions/setup-pnpm
+        uses: pnpm/setup@v3
+        with:
+          version: 12.26.0
+          install: 'false'
+          cache: 'false'
+          node-version-file: 'false'
 
       - name: Setup Node.js
         uses: actions/setup-node@v7

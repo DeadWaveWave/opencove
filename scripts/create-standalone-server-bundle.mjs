@@ -11,6 +11,7 @@ import {
   resolveNativeModuleRebuildTargets,
   resolveOptionalNativeExecutables,
 } from './lib/standalone-native-modules.mjs'
+import { resolvePnpmCommand } from './lib/pnpm-command.mjs'
 
 const rootDir = resolve(import.meta.dirname, '..')
 const distDir = resolve(rootDir, 'dist')
@@ -237,7 +238,7 @@ async function rebuildAndVerifyNativeModules({
 
     await Promise.all(resolveOptionalNativeExecutables({ appRoot }).map(path => chmod(path, 0o755)))
   } finally {
-    const pnpmCommand = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+    const pnpmCommand = resolvePnpmCommand()
     runChecked(pnpmCommand, ['exec', 'electron-builder', 'install-app-deps'], {
       cwd: rootDir,
       env: process.env,

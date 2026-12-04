@@ -2,8 +2,9 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
+import { resolvePnpmCommand } from './lib/pnpm-command.mjs'
 
-const PNPM_COMMAND = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+const PNPM_COMMAND = resolvePnpmCommand()
 
 const CHECKED_EXTENSIONS = new Set([
   '.ts',

@@ -119,85 +119,331 @@ describe('pnpm toolchain pin', () => {
   })
 })
 
-describe('pnpm setup in CI', () => {
-  const COMPOSITE = '.github/actions/setup-pnpm'
-  const COMPOSITE_USE = /^\s+uses: \.\/\.github\/actions\/setup-pnpm\s*$/m
+// --- pnpm setup in CI -----------------------------------------------------------------------
+// The workflow and action files are matched as text, not parsed: the `yaml` package is not a direct
+// dependency, and adding it rewrites unrelated lockfile peer suffixes. Each matcher below has a
+// fixture test for the form that once slipped past it.
 
-  // Every file under .github (workflows, composite actions) except the one composite action.
-  const githubFiles = walk('.github', path => /\.ya?ml$/.test(path))
+const COMPOSITE = '.github/actions/setup-pnpm'
+const COMPOSITE_USE = './.github/actions/setup-pnpm'
 
-  // Jobs of a workflow file: the text of each two-space-indented key under `jobs:`.
-  function jobs(workflow: string): Array<{ name: string; text: string }> {
-    const body = workflow.split(/^jobs:\s*$/m)[1] ?? ''
-    return body
-      .split(/\n(?= {2}[A-Za-z0-9_-]+:[ \t]*$)/m)
-      .map(text => ({ name: text.trim().split('\n')[0]!.trim().replace(/:$/, ''), text }))
-      .filter(job => job.name !== '')
+const withoutComments = (text: string): string =>
+  text.replace(/^[ \t]*#.*$/gm, '').replace(/[ \t]+#[^\n'"]*$/gm, '')
+
+// Every `uses:` value: block or flow mapping, quoted or not, any case of the key.
+function usesValues(text: string): string[] {
+  const values: string[] = []
+  for (const match of withoutComments(text).matchAll(
+    /['"]?\buses['"]?[ \t]*:[ \t]*['"]?([^\s'",}]+)/gi,
+  )) {
+    values.push(match[1]!)
   }
+  return values
+}
 
-  const withoutComments = (text: string): string => text.replace(/^\s*#.*$/gm, '')
+const isPnpmSetupUse = (value: string): boolean => /^pnpm\/(?:action-)?setup(?:@|$)/i.test(value)
+
+// Whether text runs pnpm: `pnpm <word>`, `pnpx`, `npx pnpm@x`, or `pnpm` ending a line or a `\`
+// continuation. Step names, descriptions and `uses:` values are not commands.
+function runsPnpm(text: string): boolean {
+  const commands = withoutComments(text)
+    .replace(/^[ \t]*(?:-[ \t]+)?(?:name|description|uses)[ \t]*:.*$/gim, '')
+    .replace(/^[ \t]*(?:-[ \t]+)?['"]uses['"].*$/gim, '')
+  return /(?<![\w/.@-])(?:pnpm|pnpx)(?:@[\w.-]+)?(?=[ \t]+[\w:@./-]|[ \t]*\\?$|["'`])/m.test(
+    commands,
+  )
+}
+
+function jobsOf(workflow: string): Array<{ name: string; text: string }> {
+  const body = workflow.split(/^jobs:[ \t]*(?:#.*)?$/m)[1] ?? ''
+  return body
+    .split(/\n(?= {2}['"]?[A-Za-z0-9_-]+['"]?:[ \t]*(?:#.*)?$)/m)
+    .map(text => ({
+      name: text
+        .trim()
+        .split('\n')[0]!
+        .replace(/[ \t]+#.*$/, '')
+        .replace(/['":\s]/g, ''),
+      text,
+    }))
+    .filter(job => job.name !== '')
+}
+
+// The step texts of one job or composite action, in order.
+function stepsOf(text: string): string[] {
+  const at = text.search(/^ *steps:[ \t]*$/m)
+  if (at === -1) {
+    return []
+  }
+  const rest = text.slice(at).split('\n').slice(1)
+  const indent = rest.find(line => /^ *- /.test(line))?.match(/^ */)![0].length ?? 0
+  const steps: string[] = []
+  for (const line of rest) {
+    if (new RegExp(`^ {${indent}}- `).test(line)) {
+      steps.push(line)
+    } else if (steps.length > 0) {
+      steps[steps.length - 1] += `\n${line}`
+    }
+  }
+  return steps
+}
+
+const githubFiles = walk('.github', path => /\.ya?ml$/.test(path))
+const compositeFiles = githubFiles.filter(path =>
+  /^\.github\/actions\/[^/]+\/action\.ya?ml$/.test(path),
+)
+const compositeRunsPnpm = new Map(
+  compositeFiles.map(path => [`./${path.replace(/\/action\.ya?ml$/, '')}`, runsPnpm(read(path))]),
+)
+
+// A job's problems with pnpm setup, as messages; empty when the job is fine.
+function setupProblems(jobText: string): string[] {
+  const steps = stepsOf(jobText)
+  const isSetup = (step: string) =>
+    usesValues(step).some(value => value === COMPOSITE_USE || isPnpmSetupUse(value))
+  const usesPnpm = (step: string) =>
+    runsPnpm(step) ||
+    usesValues(step).some(value => compositeRunsPnpm.get(value.replace(/\/$/, '')) === true)
+  const setup = steps.findIndex(isSetup)
+  const first = steps.findIndex(step => !isSetup(step) && usesPnpm(step))
+  const checkout = steps.findIndex(step =>
+    usesValues(step).some(value => /^actions\/checkout@/i.test(value)),
+  )
+  const problems: string[] = []
+  if (first !== -1 && setup === -1) {
+    problems.push('runs pnpm without setting it up')
+  }
+  if (first !== -1 && setup > first) {
+    problems.push('sets pnpm up after using it')
+  }
+  if (setup !== -1 && (checkout === -1 || checkout > setup)) {
+    problems.push('sets pnpm up before actions/checkout')
+  }
+  return problems
+}
+
+// The value of `key:` inside a step, without surrounding quotes or a trailing comment.
+function stepWith(step: string, key: string): string | undefined {
+  const raw = step.match(new RegExp(`^[ \\t]+['"]?${key}['"]?[ \\t]*:[ \\t]*(.*)$`, 'mi'))?.[1]
+  if (raw === undefined) {
+    return undefined
+  }
+  const value = raw.replace(/[ \t]+#.*$/, '').trim()
+  return value.replace(/^(['"])(.*)\1$/, '$2')
+}
+
+describe('pnpm setup matchers (fixtures for forms that slipped past them)', () => {
+  it('finds a direct pnpm setup use however it is written', () => {
+    for (const line of [
+      '- uses: pnpm/action-setup@v6',
+      '- uses: "pnpm/action-setup@v6"',
+      "- uses: 'pnpm/setup@v3'",
+      '- USES: PNPM/Action-Setup@v6',
+      '- { uses: pnpm/action-setup@v6 }',
+      '- "uses": pnpm/setup@v3 # note',
+    ]) {
+      expect(usesValues(line).some(isPnpmSetupUse), line).toBe(true)
+    }
+    expect(usesValues('- uses: ./.github/actions/setup-pnpm').some(isPnpmSetupUse)).toBe(false)
+  })
+
+  it('recognises a command that runs pnpm', () => {
+    for (const run of [
+      'run: pnpm install',
+      'run: npx pnpm@12.26.0 install',
+      'run: npx -y pnpm@12.26.0 why yaml',
+      'run: pnpx vitest',
+      'run: |\n  echo hi\n  pnpm',
+      'run: pnpm \\\n  install',
+    ]) {
+      expect(runsPnpm(run), run).toBe(true)
+    }
+    for (const text of [
+      '- name: Install pnpm',
+      '- uses: ./.github/actions/setup-pnpm',
+      '# pnpm install',
+    ]) {
+      expect(runsPnpm(text), text).toBe(false)
+    }
+  })
+
+  it('splits jobs whose key carries a comment or quotes', () => {
+    const workflow =
+      "jobs:\n  a: # note\n    steps: []\n  'b':\n    steps: []\n  c:\n    steps: []\n"
+    expect(jobsOf(workflow).map(job => job.name)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('reads setup order, the checkout and composites that run pnpm', () => {
+    const checkout = '      - uses: actions/checkout@v7\n'
+    const setup = `      - uses: ${COMPOSITE_USE}\n`
+    const install = '      - run: pnpm install\n'
+    const job = (...steps: string[]) => `    steps:\n${steps.join('')}`
+    expect(setupProblems(job(checkout, setup, install))).toEqual([])
+    expect(setupProblems(job(checkout, install))).toEqual(['runs pnpm without setting it up'])
+    expect(setupProblems(job(checkout, install, setup))).toEqual(['sets pnpm up after using it'])
+    expect(setupProblems(job(setup, checkout, install))).toEqual([
+      'sets pnpm up before actions/checkout',
+    ])
+    expect(
+      setupProblems(job(checkout, setup, install.replace('pnpm install', 'npx pnpm@12 install'))),
+    ).toEqual([])
+    expect(setupProblems(job(checkout, '      - run: npx pnpm@12 install\n'))).toEqual([
+      'runs pnpm without setting it up',
+    ])
+    expect(
+      setupProblems(
+        job(checkout, '      - uses: ./.github/actions/install-playwright-browsers\n', setup),
+      ),
+    ).toEqual(['sets pnpm up after using it'])
+  })
+
+  it('reads a quoted cache: pnpm and quoted with-values', () => {
+    expect(/^\s+cache\s*:\s*['"]?pnpm['"]?\s*$/im.test('  cache: "pnpm"')).toBe(true)
+    expect(stepWith("      save-cache: 'true' # why", 'save-cache')).toBe('true')
+    expect(stepWith('      "version": 12.26.0', 'version')).toBe('12.26.0')
+  })
+})
+
+describe('pnpm setup in CI', () => {
+  // Every workflow job that runs pnpm: all of them call the composite, except the release build.
+  const EXPECTED_PNPM_JOBS = [
+    'ci.yml:ci-macos',
+    'ci.yml:ci-ubuntu',
+    'ci.yml:e2e-ubuntu',
+    'ci.yml:macos-platform',
+    'ci.yml:platform-e2e-windows',
+    'ci.yml:unit-ubuntu',
+    'ci.yml:web-canvas-continuity-ubuntu',
+    'release.yml:build',
+  ]
+  // The one job that sets pnpm up without the composite (it may build a ref older than the action).
+  const DIRECT_JOB = 'release.yml:build'
+  // The jobs that save the pnpm store: one per OS, on main only.
+  const EXPECTED_SAVE_JOBS = ['ci.yml:ci-macos', 'ci.yml:ci-ubuntu', 'ci.yml:platform-e2e-windows']
+
+  const allJobs = workflowFiles.flatMap(name =>
+    jobsOf(read(name)).map(job => ({ id: `${name.replace(/^.*\//, '')}:${job.name}`, ...job })),
+  )
+  const composite = read(`${COMPOSITE}/action.yml`)
+  const compositeStep = stepsOf(composite)[0]!
 
   it('puts pnpm itself in one composite action, from pnpm/setup, with no runtime install', () => {
-    const action = read(`${COMPOSITE}/action.yml`)
-    expect(action).toMatch(/uses: pnpm\/setup@v3\s*$/m)
-    expect(action).toMatch(/^\s+install: 'false'\s*$/m)
-    expect(action).toMatch(/^\s+cache: 'true'\s*$/m)
+    expect(usesValues(composite)).toContain('pnpm/setup@v3')
+    expect(stepWith(compositeStep, 'install')).toBe('false')
+    expect(stepWith(compositeStep, 'cache')).toBe('true')
     // .nvmrc would otherwise make pnpm/setup install Node.js; actions/setup-node owns Node.js.
-    expect(action).toMatch(/^\s+node-version-file: 'false'\s*$/m)
-    expect(withoutComments(action)).not.toMatch(/^\s+runtime:/m)
-    expect(withoutComments(action)).not.toMatch(/\bnpm install|\bnpx /)
+    expect(stepWith(compositeStep, 'node-version-file')).toBe('false')
+    expect(withoutComments(composite)).not.toMatch(/^\s+runtime:/m)
+    expect(withoutComments(composite)).not.toMatch(/\bnpm install|\bnpx /)
   })
 
   it('pins the same exact pnpm in the composite action as in packageManager', () => {
     const pinned = packageJson.packageManager?.replace('pnpm@', '')
     expect(pinned).toMatch(/^\d+\.\d+\.\d+$/)
-    expect(read(`${COMPOSITE}/action.yml`)).toMatch(
-      new RegExp(`^\\s+version: '?${pinned!.replace(/\./g, '\\.')}'?\\s*$`, 'm'),
+    expect(stepWith(compositeStep, 'version')).toBe(pinned)
+  })
+
+  it('allows the release build as the only direct pnpm/setup use, with the composite inputs', () => {
+    const direct: string[] = []
+    for (const name of githubFiles.filter(path => !path.startsWith(`${COMPOSITE}/`))) {
+      const file = name.replace(/^.*\//, '')
+      for (const job of jobsOf(read(name)).filter(candidate => candidate.text.includes('pnpm'))) {
+        if (stepsOf(job.text).some(step => usesValues(step).some(isPnpmSetupUse))) {
+          direct.push(`${file}:${job.name}`)
+        }
+      }
+      // A direct use anywhere else, outside a parsed job (a composite action, a stray step).
+      if (!name.startsWith('.github/workflows/')) {
+        expect(usesValues(read(name)).filter(isPnpmSetupUse), name).toEqual([])
+      }
+    }
+    expect(direct).toEqual([DIRECT_JOB])
+    const release = jobsOf(read('.github/workflows/release.yml')).find(job => job.name === 'build')!
+    const step = stepsOf(release.text).find(candidate =>
+      usesValues(candidate).some(isPnpmSetupUse),
+    )!
+    expect(usesValues(step)).toContain('pnpm/setup@v3')
+    for (const key of ['version', 'install', 'node-version-file']) {
+      expect(stepWith(step, key), key).toBe(stepWith(compositeStep, key))
+    }
+    expect(stepWith(step, 'cache')).toBe('false')
+  })
+
+  it('has exactly the expected jobs run pnpm, each setting it up first, after checkout', () => {
+    const running = allJobs
+      .filter(job =>
+        stepsOf(job.text).some(
+          step =>
+            runsPnpm(step) || usesValues(step).some(value => compositeRunsPnpm.get(value) === true),
+        ),
+      )
+      .map(job => job.id)
+      .sort()
+    expect(running).toEqual(EXPECTED_PNPM_JOBS)
+    for (const job of allJobs.filter(candidate => running.includes(candidate.id))) {
+      expect(setupProblems(job.text), job.id).toEqual([])
+      const viaComposite = stepsOf(job.text).some(step => usesValues(step).includes(COMPOSITE_USE))
+      expect(viaComposite, job.id).toBe(job.id !== DIRECT_JOB)
+    }
+  })
+
+  it('has no composite action that runs pnpm without a setup-pnpm step ahead of it in its callers', () => {
+    expect(compositeFiles.length).toBeGreaterThanOrEqual(2)
+    expect([...compositeRunsPnpm].filter(([, runs]) => runs).map(([path]) => path)).toContain(
+      './.github/actions/install-playwright-browsers',
     )
   })
 
-  it('has no other file install pnpm: no direct pnpm/action-setup or pnpm/setup use', () => {
-    const others = githubFiles.filter(path => !path.startsWith(`${COMPOSITE}/`))
-    expect(others.length).toBeGreaterThan(3)
-    for (const name of others) {
-      expect(withoutComments(read(name)), name).not.toMatch(/uses:\s*pnpm\/(?:action-)?setup/)
-    }
-  })
-
-  it('has every workflow job that runs pnpm call the composite action first', () => {
-    let checked = 0
-    for (const name of workflowFiles) {
-      for (const job of jobs(read(name))) {
-        // Only the steps count: a matrix entry such as `build_command: pnpm build:win` comes first.
-        const text = withoutComments(job.text.slice(Math.max(0, job.text.search(/^ {4}steps:/m))))
-        const firstPnpm = text.search(/(?<![\w/-])pnpm[ \t]+[a-z:-]/)
-        const setup = text.search(COMPOSITE_USE)
-        if (firstPnpm === -1) {
-          continue
-        }
-        checked += 1
-        expect(
-          setup,
-          `${name} job ${job.name} runs pnpm without the composite action`,
-        ).toBeGreaterThan(-1)
-        expect(setup, `${name} job ${job.name} sets pnpm up after using it`).toBeLessThan(firstPnpm)
-      }
-    }
-    expect(checked).toBeGreaterThanOrEqual(7)
-  })
-
   it('leaves Node.js to actions/setup-node, and the pnpm store cache to the composite action', () => {
-    for (const name of workflowFiles) {
-      for (const job of jobs(read(name)).filter(candidate => COMPOSITE_USE.test(candidate.text))) {
-        const text = withoutComments(job.text)
-        expect(text, `${name} ${job.name}`).toMatch(/uses: actions\/setup-node@/)
-        expect(text, `${name} ${job.name}`).not.toMatch(/^\s+cache: pnpm\s*$/m)
+    for (const job of allJobs.filter(candidate =>
+      stepsOf(candidate.text).some(step => usesValues(step).includes(COMPOSITE_USE)),
+    )) {
+      const text = withoutComments(job.text)
+      expect(text, job.id).toMatch(/uses: actions\/setup-node@/)
+      expect(text, job.id).not.toMatch(/^\s+['"]?cache['"]?\s*:\s*['"]?pnpm['"]?\s*$/im)
+    }
+  })
+
+  it('saves the pnpm store from one job per OS, on main only, and nowhere by default', () => {
+    expect(stepWith(composite.slice(composite.indexOf('save-cache:')), 'default')).toBe('false')
+    expect(stepWith(compositeStep, 'save-cache')).toBe('${{ inputs.save-cache }}')
+    const saving: string[] = []
+    for (const job of allJobs) {
+      for (const step of stepsOf(job.text).filter(candidate =>
+        usesValues(candidate).includes(COMPOSITE_USE),
+      )) {
+        const value = stepWith(step, 'save-cache')
+        if (value !== undefined) {
+          saving.push(job.id)
+          expect(value, job.id).toContain("github.ref == 'refs/heads/main'")
+        }
       }
     }
+    expect(saving.sort()).toEqual(EXPECTED_SAVE_JOBS)
+    const macos = allJobs.find(job => job.id === 'ci.yml:ci-macos')!
+    expect(
+      stepWith(stepsOf(macos.text).find(step => step.includes(COMPOSITE_USE))!, 'save-cache'),
+    ).toContain('matrix.shard == 1')
   })
 
   it('does not let a script run start an install: pnpm warns about a stale node_modules', () => {
     expect(read('pnpm-workspace.yaml')).toMatch(/^verifyDepsBeforeRun: warn\s*$/m)
+  })
+
+  it('lets Dependabot see the composite actions', () => {
+    expect(read('.github/dependabot.yml')).toMatch(
+      /package-ecosystem: 'github-actions'[\s\S]*?directories:\s*\n\s*- '\/'\s*\n\s*- '\/\.github\/actions\/\*'/,
+    )
+  })
+
+  it('names pnpm.exe or pnpm.cmd only in the pnpm command helper', () => {
+    const sources = walk('scripts', path => /\.[cm]?[jt]s$/.test(path)).filter(
+      path => path !== join('scripts', 'lib', 'pnpm-command.mjs'),
+    )
+    expect(sources.length).toBeGreaterThan(50)
+    for (const name of sources) {
+      expect(read(name), name).not.toMatch(/pnpm\.(?:cmd|exe)/)
+    }
   })
 })
 

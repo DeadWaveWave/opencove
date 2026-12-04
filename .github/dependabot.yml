@@ -80,7 +80,11 @@ updates:
 
   # GitHub Actions 检查（同样按月集中，并合并成单个 PR）
   - package-ecosystem: 'github-actions'
-    directory: '/'
+    # Dependabot reads the workflows from '/', and composite actions only from the directories
+    # listed here (globs are allowed in `directories`; `directory` takes no glob).
+    directories:
+      - '/'
+      - '/.github/actions/*'
     schedule:
       interval: 'monthly'
       day: 'monday'

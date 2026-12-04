@@ -7,8 +7,9 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
+import { resolvePnpmCommand } from './lib/pnpm-command.mjs'
 
-const PNPM_COMMAND = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+const PNPM_COMMAND = resolvePnpmCommand()
 
 function isTruthyEnv(rawValue) {
   if (!rawValue) {

@@ -1,3 +1,5 @@
+import { resolvePnpmCommand } from './pnpm-command.mjs'
+
 const MACOS_ONLY_E2E = /^tests\/e2e\/[^/]+\.mac\.spec\.ts$/
 
 // The E2E files the macOS job of every CI run executes: each tracked macOS-only file plus the
@@ -21,7 +23,7 @@ export function runSelectedE2E({
   env = process.env,
   platform = process.platform,
 }) {
-  const result = spawnSyncImpl(platform === 'win32' ? 'pnpm.cmd' : 'pnpm', ['test:e2e', ...tests], {
+  const result = spawnSyncImpl(resolvePnpmCommand({ platform, env }), ['test:e2e', ...tests], {
     env,
     shell: platform === 'win32',
     stdio: 'inherit',

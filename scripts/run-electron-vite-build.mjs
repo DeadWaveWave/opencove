@@ -2,8 +2,9 @@
 
 import { spawn } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
+import { resolvePnpmCommand } from './lib/pnpm-command.mjs'
 
-const PNPM_COMMAND = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+const PNPM_COMMAND = resolvePnpmCommand()
 const DEFAULT_MAX_OLD_SPACE_SIZE_MB = 4096
 const MAX_OLD_SPACE_SIZE_PATTERN = /(?:^|\s)--max-old-space-size(?:=|\s+)\d+(?=\s|$)/
 

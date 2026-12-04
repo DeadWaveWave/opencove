@@ -26,6 +26,8 @@ jobs:
 
       - name: Install pnpm
         uses: ./.github/actions/setup-pnpm
+        with:
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -363,6 +365,8 @@ jobs:
 
       - name: Install pnpm
         uses: ./.github/actions/setup-pnpm
+        with:
+          save-cache: ${{ github.ref == 'refs/heads/main' && matrix.shard == 1 }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -488,6 +492,8 @@ jobs:
 
       - name: Install pnpm
         uses: ./.github/actions/setup-pnpm
+        with:
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
