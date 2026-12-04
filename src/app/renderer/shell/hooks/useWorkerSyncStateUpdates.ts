@@ -273,16 +273,11 @@ export function useWorkerSyncStateUpdates(options: { enabled: boolean }): void {
         if (!active) {
           return
         }
-        if (!localWriteSucceeded) {
-          // Keep the refresh pending for a successful local publication, without
-          // retrying failed IO in a timer loop or replacing the unsaved edit.
-          needsFullRefreshRef.current = true
-          pendingFullRefreshRevisionRef.current = Math.max(
-            pendingFullRefreshRevisionRef.current ?? 0,
-            targetRevision,
-          )
-          return
-        }
+        // #911 I1: a failed local save must not stop pulling shared revisions. The
+        // flush is still awaited so an in-flight write settles before the read, but
+        // a failed flush no longer blocks the read: the unsaved edit is rebased onto
+        // the canonical snapshot below instead of freezing this client until its
+        // next local save (which a passive client never makes).
         const beforeRead = useAppStore.getState()
         const signatureAtRead = canonicalContent(
           toPersistedState(
@@ -321,7 +316,12 @@ export function useWorkerSyncStateUpdates(options: { enabled: boolean }): void {
         }
         if (
           (demand && demand.reason !== 'connect' && getSyncedPersistedState()) ||
-          getPendingPublication()
+          getPendingPublication() ||
+          // #911 I1: the flush above failed, so the unsaved edit is still in the
+          // store with no pending publication to rebase it; rebase it here rather
+          // than applying the canonical snapshot over it. Connect refreshes keep
+          // their metadata-only rebase, which reconciles internally.
+          (!localWriteSucceeded && demand?.reason !== 'connect')
         ) {
           persisted = reconcileCanonicalPublication(persisted, currentPersisted)
         } else if (demand?.reason === 'connect' && getSyncedPersistedState()) {
