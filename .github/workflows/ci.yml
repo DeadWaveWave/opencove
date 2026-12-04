@@ -472,7 +472,7 @@ jobs:
 
       - name: Download E2E durations
         continue-on-error: true
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           pattern: e2e-durations-*
           path: artifacts/e2e-durations
