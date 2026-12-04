@@ -40,8 +40,19 @@ function fixture(terminalFontSize?: number) {
     expectedDirectory: '/repo',
     startedAt: '2026-11-10',
   }))
-  const runtime = { launchAgent: vi.fn(), spawnTerminal, killSession: vi.fn() }
-  return { store, locatorDeps, runtime, spawnTerminal }
+  const launchAgent = vi.fn(async () => ({
+    sessionId: 'agent-session',
+    provider: 'codex' as const,
+    prompt: '',
+    model: null,
+    effectiveModel: null,
+    executionDirectory: '/repo',
+    expectedDirectory: '/repo',
+    startedAt: '2026-11-10',
+    workerBinding: { endpointId: 'local', mountId: null },
+  }))
+  const runtime = { launchAgent, spawnTerminal, killSession: vi.fn() }
+  return { store, locatorDeps, runtime, spawnTerminal, launchAgent }
 }
 
 it('spawns a CLI-created terminal at the estimate for its frame and font (#905)', async () => {
@@ -80,6 +91,69 @@ it('estimates the CLI terminal size from the terminal font size setting (#905)',
 
   // At font 20 a cell is 12 x 23 px: (720 - 26) / 12 = 57.8 and (500 - 50) / 23 = 19.6.
   expect(f.spawnTerminal.mock.calls[0]?.[2]).toEqual({ cols: 57, rows: 19 })
+})
+
+async function createAgentAt(f: ReturnType<typeof fixture>) {
+  await createNodeForNodeControl({
+    store: f.store,
+    locatorDeps: f.locatorDeps,
+    runtime: f.runtime,
+    now: new Date(),
+    input: {
+      kind: 'agent',
+      space: { kind: 'spaceId', spaceId: 'space' },
+      frame: { width: 760, height: 540 },
+    },
+  })
+  return f.launchAgent.mock.calls[0] as unknown as unknown[]
+}
+
+it('launches a CLI-created agent at the estimate for its clamped frame at font 13 (#905)', async () => {
+  const f = fixture()
+  // The 760 x 540 frame is clamped to the agent range (400 x 520 to 720 x 1040): 720 x 540.
+  // (720 - 26) / (13 * 0.6) = 88.97 and (540 - 50) / (13 * 1.15) = 32.8.
+  expect((await createAgentAt(f))[2]).toEqual({ cols: 88, rows: 32 })
+})
+
+it('launches a CLI-created agent at the estimate for the terminal font size setting (#905)', async () => {
+  const f = fixture(20)
+  // The same 720 x 540 frame at font 20, a 12 x 23 px cell: (720 - 26) / 12 = 57.8 and
+  // (540 - 50) / 23 = 21.3.
+  expect((await createAgentAt(f))[2]).toEqual({ cols: 57, rows: 21 })
+})
+
+it('sends the resolved agent size in both launch payloads', async () => {
+  for (const mount of [null, { mountId: 'mount-1' }]) {
+    const invoke = vi.fn(async () => ({
+      ok: true as const,
+      value: { sessionId: 'session', provider: 'codex', executionContext: {} },
+    }))
+    const deps = createRuntimeDeps(
+      { invoke } as never,
+      { now: () => new Date() } as never,
+      undefined,
+    )
+
+    await deps.launchAgent(
+      {
+        workspace: { id: 'project' },
+        space: { id: 'space' },
+        endpoint: { kind: 'local' },
+        mount,
+        workingDirectory: '/repo',
+      } as never,
+      { prompt: '', provider: 'codex', model: null } as never,
+      { cols: 88, rows: 32 },
+    )
+
+    expect(invoke).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        id: mount ? 'session.launchAgentInMount' : 'session.launchAgent',
+        payload: expect.objectContaining({ cols: 88, rows: 32 }),
+      }),
+    )
+  }
 })
 
 it('sends the resolved size to the PTY instead of 80 x 24', async () => {

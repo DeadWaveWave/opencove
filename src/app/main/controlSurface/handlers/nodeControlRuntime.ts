@@ -128,7 +128,7 @@ export function createRuntimeDeps(
       }
       await ctx.validateNodeTarget?.(target)
     },
-    launchAgent: async (resolved, data) => {
+    launchAgent: async (resolved, data, geometry) => {
       const spawnContext = {
         ...ctx,
         clientFeatures: { managedClaudeResumeBindingV1: true as const },
@@ -152,6 +152,8 @@ export function createRuntimeDeps(
             prompt: data.prompt,
             provider: data.provider,
             model: data.model,
+            cols: geometry.cols,
+            rows: geometry.rows,
             ...(data.agentFullAccess === undefined
               ? {}
               : { agentFullAccess: data.agentFullAccess }),
@@ -161,6 +163,8 @@ export function createRuntimeDeps(
             prompt: data.prompt,
             provider: data.provider,
             model: data.model,
+            cols: geometry.cols,
+            rows: geometry.rows,
             ...(data.agentFullAccess === undefined
               ? {}
               : { agentFullAccess: data.agentFullAccess }),
