@@ -3,6 +3,7 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { createTestUserDataDir, launchApp, seedWorkspaceState } from './workspace-canvas.helpers'
+import { expectBodyFillsWindowUnderTitleBar } from './terminal-notice-stack.helpers'
 
 // #427: a state write (restore, sync, script) introduces a project folder the Worker has not
 // approved. The write approves it before the terminals are prepared, so they start with no
@@ -121,6 +122,9 @@ test.describe('Recovery - terminals in a folder introduced by a state write', ()
           () => window.__opencoveTerminalSelectionTestApi?.getRegisteredNodeIds().length ?? 0,
         ),
       ).toBe(0)
+
+      // The prompt floats over the terminal: the body still fills the window under the title bar.
+      await expectBodyFillsWindowUnderTitleBar(window.locator('.terminal-node').first())
 
       await prompt.getByRole('button', { name: /approve folder/i }).click()
 

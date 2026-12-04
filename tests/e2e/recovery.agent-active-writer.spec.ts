@@ -6,6 +6,7 @@ import {
   removePathWithRetry,
   testWorkspacePath,
 } from './workspace-canvas.helpers'
+import { expectBodyFillsWindowUnderTitleBar } from './terminal-notice-stack.helpers'
 
 test.describe('Recovery - Agent active writer', () => {
   test('keeps the Agent recoverable and presents a retry action after bounded retries', async () => {
@@ -60,6 +61,8 @@ test.describe('Recovery - Agent active writer', () => {
         await expect(recoveryIssue).toContainText('Another writer is still closing')
         await expect(recoveryIssue.getByRole('button', { name: 'Retry recovery' })).toBeVisible()
         await expect(agentNode.locator('.terminal-node__status')).toHaveText('Standby')
+        // The block floats over the terminal: the body still fills the window under the title bar.
+        await expectBodyFillsWindowUnderTitleBar(agentNode)
 
         const persisted = await window.evaluate(async () => {
           const raw = await window.opencoveApi.persistence.readWorkspaceStateRaw()

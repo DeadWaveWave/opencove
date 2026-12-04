@@ -42,9 +42,9 @@
   display: flex;
 }
 
-/* The one top-anchored stack for floating body UI (the geometry notice, then Find). It takes no
-   layout space: the box xterm fits into never changes with what floats here. The layer lets pointer
-   events through; each item takes them within its own box. */
+/* The one top-anchored stack for floating body UI: the notices, then Find. It takes no layout
+   space: the box xterm fits into never changes with what floats here. The layer lets pointer events
+   through; the notice stack and Find take them within their own boxes. */
 .terminal-node__overlay-layer {
   position: absolute;
   inset: 0;
@@ -53,6 +53,24 @@
   flex-direction: column;
   align-items: stretch;
   pointer-events: none;
+}
+
+/* Every notice (agent error, recovery issue, action error, geometry notice), top to bottom. At most
+   40% of the body; beyond that it scrolls here, and Find below it is outside the cap. It has no
+   padding, border or margin, so an empty stack takes no space. */
+.terminal-node__notices {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 40%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+
+/* A notice keeps its own height: the stack scrolls at its cap, its items never shrink. */
+.terminal-node__notices > * {
+  flex: none;
 }
 
 .terminal-node__terminal {
@@ -437,7 +455,10 @@
   color: var(--cove-danger-text);
   border-bottom: 1px solid var(--cove-danger-border);
   padding: 6px 10px;
-  background: var(--cove-danger-surface);
+  /* Floats over terminal text: the translucent surface sits on an opaque backing. */
+  background:
+    linear-gradient(var(--cove-danger-surface), var(--cove-danger-surface)),
+    var(--cove-terminal-background);
 }
 
 @keyframes terminal-node-spin {
