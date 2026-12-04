@@ -152,6 +152,10 @@ const calibration: TerminalClientDisplayCalibration = {
 }
 
 describe('restored agent geometry commit versus attach (#900)', () => {
+  let originalResizeObserver: typeof ResizeObserver | undefined
+  let originalOpencoveApi: PropertyDescriptor | undefined
+  // Real timers on purpose: the stable-measurement loop needs 4+ jsdom rAFs (timer-based) between
+  // async steps, which fake timers cannot advance in lockstep with the promise chains.
   const sizeDescriptors = ['clientWidth', 'clientHeight'].map(
     key => [key, Object.getOwnPropertyDescriptor(HTMLElement.prototype, key)] as const,
   )
@@ -166,6 +170,8 @@ describe('restored agent geometry commit versus attach (#900)', () => {
       configurable: true,
       get: () => 360,
     })
+    originalResizeObserver = window.ResizeObserver
+    originalOpencoveApi = Object.getOwnPropertyDescriptor(window, 'opencoveApi')
     if (typeof window.ResizeObserver === 'undefined') {
       window.ResizeObserver = class ResizeObserver {
         public observe(): void {}
@@ -176,6 +182,16 @@ describe('restored agent geometry commit versus attach (#900)', () => {
   })
 
   afterEach(() => {
+    if (originalResizeObserver === undefined) {
+      delete (window as unknown as Record<string, unknown>).ResizeObserver
+    } else {
+      window.ResizeObserver = originalResizeObserver
+    }
+    if (originalOpencoveApi) {
+      Object.defineProperty(window, 'opencoveApi', originalOpencoveApi)
+    } else {
+      delete (window as unknown as Record<string, unknown>).opencoveApi
+    }
     for (const [key, descriptor] of sizeDescriptors) {
       if (descriptor) {
         Object.defineProperty(HTMLElement.prototype, key, descriptor)

@@ -13,7 +13,6 @@ import {
   markTerminalGeometryCommitSettled,
   markTerminalGeometryCommitFailed,
   isTerminalGeometryAttachPending,
-  mustWaitForTerminalGeometryAttach,
   waitForTerminalGeometryAttach,
 } from './terminalGeometryCoordinator'
 import { logTerminalGeometryDiagnostics } from './terminalGeometryDiagnostics'
@@ -74,17 +73,20 @@ export async function commitTerminalGeometryForCurrentSession(
   }
 
   const committedSessionId = sessionId
-  if (terminal && mustWaitForTerminalGeometryAttach(terminal, committedSessionId)) {
+  if (terminal && isTerminalGeometryAttachPending(terminal, committedSessionId)) {
     // Before any revision is taken (I3), and with no failure record when it ends (I2).
     const attach = await waitForTerminalGeometryAttach(terminal, committedSessionId)
     onAttachSettled?.()
     if (
       attach === 'dropped' ||
       latestSessionIdRef.current !== committedSessionId ||
-      terminalRef.current !== terminal
+      terminalRef.current !== terminal ||
+      suppressPtyResizeRef.current
     ) {
       return
     }
+    // Safe to take the revision just after the post-attach initial commit's baseline: this send
+    // comes at least 4 stable-measurement frames later, and a superseded revision returns quietly.
   }
   const geometryRevision = terminal ? beginTerminalGeometryCommit(terminal) : null
   const pendingCommittedPtySizeRef: MutableRefObject<PtySize | null> = {

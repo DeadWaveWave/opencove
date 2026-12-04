@@ -129,7 +129,9 @@ describe('geometry commits wait for their session attach (#900)', () => {
     expect(getTerminalGeometryFailureRecord(terminal)).toBeNull()
   })
 
-  it('drops a later commit too once the attach has failed', async () => {
+  // Reverses the earlier "drops a later commit too" test: a rejected attach must not stick, or a
+  // client that re-attaches without a renderer promise (Web reconnect) could never resize again.
+  it('sends a later commit after a rejected attach', async () => {
     const { terminal, params } = setup()
     registerTerminalGeometryAttach(
       terminal,
@@ -139,6 +141,51 @@ describe('geometry commits wait for their session attach (#900)', () => {
     await flush()
 
     await commitTerminalGeometryForCurrentSession(params, 'appearance_commit')
+    expect(commitSettledMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a newer registration when an older attach rejects afterwards', async () => {
+    const { terminal, params } = setup()
+    const older = deferred()
+    const newer = deferred()
+    registerTerminalGeometryAttach(terminal, 'session-a', older.promise)
+    registerTerminalGeometryAttach(terminal, 'session-a', newer.promise)
+    older.reject(new Error('old attach failed'))
+    await flush()
+
+    const commit = commitTerminalGeometryForCurrentSession(params, 'appearance_commit')
+    await flush()
+    expect(commitSettledMock).not.toHaveBeenCalled()
+
+    newer.resolve()
+    await commit
+    expect(commitSettledMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops the commit when resize was suppressed during the wait', async () => {
+    const { terminal, params } = setup()
+    const attach = deferred()
+    registerTerminalGeometryAttach(terminal, 'session-a', attach.promise)
+
+    const commit = commitTerminalGeometryForCurrentSession(params, 'appearance_commit')
+    params.suppressPtyResizeRef.current = true
+    attach.resolve()
+    await commit
+
+    expect(commitSettledMock).not.toHaveBeenCalled()
+    expect(getTerminalGeometryFailureRecord(terminal)).toBeNull()
+  })
+
+  it('drops the commit when the terminal was replaced during the wait', async () => {
+    const { terminal, params } = setup()
+    const attach = deferred()
+    registerTerminalGeometryAttach(terminal, 'session-a', attach.promise)
+
+    const commit = commitTerminalGeometryForCurrentSession(params, 'appearance_commit')
+    params.terminalRef.current = { cols: 80, rows: 24 } as never
+    attach.resolve()
+    await commit
+
     expect(commitSettledMock).not.toHaveBeenCalled()
     expect(getTerminalGeometryFailureRecord(terminal)).toBeNull()
   })

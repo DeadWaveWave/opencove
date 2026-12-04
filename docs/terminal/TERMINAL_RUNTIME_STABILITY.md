@@ -82,7 +82,7 @@ Invariants:
 4. Geometry commits wait for the session's attach. The renderer's geometry coordinator holds a gate
    per session (registered by the runtime session); a commit requested earlier waits for it before
    taking a revision, and is dropped, with no failure record, if the attach fails or the session
-   changes. Main tracks a restored session only from that attach (#900).
+   changes (a failed attach never blocks later commits). Main tracks a restored session only from that attach (#900).
 
 ## Quick command startup
 

@@ -202,7 +202,7 @@ export function resetTerminalGeometryRevisionDomain(terminal: Terminal): void {
 /**
  * Main resizes only sessions it tracks, and a restored session is tracked by the renderer's attach.
  * So a commit for `sessionId` must not be sent before this attach resolves (a rejected attach
- * drops it). The gate is keyed by session: a Terminal reused for another session never inherits it.
+ * drops the commits already waiting). The gate is keyed by session: a Terminal reused for another session never inherits it.
  */
 export function registerTerminalGeometryAttach(
   terminal: Terminal,
@@ -216,22 +216,22 @@ export function registerTerminalGeometryAttach(
       (): TerminalGeometryAttachOutcome => 'dropped',
     ),
   }
+  const { attachGates } = getTerminalGeometryState(terminal)
   void gate.outcome.then(result => {
     gate.result = result
+    // A rejection drops only the commits already waiting; it never blocks later ones (other
+    // clients re-attach without a renderer promise). A newer registration for the session wins.
+    if (result === 'dropped' && attachGates.get(sessionId) === gate) {
+      attachGates.delete(sessionId)
+    }
   })
-  getTerminalGeometryState(terminal).attachGates.set(sessionId, gate)
+  attachGates.set(sessionId, gate)
 }
 
 /** True while a registered attach for this session has not settled. */
 export function isTerminalGeometryAttachPending(terminal: Terminal, sessionId: string): boolean {
   const gate = getTerminalGeometryState(terminal).attachGates.get(sessionId)
   return gate !== undefined && gate.result === null
-}
-
-/** False only when the session's attach is known to have resolved (or was never registered). */
-export function mustWaitForTerminalGeometryAttach(terminal: Terminal, sessionId: string): boolean {
-  const gate = getTerminalGeometryState(terminal).attachGates.get(sessionId)
-  return gate !== undefined && gate.result !== 'attached'
 }
 
 /**
