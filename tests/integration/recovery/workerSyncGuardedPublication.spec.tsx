@@ -13,7 +13,7 @@ import {
 import { writePersistedState } from '@contexts/workspace/presentation/renderer/utils/persistence/write'
 import { guardNodeFromSyncOverwrite } from '@contexts/workspace/presentation/renderer/utils/syncNodeGuards'
 import { normalizePersistedAppStateForMerge } from '@shared/sync/normalizePersistedAppStateForMerge'
-import { mergePersistedAppStates } from '@shared/sync/mergePersistedAppStates'
+import { mergePersistedAppStates } from '../../support/mergePersistedAppStatesForTest'
 import {
   RevisionedSnapshotCache,
   writeRevisionedSnapshot,

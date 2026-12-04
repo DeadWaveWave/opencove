@@ -24,6 +24,7 @@ import {
   canAcceptCanonicalState,
   isPublicationBlocked,
   deferRefreshForSubmission,
+  settleRetryPublication,
 } from '@contexts/workspace/presentation/renderer/utils/persistence/publicationState'
 import {
   resolveNextActiveWorkspaceId,
@@ -39,7 +40,7 @@ import { normalizeAgentSettings } from '@contexts/settings/domain/agentSettings'
 import {
   readPersistedStateWithMeta,
   toPersistedState,
-  flushScheduledPersistedStateWriteAsync,
+  flushDebouncedPersistedStateWriteAsync,
 } from '@contexts/workspace/presentation/renderer/utils/persistence'
 import { useAppStore } from '../store/useAppStore'
 import { canonicalContent } from '@shared/sync/mergeValue'
@@ -262,25 +263,18 @@ export function useWorkerSyncStateUpdates(options: { enabled: boolean }): void {
           )
           return
         }
-        // Publish queued local edits before reading a shared snapshot. A read started
-        // before a later local edit cannot acknowledge or replace that edit.
-        const localWriteSucceeded =
-          (demand && demand.reason !== 'connect') ||
-          getPendingPublication() ||
-          getPublicationConnectionError()
-            ? true
-            : await flushScheduledPersistedStateWriteAsync()
-        if (!active) {
-          return
+        // Publish an edit that only waits on its debounce before reading a shared snapshot, so a
+        // read started before a later local edit cannot acknowledge or replace that edit. The
+        // outcome of that write never gates the read: a failed save leaves its edit pending, and
+        // the pending reconciles it below (pulling never waits on pushing).
+        if (
+          !(demand && demand.reason !== 'connect') &&
+          !getPendingPublication() &&
+          !getPublicationConnectionError()
+        ) {
+          await flushDebouncedPersistedStateWriteAsync()
         }
-        if (!localWriteSucceeded) {
-          // Keep the refresh pending for a successful local publication, without
-          // retrying failed IO in a timer loop or replacing the unsaved edit.
-          needsFullRefreshRef.current = true
-          pendingFullRefreshRevisionRef.current = Math.max(
-            pendingFullRefreshRevisionRef.current ?? 0,
-            targetRevision,
-          )
+        if (!active) {
           return
         }
         const beforeRead = useAppStore.getState()
@@ -332,7 +326,13 @@ export function useWorkerSyncStateUpdates(options: { enabled: boolean }): void {
         // snapshot. A rejected read must not mutate them before these guards.
         const current = useAppStore.getState()
         const scheduleRemainingDelta = () => {
-          if (!isPublicationBlocked() && content(persisted!) !== content(canonical!)) {
+          if (content(persisted!) === content(canonical!)) {
+            // No local delta is left (a remote commit already contains it): nothing is owed.
+            settleRetryPublication()
+            return
+          }
+          // A stalled publication waits for a changed candidate; it never schedules by itself.
+          if (!isPublicationBlocked() && getPendingPublication()?.retry?.status !== 'stalled') {
             schedulePersistedStateWrite(() => {
               const state = useAppStore.getState()
               return toPersistedState(

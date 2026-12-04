@@ -4,7 +4,7 @@ import {
   DEFAULT_AGENT_SETTINGS,
   normalizeAgentSettings,
 } from '../../../src/contexts/settings/domain/agentSettings'
-import { mergePersistedAppStates } from '../../../src/shared/sync/mergePersistedAppStates'
+import { mergePersistedAppStates } from '../../support/mergePersistedAppStatesForTest'
 import { normalizePersistedAppStateForMerge } from '../../../src/shared/sync/normalizePersistedAppStateForMerge'
 import { updateNodeForNodeControl } from '../../../src/contexts/workspace/application/nodeControl/nodeControlUpdate'
 import { getNodeForNodeControl } from '../../../src/contexts/workspace/application/nodeControl/nodeControlUseCases'

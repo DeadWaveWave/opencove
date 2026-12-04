@@ -22,6 +22,15 @@ export async function submitPersistenceWrite<T>(submit: () => Promise<T>): Promi
     throw new SubmissionError(error)
   }
 }
+/** Every conflict retry was used up: the write was rejected, and a refresh + rebase should follow. */
+export class RevisionConflictExhaustedError extends OpenCoveAppError {
+  readonly original: unknown
+  constructor(original: unknown) {
+    super(toAppErrorDescriptor(original, 'persistence.invalid_state'))
+    this.original = original
+  }
+}
+
 export function persistenceWriteFailure(
   error: unknown,
   fallback: 'unknown' | 'notSubmitted' = 'unknown',
@@ -30,6 +39,9 @@ export function persistenceWriteFailure(
     return error.failure
   }
   const descriptor = toAppErrorDescriptor(error, 'persistence.io_failed')
+  if (error instanceof RevisionConflictExhaustedError) {
+    return { ok: false, reason: 'conflict', error: descriptor, outcome: 'rejected' }
+  }
   // Only explicit validation/authority rejections prove that a write did not commit.
   // Error identity, unexpected failures and launch uncertainty do not establish that fact.
   const rejected =

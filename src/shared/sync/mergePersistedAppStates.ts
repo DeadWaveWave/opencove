@@ -12,6 +12,13 @@ export { isPersistedAppState } from './persistedAppStateValidation'
 
 type PersistedAppState<TSettings extends object> = NormalizedPersistedAppStateContract<TSettings>
 
+/** Settings merge policy, supplied by the owner of the settings type (shared code cannot import contexts). */
+export type MergeSettings<TSettings extends object> = (
+  latest: TSettings,
+  local: TSettings,
+  ancestor: TSettings | null,
+) => TSettings
+
 // Preserve the former comparators' null/absent and trimmed task-link semantics.
 function canonicalNode(node: PersistedTerminalNode): PersistedTerminalNode {
   return {
@@ -382,7 +389,8 @@ function mergeWorkspaces(
 export function mergePersistedAppStates<TSettings extends object>(
   base: PersistedAppState<TSettings>,
   local: PersistedAppState<TSettings>,
-  baseSnapshot: PersistedAppState<TSettings> | null = null,
+  baseSnapshot: PersistedAppState<TSettings> | null,
+  mergeSettings: MergeSettings<TSettings>,
 ): PersistedAppState<TSettings> {
   const baseSnapshotWorkspaceById = new Map(
     (baseSnapshot?.workspaces ?? []).map(workspace => [workspace.id, workspace] as const),
@@ -422,6 +430,7 @@ export function mergePersistedAppStates<TSettings extends object>(
 
   return {
     ...(baseSnapshot ? mergeValue(base, local, baseSnapshot) : { ...base, ...local }),
+    settings: mergeSettings(base.settings, local.settings, baseSnapshot?.settings ?? null),
     // View state belongs to each client; retain the latest shared placeholder.
     activeWorkspaceId: base.activeWorkspaceId,
     workspaces: mergedWorkspaces,

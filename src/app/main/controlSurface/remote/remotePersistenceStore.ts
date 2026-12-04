@@ -19,6 +19,7 @@ import type {
 } from '../../../../shared/contracts/dto'
 import { createAppError, createAppErrorDescriptor } from '../../../../shared/errors/appError'
 import { mergePersistedAppStates } from '../../../../shared/sync/mergePersistedAppStates'
+import { mergeAgentSettings } from '../../../../contexts/settings/domain'
 import { canonicalizePersistedAppState as normalizePersistedAppStateForMerge } from '../../../../shared/sync/canonicalizePersistedAppState'
 import type { NormalizedPersistedAppStateContract } from '../../../../shared/contracts/normalizedPersistedAppState'
 import {
@@ -356,7 +357,8 @@ export function createRemotePersistenceStore(
           read: readLatestSnapshot,
           write: attemptWrite,
           normalize: normalizeLocalPersistedAppState,
-          merge: mergePersistedAppStates,
+          merge: (latest, local, ancestor) =>
+            mergePersistedAppStates(latest, local, ancestor, mergeAgentSettings),
           isConflict: isRevisionConflictError,
         })
         return {

@@ -7,11 +7,13 @@ export function persistenceFailureNoticeKey(result: Extract<PersistWriteResult, 
       ? 'persistence.ownedIdentityRestored'
       : result.reason === 'unavailable'
         ? 'persistence.unavailable'
-        : result.reason === 'quota' || result.reason === 'payload_too_large'
-          ? 'persistence.limitExceeded'
-          : result.reason === 'io'
-            ? 'persistence.ioFailed'
-            : 'persistence.failed'
+        : result.reason === 'conflict'
+          ? 'persistence.saveConflict'
+          : result.reason === 'quota' || result.reason === 'payload_too_large'
+            ? 'persistence.limitExceeded'
+            : result.reason === 'io'
+              ? 'persistence.ioFailed'
+              : 'persistence.failed'
 }
 
 /** One observer per hook lifetime; diagnostic state never participates in persistence decisions. */

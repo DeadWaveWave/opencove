@@ -7,6 +7,7 @@ export type PersistWriteFailureReason =
   | 'quota'
   | 'payload_too_large'
   | 'io'
+  | 'conflict'
   | 'unknown'
 
 export type PersistWriteResult =

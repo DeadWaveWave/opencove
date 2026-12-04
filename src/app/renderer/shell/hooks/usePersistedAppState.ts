@@ -5,6 +5,8 @@ import { useTranslation } from '@app/renderer/i18n'
 import type { PersistedAppState } from '@contexts/workspace/presentation/renderer/types'
 import {
   flushScheduledPersistedStateWrite,
+  isConflictRetryAtCap,
+  subscribeRetrySettled,
   type PersistWriteResult,
   schedulePersistedStateWrite,
 } from '@contexts/workspace/presentation/renderer/utils/persistence'
@@ -47,6 +49,8 @@ export function usePersistedAppState({
     (result: PersistWriteResult) => {
       const noticeKey = result.ok ? null : persistenceFailureNoticeKey(result)
       diagnosticsRef.current?.(result, noticeKey, Date.now())
+      // A lost race is retried quietly; the user hears about it only once the backoff hit its cap.
+      const quietConflict = !result.ok && result.reason === 'conflict' && !isConflictRetryAtCap()
       setPersistNotice(previous => {
         if (previous?.kind === 'connection') {
           return previous
@@ -72,6 +76,10 @@ export function usePersistedAppState({
             : next
         }
 
+        if (quietConflict) {
+          return previous
+        }
+
         const identityConflict = result.error.code === 'persistence.owned_node_identity_conflict'
         const message = t(noticeKey!, { message: toErrorMessage(result.error) })
 
@@ -88,6 +96,18 @@ export function usePersistedAppState({
       })
     },
     [setPersistNotice, t],
+  )
+
+  // A remote commit that already contains the unsaved change settles it without any write; the
+  // failure notice it left behind is then stale.
+  useEffect(
+    () =>
+      subscribeRetrySettled(() => {
+        setPersistNotice(previous =>
+          previous?.kind === 'write' && previous.tone === 'error' ? null : previous,
+        )
+      }),
+    [setPersistNotice],
   )
 
   const requestPersistFlush = useCallback(() => {

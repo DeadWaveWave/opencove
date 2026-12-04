@@ -47,6 +47,56 @@ it.each(['persistence.invalid_state'] as const)(
   },
 )
 
+function conflictFixture() {
+  const withVersion = (releaseNotesSeenVersion: string) => ({
+    formatVersion: 1,
+    activeWorkspaceId: null,
+    workspaces: [],
+    settings: { ...DEFAULT_AGENT_SETTINGS, releaseNotesSeenVersion },
+  })
+  const conflict = () =>
+    createAppError('persistence.invalid_state', { details: { reason: 'revisionConflict' } })
+  return { withVersion, conflict }
+}
+
+it('reports exhausted conflict retries as a typed conflict, not an I/O failure', async () => {
+  const { withVersion, conflict } = conflictFixture()
+  const invoke = vi.mocked(invokeBrowserControlSurface)
+  invoke.mockReset()
+  invoke
+    .mockResolvedValueOnce({ state: withVersion('base'), revision: 1 })
+    .mockRejectedValueOnce(conflict())
+    .mockResolvedValueOnce({ state: withVersion('external-2'), revision: 2 })
+    .mockRejectedValueOnce(conflict())
+    .mockResolvedValueOnce({ state: withVersion('external-3'), revision: 3 })
+    .mockRejectedValueOnce(conflict())
+  const api = createBrowserPersistenceApi()
+  await api.readAppState()
+  const result = await api.writeAppState({ state: withVersion('local'), baseRevision: 1 })
+  expect(result).toMatchObject({ ok: false, reason: 'conflict', outcome: 'rejected' })
+  expect(invoke.mock.calls.filter(([call]) => call.id === 'sync.writeState')).toHaveLength(3)
+})
+
+it('still succeeds when the third attempt is accepted after two conflicts', async () => {
+  const { withVersion, conflict } = conflictFixture()
+  const invoke = vi.mocked(invokeBrowserControlSurface)
+  invoke.mockReset()
+  invoke
+    .mockResolvedValueOnce({ state: withVersion('base'), revision: 1 })
+    .mockRejectedValueOnce(conflict())
+    .mockResolvedValueOnce({ state: withVersion('external-2'), revision: 2 })
+    .mockRejectedValueOnce(conflict())
+    .mockResolvedValueOnce({ state: withVersion('external-3'), revision: 3 })
+    .mockResolvedValueOnce({ revision: 4 })
+  const api = createBrowserPersistenceApi()
+  await api.readAppState()
+  expect(await api.writeAppState({ state: withVersion('local'), baseRevision: 1 })).toMatchObject({
+    ok: true,
+    revision: 4,
+    merged: true,
+  })
+})
+
 it.each(rejectedManagedClaudeAgents)(
   'preserves the complete browser rejection for $label',
   async ({ agent, field, rebasable }) => {

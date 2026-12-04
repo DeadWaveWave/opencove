@@ -57,6 +57,61 @@ it.each(['persistence.invalid_state'] as const)(
   },
 )
 
+async function writeWithConflicts(conflicts: 2 | 3): Promise<{ result: unknown; writes: number }> {
+  const conflict = {
+    ok: false,
+    error: { code: 'persistence.invalid_state', debugMessage: 'revision conflict' },
+  }
+  const snapshot = (revision: number, version: string) => ({
+    ok: true,
+    value: { revision, state: createMergeState(0, version) },
+  })
+  const values: unknown[] = [
+    snapshot(1, 'base'),
+    conflict,
+    snapshot(2, 'external-2'),
+    conflict,
+    snapshot(3, 'external-3'),
+  ]
+  values.push(conflicts === 3 ? conflict : { ok: true, value: { revision: 4 } })
+  let writes = 0
+  const fetchMock = vi.fn(async (_url: unknown, init?: { body?: string }) => {
+    if (JSON.parse(String(init?.body)).id === 'sync.writeState') {
+      writes += 1
+    }
+    return {
+      status: 200,
+      text: async () =>
+        JSON.stringify({ __opencoveControlEnvelope: true, ...(values.shift() as object) }),
+    }
+  })
+  vi.stubGlobal('fetch', withWorkerCompatibility(fetchMock as unknown as typeof fetch))
+  try {
+    const store = createRemotePersistenceStore(async () => ({
+      hostname: '127.0.0.1',
+      port: 4310,
+      token: 'test',
+    }))
+    await store.readAppState()
+    const result = await store.writeAppState(createMergeState(0, 'local'), { baseRevision: 1 })
+    return { result, writes }
+  } finally {
+    vi.unstubAllGlobals()
+  }
+}
+
+it('reports exhausted conflict retries as a typed conflict, not an I/O failure', async () => {
+  const { result, writes } = await writeWithConflicts(3)
+  expect(result).toMatchObject({ ok: false, reason: 'conflict', outcome: 'rejected' })
+  expect(writes).toBe(3)
+})
+
+it('still succeeds when the third attempt is accepted after two conflicts', async () => {
+  const { result, writes } = await writeWithConflicts(2)
+  expect(result).toMatchObject({ ok: true, revision: 4, merged: true })
+  expect(writes).toBe(3)
+})
+
 // e2e: recovery.empty-workspace-overwrite expects the Worker's own rejection, not a wrapped IO error.
 it('returns a non-conflict Worker rejection unchanged', async () => {
   const durable = createMergeState(0, 'durable')

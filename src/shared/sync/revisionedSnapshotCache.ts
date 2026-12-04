@@ -1,4 +1,8 @@
-import { submitPersistenceWrite, originalSubmissionError } from './persistenceWriteOutcome'
+import {
+  submitPersistenceWrite,
+  originalSubmissionError,
+  RevisionConflictExhaustedError,
+} from './persistenceWriteOutcome'
 import { canonicalContent } from './mergeValue'
 
 export class RevisionedSnapshotCache<T> {
@@ -122,7 +126,7 @@ export async function writeRevisionedSnapshot<T>(options: {
         throw error
       }
       if (attempt === 2) {
-        throw original
+        throw new RevisionConflictExhaustedError(original)
       }
       const latest = await options.read()
       cache.set(latest.revision, latest.state)

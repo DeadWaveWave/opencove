@@ -4,6 +4,7 @@ import {
   writeRevisionedSnapshot,
 } from '@shared/sync/revisionedSnapshotCache'
 import { mergeValue } from '@shared/sync/mergeValue'
+import { RevisionConflictExhaustedError } from '@shared/sync/persistenceWriteOutcome'
 
 describe('revisioned publication', () => {
   function setup(local = { title: 'old', x: 1 }) {
@@ -41,7 +42,10 @@ describe('revisioned publication', () => {
   it('bounds retries', async () => {
     const options = setup()
     options.write.mockReset().mockRejectedValue('conflict')
-    await expect(writeRevisionedSnapshot(options)).rejects.toBe('conflict')
+    // The exhaustion is a typed error that still carries the last conflict as-is.
+    const error = await writeRevisionedSnapshot(options).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(RevisionConflictExhaustedError)
+    expect((error as RevisionConflictExhaustedError).original).toBe('conflict')
     expect(options.write).toHaveBeenCalledTimes(3)
   })
   it('bounds cache and falls back for evicted ancestors', async () => {
