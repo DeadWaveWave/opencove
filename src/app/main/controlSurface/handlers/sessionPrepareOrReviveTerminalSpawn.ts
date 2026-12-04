@@ -15,11 +15,7 @@ import {
   withManagedClaudeFallback,
   noteManagedClaudeRuntimeCreated,
 } from '../managedClaudeLaunchRuntime'
-import {
-  DEFAULT_PTY_COLS,
-  DEFAULT_PTY_ROWS,
-  type PtyGeometry,
-} from './sessionPrepareOrReviveGeometry'
+import type { PtyGeometry } from './sessionPrepareOrReviveGeometry'
 import type {
   NormalizedPersistedSpace,
   NormalizedPersistedNode,
@@ -276,10 +272,10 @@ export async function spawnFallbackTerminal(options: {
   space: NormalizedPersistedSpace | null
   cwd: string
   profileId: string | null
-  geometry?: PtyGeometry
+  geometry: PtyGeometry
   launchContext?: PrepareOrReviveLaunchContext
 }): Promise<SpawnTerminalResult & { cwd: string; workerBinding: NodeWorkerBinding }> {
-  const geometry = options.geometry ?? { cols: DEFAULT_PTY_COLS, rows: DEFAULT_PTY_ROWS }
+  const { geometry } = options
   const launchContext =
     options.launchContext ??
     (await resolvePrepareOrReviveLaunchContext({

@@ -7,8 +7,8 @@ const TERMINAL_NODE_XTERM_SCROLLBAR_GUTTER_PX = 10
 const ESTIMATED_TERMINAL_CELL_WIDTH_RATIO = 0.6
 const ESTIMATED_TERMINAL_CELL_HEIGHT_RATIO = 1.15
 
-export const DEFAULT_PTY_COLS = 80
-export const DEFAULT_PTY_ROWS = 24
+const DEFAULT_PTY_COLS = 80
+const DEFAULT_PTY_ROWS = 24
 
 export interface TerminalPtyGeometryDisplayMetrics {
   fontSize: number
@@ -77,4 +77,28 @@ export function resolveTerminalPtyGeometryForNodeFrame({
     cols: clampPtyDimension(contentWidth / cellWidth, DEFAULT_PTY_COLS, 300),
     rows: clampPtyDimension(contentHeight / cellHeight, DEFAULT_PTY_ROWS, 120),
   }
+}
+
+/**
+ * The one rule for the size a canvas node's PTY is spawned at: its committed geometry when it has
+ * one, else the estimate for its frame and the terminal font size (#905).
+ */
+export function resolveNodeInitialTerminalPtyGeometry(options: {
+  width: number
+  height: number
+  terminalGeometry?: TerminalPtyGeometry | null
+  terminalFontSize: number
+  /** The smallest frame the node can have on the canvas; agents are raised to theirs. */
+  minSize?: { width: number; height: number }
+}): TerminalPtyGeometry {
+  if (options.terminalGeometry) {
+    return options.terminalGeometry
+  }
+
+  const minSize = options.minSize ?? { width: 0, height: 0 }
+  return resolveTerminalPtyGeometryForNodeFrame({
+    width: Math.max(options.width, minSize.width),
+    height: Math.max(options.height, minSize.height),
+    terminalFontSize: options.terminalFontSize,
+  })
 }

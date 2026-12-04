@@ -20,6 +20,8 @@ import {
   type NodeControlNode,
 } from './nodeControlState'
 import { resolveNodeCreationTarget, type ResolvedNodeCreationTarget } from './nodeCreationTarget'
+import type { TerminalPtyGeometry } from '../../../../shared/contracts/dto'
+import { resolveNodeInitialTerminalPtyGeometry } from '../../domain/terminalPtyGeometry'
 import { normalizeAgentSettings } from '../../../settings/domain/agentSettings'
 import { resolvePlacement } from './nodeCreatePlacement'
 import { commitCreatedNode, cleanupFailedNodeCreation } from './nodeCreateCommit'
@@ -53,10 +55,12 @@ export interface NodeControlRuntimeDeps {
   launchAgent: (
     resolved: ResolvedNodeCreationTarget & { canvasNodeId?: string },
     data: Extract<NodeControlCreateData, { kind: 'agent' }>,
+    geometry: TerminalPtyGeometry,
   ) => Promise<AgentNodeRuntimeData>
   spawnTerminal: (
     resolved: ResolvedNodeCreationTarget & { canvasNodeId?: string },
     data: Extract<NodeControlCreateData, { kind: 'terminal' }>,
+    geometry: TerminalPtyGeometry,
   ) => Promise<TerminalNodeRuntimeData>
   killSession: (sessionId: string) => Promise<void> | void
   closePluginNode?: (nodeId: string) => Promise<void> | void
@@ -181,6 +185,13 @@ export async function createNodeForNodeControl(options: {
     frame: options.input.frame,
   })
 
+  // One size for both runtime kinds: the estimate for the created frame and the font size (#905).
+  const spawnGeometry = resolveNodeInitialTerminalPtyGeometry({
+    width: frame.width,
+    height: frame.height,
+    terminalFontSize: settings.terminalFontSize,
+  })
+
   await options.runtime.validateTarget?.(resolved)
   options.runtime.assertActive?.()
   const canvasNodeId = randomUUID()
@@ -219,9 +230,13 @@ export async function createNodeForNodeControl(options: {
     let node: NodeControlNode
     try {
       if (createData.kind === 'agent') {
-        agentRuntime = await options.runtime.launchAgent(spawnTarget, createData)
+        agentRuntime = await options.runtime.launchAgent(spawnTarget, createData, spawnGeometry)
       } else if (createData.kind === 'terminal') {
-        terminalRuntime = await options.runtime.spawnTerminal(spawnTarget, createData)
+        terminalRuntime = await options.runtime.spawnTerminal(
+          spawnTarget,
+          createData,
+          spawnGeometry,
+        )
       }
       node = makeNode({
         id: canvasNodeId,

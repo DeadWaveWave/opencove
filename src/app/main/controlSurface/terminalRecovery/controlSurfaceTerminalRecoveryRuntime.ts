@@ -23,7 +23,12 @@ type TerminalRecoveryResources = {
 
 export interface ControlSurfaceTerminalRecoveryRuntime {
   onStatePersisted: (state: NormalizedPersistedAppState) => Promise<void>
-  restoreTerminalSession: (input: { nodeId: string; sessionId: string }) => Promise<boolean>
+  restoreTerminalSession: (input: {
+    nodeId: string
+    sessionId: string
+    /** Size to register when neither a remote snapshot nor a checkpoint has one (#905). */
+    fallbackGeometry: { cols: number; rows: number }
+  }) => Promise<boolean>
   drainBeforeShutdown: () => Promise<void>
   dispose: () => Promise<void>
 }
@@ -204,9 +209,11 @@ export function createControlSurfaceTerminalRecoveryRuntime(options: {
   const restoreTerminalSession = async ({
     nodeId,
     sessionId,
+    fallbackGeometry,
   }: {
     nodeId: string
     sessionId: string
+    fallbackGeometry: { cols: number; rows: number }
   }): Promise<boolean> => {
     const resources = await resourcesPromise
     if (!resources) {
@@ -248,8 +255,10 @@ export function createControlSurfaceTerminalRecoveryRuntime(options: {
             cwd: runningSession.cwd,
             command: runningSession.command,
             args: runningSession.args,
-            cols: remotePresentationSnapshot?.cols ?? record.checkpoint?.cols ?? 80,
-            rows: remotePresentationSnapshot?.rows ?? record.checkpoint?.rows ?? 24,
+            cols:
+              remotePresentationSnapshot?.cols ?? record.checkpoint?.cols ?? fallbackGeometry.cols,
+            rows:
+              remotePresentationSnapshot?.rows ?? record.checkpoint?.rows ?? fallbackGeometry.rows,
           })
           await options.ptyStreamService.hub.restoreSessionPresentationBaseline({
             sessionId,

@@ -113,8 +113,9 @@ describe('workspace hydration directories', () => {
     expect(spawn).toHaveBeenCalledWith(
       expect.objectContaining({
         cwd: '/repo/.opencove/worktrees/space-1',
-        cols: 80,
-        rows: 24,
+        // The frame estimate for a 460 x 300 node at the default font size (#905).
+        cols: 55,
+        rows: 16,
       }),
     )
     expect(hydrated.data.sessionId).toBe('restored-session-1')

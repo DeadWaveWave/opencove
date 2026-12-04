@@ -4,8 +4,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import { installMockStorage } from '../../support/persistenceTestStorage'
 
-describe('useHydrateAppState terminal profile recovery', () => {
-  it('rehydrates a terminal using the persisted node profile instead of the current settings default', async () => {
+type HydrationOverrides = {
+  terminalGeometry?: { cols: number; rows: number }
+  terminalFontSize?: number
+}
+
+async function hydrateTerminalLocally(overrides: HydrationOverrides) {
+  {
     const storage = installMockStorage()
 
     storage.setItem(
@@ -31,6 +36,9 @@ describe('useHydrateAppState terminal profile recovery', () => {
                 kind: 'terminal',
                 profileId: 'wsl:ubuntu',
                 runtimeKind: 'wsl',
+                ...(overrides.terminalGeometry
+                  ? { terminalGeometry: overrides.terminalGeometry }
+                  : {}),
                 status: null,
                 startedAt: null,
                 endedAt: null,
@@ -78,7 +86,10 @@ describe('useHydrateAppState terminal profile recovery', () => {
       projectContextMenu: null,
       projectDeleteConfirmation: null,
       isRemovingProject: false,
-      agentSettings: DEFAULT_AGENT_SETTINGS,
+      agentSettings: {
+        ...DEFAULT_AGENT_SETTINGS,
+        ...(overrides.terminalFontSize ? { terminalFontSize: overrides.terminalFontSize } : {}),
+      },
       isSettingsOpen: false,
       focusRequest: null,
       persistNotice: null,
@@ -120,15 +131,38 @@ describe('useHydrateAppState terminal profile recovery', () => {
       expect(screen.getByTestId('hydrated')).toHaveTextContent('true')
     })
 
+    return { spawn }
+  }
+}
+
+describe('useHydrateAppState terminal profile recovery', () => {
+  it('rehydrates a terminal using the persisted node profile instead of the current settings default', async () => {
+    const { spawn } = await hydrateTerminalLocally({})
+
     expect(spawn).toHaveBeenCalledWith({
       canvasNodeId: 'terminal-node-1',
       cwd: 'C:\\repo',
       profileId: 'wsl:ubuntu',
-      cols: 80,
-      rows: 24,
+      cols: 63,
+      rows: 20,
     })
     expect(screen.getByTestId('terminal-session-id')).toHaveTextContent('terminal-session-1')
     expect(screen.getByTestId('terminal-profile-id')).toHaveTextContent('wsl:Ubuntu')
     expect(screen.getByTestId('terminal-runtime-kind')).toHaveTextContent('wsl')
+  })
+})
+
+describe('useHydrateAppState local terminal spawn size (#905)', () => {
+  it('spawns at the persisted terminal geometry instead of the frame estimate', async () => {
+    const { spawn } = await hydrateTerminalLocally({ terminalGeometry: { cols: 101, rows: 33 } })
+
+    expect(spawn).toHaveBeenCalledWith(expect.objectContaining({ cols: 101, rows: 33 }))
+  })
+
+  it('scales the frame estimate with the terminal font size setting', async () => {
+    const { spawn } = await hydrateTerminalLocally({ terminalFontSize: 20 })
+
+    // A 520 x 360 node at font 20: (520 - 26) / (20 * 0.6) = 41.2 and (360 - 50) / (20 * 1.15) = 13.5.
+    expect(spawn).toHaveBeenCalledWith(expect.objectContaining({ cols: 41, rows: 13 }))
   })
 })

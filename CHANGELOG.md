@@ -37,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - CLI: `opencove worker stop` now asks the Worker to shut down, so it saves its state and cleans up on Windows too instead of being cut off; a signal is only the fallback. Two `opencove worker start` calls in quick succession no longer fail: the second waits up to 3 seconds for the first to come up and uses it. (#788, #844)
 - Terminal: terminals no longer stay blank when their project folder arrives from a sync or a restore instead of from adding a project. They start without a reload; a folder that is still not approved now shows Approve folder and Retry on the window. (#884, #427)
 - Canvas: the Files window of a Space whose folder is outside its project's mounted folder (a worktree beside the project, or a Space that arrived from a sync) now lists the folder instead of failing with "The request was invalid."; a folder that is not approved yet shows Approve folder, and a retry is offered only where it can help.
+- Terminal: a restored terminal no longer starts at a small 80 × 24 grid inside a larger window when it was never resized; it starts at a size that fits its window. (#905)
 
 ## [0.5.3] - 2026-12-01
 

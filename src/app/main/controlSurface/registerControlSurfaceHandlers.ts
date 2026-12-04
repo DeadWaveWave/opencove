@@ -69,7 +69,12 @@ export function registerControlSurfaceHandlers(
     instanceId?: string
     isReady?: () => boolean
     onStatePersisted?: (state: NormalizedPersistedAppState) => Promise<void>
-    restoreTerminalSession?: (input: { nodeId: string; sessionId: string }) => Promise<boolean>
+    restoreTerminalSession?: (input: {
+      nodeId: string
+      sessionId: string
+      /** Size to register when neither a remote snapshot nor a checkpoint has one (#905). */
+      fallbackGeometry: { cols: number; rows: number }
+    }) => Promise<boolean>
     terminalSpawnAdmission: TerminalSpawnAdmission
     terminalRecoverySpawnAdmission: TerminalRecoverySpawnAdmission
     agentProviderRegistry: AgentProviderRegistry

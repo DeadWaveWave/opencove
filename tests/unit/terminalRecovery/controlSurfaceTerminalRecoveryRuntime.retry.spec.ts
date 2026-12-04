@@ -156,14 +156,22 @@ describe('Control Surface remote terminal recovery retry', () => {
     })
 
     await expect(
-      runtime.restoreTerminalSession({ nodeId: 'node-1', sessionId: 'home-session-1' }),
+      runtime.restoreTerminalSession({
+        nodeId: 'node-1',
+        sessionId: 'home-session-1',
+        fallbackGeometry: { cols: 80, rows: 24 },
+      }),
     ).rejects.toBeInstanceOf(RemotePtyRecoveryBlockedError)
     expect(hub.isSessionActive()).toBe(false)
     expect(forgetSession).toHaveBeenCalledTimes(1)
     expect(record).toMatchObject({ generation: 1, archivedEpochs: [] })
 
     await expect(
-      runtime.restoreTerminalSession({ nodeId: 'node-1', sessionId: 'home-session-1' }),
+      runtime.restoreTerminalSession({
+        nodeId: 'node-1',
+        sessionId: 'home-session-1',
+        fallbackGeometry: { cols: 80, rows: 24 },
+      }),
     ).resolves.toBe(true)
     expect(restoreRemoteSession).toHaveBeenCalledTimes(2)
     expect(hub.isSessionActive()).toBe(true)

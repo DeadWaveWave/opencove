@@ -17,7 +17,7 @@ import {
   type NormalizedPersistedSpace,
   type NormalizedPersistedWorkspace,
 } from './sessionPrepareOrReviveShared'
-import { DEFAULT_PTY_COLS, DEFAULT_PTY_ROWS } from './sessionPrepareOrReviveGeometry'
+import { resolveNodeInitialPtyGeometry } from './sessionPrepareOrReviveGeometry'
 import {
   resolvePrepareOrReviveLaunchContext,
   spawnFallbackTerminal,
@@ -32,13 +32,11 @@ export async function prepareTerminalNode(options: {
   workspace: NormalizedPersistedWorkspace
   node: NormalizedPersistedNode
   space: NormalizedPersistedSpace | null
+  settings: Parameters<typeof resolveNodeInitialPtyGeometry>[1]
 }): Promise<PreparedRuntimeNodeResult> {
   const cwd = resolveTerminalRecoveryCwd(options.node, options.workspace.path)
-  const spawnGeometry = options.node.terminalGeometry ?? {
-    cols: DEFAULT_PTY_COLS,
-    rows: DEFAULT_PTY_ROWS,
-  }
-  const preparedTerminalGeometry = options.node.terminalGeometry ?? null
+  // The prepare result reports exactly this size, so xterm starts in agreement with the PTY (#905).
+  const spawnGeometry = resolveNodeInitialPtyGeometry(options.node, options.settings)
   const scrollback = await resolvePreparedScrollback({ store: options.store, node: options.node })
   const launchContext = await resolvePrepareOrReviveLaunchContext({
     controlSurface: options.controlSurface,
@@ -123,7 +121,7 @@ export async function prepareTerminalNode(options: {
       exitCode: null,
       lastError: null,
       scrollback,
-      terminalGeometry: preparedTerminalGeometry,
+      terminalGeometry: spawnGeometry,
       workerBinding: spawned.workerBinding,
       executionDirectory: spawned.cwd,
       expectedDirectory: spawned.cwd,

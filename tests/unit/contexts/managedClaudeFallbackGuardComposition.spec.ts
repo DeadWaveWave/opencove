@@ -55,6 +55,7 @@ it.each(['active', 'execution'] as const)(
         space: null,
         cwd: '/repo',
         profileId: null,
+        geometry: { cols: 80, rows: 24 },
         launchContext: {
           resolution: 'resolved',
           endpointId: 'local',

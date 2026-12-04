@@ -33,6 +33,10 @@ Invariants:
    recovery, the geometry notice) and Find float over the body in one overlay stack that takes no
    layout space; the only in-flow content of the window is the title bar and the body.
    `terminalNodeFrame.noticeStack.spec.tsx` fails when any other child becomes in-flow.
+5. A canvas-node PTY is spawned at the node's committed `terminalGeometry`, or else at the frame
+   estimate for its size and the terminal font size (`resolveNodeInitialTerminalPtyGeometry`), on
+   every spawn path including restore. The prepare result reports that spawn size, so xterm starts
+   in agreement with the PTY until a measured commit changes it.
 
 Windows Console observation uses the narrow `node-pty` extension in `patches/node-pty@1.1.0.patch`.
 `AttachConsole` is process-global, so attach/read/detach runs serially in a dedicated child, never in

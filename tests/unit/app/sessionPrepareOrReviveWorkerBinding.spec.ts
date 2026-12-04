@@ -145,6 +145,9 @@ describe('session prepare/revive node-owned worker binding', () => {
         expect(request.payload).toMatchObject({
           mountId: 'mount-remote',
           cwdUri: 'file:///remote/repo',
+          // The frame estimate for a 520 x 360 node reaches the remote spawn (#905).
+          cols: 63,
+          rows: 20,
         })
         return {
           ok: true,
@@ -155,6 +158,7 @@ describe('session prepare/revive node-owned worker binding', () => {
     const space = createSpace()
 
     const prepared = await prepareTerminalNode({
+      settings: DEFAULT_AGENT_SETTINGS,
       controlSurface,
       ctx,
       ptyRuntime: { write: vi.fn() } as never,
@@ -167,6 +171,7 @@ describe('session prepare/revive node-owned worker binding', () => {
     })
 
     expect(prepared.sessionId).toBe('remote-session')
+    expect(prepared.terminalGeometry).toEqual({ cols: 63, rows: 20 })
     expect(prepared.workerBinding).toEqual({
       endpointId: 'endpoint-remote',
       mountId: 'mount-remote',
@@ -190,6 +195,7 @@ describe('session prepare/revive node-owned worker binding', () => {
     } as ControlSurface
 
     const prepared = await prepareTerminalNode({
+      settings: DEFAULT_AGENT_SETTINGS,
       controlSurface,
       ctx,
       ptyRuntime: { write: vi.fn() } as never,
@@ -272,6 +278,7 @@ describe('session prepare/revive node-owned worker binding', () => {
 
     try {
       const prepared = await prepareTerminalNode({
+        settings: DEFAULT_AGENT_SETTINGS,
         controlSurface,
         ctx,
         ptyRuntime: { write: vi.fn() } as never,
@@ -318,6 +325,7 @@ describe('session prepare/revive node-owned worker binding', () => {
     const space = createSpace({ targetMountId: 'mount-remote', directoryPath: '/remote/repo' })
 
     const prepared = await prepareTerminalNode({
+      settings: DEFAULT_AGENT_SETTINGS,
       controlSurface,
       ctx,
       ptyRuntime: { write: vi.fn() } as never,
@@ -363,6 +371,7 @@ describe('session prepare/revive node-owned worker binding', () => {
       const space = createSpace({ targetMountId: 'mount-remote', directoryPath: '/srv/elsewhere' })
 
       const prepared = await prepareTerminalNode({
+        settings: DEFAULT_AGENT_SETTINGS,
         controlSurface: outsideMountSurface(invoked),
         ctx,
         ptyRuntime: { write: vi.fn() } as never,

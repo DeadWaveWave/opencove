@@ -128,7 +128,7 @@ export function createRuntimeDeps(
       }
       await ctx.validateNodeTarget?.(target)
     },
-    launchAgent: async (resolved, data) => {
+    launchAgent: async (resolved, data, geometry) => {
       const spawnContext = {
         ...ctx,
         clientFeatures: { managedClaudeResumeBindingV1: true as const },
@@ -152,6 +152,8 @@ export function createRuntimeDeps(
             prompt: data.prompt,
             provider: data.provider,
             model: data.model,
+            cols: geometry.cols,
+            rows: geometry.rows,
             ...(data.agentFullAccess === undefined
               ? {}
               : { agentFullAccess: data.agentFullAccess }),
@@ -161,6 +163,8 @@ export function createRuntimeDeps(
             prompt: data.prompt,
             provider: data.provider,
             model: data.model,
+            cols: geometry.cols,
+            rows: geometry.rows,
             ...(data.agentFullAccess === undefined
               ? {}
               : { agentFullAccess: data.agentFullAccess }),
@@ -188,7 +192,7 @@ export function createRuntimeDeps(
         workerBinding: nodeWorkerBindingForMount(resolved.mount),
       }
     },
-    spawnTerminal: async (resolved, data) => {
+    spawnTerminal: async (resolved, data, geometry) => {
       const spawnContext = {
         ...ctx,
         agentSpawnPermit: permit,
@@ -211,8 +215,8 @@ export function createRuntimeDeps(
         shell: terminalCommand.shell ?? undefined,
         command: terminalCommand.command ?? undefined,
         args: terminalCommand.args ?? undefined,
-        cols: 80,
-        rows: 24,
+        cols: geometry.cols,
+        rows: geometry.rows,
       }
       ctx.assertActive?.()
       const result = resolved.mount

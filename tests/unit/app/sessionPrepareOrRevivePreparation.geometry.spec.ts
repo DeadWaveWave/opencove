@@ -1,3 +1,4 @@
+import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import { describe, expect, it, vi } from 'vitest'
 import {
   prepareTerminalNode,
@@ -113,8 +114,7 @@ describe('session prepare/revive terminal geometry', () => {
       { terminalFontSize: 13 } as never,
     )
 
-    expect(geometry.cols).toBeGreaterThan(40)
-    expect(geometry.rows).toBeGreaterThan(10)
+    expect(geometry).toEqual({ cols: 63, rows: 44 })
   })
 
   it('returns worker-prepared geometry instead of stale null persisted geometry', () => {
@@ -139,28 +139,22 @@ describe('session prepare/revive terminal geometry', () => {
     expect(result.terminalGeometry).toEqual({ cols: 72, rows: 42 })
   })
 
-  it('keeps missing durable geometry as null when restarting a terminal node', async () => {
-    const controlSurface: ControlSurface = {
-      invoke: vi.fn(async (_ctx, request) => {
-        expect(request.id).toBe('pty.spawn')
-        expect(request.payload).toMatchObject({
-          cwd: '/tmp/workspace',
-          cols: 80,
-          rows: 24,
-        })
-        return {
-          ok: true,
-          value: {
-            sessionId: 'restarted-terminal-session',
-            profileId: null,
-            runtimeKind: 'posix' as const,
-          },
-        }
-      }),
-    } as ControlSurface
+  it('spawns a restarted terminal at the frame estimate and reports that size when nothing was persisted', async () => {
+    const invoke = vi.fn(async (_ctx, request) => {
+      expect(request.id).toBe('pty.spawn')
+      return {
+        ok: true,
+        value: {
+          sessionId: 'restarted-terminal-session',
+          profileId: null,
+          runtimeKind: 'posix' as const,
+        },
+      }
+    })
 
     const prepared = await prepareTerminalNode({
-      controlSurface,
+      settings: DEFAULT_AGENT_SETTINGS,
+      controlSurface: { invoke } as unknown as ControlSurface,
       ctx,
       ptyRuntime: { write: vi.fn() } as never,
       store: {
@@ -173,12 +167,67 @@ describe('session prepare/revive terminal geometry', () => {
         profileId: null,
         runtimeKind: 'posix',
         terminalGeometry: null,
+        width: 520,
+        height: 720,
       }),
       space: null,
     })
 
+    expect(invoke.mock.calls[0]?.[1].payload).toMatchObject({
+      cwd: '/tmp/workspace',
+      cols: 63,
+      rows: 44,
+    })
     expect(prepared.sessionId).toBe('restarted-terminal-session')
-    expect(prepared.terminalGeometry).toBeNull()
+    expect(prepared.terminalGeometry).toEqual({ cols: 63, rows: 44 })
+  })
+
+  it('scales the restart estimate with the terminal font size and the node frame', async () => {
+    const invoke = vi.fn(async () => ({
+      ok: true,
+      value: { sessionId: 'sized-session', profileId: null, runtimeKind: 'posix' as const },
+    }))
+
+    const prepared = await prepareTerminalNode({
+      settings: { ...DEFAULT_AGENT_SETTINGS, terminalFontSize: 20 },
+      controlSurface: { invoke } as unknown as ControlSurface,
+      ctx,
+      ptyRuntime: { write: vi.fn() } as never,
+      store: { readNodeScrollback: vi.fn(async () => null) } as never,
+      workspace: createWorkspace(),
+      node: createNode({ kind: 'terminal', terminalGeometry: null, width: 900, height: 500 }),
+      space: null,
+    })
+
+    // (900 - 26) / (20 * 0.6) = 72.8 and (500 - 50) / (20 * 1.15) = 19.5
+    expect(invoke.mock.calls[0]?.[1].payload).toMatchObject({ cols: 72, rows: 19 })
+    expect(prepared.terminalGeometry).toEqual({ cols: 72, rows: 19 })
+  })
+
+  it('spawns a restarted terminal at its persisted size and reports it', async () => {
+    const invoke = vi.fn(async () => ({
+      ok: true,
+      value: { sessionId: 'persisted-session', profileId: null, runtimeKind: 'posix' as const },
+    }))
+
+    const prepared = await prepareTerminalNode({
+      settings: DEFAULT_AGENT_SETTINGS,
+      controlSurface: { invoke } as unknown as ControlSurface,
+      ctx,
+      ptyRuntime: { write: vi.fn() } as never,
+      store: { readNodeScrollback: vi.fn(async () => null) } as never,
+      workspace: createWorkspace(),
+      node: createNode({
+        kind: 'terminal',
+        terminalGeometry: { cols: 101, rows: 33 },
+        width: 520,
+        height: 720,
+      }),
+      space: null,
+    })
+
+    expect(invoke.mock.calls[0]?.[1].payload).toMatchObject({ cols: 101, rows: 33 })
+    expect(prepared.terminalGeometry).toEqual({ cols: 101, rows: 33 })
   })
 
   it('resumes a verified terminal agent binding exactly once in the fresh PTY', async () => {
@@ -199,6 +248,7 @@ describe('session prepare/revive terminal geometry', () => {
     } as ControlSurface
 
     const prepared = await prepareTerminalNode({
+      settings: DEFAULT_AGENT_SETTINGS,
       controlSurface,
       ctx,
       store: {
@@ -242,6 +292,7 @@ describe('session prepare/revive terminal geometry', () => {
     } as ControlSurface
 
     const prepared = await prepareTerminalNode({
+      settings: DEFAULT_AGENT_SETTINGS,
       controlSurface,
       ctx,
       store: {
@@ -311,8 +362,8 @@ describe('session prepare/revive terminal geometry', () => {
         expect(request.payload).toMatchObject({
           mountId: 'mount-current',
           cwdUri: 'file:///tmp/workspace/worktrees/feature-a',
-          cols: 80,
-          rows: 24,
+          cols: 63,
+          rows: 44,
         })
         return {
           ok: true,
@@ -326,6 +377,7 @@ describe('session prepare/revive terminal geometry', () => {
     } as ControlSurface
 
     const prepared = await prepareTerminalNode({
+      settings: DEFAULT_AGENT_SETTINGS,
       controlSurface,
       ctx,
       ptyRuntime: { write: vi.fn() } as never,
