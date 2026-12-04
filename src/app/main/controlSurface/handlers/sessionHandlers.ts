@@ -76,7 +76,12 @@ export function registerSessionHandlers(
     ptyRuntime: MultiEndpointPtyRuntime
     ptyStreamHub: PtyStreamHub
     topology: WorkerTopologyStore
-    restoreTerminalSession?: (input: { nodeId: string; sessionId: string }) => Promise<boolean>
+    restoreTerminalSession?: (input: {
+      nodeId: string
+      sessionId: string
+      /** Size to register when neither a remote snapshot nor a checkpoint has one (#905). */
+      fallbackGeometry: { cols: number; rows: number }
+    }) => Promise<boolean>
     terminalSpawnAdmission: TerminalSpawnAdmission
     terminalRecoverySpawnAdmission: TerminalRecoverySpawnAdmission
     cleanupUnreferencedSession?: (id: string) => Promise<boolean>

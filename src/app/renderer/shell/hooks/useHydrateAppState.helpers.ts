@@ -20,6 +20,7 @@ import { mergeScrollbackSnapshots } from '@contexts/workspace/presentation/rende
 import { hydrateAgentNode } from '@contexts/agent/presentation/renderer/hydrateAgentNode'
 import { isResumeSessionBindingVerified } from '@contexts/agent/domain/agentResumeBinding'
 import { repairRuntimeNodeFrame } from './runtimeNodeFrameRepair'
+import { resolveNodeInitialTerminalPtyGeometry } from '@contexts/workspace/domain'
 import { isRemoteNodeWorkerBinding } from '@shared/types/nodeWorkerBinding'
 import { mapWithConcurrency } from '@shared/utils/mapWithConcurrency'
 import { toErrorMessage } from '../utils/format'
@@ -336,8 +337,12 @@ async function hydrateRuntimeNodeLocally({
       canvasNodeId: node.id,
       cwd: resolveTerminalHydrationCwd(node, workspacePath),
       profileId: node.data.profileId ?? agentSettings.defaultTerminalProfileId ?? undefined,
-      cols: 80,
-      rows: 24,
+      ...resolveNodeInitialTerminalPtyGeometry({
+        width: node.data.width,
+        height: node.data.height,
+        terminalGeometry: node.data.terminalGeometry,
+        terminalFontSize: agentSettings.terminalFontSize,
+      }),
     })
 
     return {

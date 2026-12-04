@@ -188,7 +188,7 @@ export function createRuntimeDeps(
         workerBinding: nodeWorkerBindingForMount(resolved.mount),
       }
     },
-    spawnTerminal: async (resolved, data) => {
+    spawnTerminal: async (resolved, data, geometry) => {
       const spawnContext = {
         ...ctx,
         agentSpawnPermit: permit,
@@ -211,8 +211,8 @@ export function createRuntimeDeps(
         shell: terminalCommand.shell ?? undefined,
         command: terminalCommand.command ?? undefined,
         args: terminalCommand.args ?? undefined,
-        cols: 80,
-        rows: 24,
+        cols: geometry.cols,
+        rows: geometry.rows,
       }
       ctx.assertActive?.()
       const result = resolved.mount

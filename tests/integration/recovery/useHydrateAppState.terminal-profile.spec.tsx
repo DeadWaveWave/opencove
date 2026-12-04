@@ -124,8 +124,8 @@ describe('useHydrateAppState terminal profile recovery', () => {
       canvasNodeId: 'terminal-node-1',
       cwd: 'C:\\repo',
       profileId: 'wsl:ubuntu',
-      cols: 80,
-      rows: 24,
+      cols: 63,
+      rows: 20,
     })
     expect(screen.getByTestId('terminal-session-id')).toHaveTextContent('terminal-session-1')
     expect(screen.getByTestId('terminal-profile-id')).toHaveTextContent('wsl:Ubuntu')

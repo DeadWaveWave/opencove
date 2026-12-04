@@ -314,6 +314,88 @@ describe('Control Surface HTTP server (session.prepareOrRevive)', () => {
     }
   })
 
+  it('restarts a plain terminal with no persisted size at the estimate for its frame (#905)', async () => {
+    const userDataPath = await mkdtemp(join(tmpdir(), 'opencove-control-surface-'))
+    const workspacePath = await mkdtemp(join(tmpdir(), 'opencove-control-surface-workspace-'))
+    const connectionFileName = 'control-surface.pty.prepare-or-revive.terminal-size.json'
+    const connectionFilePath = resolve(userDataPath, connectionFileName)
+
+    const approvedWorkspaces = createApprovedWorkspaceStoreForPath(
+      resolve(userDataPath, 'approved-workspaces.json'),
+    )
+    await approvedWorkspaces.registerRoot(workspacePath)
+
+    const spawnCalls: Array<{ cols: number; rows: number }> = []
+    const ptyRuntime: ControlSurfacePtyRuntime = {
+      spawnSession: async options => {
+        spawnCalls.push({ cols: options.cols, rows: options.rows })
+        return { sessionId: 'terminal-session-1' }
+      },
+      write: () => undefined,
+      resize: () => undefined,
+      kill: () => undefined,
+      onData: () => () => undefined,
+      onExit: () => () => undefined,
+    }
+
+    const server = registerControlSurfaceHttpServer({
+      userDataPath,
+      hostname: '127.0.0.1',
+      port: 0,
+      token: 'test-token',
+      connectionFileName,
+      approvedWorkspaces,
+      createPersistenceStore: async () => createInMemoryPersistenceStore(),
+      ptyRuntime,
+    })
+
+    try {
+      const info = await server.ready
+      const baseUrl = `http://${info.hostname}:${info.port}`
+      const workspaceId = randomUUID()
+      const spaceId = randomUUID()
+
+      const writeState = await invoke(baseUrl, 'test-token', {
+        kind: 'command',
+        id: 'sync.writeState',
+        payload: {
+          state: createTerminalNodeState({ workspacePath, workspaceId, spaceId, sessionId: '' }),
+        },
+      })
+      expect(writeState.status, JSON.stringify(writeState.data)).toBe(200)
+
+      const prepared = await invoke(baseUrl, 'test-token', {
+        kind: 'command',
+        id: 'session.prepareOrRevive',
+        payload: { workspaceId },
+      })
+      expect(prepared.status, JSON.stringify(prepared.data)).toBe(200)
+
+      const preparedNode = (
+        prepared.data as {
+          value?: {
+            nodes?: Array<{
+              sessionId?: string
+              terminalGeometry?: { cols: number; rows: number } | null
+            }>
+          }
+        }
+      )?.value?.nodes?.[0]
+
+      // A 480 x 320 node at the default font size: (480 - 26) / 7.8 and (320 - 50) / 14.95.
+      expect(spawnCalls).toEqual([{ cols: 58, rows: 18 }])
+      expect(preparedNode?.sessionId).toBe('terminal-session-1')
+      expect(preparedNode?.terminalGeometry).toEqual({ cols: 58, rows: 18 })
+    } finally {
+      await disposeAndCleanup({
+        server,
+        userDataPath,
+        connectionFilePath,
+        baseUrl: `http://127.0.0.1:${(await server.ready).port}`,
+      })
+    }
+  })
+
   it('does not return durable agent placeholder scrollback as a renderer restore baseline', async () => {
     const userDataPath = await mkdtemp(join(tmpdir(), 'opencove-control-surface-'))
     const workspacePath = await mkdtemp(join(tmpdir(), 'opencove-control-surface-workspace-'))

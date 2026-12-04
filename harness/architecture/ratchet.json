@@ -132,7 +132,7 @@
     "src/app/main/controlSurface/handlers/sessionLaunchSupport.ts": 3,
     "src/app/main/controlSurface/handlers/sessionNodeResolver.ts": 2,
     "src/app/main/controlSurface/handlers/sessionPrepareOrReviveAgentBinding.ts": 1,
-    "src/app/main/controlSurface/handlers/sessionPrepareOrReviveGeometry.ts": 4,
+    "src/app/main/controlSurface/handlers/sessionPrepareOrReviveGeometry.ts": 1,
     "src/app/main/controlSurface/handlers/sessionPrepareOrReviveHandler.ts": 2,
     "src/app/main/controlSurface/handlers/sessionPrepareOrRevivePreparation.ts": 3,
     "src/app/main/controlSurface/handlers/sessionPrepareOrReviveResumeBinding.ts": 2,

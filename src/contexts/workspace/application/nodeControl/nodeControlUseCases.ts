@@ -20,6 +20,8 @@ import {
   type NodeControlNode,
 } from './nodeControlState'
 import { resolveNodeCreationTarget, type ResolvedNodeCreationTarget } from './nodeCreationTarget'
+import type { TerminalPtyGeometry } from '../../../../shared/contracts/dto'
+import { resolveNodeInitialTerminalPtyGeometry } from '../../domain/terminalPtyGeometry'
 import { normalizeAgentSettings } from '../../../settings/domain/agentSettings'
 import { resolvePlacement } from './nodeCreatePlacement'
 import { commitCreatedNode, cleanupFailedNodeCreation } from './nodeCreateCommit'
@@ -57,6 +59,7 @@ export interface NodeControlRuntimeDeps {
   spawnTerminal: (
     resolved: ResolvedNodeCreationTarget & { canvasNodeId?: string },
     data: Extract<NodeControlCreateData, { kind: 'terminal' }>,
+    geometry: TerminalPtyGeometry,
   ) => Promise<TerminalNodeRuntimeData>
   killSession: (sessionId: string) => Promise<void> | void
   closePluginNode?: (nodeId: string) => Promise<void> | void
@@ -221,7 +224,15 @@ export async function createNodeForNodeControl(options: {
       if (createData.kind === 'agent') {
         agentRuntime = await options.runtime.launchAgent(spawnTarget, createData)
       } else if (createData.kind === 'terminal') {
-        terminalRuntime = await options.runtime.spawnTerminal(spawnTarget, createData)
+        terminalRuntime = await options.runtime.spawnTerminal(
+          spawnTarget,
+          createData,
+          resolveNodeInitialTerminalPtyGeometry({
+            width: frame.width,
+            height: frame.height,
+            terminalFontSize: settings.terminalFontSize,
+          }),
+        )
       }
       node = makeNode({
         id: canvasNodeId,

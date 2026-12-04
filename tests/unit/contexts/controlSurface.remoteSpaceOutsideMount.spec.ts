@@ -243,6 +243,7 @@ describe('a remote Space outside its Worker mount (Main)', () => {
         space: workspace.spaces[0] as never,
         cwd: '/srv/elsewhere',
         profileId: null,
+        geometry: { cols: 100, rows: 30 },
       }),
     ).rejects.toMatchObject({
       code: 'common.invalid_input',

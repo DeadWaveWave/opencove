@@ -183,8 +183,8 @@ describe('useHydrateAppState agent session restore', () => {
       model: 'gpt-5.2-codex',
       agentFullAccess: DEFAULT_AGENT_SETTINGS.agentFullAccess,
       codexReuseRunningAppServer: false,
-      cols: 80,
-      rows: 24,
+      cols: 63,
+      rows: 31,
     })
     expect(spawn).not.toHaveBeenCalled()
     expect(screen.getByTestId('agent-session-id')).toHaveTextContent('relaunched-agent-session')
@@ -239,8 +239,8 @@ describe('useHydrateAppState agent session restore', () => {
       canvasNodeId: 'agent-node-1',
       cwd: '/tmp/workspace-1/agent',
       profileId: undefined,
-      cols: 80,
-      rows: 24,
+      cols: 63,
+      rows: 31,
     })
     expect(screen.getByTestId('agent-session-id')).toHaveTextContent('spawned-agent-session')
     // `stopped` is written only by the Worker's recovery fallback; this local path keeps the status.
@@ -306,8 +306,8 @@ describe('useHydrateAppState agent session restore', () => {
       resumeSessionId: 'resolved-codex-session',
       agentFullAccess: DEFAULT_AGENT_SETTINGS.agentFullAccess,
       codexReuseRunningAppServer: false,
-      cols: 80,
-      rows: 24,
+      cols: 63,
+      rows: 31,
     })
     expect(spawn).not.toHaveBeenCalled()
     expect(screen.getByTestId('agent-session-id')).toHaveTextContent('resumed-agent-session')
@@ -367,15 +367,15 @@ describe('useHydrateAppState agent session restore', () => {
       resumeSessionId: 'resolved-codex-session',
       agentFullAccess: DEFAULT_AGENT_SETTINGS.agentFullAccess,
       codexReuseRunningAppServer: false,
-      cols: 80,
-      rows: 24,
+      cols: 63,
+      rows: 31,
     })
     expect(spawn).toHaveBeenCalledWith({
       canvasNodeId: 'agent-node-1',
       cwd: '/tmp/workspace-1/agent',
       profileId: 'wsl:Ubuntu',
-      cols: 80,
-      rows: 24,
+      cols: 63,
+      rows: 31,
     })
     expect(screen.getByTestId('agent-session-id')).toHaveTextContent('fallback-shell-session')
     expect(screen.getByTestId('agent-status')).toHaveTextContent('failed')

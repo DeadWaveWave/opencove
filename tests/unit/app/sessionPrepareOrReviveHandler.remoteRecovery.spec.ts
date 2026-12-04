@@ -19,7 +19,9 @@ const ctx: ControlSurfaceContext = {
   },
 }
 
-function createRemoteRecoveryStore() {
+function createRemoteRecoveryStore(
+  terminalGeometry: { cols: number; rows: number } | null = { cols: 80, rows: 24 },
+) {
   return {
     readAppState: async () => ({
       formatVersion: 1,
@@ -49,7 +51,7 @@ function createRemoteRecoveryStore() {
               kind: 'terminal',
               profileId: null,
               runtimeKind: 'posix',
-              terminalGeometry: { cols: 80, rows: 24 },
+              terminalGeometry,
               status: null,
               startedAt: null,
               endedAt: null,
@@ -100,6 +102,7 @@ describe('session.prepareOrRevive remote terminal recovery', () => {
     expect(restoreTerminalSession).toHaveBeenCalledWith({
       nodeId: 'terminal-1',
       sessionId: 'home-session-1',
+      fallbackGeometry: { cols: 80, rows: 24 },
     })
     expect(result.value).toMatchObject({
       nodes: [
@@ -111,6 +114,35 @@ describe('session.prepareOrRevive remote terminal recovery', () => {
           scrollback: 'worker checkpoint',
         },
       ],
+    })
+  })
+
+  it('hands the frame estimate to remote recovery when the node has no persisted size (#905)', async () => {
+    let active = false
+    const restoreTerminalSession = vi.fn(async () => {
+      active = true
+      return true
+    })
+    const controlSurface = createControlSurface()
+    registerSessionPrepareOrReviveHandler(controlSurface, {
+      ...createReadyTerminalAdmissionDeps(),
+      getPersistenceStore: async () => createRemoteRecoveryStore(null),
+      ptyStreamHub: { isSessionActive: vi.fn(() => active) } as never,
+      ptyRuntime: { write: vi.fn() },
+      restoreTerminalSession,
+    })
+
+    await controlSurface.invoke(ctx, {
+      kind: 'command',
+      id: 'session.prepareOrRevive',
+      payload: { workspaceId: 'workspace-1' },
+    })
+
+    // The node is 520 x 360 and the default terminal font size is 13.
+    expect(restoreTerminalSession).toHaveBeenCalledWith({
+      nodeId: 'terminal-1',
+      sessionId: 'home-session-1',
+      fallbackGeometry: { cols: 63, rows: 20 },
     })
   })
 

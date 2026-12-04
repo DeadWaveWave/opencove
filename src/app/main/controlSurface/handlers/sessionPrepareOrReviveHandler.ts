@@ -24,6 +24,7 @@ import {
   resolveOwningSpace,
   toPreparedNodeResult,
 } from './sessionPrepareOrReviveShared'
+import { resolveNodeInitialPtyGeometry } from './sessionPrepareOrReviveGeometry'
 import { prepareAgentNode, prepareTerminalNode } from './sessionPrepareOrRevivePreparation'
 import type { TerminalRecoverySpawnAdmission } from '../../../../contexts/terminal/application/TerminalRuntimeAvailability'
 import { mapWithConcurrency } from '../../../../shared/utils/mapWithConcurrency'
@@ -39,7 +40,12 @@ export function registerSessionPrepareOrReviveHandler(
       import('./sessionPtyRuntime').ControlSurfacePtyRuntime,
       'waitForShellReady' | 'write' | 'onData' | 'onExit' | 'onMetadata' | 'kill'
     >
-    restoreTerminalSession?: (input: { nodeId: string; sessionId: string }) => Promise<boolean>
+    restoreTerminalSession?: (input: {
+      nodeId: string
+      sessionId: string
+      /** Size to register when neither a remote snapshot nor a checkpoint has one (#905). */
+      fallbackGeometry: { cols: number; rows: number }
+    }) => Promise<boolean>
     terminalRecoverySpawnAdmission: TerminalRecoverySpawnAdmission
   },
 ): void {
@@ -121,6 +127,7 @@ export function registerSessionPrepareOrReviveHandler(
                     await deps.restoreTerminalSession({
                       nodeId: node.id,
                       sessionId: existingSessionId,
+                      fallbackGeometry: resolveNodeInitialPtyGeometry(node, settings),
                     })
                   }
                   if (existingSessionId && deps.ptyStreamHub.isSessionActive(existingSessionId)) {
@@ -210,6 +217,7 @@ export function registerSessionPrepareOrReviveHandler(
                     workspace,
                     node,
                     space,
+                    settings,
                   })
                 },
                 ctx.managedClaudePreparation?.attempts.get(node.id),
