@@ -303,6 +303,15 @@ Current geometry transaction:
   the output gate and invalidates the renderer's size cache for explicit retry. Preserving canonical
   state is not evidence that an already-issued native resize rolled back. There is no local-only corrective size and no
   output-triggered shrink/recovery cycle.
+- The durable copy (`node.terminalGeometry`, which cold spawn reads first) has one writer: the Worker
+  that commits the geometry. `PtyStreamHub` reports every committed or corrected geometry through
+  `onGeometryCommitted` (a throwing observer never affects the resize); `terminalGeometryRecorder`
+  keeps the latest value per session, writes one CAS transaction after 400 ms of quiet (at most 1 s
+  from the first dirty entry), keeps a session no node is bound to until a committed state binds it
+  (dropped on exit or TTL), and flushes before the store closes at shutdown. Renderers neither change
+  the document nor save on a `geometry` event while the Worker advertises
+  `features.terminalGeometryObservationV1`; against an older Worker the compat writer
+  (`legacyTerminalGeometryWriter.ts`) keeps the old write.
 - Legacy `revision` input remains compatibility-only. New clients order work through operation id,
   base revision and authority epoch.
 - Any transaction that actually changes Worker presentation marks terminal recovery dirty, including

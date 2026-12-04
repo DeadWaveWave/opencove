@@ -112,6 +112,11 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
 13. Agent 的退出事实（`status` 为 `exited`/`failed`、`exitCode`、`endedAt`）只由观察到该 PTY 退出的
     Worker 写入，且只写当时仍持有该 session 的节点；节点持有该 session 期间，renderer 的保存不得
     替换这些字段。旧 Worker 不声明 `features.agentExitObservationV1` 时由 renderer 兼容写入。
+14. 存活 session 的 `terminalGeometry` 只由提交该几何的 Worker（`PtyStreamHub`）写入共享文档：按 session
+    取最新值，经 400 ms trailing（首个脏项起最长 1 s）合并为一次 CAS 写，优雅关闭时在 store 关闭前
+    flush。Renderer 不写，也不改 store；旧 Worker 不声明 `features.terminalGeometryObservationV1` 时由
+    renderer 兼容写入。例外：hydration 可保存 prepare 结果里的几何，仅当文档没有该值时它才与文档不同
+    （live reattach 的 prepared 值可能比文档新，由下一次提交收敛）。
 
 ## Ownership Table
 
