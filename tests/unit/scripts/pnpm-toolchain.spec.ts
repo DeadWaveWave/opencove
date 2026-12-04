@@ -108,15 +108,6 @@ describe('pnpm toolchain pin', () => {
     }
   })
 
-  it('has every pnpm/action-setup step read packageManager instead of repeating a version', () => {
-    for (const name of workflowFiles) {
-      const steps = read(name).split(/\n(?= {6}- name: )/)
-      for (const step of steps.filter(text => text.includes('uses: pnpm/action-setup'))) {
-        expect(step, name).not.toMatch(/^\s+version:/m)
-      }
-    }
-  })
-
   it('sets the package import method under both names on the Windows installs', () => {
     // pnpm 9 reads only npm_config_*, pnpm 12 only pnpm_config_*; an older ref built by the
     // release workflow installs with its own pnpm.
@@ -125,6 +116,88 @@ describe('pnpm toolchain pin', () => {
       expect(workflow, name).toMatch(/^\s+pnpm_config_package_import_method: /m)
       expect(workflow, name).toMatch(/^\s+npm_config_package_import_method: /m)
     }
+  })
+})
+
+describe('pnpm setup in CI', () => {
+  const COMPOSITE = '.github/actions/setup-pnpm'
+  const COMPOSITE_USE = /^\s+uses: \.\/\.github\/actions\/setup-pnpm\s*$/m
+
+  // Every file under .github (workflows, composite actions) except the one composite action.
+  const githubFiles = walk('.github', path => /\.ya?ml$/.test(path))
+
+  // Jobs of a workflow file: the text of each two-space-indented key under `jobs:`.
+  function jobs(workflow: string): Array<{ name: string; text: string }> {
+    const body = workflow.split(/^jobs:\s*$/m)[1] ?? ''
+    return body
+      .split(/\n(?= {2}[A-Za-z0-9_-]+:[ \t]*$)/m)
+      .map(text => ({ name: text.trim().split('\n')[0]!.trim().replace(/:$/, ''), text }))
+      .filter(job => job.name !== '')
+  }
+
+  const withoutComments = (text: string): string => text.replace(/^\s*#.*$/gm, '')
+
+  it('puts pnpm itself in one composite action, from pnpm/setup, with no runtime install', () => {
+    const action = read(`${COMPOSITE}/action.yml`)
+    expect(action).toMatch(/uses: pnpm\/setup@v3\s*$/m)
+    expect(action).toMatch(/^\s+install: 'false'\s*$/m)
+    expect(action).toMatch(/^\s+cache: 'true'\s*$/m)
+    // .nvmrc would otherwise make pnpm/setup install Node.js; actions/setup-node owns Node.js.
+    expect(action).toMatch(/^\s+node-version-file: 'false'\s*$/m)
+    expect(withoutComments(action)).not.toMatch(/^\s+runtime:/m)
+    expect(withoutComments(action)).not.toMatch(/npm install|npx /)
+  })
+
+  it('pins the same exact pnpm in the composite action as in packageManager', () => {
+    const pinned = packageJson.packageManager?.replace('pnpm@', '')
+    expect(pinned).toMatch(/^\d+\.\d+\.\d+$/)
+    expect(read(`${COMPOSITE}/action.yml`)).toMatch(
+      new RegExp(`^\\s+version: '?${pinned!.replace(/\./g, '\\.')}'?\\s*$`, 'm'),
+    )
+  })
+
+  it('has no other file install pnpm: no direct pnpm/action-setup or pnpm/setup use', () => {
+    const others = githubFiles.filter(path => !path.startsWith(`${COMPOSITE}/`))
+    expect(others.length).toBeGreaterThan(3)
+    for (const name of others) {
+      expect(withoutComments(read(name)), name).not.toMatch(/uses:\s*pnpm\/(?:action-)?setup/)
+    }
+  })
+
+  it('has every workflow job that runs pnpm call the composite action first', () => {
+    let checked = 0
+    for (const name of workflowFiles) {
+      for (const job of jobs(read(name))) {
+        // Only the steps count: a matrix entry such as `build_command: pnpm build:win` comes first.
+        const text = withoutComments(job.text.slice(Math.max(0, job.text.search(/^ {4}steps:/m))))
+        const firstPnpm = text.search(/\bpnpm\s+[a-z:-]/)
+        const setup = text.search(COMPOSITE_USE)
+        if (firstPnpm === -1) {
+          continue
+        }
+        checked += 1
+        expect(
+          setup,
+          `${name} job ${job.name} runs pnpm without the composite action`,
+        ).toBeGreaterThan(-1)
+        expect(setup, `${name} job ${job.name} sets pnpm up after using it`).toBeLessThan(firstPnpm)
+      }
+    }
+    expect(checked).toBeGreaterThanOrEqual(7)
+  })
+
+  it('leaves Node.js to actions/setup-node, and the pnpm store cache to the composite action', () => {
+    for (const name of workflowFiles) {
+      for (const job of jobs(read(name)).filter(job => COMPOSITE_USE.test(job.text))) {
+        const text = withoutComments(job.text)
+        expect(text, `${name} ${job.name}`).toMatch(/uses: actions\/setup-node@/)
+        expect(text, `${name} ${job.name}`).not.toMatch(/^\s+cache: pnpm\s*$/m)
+      }
+    }
+  })
+
+  it('does not let a script run start an install: pnpm warns about a stale node_modules', () => {
+    expect(read('pnpm-workspace.yaml')).toMatch(/^verifyDepsBeforeRun: warn\s*$/m)
   })
 })
 
