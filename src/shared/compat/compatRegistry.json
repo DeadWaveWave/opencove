@@ -210,6 +210,22 @@
       },
       "reason": "Desktop can reuse an older Worker that does not record agent exits; the renderer writes exit fields only when the connected Worker lacks features.agentExitObservationV1.",
       "decidedIn": "#786"
+    },
+    "approved-roots-folded-spelling": {
+      "kind": "user-data",
+      "expires": {
+        "dataBefore": "0.6.0"
+      },
+      "reason": "Reads approved-workspaces files written before exact on-disk spelling (no spelling field, case-folded win32 entries), resolves each entry against the disk, drops case-sibling ambiguity and retries entries that could not be resolved.",
+      "decidedIn": "#901"
+    },
+    "approved-roots-startup-adoption": {
+      "kind": "user-data",
+      "expires": {
+        "dataBefore": "0.6.0"
+      },
+      "reason": "Approves, once, the roots found in persisted state written by builds whose startup gate approved all of it, and again when the approvals file is lost.",
+      "decidedIn": "#889"
     }
   }
 }

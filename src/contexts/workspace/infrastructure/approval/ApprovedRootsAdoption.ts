@@ -1,3 +1,4 @@
+// @compat-file approved-roots-startup-adoption
 import fs from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'

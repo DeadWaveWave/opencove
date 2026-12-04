@@ -11,8 +11,10 @@ const EXACT_SPELLING = 'exact'
 
 interface ApprovedWorkspaceSnapshot {
   version: number
+  // @compat approved-roots-folded-spelling
   exact: boolean
   roots: string[]
+  // @compat approved-roots-folded-spelling
   /** Pre-change (case-folded) entries that could not be resolved yet; only read from an exact file. */
   pending: string[]
 }
@@ -103,8 +105,10 @@ async function readSnapshot(filePath: string): Promise<ApprovedWorkspaceSnapshot
 
     const record = parsed as {
       version?: unknown
+      // @compat approved-roots-folded-spelling
       spelling?: unknown
       roots?: unknown
+      // @compat approved-roots-folded-spelling
       pendingFoldedRoots?: unknown
     }
     const version = typeof record.version === 'number' ? record.version : null
@@ -122,8 +126,10 @@ async function readSnapshot(filePath: string): Promise<ApprovedWorkspaceSnapshot
 
     return {
       version,
+      // @compat approved-roots-folded-spelling
       exact: record.spelling === EXACT_SPELLING,
       roots: toEntries(roots),
+      // @compat approved-roots-folded-spelling
       pending: Array.isArray(record.pendingFoldedRoots) ? toEntries(record.pendingFoldedRoots) : [],
     }
   } catch {
@@ -160,6 +166,7 @@ async function writeSnapshot(
       version: STORE_VERSION,
       spelling: EXACT_SPELLING,
       roots,
+      // @compat approved-roots-folded-spelling
       ...(pending.length > 0 ? { pendingFoldedRoots: pending } : {}),
     }
     await fs.writeFile(temporaryPath, `${JSON.stringify(payload)}\n`, 'utf8')
@@ -217,6 +224,7 @@ export interface CacheableApprovedWorkspaceStore extends ApprovedWorkspaceStore 
   registerRootOrThrow: (rootPath: string) => Promise<void>
 }
 
+// @compat approved-roots-folded-spelling
 type FoldedResolution =
   | { state: 'resolved'; path: string }
   | { state: 'ambiguous' }
@@ -232,12 +240,14 @@ export function createApprovedWorkspaceStoreForPath(
   const readdir = storeOptions.readdir ?? ((path: string) => fs.readdir(path))
   // key -> the exact on-disk spelling that is written back to the file
   const approved = new Map<string, string>()
+  // @compat approved-roots-folded-spelling
   // Entries of a folded file (without the spelling marker) that could not be resolved yet, for
   // example an offline share. They approve nothing until they resolve, and are retried on a miss.
   const pendingFolded = new Set<string>()
   let loadPromise: Promise<void> | null = null
   let lastReadIdentity: string | null = null
   let pendingIo = Promise.resolve()
+  // @compat approved-roots-folded-spelling
   let readFoldedFile = false
 
   const keyOf = (pathValue: string): string =>
@@ -248,6 +258,7 @@ export function createApprovedWorkspaceStoreForPath(
     return { key: keyOf(spelling), spelling }
   }
 
+  // @compat approved-roots-folded-spelling
   // The old win32 build lowercased every stored entry, which destroyed which of two siblings that
   // differ only in case was approved. Such an entry is dropped: the person approves it once more.
   const hasCaseSibling = async (resolved: string): Promise<boolean> => {
@@ -269,6 +280,7 @@ export function createApprovedWorkspaceStoreForPath(
     return false
   }
 
+  // @compat approved-roots-folded-spelling
   const resolveFoldedEntry = async (entry: string): Promise<FoldedResolution> => {
     try {
       const path = await realpath(api.resolve(entry))
@@ -278,6 +290,7 @@ export function createApprovedWorkspaceStoreForPath(
     }
   }
 
+  // @compat approved-roots-folded-spelling
   const adoptFoldedEntry = async (entry: string): Promise<void> => {
     const resolution = await resolveFoldedEntry(entry)
     if (resolution.state === 'pending') {
@@ -303,10 +316,12 @@ export function createApprovedWorkspaceStoreForPath(
 
   const mergeSnapshot = async (): Promise<void> => {
     const snapshot = await readSnapshot(storePath)
+    // @compat approved-roots-folded-spelling
     readFoldedFile = false
     if (!snapshot) {
       return
     }
+    // @compat approved-roots-folded-spelling
     if (platform === 'win32' && !snapshot.exact) {
       readFoldedFile = true
       await Promise.all(snapshot.roots.map(adoptFoldedEntry))
@@ -314,6 +329,7 @@ export function createApprovedWorkspaceStoreForPath(
     }
     const canonical = await Promise.all(snapshot.roots.map(root => canonicalOf(root)))
     canonical.forEach(({ key, spelling }) => approved.set(key, spelling))
+    // @compat approved-roots-folded-spelling
     // Only the entries listed as pending get the pre-change treatment; `roots` is never dropped.
     if (platform === 'win32' && snapshot.pending.length > 0) {
       readFoldedFile = true
@@ -331,12 +347,14 @@ export function createApprovedWorkspaceStoreForPath(
       // cause one extra refresh, but cannot hide a newer file behind an old cache.
       await mergeSnapshot()
       lastReadIdentity = identity
+      // @compat approved-roots-folded-spelling
       if (readFoldedFile) {
         // Write the exact spellings back with the marker, so the migration happens once.
         lastReadIdentity = (await writeCurrent()) ?? identity
       }
     })
 
+  // @compat approved-roots-folded-spelling
   const retryPendingFolded = (): Promise<void> =>
     pendingFolded.size === 0
       ? Promise.resolve()
@@ -453,7 +471,9 @@ export function createApprovedWorkspaceStoreForPath(
         return true
       }
 
+      // @compat approved-roots-folded-spelling
       await retryPendingFolded()
+      // @compat approved-roots-folded-spelling
       if (contains(resolvedTarget)) {
         return true
       }

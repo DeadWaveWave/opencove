@@ -33,6 +33,7 @@ export function createPersistedWorkspaceApprovalGate(options: {
    * it, the roots in state are approved once (state that predates this rule), and again only when
    * the approvals file was lost (#889).
    */
+  // @compat approved-roots-startup-adoption
   adoption?: ApprovedRootsAdoption
   extraRoots?: string[]
   onError?: (error: unknown) => void
@@ -60,11 +61,8 @@ export function createPersistedWorkspaceApprovalGate(options: {
     )
   }
 
-  async function hydrate(): Promise<void> {
-    // Extra roots (for example the test workspace) do not depend on
-    // persistence, so register them even when the read below fails.
-    await registerExtraRoots()
-
+  // @compat approved-roots-startup-adoption
+  async function adoptPersistedRoots(): Promise<void> {
     const { adoption } = options
     if (!adoption || (await adoption.isComplete())) {
       return
@@ -83,6 +81,14 @@ export function createPersistedWorkspaceApprovalGate(options: {
     )
     // Only after every root was approved: a failure above leaves it unmarked and retries.
     await adoption.markComplete()
+  }
+
+  async function hydrate(): Promise<void> {
+    // Extra roots (for example the test workspace) do not depend on
+    // persistence, so register them even when the read below fails.
+    await registerExtraRoots()
+
+    await adoptPersistedRoots()
   }
 
   function ensureHydrated(): Promise<void> {
