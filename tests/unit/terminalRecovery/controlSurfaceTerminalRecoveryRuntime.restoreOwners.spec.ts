@@ -79,13 +79,15 @@ function createFixture() {
     }
     return result
   }
+  let reserveGate: Promise<void> | null = null
   repositoryFactory.mockResolvedValue({
     read: vi.fn(async (nodeId: string) => records.get(nodeId) ?? null),
-    reserve: vi.fn(async input =>
-      store(
+    reserve: vi.fn(async input => {
+      await reserveGate
+      return store(
         reserveTerminalRecoveryRecord({ current: records.get(input.nodeId) ?? null, ...input }),
-      ),
-    ),
+      )
+    }),
     bind: vi.fn(async input =>
       store(bindTerminalRecoveryRecord({ current: records.get(input.nodeId) ?? null, ...input })),
     ),
@@ -141,6 +143,7 @@ function createFixture() {
     })),
   } as unknown as MultiEndpointPtyRuntime
   let owner: TerminalRecoveryOwner | null = null
+  const flushRecovery = vi.fn(async () => ({ status: 'complete' as const, committed: 0 }))
   const hub = {
     registerSessionMetadata: vi.fn((input: { sessionId: string }) => active.add(input.sessionId)),
     restoreSessionPresentationBaseline: vi.fn(async () => undefined),
@@ -155,6 +158,10 @@ function createFixture() {
   const ptyStreamService = {
     hub,
     instanceId: 'new-home-worker',
+    freezeIngress: vi.fn(),
+    drainPendingOperations: vi.fn(async () => undefined),
+    flushRecovery,
+    quiesce: vi.fn(async () => undefined),
     setRecoveryOwner: vi.fn((next: TerminalRecoveryOwner) => {
       owner = next
     }),
@@ -175,6 +182,11 @@ function createFixture() {
   return {
     runtime,
     restore,
+    active,
+    flushRecovery,
+    gateReserve: (gate: Promise<void>) => {
+      reserveGate = gate
+    },
     /** Spies on the real owner once the runtime has built it (after the first awaited call). */
     spyRetire: () => vi.spyOn(owner!, 'retireSession'),
   }
@@ -203,6 +215,24 @@ describe('terminal recovery ownership across a remote restore (#919)', () => {
     await fixture.runtime.settled()
 
     expect(retire).not.toHaveBeenCalledWith('home-session-1')
+    await fixture.runtime.dispose()
+  })
+
+  it('T3: shutdown lands a scheduled reconciliation before its first flush', async () => {
+    const fixture = createFixture()
+    let release: () => void = () => undefined
+    fixture.gateReserve(new Promise<void>(resolve => (release = resolve)))
+    fixture.active.add('live-session')
+
+    // A commit schedules a reconciliation whose reservation is still pending at shutdown.
+    fixture.runtime.observeCommittedState(committedState([terminalNode(9, 'live-session')]))
+    const drain = fixture.runtime.drainBeforeShutdown()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(fixture.flushRecovery).not.toHaveBeenCalled()
+
+    release()
+    await drain
+    expect(fixture.flushRecovery).toHaveBeenCalled()
     await fixture.runtime.dispose()
   })
 })

@@ -7,6 +7,7 @@ import {
   scheduleAgentPlaceholderScrollbackWrite,
   scheduleNodeScrollbackWrite,
 } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/scrollbackSchedule'
+import { resetTerminalScrollbackCapability } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/terminalScrollbackPublication'
 import { persistNodeScrollback } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore.scrollbackPersistence'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 
@@ -42,6 +43,7 @@ describe('scrollbackSchedule', () => {
   afterEach(async () => {
     flushScheduledScrollbackWrites()
     await vi.advanceTimersByTimeAsync(0)
+    resetTerminalScrollbackCapability()
     vi.useRealTimers()
   })
 

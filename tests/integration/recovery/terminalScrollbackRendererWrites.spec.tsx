@@ -8,6 +8,7 @@ import { usePtyWorkspaceRuntimeSync } from '../../../src/app/renderer/shell/hook
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { persistNodeScrollback } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore.scrollbackPersistence'
 import { useScrollbackStore } from '../../../src/contexts/workspace/presentation/renderer/store/useScrollbackStore'
+import { resetTerminalScrollbackCapability } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/terminalScrollbackPublication'
 import { flushScheduledScrollbackWrites } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/scrollbackSchedule'
 import type { WorkspaceState } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { pixelNode } from '../../unit/contexts/workspacePixelLayer.fixtures'
@@ -113,6 +114,7 @@ describe('renderers beside a Worker that checkpoints terminal scrollback (#919, 
   const originalApi = window.opencoveApi
   afterEach(() => {
     cleanup()
+    resetTerminalScrollbackCapability()
     window.opencoveApi = originalApi
     useAppStore.setState({ workspaces: [], activeWorkspaceId: null })
   })

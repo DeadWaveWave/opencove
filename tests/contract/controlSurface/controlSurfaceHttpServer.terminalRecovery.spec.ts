@@ -370,14 +370,14 @@ describeWithElectronNativeModules('Control Surface terminal recovery durability'
             id: 'sync.state',
             payload: null,
           })
-          const committed = await invoke(baseUrl, 'scrollback-owner-token', {
-            kind: 'command',
-            id: 'sync.writeState',
-            payload: {
-              state: bound,
-              baseRevision: (current.data as { value: { revision: number } }).value.revision,
-            },
-          })
+          const revision = (current.data as { value: { revision: number } }).value.revision
+          const commit = (next: typeof state, extra: Record<string, unknown>) =>
+            invoke(baseUrl, 'scrollback-owner-token', {
+              kind: 'command',
+              id: 'sync.writeState',
+              payload: { state: next, ...extra },
+            })
+          const committed = await commit(bound, { baseRevision: revision })
           expect(committed.status, JSON.stringify(committed.data)).toBe(200)
           return nodeId
         }
@@ -463,7 +463,11 @@ describeWithElectronNativeModules('Control Surface terminal recovery durability'
             worker.emitData(sessionId, 'FINAL_FRAME_BEFORE_COMMIT\r\n')
             worker.emitExit(sessionId, 0)
           })
-          await waitForRecord(worker, nodeId)
+          // sync.writeState returns once the commit is reconciled: no polling.
+          expect(
+            worker.readRecord(nodeId),
+            `row for ${nodeId} right after the awaited sync.writeState`,
+          ).toBeDefined()
 
           const restored = await readScrollbackAfterRestart(worker, nodeId)
           expect(restored).toContain('FINAL_FRAME_BEFORE_COMMIT')
@@ -511,8 +515,27 @@ describeWithElectronNativeModules('Control Surface terminal recovery durability'
             payload: { state: again.state, baseRevision: again.revision },
           })
 
+          // Settled by the awaited writes above; dispose drains whatever else is scheduled, so the
+          // absence below is final and not merely early.
+          const afterRestart = await readScrollbackAfterRestart(worker, nodeId)
           expect(worker.readRecord(nodeId)).toBeUndefined()
-          expect(await readScrollbackAfterRestart(worker, nodeId)).toBeNull()
+          expect(afterRestart).toBeNull()
+        } finally {
+          await worker.cleanup()
+        }
+      })
+
+      it('shutdown lands a reconciliation scheduled by a commit that did not await it', async () => {
+        const worker = await startWorker()
+        try {
+          // node.create does not wait for the reservation, so it can still be pending here.
+          const nodeId = await worker.createTerminal()
+          worker.emitData('scrollback-owner-session-1', 'SHUTDOWN_RACE_OUTPUT\r\n')
+
+          const restored = await readScrollbackAfterRestart(worker, nodeId)
+
+          expect(worker.readRecord(nodeId)?.generation).toBe(1)
+          expect(restored).toContain('SHUTDOWN_RACE_OUTPUT')
         } finally {
           await worker.cleanup()
         }

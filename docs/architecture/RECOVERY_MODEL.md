@@ -140,9 +140,9 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
     renderer 兼容上传（`terminal-scrollback-renderer-writer`，需要只有 capability gate 能签发的 permit；
     Worker 连接丢失或恢复时丢弃缓存的 capability，因为错误的 `true` 会丢数据）。关闭节点时的清空写入保留。
     已接受的窗口：reconcile 是异步的，`node.create` 返回后到记录落盘前的几毫秒内 Worker 崩溃会丢这个刚创建的
-    终端；`sync.writeState` 仍等待其 reconcile 完成后返回。Agent 节点不在此列：恢复存储不得制造 provider 对话历史。
+    终端；关闭期间 `freeze()` 之后到达的提交不再 reconcile，与上述崩溃窗口同类，同样已接受；`sync.writeState` 仍等待其 reconcile 完成后返回。Agent 节点不在此列：恢复存储不得制造 provider 对话历史。
     旧 renderer 在节点首次 reserve 之前上传的 scrollback 会被归档为 `legacy:0` epoch，重启后可能重复显示
-    （已知，另行跟踪）。
+    （已知竞态，仅旧 renderer 受影响，已在 #924 跟踪）。
 
 ## Ownership Table
 
