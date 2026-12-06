@@ -37,13 +37,22 @@ export function CanvasFlowHost(
     'nodes' | 'spaces' | 'edges' | 'spaceVisuals' | 'spaceFramePreview' | 'selectedNodeCount'
   >,
 ) {
-  useCanvasCommitProbe('CanvasFlowHost')
   const documentNodes = useCanvasDocument(selectNodes)
   const spaces = useCanvasDocument(selectSpaces)
   const selectedNodeIds = useCanvasSelection(selectNodeIds)
   const isDragSurfaceSelectionMode = useCanvasSelection(selectDragSurfaceMode)
   const liveNodes = useCanvasInteraction(selectLiveNodes)
   const spaceFramePreview = useCanvasInteraction(selectFramePreview)
+  // `props` changes when Inner renders this host; any other key names the store value that did.
+  useCanvasCommitProbe('CanvasFlowHost', {
+    props: viewProps,
+    documentNodes,
+    spaces,
+    selectedNodeIds,
+    isDragSurfaceSelectionMode,
+    liveNodes,
+    spaceFramePreview,
+  })
 
   // The committed view: the document's nodes with the selection applied. A gesture's live positions
   // are not part of it (`applyLiveNodes` below).
