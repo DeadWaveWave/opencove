@@ -21,9 +21,11 @@ export function reportWorkerConnectionFailure(error: unknown): void {
   })
 }
 export function clearWorkerConnectionFailure(): void {
-  resetTerminalScrollbackCapability()
   setPublicationConnectionError(null)
   if (useAppStore.getState().workerConnectionError) {
+    // The connection recovered, maybe to another Worker version: ask it again before uploading.
+    // Every successful pull also lands here; on a connection that never failed it keeps the answer.
+    resetTerminalScrollbackCapability()
     useAppStore.setState(state => ({
       workerConnectionError: null,
       persistNotice:
