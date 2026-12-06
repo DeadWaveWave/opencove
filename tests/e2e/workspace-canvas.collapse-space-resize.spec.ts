@@ -15,6 +15,7 @@ import {
   spaceSelector,
   terminalSelector,
 } from './workspace-canvas.collapse-motion.helpers'
+import { readZoomClickEvidenceLine, startZoomClickEvidence } from './zoom-click-evidence'
 
 async function shrinkSpace(page: Page, edge: 'right' | 'bottom', distance: number) {
   const handle = await readLocatorClientRect(
@@ -35,6 +36,7 @@ async function shrinkSpace(page: Page, edge: 'right' | 'bottom', distance: numbe
 }
 
 async function enterOverview(page: Page) {
+  await startZoomClickEvidence(page)
   const canvas = page.locator('.workspace-canvas')
   const readZoom = () =>
     page
@@ -46,7 +48,13 @@ async function enterOverview(page: Page) {
     }
     const before = await readZoom()
     await page.locator('.react-flow__controls-zoomout').click()
-    await expect.poll(readZoom).toBeLessThan(before - 0.01)
+    try {
+      await expect.poll(readZoom).toBeLessThan(before - 0.01)
+    } catch (error) {
+      // #929: say in the job log whether the click arrived, and what held the zoom afterwards.
+      process.stdout.write(`${await readZoomClickEvidenceLine(page)}\n`)
+      throw error
+    }
   }
   await expect(canvas).toHaveAttribute('data-cove-space-overview', 'true')
 }
