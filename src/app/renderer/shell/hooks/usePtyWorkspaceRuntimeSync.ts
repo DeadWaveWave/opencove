@@ -9,7 +9,7 @@ import type { AgentHookInstallState, TerminalSessionStateSource } from '@shared/
 import { formatProcessExitNotice } from '@shared/terminal/localTerminalText'
 import { truncateScrollback } from '@contexts/workspace/presentation/renderer/components/terminalNode/scrollback'
 import { useScrollbackStore } from '@contexts/workspace/presentation/renderer/store/useScrollbackStore'
-import { scheduleNodeScrollbackWrite } from '@contexts/workspace/presentation/renderer/utils/persistence/scrollbackSchedule'
+import { publishTerminalScrollback } from '@contexts/workspace/presentation/renderer/utils/persistence/terminalScrollbackPublication'
 import {
   applyRuntimeObservation,
   createWorkerCapabilitiesReader,
@@ -152,10 +152,12 @@ export function resolveInactiveTerminalNodeForSession({
 
 export function appendInactiveTerminalScrollback({
   nodeId,
+  sessionId,
   baseScrollback,
   chunk,
 }: {
   nodeId: string
+  sessionId: string
   baseScrollback: string | null
   chunk: string
 }): void {
@@ -168,7 +170,7 @@ export function appendInactiveTerminalScrollback({
   const nextScrollback = truncateScrollback(`${currentScrollback}${chunk}`)
 
   useScrollbackStore.getState().setNodeScrollback(nodeId, nextScrollback)
-  scheduleNodeScrollbackWrite(nodeId, nextScrollback)
+  publishTerminalScrollback({ nodeId, sessionId, scrollback: nextScrollback })
 }
 
 export function usePtyWorkspaceRuntimeSync(): void {
@@ -225,6 +227,7 @@ export function usePtyWorkspaceRuntimeSync(): void {
 
       appendInactiveTerminalScrollback({
         nodeId: target.nodeId,
+        sessionId,
         baseScrollback: target.scrollback,
         chunk,
       })

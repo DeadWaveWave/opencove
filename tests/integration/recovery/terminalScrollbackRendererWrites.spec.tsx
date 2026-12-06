@@ -3,6 +3,7 @@ import { act, cleanup, renderHook } from '@testing-library/react'
 import { ReactFlowProvider } from '@xyflow/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TerminalDataEvent } from '../../../src/shared/contracts/dto'
+import { installBrowserOpenCoveApi } from '../../../src/app/renderer/browser/browserOpenCoveApi'
 import { usePtyWorkspaceRuntimeSync } from '../../../src/app/renderer/shell/hooks/usePtyWorkspaceRuntimeSync'
 import { useAppStore } from '../../../src/app/renderer/shell/store/useAppStore'
 import { persistNodeScrollback } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore.scrollbackPersistence'
@@ -147,5 +148,43 @@ describe('renderers beside a Worker that checkpoints terminal scrollback (#919, 
     const client = await runRenderer({ terminalScrollbackCheckpointV1: true }, { sessionId: ' ' })
 
     expect(client.mounted).toBeGreaterThanOrEqual(1)
+  })
+
+  describe('a Web tab', () => {
+    /** The browser API over a stubbed Worker: counts the upload commands it receives. */
+    async function runWebTab(features: Record<string, unknown>): Promise<number> {
+      const envelope = (value: unknown) =>
+        new Response(JSON.stringify({ __opencoveControlEnvelope: true, ok: true, value }))
+      const uploads: unknown[] = []
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (_url: string, init: { body: string }) => {
+          const request = JSON.parse(init.body) as { id: string }
+          if (request.id === 'sync.writeNodeScrollback') {
+            uploads.push(request)
+            return envelope({ ok: true, level: 'full', bytes: 0 })
+          }
+          return envelope({ features })
+        }),
+      )
+      installBrowserOpenCoveApi()
+      persistNodeScrollback(
+        pixelNode({ kind: 'terminal', sessionId: SESSION_ID, status: 'running' }) as never,
+        OUTPUT,
+      )
+      await act(async () => {
+        for (let tick = 0; tick < 10; tick += 1) {
+          await new Promise(resolvePromise => setTimeout(resolvePromise, 0))
+        }
+        flushScheduledScrollbackWrites()
+      })
+      vi.unstubAllGlobals()
+      return uploads.length
+    }
+
+    it('makes zero uploads beside a capable Worker, and uploads beside one that is not', async () => {
+      expect(await runWebTab({ terminalScrollbackCheckpointV1: true })).toBe(0)
+      expect(await runWebTab({})).toBeGreaterThanOrEqual(1)
+    })
   })
 })

@@ -27,6 +27,7 @@ export function registerSystemHandlers(
     hasBoundedAgentSpawning?: () => Promise<boolean>
     hasEventStream?: boolean
     hasNodeLineage?: () => Promise<boolean>
+    hasTerminalScrollbackCheckpoint?: () => Promise<boolean>
   },
 ): void {
   registerOperationIntrospectionHandlers(controlSurface)
@@ -115,6 +116,9 @@ export function registerSystemHandlers(
           agentExitObservationV1: true,
           // The Worker records each committed terminal geometry; a renderer must not write it beside it.
           terminalGeometryObservationV1: true,
+          // Recovery checkpoints every session-bound plain terminal from its first commit, so a
+          // renderer must not upload that scrollback beside it. False when recovery is off.
+          terminalScrollbackCheckpointV1: (await deps.hasTerminalScrollbackCheckpoint?.()) ?? false,
           // Closing a window keeps its replies readable by node ID; an older Worker revokes them.
           agentHistoryAfterCloseV1: true,
           managedClaudeResumeBindingV1: true,

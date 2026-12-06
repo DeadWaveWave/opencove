@@ -340,6 +340,7 @@ export function createControlSurfaceHttpRuntime(
     appVersion,
     // The commit hook has already scheduled the reconciliation; the save returns after it settled.
     onStatePersisted: () => terminalRecovery.settled(),
+    hasTerminalScrollbackCheckpoint: terminalRecovery.isAvailable,
     restoreTerminalSession: terminalRecovery.restoreTerminalSession,
     terminalSpawnAdmission: terminalRuntimeAvailability,
     terminalRecoverySpawnAdmission: terminalRuntimeAvailability,

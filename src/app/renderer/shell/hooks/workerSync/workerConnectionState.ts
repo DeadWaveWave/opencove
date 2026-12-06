@@ -6,10 +6,13 @@ import {
   persistenceScope,
   setPublicationConnectionError,
 } from '@contexts/workspace/presentation/renderer/utils/persistence/publicationState'
+import { resetTerminalScrollbackCapability } from '@contexts/workspace/presentation/renderer'
 
 /** Publication owns the block; application state exposes the typed reason to the UI. */
 export function reportWorkerConnectionFailure(error: unknown): void {
   persistenceScope()
+  // The Worker behind the next connection may be another version: ask it again before uploading.
+  resetTerminalScrollbackCapability()
   const descriptor = toAppErrorDescriptor(error, 'persistence.unavailable')
   setPublicationConnectionError(descriptor)
   useAppStore.setState({
@@ -18,6 +21,7 @@ export function reportWorkerConnectionFailure(error: unknown): void {
   })
 }
 export function clearWorkerConnectionFailure(): void {
+  resetTerminalScrollbackCapability()
   setPublicationConnectionError(null)
   if (useAppStore.getState().workerConnectionError) {
     useAppStore.setState(state => ({

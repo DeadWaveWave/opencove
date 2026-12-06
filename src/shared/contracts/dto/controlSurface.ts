@@ -42,6 +42,7 @@ export interface ControlSurfaceCapabilitiesResult {
   features: {
     agentExitObservationV1?: boolean
     terminalGeometryObservationV1?: boolean
+    terminalScrollbackCheckpointV1?: boolean
     agentHistoryAfterCloseV1?: boolean
     managedClaudeResumeBindingV1?: boolean
     managedClaudeResumeBindingDeliveryV1?: boolean

@@ -864,7 +864,6 @@
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore.closeNode.ts": 4,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore.createFilesystemNodes.ts": 5,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore.createNodes.ts": 5,
-    "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore.scrollbackPersistence.ts": 1,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore.title.ts": 2,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore.ts": 8,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useRoleActions.run.ts": 2,

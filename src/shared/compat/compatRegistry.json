@@ -219,6 +219,14 @@
       "reason": "Desktop can reuse an older Worker that does not record committed terminal geometry; the renderer writes terminalGeometry only when the connected Worker lacks features.terminalGeometryObservationV1.",
       "decidedIn": "#913"
     },
+    "terminal-scrollback-renderer-writer": {
+      "kind": "peer-version",
+      "expires": {
+        "until": "0.7.0"
+      },
+      "reason": "Desktop can reuse an older Worker that reserves recovery records only on renderer saves; the renderer uploads terminal scrollback only when the connected Worker lacks features.terminalScrollbackCheckpointV1.",
+      "decidedIn": "#919"
+    },
     "approved-roots-folded-spelling": {
       "kind": "user-data",
       "expires": {

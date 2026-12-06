@@ -17,4 +17,5 @@ export {
 } from './components/workspaceCanvas/hooks/spaceMountLaunchContext'
 export { useCanvasCommitProbe } from './components/shared/windowCommitProbe'
 export { createWorkerCapabilitiesReader } from './utils/workerCapabilitiesApi'
+export { resetTerminalScrollbackCapability } from './utils/persistence/terminalScrollbackPublication'
 export { approveWorkspaceRoot, killPreparedSession } from './utils/terminalPreparationApi'
