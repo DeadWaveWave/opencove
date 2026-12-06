@@ -13,7 +13,20 @@ import {
   type MultiEndpointPtyRuntime,
 } from '../ptyStream/multiEndpointPtyRuntime'
 import type { PtyStreamService } from '../ptyStream/ptyStreamService'
+import { createTerminalRecoveryCommitObserver } from './terminalRecoveryCommitObserver'
 import type { TerminalRecoveryFlushResult } from '../../../../contexts/terminal/application/recovery/TerminalRecoveryOwner'
+
+const SHUTDOWN_RECONCILE_WAIT_MS = 5_000
+
+async function settleWithin(operation: Promise<void>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([
+    operation,
+    new Promise<void>(resolvePromise => {
+      timer = setTimeout(resolvePromise, ms)
+    }),
+  ]).finally(() => clearTimeout(timer))
+}
 
 type TerminalRecoveryResources = {
   repository: Awaited<ReturnType<typeof createSqliteTerminalRecoveryRepository>>
@@ -22,7 +35,12 @@ type TerminalRecoveryResources = {
 }
 
 export interface ControlSurfaceTerminalRecoveryRuntime {
-  onStatePersisted: (state: NormalizedPersistedAppState) => Promise<void>
+  /** Called for every committed state, from any writer; schedules a reconciliation. */
+  observeCommittedState: (state: NormalizedPersistedAppState) => void
+  /** Resolves once every reconciliation scheduled so far has finished. */
+  settled: () => Promise<void>
+  /** Whether this Worker checkpoints terminal scrollback (recovery started and is not degraded). */
+  isAvailable: () => Promise<boolean>
   restoreTerminalSession: (input: {
     nodeId: string
     sessionId: string
@@ -173,38 +191,59 @@ export function createControlSurfaceTerminalRecoveryRuntime(options: {
         })
     : Promise.resolve(null)
 
-  const onStatePersisted = async (state: NormalizedPersistedAppState): Promise<void> => {
-    const resources = await resourcesPromise
-    if (!resources) {
-      return
-    }
+  const isAvailable = async (): Promise<boolean> => (await resourcesPromise) !== null
 
-    const activeSessionIds = new Set(
-      options.ptyStreamService.hub
-        .listSessions()
-        .sessions.filter(session => session.status === 'running')
-        .map(session => session.sessionId),
-    )
-    const activeTerminalNodes = state.workspaces.flatMap(workspace =>
-      workspace.nodes.filter(
-        node =>
-          node.kind === 'terminal' &&
-          Boolean(node.sessionId) &&
-          activeSessionIds.has(node.sessionId ?? ''),
-      ),
-    )
-    const resolution = await resolveTerminalRecoveryBindingCandidates({
-      nodes: activeTerminalNodes.map(node => ({
-        nodeId: node.id,
-        sessionId: node.sessionId ?? '',
-      })),
-      homeWorkerInstanceId: options.ptyStreamService.instanceId,
-      resolveRoute: options.ptyRuntime.resolveRecoveryRoute,
-    })
-    await resources.bindingCoordinator.reconcile(resolution.candidates, {
-      preserveNodeIds: resolution.unavailableNodeIds,
-    })
-  }
+  const observer = createTerminalRecoveryCommitObserver({
+    isAvailable,
+    hasSession: sessionId => options.ptyStreamService.hub.hasSession(sessionId),
+    isSessionActive: sessionId => options.ptyStreamService.hub.isSessionActive(sessionId),
+    resolve: async nodes => {
+      const homeWorkerInstanceId = options.ptyStreamService.instanceId
+      const running = await resolveTerminalRecoveryBindingCandidates({
+        nodes: nodes.filter(node => !node.exited),
+        homeWorkerInstanceId,
+        resolveRoute: options.ptyRuntime.resolveRecoveryRoute,
+      })
+      // A local session drops its route when it exits, so an exited session with no route is a
+      // local one. A lookup that throws stays unavailable.
+      const exited = await Promise.all(
+        nodes
+          .filter(node => node.exited)
+          .map(async node => {
+            try {
+              const route = (await options.ptyRuntime.resolveRecoveryRoute(
+                node.sessionId,
+                homeWorkerInstanceId,
+              )) ?? { kind: 'local' as const, workerInstanceId: homeWorkerInstanceId }
+              return {
+                candidate: {
+                  nodeId: node.nodeId,
+                  sessionId: node.sessionId,
+                  route,
+                  final: true as const,
+                },
+              }
+            } catch {
+              return { unavailableNodeId: node.nodeId }
+            }
+          }),
+      )
+      return {
+        candidates: [...running.candidates, ...exited.flatMap(item => item.candidate ?? [])],
+        unavailableNodeIds: [
+          ...running.unavailableNodeIds,
+          ...exited.flatMap(item => item.unavailableNodeId ?? []),
+        ],
+      }
+    },
+    reconcile: async (candidates, reconcileOptions) => {
+      const resources = await resourcesPromise
+      return await resources?.bindingCoordinator.reconcile(candidates, reconcileOptions)
+    },
+    log: line => {
+      process.stderr.write(line)
+    },
+  })
 
   const restoreTerminalSession = async ({
     nodeId,
@@ -236,60 +275,80 @@ export function createControlSurfaceTerminalRecoveryRuntime(options: {
       rawTruncated: false,
     })
 
-    const restored = await options.ptyRuntime.restoreRemoteSession({
-      homeSessionId: sessionId,
-      endpointId: persistedRoute.endpointId,
-      remoteSessionId: persistedRoute.remoteSessionId,
-      targetWorkerInstanceId: persistedRoute.targetWorkerInstanceId,
-      afterSeq: replayPlan.afterSeq,
-      beforeAttach: async (runningSession, remotePresentationSnapshot, publishRecoveryBaseline) => {
-        try {
-          const currentSerializedScreen =
-            remotePresentationSnapshot?.serializedScreen ??
-            replayPlan.serializedScreenBaseline ??
-            ''
-          options.ptyStreamService.hub.registerSessionMetadata({
-            sessionId,
-            kind: 'terminal',
-            startedAt: runningSession.startedAt,
-            cwd: runningSession.cwd,
-            command: runningSession.command,
-            args: runningSession.args,
-            cols:
-              remotePresentationSnapshot?.cols ?? record.checkpoint?.cols ?? fallbackGeometry.cols,
-            rows:
-              remotePresentationSnapshot?.rows ?? record.checkpoint?.rows ?? fallbackGeometry.rows,
-          })
-          await options.ptyStreamService.hub.restoreSessionPresentationBaseline({
-            sessionId,
-            serializedScreen: currentSerializedScreen,
-            displayPrefix: archivedDisplayPrefix,
-          })
-          publishRecoveryBaseline()
+    // Commits observed from here on neither bind nor retire this node; see the observer.
+    observer.beginRestore(nodeId, sessionId)
+    let restored: Awaited<ReturnType<MultiEndpointPtyRuntime['restoreRemoteSession']>>
+    try {
+      restored = await options.ptyRuntime.restoreRemoteSession({
+        homeSessionId: sessionId,
+        endpointId: persistedRoute.endpointId,
+        remoteSessionId: persistedRoute.remoteSessionId,
+        targetWorkerInstanceId: persistedRoute.targetWorkerInstanceId,
+        afterSeq: replayPlan.afterSeq,
+        beforeAttach: async (
+          runningSession,
+          remotePresentationSnapshot,
+          publishRecoveryBaseline,
+        ) => {
+          try {
+            const currentSerializedScreen =
+              remotePresentationSnapshot?.serializedScreen ??
+              replayPlan.serializedScreenBaseline ??
+              ''
+            options.ptyStreamService.hub.registerSessionMetadata({
+              sessionId,
+              kind: 'terminal',
+              startedAt: runningSession.startedAt,
+              cwd: runningSession.cwd,
+              command: runningSession.command,
+              args: runningSession.args,
+              cols:
+                remotePresentationSnapshot?.cols ??
+                record.checkpoint?.cols ??
+                fallbackGeometry.cols,
+              rows:
+                remotePresentationSnapshot?.rows ??
+                record.checkpoint?.rows ??
+                fallbackGeometry.rows,
+            })
+            await options.ptyStreamService.hub.restoreSessionPresentationBaseline({
+              sessionId,
+              serializedScreen: currentSerializedScreen,
+              displayPrefix: archivedDisplayPrefix,
+            })
+            publishRecoveryBaseline()
 
-          const aligned = await resources.bindingCoordinator.align({
-            nodeId,
-            sessionId,
-            route: {
-              ...persistedRoute,
-              homeWorkerInstanceId: options.ptyStreamService.instanceId,
-            },
-            // An authoritative Remote Hub snapshot is persisted before attach. Fallback replay
-            // waits for output to establish a trustworthy cursor before checkpointing.
-            checkpointOnBind: remotePresentationSnapshot !== null,
-            resetRawTailOnBind:
-              remotePresentationSnapshot !== null || replayPlan.resetRawTailOnBind,
-          })
-          if (remotePresentationSnapshot !== null) {
-            assertAuthoritativeRemoteCheckpointCommitted(aligned.initialCheckpoint)
+            const aligned = await resources.bindingCoordinator.align({
+              nodeId,
+              sessionId,
+              route: {
+                ...persistedRoute,
+                homeWorkerInstanceId: options.ptyStreamService.instanceId,
+              },
+              // An authoritative Remote Hub snapshot is persisted before attach. Fallback replay
+              // waits for output to establish a trustworthy cursor before checkpointing.
+              checkpointOnBind: remotePresentationSnapshot !== null,
+              resetRawTailOnBind:
+                remotePresentationSnapshot !== null || replayPlan.resetRawTailOnBind,
+            })
+            if (remotePresentationSnapshot !== null) {
+              assertAuthoritativeRemoteCheckpointCommitted(aligned.initialCheckpoint)
+            }
+          } catch (error) {
+            options.ptyStreamService.hub.forgetSession(sessionId)
+            await resources.bindingCoordinator.abortBinding({ nodeId, sessionId })
+            throw error
           }
-        } catch (error) {
-          options.ptyStreamService.hub.forgetSession(sessionId)
-          await resources.bindingCoordinator.abortBinding({ nodeId, sessionId })
-          throw error
-        }
-      },
-    })
+        },
+      })
+    } catch (error) {
+      observer.endRestore(nodeId, 'aborted')
+      throw error
+    }
+    observer.endRestore(
+      nodeId,
+      restored?.kind === 'terminal' && restored.status === 'running' ? 'restored' : 'aborted',
+    )
     if (!restored || restored.kind !== 'terminal') {
       return false
     }
@@ -307,6 +366,10 @@ export function createControlSurfaceTerminalRecoveryRuntime(options: {
     // but do not await an ever-dirty drain before quiesce establishes the finite output cutoff.
     options.ptyStreamService.freezeIngress()
     await options.ptyStreamService.drainPendingOperations()
+    // Land the reconciliations already scheduled before the first flush, so their records are
+    // flushed too. An unreachable remote route must not hold shutdown for long.
+    observer.freeze()
+    await settleWithin(observer.settled(), SHUTDOWN_RECONCILE_WAIT_MS)
     const resources = await resourcesPromise
     const firstFlush = resources
       ? options.ptyStreamService.flushRecovery().catch(() => undefined)
@@ -338,10 +401,13 @@ export function createControlSurfaceTerminalRecoveryRuntime(options: {
   }
 
   return {
-    onStatePersisted,
+    observeCommittedState: observer.observe,
+    settled: observer.settled,
+    isAvailable,
     restoreTerminalSession,
     drainBeforeShutdown,
     dispose: async () => {
+      observer.dispose()
       const resources = await resourcesPromise
       if (!resources) {
         return

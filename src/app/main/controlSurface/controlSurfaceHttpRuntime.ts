@@ -33,6 +33,7 @@ import { createWorkerTopologyStore } from './topology/topologyStore'
 import { registerControlSurfaceHandlers } from './registerControlSurfaceHandlers'
 import { createManagedSshEndpointRuntime } from './topology/managedSshEndpointRuntime'
 import { createEndpointHealthService } from './topology/endpointHealthService'
+import type { NormalizedPersistedAppState } from '../../../platform/persistence/sqlite/normalize'
 import { createControlSurfaceTerminalRecoveryRuntime } from './terminalRecovery/controlSurfaceTerminalRecoveryRuntime'
 import { TerminalRuntimeAvailability } from '../../../contexts/terminal/application/TerminalRuntimeAvailability'
 import { initializeTerminalRuntimeAvailability } from './terminalRecovery/terminalRuntimeStartup'
@@ -213,11 +214,18 @@ export function createControlSurfaceHttpRuntime(
     exitRecorder.observe(event)
     geometryRecorder.onExit(event.sessionId)
   })
+  // The recovery runtime is built after the store it observes. Until then, only the latest
+  // committed state is kept, and it is replayed once the runtime exists.
+  let observeCommittedState: (state: NormalizedPersistedAppState) => void = state => {
+    earlyCommittedState = state
+  }
+  let earlyCommittedState: NormalizedPersistedAppState | null = null
   const { syncClients, syncEventBuffer, commitPublisher, managedClaude, getPersistenceStore } =
     createManagedClaudeDeliveryRuntime({
       getStore: withAgentRunBindings(turnArchive.getPersistenceStore, agentRuns, state => {
         exitRecorder.reconcile(state)
         geometryRecorder.reconcile(state)
+        observeCommittedState(state)
       }),
       killExactRuntime: async id => {
         ptyRuntime.kill(id)
@@ -265,6 +273,10 @@ export function createControlSurfaceHttpRuntime(
     ptyRuntime,
     ptyStreamService,
   })
+  observeCommittedState = terminalRecovery.observeCommittedState
+  if (earlyCommittedState) {
+    observeCommittedState(earlyCommittedState)
+  }
   const publishSyncEventToLiveClients = (payload: SyncEventPayload): number =>
     publishLiveSyncEvent({
       syncClients,
@@ -326,7 +338,8 @@ export function createControlSurfaceHttpRuntime(
     closeWebsiteNode: options.closeWebsiteNode,
     endpointHealth,
     appVersion,
-    onStatePersisted: terminalRecovery.onStatePersisted,
+    // The commit hook has already scheduled the reconciliation; the save returns after it settled.
+    onStatePersisted: () => terminalRecovery.settled(),
     restoreTerminalSession: terminalRecovery.restoreTerminalSession,
     terminalSpawnAdmission: terminalRuntimeAvailability,
     terminalRecoverySpawnAdmission: terminalRuntimeAvailability,

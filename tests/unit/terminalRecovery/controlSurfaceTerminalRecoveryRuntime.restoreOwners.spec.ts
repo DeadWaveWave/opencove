@@ -199,7 +199,8 @@ describe('terminal recovery ownership across a remote restore (#919)', () => {
     const retire = fixture.spyRetire()
 
     // The renderer's last save still shows the node without its live session.
-    await fixture.runtime.onStatePersisted(committedState([terminalNode(1, null)]))
+    fixture.runtime.observeCommittedState(committedState([terminalNode(1, null)]))
+    await fixture.runtime.settled()
 
     expect(retire).not.toHaveBeenCalledWith('home-session-1')
     await fixture.runtime.dispose()
