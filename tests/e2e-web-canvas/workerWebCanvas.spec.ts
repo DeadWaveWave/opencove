@@ -296,7 +296,8 @@ test.describe('Worker web canvas', () => {
       }),
     )
 
-    await openAuthedCanvas(page)
+    // xterm can draw on a canvas, so read the terminal's own text from its test mirror.
+    await openAuthedCanvas(page, '/?opencoveTerminalTestApi=1')
 
     const pane = page.locator('.workspace-canvas .react-flow__pane')
     await pane.click({ button: 'right', position: { x: 240, y: 180 } })
@@ -311,21 +312,21 @@ test.describe('Worker web canvas', () => {
     await expect(terminal.locator('.xterm-helper-textarea')).toBeFocused()
     await page.keyboard.type(`echo ${firstToken}`)
     await page.keyboard.press('Enter')
-    await expect(terminal).toContainText(firstToken)
+    await expect(terminalTranscript(terminal)).toContainText(firstToken)
 
     await page.reload({ waitUntil: 'domcontentloaded' })
 
     const reloadedTerminal = page.locator('.terminal-node').first()
     await expect(reloadedTerminal).toBeVisible()
     await expect(reloadedTerminal.locator('.xterm')).toBeVisible()
-    await expect(reloadedTerminal).toContainText(firstToken)
+    await expect(terminalTranscript(reloadedTerminal)).toContainText(firstToken)
 
     const secondToken = `WEB_AFTER_RELOAD_${Date.now()}`
     await reloadedTerminal.locator('.xterm').click()
     await expect(reloadedTerminal.locator('.xterm-helper-textarea')).toBeFocused()
     await page.keyboard.type(`echo ${secondToken}`)
     await page.keyboard.press('Enter')
-    await expect(reloadedTerminal).toContainText(secondToken)
+    await expect(terminalTranscript(reloadedTerminal)).toContainText(secondToken)
   })
 
   test('allows controlling a shared terminal session from multiple web clients', async ({
@@ -348,7 +349,8 @@ test.describe('Worker web canvas', () => {
       }),
     )
 
-    await openAuthedCanvas(page)
+    // xterm can draw on a canvas, so read the terminal's own text from its test mirror.
+    await openAuthedCanvas(page, '/?opencoveTerminalTestApi=1')
 
     const pane = page.locator('.workspace-canvas .react-flow__pane')
     await pane.click({ button: 'right', position: { x: 240, y: 180 } })
@@ -363,13 +365,13 @@ test.describe('Worker web canvas', () => {
     await expect(terminal.locator('.xterm-helper-textarea')).toBeFocused()
     await page.keyboard.type(`echo ${firstToken}`)
     await page.keyboard.press('Enter')
-    await expect(terminal).toContainText(firstToken)
+    await expect(terminalTranscript(terminal)).toContainText(firstToken)
 
     const secondContext = await browser.newContext({ baseURL: webCanvasBaseUrl })
     const secondPage = await secondContext.newPage()
 
     try {
-      await openAuthedCanvas(secondPage)
+      await openAuthedCanvas(secondPage, '/?opencoveTerminalTestApi=1')
 
       const secondTerminal = secondPage.locator('.terminal-node').first()
       await expect(secondTerminal).toBeVisible()
@@ -381,8 +383,8 @@ test.describe('Worker web canvas', () => {
       await secondPage.keyboard.type(`echo ${secondToken}`)
       await secondPage.keyboard.press('Enter')
 
-      await expect(secondTerminal).toContainText(secondToken)
-      await expect(terminal).toContainText(secondToken)
+      await expect(terminalTranscript(secondTerminal)).toContainText(secondToken)
+      await expect(terminalTranscript(terminal)).toContainText(secondToken)
     } finally {
       await secondContext.close()
     }
