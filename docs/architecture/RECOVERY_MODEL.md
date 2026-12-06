@@ -123,6 +123,26 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
     hydration 保存的 prepared 值（仅当文档没有该值时才与文档不同）。启动或 hydration 的值在合并中胜过
     Worker 首次记录的值是已接受的竞态：尺寸在下一次提交前偏旧。只有拥有 PTY session 的 node kind
     （`nodeKindHostsPtySession`）会被写，空白 `sessionId` 不匹配任何节点。
+15. 绑定了 Worker 持有的 session 的 plain terminal（`nodeKindHasWorkerScrollback`）的 live scrollback 只由该
+    Worker 的 terminal recovery 持久化。每一个已提交的 state（不论哪个写入者提交：renderer 保存、
+    `node.create`、managed Claude 激活、raw 写入，以及启动读取）都经 `onCommitted` 触发一次串行 reconcile
+    （`terminalRecoveryCommitObserver`），最新 state 优先；`(node, session, running|exited, endpointId)`
+    集合与上次成功的 reconcile 相同且无未解析路由时跳过。已退出的 session 以 `final` candidate 入账：没有
+    匹配记录时 reserve、checkpoint、retire 一次，有则不写。running 路由不可观察时保留该节点并按 1 s 起翻倍、
+    30 s 封顶的退避重试，新 state、freeze 或 dispose 取消重试。`restoreTerminalSession` 建立的 binding 受保
+    护：它复用文档已命名的 session id（Worker 不会把它写入文档），因此直到某个已提交 state 命名该 session、
+    或移除该节点（或 hub 不再持有该 session）之前，晚到的旧 state 既不绑定也不 retire 它；restore 进行中
+    的节点不参与 commit 驱动的 reconcile，且单个 restore 只 `align` 自己的 binding，不 retire 其它节点。
+    Worker 在 recovery 可用时声明 `features.terminalScrollbackCheckpointV1`；此时 renderer（Desktop 窗口和
+    Web tab）对绑定了 session 的 plain terminal 不再调用 `writeNodeScrollback`（挂载、hydration、resize、
+    unmount、非活动 workspace 路径均如此），renderer 的滚动 buffer 只是本地占位缓存。无 live session 的
+    节点（冷节点、空白 `sessionId`、旧数据迁移）以及旧 Worker 或 recovery 被禁用/降级的 Worker，仍由
+    renderer 兼容上传（`terminal-scrollback-renderer-writer`，需要只有 capability gate 能签发的 permit；
+    Worker 连接丢失或恢复时丢弃缓存的 capability，因为错误的 `true` 会丢数据）。关闭节点时的清空写入保留。
+    已接受的窗口：reconcile 是异步的，`node.create` 返回后到记录落盘前的几毫秒内 Worker 崩溃会丢这个刚创建的
+    终端；`sync.writeState` 仍等待其 reconcile 完成后返回。Agent 节点不在此列：恢复存储不得制造 provider 对话历史。
+    旧 renderer 在节点首次 reserve 之前上传的 scrollback 会被归档为 `legacy:0` epoch，重启后可能重复显示
+    （已知，另行跟踪）。
 
 ## Ownership Table
 
@@ -147,9 +167,10 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
 | user's stop intent | durable fact | workspace owner | node deletion: UI Close (renderer) or `node.delete` (Worker; `opencove agent stop`) | SQLite; an absent node is never resumed |
 | turn history (ended-turn replies) | durable private data | executing Worker (registry + archive) | turn end of a member node | archive file; removed only by `agent history clear`, 30 days, 60 per node and the global caps. Close removes nothing |
 | terminal session metadata | durable fact | terminal/session owner | spawn/prepare/kill | SQLite/runtime registry |
-| terminal recovery generation/binding | durable fact | Worker terminal recovery owner | binding reconcile | `terminal_recovery_records` |
+| terminal recovery generation/binding | durable fact | Worker terminal recovery owner | reconcile on every committed state (any writer); restore `align` | `terminal_recovery_records` |
 | terminal presentation checkpoint/raw tail | durable fact | Worker terminal recovery owner | PTY output checkpoint + shutdown flush | `terminal_recovery_records` |
 | legacy terminal scrollback mirror | compatibility projection | Worker terminal recovery repository | atomic checkpoint mirror | `node_scrollback` |
+| renderer terminal scrollback upload (compat; no live session) | durable fact (compat) | renderer | `publishTerminalScrollback`: blank `sessionId`, or a Worker without `terminalScrollbackCheckpointV1` | `node_scrollback` |
 | terminal presentation snapshot | runtime state | Worker stream hub | PTY output reduction | Worker runtime |
 | PTY alive/exited | runtime observation | Worker runtime | PTY callbacks | none |
 | provider availability | runtime observation | agent executable resolver | host diagnostics query/probe | recompute |
@@ -220,7 +241,8 @@ v11 stores one `terminal_recovery_records` row per terminal node:
 The repository commits archive envelope, checkpoint and raw tail in one immediate transaction. It
 mirrors a composed `archived static previews + current serialized checkpoint` stream into
 `node_scrollback` for legacy readers; app-state/renderer scrollback publishing must not overwrite a
-Worker-owned mirror. A generation, binding or checkpoint CAS failure is fail-closed; the stale
+Worker-owned mirror, and renderers connected to a Worker that advertises
+`terminalScrollbackCheckpointV1` do not upload scrollback for session-bound plain terminals at all (invariant 15). A generation, binding or checkpoint CAS failure is fail-closed; the stale
 writer cannot replace the newer record.
 
 Live visual recovery uses:
@@ -310,13 +332,14 @@ conversation history.
 - `tests/integration/recovery/useHydrateAppState.workerPrepare.spec.tsx`
 - `tests/contract/controlSurface/controlSurfaceHttpServer.sessionPrepareOrRevive.spec.ts`
 - `tests/contract/controlSurface/controlSurfaceHttpServer.sessionPrepareOrRevive.parallel.spec.ts`
-- `tests/contract/controlSurface/controlSurfaceHttpServer.terminalRecovery.spec.ts`
+- `tests/contract/controlSurface/controlSurfaceHttpServer.terminalRecovery.spec.ts`: a `node.create` terminal and a session that exited before any commit get records (invariant 15).
 - `tests/contract/controlSurface/controlSurfaceHttpServer.remoteTerminalRecovery.spec.ts`
 - `tests/contract/controlSurface/controlSurfaceHttpServer.nodeWorkerBindingRecovery.spec.ts`
 - `tests/contract/controlSurface/controlSurfaceHttpServer.transcriptShutdown.spec.ts`: a read-only transcript query that shutdown cancelled settles without publishing anything, and an accepted write still keeps disposal waiting until it is durable.
 - `tests/contract/controlSurface/remotePtyOverflowRecovery.loopback.spec.ts`
 - `tests/contract/platform/terminalRecovery.multiEpoch.spec.ts`
-- `tests/unit/terminalRecovery/`
+- `tests/unit/terminalRecovery/`: `terminalRecoveryCommitObserver.spec.ts`, `controlSurfaceTerminalRecoveryRuntime.restoreOwners.spec.ts`
+- `tests/integration/recovery/terminalScrollbackRendererWrites.spec.tsx`, `tests/unit/app/terminalScrollbackRendererWriter.guard.spec.ts`
 - Terminal presentation contract and multi-client control surface tests.
 
 The SQLite recovery contracts load `better-sqlite3` with Electron's native ABI. Run
