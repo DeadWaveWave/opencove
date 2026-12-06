@@ -33,13 +33,13 @@ export interface WorkspaceCanvasViewProps {
   onNodeContextMenu: (event: React.MouseEvent, node: Node<TerminalNodeData>) => void
   onSelectionContextMenu: (event: React.MouseEvent, selectedNodes: Node<TerminalNodeData>[]) => void
   onNodeDragStart: (
-    event: React.MouseEvent,
+    event: MouseEvent | TouchEvent,
     node: Node<TerminalNodeData>,
     nodes: Node<TerminalNodeData>[],
   ) => void
   onSelectionDragStart: (event: React.MouseEvent, nodes: Node<TerminalNodeData>[]) => void
   onNodeDragStop: (
-    event: React.MouseEvent,
+    event: MouseEvent | TouchEvent,
     node: Node<TerminalNodeData>,
     nodes: Node<TerminalNodeData>[],
   ) => void
