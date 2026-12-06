@@ -173,7 +173,9 @@ export class TerminalRecoveryBindingCoordinator {
     if (
       candidate.final === true &&
       record?.binding &&
-      bindingMatchesCandidate(record.binding, candidate)
+      // An exited session adds no output, and its remote route is already forgotten: the session
+      // id alone says this record holds its final frame.
+      record.binding.sessionId === candidate.sessionId
     ) {
       const stillActive = this.activeByNodeId.get(candidate.nodeId)
       if (stillActive) {

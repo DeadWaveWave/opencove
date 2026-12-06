@@ -449,4 +449,19 @@ describe('TerminalRecoveryBindingCoordinator', () => {
     expect(owner.noteOutput({ sessionId: 'session-1', data: 'late' })).toBe(false)
     owner.dispose()
   })
+
+  it('a final candidate on another route than its remote record writes nothing more', async () => {
+    const { coordinator, owner, persistence } = createHarness()
+    await coordinator.reconcile([candidate('session-1', remoteRoute())])
+    expect(persistence.commits).toHaveLength(1)
+
+    // The remote route is forgotten once the session exits, so the observer resolves a local one.
+    const result = await coordinator.reconcile([{ ...candidate('session-1'), final: true }])
+
+    expect(result.aligned[0]).toMatchObject({ generation: 1, changed: false })
+    expect(persistence.records.get('node-1')?.generation).toBe(1)
+    expect(persistence.records.get('node-1')?.archivedEpochs ?? []).toHaveLength(0)
+    expect(persistence.commits).toHaveLength(1)
+    owner.dispose()
+  })
 })
