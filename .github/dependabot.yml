@@ -70,6 +70,10 @@ updates:
       - dependency-name: 'happy-dom'
         update-types:
           - 'version-update:semver-major'
+      # happy-dom 20.13.1 起（happy-dom #2347）getComputedStyle 会按低优先级规则解析层叠的 `color: inherit`，而不是取父元素的值，
+      # 导致 tests/unit/contexts/nodeKindIcon.spec.tsx 失败；我们的 CSS 在浏览器中是正确的。待 happy-dom 修复后再复查（#858）
+      - dependency-name: 'happy-dom'
+        versions: ['>=20.13.1']
       # @xyflow/react 13 牵涉画布核心约 30 个生产文件和 60–70 个测试文件，且没有可度量的收益（#858 已决定暂不升级）
       - dependency-name: '@xyflow/react'
         update-types:

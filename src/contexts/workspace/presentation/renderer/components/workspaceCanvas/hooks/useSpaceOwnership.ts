@@ -49,13 +49,13 @@ export function useWorkspaceCanvasSpaceOwnership({
     spaceRectOverrideById?: ReadonlyMap<string, WorkspaceSpaceRect> | null
   }) => void
   handleNodeDragStart: (
-    event: React.MouseEvent,
+    event: MouseEvent | TouchEvent,
     node: Node<TerminalNodeData>,
     nodes: Node<TerminalNodeData>[],
   ) => void
   handleSelectionDragStart: (event: React.MouseEvent, nodes: Node<TerminalNodeData>[]) => void
   handleNodeDragStop: (
-    event: React.MouseEvent,
+    event: MouseEvent | TouchEvent,
     node: Node<TerminalNodeData>,
     nodes: Node<TerminalNodeData>[],
   ) => void
@@ -150,8 +150,13 @@ export function useWorkspaceCanvasSpaceOwnership({
   )
 
   const handleNodeDragStart = useCallback(
-    (event: React.MouseEvent, node: Node<TerminalNodeData>, nodes: Node<TerminalNodeData>[]) => {
-      if (typeof event.clientX === 'number' && typeof event.clientY === 'number') {
+    (
+      event: MouseEvent | TouchEvent,
+      node: Node<TerminalNodeData>,
+      nodes: Node<TerminalNodeData>[],
+    ) => {
+      // React Flow hands native pointer events; a touch event carries no clientX/clientY here.
+      if ('clientX' in event) {
         const pointerFlow = reactFlow.screenToFlowPosition({
           x: event.clientX,
           y: event.clientY,
@@ -256,10 +261,14 @@ export function useWorkspaceCanvasSpaceOwnership({
   )
 
   const handleNodeDragStop = useCallback(
-    (event: React.MouseEvent, node: Node<TerminalNodeData>, nodes: Node<TerminalNodeData>[]) => {
+    (
+      event: MouseEvent | TouchEvent,
+      node: Node<TerminalNodeData>,
+      nodes: Node<TerminalNodeData>[],
+    ) => {
       setNodeDragAnchor(null)
 
-      if (typeof event.clientX !== 'number' || typeof event.clientY !== 'number') {
+      if (!('clientX' in event)) {
         return
       }
 
