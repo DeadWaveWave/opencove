@@ -267,25 +267,21 @@ export function createControlSurfaceTerminalRecoveryRuntime(options: {
           })
           publishRecoveryBaseline()
 
-          const reconciliation = await resources.bindingCoordinator.reconcile([
-            {
-              nodeId,
-              sessionId,
-              route: {
-                ...persistedRoute,
-                homeWorkerInstanceId: options.ptyStreamService.instanceId,
-              },
-              // An authoritative Remote Hub snapshot is persisted before attach. Fallback replay
-              // waits for output to establish a trustworthy cursor before checkpointing.
-              checkpointOnBind: remotePresentationSnapshot !== null,
-              resetRawTailOnBind:
-                remotePresentationSnapshot !== null || replayPlan.resetRawTailOnBind,
+          const aligned = await resources.bindingCoordinator.align({
+            nodeId,
+            sessionId,
+            route: {
+              ...persistedRoute,
+              homeWorkerInstanceId: options.ptyStreamService.instanceId,
             },
-          ])
+            // An authoritative Remote Hub snapshot is persisted before attach. Fallback replay
+            // waits for output to establish a trustworthy cursor before checkpointing.
+            checkpointOnBind: remotePresentationSnapshot !== null,
+            resetRawTailOnBind:
+              remotePresentationSnapshot !== null || replayPlan.resetRawTailOnBind,
+          })
           if (remotePresentationSnapshot !== null) {
-            assertAuthoritativeRemoteCheckpointCommitted(
-              reconciliation.aligned[0]?.initialCheckpoint ?? null,
-            )
+            assertAuthoritativeRemoteCheckpointCommitted(aligned.initialCheckpoint)
           }
         } catch (error) {
           options.ptyStreamService.hub.forgetSession(sessionId)

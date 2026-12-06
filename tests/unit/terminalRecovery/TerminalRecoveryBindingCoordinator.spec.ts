@@ -374,4 +374,79 @@ describe('TerminalRecoveryBindingCoordinator', () => {
     expect(persistence.records).toHaveProperty('size', 0)
     owner.dispose()
   })
+
+  it('align binds one candidate and keeps every other active binding (#919)', async () => {
+    const { coordinator, owner, persistence } = createHarness()
+    const other: TerminalRecoveryBindingCandidate = {
+      nodeId: 'node-2',
+      sessionId: 'session-2',
+      route: localRoute(),
+    }
+    await coordinator.reconcile([other])
+    const retire = vi.spyOn(owner, 'retireSession')
+
+    const aligned = await coordinator.align(candidate('session-1'))
+
+    expect(aligned).toMatchObject({ nodeId: 'node-1', generation: 1, changed: true })
+    expect(retire).not.toHaveBeenCalled()
+    expect(owner.noteOutput({ sessionId: 'session-2', data: 'still owned' })).toBe(true)
+    expect(persistence.records.get('node-2')).toMatchObject({
+      binding: { sessionId: 'session-2' },
+    })
+    owner.dispose()
+  })
+
+  it("align still replaces the same node's own previous binding", async () => {
+    const { coordinator, owner, persistence } = createHarness()
+    await coordinator.align(candidate('session-1'))
+
+    const next = await coordinator.align(candidate('session-2'))
+
+    expect(next).toMatchObject({ generation: 2, changed: true })
+    expect(persistence.records.get('node-1')?.archivedEpochs).toHaveLength(1)
+    owner.dispose()
+  })
+
+  it('a final candidate reserves, checkpoints and retires once, then writes nothing more', async () => {
+    const { coordinator, owner, persistence, presentation } = createHarness()
+    presentation.write('session-1', 'FINAL_FRAME')
+    const retire = vi.spyOn(owner, 'retireSession')
+    const final: TerminalRecoveryBindingCandidate = { ...candidate('session-1'), final: true }
+
+    const first = await coordinator.reconcile([final])
+    const again = await coordinator.reconcile([final])
+
+    expect(first.aligned[0]).toMatchObject({
+      generation: 1,
+      changed: true,
+      initialCheckpoint: { status: 'complete', committed: 1 },
+    })
+    expect(persistence.records.get('node-1')).toMatchObject({
+      binding: { sessionId: 'session-1' },
+      checkpoint: { serializedScreen: 'FINAL_FRAME' },
+    })
+    expect(again.aligned[0]).toMatchObject({
+      generation: 1,
+      changed: false,
+      initialCheckpoint: null,
+    })
+    expect(retire).toHaveBeenCalledTimes(1)
+    expect(persistence.commits).toHaveLength(1)
+    // Retired: it takes no further output, so the Owner no longer tracks the session.
+    expect(owner.noteOutput({ sessionId: 'session-1', data: 'late' })).toBe(false)
+    owner.dispose()
+  })
+
+  it('a final candidate with a matching record retires the live binding without a new write', async () => {
+    const { coordinator, owner, persistence } = createHarness()
+    await coordinator.reconcile([candidate('session-1')])
+    expect(persistence.commits).toHaveLength(1)
+
+    const result = await coordinator.reconcile([{ ...candidate('session-1'), final: true }])
+
+    expect(result.aligned[0]).toMatchObject({ generation: 1, changed: false })
+    expect(persistence.records.get('node-1')?.generation).toBe(1)
+    expect(owner.noteOutput({ sessionId: 'session-1', data: 'late' })).toBe(false)
+    owner.dispose()
+  })
 })
