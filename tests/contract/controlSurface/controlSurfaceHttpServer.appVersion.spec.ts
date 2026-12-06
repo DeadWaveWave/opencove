@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { registerControlSurfaceHttpServer } from '../../../src/app/main/controlSurface/controlSurfaceHttpServer'
 import { createApprovedWorkspaceStoreForPath } from '../../../src/contexts/workspace/infrastructure/approval/ApprovedWorkspaceStoreCore'
 import {
+  createInMemoryPersistenceStore,
   disposeAndCleanup,
   invoke,
   waitForCondition,
@@ -84,6 +85,46 @@ describe('Control Surface HTTP server app version metadata', () => {
       })
     } finally {
       await disposeAndCleanup({ server, userDataPath, connectionFilePath, baseUrl })
+    }
+  })
+
+  it('does not advertise the Worker-owned scrollback while terminal recovery is disabled (#919)', async () => {
+    const userDataPath = await mkdtemp(join(tmpdir(), 'opencove-control-surface-scrollback-cap-'))
+    const connectionFileName = 'control-surface.scrollback-cap.test.json'
+    const approvedWorkspaces = createApprovedWorkspaceStoreForPath(
+      resolve(userDataPath, 'approved-workspaces.json'),
+    )
+    // An injected store turns recovery off: the renderer must keep uploading its own scrollback.
+    const server = registerControlSurfaceHttpServer({
+      userDataPath,
+      hostname: '127.0.0.1',
+      port: 0,
+      token: 'test-token',
+      connectionFileName,
+      approvedWorkspaces,
+      ptyRuntime: createNoopPtyRuntime(),
+      createPersistenceStore: async () => createInMemoryPersistenceStore(),
+    })
+    const info = await server.ready
+    const baseUrl = `http://${info.hostname}:${info.port}`
+
+    try {
+      const capabilities = await invoke(baseUrl, 'test-token', {
+        kind: 'query',
+        id: 'system.capabilities',
+        payload: null,
+      })
+      expect(capabilities.status, JSON.stringify(capabilities.data)).toBe(200)
+      const features = (capabilities.data as { value: { features: Record<string, unknown> } }).value
+        .features
+      expect(features.terminalScrollbackCheckpointV1).toBe(false)
+    } finally {
+      await disposeAndCleanup({
+        server,
+        userDataPath,
+        connectionFilePath: resolve(userDataPath, connectionFileName),
+        baseUrl,
+      })
     }
   })
 })
