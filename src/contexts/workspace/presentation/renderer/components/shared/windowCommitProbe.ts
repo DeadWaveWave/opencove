@@ -81,7 +81,9 @@ export function useWindowNodeCommitProbe(inputs: { id: string; data: { kind?: st
  * list runs once per commit and never for a render React bails out of, and it holds no state, so it
  * cannot cause a commit. With `inputs`, each commit also records which inputs changed since the
  * previous commit: none means the commit came from internal state. Pass an object the component
- * already owns (its props), so a production render allocates nothing for the probe.
+ * already owns (its props) where it can, so a production render allocates nothing for the probe;
+ * a component that also renders on store subscriptions passes one small object holding its props
+ * and the values it read, so a record names the subscription that rendered it.
  */
 export function useCanvasCommitProbe(component: string, inputs?: object) {
   const previous = useRef<CommitInputs>({})

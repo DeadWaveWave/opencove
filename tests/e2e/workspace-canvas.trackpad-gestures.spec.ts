@@ -91,6 +91,18 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
       await expect(pane).toBeVisible()
       await expect(canvas).toHaveAttribute('data-canvas-input-mode', 'mouse')
 
+      // The node's frame in flow coordinates: a pan moves the camera, never the node.
+      const panNode = window.locator('.react-flow__node[data-id="auto-trackpad-pan-node"]')
+      const readNodeFrame = () =>
+        panNode.evaluate(element => {
+          const node = element as HTMLElement
+          return {
+            transform: node.style.transform,
+            width: node.offsetWidth,
+            height: node.offsetHeight,
+          }
+        })
+      const nodeFrameBefore = await readNodeFrame()
       const before = await readCanvasViewport(window)
 
       // A pan of 30 gesture-like wheel events, one per animation frame, with real timers. React
@@ -100,8 +112,8 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
       const pan = await window.evaluate(async frames => {
         const api = window.__opencoveWorkspaceCanvasTestApi!
         const paneElement = document.querySelector('.workspace-canvas .react-flow__pane')!
-        // Startup commits (the terminal's display calibration lands after launch) are not the
-        // pan's: let the canvas go quiet for 500 ms, then count from here.
+        // Startup commits are not the pan's: let the canvas go quiet for 500 ms, then count from
+        // here. The terminal's startup can still land later (see the assertions below).
         const commitTotal = (): number =>
           Object.values(api.getCanvasCommitCounts?.() ?? {}).reduce((sum, n) => sum + n, 0)
         let quietSince = performance.now()
@@ -142,9 +154,7 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
         return {
           stalls,
           commits: api.getCanvasCommitCounts?.() ?? {},
-          records: (api.getCanvasCommitRecords?.() ?? []).filter(
-            record => record.component === 'WorkspaceCanvasInner',
-          ),
+          records: api.getCanvasCommitRecords?.() ?? [],
         }
       }, panFrames)
 
@@ -165,12 +175,19 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
       // committed once per settle (once at the end, plus once per stall of the pan itself, a gap
       // that lets the camera be still for the settle window), and since PR 3 the canvas takes no
       // viewport prop, so a settle commit renders nobody and no commit lists `viewport`.
-      expect(pan.records.filter(record => record.changed.includes('viewport'))).toEqual([])
-      // Count only what the pan causes. The terminal's display calibration lands after launch at a
-      // time the quiet wait above cannot bound (on macOS it can land during the pan, #781); a commit
-      // whose only changed inputs are the calibration is not the pan's.
+      const innerRecords = pan.records.filter(record => record.component === 'WorkspaceCanvasInner')
+      const hostRecords = pan.records.filter(record => record.component === 'CanvasFlowHost')
+      expect(innerRecords.filter(record => record.changed.includes('viewport'))).toEqual([])
+      // Count only what the pan causes, by what each commit changed. Two parts of the terminal's
+      // startup land after launch at times the quiet wait above cannot bound, and on macOS both can
+      // land during the pan (#781, #933):
+      // - its display calibration, which renders Inner (the calibration inputs) and so the host
+      //   (`props`);
+      // - its first measured geometry, a document write about a second after launch, with or
+      //   without a calibration, which renders the host (`documentNodes`).
+      // A commit that changed only those is not the pan's.
       const calibrationInputs = new Set(['terminalDisplayCalibration', 'terminalDisplayMetrics'])
-      const panCommits = pan.records.filter(
+      const panInnerCommits = innerRecords.filter(
         record =>
           record.changed.length === 0 ||
           record.changed.some(input => !calibrationInputs.has(input)),
@@ -178,10 +195,20 @@ test.describe('Workspace Canvas - Trackpad Gestures', () => {
       // The detected mode and the capture flag live in the canvas store's `ui` slice (#821 item 4),
       // and the view subscribes to them: a gesture renders the view, never Inner or the host. Before
       // that the mode switch and the capture flag rendered both (measured: 2 each, and per stall the
-      // flag's off and on). A host commit may only be a calibration commit, which renders it too.
-      expect(panCommits).toEqual([])
-      const calibrationCommits = pan.records.length - panCommits.length
-      expect(pan.commits.CanvasFlowHost ?? 0).toBeLessThanOrEqual(calibrationCommits)
+      // flag's off and on).
+      expect(panInnerCommits).toEqual([])
+      // The host renders when Inner does (`props`: Inner's commits are checked above) and when a
+      // store value it reads changes. A pan changes none of them: no live node, frame preview,
+      // selection or Space.
+      const startupHostInputs = new Set(['props', 'documentNodes'])
+      const panHostCommits = hostRecords.filter(
+        record =>
+          record.changed.length === 0 ||
+          record.changed.some(input => !startupHostInputs.has(input)),
+      )
+      expect(panHostCommits).toEqual([])
+      // A document write is not counted above, so check that the pan wrote no node frame.
+      expect(await readNodeFrame()).toEqual(nodeFrameBefore)
     } finally {
       await electronApp.close()
     }
