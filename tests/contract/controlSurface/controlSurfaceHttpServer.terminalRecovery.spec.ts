@@ -17,6 +17,7 @@ import {
   safeRemoveDirectory,
   sendJson,
   toWsUrl,
+  waitForCondition,
   waitForMessage,
 } from './controlSurfaceHttpServer.sessionStreaming.testUtils'
 import { describeWithElectronNativeModules } from '../electronNativeSuite'
@@ -249,4 +250,313 @@ describeWithElectronNativeModules('Control Surface terminal recovery durability'
       await safeRemoveDirectory(workspacePath)
     }
   })
+
+  // #919: the Worker is the only writer of a plain terminal's durable scrollback from the first
+  // committed state that binds it, whichever process committed that state.
+  describe(
+    'Worker-owned scrollback for terminals no renderer saved (#919)',
+    { timeout: 30_000 },
+    () => {
+      type Harness = Awaited<ReturnType<typeof startWorker>>
+
+      async function startWorker() {
+        const userDataPath = await mkdtemp(join(tmpdir(), 'opencove-scrollback-owner-'))
+        const workspacePath = await mkdtemp(join(tmpdir(), 'opencove-scrollback-owner-ws-'))
+        const dbPath = resolve(userDataPath, 'opencove.db')
+        const approvedWorkspaces = createApprovedWorkspaceStoreForPath(
+          resolve(userDataPath, 'approved-workspaces.json'),
+        )
+        await approvedWorkspaces.registerRoot(workspacePath)
+        const dataListeners = new Set<(event: { sessionId: string; data: string }) => void>()
+        const exitListeners = new Set<(event: { sessionId: string; exitCode: number }) => void>()
+        let spawnCount = 0
+        const ptyRuntime: ControlSurfacePtyRuntime = {
+          spawnSession: async () => {
+            const sessionId = `scrollback-owner-session-${++spawnCount}`
+            return { sessionId }
+          },
+          write: () => undefined,
+          resize: async input => ({
+            sessionId: input.sessionId,
+            operationId: input.operationId ?? 'test-resize',
+            status: 'accepted',
+            changed: true,
+            geometry: { cols: input.cols, rows: input.rows, revision: 1 },
+            authority: null,
+          }),
+          kill: () => undefined,
+          onData: listener => {
+            dataListeners.add(listener)
+            return () => dataListeners.delete(listener)
+          },
+          onExit: listener => {
+            exitListeners.add(listener)
+            return () => exitListeners.delete(listener)
+          },
+        }
+        const server = registerControlSurfaceHttpServer({
+          userDataPath,
+          dbPath,
+          hostname: '127.0.0.1',
+          port: 0,
+          token: 'scrollback-owner-token',
+          approvedWorkspaces,
+          ptyRuntime,
+        })
+        const info = await server.ready
+        const baseUrl = `http://${info.hostname}:${info.port}`
+        const workspaceId = randomUUID()
+        const spaceId = randomUUID()
+        const state = createMinimalState(workspacePath, workspaceId, spaceId)
+        const seeded = await invoke(baseUrl, 'scrollback-owner-token', {
+          kind: 'command',
+          id: 'sync.writeState',
+          payload: { state },
+        })
+        expect(seeded.status, JSON.stringify(seeded.data)).toBe(200)
+        const createTerminal = async () => {
+          const created = await invoke(baseUrl, 'scrollback-owner-token', {
+            kind: 'command',
+            id: 'node.create',
+            payload: { kind: 'terminal', space: { kind: 'spaceId', spaceId }, data: {} },
+          })
+          expect(created.status, JSON.stringify(created.data)).toBe(200)
+          expect((created.data as { ok?: boolean }).ok, JSON.stringify(created.data)).toBe(true)
+          const node = (created.data as { value: { node: { id: string } } }).value.node
+          return node.id
+        }
+        /**
+         * Spawns a session no node names yet, lets `during` run (output, exit), then commits a state
+         * that binds it to a terminal node, as a client's save does.
+         */
+        const spawnThenCommit = async (during: (sessionId: string) => void) => {
+          const spawned = await invoke(baseUrl, 'scrollback-owner-token', {
+            kind: 'command',
+            id: 'session.spawnTerminal',
+            payload: { spaceId, cols: 80, rows: 24 },
+          })
+          expect(spawned.status, JSON.stringify(spawned.data)).toBe(200)
+          const sessionId = (spawned.data as { value: { sessionId: string } }).value.sessionId
+          during(sessionId)
+          const nodeId = 'exited-before-commit-node'
+          const bound = structuredClone(state)
+          bound.workspaces[0]!.spaces[0]!.nodeIds = [nodeId]
+          bound.workspaces[0]!.nodes = [
+            {
+              id: nodeId,
+              sessionId,
+              title: 'Shell',
+              position: { x: 0, y: 0 },
+              width: 520,
+              height: 360,
+              kind: 'terminal',
+              profileId: null,
+              runtimeKind: 'posix',
+              terminalGeometry: { cols: 80, rows: 24 },
+              status: 'running',
+              startedAt: null,
+              endedAt: null,
+              exitCode: null,
+              lastError: null,
+              scrollback: null,
+              executionDirectory: workspacePath,
+              expectedDirectory: workspacePath,
+              agent: null,
+              task: null,
+            },
+          ] as never
+          const current = await invoke(baseUrl, 'scrollback-owner-token', {
+            kind: 'query',
+            id: 'sync.state',
+            payload: null,
+          })
+          const revision = (current.data as { value: { revision: number } }).value.revision
+          const commit = (next: typeof state, extra: Record<string, unknown>) =>
+            invoke(baseUrl, 'scrollback-owner-token', {
+              kind: 'command',
+              id: 'sync.writeState',
+              payload: { state: next, ...extra },
+            })
+          const committed = await commit(bound, { baseRevision: revision })
+          expect(committed.status, JSON.stringify(committed.data)).toBe(200)
+          return nodeId
+        }
+        const readRecord = (nodeId: string) => {
+          const db = new Database(dbPath, { readonly: true })
+          try {
+            return db
+              .prepare(
+                `SELECT generation, presentation_json, raw_tail
+               FROM terminal_recovery_records WHERE node_id = ?`,
+              )
+              .get(nodeId) as
+              | { generation: number; presentation_json: string; raw_tail: string }
+              | undefined
+          } finally {
+            db.close()
+          }
+        }
+        return {
+          server,
+          baseUrl,
+          dbPath,
+          state,
+          workspaceId,
+          spaceId,
+          createTerminal,
+          spawnThenCommit,
+          readRecord,
+          emitData: (sessionId: string, data: string) =>
+            dataListeners.forEach(listener => listener({ sessionId, data })),
+          emitExit: (sessionId: string, exitCode: number) =>
+            exitListeners.forEach(listener => listener({ sessionId, exitCode })),
+          cleanup: async () => {
+            await server.dispose()
+            await safeRemoveDirectory(userDataPath)
+            await safeRemoveDirectory(workspacePath)
+          },
+        }
+      }
+
+      /** Polls briefly: a missing record ends the wait and fails the assertion below it. */
+      async function waitForRecord(worker: Harness, nodeId: string): Promise<void> {
+        await waitForCondition(async () => worker.readRecord(nodeId) !== undefined, {
+          timeoutMs: 4_000,
+        }).catch(() => undefined)
+        expect(
+          worker.readRecord(nodeId),
+          `terminal_recovery_records row for ${nodeId}`,
+        ).toBeDefined()
+      }
+
+      async function readScrollbackAfterRestart(worker: Harness, nodeId: string) {
+        await worker.server.dispose()
+        const reopened = await createPersistenceStore({ dbPath: worker.dbPath })
+        try {
+          return await reopened.readNodeScrollback(nodeId)
+        } finally {
+          reopened.dispose()
+        }
+      }
+
+      it('records a node.create terminal with no renderer, and its output survives a restart', async () => {
+        const worker = await startWorker()
+        try {
+          const nodeId = await worker.createTerminal()
+          await waitForRecord(worker, nodeId)
+          worker.emitData('scrollback-owner-session-1', 'CLI_TERMINAL_OUTPUT\r\n')
+
+          const restored = await readScrollbackAfterRestart(worker, nodeId)
+          expect(restored).toContain('CLI_TERMINAL_OUTPUT')
+          expect(worker.readRecord(nodeId)?.generation).toBe(1)
+        } finally {
+          await worker.cleanup()
+        }
+      })
+
+      it('records the final frame of a terminal whose command exited before any commit named it', async () => {
+        const worker = await startWorker()
+        try {
+          // An exit inside spawnSession is a failed spawn, so the command exits after the spawn
+          // returns and before any state names the session.
+          const nodeId = await worker.spawnThenCommit(sessionId => {
+            worker.emitData(sessionId, 'FINAL_FRAME_BEFORE_COMMIT\r\n')
+            worker.emitExit(sessionId, 0)
+          })
+          // sync.writeState returns once the commit is reconciled: no polling.
+          expect(
+            worker.readRecord(nodeId),
+            `row for ${nodeId} right after the awaited sync.writeState`,
+          ).toBeDefined()
+
+          const restored = await readScrollbackAfterRestart(worker, nodeId)
+          expect(restored).toContain('FINAL_FRAME_BEFORE_COMMIT')
+        } finally {
+          await worker.cleanup()
+        }
+      })
+
+      it('does not recreate a record for a node a later commit removed', async () => {
+        const worker = await startWorker()
+        try {
+          const nodeId = await worker.createTerminal()
+          const readState = async () => {
+            const current = await invoke(worker.baseUrl, 'scrollback-owner-token', {
+              kind: 'query',
+              id: 'sync.state',
+              payload: null,
+            })
+            return (current.data as { value: { revision: number; state: typeof worker.state } })
+              .value
+          }
+          // A renderer-style save of the unchanged document: the record exists on every build.
+          const saved = await readState()
+          await invoke(worker.baseUrl, 'scrollback-owner-token', {
+            kind: 'command',
+            id: 'sync.writeState',
+            payload: { state: saved.state, baseRevision: saved.revision },
+          })
+          await waitForRecord(worker, nodeId)
+
+          const { revision, state } = await readState()
+          state.workspaces[0]!.nodes = []
+          state.workspaces[0]!.spaces[0]!.nodeIds = []
+          const removed = await invoke(worker.baseUrl, 'scrollback-owner-token', {
+            kind: 'command',
+            id: 'sync.writeState',
+            payload: { state, baseRevision: revision, allowEmptyWorkspaceOverwrite: true },
+          })
+          expect(removed.status, JSON.stringify(removed.data)).toBe(200)
+          // A second commit after the removal must not resurrect the record.
+          const again = await readState()
+          await invoke(worker.baseUrl, 'scrollback-owner-token', {
+            kind: 'command',
+            id: 'sync.writeState',
+            payload: { state: again.state, baseRevision: again.revision },
+          })
+
+          // Settled by the awaited writes above; dispose drains whatever else is scheduled, so the
+          // absence below is final and not merely early.
+          const afterRestart = await readScrollbackAfterRestart(worker, nodeId)
+          expect(worker.readRecord(nodeId)).toBeUndefined()
+          expect(afterRestart).toBeNull()
+        } finally {
+          await worker.cleanup()
+        }
+      })
+
+      it('shutdown lands a reconciliation scheduled by a commit that did not await it', async () => {
+        const worker = await startWorker()
+        try {
+          // node.create does not wait for the reservation, so it can still be pending here.
+          const nodeId = await worker.createTerminal()
+          worker.emitData('scrollback-owner-session-1', 'SHUTDOWN_RACE_OUTPUT\r\n')
+
+          const restored = await readScrollbackAfterRestart(worker, nodeId)
+
+          expect(worker.readRecord(nodeId)?.generation).toBe(1)
+          expect(restored).toContain('SHUTDOWN_RACE_OUTPUT')
+        } finally {
+          await worker.cleanup()
+        }
+      })
+
+      it('advertises terminalScrollbackCheckpointV1 while recovery is available', async () => {
+        const worker = await startWorker()
+        try {
+          const capabilities = await invoke(worker.baseUrl, 'scrollback-owner-token', {
+            kind: 'query',
+            id: 'system.capabilities',
+            payload: null,
+          })
+          expect(capabilities.data).toMatchObject({
+            ok: true,
+            value: { features: { terminalScrollbackCheckpointV1: true } },
+          })
+        } finally {
+          await worker.cleanup()
+        }
+      })
+    },
+  )
 })

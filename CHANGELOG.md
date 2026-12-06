@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- Terminal: a terminal created from the command line (`opencove node create`) or by anything other than a window now keeps its output across a restart, even if no window ever saved it, and a terminal whose command finished before the first save keeps its last screen. Windows and Web tabs no longer upload a running terminal's whole history every couple of seconds; the Worker saves it once. (#919)
 - After a restart, a restored terminal no longer shows "Terminal size could not be confirmed" when its first resize happened before it finished connecting. (#900)
 - Security: a project folder now becomes approved for terminals and file access only when you approve it (the folder picker, Approve folder or Add Project), no longer because it appears in saved workspace data or because the app repaired a project's mount. Projects you already had are approved once when you upgrade. On Windows, an approved folder no longer also approves a sibling folder that differs only in letter case. (#889, #901)
 - Sync: an open window or Web tab no longer stops showing other windows' changes after one of its own saves fails. A failed save now keeps your unsaved change, keeps pulling what other windows did, and tries again with a growing pause; a save that lost a race to another window is retried quietly and only reported if it keeps losing. Two windows opened together no longer fight over the terminal display baseline: the first one saved is kept. (#911)

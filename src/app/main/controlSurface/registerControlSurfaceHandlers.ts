@@ -69,6 +69,7 @@ export function registerControlSurfaceHandlers(
     instanceId?: string
     isReady?: () => boolean
     onStatePersisted?: (state: NormalizedPersistedAppState) => Promise<void>
+    hasTerminalScrollbackCheckpoint?: () => Promise<boolean>
     restoreTerminalSession?: (input: {
       nodeId: string
       sessionId: string
@@ -111,6 +112,7 @@ export function registerControlSurfaceHandlers(
           ),
         () => false,
       ),
+    hasTerminalScrollbackCheckpoint: deps.hasTerminalScrollbackCheckpoint,
     hasNodeLineage: () =>
       deps.getPersistenceStore().then(
         store => Boolean(store.nodeLineage && store.commitCreatedNodeState),

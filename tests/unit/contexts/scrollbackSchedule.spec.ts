@@ -7,6 +7,7 @@ import {
   scheduleAgentPlaceholderScrollbackWrite,
   scheduleNodeScrollbackWrite,
 } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/scrollbackSchedule'
+import { resetTerminalScrollbackCapability } from '../../../src/contexts/workspace/presentation/renderer/utils/persistence/terminalScrollbackPublication'
 import { persistNodeScrollback } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore.scrollbackPersistence'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 
@@ -42,6 +43,7 @@ describe('scrollbackSchedule', () => {
   afterEach(async () => {
     flushScheduledScrollbackWrites()
     await vi.advanceTimersByTimeAsync(0)
+    resetTerminalScrollbackCapability()
     vi.useRealTimers()
   })
 
@@ -91,6 +93,53 @@ describe('scrollbackSchedule', () => {
 
     expect(persistence.writeAgentNodePlaceholderScrollback).not.toHaveBeenCalled()
     expect(persistence.writeNodeScrollback).not.toHaveBeenCalled()
+  })
+
+  it('uploads the scrollback of a terminal with no live session even beside a capable Worker', async () => {
+    const persistence = getMockPersistence()
+    ;(window.opencoveApi as unknown as Record<string, unknown>).controlSurface = {
+      invoke: vi.fn(async () => ({ features: { terminalScrollbackCheckpointV1: true } })),
+    }
+    const placeholder = {
+      id: 'terminal-1',
+      data: { kind: 'terminal', sessionId: '' },
+    } as Node<TerminalNodeData>
+
+    persistNodeScrollback(placeholder, 'placeholder output')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(persistence.writeNodeScrollback).toHaveBeenCalledWith({
+      nodeId: 'terminal-1',
+      scrollback: 'placeholder output',
+    })
+  })
+
+  it('uploads a session-bound terminal only when the Worker cannot checkpoint it', async () => {
+    const persistence = getMockPersistence()
+    const features = { terminalScrollbackCheckpointV1: true }
+    const capabilities = vi.fn(async () => ({ features }))
+    ;(window.opencoveApi as unknown as Record<string, unknown>).controlSurface = {
+      invoke: capabilities,
+    }
+    const bound = {
+      id: 'terminal-1',
+      data: { kind: 'terminal', sessionId: 'session-1' },
+    } as Node<TerminalNodeData>
+
+    persistNodeScrollback(bound, 'live output')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(persistence.writeNodeScrollback).not.toHaveBeenCalled()
+
+    // Another connection, another Worker: it is asked again, and this one does not checkpoint.
+    ;(window.opencoveApi as unknown as Record<string, unknown>).controlSurface = {
+      invoke: vi.fn(async () => ({ features: {} })),
+    }
+    persistNodeScrollback(bound, 'live output')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(persistence.writeNodeScrollback).toHaveBeenCalledWith({
+      nodeId: 'terminal-1',
+      scrollback: 'live output',
+    })
   })
 
   it('clears both terminal and agent placeholder persistence for a node', async () => {

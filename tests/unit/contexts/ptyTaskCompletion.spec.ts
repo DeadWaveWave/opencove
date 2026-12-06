@@ -358,6 +358,7 @@ describe('PTY task completion side effects', () => {
   it('appends inactive terminal chunks to the shared scrollback store', () => {
     appendInactiveTerminalScrollback({
       nodeId: 'terminal-b',
+      sessionId: 'session-b',
       baseScrollback: 'before',
       chunk: ' after',
     })

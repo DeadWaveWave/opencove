@@ -6,3 +6,8 @@ export function createWorkerCapabilitiesReader(): (() => Promise<unknown>) | und
   }
   return () => invoke({ kind: 'query', id: 'system.capabilities', payload: {} })
 }
+
+/** Names the Control Surface connection the reader above asks; another connection is another Worker. */
+export function readWorkerConnectionKey(): unknown {
+  return window.opencoveApi?.controlSurface?.invoke
+}

@@ -14,6 +14,12 @@ export type TerminalRecoveryBindingCandidate = {
   checkpointOnBind?: boolean
   /** Rebuild raw fallback from replay when its overlap with the persisted tail is unknown. */
   resetRawTailOnBind?: boolean
+  /**
+   * The session already exited: it will produce no more output. Without a matching record it gets
+   * one, holding its final frame, and is retired at once. With a matching record nothing is
+   * written, because that record already holds everything it ever produced.
+   */
+  final?: true
 }
 
 export type TerminalRecoveryAlignedBinding = {
@@ -97,6 +103,23 @@ export class TerminalRecoveryBindingCoordinator {
   }
 
   /**
+   * Aligns one candidate on the same serialized tail and retires nobody else. `reconcile` treats
+   * its input as the complete binding set; a lifecycle path that knows one session (a remote
+   * restore) must not describe the others as gone.
+   */
+  public async align(
+    candidate: TerminalRecoveryBindingCandidate,
+  ): Promise<TerminalRecoveryAlignedBinding> {
+    const [snapshot] = snapshotCandidates([candidate])
+    const operation = this.reconcileTail.then(() => this.alignCandidate(snapshot!))
+    this.reconcileTail = operation.then(
+      () => undefined,
+      () => undefined,
+    )
+    return operation
+  }
+
+  /**
    * Aborts only the in-memory ownership established by an attach that never became usable.
    * Durable state is intentionally preserved so a later retry can reload the last checkpoint.
    */
@@ -147,6 +170,19 @@ export class TerminalRecoveryBindingCoordinator {
     }
 
     const record = await this.persistence.read(candidate.nodeId)
+    if (
+      candidate.final === true &&
+      record?.binding &&
+      // An exited session adds no output, and its remote route is already forgotten: the session
+      // id alone says this record holds its final frame.
+      record.binding.sessionId === candidate.sessionId
+    ) {
+      const stillActive = this.activeByNodeId.get(candidate.nodeId)
+      if (stillActive) {
+        await this.retireActiveBinding(candidate.nodeId, stillActive)
+      }
+      return alignedResult(candidate.nodeId, record.generation, record.binding, false, null)
+    }
     if (record?.binding && bindingMatchesCandidate(record.binding, candidate)) {
       const binding: TerminalRuntimeBinding = {
         ...record.binding,
@@ -195,11 +231,15 @@ export class TerminalRecoveryBindingCoordinator {
       resetRawTail: candidate.resetRawTailOnBind,
     })
     assertMutationSucceeded('bind', candidate.nodeId, bindResult)
-    this.activeByNodeId.set(candidate.nodeId, { generation, binding })
+    const active = { generation, binding }
+    this.activeByNodeId.set(candidate.nodeId, active)
     const initialCheckpoint =
       candidate.checkpointOnBind === false
         ? null
         : await this.owner.checkpointSession(candidate.sessionId)
+    if (candidate.final === true) {
+      await this.retireActiveBinding(candidate.nodeId, active)
+    }
     return alignedResult(candidate.nodeId, generation, binding, true, initialCheckpoint)
   }
 

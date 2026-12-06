@@ -37,7 +37,8 @@ Key implementation files:
 | Controller role + authority epoch | `PtyStreamHub` | `/pty` attach/control handoff |
 | Browser socket generation + attach readiness | Browser PTY attach coordinator | exact current-socket hello/attached ACK |
 | PTY geometry | Worker geometry transaction | controller request -> runtime ACK -> presentation commit |
-| Terminal recovery generation/archive/binding/checkpoint | Worker terminal recovery owner | reconcile/output checkpoint/atomic retire/two-phase shutdown drain |
+| Terminal recovery generation/archive/binding/checkpoint | Worker terminal recovery owner | reconcile on every committed state (any writer)/output checkpoint/atomic retire/two-phase shutdown drain |
+| Durable scrollback of a session-bound plain terminal | Worker terminal recovery owner | checkpoint only; advertised as `features.terminalScrollbackCheckpointV1`. A renderer never uploads it |
 | Agent/Terminal Worker binding (`endpointId + mountId`) | Workspace node persistence | launch result -> node state -> SQLite; prepare/revive resolves it against topology |
 | Terminal agent session binding | Workspace persistence | verified `provider` + resume identity record; an unverified provider remains a hint, never a resumable identity or durable node-kind rewrite |
 | Ordinary-terminal Agent invocation generation/revisions/exit fence | Worker `TerminalAgentInvocationRegistry` | authenticated shim prepare/complete plus current provider hook or file observation; runtime-only, bounded, and never a PTY or persistence writer |
@@ -369,7 +370,7 @@ Allowed:
 - Skeleton/recovering UI before worker state is available.
 - Selection, local scroll, zoom and viewport preference.
 - Same-renderer handoff cache as UX optimization.
-- Cached serialized screen for plain terminal placeholder while worker truth is pending.
+- Cached serialized screen for plain terminal placeholder while worker truth is pending. The rolling buffer is a local cache only: it is never uploaded for a node bound to a session the connected Worker holds. A node with no live session, or an older Worker without `terminalScrollbackCheckpointV1`, still uploads (compat `terminal-scrollback-renderer-writer`).
 
 Forbidden:
 
