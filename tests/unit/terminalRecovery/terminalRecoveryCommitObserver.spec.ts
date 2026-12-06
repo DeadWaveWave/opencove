@@ -34,6 +34,7 @@ function createHarness() {
   const sessions = new Map<string, 'running' | 'exited'>()
   const unavailable = new Set<string>()
   let available = true
+  let resolveGate: Promise<void> | null = null
   const reconcile = vi.fn(
     async (
       _candidates: TerminalRecoveryBindingCandidate[],
@@ -44,17 +45,20 @@ function createHarness() {
     isAvailable: async () => available,
     hasSession: id => sessions.has(id),
     isSessionActive: id => sessions.get(id) === 'running',
-    resolve: async nodes => ({
-      candidates: nodes
-        .filter(node => !unavailable.has(node.nodeId))
-        .map(node => ({
-          nodeId: node.nodeId,
-          sessionId: node.sessionId,
-          route: { kind: 'local' as const, workerInstanceId: 'worker' },
-          ...(node.exited ? { final: true as const } : {}),
-        })),
-      unavailableNodeIds: nodes.filter(node => unavailable.has(node.nodeId)).map(n => n.nodeId),
-    }),
+    resolve: async nodes => {
+      await resolveGate
+      return {
+        candidates: nodes
+          .filter(node => !unavailable.has(node.nodeId))
+          .map(node => ({
+            nodeId: node.nodeId,
+            sessionId: node.sessionId,
+            route: { kind: 'local' as const, workerInstanceId: 'worker' },
+            ...(node.exited ? { final: true as const } : {}),
+          })),
+        unavailableNodeIds: nodes.filter(node => unavailable.has(node.nodeId)).map(n => n.nodeId),
+      }
+    },
     reconcile,
     retryInitialMs: 1_000,
     retryMaxMs: 4_000,
@@ -64,6 +68,9 @@ function createHarness() {
     reconcile,
     sessions,
     unavailable,
+    gateResolve: (gate: Promise<void> | null) => {
+      resolveGate = gate
+    },
     setAvailable: (value: boolean) => {
       available = value
     },
@@ -172,6 +179,21 @@ describe('terminal recovery commit observer (#919)', () => {
     expect(h.reconcile.mock.calls[0]?.[0][0]?.sessionId).toBe('s2')
   })
 
+  it('T4: a run scheduled from a state that still had the node never binds it once a later state removed it', async () => {
+    const h = createHarness()
+    h.sessions.set('s1', 'running')
+    h.sessions.set('s2', 'running')
+    await h.commit(state([terminal('n2', 's2')]))
+
+    h.observer.observe(state([terminal('n2', 's2'), terminal('n1', 's1')]))
+    h.observer.observe(state([terminal('n2', 's2')]))
+    await h.observer.settled()
+
+    expect(
+      h.reconcile.mock.calls.some(([candidates]) => candidates.some(c => c.nodeId === 'n1')),
+    ).toBe(false)
+  })
+
   it('reconciles an exited session as a final candidate', async () => {
     const h = createHarness()
     h.sessions.set('s1', 'exited')
@@ -227,15 +249,37 @@ describe('terminal recovery commit observer (#919)', () => {
     h.reconcile.mockRejectedValueOnce(new Error('sqlite busy'))
 
     await h.commit(state([terminal('n1', 's1')]))
-    h.observer.freeze()
-    expect(h.reconcile).toHaveBeenCalledTimes(1)
+    await h.commit(state([terminal('n1', 's1')]))
 
-    const again = createHarness()
-    again.sessions.set('s1', 'running')
-    again.reconcile.mockRejectedValueOnce(new Error('sqlite busy'))
-    await again.commit(state([terminal('n1', 's1')]))
-    await again.commit(state([terminal('n1', 's1')]))
-    expect(again.reconcile).toHaveBeenCalledTimes(2)
+    expect(h.reconcile).toHaveBeenCalledTimes(2)
+  })
+
+  it('caps the retry backoff at retryMaxMs', async () => {
+    const h = createHarness()
+    h.sessions.set('s1', 'running')
+    h.unavailable.add('n1')
+    await h.commit(state([terminal('n1', 's1')]))
+
+    // 1s, 2s, 4s (the cap), then 4s again.
+    for (const wait of [1_000, 2_000, 4_000, 4_000]) {
+      await vi.advanceTimersByTimeAsync(wait - 1)
+      const before = h.reconcile.mock.calls.length
+      await vi.advanceTimersByTimeAsync(1)
+      await h.observer.settled()
+      expect(h.reconcile.mock.calls.length).toBe(before + 1)
+    }
+  })
+
+  it('dispose cancels a pending retry', async () => {
+    const h = createHarness()
+    h.sessions.set('s1', 'running')
+    h.unavailable.add('n1')
+    await h.commit(state([terminal('n1', 's1')]))
+
+    h.observer.dispose()
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(h.reconcile).toHaveBeenCalledTimes(1)
   })
 
   it('a new commit cancels a pending retry', async () => {
@@ -339,6 +383,34 @@ describe('terminal recovery commit observer (#919)', () => {
       h.observer.beginRestore('n2', 's2')
       h.observer.endRestore('n2', 'aborted')
       await h.commit(state([terminal('n2', null)]))
+      expect(h.lastPreserved()).toEqual([])
+    })
+
+    it('B2: a restore that begins while a run awaits route resolution is not retired by it', async () => {
+      const h = createHarness()
+      h.sessions.set('s2', 'running')
+      let release: () => void = () => undefined
+      h.gateResolve(new Promise<void>(resolve => (release = resolve)))
+
+      h.observer.observe(state([terminal('n1', null), terminal('n2', 's2')]))
+      await vi.advanceTimersByTimeAsync(0)
+      h.observer.beginRestore('n1', 's1')
+      release()
+      await h.observer.settled()
+
+      expect(h.reconcile.mock.calls[0]?.[1].preserveNodeIds).toEqual(['n1'])
+    })
+
+    it('B3: a state naming a different session releases a restored hold', async () => {
+      const h = createHarness()
+      h.sessions.set('s1', 'running')
+      h.sessions.set('t1', 'running')
+      h.observer.beginRestore('n1', 's1')
+      h.observer.endRestore('n1', 'restored')
+
+      await h.commit(state([terminal('n1', 't1')]))
+
+      expect(h.lastCandidates()).toEqual(['n1'])
       expect(h.lastPreserved()).toEqual([])
     })
   })

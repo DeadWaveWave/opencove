@@ -107,7 +107,8 @@ export function createTerminalRecoveryCommitObserver(deps: {
         const nodeInState = stillNamed !== undefined || stateHasNode(state, nodeId)
         if (hold.phase === 'restoring') {
           preserved.add(nodeId)
-        } else if (stillNamed?.sessionId === hold.sessionId || !nodeInState) {
+        } else if (stillNamed !== undefined || !nodeInState) {
+          // The state names this session or another one (the node moved on), or drops the node.
           holds.delete(nodeId)
         } else if (!deps.hasSession(hold.sessionId)) {
           holds.delete(nodeId)
@@ -138,11 +139,15 @@ export function createTerminalRecoveryCommitObserver(deps: {
         return
       }
       mayHaveBindings = true
+      const holdsSeen = new Set(holds.keys())
       const resolution = await deps.resolve(candidates)
+      // A restore may have begun while routes were resolving: it owns its node from then on.
+      const lateHolds = [...holds.keys()].filter(id => !holdsSeen.has(id))
       const exitedNodeIds = new Set(candidates.filter(node => node.exited).map(node => node.nodeId))
-      await deps.reconcile(resolution.candidates, {
-        preserveNodeIds: [...resolution.unavailableNodeIds, ...preserved],
-      })
+      await deps.reconcile(
+        resolution.candidates.filter(candidate => !lateHolds.includes(candidate.nodeId)),
+        { preserveNodeIds: [...resolution.unavailableNodeIds, ...preserved, ...lateHolds] },
+      )
       // An exited session is not retried: its output is already final, and a commit retries it.
       const unresolvedRunning = resolution.unavailableNodeIds.some(id => !exitedNodeIds.has(id))
       if (unresolvedRunning) {
