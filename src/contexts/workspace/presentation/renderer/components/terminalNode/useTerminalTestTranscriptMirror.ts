@@ -45,6 +45,16 @@ function writePersistedTranscript(nodeId: string, text: string): void {
   delete transcripts[nodeId]
 }
 
+// Leaves no test global behind: a disabled mirror must not create the ones it would clear.
+function clearPersistedTranscript(nodeId: string): void {
+  persistedTranscriptTextByNodeId.delete(nodeId)
+  if (typeof window === 'undefined') {
+    return
+  }
+
+  delete (window as TranscriptDebugWindow).__OPENCOVE_TEST_TERMINAL_TRANSCRIPTS__?.[nodeId]
+}
+
 function captureTerminalVisibleText(terminal: Terminal): string {
   const activeBuffer = terminal.buffer?.active
   if (!activeBuffer || typeof activeBuffer.length !== 'number') {
@@ -79,6 +89,11 @@ function shouldKeepPersistedTranscript(options: {
   return options.persistedText.trim().length > 0 && isTerminalMouseInputEchoOnly(options.nextText)
 }
 
+/**
+ * A hidden text copy of a terminal for tests and diagnostics, which read it whatever renderer draws
+ * the terminal. While `enabled` is false it copies nothing anywhere: `transcriptRef` is `null`, so
+ * the frame renders no mirror element, and no test global is written.
+ */
 export function useTerminalTestTranscriptMirror({
   enabled,
   nodeId,
@@ -90,7 +105,7 @@ export function useTerminalTestTranscriptMirror({
   resetKey: string
   terminalRef: MutableRefObject<Terminal | null>
 }): {
-  transcriptRef: RefCallback<HTMLDivElement>
+  transcriptRef: RefCallback<HTMLDivElement> | null
   scheduleTranscriptSync: () => void
 } {
   const transcriptElementRef = useRef<HTMLDivElement | null>(null)
@@ -182,7 +197,7 @@ export function useTerminalTestTranscriptMirror({
     cancelPendingSync()
 
     const transcriptElement = transcriptElementRef.current
-    if (!transcriptElement) {
+    if (!enabled || !transcriptElement) {
       return
     }
 
@@ -203,7 +218,7 @@ export function useTerminalTestTranscriptMirror({
       lastNonEmptyTextRef.current = persistedText
       transcriptElement.textContent = persistedText
     }
-  }, [cancelPendingSync, nodeId, resetKey, terminalRef])
+  }, [cancelPendingSync, enabled, nodeId, resetKey, terminalRef])
 
   useEffect(() => {
     if (enabled) {
@@ -214,7 +229,7 @@ export function useTerminalTestTranscriptMirror({
 
     cancelPendingSync()
     lastNonEmptyTextRef.current = ''
-    writePersistedTranscript(nodeId, '')
+    clearPersistedTranscript(nodeId)
     if (transcriptElementRef.current) {
       transcriptElementRef.current.textContent = ''
     }
@@ -223,7 +238,7 @@ export function useTerminalTestTranscriptMirror({
   }, [cancelPendingSync, enabled, nodeId])
 
   return {
-    transcriptRef,
+    transcriptRef: enabled ? transcriptRef : null,
     scheduleTranscriptSync,
   }
 }

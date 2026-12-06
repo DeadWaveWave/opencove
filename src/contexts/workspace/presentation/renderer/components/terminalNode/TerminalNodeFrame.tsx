@@ -51,6 +51,7 @@ interface TerminalNodeFrameProps {
   sessionId: string
   isTerminalHydrated: boolean
   transparentBackground?: boolean
+  /** Test-only text mirror of the terminal; `null` renders no mirror element at all. */
   transcriptRef: React.Ref<HTMLDivElement>
   sizeStyle: React.CSSProperties
   containerRef: React.RefObject<HTMLDivElement | null>
@@ -340,7 +341,9 @@ export function TerminalNodeFrame({
           </div>
         ) : null}
       </div>
-      <div ref={transcriptRef} className="terminal-node__transcript" aria-hidden="true" />
+      {transcriptRef ? (
+        <div ref={transcriptRef} className="terminal-node__transcript" aria-hidden="true" />
+      ) : null}
 
       <NodeResizeHandles
         classNamePrefix="terminal-node"
