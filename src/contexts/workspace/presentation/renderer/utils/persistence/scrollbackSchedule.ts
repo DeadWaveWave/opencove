@@ -106,10 +106,18 @@ export function scheduleAgentPlaceholderScrollbackWrite(
   scheduleScrollbackWrite('agent-placeholder', nodeId, scrollback, options)
 }
 
+const clearEpochByNodeId = new Map<string, number>()
+
+/** Counts the clears scheduled for a node, so a publish held across one can tell it is stale. */
+export function scrollbackClearEpoch(nodeId: string): number {
+  return clearEpochByNodeId.get(nodeId) ?? 0
+}
+
 export function clearScheduledScrollbackWrites(
   nodeId: string,
   options: { onResult?: (result: PersistWriteResult) => void } = {},
 ): void {
+  clearEpochByNodeId.set(nodeId, scrollbackClearEpoch(nodeId) + 1)
   scheduleNodeScrollbackWrite(nodeId, null, { delayMs: 0, onResult: options.onResult })
   scheduleAgentPlaceholderScrollbackWrite(nodeId, null, {
     delayMs: 0,

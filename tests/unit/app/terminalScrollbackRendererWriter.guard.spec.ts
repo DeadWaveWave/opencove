@@ -46,10 +46,38 @@ describe('invariant I1 (#919): the renderer cannot upload a session-bound termin
     ])
   })
 
-  it('marks the writer as the registered compat path', () => {
+  it('has exactly the known renderer modules that name the raw upload operation', () => {
+    const users = ['app/renderer', 'contexts']
+      .flatMap(dir => sourceFiles(join(SRC, dir)))
+      .filter(file => /writeNodeScrollback/.test(readFileSync(file, 'utf8')))
+      .map(file => relative(SRC, file).split(sep).join('/'))
+      .toSorted()
+    expect(users).toEqual([
+      // The Web persistence API: the same operation over HTTP.
+      'app/renderer/browser/browserOpenCoveApi.persistence.ts',
+      // Names the operation in a cleanup test.
+      'contexts/workspace/presentation/renderer/utils/nodeRuntimeCleanup.spec.ts',
+      // The persistence port.
+      'contexts/workspace/presentation/renderer/utils/persistence/port.ts',
+      // The legacy-scrollback migration on read.
+      'contexts/workspace/presentation/renderer/utils/persistence/read.ts',
+      // The schedule behind the gated writer and the close-time clear.
+      'contexts/workspace/presentation/renderer/utils/persistence/scrollbackSchedule.ts',
+    ])
+  })
+
+  it('marks the writer and its callers as the registered compat path', () => {
+    const publication = readFileSync(
+      join(
+        SRC,
+        'contexts/workspace/presentation/renderer/utils/persistence/terminalScrollbackPublication.ts',
+      ),
+      'utf8',
+    )
     expect(readFileSync(join(SRC, WRITER), 'utf8')).toContain(
       '@compat-file terminal-scrollback-renderer-writer',
     )
+    expect(publication).toContain('@compat terminal-scrollback-renderer-writer')
   })
 
   it('refuses a write that holds a permit the gate did not mint', () => {
@@ -151,5 +179,25 @@ describe('invariant I1 (#919): the renderer cannot upload a session-bound termin
     await stale.publish(write)
     // The answer from before the reset never became the cached answer.
     expect(schedule).toHaveBeenCalledTimes(2)
+  })
+
+  it('B4: a publish held on the first query does not write after a clear scheduled meanwhile', async () => {
+    const answer = deferred<unknown>()
+    const schedule = vi.fn()
+    let clears = 0
+    const writer = createLegacyTerminalScrollbackWriter({
+      readCapabilities: () => answer.promise,
+      schedule,
+      clearEpoch: () => clears,
+    })
+
+    const held = writer.publish(write)
+    clears += 1
+    answer.resolve({ features: {} })
+    await held
+    expect(schedule).not.toHaveBeenCalled()
+
+    await writer.publish(write)
+    expect(schedule).toHaveBeenCalledTimes(1)
   })
 })

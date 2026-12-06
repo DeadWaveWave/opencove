@@ -1,6 +1,6 @@
 // @compat-file terminal-scrollback-renderer-writer
 import type { PersistWriteResult } from './types'
-import { scheduleNodeScrollbackWrite } from './scrollbackSchedule'
+import { scheduleNodeScrollbackWrite, scrollbackClearEpoch } from './scrollbackSchedule'
 
 /**
  * Invariant I1 (#919): the Worker that holds a session-bound plain terminal checkpoints its
@@ -60,17 +60,19 @@ function advertisesScrollbackCheckpoint(capabilities: unknown): boolean {
  * Asks the connected Worker once, then uploads only when it does not checkpoint scrollback itself.
  * Without a Control Surface there is no Worker to advertise anything, so the upload is immediate.
  * A failed query is not cached and falls back to the upload. While the query is pending the
- * publish is held, never uploaded before the answer. Unlike geometry, a wrong "true" loses data, so
+ * publish is held, never uploaded before the answer, and dropped if a clear for its node came first. Unlike geometry, a wrong "true" loses data, so
  * `reset` drops the answer when the Worker connection is lost or recovers.
  */
 export function createLegacyTerminalScrollbackWriter(options: {
   readCapabilities?: () => Promise<unknown>
   schedule?: ScheduleWrite
+  clearEpoch?: (nodeId: string) => number
 }): { publish: (write: LegacyScrollbackWrite) => void | Promise<void>; reset: () => void } {
   const initial = options.readCapabilities ? null : false
   let workerCheckpoints: boolean | null = initial
   let query: Promise<boolean> | null = null
   let generation = 0
+  const clearEpoch = options.clearEpoch ?? scrollbackClearEpoch
 
   const resolveWorkerCheckpoints = async (): Promise<boolean> => {
     if (workerCheckpoints !== null) {
@@ -102,8 +104,10 @@ export function createLegacyTerminalScrollbackWriter(options: {
         writeLegacyTerminalScrollback(mintPermit(), write, options.schedule)
         return
       }
+      const epoch = clearEpoch(write.nodeId)
       return resolveWorkerCheckpoints().then(checkpoints => {
-        if (!checkpoints) {
+        // A clear scheduled while this publish was held is newer: writing now would undo it.
+        if (!checkpoints && clearEpoch(write.nodeId) === epoch) {
           writeLegacyTerminalScrollback(mintPermit(), write, options.schedule)
         }
       })
