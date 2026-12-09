@@ -50,8 +50,27 @@ function copyDefinedEnv(
   return next
 }
 
+/** With OPENCOVE_E2E_WORKERS>1 the global setup starts one Xvfb per worker slot. */
+function resolveWorkerDisplay(): string | undefined {
+  const displays = process.env['OPENCOVE_E2E_DISPLAYS']?.split(',').filter(Boolean)
+  if (!displays?.length) {
+    return undefined
+  }
+  const display = displays[Number(process.env['TEST_PARALLEL_INDEX'] ?? 0)]
+  if (!display) {
+    throw new Error(`[e2e] No X display for worker ${process.env['TEST_PARALLEL_INDEX']}.`)
+  }
+  return display
+}
+
 const INITIAL_E2E_PROCESS_ENV = (() => {
   const env = copyDefinedEnv(createIsolatedProcessEnv())
+  const workerDisplay = resolveWorkerDisplay()
+  if (workerDisplay) {
+    // Every child of this worker (the apps, the CLI, browsers) inherits the worker's own display.
+    env['DISPLAY'] = workerDisplay
+    process.env['DISPLAY'] = workerDisplay
+  }
   // When running Playwright from inside Electron/GUI environments, macOS can inherit a
   // `__CFBundleIdentifier` override that breaks launching the Electron binary (SIGABRT in
   // `_RegisterApplication`). Ensure the child Electron uses its own bundle id.

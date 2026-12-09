@@ -17,7 +17,7 @@ import {
 } from './plugins.local.helpers'
 
 async function capture(page: Page, info: TestInfo, name: string) {
-  const screenshot = `/tmp/opencove-plugin-library-review/${name}.png`
+  const screenshot = info.outputPath(`${name}.png`)
   await page.screenshot({ path: screenshot })
   await info.attach(name, { path: screenshot, contentType: 'image/png' })
 }
