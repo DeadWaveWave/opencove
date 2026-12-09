@@ -16,6 +16,19 @@ Ubuntu 五个分片、macOS 三个分片，数量只在 `scripts/lib/e2e-shards.
 
 本地查看计划：`node scripts/plan-e2e-shards.mjs --os ubuntu`（也支持 `macos`，按各自的分片数；加 `--shard 1 --run` 执行该分片）。`--shards <n>` 仅作本地查看其他分法的覆盖，`--check` 不接受它。原有 `pnpm test:e2e --shard=1/3` 和 pre-commit 选组保持不变。
 
+## Ubuntu 分片的两个 worker
+
+2026-12-02 与 2026-12-09 各做三次手动 run（五个 Ubuntu 分片 × 2 worker，其余 job 不跑），六次全部通过、无重试。12-09 的三次与同日两个 1 worker 的 pull request run 相比：
+
+| | 1 worker（48283046645、48284926607） | 2 worker（48281151936、48283600857、48285846157） |
+| --- | --- | --- |
+| 最慢分片的 E2E 步骤 | 13.4、13.5 分钟 | 11.0、8.6、7.9 分钟 |
+| 五个分片 E2E 步骤之和 | 53.6、55.0 分钟 | 42.5、39.3、38.3 分钟 |
+
+吞吐约为 1.4 倍而不是 2 倍：runner 只有 4 个 vCPU，两个 Electron 同时运行时单个用例变慢。同一份代码的 duration 报告里，Ubuntu 串行合计从 54.0 分钟升到 74.3 分钟，而各分片 wall 时间之和从 54.3 降到 37.5 分钟。所以 `e2e-duration-summary` 的 Ubuntu 增长行在耗时基线用 2 worker 的 run 刷新之前约为 +27%，这是 worker 数的偏移，不是用例变慢；分片规划只看各文件耗时的相对大小，不受影响。
+
+只改这一个步骤：Xvfb 每 worker 一个 display 只在 Linux 可用；macOS runner 只有 3 个 vCPU，窗口焦点和 Dock 为整机共享；重复变更 spec 的步骤只跑少数文件，并行几乎省不下时间。用例在同一台机器上与另一个 app 同时运行，所以不能监听固定端口或写固定路径（`plugins.*.spec.ts` 的截图原先写到 `/tmp` 下的固定目录，已改为 `testInfo.outputPath()`）。
+
 ## 为什么提交共变索引
 
 - **为什么提交索引**：它让 50 个提交的浅克隆、1 个提交的 CI 检出和完整本地克隆得到同样的答案，PR 检查与 Agent 本地看到的一致。索引是生成物，不要手改（`AGENTS.md` 规则 3）：`pnpm impact:index` 需要完整历史（浅克隆会拒绝并提示 `git fetch --unshallow`），`pnpm impact:index --check` 从记录的 `throughCommit` 重建并逐字节比较，PR 修改索引时 CI 会运行它。维护者约每月运行一次 `pnpm impact:index` 并作为单独提交；超过 45 天输出会给出过期警告。
