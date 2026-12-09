@@ -87,13 +87,7 @@ test('CLI names survive session titles, rename by name and close it with agent s
     const named = created.node as { id: string; title: string; sessionId: string }
     expect(named.title).toBe('codex · Reviewer')
     expect(named.sessionId).toBeTruthy()
-    // Positive control: the same fixture must actually deliver an automatic session title.
-    const autoResult = await cli(
-      'opencove node create agent --provider codex --fields id,sessionId',
-      'CREATE_AUTO',
-    )
-    const automatic = autoResult.node as { id: string; sessionId: string }
-    for (const node of [named, automatic]) {
+    const submitFirstInput = async (node: { id: string; sessionId: string }) => {
       await expect(page.locator(`[data-id="${node.id}"] .terminal-node__terminal`)).toHaveAttribute(
         'aria-busy',
         'false',
@@ -115,10 +109,12 @@ test('CLI names survive session titles, rename by name and close it with agent s
       )
       expect(accepted.accepted).toBe(true)
     }
-    await expect(
-      page.locator(`[data-id="${automatic.id}"] [data-testid="terminal-node-title-display"]`),
-    ).toHaveText('Session title arrived', { timeout: 15_000 })
-    // Observe completion on the named session too, so merely checking its initial title cannot pass.
+    // Finish a turn on the named session before the next launch. Two Codex launches in one
+    // directory that overlap before either finds its session file stay unbound by design
+    // (CodexSessionFileDiscovery), so the second launch must wait. This fixture has no hooks,
+    // so `task_complete` reaches the run state only from a bound session file: completion
+    // proves the binding. It also gives the named session the title its CLI name must survive.
+    await submitFirstInput(named)
     await expect
       .poll(
         async () =>
@@ -134,6 +130,17 @@ test('CLI names survive session titles, rename by name and close it with agent s
         { timeout: 15_000 },
       )
       .toMatchObject({ turnOutcome: 'completed' })
+    // Positive control: the same fixture must actually deliver an automatic session title.
+    const autoResult = await cli(
+      'opencove node create agent --provider codex --fields id,sessionId',
+      'CREATE_AUTO',
+    )
+    const automatic = autoResult.node as { id: string; sessionId: string }
+    await submitFirstInput(automatic)
+    await expect(
+      page.locator(`[data-id="${automatic.id}"] [data-testid="terminal-node-title-display"]`),
+    ).toHaveText('Session title arrived', { timeout: 15_000 })
+    // The automatic title proves the title sync ran; the named window still shows its CLI name.
     await expect(
       page.locator(`[data-id="${named.id}"] [data-testid="terminal-node-title-display"]`),
     ).toHaveText('codex · Reviewer')

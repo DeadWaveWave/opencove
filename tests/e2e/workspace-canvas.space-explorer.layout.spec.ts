@@ -212,6 +212,10 @@ test.describe('Workspace Canvas - Space Explorer', () => {
 
       const explorer = window.locator('[data-testid="workspace-space-explorer"]')
       await expect(explorer).toBeVisible()
+      // The Explorer body is keyed by its root, so it mounts once while the root resolves and
+      // again when it resolves. Inspect the settled body: an element read across that swap is
+      // detached, and a detached element reports an empty value for every computed style.
+      await expect(explorer.getByText('package.json', { exact: true })).toBeVisible()
       await expect(explorer).toHaveCSS('border-radius', '8px')
       const header = explorer.locator('.workspace-space-explorer__header')
       await expect(header.getByRole('button')).toHaveCount(1)
