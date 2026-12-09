@@ -269,7 +269,7 @@ describe('the macOS retried-test report step (#696)', () => {
     expect(step?.body).toContain('if: ${{ !cancelled() }}')
     expect(step?.body).toContain('continue-on-error: true')
     expect(step?.body).toContain(
-      'run: node scripts/check-e2e-retried-tests.mjs artifacts/e2e-durations/macos-${{ matrix.shard }}.json --report-only',
+      'run: node scripts/check-e2e-retried-tests.mjs artifacts/e2e-durations/macos-${{ matrix.shard }}.json',
     )
     expect(step?.body).not.toContain('--enforce')
   })

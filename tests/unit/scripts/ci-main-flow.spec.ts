@@ -79,15 +79,15 @@ function triggerProblems(workflow: string): string[] {
 
 const WINDOWS_JOB = 'platform-e2e-windows'
 const WINDOWS_E2E_STEP = 'Windows-specific E2E tests'
-const WINDOWS_RETRIES = "OPENCOVE_E2E_RETRIES: '1'"
-const WINDOWS_JUDGE_STEP = 'Judge the retried Windows E2E tests'
-const WINDOWS_JUDGE_MODE =
-  "${{ github.event_name == 'pull_request' && '--enforce' || '--report-only' }}"
-const WINDOWS_JUDGE_COMMAND = `node scripts/check-e2e-retried-tests.mjs artifacts/e2e-durations/report.json ${WINDOWS_JUDGE_MODE}`
-const WINDOWS_JUDGE_LINES = [
-  `      - name: ${WINDOWS_JUDGE_STEP}`,
+const WINDOWS_RETRIES =
+  "OPENCOVE_E2E_RETRIES: ${{ github.event_name == 'pull_request' && '0' || '1' }}"
+const WINDOWS_REPORT_STEP = 'Report the retried Windows E2E tests'
+const WINDOWS_REPORT_COMMAND =
+  'node scripts/check-e2e-retried-tests.mjs artifacts/e2e-durations/report.json'
+const WINDOWS_REPORT_LINES = [
+  `      - name: ${WINDOWS_REPORT_STEP}`,
   '        id: retried',
-  `        run: ${WINDOWS_JUDGE_COMMAND}`,
+  `        run: ${WINDOWS_REPORT_COMMAND}`,
 ]
 const WINDOWS_UPLOAD_CONDITION = "if: ${{ failure() || steps.retried.outputs.retried == 'true' }}"
 const WINDOWS_E2E_COMMAND = 'run: pnpm exec playwright test'
@@ -100,9 +100,9 @@ function retryProblems(workflow: string): string[] {
   if (jobLevel(macos, 'if') !== "github.event_name != 'pull_request'") {
     problems.push('ci-macos must run only outside pull requests')
   }
-  // Retries are the exception: one retry after the merge on the macOS shards, and one on the
-  // Windows E2E step on every event (#698), where the next step judges the retried tests. None
-  // anywhere else.
+  // Retries are the exception, and never on a pull request: one retry after the merge on the macOS
+  // shards and on the Windows E2E step, where the next step reports the retried tests. None anywhere
+  // else.
   for (const id of jobIds(workflow).filter(name => name !== 'ci-macos' && name !== WINDOWS_JOB)) {
     const values = [...jobText(workflow, id).matchAll(/OPENCOVE_E2E_RETRIES: (.*)$/gm)].map(
       m => m[1],
@@ -117,7 +117,7 @@ function retryProblems(workflow: string): string[] {
   const windows = jobText(workflow, WINDOWS_JOB)
   const windowsStep = stepText(windows, WINDOWS_E2E_STEP)
   if (!windowsStep.split('\n').includes(`          ${WINDOWS_RETRIES}`)) {
-    problems.push(`${WINDOWS_JOB} must retry once on every event: ${WINDOWS_RETRIES}`)
+    problems.push(`${WINDOWS_JOB} must retry once outside pull requests only: ${WINDOWS_RETRIES}`)
   }
   // The step must fail when a test fails: nothing after the command, and nothing in the job that
   // lets a failed step pass.
@@ -128,20 +128,19 @@ function retryProblems(workflow: string): string[] {
   if (/continue-on-error/.test(windows)) {
     problems.push(`${WINDOWS_JOB} must not use continue-on-error`)
   }
-  // The retry is only safe with its judge: the step after the E2E step, on every event, enforcing
-  // on pull requests and reporting elsewhere, with nothing that lets its failure pass.
+  // The retry is only visible through its report: the step after the E2E step, on every event.
   const names = [...windows.matchAll(/^ {6}- name: (.+)$/gm)].map(match => match[1])
-  const judge = names.includes(WINDOWS_JUDGE_STEP)
-    ? stepText(windows, WINDOWS_JUDGE_STEP)
+  const report = names.includes(WINDOWS_REPORT_STEP)
+    ? stepText(windows, WINDOWS_REPORT_STEP)
         .split('\n')
         .filter(line => line.trim())
     : []
   if (
-    names[names.indexOf(WINDOWS_E2E_STEP) + 1] !== WINDOWS_JUDGE_STEP ||
-    judge.join('\n') !== WINDOWS_JUDGE_LINES.join('\n')
+    names[names.indexOf(WINDOWS_E2E_STEP) + 1] !== WINDOWS_REPORT_STEP ||
+    report.join('\n') !== WINDOWS_REPORT_LINES.join('\n')
   ) {
     problems.push(
-      `${WINDOWS_JOB} must judge its retried tests right after the E2E step, with exactly: ${WINDOWS_JUDGE_COMMAND}`,
+      `${WINDOWS_JOB} must report its retried tests right after the E2E step, with exactly: ${WINDOWS_REPORT_COMMAND}`,
     )
   }
   const upload = stepText(windows, 'Upload Playwright report')
@@ -151,7 +150,7 @@ function retryProblems(workflow: string): string[] {
     )
   }
   if (!`${upload}\n`.includes(WINDOWS_UPLOAD_PATHS)) {
-    problems.push(`${WINDOWS_JOB} must upload the test results and the report the judge read`)
+    problems.push(`${WINDOWS_JOB} must upload the test results and the report it read`)
   }
   return problems
 }
@@ -386,7 +385,7 @@ describe('ci.yml triggers', () => {
 })
 
 describe('ci.yml macOS shards', () => {
-  it('run only after the merge, and with the Windows E2E step are the only retries', () => {
+  it('run only after the merge, and with the Windows E2E step after the merge are the only retries', () => {
     expect(retryProblems(ciWorkflow)).toEqual([])
   })
 
@@ -419,12 +418,10 @@ describe('ci.yml macOS shards', () => {
       'only ci-macos and platform-e2e-windows may retry',
     ],
     ...[
-      ['a literal 0', "'0'"],
-      ['two retries', "'2'"],
-      [
-        'the retry only outside pull requests',
-        "${{ github.event_name == 'pull_request' && '0' || '1' }}",
-      ],
+      ['a retry on pull requests too', "'1'"],
+      ['no retry after the merge', "'0'"],
+      ['two retries after the merge', "${{ github.event_name == 'pull_request' && '0' || '2' }}"],
+      ['the retry on push only', "${{ github.event_name == 'push' && '1' || '0' }}"],
     ].map(([name, value]) => [
       `the Windows E2E step with ${name}`,
       mutate(
@@ -432,60 +429,39 @@ describe('ci.yml macOS shards', () => {
         `${WINDOWS_RETRIES}\n          OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1'\n        run: pnpm exec playwright test\n`,
         `OPENCOVE_E2E_RETRIES: ${value}\n          OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1'\n        run: pnpm exec playwright test\n`,
       ),
-      'must retry once on every event',
-    ]),
-    ...[
-      ['that only reports', '--report-only'],
-      ['that enforces after the merge too', '--enforce'],
-      [
-        'that enforces only after the merge',
-        "${{ github.event_name == 'pull_request' && '--report-only' || '--enforce' }}",
-      ],
-      [
-        'that enforces only on push',
-        "${{ github.event_name == 'push' && '--enforce' || '--report-only' }}",
-      ],
-    ].map(([name, mode]) => [
-      `a Windows judge ${name}`,
-      mutate(ciWorkflow, WINDOWS_JUDGE_MODE, mode),
-      'must judge its retried tests right after the E2E step',
+      'must retry once outside pull requests only',
     ]),
     [
-      'no Windows judge',
-      mutate(ciWorkflow, `${WINDOWS_JUDGE_LINES.join('\n')}\n`, ''),
-      'must judge its retried tests right after the E2E step',
+      'no Windows report step',
+      mutate(ciWorkflow, `${WINDOWS_REPORT_LINES.join('\n')}\n`, ''),
+      'must report its retried tests right after the E2E step',
     ],
     [
-      'a Windows judge that runs only on pull requests',
+      'a Windows report step that runs only after the merge',
       mutate(
         ciWorkflow,
-        `${WINDOWS_JUDGE_LINES[1]}\n`,
-        `${WINDOWS_JUDGE_LINES[1]}\n        if: github.event_name == 'pull_request'\n`,
+        `${WINDOWS_REPORT_LINES[1]}\n`,
+        `${WINDOWS_REPORT_LINES[1]}\n        if: github.event_name != 'pull_request'\n`,
       ),
-      'must judge its retried tests right after the E2E step',
+      'must report its retried tests right after the E2E step',
     ],
     [
-      'a Windows judge whose failure passes',
+      'a Windows report step of another report',
       mutate(
         ciWorkflow,
-        `${WINDOWS_JUDGE_LINES[1]}\n`,
-        `${WINDOWS_JUDGE_LINES[1]}\n        continue-on-error: true\n`,
+        `        run: ${WINDOWS_REPORT_COMMAND}\n`,
+        '        run: node scripts/check-e2e-retried-tests.mjs artifacts/report.json\n',
       ),
-      'must judge its retried tests right after the E2E step',
+      'must report its retried tests right after the E2E step',
     ],
     [
-      'a Windows judge of another report',
-      mutate(ciWorkflow, 'artifacts/e2e-durations/report.json $', 'artifacts/report.json $'),
-      'must judge its retried tests right after the E2E step',
-    ],
-    [
-      'a step between the Windows E2E step and its judge',
+      'a step between the Windows E2E step and its report',
       mutate(
         ciWorkflow,
-        `${WINDOWS_JUDGE_LINES[0]}\n`,
-        `      - name: Something else\n        run: echo\n\n${WINDOWS_JUDGE_LINES[0]}\n`,
+        `${WINDOWS_REPORT_LINES[0]}\n`,
+        `      - name: Something else\n        run: echo\n\n${WINDOWS_REPORT_LINES[0]}\n`,
       ),
-      'must judge its retried tests right after the E2E step',
+      'must report its retried tests right after the E2E step',
     ],
     [
       'a Windows E2E step whose failure passes',
@@ -500,8 +476,8 @@ describe('ci.yml macOS shards', () => {
       'a Windows E2E command that always succeeds',
       mutate(
         ciWorkflow,
-        `        ${WINDOWS_E2E_COMMAND}\n\n      # A pull request keeps`,
-        `        ${WINDOWS_E2E_COMMAND}; exit 0\n\n      # A pull request keeps`,
+        `        ${WINDOWS_E2E_COMMAND}\n\n      # A test that passed only`,
+        `        ${WINDOWS_E2E_COMMAND}; exit 0\n\n      # A test that passed only`,
       ),
       'the Windows E2E step must end with exactly',
     ],
@@ -509,8 +485,8 @@ describe('ci.yml macOS shards', () => {
       'a Windows E2E command with another flag',
       mutate(
         ciWorkflow,
-        `        ${WINDOWS_E2E_COMMAND}\n\n      # A pull request keeps`,
-        `        ${WINDOWS_E2E_COMMAND} --pass-with-no-tests\n\n      # A pull request keeps`,
+        `        ${WINDOWS_E2E_COMMAND}\n\n      # A test that passed only`,
+        `        ${WINDOWS_E2E_COMMAND} --pass-with-no-tests\n\n      # A test that passed only`,
       ),
       'the Windows E2E step must end with exactly',
     ],
@@ -526,7 +502,7 @@ describe('ci.yml macOS shards', () => {
     [
       'a Windows upload without the report',
       mutate(ciWorkflow, WINDOWS_UPLOAD_PATHS, '          path: test-results/\n'),
-      'must upload the test results and the report the judge read',
+      'must upload the test results and the report it read',
     ],
     [
       'a Windows upload only after a failure',
