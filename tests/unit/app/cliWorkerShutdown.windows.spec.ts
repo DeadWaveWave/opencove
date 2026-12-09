@@ -16,6 +16,10 @@ import { resolveWorkerSingleInstanceLockPath } from '../../../src/platform/proce
 const requireFromHere = createRequire(import.meta.url)
 const electronPath = requireFromHere('electron') as unknown as string
 const betterSqliteUrl = pathToFileURL(requireFromHere.resolve('better-sqlite3')).href
+// The fixture is a new Electron process that loads better-sqlite3 and takes the lock before it
+// reports. On a loaded unit shard that took longer than expect.poll's 1 s default (run
+// 48290766436). Two waits of 10 s and the 5 s drain stay inside the test's 30 s budget.
+const FIXTURE_MESSAGE = { timeout: 10_000 }
 
 it('Windows IPC shutdown drains accepted work and releases the Worker lock before exit', async () => {
   const root = await mkdtemp(join(tmpdir(), 'opencove-shutdown-'))
@@ -52,9 +56,9 @@ it('Windows IPC shutdown drains accepted work and releases the Worker lock befor
     })
     const messages: unknown[] = []
     child.on('message', message => messages.push(message))
-    await expect.poll(() => messages).toContain('ready')
+    await expect.poll(() => messages, FIXTURE_MESSAGE).toContain('ready')
     child.send!({ type: WORKER_PARENT_SHUTDOWN })
-    await expect.poll(() => messages).toContain('draining')
+    await expect.poll(() => messages, FIXTURE_MESSAGE).toContain('draining')
     expect(didExit).toBe(false)
     expect(await readFile(resolveWorkerSingleInstanceLockPath(root), 'utf8')).toContain('pid')
     child.send!('complete-work')

@@ -154,9 +154,13 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Two Playwright workers, each with its own Xvfb display (scripts/e2e-xvfb-global-setup.mjs).
+      # Only this step: the repeat below, macOS and Windows keep one worker. Measurements are in
+      # docs/development/CI_AND_E2E_NOTES.md.
       - name: E2E tests (shard)
         timeout-minutes: 30
         env:
+          OPENCOVE_E2E_WORKERS: '2'
           OPENCOVE_E2E_SKIP_BUILD: '1'
           OPENCOVE_E2E_WINDOW_MODE: inactive
           OPENCOVE_E2E_RETRIES: '0'

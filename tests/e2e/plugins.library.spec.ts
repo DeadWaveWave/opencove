@@ -32,7 +32,7 @@ for (const scenario of [
       await page.getByTestId('settings-plugins-documentation').click()
       const library = page.getByTestId('plugin-documentation-library')
       await expect(library.getByRole('heading', { name: scenario.title })).toBeFocused()
-      const indexScreenshot = `/tmp/opencove-plugin-library-review/library-${scenario.theme}.png`
+      const indexScreenshot = testInfo.outputPath(`library-${scenario.theme}.png`)
       await page.screenshot({ path: indexScreenshot })
       await testInfo.attach(`library-${scenario.theme}`, {
         path: indexScreenshot,
@@ -54,7 +54,7 @@ for (const scenario of [
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         320,
       )
-      const narrowScreenshot = `/tmp/opencove-plugin-library-review/library-320-${scenario.theme}.png`
+      const narrowScreenshot = testInfo.outputPath(`library-320-${scenario.theme}.png`)
       await page.screenshot({ path: narrowScreenshot })
       await testInfo.attach(`library-320-${scenario.theme}`, {
         path: narrowScreenshot,

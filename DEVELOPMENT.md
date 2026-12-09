@@ -236,6 +236,8 @@ Ubuntu/macOS 每个 Electron 分片保留 list 日志并上传 `e2e-durations-<O
 
 Ubuntu 五个分片、macOS 三个分片，数量只在 `scripts/lib/e2e-shards.mjs` 的 `E2E_SHARD_COUNTS` 定义；workflow 的 matrix 必须与之相等（`tests/unit/scripts/ci-e2e-budget.spec.ts` 校验），运行行不再带 `--shards`。分片由 `scripts/plan-e2e-shards.mjs` 按文件内用例的 OS 基线耗时之和分配，不拆文件；新文件/未计时用例采用该 OS 正数基线的中位数，无样本时为 10 秒；只有显式零值计为未运行，缺失记录不能当作 skip；刷新耗时基线即重新平衡分片；静态 job 与每个分片执行前均校验完整、互斥、无非必要空分片。本地查看计划：`node scripts/plan-e2e-shards.mjs --os ubuntu`（也支持 `macos`；加 `--shard 1 --run` 执行该分片；`--shards <n>` 仅作本地覆盖，`--check` 不接受它）；原有 `pnpm test:e2e --shard=1/3` 和 pre-commit 选组保持不变。分配规则（LPT、同分次序、无样本基线）与 `--expect` 见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#e2e-分片规划)。
 
+Ubuntu 分片步骤设 `OPENCOVE_E2E_WORKERS: '2'`：两个 Playwright worker 各有自己的 Xvfb display（`scripts/e2e-xvfb-global-setup.mjs`，仅 Linux）、app 实例与 userData；同一文件内的用例仍在同一 worker 中按序执行。重复变更 spec 的步骤、macOS、Windows 和本地默认都是 1 个 worker（`tests/unit/scripts/e2e-workers.spec.ts` 校验只有该步骤设置它）。因此 E2E 用例不能假定本机只有自己一个 app：不监听固定端口，产物写到 `testInfo.outputPath()` 或 `mkdtemp` 目录，不写固定路径。实测数据与 Ubuntu 耗时基线的偏移见[CI 与 E2E 说明](docs/development/CI_AND_E2E_NOTES.md#ubuntu-分片的两个-worker)。
+
 快速 E2E 首个失败即停止，保留 trace 后先定向修复。一次代码版本的一组定向 E2E 只构建一次；只有确认源码与构建产物一致时才可复用，代码改动后重新构建。完整 CI 保留现有分片策略；本地快速通过不代表完整回归通过，汇报必须分别列出通过、跳过与尚未执行的范围。
 
 ### 变更影响面（`pnpm impact`）
