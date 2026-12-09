@@ -158,6 +158,45 @@ describeWithElectronNativeModules('Worker ownership', () => {
     expect((await contender(dir)).status).toBe('acquired')
   }, 15000)
 
+  // better-sqlite3 closes a connection that becomes unreachable, and closing it releases the kernel
+  // lock. A holder that keeps no reference to its lock must still own the profile until release().
+  it('a held owner lock survives garbage collection in a holder that dropped its handle', async () => {
+    const dir = await directory()
+    const fixture = await mkdtemp(resolve(dir, 'holder-'))
+    const compiled = ts.transpileModule(
+      await readFile('src/platform/process/workerOwnerLock.ts', 'utf8'),
+      {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+          esModuleInterop: true,
+        },
+      },
+    ).outputText
+    await writeFile(resolve(fixture, 'workerOwnerLock.cjs'), compiled)
+    const script = resolve(fixture, 'holder.cjs')
+    await writeFile(
+      script,
+      `const { acquireWorkerOwnerLock } = require('./workerOwnerLock.cjs');
+    if (acquireWorkerOwnerLock(process.argv[2]).status !== 'acquired') process.exit(2);
+    globalThis.gc();
+    setTimeout(() => { globalThis.gc(); console.log('collected'); }, 100);
+    setInterval(() => {}, 1000);`,
+    )
+    const child = spawn(process.execPath, ['--expose-gc', script, dir], {
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      stdio: ['ignore', 'pipe', 'inherit'],
+    })
+    children.push(child)
+    const [output] = (await once(child.stdout!, 'data')) as [Buffer]
+    expect(output.toString().trim()).toBe('collected')
+    const probe = acquireWorkerOwnerLock(dir)
+    if (probe.status === 'acquired') {
+      probe.release()
+    }
+    expect(probe.status).toBe('busy')
+  })
+
   it('release permits reacquisition and an old release cannot remove newer metadata', async () => {
     const dir = await directory()
     const first = await acquireWorkerSingleInstanceLock(dir)
