@@ -1,28 +1,25 @@
 #!/usr/bin/env node
-// Judges the tests of a Playwright run that passed only on a retry.
+// Reports the tests of a Playwright run that passed only on a retry.
 //
-//   node scripts/check-e2e-retried-tests.mjs <playwright-report.json> (--enforce | --report-only)
+//   node scripts/check-e2e-retried-tests.mjs <playwright-report.json>
 //
-// The Windows E2E step retries once. A renderer crash at a reload fails it about one run in five
-// without being in the change under test (#698), and that crash is the only reason a pull request
-// may keep a retried test: with --enforce any other retried test fails the run, and so does a
-// third absorbed crash, a failed test or a report that does not add up. With --report-only (after
-// the merge and on manual runs) every retried test is reported and none fails the run.
+// After the merge and on manual runs, the macOS shards and the Windows E2E step give a failed test
+// one retry, so a test that fails and then passes does not turn the run red. This script makes each
+// such test a warning annotation and a row of the job summary. It never fails because of a retried
+// test, only when it cannot read the report. Pull request runs do not retry: there a failed test
+// fails its step.
 import { appendFileSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { ABSORBED_CRASHES_PER_RUN, classifyRun, judgeRun } from './lib/e2e-retried-tests.mjs'
+import { collectRetriedTests } from './lib/e2e-retried-tests.mjs'
 
-const USAGE =
-  'Usage: check-e2e-retried-tests.mjs <playwright-report.json> (--enforce | --report-only)'
+const USAGE = 'Usage: check-e2e-retried-tests.mjs <playwright-report.json>'
 
 export function parseArguments(args) {
-  const modes = args.filter(arg => arg === '--enforce' || arg === '--report-only')
-  const paths = args.filter(arg => !arg.startsWith('-'))
-  if (modes.length !== 1 || paths.length !== 1 || modes.length + paths.length !== args.length) {
+  if (args.length !== 1 || args[0].startsWith('-')) {
     throw new Error(USAGE)
   }
-  return { reportPath: paths[0], enforce: modes[0] === '--enforce' }
+  return { reportPath: args[0] }
 }
 
 function readText(path) {
@@ -51,87 +48,51 @@ const escapeCell = value =>
     .replaceAll('|', '&#124;')
     .replace(/[\r\n]+/g, ' ')
 
-const ABSORBED_TITLE = 'Renderer crash at a reload, absorbed by a retry (#698)'
 const RETRIED_TITLE = 'Test passed only on a retry'
 
-/** The job summary for a run with retried tests or other problems; empty for a clean run. */
-export function formatSummary({ absorbed, others, violations }, { enforce }) {
-  const rows = [
-    ...absorbed.map(test => [test.id, 'renderer crash at a reload (#698), absorbed']),
-    ...others.map(test => [
-      test.id,
-      `${enforce ? 'not accepted' : 'reported'}: ${test.problems.join('; ')}`,
-    ]),
-  ]
-  const extra = violations.filter(violation => violation.title !== RETRIED_TITLE)
-  if (!rows.length && !extra.length) {
+/** The job summary for a run with retried tests; empty for a run without. */
+export function formatSummary(retried) {
+  if (!retried.length) {
     return ''
   }
   return [
     '### E2E tests that passed only on a retry',
     '',
-    ...(rows.length
-      ? [
-          '| Test | Verdict |',
-          '| --- | --- |',
-          ...rows.map(([id, verdict]) => `| ${escapeCell(id)} | ${escapeCell(verdict)} |`),
-        ]
-      : ['None.']),
+    '| Test | Failed attempts |',
+    '| --- | --- |',
+    ...retried.map(test => `| ${escapeCell(test.id)} | ${escapeCell(test.problems.join('; '))} |`),
     '',
-    ...extra.map(
-      violation => `- **${escapeCell(violation.title)}.** ${escapeCell(violation.message)}`,
-    ),
-    ...(extra.length ? [''] : []),
   ].join('\n')
 }
 
 const print = line => process.stdout.write(`${line}\n`)
 
 export function run(args, { env = process.env, log = print } = {}) {
-  const { reportPath, enforce } = parseArguments(args)
+  const { reportPath } = parseArguments(args)
   const raw = readText(reportPath)
   if (raw === null) {
     throw new Error(`No Playwright report at ${reportPath}: the E2E step must write one.`)
   }
-  const facts = classifyRun(JSON.parse(raw), readText)
-  const verdict = judgeRun(facts, { enforce })
+  const retried = collectRetriedTests(JSON.parse(raw))
 
-  if (!facts.retried.length) {
+  if (!retried.length) {
     log('[e2e-retried] No test needed a retry.')
   }
-  for (const test of verdict.absorbed) {
-    log(formatAnnotation('warning', ABSORBED_TITLE, test.id))
+  for (const test of retried) {
+    log(formatAnnotation('warning', RETRIED_TITLE, `${test.id}: ${test.problems.join('; ')}`))
   }
-  if (enforce) {
-    for (const violation of verdict.violations) {
-      log(formatAnnotation('error', violation.title, violation.message))
-    }
-  } else {
-    for (const test of verdict.others) {
-      log(formatAnnotation('warning', RETRIED_TITLE, `${test.id}: ${test.problems.join('; ')}`))
-    }
-  }
-  if (!verdict.ok) {
-    log(
-      `[e2e-retried] Not acceptable for a pull request: ${verdict.violations.length} problem(s). The only retried test a pull request keeps is a renderer crash at a reload, up to ${ABSORBED_CRASHES_PER_RUN} per run.`,
-    )
-  }
-
   if (env.GITHUB_OUTPUT) {
-    appendFileSync(env.GITHUB_OUTPUT, `retried=${facts.retried.length > 0}\n`)
+    appendFileSync(env.GITHUB_OUTPUT, `retried=${retried.length > 0}\n`)
   }
-  const summary = formatSummary(verdict, { enforce })
+  const summary = formatSummary(retried)
   if (env.GITHUB_STEP_SUMMARY && summary) {
     appendFileSync(env.GITHUB_STEP_SUMMARY, summary)
   }
-  return verdict.ok
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {
-    if (!run(process.argv.slice(2))) {
-      process.exitCode = 1
-    }
+    run(process.argv.slice(2))
   } catch (error) {
     process.stderr.write(
       `[e2e-retried] ${error instanceof Error ? error.message : String(error)}\n`,
