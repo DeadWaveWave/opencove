@@ -238,6 +238,14 @@ export class PtyStreamHub {
     return this.sessions.get(sessionId)?.status === 'running'
   }
 
+  /** What this hub observes of a session's process; null when it does not hold the session. */
+  public observeSessionProcess(
+    sessionId: string,
+  ): { status: 'running' | 'exited'; exitCode: number | null } | null {
+    const session = this.sessions.get(sessionId)
+    return session ? { status: session.status, exitCode: session.exitCode } : null
+  }
+
   public forgetSession(sessionId: string): void {
     this.agentRuns.forget(sessionId)
     forgetPtyStreamSession(sessionId, this.sessions, this.clients)

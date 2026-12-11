@@ -35,6 +35,6 @@ Examples:
   opencove events --until-each-turn --node A --node B --timeout 2m
   opencove events --after saved-cursor
 
-Global options: see "opencove --help".
+Global options: see "opencove --help". Here --timeout is the wait budget; --request-timeout <duration> limits each request.
 "
 `;

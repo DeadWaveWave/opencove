@@ -109,7 +109,8 @@ it('renders not-found sentences while preserving recovery data', async () => {
 it('suggests a misspelled nested command', async () => {
   const f = fixture()
   expect(await run(['node', 'creat'], f.io)).toBe(2)
-  expect(f.error().hint).toContain('Did you mean node create?')
+  expect(f.error().hint).toContain('Did you mean "opencove node create"?')
+  expect(f.error().next).toEqual(['opencove node create --help'])
 })
 it('reports JSON line, column and parser reason', async () => {
   const f = fixture()
@@ -141,7 +142,7 @@ it('includes dedicated commands by default and summarizes operation domains', as
   const g = fixture()
   expect(await run(['api', 'ops', '--domains', '--prefix', 'node'], g.io)).toBe(0)
   expect(JSON.parse(g.out())).toEqual([
-    { domain: 'node', operations: 7, schema: 7, commandOperations: 3 },
+    { domain: 'node', operations: 8, schema: 8, commandOperations: 4 },
   ])
 })
 it('shows task state in node tables without changing runtime status', async () => {

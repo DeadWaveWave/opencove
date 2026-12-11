@@ -1,5 +1,11 @@
 import * as z from 'zod'
 import { spaceUpdateInput, normalizeSpaceUpdateInput } from '../spaceUpdateInput'
+import {
+  normalizeSpaceArchiveInput,
+  normalizeSpaceMoveInput,
+  spaceArchiveInput,
+  spaceMoveInput,
+} from '../spaceLifecycleInput'
 import { normalizeBootstrapInput } from '../workspaceBootstrapNormalize'
 import { defineOperation } from '../defineOperation'
 import { normalizeCreateChildPayload } from '../spaceCreateChildNormalize'
@@ -116,8 +122,52 @@ export const spaceUpdateOperation = defineOperation({
   ],
 })
 
+export const spaceMoveOperation = defineOperation({
+  id: 'space.move',
+  kind: 'command',
+  scope: 'interact',
+  availability: 'always',
+  summary: 'Move a space with everything in it, or change its parent space',
+  input: spaceMoveInput,
+  normalize: normalizeSpaceMoveInput,
+  errors: [
+    'space.not_found',
+    'node.not_found',
+    'layout.would_overlap',
+    'persistence.invalid_state',
+    'persistence.io_failed',
+    'persistence.unavailable',
+    'persistence.payload_too_large',
+  ],
+})
+
+export const spaceArchiveOperation = defineOperation({
+  id: 'space.archive',
+  kind: 'command',
+  scope: 'interact',
+  availability: 'always',
+  summary: 'Archive a space subtree: stop its runtimes, remove it and save a record',
+  input: spaceArchiveInput,
+  normalize: normalizeSpaceArchiveInput,
+  errors: [
+    'space.not_found',
+    'common.approved_path_required',
+    'worktree.remove_uncommitted_changes',
+    'worktree.list_worktrees_failed',
+    'worktree.status_summary_failed',
+    'worktree.git_unavailable',
+    'worktree.not_a_git_repo',
+    'persistence.invalid_state',
+    'persistence.io_failed',
+    'persistence.unavailable',
+    'persistence.payload_too_large',
+  ],
+})
+
 export const spaceOperations = [
   spaceUpdateOperation,
+  spaceMoveOperation,
+  spaceArchiveOperation,
   spaceCreateOperation,
   spaceCreateChildOperation,
   spaceGetOperation,

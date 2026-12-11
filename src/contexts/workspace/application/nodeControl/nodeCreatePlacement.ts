@@ -154,6 +154,10 @@ export function resolvePlacement(options: {
   frame?: CreateNodeInput['frame']
   callerNodeId?: string | null
   reference?: NodeControlNode
+  /** An exact footprint (e.g. a moved node or group) instead of the kind's default size. */
+  size?: { width: number; height: number }
+  /** Nodes that are being relocated: they keep anchoring but are not obstacles. */
+  excludeNodeIds?: ReadonlySet<string>
 }): { placement: { x: number; y: number }; size: { width: number; height: number } } {
   const defaultSize = resolveCanonicalNodeSize({ kind: options.kind, bucket: options.bucket })
   const explicitX =
@@ -182,13 +186,14 @@ export function resolvePlacement(options: {
       )
     : { x: 0, y: 0 }
   const size =
-    automaticRoot || options.reference
+    options.size ??
+    (automaticRoot || options.reference
       ? clampFrameSize({
           kind: options.kind,
           width: options.frame?.width ?? defaultSize.width,
           height: options.frame?.height ?? defaultSize.height,
         })
-      : defaultSize
+      : defaultSize)
   const anchor =
     options.reference && options.space
       ? {
@@ -203,10 +208,13 @@ export function resolvePlacement(options: {
     .filter((rect): rect is { x: number; y: number; width: number; height: number } =>
       Boolean(rect),
     )
+  const obstacles = options.excludeNodeIds
+    ? options.workspace.nodes.filter(node => !options.excludeNodeIds!.has(node.id))
+    : options.workspace.nodes
   const placementInput: Parameters<typeof resolveWorkspaceNodesPlacement>[0] = {
     anchor,
     size,
-    nodes: options.workspace.nodes.map(node => ({
+    nodes: obstacles.map(node => ({
       id: node.id,
       position: node.position,
       data: { width: node.width, height: node.height },
@@ -225,7 +233,7 @@ export function resolvePlacement(options: {
       options.reference &&
       (options.space ||
         !options.workspace.spaces.some(space => space.nodeIds.includes(options.reference!.id)))
-        ? nearCreationAnchors(options.reference, size, options.workspace.nodes, growthTier)
+        ? nearCreationAnchors(options.reference, size, obstacles, growthTier)
         : undefined,
   })
   const compactTier = growthTier({ ...resolved.placement, ...size })

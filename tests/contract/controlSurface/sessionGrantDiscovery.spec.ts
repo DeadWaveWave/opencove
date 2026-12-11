@@ -177,7 +177,7 @@ it('distinguishes message delivery from user-only permission prompts and dialogs
     error: {
       details: {
         message:
-          'session.writeNode is not available to agent terminals: send messages with opencove agent prompt; only the user can answer permission prompts and dialogs in OpenCove.',
+          'session.writeNode is not available to agent terminals: it requires a human decision: only a person can do this, by typing in that window; agents send messages with opencove agent prompt, and only a person answers permission prompts and dialogs.',
       },
     },
   })
@@ -199,7 +199,7 @@ it.each([sessionLaunchAgentOperation, sessionLaunchAgentInMountOperation])(
   '$id advertises Full Access as a supported per-launch override',
   async op => {
     const result = await fixture().describe(op.id)
-    expect(result).toMatchObject({ value: { policyVersion: 's1d-v5' } })
+    expect(result).toMatchObject({ value: { policyVersion: 's2-v1' } })
     expect(result).not.toHaveProperty('value.rejectedFields.agentFullAccess')
   },
 )

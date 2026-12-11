@@ -263,6 +263,7 @@ it('reports policy access and the real read tier without affecting bearer metada
           availability: 'always',
           contract: 'schema',
           summary: expect.any(String),
+          class: 'human',
           access: 'denied',
           reason: expect.any(String),
         },

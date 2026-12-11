@@ -1,3 +1,4 @@
+import type { ResidentContext } from '../../../src/shared/runtime/agentHook/residentContext'
 import { EventEmitter } from 'node:events'
 import type { IncomingMessage, ServerResponse, Server, RequestListener } from 'node:http'
 import { createServer } from 'node:http'
@@ -6,7 +7,7 @@ import { createClaudeHookChannel } from '../../../src/app/main/controlSurface/ag
 /** Runs the actual authenticated hook handler without opening a socket. */
 export async function hookChannelFixture(options?: {
   environment?: Readonly<NodeJS.ProcessEnv>
-  residentContext?: 'canvas' | 'none'
+  residentContext?: ResidentContext
   factory?: typeof createClaudeHookChannel
 }) {
   let receive!: RequestListener

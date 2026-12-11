@@ -1,4 +1,9 @@
 // @vitest-environment node
+import {
+  TEST_RESIDENT_IDENTITY,
+  TEST_RESIDENT_PRIMER,
+  fromEnabled,
+} from '../../support/residentIdentity'
 import { createTestAgentLaunchArtifactRoot } from '../../support/agentLaunchArtifactRoot'
 import { EventEmitter } from 'node:events'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
@@ -68,7 +73,7 @@ async function fixture(
   beforePrepared?: (plan: AgentHookInjectionPlan) => Promise<void>,
 ) {
   const hook = (provider === 'claude' ? inMemoryClaudeHookChannel : inMemoryCodexHookChannel)()
-  hook.channel.setResidentContextEnabled!(async () => true)
+  hook.channel.setResidentContextSettings!(fromEnabled(async () => true))
   const contribution =
     provider === 'claude'
       ? new ClaudeCodeAgentProviderContribution({
@@ -94,7 +99,7 @@ async function fixture(
     }),
     createHttpServer: transport.createHttpServer,
   })
-  const terminal = await gateway.reserveTerminal({ residentContext: 'canvas' })
+  const terminal = await gateway.reserveTerminal({ residentContext: TEST_RESIDENT_IDENTITY })
   const prepare = async (invocationId: string) => {
     const reply = await transport.post(terminal.token, {
       operation: 'prepare',
@@ -133,7 +138,10 @@ describe.each(['claude', 'codex'] as const)(
         try {
           const first = await f.prepare('first')
           expect(first.generation).toBe(1)
-          expect((await f.start(first.env)).status).toBe(200)
+          const reply = await f.start(first.env)
+          expect(reply.status).toBe(200)
+          // A typed command receives the primer generated from its terminal's canvas identity.
+          expect(JSON.parse(reply.body)).toEqual({ v: 1, context: TEST_RESIDENT_PRIMER })
           const second = await f.prepare('second')
           expect(second.generation).toBe(2)
           expect(f.registry.list().entries).toEqual([])
@@ -168,16 +176,18 @@ describe.each(['claude', 'codex'] as const)(
       })
       try {
         const first = await f.prepare('first')
-        f.hook.channel.setResidentContextEnabled!(async () => {
-          started()
-          return await settings
-        })
+        f.hook.channel.setResidentContextSettings!(
+          fromEnabled(async () => {
+            started()
+            return await settings
+          }),
+        )
         const waiting = f.start(first.env)
         await reading
         const second = await f.prepare('second')
         finish(true)
         expect(await waiting).toEqual({ status: 204, body: '', headers: {} })
-        f.hook.channel.setResidentContextEnabled!(async () => true)
+        f.hook.channel.setResidentContextSettings!(fromEnabled(async () => true))
         expect((await f.start(second.env)).status).toBe(200)
       } finally {
         finish(true)

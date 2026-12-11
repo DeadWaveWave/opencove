@@ -12,11 +12,12 @@ import {
 } from '../terminal-cli/TerminalCliContribution'
 
 import type { AgentHookChannel } from '../../../../../shared/runtime/agentHook/agentHookChannel'
+import { resolveResidentPrimerWithin } from '../shared/ResidentPrimerDelivery'
 import {
   createAgentLaunchArtifactFile,
   type AgentLaunchArtifactRoot,
 } from '../shared/AgentLaunchArtifactFile'
-import { piAgentStatusExtensionSource } from './PiAgentStatusExtension'
+import { piAgentExtensionSourceWithPrimer } from './PiAgentStatusExtension'
 
 const piLaunch = {
   defaultArguments: [],
@@ -47,17 +48,23 @@ export class PiAgentProviderContribution extends TerminalCliAgentProviderContrib
         if (!this.channel) {
           return { args: [], env: {}, hookInstallState: 'not_installed' }
         }
+        // The observation credential stays 'none': Pi receives the primer in-process, not as a
+        // hook reply, so the reply path's eligibility is not needed here.
         const reservation = await this.channel.reserveSpawn()
         if (!reservation.usesHook) {
           return { args: [], env: {}, hookInstallState: reservation.installState }
         }
         command.artifacts.track('pi-hook-reservation', reservation)
         try {
+          const primer = await resolveResidentPrimerWithin(
+            this.channel.resolveResidentPrimer,
+            command.residentContext,
+          )
           const extension = await createAgentLaunchArtifactFile(
             options.artifactRoot,
             'opencove-pi-hook-',
             'status.ts',
-            piAgentStatusExtensionSource,
+            piAgentExtensionSourceWithPrimer(primer),
           )
           command.artifacts.track('pi-hook-extension', extension)
           return {

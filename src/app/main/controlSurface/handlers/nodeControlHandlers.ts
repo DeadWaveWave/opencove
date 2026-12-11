@@ -4,7 +4,10 @@ import {
 } from '../../../../shared/contracts/controlSurface/operations/domains/task'
 import { noteAppendOperation } from '../../../../shared/contracts/controlSurface/operations/domains/note'
 import { installAgentSpawnOwner } from '../agentSpawnContext'
-import { canvasFocusOperation } from '../../../../shared/contracts/controlSurface/operations/domains/canvas'
+import {
+  canvasArrangeOperation,
+  canvasFocusOperation,
+} from '../../../../shared/contracts/controlSurface/operations/domains/canvas'
 import { registerOperation } from '../registerOperation'
 import {
   nodeManagedClaudeBindingOperation,
@@ -15,6 +18,7 @@ import {
   nodeUpdateOperation,
   nodeDeleteOperation,
 } from '../../../../shared/contracts/controlSurface/operations/domains/node'
+import { nodeMoveOperation } from '../../../../shared/contracts/controlSurface/operations/domains/nodeMove'
 import type { ControlSurface } from '../controlSurface'
 import type { ControlSurfaceContext } from '../types'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
@@ -36,12 +40,15 @@ import {
   getNodeForNodeControl,
   listNodesForNodeControl,
   updateNodeForNodeControl,
+  moveNodesForNodeControl,
   deleteNodeForNodeControl,
   resolveCanvasFocusTargetForNodeControl,
+  arrangeCanvasForNodeControl,
   type SpaceLocatorResolverDeps,
 } from '../../../../contexts/workspace/application'
 import { toNodeControlStateStore } from './nodeControlStateStore'
 import { createRuntimeDeps } from './nodeControlRuntime'
+import type { TerminalRunRegistry } from './terminalHandlers'
 
 async function invokeInternal<TResult>(
   controlSurface: ControlSurface,
@@ -82,6 +89,27 @@ function createLocatorDeps(
   }
 }
 
+function noteTerminalCommand(
+  runs: TerminalRunRegistry | undefined,
+  input: { kind: string; data?: unknown },
+  created: { node: { id: string; kind: string; sessionId?: string | null } },
+): void {
+  const command =
+    input.data && typeof input.data === 'object' && 'command' in input.data
+      ? input.data.command
+      : null
+  if (
+    !runs ||
+    created.node.kind !== 'terminal' ||
+    !created.node.sessionId ||
+    typeof command !== 'string' ||
+    !command.trim()
+  ) {
+    return
+  }
+  runs.noteCommand(created.node.id, created.node.sessionId, command.trim())
+}
+
 function queued<T>(queueRef: { current: Promise<void> }, task: () => Promise<T>): Promise<T> {
   const next = queueRef.current.then(task, task)
   queueRef.current = next.then(
@@ -101,8 +129,14 @@ export function registerNodeControlHandlers(
     publishSyncEvent?: (payload: SyncEventPayload) => number
     closePluginNode?: (nodeId: string) => Promise<void> | void
     closeWebsiteNode?: (nodeId: string) => Promise<void> | void
+    terminalRuns?: TerminalRunRegistry
   },
 ): void {
+  // Node reads and writes that return node DTOs carry the terminal run record.
+  const readStore = async () => ({
+    ...toNodeControlStateStore(await deps.getPersistenceStore()),
+    observeTerminalRun: deps.terminalRuns?.observe,
+  })
   const admission =
     deps.agentSpawnRuntime && deps.killExactSession
       ? new AgentSpawnAdmissionOwner(deps.agentSpawnRuntime)
@@ -114,7 +148,7 @@ export function registerNodeControlHandlers(
   }
   const mutationQueue = { current: Promise.resolve() }
   const withDeps = async (ctx: ControlSurfaceContext) => ({
-    store: toNodeControlStateStore(await deps.getPersistenceStore()),
+    store: await readStore(),
     locatorDeps: createLocatorDeps(controlSurface, deps.topology, ctx),
     runtime: createRuntimeDeps(
       controlSurface,
@@ -200,7 +234,13 @@ export function registerNodeControlHandlers(
     defaultErrorCode: 'common.unexpected',
     handle: async (_ctx, input) => {
       const store = await deps.getPersistenceStore()
-      const result = await getNodeForNodeControl({ store: toNodeControlStateStore(store), input })
+      const result = await getNodeForNodeControl({
+        store: {
+          ...toNodeControlStateStore(store),
+          observeTerminalRun: deps.terminalRuns?.observe,
+        },
+        input,
+      })
       const binding = store.observeManagedClaudeNode?.(input.nodeId).binding
       return { ...result, ...(binding ? { managedClaudeBinding: binding } : {}) }
     },
@@ -211,7 +251,7 @@ export function registerNodeControlHandlers(
       queued(mutationQueue, async () => {
         ctx.assertActive?.()
         const { store, locatorDeps, runtime } = await withDeps(ctx)
-        return await createNodeForNodeControl({
+        const created = await createNodeForNodeControl({
           store,
           locatorDeps,
           runtime,
@@ -222,6 +262,8 @@ export function registerNodeControlHandlers(
           callerNodeId:
             ctx.requestAuth?.kind === 'session-grant' ? ctx.requestAuth.grant.nodeId : null,
         })
+        noteTerminalCommand(deps.terminalRuns, input, created)
+        return created
       }),
   })
   registerOperation(controlSurface, nodeUpdateOperation, {
@@ -231,6 +273,19 @@ export function registerNodeControlHandlers(
         mutationQueue,
         async () =>
           await updateNodeForNodeControl({
+            store: await readStore(),
+            input,
+            assertActive: ctx.assertActive,
+          }),
+      ),
+  })
+  registerOperation(controlSurface, nodeMoveOperation, {
+    defaultErrorCode: 'common.unexpected',
+    handle: async (ctx, input) =>
+      queued(
+        mutationQueue,
+        async () =>
+          await moveNodesForNodeControl({
             store: toNodeControlStateStore(await deps.getPersistenceStore()),
             input,
             assertActive: ctx.assertActive,
@@ -257,6 +312,19 @@ export function registerNodeControlHandlers(
           assertActive: ctx.assertActive,
         })
       }),
+  })
+  registerOperation(controlSurface, canvasArrangeOperation, {
+    defaultErrorCode: 'common.unexpected',
+    handle: async (ctx, input) =>
+      queued(
+        mutationQueue,
+        async () =>
+          await arrangeCanvasForNodeControl({
+            store: toNodeControlStateStore(await deps.getPersistenceStore()),
+            input,
+            assertActive: ctx.assertActive,
+          }),
+      ),
   })
   registerOperation(controlSurface, canvasFocusOperation, {
     defaultErrorCode: 'common.unexpected',

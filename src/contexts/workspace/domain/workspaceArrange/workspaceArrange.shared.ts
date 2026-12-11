@@ -1,0 +1,75 @@
+import type { PresentableNodeData } from '../workspaceNodePresentation'
+import type { Rect } from './workspaceArrange.flowPacking'
+import type { WorkspaceArrangeOrder } from './workspaceArrange.ordering'
+
+export const WORKSPACE_ARRANGE_PADDING_PX = 24
+export const WORKSPACE_ARRANGE_GAP_PX = 24
+export const WORKSPACE_ARRANGE_GRID_PX = 24
+
+/**
+ * The fields of a window the arrange algorithm reads. The renderer's React Flow node and the
+ * Worker's durable record both satisfy it, so both run the same layout.
+ */
+export interface WorkspaceArrangeNodeData extends PresentableNodeData {
+  width: number
+  height: number
+  startedAt?: string | null
+  /** Read only on a task window: its creation time and the Agent it is paired with. */
+  task?: { createdAt?: string | null; linkedAgentNodeId?: string | null } | null
+  /** Read only on an image window: the natural size its canonical size keeps the aspect of. */
+  image?: { naturalWidth?: number | null; naturalHeight?: number | null } | null
+}
+
+export interface WorkspaceArrangeNode {
+  id: string
+  position: { x: number; y: number }
+  data: WorkspaceArrangeNodeData
+}
+
+export interface WorkspaceArrangeSpace {
+  id: string
+  nodeIds: string[]
+  rect: Rect | null
+}
+
+export type WorkspaceArrangeSpaceFit = 'tight' | 'keep'
+
+export interface WorkspaceArrangeStyle {
+  order?: WorkspaceArrangeOrder
+  spaceFit?: WorkspaceArrangeSpaceFit
+  alignCanonicalSizes?: boolean
+}
+
+export type WorkspaceArrangeWarning =
+  | { kind: 'space_missing_rect'; spaceId: string }
+  | { kind: 'space_no_room'; spaceId: string }
+
+export interface WorkspaceArrangeResult<
+  N extends WorkspaceArrangeNode = WorkspaceArrangeNode,
+  S extends WorkspaceArrangeSpace = WorkspaceArrangeSpace,
+> {
+  nodes: N[]
+  spaces: S[]
+  warnings: WorkspaceArrangeWarning[]
+  didChange: boolean
+}
+
+export function computeOwnedNodeIdSet(spaces: WorkspaceArrangeSpace[]): Set<string> {
+  const owned = new Set<string>()
+  for (const space of spaces) {
+    for (const nodeId of space.nodeIds) {
+      owned.add(nodeId)
+    }
+  }
+  return owned
+}
+
+export function resolveArrangeStyle(
+  style?: WorkspaceArrangeStyle,
+): Required<WorkspaceArrangeStyle> {
+  return {
+    order: style?.order ?? 'position',
+    spaceFit: style?.spaceFit ?? 'tight',
+    alignCanonicalSizes: style?.alignCanonicalSizes ?? true,
+  }
+}

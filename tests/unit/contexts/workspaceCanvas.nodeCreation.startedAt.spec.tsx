@@ -14,7 +14,7 @@ import { seedWorkspaceCanvasStore } from '../../support/workspaceCanvasStoreHarn
 import type { CreateNodeInput } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/types'
 import type { CreateNoteNodeOptions } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore.types'
 import { useWorkspaceCanvasNodeCreation } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore.createNodes'
-import { createArrangeItemsForCanvasRootNodes } from '../../../src/contexts/workspace/presentation/renderer/utils/workspaceArrange.ordering'
+import { createArrangeItemsForCanvasRootNodes } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.ordering'
 import { readDefaultAgentSettings } from '../../support/agentSettingsReader'
 
 interface HarnessApi {

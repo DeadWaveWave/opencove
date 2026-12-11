@@ -1,0 +1,223 @@
+// @vitest-environment node
+import { expect, it, vi } from 'vitest'
+import * as z from 'zod'
+import { sessionGrantRule } from '../../../src/app/main/controlSurface/http/sessionGrantPolicy'
+import { normalizePersistedAppState } from '../../../src/platform/persistence/sqlite/normalize'
+import { getControlSurfaceOperation } from '../../../src/shared/contracts/controlSurface/operations'
+import { spaceArchiveOperation } from '../../../src/shared/contracts/controlSurface/operations/domains/space'
+import { fakeGit, lifecycleSurface, seedState } from './spaceLifecycle.testUtils'
+
+const frame = (x: number) => ({ position: { x, y: 40 }, width: 300, height: 200 })
+const nodes = [
+  { id: 'shell', kind: 'terminal', title: 'Shell', sessionId: 'pty-shell', ...frame(0) },
+  { id: 'note', kind: 'note', title: 'Brief', task: { text: 'Scope' }, ...frame(400) },
+  {
+    id: 'site',
+    kind: 'website',
+    title: 'Docs',
+    task: { url: 'https://example.com' },
+    ...frame(800),
+  },
+  { id: 'keep', kind: 'note', title: 'Elsewhere', task: { text: 'Stay' }, ...frame(5000) },
+]
+const spaces = [
+  {
+    id: 'review',
+    name: 'Review',
+    directoryPath: '/trees/review',
+    nodeIds: ['shell'],
+    rect: { x: -40, y: 0, width: 2000, height: 600 },
+  },
+  {
+    id: 'child',
+    name: 'Notes',
+    parentSpaceId: 'review',
+    nodeIds: ['note', 'site'],
+    rect: { x: 360, y: 20, width: 1200, height: 400 },
+  },
+  {
+    id: 'other',
+    name: 'Other',
+    nodeIds: ['keep'],
+    rect: { x: 4000, y: 0, width: 2000, height: 600 },
+  },
+]
+const worktrees = [
+  { path: '/repo', head: 'a1', branch: 'main' },
+  { path: '/trees/review', head: 'b2', branch: 'review' },
+]
+
+async function read(store: Awaited<ReturnType<typeof lifecycleSurface>>['store']) {
+  return normalizePersistedAppState(await store.readAppState())!.workspaces[0]
+}
+
+it('declares a strict interact command allowed for session grants', () => {
+  expect(getControlSurfaceOperation('space.archive')).toBe(spaceArchiveOperation)
+  expect(spaceArchiveOperation).toMatchObject({ kind: 'command', scope: 'interact' })
+  expect(sessionGrantRule('space.archive')).toEqual({ access: 'allow' })
+  expect(
+    z.toJSONSchema(spaceArchiveOperation.input, { io: 'input', unrepresentable: 'throw' }),
+  ).toMatchObject({ additionalProperties: false, required: ['spaceId'] })
+  expect(() => spaceArchiveOperation.normalize({ spaceId: 's', deleteBranch: true })).toThrow(
+    expect.objectContaining({ code: 'common.invalid_input' }),
+  )
+})
+
+it('dry run lists the full scope and changes nothing', async () => {
+  const git = fakeGit({ listWorktrees: vi.fn(async () => worktrees) })
+  const { store, invoke, killExactSession } = await lifecycleSurface(seedState({ nodes, spaces }), {
+    git,
+  })
+  const before = await store.readAppStateRevision()
+  const result = await invoke('space.archive', { spaceId: 'review', dryRun: true }, 'shell')
+  expect(result).toMatchObject({
+    ok: true,
+    value: {
+      changed: false,
+      dryRun: true,
+      revision: before,
+      archiveRecordId: null,
+      spaces: [
+        { id: 'review', name: 'Review', parentSpaceId: null },
+        { id: 'child', name: 'Notes', parentSpaceId: 'review' },
+      ],
+      nodes: [
+        { id: 'shell', kind: 'terminal', title: 'Shell', spaceId: 'review' },
+        { id: 'note', kind: 'note', title: 'Brief', spaceId: 'child' },
+        { id: 'site', kind: 'website', title: 'Docs', spaceId: 'child' },
+      ],
+      sessions: [{ nodeId: 'shell', sessionId: 'pty-shell', kind: 'terminal' }],
+      worktrees: [{ spaceId: 'review', path: '/trees/review', branch: 'review', action: 'keep' }],
+      wouldLose: [],
+      requiresIncludingSelf: true,
+      requiresDiscardUncommitted: false,
+    },
+  })
+  expect(await store.readAppStateRevision()).toBe(before)
+  expect(killExactSession).not.toHaveBeenCalled()
+  expect(git.removeWorktree).not.toHaveBeenCalled()
+})
+
+it('archives the subtree in one write, stops runtimes, keeps the worktree and records it', async () => {
+  const git = fakeGit({ listWorktrees: vi.fn(async () => worktrees) })
+  const { store, invoke, killExactSession, closeWebsiteNode } = await lifecycleSurface(
+    seedState({ nodes, spaces }),
+    { git },
+  )
+  const before = await store.readAppStateRevision()
+  const result = await invoke('space.archive', { spaceId: 'review' })
+  expect(result).toMatchObject({
+    ok: true,
+    value: {
+      changed: true,
+      revision: before + 1,
+      archiveRecordId: expect.any(String),
+      runtimeCleanup: { attempted: true, ok: true, failedNodeIds: [] },
+      worktrees: [{ action: 'keep' }],
+      warnings: [],
+    },
+  })
+  expect(killExactSession).toHaveBeenCalledExactlyOnceWith('pty-shell')
+  expect(closeWebsiteNode).toHaveBeenCalledExactlyOnceWith('site')
+  expect(git.removeWorktree).not.toHaveBeenCalled()
+  const workspace = await read(store)
+  expect(workspace.spaces.map(space => space.id)).toEqual(['other'])
+  expect(workspace.nodes.map(node => node.id)).toEqual(['keep'])
+  expect(workspace.spaceArchiveRecords).toHaveLength(1)
+  expect(workspace.spaceArchiveRecords[0]).toMatchObject({
+    id: result.ok ? (result.value as { archiveRecordId: string }).archiveRecordId : '',
+    archivedAt: '2026-12-01T10:00:00.000Z',
+    git: { worktreePath: '/trees/review', branch: 'review', head: 'b2', pullRequest: null },
+    space: { id: 'review', name: 'Review' },
+    spaces: [{ id: 'review' }, { id: 'child', parentSpaceId: 'review' }],
+    nodes: [
+      { id: 'shell', kind: 'terminal' },
+      { id: 'note', kind: 'note', text: 'Scope' },
+    ],
+  })
+})
+
+it('refuses to archive the caller’s own space unless includingSelf is passed', async () => {
+  const { store, invoke, killExactSession } = await lifecycleSurface(seedState({ nodes, spaces }))
+  const before = await store.readAppStateRevision()
+  expect(await invoke('space.archive', { spaceId: 'child' }, 'note')).toMatchObject({
+    ok: false,
+    error: {
+      code: 'common.invalid_input',
+      details: { reason: 'including_self_required', nodeId: 'note' },
+      debugMessage: expect.stringContaining('Nothing was changed.'),
+    },
+  })
+  expect(await store.readAppStateRevision()).toBe(before)
+  expect(
+    await invoke('space.archive', { spaceId: 'child', includingSelf: true }, 'note'),
+  ).toMatchObject({ ok: true, value: { changed: true } })
+  expect(killExactSession).not.toHaveBeenCalled()
+})
+
+it('refuses to delete work that would be lost and lists exactly what', async () => {
+  const git = fakeGit({
+    listWorktrees: vi.fn(async () => worktrees),
+    countUncommittedFiles: vi.fn(async () => 3),
+    isBranchMerged: vi.fn(async () => false),
+  })
+  const { store, invoke } = await lifecycleSurface(seedState({ nodes, spaces }), { git })
+  const before = await store.readAppStateRevision()
+  const wouldLose = [
+    { kind: 'uncommitted_changes', spaceId: 'review', path: '/trees/review', fileCount: 3 },
+    { kind: 'unmerged_branch', spaceId: 'review', path: '/trees/review', branch: 'review' },
+  ]
+  expect(
+    await invoke('space.archive', { spaceId: 'review', deleteWorktree: true, deleteBranch: true }),
+  ).toMatchObject({
+    ok: false,
+    error: { code: 'worktree.remove_uncommitted_changes', details: { wouldLose } },
+  })
+  expect(await store.readAppStateRevision()).toBe(before)
+  expect(git.removeWorktree).not.toHaveBeenCalled()
+
+  const result = await invoke('space.archive', {
+    spaceId: 'review',
+    deleteWorktree: true,
+    deleteBranch: true,
+    discardUncommitted: true,
+  })
+  expect(result).toMatchObject({
+    ok: true,
+    value: { wouldLose, worktrees: [{ action: 'delete', deleteBranch: true, removed: true }] },
+  })
+  expect(git.removeWorktree).toHaveBeenCalledExactlyOnceWith({
+    repoPath: '/repo',
+    worktreePath: '/trees/review',
+    force: true,
+    deleteBranch: true,
+  })
+})
+
+it('keeps the committed archive when a runtime refuses to stop or Git fails afterwards', async () => {
+  const git = fakeGit({
+    listWorktrees: vi.fn(async () => worktrees),
+    removeWorktree: vi.fn(async () => {
+      throw new Error('worktree is locked')
+    }),
+  })
+  const { store, invoke } = await lifecycleSurface(seedState({ nodes, spaces }), {
+    git,
+    killExactSession: async () => {
+      throw new Error('kill refused')
+    },
+  })
+  const result = await invoke('space.archive', { spaceId: 'review', deleteWorktree: true })
+  expect(result).toMatchObject({
+    ok: true,
+    value: {
+      changed: true,
+      runtimeCleanup: { attempted: true, ok: false, failedNodeIds: ['shell'] },
+      worktrees: [{ removed: false, error: 'worktree is locked' }],
+      warnings: ['runtime_stop_failed', 'worktree_remove_failed'],
+    },
+  })
+  const workspace = await read(store)
+  expect(workspace.spaces.map(space => space.id)).toEqual(['other'])
+  expect(workspace.spaceArchiveRecords).toHaveLength(1)
+})

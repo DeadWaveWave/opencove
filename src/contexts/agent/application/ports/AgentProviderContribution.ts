@@ -1,3 +1,4 @@
+import type { ResidentContext } from '../../../../shared/runtime/agentHook/residentContext'
 import type {
   AgentLaunchMode,
   AgentHookInstallState,
@@ -56,7 +57,7 @@ export interface CreateAgentLaunchPlanCommand {
   readonly environment?: Readonly<NodeJS.ProcessEnv>
   readonly profileId?: string | null
   readonly agentFullAccess: boolean
-  readonly residentContext?: 'canvas' | 'none'
+  readonly residentContext?: ResidentContext
   readonly isInvocationCurrent?: () => boolean
   readonly codexReuseRunningAppServer?: boolean
   readonly artifacts: AgentLaunchArtifactRegistrar
@@ -85,7 +86,7 @@ export interface AgentHookInjectionPlan {
 }
 
 export interface PrepareAgentHookInjectionCommand {
-  readonly residentContext?: 'canvas' | 'none'
+  readonly residentContext?: ResidentContext
   readonly isInvocationCurrent?: () => boolean
   readonly codexReuseRunningAppServer?: boolean
   readonly arguments?: readonly string[]

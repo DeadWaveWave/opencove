@@ -1,10 +1,8 @@
 import { act } from '@testing-library/react'
 import { getViewportForBounds, type Edge, type Node, type ReactFlowInstance } from '@xyflow/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  resolveArrangeWrapWidth,
-  useWorkspaceCanvasArrange,
-} from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useArrange'
+import { useWorkspaceCanvasArrange } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useArrange'
+import { resolveArrangeWrapWidth } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.viewport'
 import { TERMINAL_LAYOUT_SYNC_EVENT } from '../../../src/contexts/workspace/presentation/renderer/components/terminalNode/constants'
 import { useCanvasSelectionCommands } from '../../../src/contexts/workspace/presentation/renderer/store/canvasStoreContext'
 

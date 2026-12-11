@@ -1,16 +1,20 @@
 // @vitest-environment node
+import {
+  TEST_RESIDENT_IDENTITY,
+  TEST_RESIDENT_PRIMER,
+  fromEnabled,
+} from '../../support/residentIdentity'
 import { expect, it, vi } from 'vitest'
 import { hookChannelFixture } from './claudeHookTranscript.helpers'
 import type { ClaudeTranscriptObservation } from '../../../src/shared/runtime/agentHook/claudeTranscript'
 import { getPromptSubmissionEvidence } from '../../../src/shared/runtime/agentHook/claudePromptEvidence'
-import { residentContextV1 } from '../../../src/shared/runtime/agentHook/residentContext'
 
 it('accepts deferred authenticated hooks and preserves context before publishing owned state', async () => {
-  const f = await hookChannelFixture({ residentContext: 'canvas' })
+  const f = await hookChannelFixture({ residentContext: TEST_RESIDENT_IDENTITY })
   const pending: NonNullable<ClaudeTranscriptObservation['conversation']>[] = []
   const state = vi.fn(),
     metadata = vi.fn()
-  f.channel.setResidentContextEnabled!(async () => true)
+  f.channel.setResidentContextSettings!(fromEnabled(async () => true))
   f.channel.onState(state)
   f.channel.onMetadata(metadata)
   f.channel.onClaudeTranscript!(record => {
@@ -31,7 +35,7 @@ it('accepts deferred authenticated hooks and preserves context before publishing
         cwd: '/',
       }),
     ).toBe(200)
-    expect(JSON.parse(f.responses[0])).toEqual({ v: 1, context: residentContextV1 })
+    expect(JSON.parse(f.responses[0])).toEqual({ v: 1, context: TEST_RESIDENT_PRIMER })
     expect(metadata).not.toHaveBeenCalled()
     pending[0].publish(1, 'event')
     expect(metadata).toHaveBeenCalledOnce()

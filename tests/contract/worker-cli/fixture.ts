@@ -104,6 +104,10 @@ export async function startWorkerFixture(
     root,
     workspace,
     profile,
+    token,
+    port: () => handle.port,
+    /** Control Surface URL of the running Worker, for CLI processes started by a test. */
+    endpoint: () => `http://127.0.0.1:${handle.port}`,
     invoke,
     async seed(
       projectId: string,

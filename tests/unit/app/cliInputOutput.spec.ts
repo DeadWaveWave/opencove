@@ -193,9 +193,9 @@ it('projects domain summaries and lists their fields on errors', async () => {
   ).toBe(0)
   expect(JSON.parse(f.out())).toContainEqual({
     domain: 'node',
-    operations: 7,
-    schema: 7,
-    commandOperations: 3,
+    operations: 8,
+    schema: 8,
+    commandOperations: 4,
   })
   const g = fixture()
   expect(await run(['api', 'ops', '--domains', '--fields', 'id'], g.io)).toBe(2)

@@ -180,11 +180,26 @@ export function registerWorktreeHandlers(
 
       const { mounts } = await deps.topology.listMounts({ projectId: workspace.id })
 
-      const branchName = resolveCandidateBranchName(space.name, payload.name ?? null)
+      const existingBranch = payload.branch ?? null
+      if (existingBranch) {
+        // The service reuses an existing checkout of the branch; this operation refuses instead,
+        // because the Space would then be bound to a directory another worktree already owns.
+        const { worktrees } = await listGitWorktreesUseCase(gitWorktreePort, { repoPath })
+        const holder = worktrees.find(entry => entry.branch === existingBranch)
+        if (holder) {
+          throw createAppError('worktree.create_failed', {
+            debugMessage: `Branch "${existingBranch}" is already checked out at ${holder.path}. Nothing was changed.`,
+          })
+        }
+      }
+      const branchName =
+        existingBranch ?? resolveCandidateBranchName(space.name, payload.name ?? null)
       const created = await createGitWorktreeUseCase(gitWorktreePort, {
         repoPath,
         worktreesRoot,
-        branchMode: { kind: 'new', name: branchName, startPoint: 'HEAD' },
+        branchMode: existingBranch
+          ? { kind: 'existing', name: existingBranch }
+          : { kind: 'new', name: branchName, startPoint: payload.base ?? 'HEAD' },
       })
       await deps.approvedWorkspaces.registerRoot(created.worktree.path)
 

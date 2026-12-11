@@ -160,7 +160,6 @@ it.each([false, true])(
       expect(occupants[1].spawnedBy).toBe('child-0')
       const legacyDetails = {
         reason: id === 'root' ? 'concurrency_limit' : 'depth_limit',
-        retryable: false,
         nodes: Array.from({ length: 6 }, (_, i) => ({
           nodeId: `child-${i}`,
           title: `Delegate ${i}`,
@@ -182,6 +181,8 @@ it.each([false, true])(
         })),
       }
       expect(JSON.stringify(error.details)).toBe(JSON.stringify(legacyDetails))
+      // One retryable only, at the top level of the error envelope.
+      expect(error.retryable).toBe(false)
       expect(error.code).toBe(
         id === 'root' ? 'agent.spawn_concurrency_limit' : 'agent.spawn_depth_limit',
       )
@@ -257,6 +258,9 @@ it('keeps plain identity and context quota JSON at the legacy shape', async () =
       sessionId: 'root-session',
       // New in s1d-v5: a grant that runs on Home can reach its canvas.
       canvasReachable: true,
+      // New in s2-v1: the effective agent control level; this fixture resolves no setting.
+      controlLevel: 'collaborator',
+      controlLevelSetting: null,
     }) + '\n',
   )
   const context = await f.cli(['context', '--space', 'space', '--fields', 'self.lineageQuota'])

@@ -11,11 +11,14 @@ import {
   requireNodeControlState,
   type NodeControlAppStateStore,
   type NodeControlNode,
+  type NodeControlWorkspace,
 } from './nodeControlState'
 import { findNodeForNodeControl, toCanvasNodeDetail } from './nodeDtos'
 import { clampFrameSize, normalizeUpdateNodeData } from './nodeDataFactory'
 import { growNodeCreationSpaces } from './nodeCreateSpaceGrowth'
 import { nodeNearSpaceRects } from './nodeNearSpaceRects'
+import { guardNodeLayout } from './nodeLayoutGuard'
+import { collectAncestorSpaces } from '../../../space/application'
 
 export async function updateNodeForNodeControl(options: {
   store: NodeControlAppStateStore
@@ -62,6 +65,16 @@ export async function updateNodeForNodeControl(options: {
           }
         : {}),
     }
+    const warnings = growthSpaceId
+      ? guardNodeLayout({
+          before: matched.workspace,
+          after: nextWorkspace,
+          // An update has no automatic placement: every coordinate or size is the caller's.
+          explicit: true,
+          allowOverlap: options.input.allowOverlap,
+          next: spaceIds => updateOverlapNext(matched.workspace, nextNode, growthSpaceId, spaceIds),
+        })
+      : []
     options.assertActive?.()
     const result = await options.store.writeAppState(
       replaceNodeControlWorkspace(state, nextWorkspace),
@@ -74,7 +87,9 @@ export async function updateNodeForNodeControl(options: {
           node: nextNode,
           workspace: nextWorkspace,
           spaceId: matched.spaceId,
+          observeTerminalRun: options.store.observeTerminalRun,
         }),
+        ...(warnings.length ? { warnings } : {}),
       }
     }
 
@@ -119,6 +134,8 @@ function updateNode(
     : null
 
   const title = typeof input.title === 'string' ? input.title.trim() || node.title : node.title
+  const labelColorOverride =
+    input.labelColorOverride === undefined ? node.labelColorOverride : input.labelColorOverride
   const task = updateKindData(node, input.kind, data)
   return {
     ...node,
@@ -130,7 +147,26 @@ function updateNode(
     width: nextFrame?.size.width ?? node.width,
     height: nextFrame?.size.height ?? node.height,
     task,
+    ...(labelColorOverride !== node.labelColorOverride ? { labelColorOverride } : {}),
   }
+}
+
+/** Coordinates inside another Space mean a membership change, which only node move performs. */
+function updateOverlapNext(
+  workspace: NodeControlWorkspace,
+  node: NodeControlNode,
+  spaceId: string,
+  spaceIds: string[],
+): string[] {
+  const own = new Set([spaceId, ...collectAncestorSpaces(workspace.spaces, spaceId).map(s => s.id)])
+  const frame = JSON.stringify({ x: node.position.x, y: node.position.y })
+  return [
+    ...spaceIds
+      .filter(id => !own.has(id))
+      .slice(0, 1)
+      .map(id => `opencove node move --node ${node.id} --to ${id}`),
+    `opencove node update --node ${node.id} --frame '${frame}' --allow-overlap`,
+  ]
 }
 
 function updateKindData(

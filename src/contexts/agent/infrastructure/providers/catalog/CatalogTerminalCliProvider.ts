@@ -9,16 +9,41 @@ import {
   type BuiltinAgentCommandProviderId,
 } from '../../cli/AgentCommandFactory'
 import { TerminalCliAgentProviderContribution } from '../terminal-cli/TerminalCliContribution'
+import type { AgentLaunchArtifactRoot } from '../shared/AgentLaunchArtifactFile'
+import {
+  prepareGeminiResidentPrimer,
+  prepareOpenCodeResidentPrimer,
+  resolveResidentPrimerWithin,
+  type ResidentPrimerSource,
+} from '../shared/ResidentPrimerDelivery'
+
+const residentPrimerDelivery = {
+  opencode: prepareOpenCodeResidentPrimer,
+  gemini: prepareGeminiResidentPrimer,
+} as const satisfies Partial<
+  Record<BuiltinAgentCommandProviderId, typeof prepareOpenCodeResidentPrimer>
+>
+
+export interface CatalogTerminalCliProviderOptions {
+  readonly detector?: AgentProviderDetector
+  /** Both are required for resident guidance; without them launches are unchanged. */
+  readonly artifactRoot?: AgentLaunchArtifactRoot
+  readonly residentPrimer?: ResidentPrimerSource
+  readonly runtimePlatform?: NodeJS.Platform
+}
 
 export class CatalogTerminalCliProvider extends TerminalCliAgentProviderContribution {
   readonly descriptor: AgentProviderDescriptor & { readonly id: BuiltinAgentCommandProviderId }
 
+  private readonly options: CatalogTerminalCliProviderOptions
+
   constructor(
     descriptor: AgentProviderDescriptor & { readonly id: BuiltinAgentCommandProviderId },
-    options: { readonly detector?: AgentProviderDetector } = {},
+    options: CatalogTerminalCliProviderOptions = {},
   ) {
     super(descriptor.id, descriptor.launch.executable, options)
     this.descriptor = descriptor
+    this.options = options
   }
 
   protected override async createTerminalLaunchPlan(
@@ -33,6 +58,38 @@ export class CatalogTerminalCliProvider extends TerminalCliAgentProviderContribu
       agentFullAccess: command.agentFullAccess,
       opencodeServer: command.opencodeServer,
     })
-    return { ...plan, env: {} }
+    return { ...plan, env: await this.prepareResidentPrimer(command) }
+  }
+
+  /** Fail-open and launch-scoped: any failure launches exactly as before, with no extra env. */
+  private async prepareResidentPrimer(
+    command: CreateAgentLaunchPlanCommand,
+  ): Promise<Record<string, string>> {
+    const deliver =
+      this.descriptor.id in residentPrimerDelivery
+        ? residentPrimerDelivery[this.descriptor.id as keyof typeof residentPrimerDelivery]
+        : undefined
+    const { artifactRoot, residentPrimer } = this.options
+    // A WSL profile runs the provider in the guest, where host artifact paths do not exist.
+    if (!deliver || !artifactRoot || command.profileId?.trim().toLowerCase().startsWith('wsl:')) {
+      return {}
+    }
+    try {
+      const primer = await resolveResidentPrimerWithin(residentPrimer, command.residentContext)
+      if (!primer) {
+        return {}
+      }
+      return {
+        ...(await deliver({
+          artifactRoot,
+          artifacts: command.artifacts,
+          environment: command.environment ?? process.env,
+          primer,
+          platform: this.options.runtimePlatform ?? process.platform,
+        })),
+      }
+    } catch {
+      return {}
+    }
   }
 }

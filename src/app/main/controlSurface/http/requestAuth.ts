@@ -2,6 +2,7 @@ import type { IncomingMessage } from 'node:http'
 import type { SessionGrant, SessionGrantRegistry } from './sessionGrantRegistry'
 import { timingSafeEqual } from 'node:crypto'
 import type { WebSessionManager } from './webSessionManager'
+import type { GrantControl } from './sessionGrantControlLevel'
 
 function normalizeBearerToken(value: string | undefined): string | null {
   if (!value) {
@@ -118,7 +119,12 @@ function isSameOriginRequest(req: IncomingMessage): boolean {
 }
 
 export type RequestAuth =
-  | { kind: 'session-grant'; grant: SessionGrant }
+  | {
+      kind: 'session-grant'
+      grant: SessionGrant
+      /** Resolved per request by HTTP admission; absent means collaborator. */
+      control?: GrantControl
+    }
   | {
       kind: 'bearer'
     }

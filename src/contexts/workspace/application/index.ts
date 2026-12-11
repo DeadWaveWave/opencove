@@ -9,12 +9,23 @@ export {
   listNodesForNodeControl,
 } from './nodeControl/nodeControlUseCases'
 export { updateNodeForNodeControl } from './nodeControl/nodeControlUpdate'
+export { moveNodesForNodeControl } from './nodeControl/nodeControlMove'
 export { deleteNodeForNodeControl } from './nodeControl/nodeControlDelete'
+export { archiveSpace, type SpaceArchiveGitPort } from './nodeControl/spaceArchive'
+export { moveSpace } from './nodeControl/spaceMove'
 export { resolveCanvasFocusTargetForNodeControl } from './nodeControl/nodeControlFocus'
+export { arrangeCanvasForNodeControl } from './nodeControl/nodeControlArrange'
 export type { SpaceLocatorResolverDeps } from './nodeControl/spaceLocator'
-export type { NodeControlAppStateStore } from './nodeControl/nodeControlState'
+export type {
+  NodeControlAppStateStore,
+  NodeControlTerminalRunObserver,
+} from './nodeControl/nodeControlState'
+export { findNodeForNodeControl } from './nodeControl/nodeDtos'
+export { isSelfOrRecordedDescendant } from './nodeLineage/nodeDescendants'
 export { recordAgentSessionExits, type AgentSessionExitRecord } from './nodeControl/nodeSessionExit'
 export {
   recordTerminalGeometries,
   type TerminalGeometryRecord,
 } from './nodeControl/nodeTerminalGeometry'
+export { removeProject } from './projectControl/projectRemove'
+export { renameProject } from './projectControl/projectRename'

@@ -40,6 +40,7 @@ export async function updateSpace(options: {
     rect: space.rect,
     directoryPath: space.directoryPath,
     movedNodeIds: [],
+    ...(options.input.labelColor !== undefined ? { labelColor: space.labelColor } : {}),
     ...(options.input.frame && space.rect
       ? {
           appliedFrame: space.rect,

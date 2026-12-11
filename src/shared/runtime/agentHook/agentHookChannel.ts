@@ -1,7 +1,11 @@
 import { resolveHookBlockedDetails } from './hookBlockedDetails'
 import { HookReplyEligibility, type HookReplyReceipt } from './HookReplyEligibility'
 import { readBody } from './readHookBody'
-import { residentContextV1 } from './residentContext'
+import {
+  buildResidentPrimer,
+  type ResidentContext,
+  type ResidentContextSettings,
+} from './residentContext'
 import { getPromptSubmissionEvidence, setPromptSubmissionEvidence } from './claudePromptEvidence'
 import { parseHookEmittedAt } from './hookEmittedAt'
 import { randomBytes } from 'node:crypto'
@@ -25,7 +29,7 @@ import type {
 
 interface CredentialRecord<TEnvelope extends AgentHookEnvelope> {
   token: string
-  residentContext: 'canvas' | 'none'
+  residentContext: ResidentContext
   isInvocationCurrent: (() => boolean) | undefined
   replies: HookReplyEligibility
   privateObserver: PrivateHookObserver<TEnvelope> | null
@@ -67,11 +71,11 @@ export function createAgentHookChannel<TEnvelope extends AgentHookEnvelope>(opti
   let installState: AgentHookInstallState = 'not_installed'
   let startPromise: Promise<void> | null = null
   let disposed = false
-  let residentContextEnabled = async () => false
+  let residentContextSettings = async (): Promise<ResidentContextSettings | null> => null
   const eligible = (record: CredentialRecord<TEnvelope> | undefined): boolean =>
     !!record &&
     !disposed &&
-    record.residentContext === 'canvas' &&
+    record.residentContext !== 'none' &&
     (record.isInvocationCurrent?.() ?? true) &&
     credentials.get(record.token) === record &&
     (!record.sessionId || tokenBySessionId.get(record.sessionId) === record.token) &&
@@ -323,14 +327,24 @@ export function createAgentHookChannel<TEnvelope extends AgentHookEnvelope>(opti
                 envelope.hookEventName === 'SessionStart' &&
                 eligible(credential)
               ) {
-                let enabled = false
+                let settings: ResidentContextSettings | null = null
                 try {
-                  enabled = await residentContextEnabled()
+                  settings = await residentContextSettings()
                 } catch {
                   /* Fail open. */
                 }
-                if (enabled && receipt.isCurrent() && eligible(credential)) {
-                  const body = JSON.stringify({ v: 1, context: residentContextV1 })
+                const identity = credential?.residentContext
+                if (
+                  settings &&
+                  identity &&
+                  identity !== 'none' &&
+                  receipt.isCurrent() &&
+                  eligible(credential)
+                ) {
+                  const body = JSON.stringify({
+                    v: 1,
+                    context: buildResidentPrimer(identity, settings),
+                  })
                   if (receipt.isCurrent() && eligible(credential)) {
                     response.statusCode = 200
                     response.setHeader('content-type', 'application/json')
@@ -388,8 +402,19 @@ export function createAgentHookChannel<TEnvelope extends AgentHookEnvelope>(opti
 
   return {
     start,
-    setResidentContextEnabled: resolve => {
-      residentContextEnabled = resolve
+    setResidentContextSettings: resolve => {
+      residentContextSettings = resolve
+    },
+    resolveResidentPrimer: async residentContext => {
+      if (disposed || !residentContext || residentContext === 'none') {
+        return null
+      }
+      try {
+        const settings = await residentContextSettings()
+        return settings && !disposed ? buildResidentPrimer(residentContext, settings) : null
+      } catch {
+        return null
+      }
     },
     reserveSpawn: async input => {
       await start()

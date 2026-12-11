@@ -56,6 +56,7 @@ import { normalizeBrowserMode, normalizeBrowserSearchEngineId } from './browserS
 import { DEFAULT_AGENT_SETTINGS } from './agentSettings.defaults'
 import { normalizeTerminalDisplayReference } from './terminalDisplayCalibration'
 import type { AgentSettings, TaskTitleProvider } from './agentSettings.types'
+import { normalizeAgentControlLevel } from './agentControlLevel'
 
 export {
   FOCUS_NODE_TARGET_ZOOM_STEP,
@@ -430,6 +431,7 @@ export function normalizeAgentSettings(value: unknown): AgentSettings {
     agentProviderOrder,
     agentFullAccess,
     agentResidentContext: value.agentResidentContext === 'off' ? 'off' : 'suggest',
+    agentControlLevel: normalizeAgentControlLevel(value),
     codexReuseRunningAppServer,
     defaultTerminalProfileId:
       defaultTerminalProfileId.length > 0

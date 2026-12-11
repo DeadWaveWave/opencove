@@ -46,6 +46,8 @@ export function registerSystemHandlers(
               sessionId: auth.grant.sessionId,
               // A delegated session runs for a canvas that lives on another Worker (D7).
               canvasReachable: !auth.grant.delegated,
+              controlLevel: auth.control?.level ?? ('collaborator' as const),
+              controlLevelSetting: auth.control?.setting ?? null,
             }
           : {
               kind: auth?.kind === 'cookie' ? ('cookie' as const) : ('bearer' as const),

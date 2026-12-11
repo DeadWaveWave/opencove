@@ -75,7 +75,7 @@ it('renames context directory and catalog fields', async () => {
   expect(await run(['api', 'ops', '--domains', '--fields', 'domain,commandOperations'], g.io)).toBe(
     0,
   )
-  expect(JSON.parse(g.out())).toContainEqual({ domain: 'node', commandOperations: 3 })
+  expect(JSON.parse(g.out())).toContainEqual({ domain: 'node', commandOperations: 4 })
 })
 
 it.each(['read', 'interact', 'admin'])(

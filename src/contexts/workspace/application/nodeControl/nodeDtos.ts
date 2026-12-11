@@ -7,7 +7,12 @@ import type {
   NodeTaskPriority,
   NodeTaskStatus,
 } from '../../../../shared/contracts/dto'
-import type { NodeControlNode, NodeControlWorkspace } from './nodeControlState'
+import { resolveTerminalRun } from '../../../terminal/domain'
+import type {
+  NodeControlNode,
+  NodeControlTerminalRunObserver,
+  NodeControlWorkspace,
+} from './nodeControlState'
 
 export const MANAGED_NODE_KINDS: ManagedCanvasNodeKind[] = [
   'note',
@@ -102,11 +107,25 @@ function resolveNodeSpaceId(workspace: NodeControlWorkspace, nodeId: string): st
   return workspace.spaces.find(space => space.nodeIds.includes(nodeId))?.id ?? null
 }
 
-function toNodeSummaryBase(options: {
+type NodeDtoOptions = {
   node: NodeControlNode
   workspace: NodeControlWorkspace
   spaceId?: string | null
-}): CanvasNodeSummaryDto {
+  /** Adds the terminal run record; omitted, terminal summaries carry no `terminal`. */
+  observeTerminalRun?: NodeControlTerminalRunObserver
+}
+
+function terminalRunFields(node: NodeControlNode, observe?: NodeControlTerminalRunObserver) {
+  if (!observe || node.kind !== 'terminal') {
+    return {}
+  }
+  const observed = node.sessionId ? observe(node.id, node.sessionId) : null
+  return {
+    terminal: resolveTerminalRun(node, observed?.session ?? null, observed?.command ?? null),
+  }
+}
+
+function toNodeSummaryBase(options: NodeDtoOptions): CanvasNodeSummaryDto {
   const spaceId = options.spaceId ?? resolveNodeSpaceId(options.workspace, options.node.id)
   return {
     data: toCompactNodeData(options.node),
@@ -125,6 +144,7 @@ function toNodeSummaryBase(options: {
     ...(options.node.sessionId !== null ? { sessionId: options.node.sessionId } : {}),
     ...(typeof options.node.exitCode === 'number' ? { exitCode: options.node.exitCode } : {}),
     ...(options.node.endedAt ? { endedAt: options.node.endedAt } : {}),
+    ...terminalRunFields(options.node, options.observeTerminalRun),
   }
 }
 
@@ -202,22 +222,16 @@ function toNodeData(node: NodeControlNode): CanvasNodeDetailDataDto {
   }
 }
 
-export function toCanvasNodeSummary(options: {
-  node: NodeControlNode
-  workspace: NodeControlWorkspace
-  spaceId?: string | null
-}): CanvasNodeSummaryDto {
+export function toCanvasNodeSummary(options: NodeDtoOptions): CanvasNodeSummaryDto {
   return toNodeSummaryBase(options)
 }
 
-export function toCanvasNodeDetail(options: {
-  node: NodeControlNode
-  workspace: NodeControlWorkspace
-  spaceId?: string | null
-}): CanvasNodeDetailDto {
+export function toCanvasNodeDetail(options: NodeDtoOptions): CanvasNodeDetailDto {
   return {
     ...toNodeSummaryBase(options),
     data: toNodeData(options.node),
+    // Present only when the node overrides its Space's label color.
+    ...(options.node.labelColorOverride ? { labelColor: options.node.labelColorOverride } : {}),
   }
 }
 

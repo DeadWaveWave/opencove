@@ -92,5 +92,6 @@ export function normalizeCreatePayload(payload: unknown): CreateNodeInput {
     title: optionalString(payload.title),
     frame: normalizeFrame(payload.frame),
     data: payload.data ?? null,
+    ...(payload.allowOverlap === true ? { allowOverlap: true } : {}),
   }
 }

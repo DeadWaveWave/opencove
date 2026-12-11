@@ -80,13 +80,37 @@ export const remoteCommands: Command[] = [
   ),
   mapped('worktree create', 'worktree.create', 'Create a worktree for a space', {
     space: ['spaceId', id('space')],
-    name: ['name', option('Name the worktree branch', 'branch')],
+    name: ['name', option('Name the new branch', 'branch')],
+    base: ['base', option('Start the new branch at this branch or ref; default HEAD', 'ref')],
+    branch: [
+      'branch',
+      {
+        ...option('Check out this existing branch instead of creating one', 'branch'),
+        conflicts: ['name', 'base'],
+      },
+    ],
   }),
-  mapped('worktree archive', 'worktree.archive', 'Archive a space worktree', {
-    space: ['spaceId', id('space')],
-    force: ['force', option('Archive despite uncommitted changes', '', false, 'boolean')],
-    'delete-branch': ['deleteBranch', option('Delete the worktree branch', '', false, 'boolean')],
-  }),
+  {
+    ...mapped(
+      'worktree archive',
+      'worktree.archive',
+      'Remove a space’s Git worktree and point the space back at the project folder',
+      {
+        space: ['spaceId', id('space')],
+        force: ['force', option('Remove despite uncommitted changes', '', false, 'boolean')],
+        'delete-branch': [
+          'deleteBranch',
+          option('Also delete the worktree branch', '', false, 'boolean'),
+        ],
+      },
+    ),
+    description:
+      'Removes the Git worktree the space is bound to and rebinds the space to the project folder. The space, its nodes and their sessions stay on the canvas, and no archive record is written; this is not Archive in OpenCove. Uncommitted changes refuse the removal unless --force is given. To archive a space (remove it with its contents and keep a record), use opencove space archive --space <selector> --dry-run first.',
+    examples: [
+      'opencove worktree archive --space space-123',
+      'opencove worktree archive --space space-123 --delete-branch',
+    ],
+  },
   mapped(
     'session run-agent',
     'session.launchAgent',
@@ -163,4 +187,23 @@ for (const command of remoteCommands.filter(c =>
     }
     return payload
   }
+}
+
+const worktreeCreate = remoteCommands.find(c => c.path.join(' ') === 'worktree create')!
+worktreeCreate.description =
+  'Give a root-bound Space its own Git worktree and bind the Space to it. By default a new branch starts at HEAD. Use --base to start it at another branch, tag or commit, or --branch to check out an existing branch that no worktree has checked out; --branch cannot be combined with --name or --base. Nothing is changed when a ref or branch does not exist or the branch is already checked out.'
+worktreeCreate.examples = [
+  'opencove worktree create --space "Review" --base main',
+  'opencove worktree create --space "Review" --branch feature/login',
+  'opencove worktree create --space "Review" --name fix-login',
+]
+const worktreeCreateInput = worktreeCreate.buildInput!
+worktreeCreate.buildInput = args => {
+  for (const flag of ['name', 'base', 'branch']) {
+    const value = args.options[flag]
+    if (value !== undefined && !String(value).trim()) {
+      usage(`--${flag} must not be blank`)
+    }
+  }
+  return worktreeCreateInput(args)
 }

@@ -1,3 +1,4 @@
+import type { ResidentContext } from '../../../../shared/runtime/agentHook/residentContext'
 import { terminalEnvironment } from '../../../../shared/runtime/terminalEnvironment.mjs'
 import {
   emitTerminalAgentDiagnostic,
@@ -19,7 +20,7 @@ export interface PrepareTerminalAgentActivityCommand {
   command: string
   cwd: string
   environment: Readonly<NodeJS.ProcessEnv> | undefined
-  residentContext?: 'canvas' | 'none'
+  residentContext?: ResidentContext
   interactiveShell: boolean
   runtimeKind?: TerminalRuntimeKind
 }

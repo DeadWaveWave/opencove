@@ -236,7 +236,11 @@ it.each([false, true])(
           'paste attempted: no; Enter attempted: no. Nothing was sent by this call.',
         )
       } else {
-        expect(f.error().details).toEqual(details)
+        // The envelope's only retryable is top-level; the Worker's details.retryable is dropped.
+        const { retryable: workerRetryable, ...envelopeDetails } = details
+        expect(workerRetryable).toBe(true)
+        expect(f.error().details).toEqual(envelopeDetails)
+        expect(f.error().retryable).toBe(false)
         expect(f.error().hint).toBeTruthy()
       }
     }

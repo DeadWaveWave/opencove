@@ -1,3 +1,5 @@
+import type { LabelColor } from '../../types/labelColor'
+
 export interface SpaceUpdateFrame {
   x: number
   y: number
@@ -9,6 +11,8 @@ export interface UpdateSpaceInput {
   spaceId: string
   name?: string
   frame?: Partial<SpaceUpdateFrame>
+  /** Null clears the label color. */
+  labelColor?: LabelColor | null
 }
 
 export interface UpdateSpaceResult {
@@ -23,4 +27,6 @@ export interface UpdateSpaceResult {
   movedNodeIds: []
   appliedFrame?: SpaceUpdateFrame
   frameAdjusted?: boolean
+  /** Present when the update set or cleared the label color. */
+  labelColor?: LabelColor | null
 }

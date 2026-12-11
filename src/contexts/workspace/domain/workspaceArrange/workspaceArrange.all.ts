@@ -1,18 +1,22 @@
-import type { Node } from '@xyflow/react'
-import type { StandardWindowSizeBucket } from '@contexts/settings/domain/agentSettings'
-import type { Size, TerminalNodeData, WorkspaceSpaceState } from '../types'
+import type { StandardWindowSizeBucket } from '../../../settings/domain/agentSettings'
+import type { Size } from '../workspaceNodeSizing'
 import { arrangeWorkspaceCanvas } from './workspaceArrange.canvas'
 import { arrangeWorkspaceInSpace } from './workspaceArrange.inSpace'
 import {
   WORKSPACE_ARRANGE_GAP_PX,
   WORKSPACE_ARRANGE_GRID_PX,
   WORKSPACE_ARRANGE_PADDING_PX,
+  type WorkspaceArrangeNode,
   type WorkspaceArrangeResult,
+  type WorkspaceArrangeSpace,
   type WorkspaceArrangeStyle,
   type WorkspaceArrangeWarning,
 } from './workspaceArrange.shared'
 
-export function arrangeWorkspaceAll({
+export function arrangeWorkspaceAll<
+  N extends WorkspaceArrangeNode,
+  S extends WorkspaceArrangeSpace,
+>({
   nodes,
   spaces,
   wrapWidth,
@@ -23,8 +27,8 @@ export function arrangeWorkspaceAll({
   gap = WORKSPACE_ARRANGE_GAP_PX,
   grid = WORKSPACE_ARRANGE_GRID_PX,
 }: {
-  nodes: Node<TerminalNodeData>[]
-  spaces: WorkspaceSpaceState[]
+  nodes: N[]
+  spaces: S[]
   wrapWidth: number
   viewport?: Partial<Size>
   standardWindowSizeBucket?: StandardWindowSizeBucket
@@ -32,7 +36,7 @@ export function arrangeWorkspaceAll({
   padding?: number
   gap?: number
   grid?: number
-}): WorkspaceArrangeResult {
+}): WorkspaceArrangeResult<N, S> {
   let nextNodes = nodes
   let nextSpaces = spaces
   let didInnerChange = false

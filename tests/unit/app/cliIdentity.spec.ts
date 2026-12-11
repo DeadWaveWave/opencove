@@ -249,6 +249,32 @@ it.each(targets)(
     if (command.path.join(' ') === 'agent get') {
       f.values['node.get'] = { node: { ...node, kind: 'agent' } }
     }
+    if (command.path[0] === 'terminal') {
+      // Terminal commands require the run state a current Worker reports for terminal nodes; an
+      // ended run keeps wait and stop from polling, a running one is what send types into.
+      const running = command.path[1] === 'send'
+      const terminal = {
+        state: running ? 'running' : 'exited',
+        sessionId: 'session',
+        exitCode: running ? null : 0,
+        startedAt: '2026-01-01T10:00:00.000Z',
+        endedAt: running ? null : '2026-01-01T10:00:04.000Z',
+        command: null,
+      }
+      f.values['node.get'] = { node: { ...node, terminal } }
+      f.values['node.list'] = { nodes: [{ ...node, terminal }] }
+      f.values['node.create'] = {
+        node: { ...node, terminal, frame: { x: 0, y: 0, width: 220, height: 260 } },
+      }
+      f.values['terminal.send'] = { nodeId: node.id, sessionId: 'session' }
+      f.values['session.presentationSnapshot'] = {
+        sessionId: 'session',
+        cols: 80,
+        rows: 5,
+        bufferKind: 'normal',
+        serializedScreen: '$ npm test\r\n',
+      }
+    }
     f.values['agent.list'] = { epoch: 'e', seq: 1, agents: [] }
     f.values['agent.finalMessage'] = {
       sessionId: 's',
@@ -310,9 +336,27 @@ it.each(targets)(
     if (command.targetSpace === 'required' && flag === 'project') {
       args.push('--space', '@self')
     }
+    if (command.path.join(' ') === 'node move' && flag !== 'to') {
+      // A move needs a destination; none of its destination options is required alone.
+      args.push('--root-canvas')
+    }
     if (command.path.join(' ') === 'space update') {
       // It needs --name or --frame; neither is required alone.
       args.push('--name', 'sample')
+    }
+    if (command.path.join(' ') === 'project get') {
+      // It composes four reads; the fixture only stubs the selector's own list.
+      f.values['space.list'] = { spaces: [] }
+      f.values['node.list'] = { nodes: [] }
+      f.values['mount.list'] = { mounts: [] }
+    }
+    if (command.path.join(' ') === 'terminal send') {
+      // It needs --text or --keys; neither is required alone.
+      args.push('--text', 'sample')
+    }
+    if (command.path.join(' ') === 'space move') {
+      // It needs a placement or a destination; none is required alone.
+      args.push('--by', '1,1')
     }
     if (command.path.join(' ') === 'agent prompt') {
       // The positional 'sample' above is its text; adding --text too would be rejected.

@@ -22,6 +22,6 @@ Examples:
   opencove agent delivery delivery-123
   opencove agent delivery delivery-123 --wait --timeout 2m
 
-Global options: see "opencove --help".
+Global options: see "opencove --help". Here --timeout is the wait budget; --request-timeout <duration> limits each request.
 "
 `;

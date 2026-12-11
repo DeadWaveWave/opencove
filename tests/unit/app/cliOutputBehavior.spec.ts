@@ -196,14 +196,20 @@ it('fills space table projectId from the envelope', async () => {
   expect(await run(['space', 'list', '-o', 'table'], f.io)).toBe(0)
   expect(f.out()).toBe('ID  NAME  PROJECTID\ns   Main  p\n')
 })
-it.each(['node list', 'node get', 'node update task', 'space list', 'api ops', 'api schema'])(
-  'help golden %s',
-  async path => {
-    const f = fixture()
-    expect(await run([...path.split(' '), '--help'], f.io)).toBe(0)
-    expect(f.out()).toMatchSnapshot()
-  },
-)
+it.each([
+  'node list',
+  'node get',
+  'node update task',
+  'node update',
+  'node move',
+  'space list',
+  'api ops',
+  'api schema',
+])('help golden %s', async path => {
+  const f = fixture()
+  expect(await run([...path.split(' '), '--help'], f.io)).toBe(0)
+  expect(f.out()).toMatchSnapshot()
+})
 it.each(['data,data.text', 'data.text,data'])(
   'projects overlapping object paths without changing data %s',
   async fields => {
@@ -334,6 +340,7 @@ it.each([
       message: expect.stringMatching(/is unavailable$/),
       details: { reason: 'offline', ...target },
       hint: 'Run "opencove endpoint list" to find available targets.',
+      next: ['opencove endpoint list'],
     })
     expect(f.out()).toBe('')
   },

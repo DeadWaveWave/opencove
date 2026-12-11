@@ -385,4 +385,68 @@ describe('GitWorktreeService', () => {
     },
     GIT_WORKTREE_TEST_TIMEOUT_MS,
   )
+  it(
+    'starts a new branch at the requested base and refuses an unknown base before changing anything',
+    async () => {
+      repoDir = await createTempRepo()
+      const canonicalRepoDir = await realpath(repoDir)
+      const worktreesRoot = join(repoDir, '.opencove', 'worktrees')
+      await runGit(['checkout', '-b', 'feature'], repoDir)
+      await writeFile(join(repoDir, 'feature.txt'), 'feature\n', 'utf8')
+      await runGit(['add', '.'], repoDir)
+      await runGit(['commit', '-m', 'feature work'], repoDir)
+      await runGit(['checkout', '-'], repoDir)
+
+      const { createGitWorktree, listGitWorktrees } =
+        await import('../../../src/contexts/worktree/infrastructure/git/GitWorktreeService')
+
+      const created = await createGitWorktree({
+        repoPath: canonicalRepoDir,
+        worktreesRoot,
+        branchMode: { kind: 'new', name: 'review', startPoint: 'feature' },
+      })
+      await expect(stat(join(created.path, 'feature.txt'))).resolves.toBeTruthy()
+
+      for (const startPoint of ['no-such-branch', '--detach']) {
+        await expect(
+          createGitWorktree({
+            repoPath: canonicalRepoDir,
+            worktreesRoot,
+            branchMode: { kind: 'new', name: 'other', startPoint },
+          }),
+        ).rejects.toThrow(`Base "${startPoint}" is not a branch, tag or commit`)
+      }
+      const after = await listGitWorktrees({ repoPath: canonicalRepoDir })
+      expect(after.worktrees.map(entry => entry.branch)).not.toContain('other')
+    },
+    GIT_WORKTREE_TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'checks out an existing branch and refuses a branch that does not exist',
+    async () => {
+      repoDir = await createTempRepo()
+      const canonicalRepoDir = await realpath(repoDir)
+      const worktreesRoot = join(repoDir, '.opencove', 'worktrees')
+      await runGit(['branch', 'topic'], repoDir)
+
+      const { createGitWorktree } =
+        await import('../../../src/contexts/worktree/infrastructure/git/GitWorktreeService')
+
+      const created = await createGitWorktree({
+        repoPath: canonicalRepoDir,
+        worktreesRoot,
+        branchMode: { kind: 'existing', name: 'topic' },
+      })
+      expect(created.branch).toBe('topic')
+      await expect(
+        createGitWorktree({
+          repoPath: canonicalRepoDir,
+          worktreesRoot,
+          branchMode: { kind: 'existing', name: 'missing' },
+        }),
+      ).rejects.toThrow('Branch "missing" does not exist')
+    },
+    GIT_WORKTREE_TEST_TIMEOUT_MS,
+  )
 })

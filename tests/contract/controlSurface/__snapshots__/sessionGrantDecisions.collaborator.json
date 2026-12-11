@@ -1,0 +1,921 @@
+{
+  "activity.list": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "agent.delivery.get": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "agent.finalMessage": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "agent.get": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "agent.history.clear": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "agent.list": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "agent.listSessions": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "agent.prompt": {
+    "local": "constrained",
+    "delegated": "denied",
+    "read": "denied",
+    "reason": "agent terminals can send messages but cannot run provider commands",
+    "rejectedFields": {}
+  },
+  "auth.issueWebSessionTicket": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "canvas.arrange": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "canvas.focus": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "endpoint.homeDirectory": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "endpoint.list": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "endpoint.overview.list": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "endpoint.ping": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "endpoint.prepare": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "endpoint.readDirectory": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "endpoint.register": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "endpoint.registerManagedSsh": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "endpoint.remove": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "endpoint.repair": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "endpoint.sshConfigHosts": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "endpoint.updateManagedSsh": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "filesystem.copyEntry": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "denied"
+  },
+  "filesystem.copyEntryInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "filesystem.createDirectory": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "denied"
+  },
+  "filesystem.createDirectoryInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "filesystem.deleteEntry": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "denied"
+  },
+  "filesystem.deleteEntryInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "filesystem.moveEntry": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "denied"
+  },
+  "filesystem.moveEntryInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "filesystem.mutationCapabilities": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "filesystem.readDirectory": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "filesystem.readDirectoryInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "filesystem.readFileBytes": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "filesystem.readFileBytesInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "filesystem.readFileText": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "filesystem.readFileTextInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "filesystem.renameEntry": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "denied"
+  },
+  "filesystem.renameEntryInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "filesystem.stat": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "filesystem.statInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "filesystem.writeFileText": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "denied"
+  },
+  "filesystem.writeFileTextInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "gitWorktree.create": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "denied"
+  },
+  "gitWorktree.createInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "gitWorktree.getDefaultBranch": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "gitWorktree.getDefaultBranchInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "gitWorktree.graph": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "gitWorktree.graphInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "gitWorktree.listBranches": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "gitWorktree.listBranchesInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "gitWorktree.listWorktrees": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "gitWorktree.listWorktreesInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "gitWorktree.remove": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "denied"
+  },
+  "gitWorktree.removeInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "gitWorktree.renameBranch": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "denied"
+  },
+  "gitWorktree.renameBranchInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "gitWorktree.statusSummary": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "gitWorktree.statusSummaryInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "gitWorktree.suggestNames": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "denied"
+  },
+  "integration.github.resolvePullRequests": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "integration.github.resolvePullRequestsInMount": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "mount.create": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "mount.list": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "mount.promote": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "mount.remove": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "mountTarget.resolve": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "node.create": {
+    "local": "constrained",
+    "delegated": "denied",
+    "read": "denied",
+    "reason": "agent and terminal creation requires a current local canvas session, depth at most 3 and at most 6 live descendants per tree",
+    "rejectedFields": {}
+  },
+  "node.delete": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "node.get": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "node.list": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "node.managedClaudeBinding": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "node.move": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "node.resolveCallerSelector": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "node.update": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "note.append": {
+    "local": "constrained",
+    "delegated": "denied",
+    "read": "denied",
+    "reason": "append text only to notes in your project",
+    "rejectedFields": {}
+  },
+  "note.create": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.command.run": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.details": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "plugin.discover": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.git.apply": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.git.check": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.git.install": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.git.update": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.host.request": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.install": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.invoke": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.list": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "plugin.preferences.get": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "plugin.preferences.set": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.reload": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.repository.details": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.rollback": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.setEnabled": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.sidebar.items": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.skill.get": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "plugin.source": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "plugin.storage.get": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "plugin.storage.set": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.uninstall": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.view.close": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.view.open": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.view.preferences.get": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "plugin.view.preferences.set": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.view.setTitle": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "plugin.window.list": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "plugin.window.open": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "project.add": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "project.list": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "project.remove": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "project.rename": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "pty.debugCrashHost": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "pty.listProfiles": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "pty.spawn": {
+    "local": "constrained",
+    "delegated": "denied",
+    "read": "denied",
+    "reason": "runtime creation requires admitted local node.create; use opencove node create agent or opencove node create terminal",
+    "rejectedFields": {}
+  },
+  "pty.spawnInMount": {
+    "local": "constrained",
+    "delegated": "denied",
+    "read": "denied",
+    "reason": "runtime creation requires admitted local node.create; use opencove node create agent or opencove node create terminal",
+    "rejectedFields": {}
+  },
+  "session.attachAgentStateWatcher": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "session.cleanupUnreferenced": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "session.detachAgentStateWatcher": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "session.finalMessage": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "session.finalMessageForNode": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "session.get": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "session.kill": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "session.launchAgent": {
+    "local": "constrained",
+    "delegated": "denied",
+    "read": "denied",
+    "reason": "runtime creation requires admitted local node.create; agent terminals inherit saved settings unless agentFullAccess explicitly chooses permissions for that agent; prompts must describe a task and cannot run provider commands",
+    "rejectedFields": {
+      "env": "the user’s configured agent environment always applies",
+      "executablePathOverride": "the user’s configured agent executable always applies",
+      "resumeSessionId": "agent terminals can only start new conversations",
+      "codexReuseRunningAppServer": "agent terminals cannot change the agent connection policy",
+      "mode": "agent terminals can only start new conversations; omit mode"
+    }
+  },
+  "session.launchAgentInMount": {
+    "local": "constrained",
+    "delegated": "denied",
+    "read": "denied",
+    "reason": "runtime creation requires admitted local node.create; agent terminals inherit saved settings unless agentFullAccess explicitly chooses permissions for that agent; prompts must describe a task and cannot run provider commands",
+    "rejectedFields": {
+      "env": "the user’s configured agent environment always applies",
+      "executablePathOverride": "the user’s configured agent executable always applies",
+      "resumeSessionId": "agent terminals can only start new conversations",
+      "codexReuseRunningAppServer": "agent terminals cannot change the agent connection policy",
+      "mode": "agent terminals can only start new conversations; omit mode"
+    }
+  },
+  "session.list": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "session.prepareOrRevive": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "session.presentationSnapshot": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "session.snapshot": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "session.spawnTerminal": {
+    "local": "constrained",
+    "delegated": "denied",
+    "read": "denied",
+    "reason": "runtime creation requires admitted local node.create; use opencove node create agent or opencove node create terminal",
+    "rejectedFields": {}
+  },
+  "session.stopNode": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "session.terminalAgentActivity.list": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "session.writeNode": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "settings.get": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "settings.list": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "settings.reset": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "settings.set": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "space.archive": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "space.create": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "space.createChild": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "space.get": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "space.list": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "space.move": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "space.update": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "sync.readAgentNodePlaceholderScrollback": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "sync.readNodeScrollback": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
+  "sync.readWorkspaceStateRaw": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "sync.state": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "sync.writeAgentNodePlaceholderScrollback": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "sync.writeNodeScrollback": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "sync.writeState": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "sync.writeWorkspaceStateRaw": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "system.capabilities": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "system.homeDirectory": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "system.operation.describe": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "system.operations": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "system.ping": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "system.whoami": {
+    "local": "allowed",
+    "delegated": "allowed",
+    "read": "allowed"
+  },
+  "task.claim": {
+    "local": "constrained",
+    "delegated": "denied",
+    "read": "denied",
+    "reason": "claim tasks only for your own agents or agents you started in the same project and Space",
+    "rejectedFields": {}
+  },
+  "task.release": {
+    "local": "constrained",
+    "delegated": "denied",
+    "read": "denied",
+    "reason": "release tasks only when the holder is your own agent or an agent you started in your project",
+    "rejectedFields": {}
+  },
+  "terminal.send": {
+    "local": "constrained",
+    "delegated": "denied",
+    "read": "denied",
+    "reason": "types only into running plain terminals created by your own creation tree; send messages to agents with opencove agent prompt",
+    "rejectedFields": {}
+  },
+  "worker.config.get": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "worker.config.set": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "worker.maintenance.acquire": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "worker.maintenance.activate": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "worker.maintenance.release": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "worker.maintenance.status": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "worker.maintenance.stop": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "worker.shutdown": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "worker.webAccess.setSecurity": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "worker.webAccess.setSettings": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "workspace.allocateProjectPlaceholder": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "workspace.approveRoot": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "workspace.ensureDirectory": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "worktree.archive": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "worktree.create": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "worktree.list": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  }
+}

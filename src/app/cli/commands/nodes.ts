@@ -11,6 +11,13 @@ import { assertNever } from '../../../shared/utils/assertNever'
 import type { ManagedCanvasNodeKind } from '../../../shared/contracts/dto/nodeControl'
 import { hasNodeFrameCoordinates, NODE_NEAR_FRAME_ERROR } from '../../../shared/utils/nodeNearFrame'
 import { mutateNode } from './nodeMutation'
+import {
+  allowOverlapOption,
+  colorOption,
+  geometryOptions,
+  labelColorInput,
+  requestedFrame,
+} from './nodeGeometry'
 import { INITIAL_PROMPT_RULES_TEXT } from '../../../shared/errors/initialPromptRules'
 import { validateTurnWaitOptions } from '../core/agentTurnComposition'
 import { spawnedByOption } from '../core/nodeLineage'
@@ -80,7 +87,7 @@ export const stringOption = (description: string, required = false): OptionSpec 
   required,
   choices: optionChoices[description],
 })
-const locatorOptions: Record<string, OptionSpec> = {
+export const locatorOptions: Record<string, OptionSpec> = {
   space: { ...stringOption('Space ID') },
   'space-name': { type: 'string', valueName: 'name', description: 'Find a space by its name' },
   worker: {
@@ -96,7 +103,7 @@ const locatorOptions: Record<string, OptionSpec> = {
   },
   project: { ...stringOption('Project ID') },
 }
-function locator(o: Record<string, unknown>, required = false) {
+export function locator(o: Record<string, unknown>, required = false) {
   const modes = [o.space, o['space-name'], o.worker && o.branch, o.worker && o.path].filter(
     v => v !== undefined && v !== false,
   ).length
@@ -128,7 +135,7 @@ function locator(o: Record<string, unknown>, required = false) {
     projectId: o.project,
   }
 }
-function data(kind: ManagedCanvasNodeKind, o: Record<string, unknown>, create: boolean) {
+export function data(kind: ManagedCanvasNodeKind, o: Record<string, unknown>, create: boolean) {
   switch (kind) {
     case 'note':
       return { text: o.text ?? (create ? '' : undefined) }
@@ -275,6 +282,10 @@ export const nodeCommands = [
                           'title',
                           'task',
                           'frame',
+                          'x',
+                          'y',
+                          'width',
+                          'height',
                           'quiet',
                           'fields',
                           'focus',
@@ -324,9 +335,9 @@ export const nodeCommands = [
               ? INITIAL_PROMPT_RULES_TEXT +
                 '\n\nUse --prompt or --prompt-file with --wait to collect the initial Claude Code or Codex turn. Add --read for its exact reply. Check outcome: every ended outcome exits 0; unavailable replies return reply: null with replyUnavailableReason. Waiting for the user exits 10, an exited target 11, timeout 124 and interruption 130. Unsupported providers refuse after creation; the node remains.\n\nFor several agents, use --prompts-file <path|-> --wait [--read]: a UTF-8 JSON array of 1–10 objects with a nonblank prompt and optional title, at most 1 MiB. All entries are validated before launch. Conflicts: --prompt, --prompt-file, --title, --task, --frame, -q, --fields, --focus and --limit. Target, provider, model and Full Access choices apply to every entry. Add --near @self to place each entry near you; each create finds its own free slot. Creates run in input order; waits run concurrently. Each result or error is retained in an ordered JSON array: {index, title, ok, exitCode, result|error}. index starts at 0; error is the ordinary error envelope. Exit is the first nonzero entry exit; Ctrl-C overrides with 130. Later entries are still attempted after a failure; no launch is retried.\n\n--timeout covers identification and waiting per agent from its creation response (default 20s; minimum 250ms); creation has its own 20s budget. Stderr prints created node/session IDs, then an exact-turn continuation. Errors retain known IDs. Missing telemetry does not prove the agent has stopped. Never repeat creation or resend: inspect the existing session and resume agent wait/read. Ctrl-C stops dispatch and observation, leaves agents running and prints every entry. With a single prompt, -q prints the ID after completion. See opencove skill coordinate for recovery.\n\n'
               : '') +
-            'For agents creating helper nodes, recommend --near @self to place them near the caller in its current Space (or root). --near is opt-in; combine with --root-canvas to place outside Spaces. Size-only --frame (width/height) is allowed with --near; x/y are refused.\n\nWithout explicit x/y, root-canvas placement searches next to you when run inside OpenCove and avoids Spaces. If your node belongs to another project, the search starts at the canvas origin. Use --focus to reveal the node. A --frame with both x and y places the node exactly there, even if it overlaps a Space.'
+            'For agents creating helper nodes, recommend --near @self to place them near the caller in its current Space (or root). --near is opt-in; combine with --root-canvas to place outside Spaces. Size-only --frame (width/height) is allowed with --near; x/y are refused.\n\nWithout explicit x/y, root-canvas placement searches next to you when run inside OpenCove and avoids Spaces. If your node belongs to another project, the search starts at the canvas origin. Use --focus to reveal the node. Explicit --x and --y place the node exactly there and never change its Space; a position whose Space growth would overlap a sibling Space is refused (layout.would_overlap) unless --allow-overlap.'
           : kind === 'agent' || kind === 'terminal'
-            ? 'Rename this window and keep its name when the agent session changes. The name is saved as provided, with surrounding whitespace removed. Use --frame to also move or resize it.'
+            ? 'Rename this window and keep its name when the agent session changes. The name is saved as provided, with surrounding whitespace removed. Use --x, --y, --width and --height to also move or resize it within its Space.'
             : undefined,
         targetSpace: create ? 'required' : undefined,
         currentContainer: create,
@@ -369,6 +380,9 @@ export const nodeCommands = [
             description: `Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; ${kind}: width ${NODE_MIN_SIZE_BY_KIND[kind].width}–${NODE_MAX_SIZE_BY_KIND[kind].width}, height ${NODE_MIN_SIZE_BY_KIND[kind].height}–${NODE_MAX_SIZE_BY_KIND[kind].height}; inspect appliedFrame and frameAdjusted for the actual applied size`,
             valueName: 'json',
           },
+          ...geometryOptions,
+          'allow-overlap': allowOverlapOption,
+          ...(create ? {} : { color: colorOption }),
           ...(create
             ? {
                 near: {
@@ -395,13 +409,8 @@ export const nodeCommands = [
                 `opencove node ${action} ${kind} ${create ? '--root-canvas --project project-123' : '--node node-123'}${kind === 'task' ? ' --requirement "Review release notes"' : kind === 'website' ? ' --url https://example.com' : ''} --title "Release review" --pretty`,
               ],
         buildInput: ({ options: o }: CommandArgs) => {
-          if (
-            o.frame !== undefined &&
-            (!o.frame || typeof o.frame !== 'object' || Array.isArray(o.frame))
-          ) {
-            usage('--frame must be a JSON object')
-          }
-          if (create && o.near !== undefined && hasNodeFrameCoordinates(o.frame)) {
+          const frame = requestedFrame(o)
+          if (create && o.near !== undefined && hasNodeFrameCoordinates(frame)) {
             usage(NODE_NEAR_FRAME_ERROR)
           }
           if (create && kind === 'agent') {
@@ -434,7 +443,9 @@ export const nodeCommands = [
                 }
               : {}),
             title: o.title,
-            frame: o.frame,
+            frame,
+            ...(o['allow-overlap'] ? { allowOverlap: true } : {}),
+            ...(create ? {} : labelColorInput(o)),
             ...(create || (kind !== 'agent' && kind !== 'terminal')
               ? { data: data(kind, o, create) }
               : {}),

@@ -49,6 +49,6 @@ Examples:
   opencove agent prompt --node node-123 --expect-turn turn-123 --text "Include refunds"
   cat prompt.txt | opencove agent prompt --node node-123 --text-file -
 
-Global options: see "opencove --help".
+Global options: see "opencove --help". Here --timeout is the wait budget; --request-timeout <duration> limits each request.
 "
 `;

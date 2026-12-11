@@ -35,7 +35,13 @@ export function planSpaceUpdate(workspace: NodeControlWorkspace, input: UpdateSp
     throw createAppError('space.not_found')
   }
   let spaces = workspace.spaces.map(space =>
-    space.id === target.id ? { ...space, name: input.name ?? space.name } : space,
+    space.id === target.id
+      ? {
+          ...space,
+          name: input.name ?? space.name,
+          labelColor: input.labelColor !== undefined ? input.labelColor : space.labelColor,
+        }
+      : space,
   )
   if (input.frame) {
     if (!target.rect) {

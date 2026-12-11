@@ -1,4 +1,9 @@
 // @vitest-environment node
+import {
+  TEST_RESIDENT_IDENTITY,
+  TEST_RESIDENT_PRIMER,
+  fromEnabled,
+} from '../support/residentIdentity'
 import { createTestAgentLaunchArtifactRoot } from '../support/agentLaunchArtifactRoot'
 import { spawn } from 'node:child_process'
 import { expect, it } from 'vitest'
@@ -6,16 +11,15 @@ import { createClaudeHookChannel } from '../../src/app/main/controlSurface/agent
 import { createCodexHookChannel } from '../../src/app/main/controlSurface/agentHook/codexHookChannel'
 import { createAgentHookRelay } from '../../src/contexts/agent/infrastructure/providers/shared/AgentHookRelay'
 import { AgentLaunchArtifactScope } from '../../src/contexts/agent/application/services/AgentLaunchArtifactScope'
-import { residentContextV1 } from '../../src/shared/runtime/agentHook/residentContext'
 
 it.each(['claude', 'codex'] as const)(
   '%s executable relay receives real channel context before and after commit',
   async provider => {
     const channel = (provider === 'claude' ? createClaudeHookChannel : createCodexHookChannel)({})
-    channel.setResidentContextEnabled!(async () => true)
+    channel.setResidentContextSettings!(fromEnabled(async () => true))
     const artifacts = new AgentLaunchArtifactScope()
     try {
-      const reservation = await channel.reserveSpawn({ residentContext: 'canvas' })
+      const reservation = await channel.reserveSpawn({ residentContext: TEST_RESIDENT_IDENTITY })
       expect(reservation.usesHook).toBe(true)
       const relay = await createAgentHookRelay({
         artifactRoot: createTestAgentLaunchArtifactRoot(),
@@ -57,7 +61,7 @@ it.each(['claude', 'codex'] as const)(
           JSON.stringify({
             hookSpecificOutput: {
               hookEventName: 'SessionStart',
-              additionalContext: residentContextV1,
+              additionalContext: TEST_RESIDENT_PRIMER,
             },
           }) + '\n',
         stderr: '',
@@ -65,7 +69,7 @@ it.each(['claude', 'codex'] as const)(
       expect(await invoke()).toEqual(expected)
       reservation.commit('pty')
       expect(await invoke()).toEqual(expected)
-      channel.setResidentContextEnabled!(async () => false)
+      channel.setResidentContextSettings!(fromEnabled(async () => false))
       expect(await invoke()).toEqual({ code: 0, stdout: '', stderr: '' })
     } finally {
       await channel.dispose()

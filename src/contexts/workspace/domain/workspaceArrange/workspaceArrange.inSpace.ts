@@ -1,7 +1,6 @@
-import type { Node } from '@xyflow/react'
-import type { StandardWindowSizeBucket } from '@contexts/settings/domain/agentSettings'
-import type { Size, TerminalNodeData, WorkspaceSpaceState } from '../types'
-import { computeSpaceRectFromNodes } from './spaceLayout'
+import type { StandardWindowSizeBucket } from '../../../settings/domain/agentSettings'
+import type { Size } from '../workspaceNodeSizing'
+import { computeSpaceRectFromNodes } from '../workspaceSpaceLayout'
 import {
   resolveBoundedFlowPacking,
   resolveFlowPacking,
@@ -18,14 +17,16 @@ import {
   resolveArrangeStyle,
   WORKSPACE_ARRANGE_GAP_PX,
   WORKSPACE_ARRANGE_PADDING_PX,
+  type WorkspaceArrangeNode,
   type WorkspaceArrangeResult,
+  type WorkspaceArrangeSpace,
   type WorkspaceArrangeStyle,
 } from './workspaceArrange.shared'
 import {
-  normalizeWorkspaceNodesToCanonicalSizing,
   resolveCanonicalBucketCellSize,
   WORKSPACE_CANONICAL_GUTTER_PX,
-} from './workspaceNodeSizing'
+} from '../workspaceNodeSizing'
+import { normalizeWorkspaceNodesToCanonicalSizing } from './workspaceArrange.canonicalSizing'
 
 const SPACE_CANONICAL_PACKING_AREA_TOLERANCE = 1.4
 
@@ -51,7 +52,10 @@ function resolvePreferredFlowWrapWidth({
   return Math.max(maxItemWidth, estimatedWidth)
 }
 
-export function arrangeWorkspaceInSpace({
+export function arrangeWorkspaceInSpace<
+  N extends WorkspaceArrangeNode,
+  S extends WorkspaceArrangeSpace,
+>({
   spaceId,
   nodes,
   spaces,
@@ -62,14 +66,14 @@ export function arrangeWorkspaceInSpace({
   gap = WORKSPACE_ARRANGE_GAP_PX,
 }: {
   spaceId: string
-  nodes: Node<TerminalNodeData>[]
-  spaces: WorkspaceSpaceState[]
+  nodes: N[]
+  spaces: S[]
   viewport?: Partial<Size>
   standardWindowSizeBucket?: StandardWindowSizeBucket
   style?: WorkspaceArrangeStyle
   padding?: number
   gap?: number
-}): WorkspaceArrangeResult {
+}): WorkspaceArrangeResult<N, S> {
   const resolvedStyle = resolveArrangeStyle(style)
   const targetSpace = spaces.find(space => space.id === spaceId) ?? null
   if (!targetSpace) {
@@ -79,7 +83,7 @@ export function arrangeWorkspaceInSpace({
   const nodeById = new Map(nodes.map(node => [node.id, node]))
   const ownedNodes = targetSpace.nodeIds
     .map(nodeId => nodeById.get(nodeId))
-    .filter((node): node is Node<TerminalNodeData> => Boolean(node))
+    .filter((node): node is N => Boolean(node))
 
   if (ownedNodes.length === 0) {
     return { nodes, spaces, warnings: [], didChange: false }
@@ -102,7 +106,7 @@ export function arrangeWorkspaceInSpace({
     : nodeById
   const normalizedOwnedNodes = targetSpace.nodeIds
     .map(nodeId => normalizedNodeById.get(nodeId))
-    .filter((node): node is Node<TerminalNodeData> => Boolean(node))
+    .filter((node): node is N => Boolean(node))
 
   const resolvedSpaceRect =
     targetSpace.rect ??
@@ -259,7 +263,7 @@ export function arrangeWorkspaceInSpace({
     const placedById = new Map(nextNodes.map(node => [node.id, node]))
     const placedOwnedNodes = targetSpace.nodeIds
       .map(nodeId => placedById.get(nodeId))
-      .filter((node): node is Node<TerminalNodeData> => Boolean(node))
+      .filter((node): node is N => Boolean(node))
 
     const required = computeSpaceRectFromNodes(
       placedOwnedNodes.map(node => ({

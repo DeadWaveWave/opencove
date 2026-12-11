@@ -7,9 +7,11 @@ export const sections: [string, [string, string][]][] = [
       ['node', 'Create, read, update and delete canvas nodes'],
       ['task', 'List, claim and release tasks for existing agents'],
       ['note', 'List notes and append text to shared notes'],
-      ['canvas', 'Focus nodes and spaces on the canvas'],
+      ['canvas', 'Focus and arrange nodes and spaces on the canvas'],
       ['agent', 'List, inspect, prompt, wait for and read agents'],
+      ['terminal', 'Run commands in visible terminals, wait for them and read their output'],
       ['events', 'Stream agent observations and resume from a saved cursor'],
+      ['settings', 'List, read and change OpenCove settings'],
     ],
   ],
   [
@@ -20,6 +22,7 @@ export const sections: [string, [string, string][]][] = [
       ['context', 'Orient yourself in a project and space'],
       ['tree', 'See every Space and node of a project at a glance'],
       ['api', 'Discover operations, inspect input schemas and invoke the Control Surface'],
+      ['activity', 'List what agent terminals changed or were refused'],
     ],
   ],
   [

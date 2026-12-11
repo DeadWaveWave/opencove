@@ -49,6 +49,17 @@ async function exactTarget(kind: 'node' | 'space', selector: string, invoke: Inv
   }
 }
 
+/** A node outside the selected Space: say where it is and how to move it there. */
+function wrongSpace(nodeId: string, spaceId: string | null, selected: string) {
+  return new CliError(
+    'node.not_found',
+    1,
+    `Node ${JSON.stringify(nodeId)} is ${spaceId === null ? 'on the root canvas' : `in space ${JSON.stringify(spaceId)}`}, not in the selected space ${JSON.stringify(selected)}.`,
+    `Drop --space to address it where it is, or run "opencove node move --node ${nodeId} --to ${selected}" to move it there.`,
+    { nodeId, spaceId, next: [`opencove node move --node ${nodeId} --to ${selected}`] },
+  )
+}
+
 export function applySelfDefaults(
   options: Record<string, unknown>,
   command: Command,
@@ -274,10 +285,12 @@ export async function resolveSelectors(
     ...Object.keys(command.options ?? {}).filter(
       key => key !== 'node' && command.options?.[key].selector === 'node',
     ),
+    // A move destination is a target Space, resolved after the nodes it receives.
+    ...(command.options?.to?.selector === 'space' ? ['to'] : []),
   ]
   for (const key of selectorKeys) {
     const kind = command.options?.[key]?.selector as 'space' | 'node'
-    const isTarget = key === kind || key === 'near'
+    const isTarget = key === kind || key === 'near' || key === 'to'
     if (
       (currentContainer && kind === 'space') ||
       !command.options?.[key]?.selector ||
@@ -360,13 +373,36 @@ export async function resolveSelectors(
           return selector
         }
       }
-      return scopedMatch(
-        kind,
-        selector,
-        candidates,
-        `${(project ?? result.projectId) ? `project ${JSON.stringify(project ?? result.projectId)}` : 'the active project'}${kind === 'node' && isTarget && o.space !== undefined ? `, space ${JSON.stringify(o.space)}` : ''}`,
-        project,
-      )
+      try {
+        return await scopedMatch(
+          kind,
+          selector,
+          candidates,
+          `${(project ?? result.projectId) ? `project ${JSON.stringify(project ?? result.projectId)}` : 'the active project'}${kind === 'node' && isTarget && o.space !== undefined ? `, space ${JSON.stringify(o.space)}` : ''}`,
+          project,
+        )
+      } catch (error) {
+        if (
+          !(error instanceof CliError) ||
+          error.code !== 'node.not_found' ||
+          kind !== 'node' ||
+          !isTarget ||
+          o.space === undefined
+        ) {
+          throw error
+        }
+        // Say where a node outside the selected Space is, instead of only "not found".
+        const everywhere = ((await invoke('node.list', { projectId: project })) as ListNodesResult)
+          .nodes
+        let found: string
+        try {
+          found = match('node', selector, everywhere)
+        } catch {
+          throw error
+        }
+        const spaceId = everywhere.find(candidate => candidate.id === found)?.spaceId ?? null
+        throw wrongSpace(found, spaceId, String(o.space))
+      }
     }
     const resolved = Array.isArray(o[key])
       ? Promise.all((o[key] as string[]).map(resolveOne))
@@ -395,17 +431,13 @@ export async function resolveSelectors(
             )
           }
           if (target.spaceId !== o.space) {
-            throw new CliError(
-              'node.not_found',
-              1,
-              `Node ${JSON.stringify(id)} belongs to ${target.spaceId === null ? 'no space' : `space ${JSON.stringify(target.spaceId)}`}, not to the selected space ${JSON.stringify(o.space)}`,
-              'Drop --space to address a node by its full ID across spaces.',
-            )
+            throw wrongSpace(String(id), target.spaceId ?? null, String(o.space))
           }
         }),
       )
     }
     if (
+      key === 'space' &&
       kind === 'space' &&
       !explicitProject &&
       Object.entries(command.options ?? {}).some(

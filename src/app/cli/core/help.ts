@@ -9,6 +9,12 @@ const discovery = [
   'Then run "opencove api ops --prefix node --fields id,cliCommand" to explore one domain.',
   'Run "opencove api ops" only when you need the full catalog.',
 ]
+/** A command with its own --timeout states that it is a wait budget, not the request timeout. */
+function leafFooter(command: Command) {
+  return command.options?.timeout
+    ? `${footer} Here --timeout is the wait budget; --request-timeout <duration> limits each request.`
+    : footer
+}
 function rows(entries: [string, string][]) {
   const width = Math.max(...entries.map(([name]) => name.length))
   return entries.map(([name, description]) => `  ${name.padEnd(width)}  ${description}`)
@@ -39,6 +45,8 @@ export function help(commands: Command[], path: string[]) {
           spec.description,
         ]),
       ),
+      '',
+      'Booleans: --flag turns an option on and --no-flag turns it off; --flag true|false is also accepted.',
       '',
       'Exit codes: 0 success; 1 operation failure; 2 invalid input; 3 unreachable; 4 unauthorized; 5 incompatible protocol; 6 ambiguous target; 10 waiting observed; 11 agent exited during wait; 124 timeout; 130 interrupted.',
       '',
@@ -204,7 +212,7 @@ export function help(commands: Command[], path: string[]) {
           (examplePositionals.length ? ' ' + examplePositionals.join(' ') : ''),
         prefix + ' --help',
       ]
-    lines.push('', 'Examples:', ...examples.map(e => `  ${e}`), '', footer)
+    lines.push('', 'Examples:', ...examples.map(e => `  ${e}`), '', leafFooter(exact))
     return lines.join('\n') + '\n'
   }
   const children = new Map<string, Command[]>()
@@ -219,17 +227,22 @@ export function help(commands: Command[], path: string[]) {
     const order =
       path[0] === 'agent'
         ? ['list', 'get', 'prompt', 'wait', 'read']
-        : ['list', 'get', 'create', 'update', 'delete']
+        : ['list', 'get', 'create', 'update', 'move', 'delete']
     ordered.sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
   }
-  const entries: [string, string][] = ordered.map(([name, items]) => {
+  const entries: [string, string][] = ordered.flatMap(([name, items]): [string, string][] => {
     const nested = items.filter(c => c.path.length > path.length + 1)
+    // A group can also be a command itself (node update and node update <kind>).
+    const own = items.find(c => c.path.length === path.length + 1)
     return nested.length
       ? [
-          `${name} <${nested.map(c => c.path[path.length + 1]).join('|')}>`,
-          `${name[0].toUpperCase() + name.slice(1)} ${path[0] === 'node' ? 'canvas nodes' : 'canvas targets'}`,
+          ...(own ? [[name, own.summary] as [string, string]] : []),
+          [
+            `${name} <${nested.map(c => c.path[path.length + 1]).join('|')}>`,
+            `${name[0].toUpperCase() + name.slice(1)} ${path[0] === 'node' ? 'canvas nodes' : 'canvas targets'}`,
+          ],
         ]
-      : [name, items[0].summary]
+      : [[name, items[0].summary]]
   })
   return (
     [

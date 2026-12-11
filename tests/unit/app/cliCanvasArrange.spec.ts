@@ -1,0 +1,76 @@
+// @vitest-environment node
+import { expect, it } from 'vitest'
+import { run } from '../../../src/app/cli/core/run'
+import { identityFixture, project, space } from './cliIdentity.helpers'
+
+const value = {
+  changed: true,
+  revision: 8,
+  projectId: project.id,
+  spaceId: null,
+  dryRun: false,
+  moved: [
+    {
+      nodeId: 'node-123456',
+      from: { x: 13, y: 7, width: 300, height: 200 },
+      to: { x: 0, y: 0, width: 240, height: 160 },
+    },
+  ],
+  spaces: [],
+  warnings: [],
+}
+
+function fixture(inside = true) {
+  const f = identityFixture(inside)
+  f.values['canvas.arrange'] = value
+  return f
+}
+
+it('arranges the caller’s own project canvas by default', async () => {
+  const f = fixture()
+  expect(await run(['canvas', 'arrange'], f.io)).toBe(0)
+  expect(f.requests.find(r => r.id === 'canvas.arrange')?.payload).toEqual({
+    projectId: project.id,
+  })
+  expect(JSON.parse(f.out())).toEqual(value)
+})
+
+it.each(['Main', 'space-', '@self', space.id])(
+  'arranges one space selected by %s, sending only the space',
+  async selector => {
+    const f = fixture()
+    expect(await run(['canvas', 'arrange', '--space', selector, '--dry-run'], f.io)).toBe(0)
+    expect(f.requests.find(r => r.id === 'canvas.arrange')?.payload).toEqual({
+      spaceId: space.id,
+      dryRun: true,
+    })
+  },
+)
+
+it('arranges an explicit project from outside OpenCove and projects fields', async () => {
+  const f = fixture(false)
+  expect(
+    await run(['canvas', 'arrange', '--project', 'Project', '--fields', 'changed,moved'], f.io),
+  ).toBe(0)
+  expect(f.requests.find(r => r.id === 'canvas.arrange')?.payload).toEqual({
+    projectId: project.id,
+  })
+  expect(JSON.parse(f.out())).toEqual({ changed: true, moved: value.moved })
+})
+
+it('needs a target outside OpenCove and sends nothing without one', async () => {
+  const f = fixture(false)
+  expect(await run(['canvas', 'arrange'], f.io)).toBe(2)
+  expect(f.requests.some(r => r.id === 'canvas.arrange')).toBe(false)
+  expect(f.error()).toMatchObject({
+    code: 'cli.usage',
+    message: 'Supply --project or --space to choose what to arrange. Nothing was changed.',
+  })
+})
+
+it('fails with exit 5 before any mutation when the Worker lacks canvas.arrange', async () => {
+  const f = fixture()
+  f.values['system.operations'] = { operations: [{ id: 'system.whoami' }] }
+  expect(await run(['canvas', 'arrange'], f.io)).toBe(5)
+  expect(f.requests.some(r => r.id === 'canvas.arrange')).toBe(false)
+})

@@ -43,6 +43,14 @@
       "reason": "Normalizes settings written by older builds: per-provider model lists, the UI font scale percent, the pre-toggle pixel effect and canvas background flags, the optional sidebar view fields, and the full-access default of existing installs.",
       "decidedIn": "#642"
     },
+    "settings-agent-control-level-default": {
+      "kind": "user-data",
+      "expires": {
+        "dataBefore": "0.6.0"
+      },
+      "reason": "Saved settings written before agentControlLevel existed resolve to the collaborator level they had, while a new install starts at operator.",
+      "decidedIn": "agent-control-levels"
+    },
     "terminal-display-calibration-legacy-storage": {
       "kind": "user-data",
       "expires": {

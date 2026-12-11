@@ -8,7 +8,7 @@ import {
   arrangeWorkspaceCanvas,
   arrangeWorkspaceInSpace,
 } from '../../../src/contexts/workspace/presentation/renderer/utils/workspaceArrange'
-import { resolveDenseGridAutoPlacement } from '../../../src/contexts/workspace/presentation/renderer/utils/workspaceArrange.gridPacking'
+import { resolveDenseGridAutoPlacement } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.gridPacking'
 
 function createTerminalNode({
   id,
