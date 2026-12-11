@@ -1,6 +1,9 @@
 import { defineCommand, type OptionSpec } from '../core/command'
 import { nodeKindOutput } from './outputContracts'
 import { declaredOutput } from './declaredOutput'
+import { nodeCommands } from './nodes'
+import { nodeListOutput } from './outputContracts'
+import type { ListNodesResult } from '../../../shared/contracts/dto/nodeControl'
 
 const selector = (description: string): OptionSpec => ({
   type: 'string',
@@ -13,7 +16,69 @@ const taskOutput = {
   fields: [...nodeKindOutput('task', false).fields!, 'revision', 'changed'],
   projectedEnvelopeFields: ['revision', 'changed'],
 }
+const nodeList = nodeCommands.find(command => command.path.join(' ') === 'node list')!
+/** A thin `node list` with the kind fixed; filtering, scope, limits and rendering are shared. */
+const TASK_ONLY = { task: { status: true }, note: {} } as const
+function kindList(kind: 'task' | 'note') {
+  const { kind: _kind, 'spawned-by': _spawnedBy, ...options } = nodeList.options!
+  const isTask = 'status' in TASK_ONLY[kind]
+  return defineCommand({
+    ...nodeList,
+    path: [kind, 'list'],
+    summary: `List the ${kind}s on the canvas`,
+    description: `Lists ${kind} nodes in your Space (or --space / --project). ${
+      isTask
+        ? 'Use --status to keep one status. Columns: id, title, status, priority, linkedAgentNodeId.'
+        : 'Columns: id, title. Read a note\'s text with "opencove node get --node <id> --fields data.text".'
+    } Same scope, limits and -o table as node list.`,
+    options: {
+      ...options,
+      ...(isTask
+        ? {
+            status: {
+              type: 'string' as const,
+              valueName: 'todo|doing|ai_done|done',
+              choices: ['todo', 'doing', 'ai_done', 'done'],
+              description: 'Keep tasks with this status',
+            },
+          }
+        : {}),
+    },
+    buildInput: args => nodeList.buildInput!({ ...args, options: { ...args.options, kind } }),
+    render: {
+      ...nodeListOutput,
+      columns: isTask
+        ? ['id', 'title', 'status', 'priority', 'linkedAgentNodeId']
+        : ['id', 'title'],
+      tableFields: {
+        status: ['data.status'],
+        priority: ['data.priority'],
+        linkedAgentNodeId: ['data.linkedAgentNodeId'],
+      },
+      examples: [
+        `opencove ${kind} list --fields id,title`,
+        `{"nodes":[{"id":"node-123","title":"Review"}]}`,
+      ],
+    },
+    async execute(ctx) {
+      const result = (await nodeList.execute!(ctx)) as ListNodesResult
+      const status = ctx.options.status
+      return status === undefined
+        ? result
+        : { ...result, nodes: result.nodes.filter(node => node.data?.status === status) }
+    },
+    examples: isTask
+      ? [
+          'opencove task list',
+          'opencove task list --status todo --space "Review"',
+          'opencove task list --project "Lab" -o table',
+        ]
+      : ['opencove note list', 'opencove note list --space "Review" -o table'],
+  })
+}
 export const taskNoteCommands = [
+  kindList('task'),
+  kindList('note'),
   defineCommand({
     path: ['task', 'claim'],
     summary: 'Claim a task for an existing agent',
