@@ -39,7 +39,10 @@ function notATerminal(node: CanvasNodeDetailDto): CliError {
     'node.unsupported_operation',
     1,
     `${JSON.stringify(node.title)} is a ${node.kind} node, not a terminal.`,
-    `Run "opencove terminal list" to find terminals. For an agent window, use "opencove agent get --node ${node.id}" or "opencove agent read --node ${node.id}".`,
+    'For an agent window, use agent get or agent read instead.',
+    undefined,
+    undefined,
+    ['opencove terminal list', `opencove node get --node ${node.id}`],
   )
 }
 
@@ -161,6 +164,26 @@ function isUnreachable(error: unknown): boolean {
   return error instanceof CliError && (error.exitCode === 3 || error.code === 'transport.timeout')
 }
 
+type OutputBaseline = { count: number; last: string | undefined }
+
+/**
+ * The lines printed after the baseline was taken. The history is capped, so once it is full the
+ * baseline's last line is found again by content; a rewritten last line counts as new output.
+ */
+function linesAfter(lines: string[], baseline: OutputBaseline): string[] {
+  const { count, last } = baseline
+  if (count === 0 || lines.length < count) {
+    return lines
+  }
+  if (lines[count - 1] === last) {
+    return lines.slice(count)
+  }
+  if (lines.length < MAX_HISTORY_LINES) {
+    return lines.slice(count - 1)
+  }
+  return lines.slice(lines.lastIndexOf(last as string) + 1)
+}
+
 /**
  * Waits for a terminal by bounded polling of its run record (node.get), not the event stream.
  * The record is the durable truth and outlives the Worker process: after a restart the same read
@@ -178,6 +201,26 @@ export async function waitForTerminal(
   let node = start
   let interval = POLL_MIN_MS
   let unreachableSince: number | null = null
+  /** Output already on screen when the wait starts never matches (a restarted dev server). */
+  let baseline: OutputBaseline | null = null
+  /** A transport loss is tolerated for the same grace whichever read hit it. */
+  const unreachable = (error: unknown) => {
+    if (!isUnreachable(error)) {
+      throw error
+    }
+    unreachableSince ??= Date.now()
+    if (Date.now() - unreachableSince >= UNREACHABLE_GRACE_MS || Date.now() >= deadline) {
+      throw new CliError(
+        'context.unreachable',
+        3,
+        "Lost the OpenCove Worker while waiting; the terminal's outcome is unknown.",
+        'When OpenCove is running again, check the terminal.',
+        { state: 'unknown', lastKnown: terminalResult(node) },
+        undefined,
+        [`opencove terminal get --node ${node.id}`],
+      )
+    }
+  }
   for (;;) {
     if (node.terminal.sessionId !== heldSessionId) {
       return {
@@ -189,17 +232,30 @@ export async function waitForTerminal(
       }
     }
     if (options.until.kind === 'output') {
-      const { lines } = await readTerminalLines(ctx, node, true)
-      const pattern = options.until.pattern
-      const matched = lines.find(line => pattern.test(line))
-      if (matched !== undefined) {
-        return { ...terminalResult(node), matched }
+      let lines: string[] | null = null
+      try {
+        lines = (await readTerminalLines(ctx, node, true)).lines
+        unreachableSince = null
+      } catch (error) {
+        unreachable(error)
       }
-      if (node.terminal.state !== 'running') {
-        return {
-          ...terminalResult(node),
-          matched: null,
-          outputTail: lines.slice(-OUTPUT_TAIL_LINES),
+      if (lines !== null && baseline === null && node.terminal.state === 'running') {
+        baseline = { count: lines.length, last: lines.at(-1) }
+      } else if (lines !== null) {
+        const pattern = options.until.pattern
+        const matched = linesAfter(
+          lines,
+          baseline ?? { count: lines.length, last: lines.at(-1) },
+        ).find(line => pattern.test(line))
+        if (matched !== undefined) {
+          return { ...terminalResult(node), matched }
+        }
+        if (node.terminal.state !== 'running') {
+          return {
+            ...terminalResult(node),
+            matched: null,
+            outputTail: lines.slice(-OUTPUT_TAIL_LINES),
+          }
         }
       }
     } else if (node.terminal.state === 'exited') {
@@ -234,19 +290,7 @@ export async function waitForTerminal(
       node = await readTerminalNode(ctx, node.id)
       unreachableSince = null
     } catch (error) {
-      if (!isUnreachable(error)) {
-        throw error
-      }
-      unreachableSince ??= Date.now()
-      if (Date.now() - unreachableSince >= UNREACHABLE_GRACE_MS || Date.now() >= deadline) {
-        throw new CliError(
-          'context.unreachable',
-          3,
-          "Lost the OpenCove Worker while waiting; the terminal's outcome is unknown.",
-          `When OpenCove is running again, run "opencove terminal get --node ${node.id}".`,
-          { state: 'unknown', lastKnown: terminalResult(node) },
-        )
-      }
+      unreachable(error)
     }
   }
 }

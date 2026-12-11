@@ -59,8 +59,9 @@ it('resolves the longest command path, so a prefix command coexists with longer 
 
 it('reports an unknown command before any option of it, with or without --help', async () => {
   for (const argv of [
-    ['space', 'delete', '--space', 'Review'],
-    ['space', 'delete', '--help'],
+    // "space delete" became a redirect to space archive; an unrelated verb keeps the check.
+    ['space', 'explode', '--space', 'Review'],
+    ['space', 'explode', '--help'],
   ]) {
     const f = fixture()
     expect(await run([...argv, '-o', 'json'], f.io)).toBe(2)
@@ -69,7 +70,7 @@ it('reports an unknown command before any option of it, with or without --help',
       code: 'cli.usage',
       retryable: false,
       message:
-        'Unknown command "space delete". "opencove space" has: archive, create, get, list, move, update.',
+        'Unknown command "space explode". "opencove space" has: archive, create, get, list, move, update.',
       hint: 'Run "opencove space --help" to see its commands.',
       next: ['opencove space --help'],
     })
@@ -93,38 +94,32 @@ it('names the missing verb of a group and completes it from the options given', 
   ])
 })
 
-it('moves one stray positional into the only required selector option', async () => {
-  for (const [argv, next] of [
-    [['node', 'get', 'Example'], 'opencove node get --node Example'],
-    [['node', 'get', 'My Note', '--pretty'], "opencove node get --node 'My Note' --pretty"],
-    [['agent', 'stop', "it's"], "opencove agent stop --node 'it'\\''s'"],
-    [['space', 'get', '@self'], 'opencove space get --space "@self"'],
-  ] as const) {
-    const f = fixture()
-    expect(await run([...argv], f.io)).toBe(2)
-    expect(f.error()).toMatchObject({
-      code: 'cli.usage',
-      message: expect.stringContaining('Nothing was changed.'),
-      next: [next],
-    })
-    expect(f.io.fetch).not.toHaveBeenCalled()
-  }
+it('moves one stray positional into a required selector that is not the primary target', async () => {
+  // worktree create has no positional target: its --space defaults to the caller's Space.
+  const f = fixture()
+  expect(await run(['worktree', 'create', 'Review', '--pretty'], f.io)).toBe(2)
+  expect(f.error()).toMatchObject({
+    code: 'cli.usage',
+    message: expect.stringContaining('Nothing was changed.'),
+    next: ['opencove worktree create --space Review --pretty'],
+  })
+  expect(f.io.fetch).not.toHaveBeenCalled()
   // Two positionals, or an explicit selector, keep the ordinary diagnostics.
   const two = fixture()
-  expect(await run(['node', 'get', 'a', 'b'], two.io)).toBe(2)
+  expect(await run(['worktree', 'create', 'a', 'b'], two.io)).toBe(2)
   expect(two.error().next).toBeUndefined()
   const explicit = fixture()
-  expect(await run(['node', 'get', '--node', 'a', 'b'], explicit.io)).toBe(2)
+  expect(await run(['node', 'get', '--node', 'a', '--pretty', 'b'], explicit.io)).toBe(2)
   expect(explicit.error().message).toContain('Invalid positional arguments')
 })
 
 it('renders next commands on a TTY after the hint', async () => {
   const f = fixture({ tty: true })
-  expect(await run(['node', 'get', 'Example'], f.io)).toBe(2)
+  expect(await run(['node', 'move', 'Example', 'Review'], f.io)).toBe(2)
   expect(f.err()).toBe(
-    'error[cli.usage]: "opencove node get" takes its node as --node, not as a positional argument. Nothing was changed.\n' +
-      '  hint: Run "opencove node get --help" to see its options.\n' +
-      '  next: opencove node get --node Example\n',
+    'error[cli.usage]: "opencove node move" takes the node to move as --node and the destination as --to, not as positional arguments. Nothing was changed.\n' +
+      '  hint: Run "opencove node move --help" to see its options.\n' +
+      '  next: opencove node move --node Example --to Review\n',
   )
 })
 
@@ -177,8 +172,9 @@ it('accepts --flag, --no-flag and --flag true|false for every boolean option', a
     const args = await parseCommand([...updateBase, ...flags], update, io)
     expect(update.buildInput!(args)).toMatchObject({ data: { pinned } })
   }
+  // --pinned is a boolean on update too: a non-boolean word is a stray positional.
   await expect(parseCommand([...updateBase, '--pinned', 'yes'], update, io)).rejects.toThrow(
-    'Invalid --pinned "yes"',
+    'Invalid positional arguments',
   )
   await expect(
     parseCommand([...updateBase, '--pinned', '--no-pinned'], update, io),
@@ -246,10 +242,12 @@ it('states which timeout --timeout is in the help of commands with a wait budget
   ]) {
     const f = fixture()
     expect(await run([...path, '--help'], f.io)).toBe(0)
-    expect(f.out()).toContain('Here --timeout is the wait budget; --request-timeout')
+    expect(f.out()).toContain('(wait budget; --request-timeout limits each request)')
+    expect(f.out()).toMatch(/\nMore: opencove help .*waiting/)
   }
+  // Global options moved from the root help to the "help options" topic.
   const root = fixture()
-  expect(await run(['--help'], root.io)).toBe(0)
+  expect(await run(['help', 'options'], root.io)).toBe(0)
   expect(root.out()).toContain('--request-timeout <duration>')
   expect(root.out()).toContain('--no-flag')
 })

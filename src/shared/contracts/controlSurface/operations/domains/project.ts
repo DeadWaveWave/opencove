@@ -73,7 +73,6 @@ export const projectRemoveOperation = defineOperation({
   normalize: normalizeProjectRemoveInput,
   errors: [
     'project.not_found',
-    'project.contains_caller',
     'persistence.invalid_state',
     'persistence.io_failed',
     'persistence.unavailable',

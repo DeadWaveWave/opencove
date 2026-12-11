@@ -257,9 +257,9 @@ describe('canvas.arrange runs the GUI Arrange', () => {
     expect(worker.writes).toHaveLength(1)
     expect(worker.frames).toEqual(gui.frames)
     expect(worker.rects).toEqual(gui.rects)
-    expect(worker.result.moved.length).toBeGreaterThan(0)
-    for (const move of worker.result.moved) {
-      expect(move.to).toEqual(gui.frames[move.nodeId])
+    expect(worker.result.nodes.length).toBeGreaterThan(0)
+    for (const move of worker.result.nodes) {
+      expect(move.to).toEqual(gui.frames[move.id])
     }
   })
 
@@ -280,9 +280,9 @@ describe('canvas.arrange runs the GUI Arrange', () => {
     expect(worker.rects).toEqual(gui.rects)
     expect(worker.result.spaces).toEqual([{ spaceId: 'space-a', rect: gui.rects['space-a'] }])
     // Only the Space's own windows move.
-    expect(worker.result.moved.length).toBeGreaterThan(0)
-    for (const move of worker.result.moved) {
-      expect(['a-note', 'a-task', 'a-terminal']).toContain(move.nodeId)
+    expect(worker.result.nodes.length).toBeGreaterThan(0)
+    for (const move of worker.result.nodes) {
+      expect(['a-note', 'a-task', 'a-terminal']).toContain(move.id)
     }
   })
 
@@ -290,14 +290,16 @@ describe('canvas.arrange runs the GUI Arrange', () => {
     const raw = createRawState({})
     const dry = await arrangeOnWorker(raw, { dryRun: true })
     expect(dry.writes).toHaveLength(0)
-    expect(dry.result).toMatchObject({ changed: false, dryRun: true, revision: 7 })
-    expect(dry.result.moved.length).toBeGreaterThan(0)
+    expect(dry.result).toMatchObject({ changed: true, dryRun: true, revision: 7 })
+    expect(dry.result.nodes.length).toBeGreaterThan(0)
 
     const first = await arrangeOnWorker(raw, {})
+    expect(first.result.changed).toBe(dry.result.changed)
+    expect(first.result.nodes).toEqual(dry.result.nodes)
     const arranged = { ...(raw as object), workspaces: first.writes[0]!.workspaces }
     const again = await arrangeOnWorker(arranged, {})
     expect(again.writes).toHaveLength(0)
-    expect(again.result).toMatchObject({ changed: false, moved: [], spaces: [], revision: 7 })
+    expect(again.result).toMatchObject({ changed: false, nodes: [], spaces: [], revision: 7 })
   })
 
   it('refuses an unknown project and a Space of another project', async () => {

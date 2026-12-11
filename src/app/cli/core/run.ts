@@ -19,6 +19,7 @@ import { resolveConnection } from './context'
 import { invoke } from './transport'
 import { get, rawRenderSpec, render, validateRenderOptions } from './render'
 import { help } from './help'
+import { topicHelp } from './helpTopics'
 import type { CliIo } from './io'
 import type { Command, OperationId } from './command'
 import { version } from '../../../../package.json'
@@ -26,6 +27,8 @@ import { resolveSelectors } from './selectors'
 import { requireNodeNearPlacement } from './nodeNearPlacement'
 import { requireBoundedAgentSpawningForRequest } from './boundedAgentSpawning'
 import { sessionIdentity, selfUnavailable } from './identity'
+import { withIncludingSelfNext } from './includingSelf'
+import { withSelectorNext } from './selectorMisses'
 import type { ZodType } from 'zod'
 
 /**
@@ -386,6 +389,7 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
         'Retry when ready.',
       )
     }
+    cliError = withIncludingSelfNext(withSelectorNext(cliError, argv), argv)
     printError(io, cliError, json, !mutationStarted)
     return cliError.exitCode
   } finally {
@@ -399,6 +403,11 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
  */
 async function helpWord(argv: string[], words: string[], io: CliIo): Promise<number> {
   const command = resolveCommandPath(commands, words)
+  const topic = words.length === 1 && !command ? topicHelp(words[0], commands) : undefined
+  if (topic) {
+    io.stdout.write(topic)
+    return 0
+  }
   if (!words.length || knownGroupDepth(commands, words) === words.length || command) {
     io.stdout.write(help(commands, command ? command.path : words))
     return 0
@@ -411,7 +420,7 @@ async function helpWord(argv: string[], words: string[], io: CliIo): Promise<num
   throw unknownCommandError(
     commands,
     words,
-    pathLength => ({ options: {}, positionals: words.slice(pathLength) }),
+    pathLength => ({ options: {}, negated: new Set(), positionals: words.slice(pathLength) }),
     new Set(Object.keys(globals)),
   )
 }

@@ -2,7 +2,6 @@
   "client-features": {},
   "keyword": {
     "src/app/cli/commands/agentQueries.ts": 1,
-    "src/app/cli/commands/nodes.ts": 1,
     "src/app/cli/core/agentWaitTurn.ts": 1,
     "src/app/cli/core/authorizationError.ts": 1,
     "src/app/main/controlSurface/handlers/sessionPrepareOrReviveAgentBinding.ts": 1,

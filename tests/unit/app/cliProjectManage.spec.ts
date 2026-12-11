@@ -64,22 +64,23 @@ it('turns the Worker refusal for the own project into a next step', async () => 
           ? {
               ok: false,
               error: {
-                code: 'project.contains_caller',
+                code: 'common.invalid_input',
                 debugMessage:
-                  'Project "Project" contains the node you are running in. Nothing was changed.',
-                details: { projectId: project.id },
+                  'Project "Project" contains your own node; removing it would close you. Nothing was changed.',
+                details: { reason: 'including_self_required', projectId: project.id },
               },
             }
           : { ok: true, value: f.values[request.id] ?? {} },
       ),
     )
   })
-  expect(await run(['project', 'remove', '--project', '@self'], f.io)).toBe(1)
+  expect(await run(['project', 'remove', '--project', '@self'], f.io)).toBe(2)
   expect(f.out()).toBe('')
   const error = f.error()
-  expect(error.code).toBe('project.contains_caller')
+  expect(error.code).toBe('common.invalid_input')
   expect(error.message).toContain('Nothing was changed')
-  expect(error.hint).toContain(`--project ${project.id} --dry-run --including-self`)
+  expect(error.next).toEqual(['opencove project remove --project "@self" --including-self'])
+  expect(error.hint).toContain('--dry-run')
 })
 
 it('composes project get from existing reads', async () => {

@@ -149,7 +149,8 @@ it.each([false, true])(
       )
       expect(refusal.code).toBe(1)
       const error = refusal.error()
-      // Tree is opt-in; legacy refusal rows must stay byte-for-byte unchanged.
+      // Tree is opt-in; the refusal rows are unchanged except details.retryable, which the CLI
+      // drops in favour of the single top-level retryable.
       // eslint-disable-next-line no-await-in-loop
       const tree = await f.cli(['whoami', '--tree'], id)
       expect(tree.code).toBe(0)

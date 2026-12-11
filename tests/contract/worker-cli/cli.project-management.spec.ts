@@ -158,7 +158,7 @@ test('project rename, get and remove, and worktree create --base/--branch, throu
         await cli('DRY', 'project', 'remove', '--project', 'Sandbox', '--dry-run'),
       )
       expect(dry).toMatchObject({
-        changed: false,
+        changed: true,
         dryRun: true,
         revision: again.revision,
         scope: {
@@ -180,10 +180,16 @@ test('project rename, get and remove, and worktree create --base/--branch, throu
 
       // The caller's own project is refused, with nothing changed.
       const refused = failure(await fails('SELF', 'project', 'remove', '--project', '@self'))
-      expect(refused.exit).toBe(1)
-      expect(refused.error.code).toBe('project.contains_caller')
+      expect(refused.exit).toBe(2)
+      expect(refused.error).toMatchObject({
+        code: 'common.invalid_input',
+        details: { reason: 'including_self_required' },
+      })
+      expect(refused.error.message).toContain('contains your own node')
       expect(refused.error.message).toContain('Nothing was changed')
-      expect(refused.error.hint).toContain('--including-self')
+      expect(refused.error.next).toEqual([
+        'opencove project remove --project "@self" -o json --including-self',
+      ])
       expect(await listed()).toEqual([app, scratch])
 
       // Removal drops the project and stops its terminal.

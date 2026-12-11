@@ -7,7 +7,7 @@ import type {
 } from '../../../shared/contracts/dto'
 import type { RemoveProjectResult } from '../../../shared/contracts/dto/projectControl'
 import { defineCommand } from '../core/command'
-import { CliError, usage } from '../core/errors'
+import { CliError, usage, withMessage } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
 
 export const projectAddCommand = defineCommand({
@@ -17,6 +17,7 @@ export const projectAddCommand = defineCommand({
     'The path must be an existing absolute local directory on the Worker. An existing project at the same path is reused with its saved name. Agents cannot add projects: ask the user to add the project in OpenCove.',
   connect: true,
   operation: 'project.add',
+  quietIdPath: 'id',
   options: {
     path: {
       type: 'string',
@@ -67,12 +68,10 @@ export const projectAddCommand = defineCommand({
         error.code === 'common.forbidden' &&
         (error.details as { reason?: string } | undefined)?.reason === 'operation_denied'
       ) {
-        throw new CliError(
-          error.code,
-          error.exitCode,
+        throw withMessage(
+          error,
           'Adding a project requires a human decision in OpenCove. Agents cannot add projects.',
           'Ask the user to add the project in OpenCove.',
-          error.details,
         )
       }
       throw error
@@ -82,7 +81,10 @@ export const projectAddCommand = defineCommand({
         'cli.result_unavailable',
         1,
         'The project was added, but this Worker did not return its details.',
-        'Run "opencove project list" to find it. Do not repeat the add command.',
+        'Find it in the project list. Do not repeat the add command.',
+        undefined,
+        undefined,
+        ['opencove project list'],
       )
     }
     const space = result.space
@@ -199,22 +201,7 @@ export const projectRemoveCommand = defineCommand({
     ...(o['including-self'] === true ? { includingSelf: true } : {}),
   }),
   async execute({ invoke, input, io }) {
-    let result: RemoveProjectResult
-    try {
-      result = (await invoke('project.remove', input)) as RemoveProjectResult
-    } catch (error) {
-      if (error instanceof CliError && error.code === 'project.contains_caller') {
-        const projectId = (input as { projectId: string }).projectId
-        throw new CliError(
-          error.code,
-          1,
-          error.message,
-          `Nothing was changed. Preview with "opencove project remove --project ${projectId} --dry-run --including-self"; removing it ends this terminal too.`,
-          error.details,
-        )
-      }
-      throw error
-    }
+    const result = (await invoke('project.remove', input)) as RemoveProjectResult
     if (result.runtimeCleanup && !result.runtimeCleanup.ok) {
       io.stderr.write(
         'Notice: the project was removed, but OpenCove could not confirm that every session stopped; see runtimeCleanup.failed.\n',
@@ -267,7 +254,10 @@ export const projectGetCommand = defineCommand({
         'project.not_found',
         1,
         `Project ${JSON.stringify(projectId)} was not found.`,
-        'Run "opencove project list" to find available targets.',
+        undefined,
+        undefined,
+        undefined,
+        ['opencove project list'],
       )
     }
     const [spaces, nodes, mounts] = (await Promise.all([

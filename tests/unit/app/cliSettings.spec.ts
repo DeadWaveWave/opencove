@@ -21,6 +21,10 @@ function settingsFixture(inside = false) {
           value: {
             key: request.payload.key,
             type: describeSettingType(descriptor.type),
+            allowed: 'the allowed values',
+            default: entry
+              ? (descriptor.default as Record<string, unknown>)[entry]
+              : descriptor.default,
             value: entry
               ? (descriptor.default as Record<string, unknown>)[entry]
               : descriptor.default,
@@ -40,7 +44,14 @@ it.each([
     'settings.list',
     { search: 'font', section: 'terminal', changedOnly: true },
   ],
+  [['settings', 'list', 'terminal', 'font'], 'settings.list', { search: 'terminal font' }],
+  [['settings', 'list', '--fields', 'key,type'], 'settings.list', { detail: true }],
   [['settings', 'get', 'uiFontSize'], 'settings.get', { key: 'uiFontSize' }],
+  [
+    ['settings', 'set', 'uiFontSize', '20', '--dry-run'],
+    'settings.set',
+    { key: 'uiFontSize', value: 20, dryRun: true },
+  ],
   [['settings', 'set', 'uiFontSize', '20'], 'settings.set', { key: 'uiFontSize', value: 20 }],
   [
     ['settings', 'set', 'focusNodeOnClick', 'off'],
@@ -126,9 +137,55 @@ it('prints the Worker refusal sentence and its next command', async () => {
       : new Response(JSON.stringify({ ok: true, value: f.values[request.id] ?? {} }))
   })
   expect(await run(['settings', 'set', 'agentFullAccess', 'true', '-o', 'json'], f.io)).toBe(4)
-  expect(f.error()).toMatchObject({
+  // The sentence appears once: the hint is part of the message, details keep only the reason.
+  expect(f.error()).toEqual({
     code: 'common.forbidden',
+    retryable: false,
     message,
-    hint: 'Ask the user to change "Full Access Mode" in Settings → Agent.',
+    details: { reason: 'human_only_setting' },
   })
+})
+
+it('names the allowed values and a valid command when a value does not parse', async () => {
+  const f = settingsFixture()
+  expect(await run(['settings', 'set', 'uiFontSize', 'large', '-o', 'json'], f.io)).toBe(2)
+  expect(f.error()).toMatchObject({
+    message: 'The value for uiFontSize must be a number: the allowed values. Nothing was changed.',
+    next: ['opencove settings set uiFontSize 18'],
+  })
+})
+
+/** A Worker that refuses `id` with this error, and answers other operations from f.values. */
+function refusing(f: ReturnType<typeof identityFixture>, id: string, error: unknown) {
+  f.io.fetch = vi.fn(async (_url: unknown, init?: RequestInit) => {
+    const request = JSON.parse(String(init?.body))
+    f.requests.push(request)
+    return request.id === id
+      ? new Response(JSON.stringify({ ok: false, error }))
+      : new Response(JSON.stringify({ ok: true, value: f.values[request.id] ?? {} }))
+  })
+}
+
+it('keeps the Worker next commands and offers the best candidate for an unknown key', async () => {
+  const f = identityFixture()
+  refusing(f, 'settings.get', {
+    code: 'common.invalid_input',
+    debugMessage:
+      'Unknown setting "fontSize". Did you mean: uiFontSize, terminalFontSize? Nothing was changed.',
+    details: {
+      reason: 'unknown_setting',
+      candidates: ['uiFontSize', 'terminalFontSize'],
+      next: ['opencove settings get uiFontSize', 'opencove settings list font'],
+    },
+  })
+  expect(await run(['settings', 'set', 'fontSize', '20', '-o', 'json'], f.io)).toBe(2)
+  expect(f.error()).toMatchObject({
+    candidates: ['uiFontSize', 'terminalFontSize'],
+    next: [
+      'opencove settings set uiFontSize 20',
+      'opencove settings get uiFontSize',
+      'opencove settings list font',
+    ],
+  })
+  expect(f.requests.some(r => r.id === 'settings.set')).toBe(false)
 })

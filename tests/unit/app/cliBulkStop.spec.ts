@@ -1,0 +1,201 @@
+// @vitest-environment node
+import { expect, it } from 'vitest'
+import { run } from '../../../src/app/cli/core/run'
+import { identityFixture, project, space, who } from './cliIdentity.helpers'
+
+const frame = { x: 0, y: 0, width: 200, height: 160 }
+const base = { projectId: project.id, spaceId: space.id, frame }
+const agent = (id: string, spawnedBy: string | null, linkedTaskId?: string) => ({
+  ...base,
+  id,
+  kind: 'agent',
+  title: `Agent ${id}`,
+  status: 'running',
+  spawnedBy,
+  data: { kind: 'agent', ...(linkedTaskId ? { taskNodeId: linkedTaskId } : {}) },
+  linkedTaskId,
+})
+const terminal = (id: string, state: string) => ({
+  ...base,
+  id,
+  kind: 'terminal',
+  title: `Terminal ${id}`,
+  data: {},
+  terminal: {
+    state,
+    sessionId: state === 'running' ? `session-${id}` : null,
+    exitCode: null,
+    startedAt: null,
+    endedAt: null,
+    command: null,
+  },
+})
+const nodes = [
+  agent('node-aaaaaa1', who.nodeId, 'node-task001'),
+  agent('node-bbbbbb2', who.nodeId),
+  agent('node-cccccc3', null),
+  terminal('node-ddddd04', 'running'),
+  terminal('node-eeeee05', 'exited'),
+  terminal(who.nodeId, 'running'),
+  {
+    ...base,
+    id: 'node-task001',
+    kind: 'task',
+    title: 'Review',
+    data: { kind: 'task', status: 'todo' },
+  },
+]
+
+/** A Worker double: node.get per node, node.delete per target, session.stopNode ends a run. */
+function fixture() {
+  const f = identityFixture(true)
+  const stopped = new Set<string>()
+  const original = f.io.fetch!
+  f.io.fetch = async (url, init) => {
+    const request = JSON.parse(String(init?.body ?? '{}'))
+    const payload = request.payload ?? {}
+    const answer = (value: unknown) => {
+      f.requests.push(request)
+      return new Response(JSON.stringify({ ok: true, value }))
+    }
+    if (request.id === 'node.list') {
+      const listed = nodes.filter(item => !payload.kind || item.kind === payload.kind)
+      return answer({
+        projectId: project.id,
+        spaceId: space.id,
+        revision: 3,
+        nodes: listed.filter(
+          item => !payload.spawnedByNodeId || item.spawnedBy === payload.spawnedByNodeId,
+        ),
+      })
+    }
+    const found = nodes.find(item => item.id === payload.nodeId)
+    if (request.id === 'node.get' && found) {
+      const done = stopped.has(found.id) && 'terminal' in found
+      return answer({
+        node: done ? { ...found, terminal: { ...found.terminal, state: 'exited' } } : found,
+      })
+    }
+    if (request.id === 'session.stopNode') {
+      stopped.add(payload.nodeId)
+      return answer({})
+    }
+    if (request.id === 'node.delete' && payload.nodeIds) {
+      return answer({
+        changed: payload.dryRun ? payload.nodeIds.length : payload.nodeIds.length,
+        failed: 0,
+        dryRun: payload.dryRun === true,
+        requiresIncludingSelf: false,
+        revision: 7,
+        warnings: [],
+        results: payload.nodeIds.map((id: string) => {
+          const item = nodes.find(n => n.id === id)!
+          return {
+            target: id,
+            ok: true,
+            changed: true,
+            node: {
+              id,
+              kind: item.kind,
+              title: item.title,
+              linkedTaskId: (item as { linkedTaskId?: string }).linkedTaskId,
+            },
+          }
+        }),
+      })
+    }
+    return original(url, init)
+  }
+  const sent = (id: string) => f.requests.filter(r => r.id === id).map(r => r.payload)
+  return { ...f, sent }
+}
+
+it('stops the agents the caller started in one close and reports each linked task', async () => {
+  const f = fixture()
+  expect(await run(['agent', 'stop', '--spawned-by', '@self', '--all'], f.io)).toBe(0)
+  expect(f.sent('node.list')[0]).toMatchObject({ kind: 'agent', spawnedByNodeId: who.nodeId })
+  expect(f.sent('node.delete')).toEqual([{ nodeIds: ['node-aaaaaa1', 'node-bbbbbb2'] }])
+  expect(JSON.parse(f.out())).toMatchObject({
+    changed: 2,
+    failed: 0,
+    dryRun: false,
+    revision: 7,
+    scope: { space: { id: space.id } },
+    results: [
+      {
+        target: 'node-aaaaaa1',
+        ok: true,
+        changed: true,
+        node: { id: 'node-aaaaaa1', kind: 'agent', title: 'Agent node-aaaaaa1' },
+        task: { id: 'node-task001', title: 'Review', status: 'todo' },
+      },
+      { target: 'node-bbbbbb2', ok: true, changed: true, task: null },
+    ],
+  })
+})
+
+it('agent stop with a filter but no --all answers with a dry run', async () => {
+  const f = fixture()
+  expect(await run(['agent', 'stop', '--spawned-by', '@self'], f.io)).toBe(2)
+  expect(f.error().next).toEqual(['opencove agent stop --spawned-by @self --all --dry-run'])
+  expect(f.sent('node.delete')).toEqual([])
+})
+
+it('agent stop with several targets refuses a terminal as a failed row', async () => {
+  const f = fixture()
+  expect(
+    await run(['agent', 'stop', '--node', 'node-cccccc3', '--node', 'node-ddddd04'], f.io),
+  ).toBe(1)
+  expect(f.sent('node.delete')).toEqual([{ nodeIds: ['node-cccccc3'] }])
+  expect(JSON.parse(f.out()).results[1]).toMatchObject({
+    target: 'node-ddddd04',
+    ok: false,
+    error: { code: 'node.unsupported_operation' },
+  })
+})
+
+it('agent stop --dry-run sends a dry-run close', async () => {
+  const f = fixture()
+  expect(await run(['agent', 'stop', '--node', 'node-cccccc3', '--dry-run'], f.io)).toBe(0)
+  expect(f.sent('node.delete')).toEqual([{ nodeIds: ['node-cccccc3'], dryRun: true }])
+  expect(JSON.parse(f.out())).toMatchObject({ dryRun: true, changed: 1 })
+})
+
+it('stops every running terminal of the Space but never the caller', async () => {
+  const f = fixture()
+  expect(await run(['terminal', 'stop', '--state', 'running', '--all'], f.io)).toBe(2)
+  expect(f.error()).toMatchObject({
+    code: 'common.invalid_input',
+    next: ['opencove terminal stop --state running --all --including-self'],
+  })
+  expect(f.sent('session.stopNode')).toEqual([])
+})
+
+it('terminal stop with several targets stops the running ones', async () => {
+  const f = fixture()
+  expect(
+    await run(['terminal', 'stop', '--node', 'node-ddddd04', '--node', 'node-eeeee05'], f.io),
+  ).toBe(0)
+  expect(f.sent('session.stopNode')).toEqual([
+    { nodeId: 'node-ddddd04', sessionId: 'session-node-ddddd04' },
+  ])
+  expect(JSON.parse(f.out())).toMatchObject({
+    changed: 1,
+    failed: 0,
+    results: [
+      { target: 'node-ddddd04', ok: true, changed: true, state: 'exited' },
+      { target: 'node-eeeee05', ok: true, changed: false, state: 'exited' },
+    ],
+  })
+})
+
+it('terminal stop --dry-run reports the running ones and stops nothing', async () => {
+  const f = fixture()
+  expect(await run(['terminal', 'stop', '--state', 'running', '--all', '--dry-run'], f.io)).toBe(0)
+  expect(f.sent('session.stopNode')).toEqual([])
+  expect(JSON.parse(f.out())).toMatchObject({
+    dryRun: true,
+    changed: 2,
+    requiresIncludingSelf: true,
+  })
+})

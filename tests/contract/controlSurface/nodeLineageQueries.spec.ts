@@ -425,7 +425,7 @@ it('describes ambiguous creators using their lookup project rather than the chil
   expect(
     result
       .error()
-      .details.candidates.map((n: { spaceName: string }) => n.spaceName)
+      .candidates.map((n: { space: string }) => n.space)
       .sort(),
   ).toEqual(['Caller Space', 'Parent Space'])
 })

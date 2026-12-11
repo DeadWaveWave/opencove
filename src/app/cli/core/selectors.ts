@@ -1,6 +1,8 @@
+import { shellWord } from './shellWord'
 import type { Command, CommandArgs, OptionSpec } from './command'
 import type { CliIo } from './io'
-import { closeNames } from './suggestions'
+import { nearMatches, withRetarget, type CompactCandidate, type Retarget } from './selectorMisses'
+import { getControlSurfaceOperation } from '../../../shared/contracts/controlSurface/operations'
 import { kindWithArticle } from './kindWording'
 import { CliError } from './errors'
 import { sessionIdentity, type Invoke } from './identity'
@@ -24,6 +26,18 @@ type Candidate = {
   preview?: string
 }
 const locatorKeys = ['space', 'space-name', 'worker', 'branch', 'path']
+
+/**
+ * Whether the caller located a Space by another option. --branch and --path locate a Space
+ * only beside --worker; elsewhere (worktree create --branch) they mean something else.
+ */
+export function spaceLocatorGiven(options: Record<string, unknown>, command: Command): boolean {
+  return locatorKeys.some(
+    key =>
+      options[key] !== undefined &&
+      ((key !== 'branch' && key !== 'path') || command.options?.worker !== undefined),
+  )
+}
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 async function exactTarget(kind: 'node' | 'space', selector: string, invoke: Invoke) {
@@ -55,8 +69,10 @@ function wrongSpace(nodeId: string, spaceId: string | null, selected: string) {
     'node.not_found',
     1,
     `Node ${JSON.stringify(nodeId)} is ${spaceId === null ? 'on the root canvas' : `in space ${JSON.stringify(spaceId)}`}, not in the selected space ${JSON.stringify(selected)}.`,
-    `Drop --space to address it where it is, or run "opencove node move --node ${nodeId} --to ${selected}" to move it there.`,
-    { nodeId, spaceId, next: [`opencove node move --node ${nodeId} --to ${selected}`] },
+    'Drop --space to address it where it is, or run the next command to move it there.',
+    { nodeId, spaceId },
+    undefined,
+    [`opencove node move --node ${nodeId} --to ${selected}`],
   )
 }
 
@@ -71,7 +87,7 @@ export function applySelfDefaults(
   ) {
     return
   }
-  const hasLocator = locatorKeys.some(key => options[key] !== undefined)
+  const hasLocator = spaceLocatorGiven(options, command)
   const hasProject = options.project !== undefined
   for (const [key, spec] of Object.entries(command.options ?? {})) {
     if (
@@ -90,82 +106,233 @@ export function applySelfDefaults(
   }
 }
 
-export function selectorDescription(spec: OptionSpec): string {
-  return (
-    spec.description +
-    (spec.selector
-      ? `; also accepts @self${spec.selector === 'node' ? ', @parent' : ''}, an exact name or a unique ID prefix (6+ characters)`
-      : '')
-  )
-}
-
-function match(
-  kind: Kind,
-  selector: string,
-  candidates: Candidate[],
-  scope = 'all projects',
-  wrongKind?: string,
-): string {
+/** Exact ID, then exact title/name, then a unique-enough ID prefix (6+ characters). */
+function exactMatches(selector: string, candidates: Candidate[]): Candidate[] {
   const ids = candidates.filter(candidate => candidate.id === selector)
   const names = candidates.filter(candidate => (candidate.title ?? candidate.name) === selector)
-  const matches = ids.length
+  return ids.length
     ? ids
     : names.length
       ? names
       : selector.length >= 6
         ? candidates.filter(candidate => candidate.id.startsWith(selector))
         : []
-  const label = kind[0].toUpperCase() + kind.slice(1)
-  const hint = `Run "opencove ${kind} list" to find available targets.`
-  if (!matches.length) {
-    const suggestions = closeNames(
-      selector,
-      candidates.map(candidate => candidate.title ?? candidate.name ?? ''),
-    )
-    throw new CliError(
-      `${kind}.not_found`,
-      1,
-      `${label} ${JSON.stringify(selector)} was not found; searched ${scope}.${wrongKind ? ` This is a known ${wrongKind} ID, not ${kindWithArticle(kind)} ID.` : ''}`,
-      [
-        selector.length < 6 && candidates.some(candidate => candidate.id.startsWith(selector))
-          ? 'ID prefixes need at least 6 characters.'
-          : '',
-        suggestions.map(name => `Suggested name: ${JSON.stringify(name)}.`).join(' '),
-        hint,
-      ]
-        .filter(Boolean)
-        .join(' '),
-      suggestions.length
-        ? {
-            candidates: candidates
-              .filter(candidate => suggestions.includes(candidate.title ?? candidate.name ?? ''))
-              .slice(0, 10)
-              .map(candidate => ({ ...candidate, kind: candidate.kind ?? kind })),
-          }
-        : undefined,
-    )
-  }
-  if (matches.length > 1) {
-    throw new CliError(
-      'cli.ambiguous',
-      6,
-      `${label} ${JSON.stringify(selector)} matches several targets`,
-      'Use the full ID to select one target.',
-      {
-        candidates: matches.slice(0, 10).map(candidate => ({
-          id: candidate.id,
-          kind: candidate.kind ?? kind,
-          ...(kind === 'node' ? { title: candidate.title } : { name: candidate.name }),
-          spaceId: candidate.spaceId ?? null,
-          ...(kind === 'node' ? { spaceName: candidate.spaceName ?? null } : {}),
-          ...(candidate.preview !== undefined ? { preview: candidate.preview } : {}),
-        })),
-      },
-    )
-  }
-  return matches[0].id
 }
 
+/** Where a lookup searched: a project (by default the caller's) and, for nodes, one Space. */
+interface LookupScope {
+  kind: Kind
+  key: string
+  projectId?: string
+  spaceId?: string
+  explicitProject: boolean
+  writes: boolean
+}
+
+const kindLabel = (kind: Kind) => (kind === 'space' ? 'Space' : kind)
+const idLike = (selector: string) =>
+  uuidPattern.test(selector) || /^[0-9a-f]{6,}(?:-[0-9a-f-]*)?$/i.test(selector)
+
+async function spaceNames(invoke: Invoke, projectId: string | undefined) {
+  try {
+    const { spaces } = (await invoke('space.list', { projectId })) as ListSpacesResult
+    return new Map(spaces.map(space => [space.id, space.name]))
+  } catch {
+    return new Map<string, string>()
+  }
+}
+
+async function projectName(invoke: Invoke, projectId: string | undefined) {
+  if (!projectId) {
+    return undefined
+  }
+  try {
+    const { projects } = (await invoke('project.list', null)) as ListProjectsResult
+    return projects?.find(project => project.id === projectId)?.name
+  } catch {
+    return undefined
+  }
+}
+
+function compact(kind: Kind, candidate: Candidate, spaces: Map<string, string>): CompactCandidate {
+  const space = candidate.spaceId ? spaces.get(candidate.spaceId) : undefined
+  return {
+    id: candidate.id,
+    ...(kind === 'node'
+      ? { kind: candidate.kind ?? 'node', title: candidate.title ?? '' }
+      : { name: candidate.name ?? candidate.title ?? '' }),
+    ...(kind === 'node' && space !== undefined ? { space } : {}),
+    ...(candidate.preview !== undefined ? { preview: candidate.preview } : {}),
+  }
+}
+
+async function notePreviews(invoke: Invoke, candidates: Candidate[]) {
+  await Promise.all(
+    candidates.map(async candidate => {
+      if (candidate.kind !== 'note') {
+        return
+      }
+      const detail = (await invoke('node.get', { nodeId: candidate.id })) as GetNodeResult
+      const text = detail.node.data.kind === 'note' ? detail.node.data.text : ''
+      const line = text.replace(/\s+/gu, ' ').trim()
+      candidate.preview =
+        line.length > 60 ? line.slice(0, 59).replace(/[\uD800-\uDBFF]$/, '') + '…' : line
+    }),
+  )
+}
+
+/** Several targets match: name each once and offer the caller's own command per ID. */
+async function ambiguous(
+  invoke: Invoke,
+  scope: LookupScope,
+  selector: string,
+  matches: Candidate[],
+) {
+  const shown = matches.slice(0, 10)
+  if (scope.kind === 'node') {
+    await notePreviews(invoke, shown)
+  }
+  const spaces = scope.kind === 'node' ? await spaceNames(invoke, scope.projectId) : new Map()
+  return withRetarget(
+    new CliError(
+      'cli.ambiguous',
+      6,
+      `${matches.length} ${scope.kind === 'space' ? 'Spaces' : `${scope.kind}s`} match ${JSON.stringify(selector)}.${scope.writes ? ' Nothing was changed.' : ''}`,
+      'Use the full ID to select one target.',
+      { candidates: shown.map(candidate => compact(scope.kind, candidate, spaces)) },
+    ),
+    { option: scope.key, selector, ids: shown.map(candidate => candidate.id) },
+  )
+}
+
+/** Matches of the selector outside the lookup scope: another Space, or another project. */
+async function elsewhere(
+  invoke: Invoke,
+  scope: LookupScope,
+  selector: string,
+  projects: () => Promise<ListProjectsResult['projects']>,
+) {
+  if (scope.kind === 'project') {
+    return []
+  }
+  const list = async (projectId: string) =>
+    scope.kind === 'node'
+      ? ((await invoke('node.list', { projectId })) as ListNodesResult).nodes
+      : ((await invoke('space.list', { projectId })) as ListSpacesResult).spaces
+  const found: { projectId: string; candidate: Candidate }[] = []
+  const searched =
+    scope.kind === 'node' && scope.spaceId !== undefined && scope.projectId
+      ? [scope.projectId]
+      : (await projects())
+          .map(project => project.id)
+          .filter(id => id !== scope.projectId)
+          .slice(0, 20)
+  for (const projectId of searched) {
+    try {
+      const matches = exactMatches(selector, await list(projectId)).filter(
+        candidate => scope.spaceId === undefined || candidate.spaceId !== scope.spaceId,
+      )
+      found.push(...matches.map(candidate => ({ projectId, candidate })))
+    } catch {
+      // A project the caller may not read is not evidence either way.
+    }
+  }
+  return found
+}
+
+/** Nothing matched in scope: say where we looked by name, the near misses, and the next command. */
+async function notFound(
+  invoke: Invoke,
+  scope: LookupScope,
+  selector: string,
+  candidates: Candidate[],
+  projects: () => Promise<ListProjectsResult['projects']>,
+  wrongKind?: string,
+): Promise<CliError> {
+  const { kind } = scope
+  const [projectLabel, spaces, outside] = await Promise.all([
+    projectName(invoke, scope.projectId),
+    spaceNames(invoke, kind === 'node' ? scope.projectId : undefined),
+    elsewhere(invoke, scope, selector, projects),
+  ])
+  const where =
+    kind === 'project'
+      ? ''
+      : scope.spaceId !== undefined
+        ? ` in Space ${JSON.stringify(spaces.get(scope.spaceId) ?? scope.spaceId)}`
+        : projectLabel !== undefined || scope.projectId
+          ? ` in project ${JSON.stringify(projectLabel ?? scope.projectId)}`
+          : ''
+  const looked = idLike(selector) ? 'with ID' : kind === 'node' ? 'titled' : 'named'
+  let outsideText = ''
+  let outsideCandidates: CompactCandidate[] = []
+  let retarget: Retarget | undefined
+  if (outside.length) {
+    const first = outside[0]
+    const sameProject = first.projectId === scope.projectId
+    const outsideSpaces = sameProject ? spaces : await spaceNames(invoke, first.projectId)
+    outsideCandidates = outside
+      .slice(0, 5)
+      .map(({ candidate }) => compact(kind, candidate, sameProject ? spaces : outsideSpaces))
+    if (outside.length === 1) {
+      const space = first.candidate.spaceId ? outsideSpaces.get(first.candidate.spaceId) : undefined
+      const otherProject = sameProject ? undefined : await projectName(invoke, first.projectId)
+      outsideText = ` It is ${
+        kind === 'node' && sameProject
+          ? first.candidate.spaceId
+            ? `in Space ${JSON.stringify(space ?? first.candidate.spaceId)}`
+            : 'on the root canvas'
+          : `in project ${JSON.stringify(otherProject ?? first.projectId)}`
+      }.`
+      retarget = {
+        option: scope.key,
+        selector,
+        ids: [first.candidate.id],
+        scope: {
+          ...(scope.spaceId !== undefined ? { space: first.candidate.spaceId ?? null } : {}),
+          ...(scope.explicitProject ? { project: first.projectId } : {}),
+        },
+      }
+    } else {
+      outsideText = ` ${outside.length} matches are outside that scope.`
+    }
+  }
+  const near = nearMatches(selector, candidates).map(candidate => compact(kind, candidate, spaces))
+  const shown = [
+    ...outsideCandidates,
+    ...near.filter(c => !outside.some(o => o.candidate.id === c.id)),
+  ].slice(0, 5)
+  if (!retarget && !outside.length && near.length === 1) {
+    retarget = { option: scope.key, selector, ids: [near[0].id] }
+  }
+  const projectOption =
+    scope.explicitProject && scope.projectId ? ` --project ${shellWord(scope.projectId)}` : ''
+  const listCommand =
+    kind === 'project'
+      ? 'opencove project list'
+      : scope.spaceId !== undefined
+        ? `opencove node list --space ${shellWord(scope.spaceId)}`
+        : `opencove tree${projectOption}`
+  const error = new CliError(
+    `${kind}.not_found`,
+    1,
+    `No ${kindLabel(kind)} ${looked} ${JSON.stringify(selector)}${where}.${outsideText}${wrongKind ? ` This is a known ${wrongKind} ID, not ${kindWithArticle(kind)} ID.` : ''}${scope.writes ? ' Nothing was changed.' : ''}`,
+    [
+      selector.length < 6 && candidates.some(candidate => candidate.id.startsWith(selector))
+        ? 'ID prefixes need at least 6 characters.'
+        : '',
+      retarget
+        ? 'The first next command uses the match shown.'
+        : 'List the available targets with the next command.',
+    ]
+      .filter(Boolean)
+      .join(' '),
+    shown.length ? { candidates: shown } : undefined,
+    undefined,
+    [listCommand],
+  )
+  return retarget ? withRetarget(error, retarget) : error
+}
 export async function resolveSelectors(
   command: Command,
   args: CommandArgs,
@@ -193,42 +360,39 @@ export async function resolveSelectors(
     }
     return undefined
   }
+  const writes =
+    command.operation !== undefined &&
+    getControlSurfaceOperation(command.operation)?.kind === 'command'
   const scopedMatch = async (
     kind: Kind,
+    key: string,
     selector: string,
     candidates: Candidate[],
-    scope: string,
-    lookupProjectId = projectId,
+    lookup: { projectId?: string; spaceId?: string; explicitProject?: boolean },
   ) => {
-    try {
-      return match(kind, selector, candidates, scope)
-    } catch (error) {
-      if (!(error instanceof CliError)) {
-        throw error
-      }
-      if (error.code === `${kind}.not_found`) {
-        return match(kind, selector, candidates, scope, await wrongKind(kind, selector))
-      }
-      if (error.code === 'cli.ambiguous' && kind === 'node') {
-        const details = error.details as { candidates: Candidate[] }
-        const spaces = (
-          (await invoke('space.list', { projectId: lookupProjectId })) as ListSpacesResult
-        ).spaces
-        await Promise.all(
-          details.candidates.map(async candidate => {
-            candidate.spaceName = spaces.find(space => space.id === candidate.spaceId)?.name ?? null
-            if (candidate.kind === 'note') {
-              const detail = (await invoke('node.get', { nodeId: candidate.id })) as GetNodeResult
-              const text = detail.node.data.kind === 'note' ? detail.node.data.text : ''
-              const line = text.replace(/\s+/gu, ' ').trim()
-              candidate.preview =
-                line.length > 60 ? line.slice(0, 59).replace(/[\uD800-\uDBFF]$/, '') + '…' : line
-            }
-          }),
-        )
-      }
-      throw error
+    const matches = exactMatches(selector, candidates)
+    const scope: LookupScope = {
+      kind,
+      key,
+      projectId: lookup.projectId,
+      spaceId: lookup.spaceId,
+      explicitProject: lookup.explicitProject === true,
+      writes,
     }
+    if (matches.length === 1) {
+      return matches[0].id
+    }
+    if (matches.length > 1) {
+      throw await ambiguous(invoke, scope, selector, matches)
+    }
+    throw await notFound(
+      invoke,
+      scope,
+      selector,
+      candidates,
+      projects,
+      await wrongKind(kind, selector),
+    )
   }
   if (!currentContainer && command.options?.project?.selector && o.project !== undefined) {
     const selector = String(o.project)
@@ -238,7 +402,7 @@ export async function resolveSelectors(
     projectId =
       selector === '@self'
         ? await identity.self('project')
-        : await scopedMatch('project', selector, await projects(), 'all projects')
+        : await scopedMatch('project', 'project', selector, await projects(), {})
     o.project = projectId
   }
   // Only a project the caller chose constrains exact IDs; a defaulted one scopes names only.
@@ -373,36 +537,11 @@ export async function resolveSelectors(
           return selector
         }
       }
-      try {
-        return await scopedMatch(
-          kind,
-          selector,
-          candidates,
-          `${(project ?? result.projectId) ? `project ${JSON.stringify(project ?? result.projectId)}` : 'the active project'}${kind === 'node' && isTarget && o.space !== undefined ? `, space ${JSON.stringify(o.space)}` : ''}`,
-          project,
-        )
-      } catch (error) {
-        if (
-          !(error instanceof CliError) ||
-          error.code !== 'node.not_found' ||
-          kind !== 'node' ||
-          !isTarget ||
-          o.space === undefined
-        ) {
-          throw error
-        }
-        // Say where a node outside the selected Space is, instead of only "not found".
-        const everywhere = ((await invoke('node.list', { projectId: project })) as ListNodesResult)
-          .nodes
-        let found: string
-        try {
-          found = match('node', selector, everywhere)
-        } catch {
-          throw error
-        }
-        const spaceId = everywhere.find(candidate => candidate.id === found)?.spaceId ?? null
-        throw wrongSpace(found, spaceId, String(o.space))
-      }
+      return scopedMatch(kind, key, selector, candidates, {
+        projectId: project ?? result.projectId ?? undefined,
+        spaceId: kind === 'node' && isTarget && o.space !== undefined ? String(o.space) : undefined,
+        explicitProject,
+      })
     }
     const resolved = Array.isArray(o[key])
       ? Promise.all((o[key] as string[]).map(resolveOne))
@@ -427,7 +566,10 @@ export async function resolveSelectors(
               'node.not_found',
               1,
               `Node ${JSON.stringify(id)} was not found in the selected space ${JSON.stringify(o.space)}`,
-              'Run "opencove node list --space <selector>" to find available targets.',
+              undefined,
+              undefined,
+              undefined,
+              [`opencove node list --space ${shellWord(String(o.space))}`],
             )
           }
           if (target.spaceId !== o.space) {

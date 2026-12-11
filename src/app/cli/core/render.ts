@@ -74,7 +74,10 @@ function selectedFields(options: Record<string, unknown>, spec: RenderSpec): str
 export function validateRenderOptions(options: Record<string, unknown>, spec: RenderSpec = {}) {
   selectedFields(options, spec)
   if (options.output === 'table' && !spec.columns?.length) {
-    usage('Table output is unavailable for this command')
+    usage(
+      'Table output is unavailable for this command. Nothing was changed.',
+      'Omit -o table to get the JSON result.',
+    )
   }
 }
 export function render(value: unknown, options: Record<string, unknown>, spec: RenderSpec = {}) {
@@ -172,6 +175,7 @@ export function render(value: unknown, options: Record<string, unknown>, spec: R
       ),
     ]
     const widths = columns.map((_, i) => Math.max(...cells.map(row => row[i].length)))
+    const footer = spec.tableFooter?.(value, rows.length)
     return (
       cells
         .map(row =>
@@ -180,7 +184,9 @@ export function render(value: unknown, options: Record<string, unknown>, spec: R
             .join('  ')
             .trimEnd(),
         )
-        .join('\n') + '\n'
+        .join('\n') +
+      '\n' +
+      (footer ? footer + '\n' : '')
     )
   }
   return (

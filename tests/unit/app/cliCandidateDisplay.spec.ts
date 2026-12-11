@@ -7,7 +7,7 @@ import { identityFixture, node, space } from './cliIdentity.helpers'
 import { run } from '../../../src/app/cli/core/run'
 
 const unsafe = '\x1b]0;forged\x07\x1b[2J\r\nforged row\t\b\x7f\x9b2J\x9dtitle\x9c\u2028\u2029'
-it.each(['id', 'kind', 'title', 'name', 'spaceName', 'directoryPath'])(
+it.each(['id', 'kind', 'title', 'name', 'space', 'spaceName', 'directoryPath'])(
   'escapes controls in candidate %s without adding rows',
   field => {
     const text = candidateText([{ [field]: unsafe }, { id: 'safe', title: '中文 🙂' }])!
@@ -23,7 +23,7 @@ it('preserves original JSON candidate values', () => {
   const candidates = [{ id: 'n', title: unsafe, spaceName: unsafe }]
   printError(f.io, new CliError('cli.ambiguous', 6, 'Ambiguous', undefined, { candidates }), true)
   expect(f.error().candidates).toEqual(candidates)
-  expect(f.error().details.candidates).toEqual(candidates)
+  expect(f.error().details).toBeUndefined()
 })
 it('does not execute Space name escapes in the real ambiguity route', async () => {
   const f = identityFixture(false)
@@ -51,7 +51,8 @@ it('does not execute Space name escapes in the real ambiguity route', async () =
   expect(stderr).not.toContain('\r')
   expect(stderr).not.toContain('\x9d')
   expect(stderr).toContain('\\u001b')
-  expect(stderr.trimEnd().split('\n')).toHaveLength(5)
+  // Message, two candidate lines under a heading, the hint and one next command per candidate.
+  expect(stderr.trimEnd().split('\n')).toHaveLength(7)
 })
 
 const bidiControls = [
@@ -77,5 +78,5 @@ it('escapes bidi candidate columns while retaining their original JSON text', ()
   const f = identityFixture(false)
   printError(f.io, new CliError('cli.ambiguous', 6, 'Ambiguous', undefined, { candidates }), true)
   expect(f.error().candidates).toEqual(candidates)
-  expect(f.error().details.candidates).toEqual(candidates)
+  expect(f.error().details).toBeUndefined()
 })

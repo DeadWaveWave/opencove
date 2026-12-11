@@ -101,8 +101,8 @@ it('explains the self refusal with the dry run and --including-self', async () =
     details: { reason: 'including_self_required', nodeId: node.id },
   })
   expect(await run(['space', 'archive', '--space', '@self'], f.io)).toBe(2)
-  expect(f.error().hint).toContain(`opencove space archive --space ${space.id} --dry-run`)
-  expect(f.error().hint).toContain('--including-self')
+  expect(f.error().next).toEqual(['opencove space archive --space "@self" --including-self'])
+  expect(f.error().hint).toContain('--dry-run')
 })
 
 it('has no space delete command', async () => {

@@ -12,6 +12,7 @@ import type {
 import { resolveWebsiteNavigationUrl } from '../../../../shared/utils/websiteUrl'
 import { createAppError } from '../../../../shared/errors/appError'
 import { resolveInitialAgentRuntimeStatus } from '../../../agent/domain/agentRuntimeStatus'
+import { buildAgentNodeTitle } from '../../domain/agentNodeTitle'
 import { buildControlSurfaceAgentLaunchTitle } from '../../domain/controlSurfaceAgentLaunchTitle'
 import {
   resolveCanonicalNodeMaxSize,
@@ -230,6 +231,8 @@ export function resolveNodeTitle(options: {
   title?: string | null
   data: NodeControlCreateData
   agentRuntime?: AgentNodeRuntimeData | null
+  /** Title of the task the agent is started for, when there is one. */
+  taskTitle?: string | null
 }): string {
   const title = normalizeOptionalString(options.title)
   if (title) {
@@ -245,6 +248,12 @@ export function resolveNodeTitle(options: {
   }
 
   if (options.kind === 'agent') {
+    const taskTitle = normalizeOptionalString(options.taskTitle)
+    if (taskTitle) {
+      // What Run agent on the canvas writes: a task's agent is named after the task.
+      return buildAgentNodeTitle(options.agentRuntime?.provider ?? 'codex', taskTitle)
+    }
+
     const promptText = options.data.kind === 'agent' ? (options.data.prompt ?? '').trim() : ''
     if (promptText.length > 0) {
       return promptText.slice(0, 80)

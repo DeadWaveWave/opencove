@@ -1,0 +1,94 @@
+// @vitest-environment node
+import { expect, it } from 'vitest'
+import { run } from '../../../src/app/cli/core/run'
+import { identityFixture, project, space } from './cliIdentity.helpers'
+
+const website = {
+  id: 'node-website1',
+  projectId: project.id,
+  spaceId: space.id,
+  kind: 'website',
+  title: 'Preview',
+  data: { kind: 'website', url: 'http://localhost:5173/', pinned: true, sessionMode: 'shared' },
+}
+const liveView = {
+  changed: true,
+  revision: 9,
+  node: { id: website.id, title: 'Preview', url: 'http://localhost:5173/b' },
+  applied: 1,
+  warnings: [],
+}
+
+function fixture(inside = true) {
+  const f = identityFixture(inside)
+  f.values['node.list'] = { nodes: [website] }
+  f.values['node.get'] = { node: website }
+  f.values['website.navigate'] = liveView
+  f.values['website.control'] = { ...liveView, changed: false }
+  return f
+}
+
+it('navigates a website selected by name with the address as the positional argument', async () => {
+  const f = fixture()
+  expect(
+    await run(['website', 'navigate', '--node', 'Preview', 'http://localhost:5173/b'], f.io),
+  ).toBe(0)
+  expect(f.requests.find(r => r.id === 'website.navigate')?.payload).toEqual({
+    nodeId: website.id,
+    url: 'http://localhost:5173/b',
+  })
+  expect(JSON.parse(f.out())).toEqual(liveView)
+})
+
+it('requires the address and the node before sending anything', async () => {
+  const f = fixture()
+  expect(await run(['website', 'navigate', '--node', 'Preview'], f.io)).toBe(2)
+  expect(await run(['website', 'reload'], f.io)).toBe(2)
+  expect(f.requests.some(r => r.id.startsWith('website.'))).toBe(false)
+})
+
+it.each(['reload', 'back', 'forward', 'stop'])(
+  'maps website %s to website.control',
+  async action => {
+    const f = fixture()
+    expect(await run(['website', action, '--node', website.id], f.io)).toBe(0)
+    expect(f.requests.find(r => r.id === 'website.control')?.payload).toEqual({
+      nodeId: website.id,
+      action,
+    })
+  },
+)
+
+it('refuses with exit 5 before any request when the Worker lacks the operation', async () => {
+  const f = fixture()
+  f.values['system.operations'] = { operations: [{ id: 'node.list' }] }
+  expect(await run(['website', 'reload', '--node', website.id], f.io)).toBe(5)
+  expect(f.requests.some(r => r.id === 'website.control')).toBe(false)
+})
+
+it('lists only website nodes and renders address, pinned and session mode as a table', async () => {
+  const f = fixture(false)
+  expect(await run(['website', 'list', '--project', 'Project', '-o', 'table'], f.io)).toBe(0)
+  expect(f.requests.find(r => r.id === 'node.list')?.payload).toEqual({
+    projectId: project.id,
+    kind: 'website',
+  })
+  const [header, row] = f.out().trim().split('\n')
+  expect(header).toMatch(/ID\s+TITLE\s+SPACE\s+URL\s+PINNED/i)
+  expect(row).toContain('http://localhost:5173/')
+  expect(row).toContain('true')
+})
+
+it('gets a website node and refuses another kind', async () => {
+  const f = fixture()
+  expect(await run(['website', 'get', '--node', website.id, '--fields', 'data.url'], f.io)).toBe(0)
+  expect(JSON.parse(f.out())).toEqual({ node: { data: { url: 'http://localhost:5173/' } } })
+
+  const other = fixture()
+  other.values['node.get'] = { node: { ...website, kind: 'note', data: { kind: 'note' } } }
+  expect(await run(['website', 'get', '--node', website.id], other.io)).toBe(1)
+  expect(other.error()).toMatchObject({
+    code: 'node.unsupported_operation',
+    next: ['opencove website list'],
+  })
+})

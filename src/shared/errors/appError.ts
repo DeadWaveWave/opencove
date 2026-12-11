@@ -25,7 +25,6 @@ function createMessageMap(): Record<AppErrorCode, string> {
     'worker.unavailable': 'Worker is unavailable.',
     'endpoint.operation_in_progress': 'Another endpoint operation is already in progress.',
     'project.not_found': 'Project not found.',
-    'project.contains_caller': 'The project contains the node you are running in.',
     'space.not_found': 'Space not found.',
     'space.ambiguous': 'Space locator matched multiple spaces.',
     'agent.spawn_depth_limit': 'This runtime would exceed the maximum agent lineage depth of 3.',
@@ -35,6 +34,7 @@ function createMessageMap(): Record<AppErrorCode, string> {
     'task.already_claimed': 'This task is already claimed.',
     'node.not_found': 'Node not found.',
     'node.unsupported_operation': 'This node operation is not supported.',
+    'website.no_live_view': 'No OpenCove window is showing this website node. Nothing was changed.',
     'layout.would_overlap':
       'This change would make two sibling Spaces overlap. Nothing was changed.',
     'session.transcript_not_ready': 'Session transcript is not available yet.',

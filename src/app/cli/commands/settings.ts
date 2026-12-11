@@ -1,19 +1,28 @@
 import { defineCommand, type CommandArgs, type CommandContext } from '../core/command'
 import { CliError, usage } from '../core/errors'
+import { shellWord } from '../core/shellWord'
 import { declaredOutput } from './declaredOutput'
 
+/** Every field `settings get` returns; `settings list` rows carry the first five (+changed). */
 const settingFields = [
   'key',
-  'section',
   'title',
-  'type',
+  'section',
   'value',
-  'default',
-  'changed',
-  'sensitivity',
   'access',
+  'changed',
+  'page',
+  'type',
+  'allowed',
+  'default',
   'effect',
+  'effectNote',
+  'sensitivity',
+  'aliases',
+  'notice',
 ]
+/** The parser has no rest slot: these optional slots take the words of `settings list <words…>`. */
+const searchWords = Array.from({ length: 8 }, () => ({ name: 'words' }))
 const key = { name: 'key', required: true }
 const settingsReasons = new Set([
   'unknown_setting',
@@ -25,11 +34,15 @@ const settingsReasons = new Set([
   'human_only_setting',
 ])
 
-/** Rewrap the Worker's settings refusals so stderr carries its own sentence and next command. */
+/**
+ * Rewrap the Worker's settings refusals so stderr carries its own sentence; the Worker's next
+ * commands and debug message are kept, and `withNext` may put a better command first.
+ */
 async function invokeSettings(
   ctx: CommandContext,
   id: Parameters<CommandContext['invoke']>[0],
   payload: unknown,
+  withNext: (details: Record<string, unknown> | null) => string[] = () => [],
 ) {
   try {
     return await ctx.invoke(id, payload)
@@ -48,8 +61,32 @@ async function invokeSettings(
       message,
       typeof details?.hint === 'string' ? details.hint : undefined,
       error.details,
+      error.debugMessage,
+      [...withNext(details), ...(error.next ?? [])],
     )
   }
+}
+
+/** For `settings set` with an unknown key: the same command with the nearest key. */
+function setWithBestCandidate(valueArgument: string) {
+  return (details: Record<string, unknown> | null) => {
+    const best = Array.isArray(details?.candidates) ? details.candidates[0] : undefined
+    return details?.reason === 'unknown_setting' && typeof best === 'string'
+      ? [`opencove settings set ${best} ${valueArgument}`]
+      : []
+  }
+}
+
+function valueWords(text: string): string {
+  return text.startsWith('-') ? `--value ${shellWord(text)}` : shellWord(text)
+}
+
+/** A complete command that sets the row's default, when the default is a plain value. */
+function exampleCommand(path: string, row: Record<string, unknown>): string[] {
+  const value = row.default
+  return typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string'
+    ? [`opencove settings set ${path} ${valueWords(String(value))}`]
+    : []
 }
 
 type ValueKind = 'boolean' | 'number' | 'text' | 'json'
@@ -83,26 +120,46 @@ function parseJson(text: string, path: string): unknown {
   } catch {
     usage(
       `The value for ${path} must be JSON. Nothing was changed.`,
-      `Example: opencove settings set ${path} --json '<json>'`,
+      'Quote the JSON as one shell word; settings get shows the current value in the same shape.',
+      [`opencove settings get ${path}`],
     )
   }
 }
 
-function parseSettingValue(path: string, text: string, kind: ValueKind): unknown {
+/** The words every settings boolean accepts. */
+const BOOLEAN_WORDS: Readonly<Record<string, boolean>> = {
+  true: true,
+  on: true,
+  false: false,
+  off: false,
+}
+
+function parseSettingValue(
+  path: string,
+  text: string,
+  kind: ValueKind,
+  row: Record<string, unknown>,
+): unknown {
+  const allowed = typeof row.allowed === 'string' ? `: ${row.allowed}` : ''
   if (kind === 'boolean') {
-    const normalized = text.trim().toLowerCase()
-    if (normalized === 'true' || normalized === 'on') {
-      return true
+    const value = BOOLEAN_WORDS[text.trim().toLowerCase()]
+    if (value === undefined) {
+      usage(
+        `The value for ${path} must be true or false (on and off also work). Nothing was changed.`,
+        undefined,
+        exampleCommand(path, row),
+      )
     }
-    if (normalized === 'false' || normalized === 'off') {
-      return false
-    }
-    usage(`The value for ${path} must be true or false. Nothing was changed.`)
+    return value
   }
   if (kind === 'number') {
     const value = Number(text.trim())
     if (text.trim() === '' || !Number.isFinite(value)) {
-      usage(`The value for ${path} must be a number. Nothing was changed.`)
+      usage(
+        `The value for ${path} must be a number${allowed}. Nothing was changed.`,
+        undefined,
+        exampleCommand(path, row),
+      )
     }
     return value
   }
@@ -118,34 +175,53 @@ function settingValueInput({ positionals, options }: CommandArgs) {
   }
   if (option === undefined && positional === undefined) {
     usage(
-      `Missing the value for ${path}.`,
-      `Run "opencove settings get ${path}" to see its type, or "opencove settings reset ${path}".`,
+      `Missing the value for ${path}. Nothing was changed.`,
+      'Give the new value after the key; settings get shows its type and allowed values, settings reset restores the default.',
+      [`opencove settings get ${path}`],
     )
   }
   // A file ends with a newline; the value itself does not.
   const text = positional ?? String(option).replace(/\r?\n$/, '')
-  return { key: path, value: options.json === true ? parseJson(text, path) : text }
+  return {
+    key: path,
+    value: options.json === true ? parseJson(text, path) : text,
+    ...(options['dry-run'] === true ? { dryRun: true } : {}),
+  }
 }
 
 const writeOutput = declaredOutput(
-  ['changed', 'key', 'value', 'previous', 'effect', 'revision', 'alsoChanged', 'warnings'],
+  [
+    'changed',
+    'key',
+    'value',
+    'previous',
+    'effect',
+    'effectNote',
+    'revision',
+    'alsoChanged',
+    'warnings',
+    'notes',
+    'dryRun',
+  ],
   { changed: true, key: 'uiFontSize', value: 20, previous: 18, effect: 'live', revision: 12 },
 )
 
 export const settingsCommands = [
   defineCommand({
     path: ['settings', 'list'],
-    summary: 'List settings with their value and who may change them',
+    summary: 'Find settings by what they do, with their value and what you may do',
+    usage: '[<words>...] [options]',
     description:
-      'Lists every OpenCove setting: key, Settings page (section), type, current value and agent access (write, read or human only). Secret values show {"set":true|false}; private content is hidden from collaborator agents. Project settings, Worker and Web access settings are not listed.',
+      'Lists settings, best match first for the given words. access is about you: write, read (a notice says where a person can allow writes) or person (only a person may change it). changed: true marks a non-default value. "settings get <key>" shows allowed values and when a change applies. Project and Worker settings are not listed.',
     connect: true,
     operation: 'settings.list',
     requireOperationDiscovery: true,
+    positionals: searchWords,
     options: {
       search: {
         type: 'string',
         valueName: 'text',
-        description: 'Match words in the key, title, page or aliases',
+        description: 'Same as the words',
       },
       section: {
         type: 'string',
@@ -155,31 +231,36 @@ export const settingsCommands = [
       },
       changed: { type: 'boolean', description: 'Only settings that differ from their default' },
     },
-    buildInput: ({ options: o }) => ({
-      ...(o.search !== undefined ? { search: o.search } : {}),
-      ...(o.section !== undefined ? { section: o.section } : {}),
-      ...(o.changed === true ? { changedOnly: true } : {}),
-    }),
+    buildInput: ({ options: o, positionals }) => {
+      const search = [...positionals, ...(o.search !== undefined ? [String(o.search)] : [])]
+      return {
+        ...(search.length ? { search: search.join(' ') } : {}),
+        ...(o.section !== undefined ? { section: o.section } : {}),
+        ...(o.changed === true ? { changedOnly: true } : {}),
+        // Rows are compact; projecting other fields asks the Worker for all of them.
+        ...(o.fields !== undefined ? { detail: true } : {}),
+      }
+    },
     render: {
       listKey: 'settings',
       fields: settingFields,
-      columns: ['key', 'section', 'type', 'value', 'access'],
+      columns: ['key', 'value', 'access', 'title'],
       examples: [
-        'opencove settings list --search font -o table',
-        '{"revision":12,"total":3,"settings":[{"key":"uiFontSize","value":18}]}',
+        'opencove settings list font -o table',
+        '{"revision":12,"total":1,"settings":[{"key":"uiFontSize","value":18,"access":"write"}]}',
       ],
     },
     examples: [
-      'opencove settings list --search theme',
+      'opencove settings list terminal font',
       'opencove settings list --section canvas -o table',
       'opencove settings list --changed',
     ],
   }),
   defineCommand({
     path: ['settings', 'get'],
-    summary: 'Read one setting',
+    summary: 'Read one setting completely',
     description:
-      'Shows the current value, default, type, Settings page and agent access of one setting. Use key.entry for a per-provider entry, such as customModelByProvider.codex.',
+      'Shows everything about one setting: value, default, allowed values, Settings page, access and effect (live, new-agents or new-terminals-and-agents). Use key.entry for a per-provider entry, such as customModelByProvider.codex.',
     connect: true,
     operation: 'settings.get',
     requireOperationDiscovery: true,
@@ -197,9 +278,9 @@ export const settingsCommands = [
   defineCommand({
     path: ['settings', 'set'],
     summary: 'Change one setting',
-    usage: '<key> (<value> | --value <text> | --value-file <path|->) [--json]',
+    usage: '<key> (<value> | --value <text> | --value-file <path|->) [--json] [--dry-run]',
     description:
-      'Sets a setting to an exact value. A value OpenCove would not keep as given (out of range, unknown choice, untrimmed text) is refused and nothing changes. Booleans take true or false; lists, maps and objects take JSON and are replaced whole. Human-only settings, such as Full Access Mode and agent environment variables, can only be changed by a person in Settings.',
+      'Sets a setting to an exact value. A value OpenCove would not keep as given is refused with the allowed values; nothing changes. Booleans take true/false or on/off; lists and maps take JSON, replaced whole. effectNote says when a change that is not live applies.',
     connect: true,
     mutation: true,
     operation: 'settings.set',
@@ -213,26 +294,32 @@ export const settingsCommands = [
         fileVariant: true,
         description: 'Pass the value as an option, for text that starts with a dash',
       },
+      'dry-run': { type: 'boolean', description: 'Validate and report what would change' },
     },
     buildInput: settingValueInput,
     async execute(ctx) {
-      const input = ctx.input as { key: string; value: unknown }
+      const input = ctx.input as { key: string; value: unknown; dryRun?: true }
+      const best = setWithBestCandidate(
+        ctx.options.json === true
+          ? `--json ${shellWord(JSON.stringify(input.value))}`
+          : valueWords(String(input.value)),
+      )
       if (ctx.options.json === true) {
-        return invokeSettings(ctx, 'settings.set', input)
+        return invokeSettings(ctx, 'settings.set', input, best)
       }
-      const row = (await invokeSettings(ctx, 'settings.get', { key: input.key })) as Record<
+      const row = (await invokeSettings(ctx, 'settings.get', { key: input.key }, best)) as Record<
         string,
         unknown
       >
       return invokeSettings(ctx, 'settings.set', {
-        key: input.key,
-        value: parseSettingValue(input.key, String(input.value), valueKind(row)),
+        ...input,
+        value: parseSettingValue(input.key, String(input.value), valueKind(row), row),
       })
     },
     render: writeOutput,
     examples: [
       'opencove settings set uiFontSize 20',
-      'opencove settings set canvasWheelBehavior pan',
+      'opencove settings set canvasWheelBehavior pan --dry-run',
       'opencove settings set taskTagOptions --json \'["feature","bug"]\'',
     ],
   }),

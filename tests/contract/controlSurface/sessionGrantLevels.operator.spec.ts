@@ -32,11 +32,6 @@ it.each([
   ['worker.config.set', 'human'],
   ['worker.shutdown', 'human'],
   ['auth.issueWebSessionTicket', 'human'],
-  ['plugin.setEnabled', 'human'],
-  ['plugin.git.apply', 'human'],
-  ['plugin.git.update', 'human'],
-  ['plugin.reload', 'human'],
-  ['plugin.rollback', 'human'],
   ['session.writeNode', 'human'],
   ['sync.writeState', 'internal'],
   ['sync.state', 'internal'],
@@ -53,6 +48,13 @@ it.each([
   ['plugin.storage.set', 'configure'],
   ['plugin.command.run', 'configure'],
   ['plugin.window.open', 'configure'],
+  // Starting new plugin code stays human-only through constraints judged on input and plugin
+  // state (tests/contract/controlSurface/pluginGrantAuthority.spec.ts).
+  ['plugin.setEnabled', 'configure'],
+  ['plugin.git.apply', 'configure'],
+  ['plugin.git.update', 'configure'],
+  ['plugin.reload', 'configure'],
+  ['plugin.rollback', 'configure'],
   ['agent.prompt', 'coordinate'],
   ['node.create', 'canvas'],
   ['session.launchAgent', 'runtime'],
@@ -93,16 +95,16 @@ describe('operator level', () => {
   })
 
   it('refuses configure at collaborator with the Settings place and no other credential', () => {
-    const error = sessionGrantDeniedError('plugin.install', { tier: 'interact' }, collaborator)
+    const error = sessionGrantDeniedError('plugin.uninstall', { tier: 'interact' }, collaborator)
     expect(error).toMatchObject({
       code: 'common.forbidden',
       details: {
         reason: 'operation_denied',
-        operationId: 'plugin.install',
+        operationId: 'plugin.uninstall',
         operationClass: 'configure',
         requires: 'operator_level',
         message:
-          'plugin.install is not available to agent terminals: it needs the Operator agent control level; a person can turn it on in Settings → Agent → Permissions → Agent control.',
+          'plugin.uninstall is not available to agent terminals: it needs the Operator agent control level; a person can turn it on in Settings → Agent → Permissions → Agent control. Nothing was changed.',
       },
     })
     expect(JSON.stringify(error)).not.toMatch(/token|bearer|credential/i)
@@ -110,7 +112,7 @@ describe('operator level', () => {
 
   it('explains an Operator setting that does not reach this session', () => {
     const scoped = { level: 'collaborator', setting: 'operator' } as const
-    expect(sessionGrantAccess('plugin.install', { tier: 'interact' }, scoped).reason).toMatch(
+    expect(sessionGrantAccess('plugin.uninstall', { tier: 'interact' }, scoped).reason).toMatch(
       /applies only to an agent running on a canvas this Worker owns/,
     )
   })
@@ -121,12 +123,12 @@ describe('operator level', () => {
         requires: 'person',
         operationClass: 'human',
         message:
-          'mount.create is not available to agent terminals: it requires a human decision: only a person can do this, in OpenCove under Settings → Worker → Remote Connections.',
+          'mount.create is not available to agent terminals: it requires a human decision: only a person can do this, in OpenCove under Settings → Worker → Remote Connections. Nothing was changed.',
       },
     })
-    expect(
-      sessionGrantDeniedError('plugin.setEnabled', { tier: 'interact' }, control),
-    ).toMatchObject({ details: { message: expect.stringContaining('Settings → Plugins') } })
+    expect(sessionGrantDeniedError('project.add', { tier: 'interact' }, control)).toMatchObject({
+      details: { message: expect.stringContaining('Add Project in the Sidebar') },
+    })
   })
 
   it('admits a configure operation before validation only at the operator level', async () => {

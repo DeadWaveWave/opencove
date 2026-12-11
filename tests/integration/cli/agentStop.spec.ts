@@ -115,10 +115,12 @@ it.each([
   }
   expect(code, error).toBe(0)
   expect(JSON.parse(output)).toEqual({
+    changed: true,
     nodeId,
     sessionId: target.sessionId,
     closed: true,
     runtimeCleanup: { attempted: target.sessionId !== null, ok: true },
+    task: null,
   })
   expect(requests).toEqual(expect.arrayContaining(['node.get', 'node.delete']))
   expect(requests).not.toContain('session.stopNode')

@@ -8,6 +8,10 @@ import {
   GrantActivityLog,
   grantActivityEntry,
 } from '../../../src/app/main/controlSurface/http/grantActivityLog'
+import { createControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
+import { registerActivityHandlers } from '../../../src/app/main/controlSurface/handlers/activityHandlers'
+import { SessionGrantRegistry } from '../../../src/app/main/controlSurface/http/sessionGrantRegistry'
+import type { ControlSurfaceContext } from '../../../src/app/main/controlSurface/types'
 import type { GrantActivityEntry } from '../../../src/shared/contracts/dto/grantActivity'
 
 const dirs: string[] = []
@@ -146,4 +150,158 @@ it('skips unreadable lines and survives a missing directory without failing call
   const log = new GrantActivityLog(join(await tempDir(), 'missing', 'dir'))
   await expect(log.record(entry('node.create'))).resolves.toBeUndefined()
   expect(await log.list()).toEqual([])
+})
+
+it('marks calls made with dryRun: true as previews and no others', () => {
+  const record = (payload: unknown) =>
+    grantActivityEntry({
+      auth: { grant },
+      operationId: 'space.archive',
+      payload,
+      result: { ok: true },
+      now,
+    })
+  expect(record({ spaceId: 'space-1', dryRun: true })).toMatchObject({
+    operationId: 'space.archive',
+    outcome: 'ok',
+    dryRun: true,
+  })
+  expect(record({ spaceId: 'space-1', dryRun: false })).not.toHaveProperty('dryRun')
+  expect(record({ spaceId: 'space-1', dryRun: 'true' })).not.toHaveProperty('dryRun')
+  expect(record({ spaceId: 'space-1' })).not.toHaveProperty('dryRun')
+})
+
+it('keeps bulk node ids, capped in count and length', () => {
+  const nodeIds = Array.from({ length: 60 }, (_, index) => `node-${index}`)
+  const recorded = grantActivityEntry({
+    auth: { grant },
+    operationId: 'node.delete',
+    payload: {
+      nodeIds: [...nodeIds.slice(0, 2), 'x'.repeat(300), ...nodeIds.slice(2)],
+      dryRun: true,
+    },
+    result: { ok: true },
+    now,
+  })
+  expect(recorded?.dryRun).toBe(true)
+  const ids = recorded?.target.nodeIds as string[]
+  expect(ids).toHaveLength(50)
+  expect(ids.slice(0, 2)).toEqual(['node-0', 'node-1'])
+  expect(ids[2]).toHaveLength(128)
+})
+
+it('records the setting key but never its value, and plugin sources', () => {
+  const set = grantActivityEntry({
+    auth: { grant },
+    operationId: 'settings.set',
+    payload: { key: 'ui.theme', value: 'secret-value' },
+    result: { ok: true },
+    now,
+  })
+  expect(set?.target).toEqual({ key: 'ui.theme' })
+  const batch = grantActivityEntry({
+    auth: { grant },
+    operationId: 'settings.set',
+    payload: {
+      changes: [
+        { key: 'a.one', value: 'v1' },
+        { key: 'a.two', value: 'v2' },
+      ],
+    },
+    result: { ok: true },
+    now,
+  })
+  expect(batch?.target).toEqual({ keys: ['a.one', 'a.two'] })
+  expect(JSON.stringify([set, batch])).not.toMatch(/secret-value|v1|v2/)
+  expect(
+    grantActivityEntry({
+      auth: { grant },
+      operationId: 'plugin.install',
+      payload: { directory: '/plugins/review' },
+      result: { ok: true },
+      now,
+    })?.target,
+  ).toEqual({ directory: '/plugins/review' })
+  expect(
+    grantActivityEntry({
+      auth: { grant },
+      operationId: 'plugin.git.install',
+      payload: { repository: 'https://example.com/review.git' },
+      result: { ok: true },
+      now,
+    })?.target,
+  ).toEqual({ repository: 'https://example.com/review.git' })
+})
+
+it('records the names of what a canvas or project write touched, from its result', () => {
+  const archived = grantActivityEntry({
+    auth: { grant },
+    operationId: 'space.archive',
+    payload: { spaceId: 'space-1' },
+    result: { ok: true, value: { name: 'Review', nodes: [{ id: 'n1', title: 'Progress' }] } },
+    now,
+  })
+  expect(archived?.target).toEqual({ spaceId: 'space-1', name: 'Review', names: ['Progress'] })
+  const removed = grantActivityEntry({
+    auth: { grant },
+    operationId: 'node.delete',
+    payload: { nodeIds: ['n1'] },
+    result: {
+      ok: true,
+      value: { results: [{ target: 'n1', ok: true, node: { id: 'n1', title: 'Notes' } }] },
+    },
+    now,
+  })
+  expect(removed?.target).toEqual({ nodeIds: ['n1'], names: ['Notes'] })
+})
+
+it('filters by time and by the caller project', async () => {
+  const log = new GrantActivityLog(await tempDir())
+  await log.record(entry('node.create', { at: '2026-01-01T00:00:00.000Z' }))
+  await log.record(entry('node.update', { at: '2026-01-02T00:00:00.000Z', projectId: 'other' }))
+  await log.record(entry('node.move', { at: '2026-01-03T00:00:00.000Z' }))
+  expect((await log.list({ since: '2026-01-02T00:00:00.000Z' })).map(e => e.operationId)).toEqual([
+    'node.move',
+    'node.update',
+  ])
+  expect((await log.list({ projectId: 'project-1' })).map(e => e.operationId)).toEqual([
+    'node.move',
+    'node.create',
+  ])
+})
+
+it('shows an agent terminal only its own project entries, and a person every entry', async () => {
+  const log = new GrantActivityLog(await tempDir())
+  await log.record(entry('node.create'))
+  await log.record(entry('node.update', { projectId: 'other' }))
+  const surface = createControlSurface()
+  registerActivityHandlers(surface, log)
+  const list = async (ctx: Partial<ControlSurfaceContext>, payload: unknown = {}) => {
+    const result = await surface.invoke({ now: () => now, ...ctx } as ControlSurfaceContext, {
+      kind: 'query',
+      id: 'activity.list',
+      payload,
+    })
+    return result.ok
+      ? (result.value as { entries: GrantActivityEntry[] }).entries.map(e => e.operationId)
+      : result.error
+  }
+  expect(await list({})).toEqual(['node.update', 'node.create'])
+  const issued = new SessionGrantRegistry(() => true).issue({
+    spaceId: 's',
+    projectId: 'project-1',
+    nodeId: 'node-123',
+    sessionId: 'session-1',
+  })
+  expect(
+    await list({
+      requestAuth: {
+        kind: 'session-grant',
+        grant: issued.grant,
+        control: { level: 'collaborator', setting: 'collaborator' },
+      },
+    }),
+  ).toEqual(['node.create'])
+  expect(await list({}, { since: '2026-01-02T00:00:00Z' })).toEqual([])
+  expect(await list({}, { since: 'yesterday' })).toMatchObject({ code: 'common.invalid_input' })
 })

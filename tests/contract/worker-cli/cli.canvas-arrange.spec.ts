@@ -49,7 +49,7 @@ test('an agent arranges its own project canvas from a terminal inside OpenCove',
         'ARRANGE_DRY',
       ),
     )
-    expect(dry).toEqual({ changed: false, dryRun: true, projectId, spaceId: null })
+    expect(dry).toEqual({ changed: true, dryRun: true, projectId, spaceId: null })
     expect(await frames()).toEqual(before)
 
     const arranged = jsonOutput(
@@ -68,11 +68,11 @@ test('an agent arranges its own project canvas from a terminal inside OpenCove',
       await terminalCommand(
         worker,
         shell,
-        'opencove canvas arrange --fields changed,moved',
+        'opencove canvas arrange --fields changed,nodes',
         'ARRANGE_AGAIN',
       ),
     )
-    expect(again).toEqual({ changed: false, moved: [] })
+    expect(again).toEqual({ changed: false, nodes: [] })
     expect(await frames()).toEqual(after)
   })
 })

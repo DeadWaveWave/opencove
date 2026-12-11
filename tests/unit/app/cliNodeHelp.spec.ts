@@ -5,6 +5,7 @@ import { nodeCreateInput } from '../../../src/shared/contracts/controlSurface/op
 import { identityFixture, node, who } from './cliIdentity.helpers'
 import { defineCommand } from '../../../src/app/cli/core/command'
 import { help } from '../../../src/app/cli/core/help'
+import { topicHelp } from '../../../src/app/cli/core/helpTopics'
 
 it.each(['create', 'update'])(
   'uses the correct article in node %s help for every kind',
@@ -60,11 +61,16 @@ it.each([
 ])('defines lineage fields in %j help', async (...path) => {
   const f = identityFixture(false)
   expect(await run([...path, '--help'], f.io)).toBe(0)
-  expect(f.out()).toContain('Field descriptions:')
-  expect(f.out()).toContain(
+  // The field glossary moved to "opencove help output"; the leaf names its fields and points there.
+  expect(f.out()).toContain('lineageDepth')
+  expect(f.out()).toMatch(/\nMore: opencove help .*output/)
+  const topic = identityFixture(false)
+  expect(await run(['help', 'output'], topic.io)).toBe(0)
+  expect(topic.out()).toContain('Field notes:')
+  expect(topic.out()).toContain(
     'A node started by the user has lineageDepth 1; each agent-created generation adds one',
   )
-  expect(f.out()).toContain('ID of the node that created this node')
+  expect(topic.out()).toContain('ID of the node that created this node')
   expect(f.fetch).not.toHaveBeenCalled()
 })
 
@@ -87,7 +93,8 @@ it('omits descriptions for fields outside a command’s output contract', () => 
       fieldDescriptions: { title: 'Sample title', lineageDepth: 'Hidden lineage description' },
     },
   })
-  const text = help([command], ['sample'])
+  expect(help([command], ['sample'])).not.toContain('Hidden lineage description')
+  const text = topicHelp('output', [command])!
   expect(text).toContain('Sample title')
   expect(text).not.toContain('Hidden lineage description')
   expect(text).not.toContain('lineageDepth')
@@ -118,7 +125,8 @@ it('uses the correct article for an image in target errors', async () => {
 it('documents Full Access as a create-only choice with a Settings default', async () => {
   const f = identityFixture(false)
   expect(await run(['node', 'create', 'agent', '--help'], f.io)).toBe(0)
-  expect(f.out()).toContain('--full-access <true|false>')
+  // A boolean: --full-access turns it on, --no-full-access off, omitted follows Settings.
+  expect(f.out()).toMatch(/--full-access {2,}Turn Full Access on \(--no-full-access: off\)/)
   expect(f.out()).toContain('omit to follow Settings')
   expect(f.out()).toMatchSnapshot()
   const update = identityFixture(false)

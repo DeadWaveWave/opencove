@@ -62,9 +62,15 @@ for (const [kind, args, id, name, operation, key] of [
       expect(await run([...rejected, `--${kind}`, selector], f.io)).toBe(1)
       expect(f.error()).toMatchObject({
         code: `${kind}.not_found`,
-        message: expect.stringContaining('was not found'),
-        hint: expect.stringContaining(`opencove ${kind} list`),
+        message: expect.stringMatching(
+          new RegExp(
+            `^No ${kind === 'space' ? 'Space' : kind} .*${kind === 'project' ? '' : 'Nothing was changed\\.$'}`,
+          ),
+        ),
       })
+      expect(f.error().next.at(-1)).toBe(
+        kind === 'project' ? 'opencove project list' : 'opencove tree',
+      )
       const mutation =
         kind === 'node' ? 'node.delete' : kind === 'space' ? 'worktree.archive' : operation
       expect(f.requests.some(request => request.id === mutation)).toBe(false)
@@ -85,14 +91,15 @@ for (const [kind, args, id, name, operation, key] of [
       kind === 'node' ? ['node', 'delete'] : kind === 'space' ? ['worktree', 'archive'] : [...args]
     expect(await run([...rejected, `--${kind}`, 'abcdef'], f.io)).toBe(6)
     expect(f.error()).toMatchObject({ code: 'cli.ambiguous', hint: expect.stringContaining('ID') })
-    expect(f.error().details.candidates).toHaveLength(10)
-    expect(f.error().details.candidates[0]).toEqual({
+    expect(f.error().details).toBeUndefined()
+    expect(f.error().candidates).toHaveLength(10)
+    expect(f.error().candidates[0]).toEqual({
       id: 'abcdef-0',
-      kind,
-      [kind === 'node' ? 'title' : 'name']: 'Same',
-      spaceId: 's',
-      ...(kind === 'node' ? { spaceName: null } : {}),
+      ...(kind === 'node' ? { kind, title: 'Same' } : { name: 'Same' }),
     })
+    expect(f.error().next).toEqual(
+      [0, 1, 2].map(i => ['opencove', ...rejected, `--${kind}`, `abcdef-${i}`].join(' ')),
+    )
     const mutation =
       kind === 'node' ? 'node.delete' : kind === 'space' ? 'worktree.archive' : operation
     expect(f.requests.some(request => request.id === mutation)).toBe(false)
@@ -246,6 +253,11 @@ it.each(targets)(
       f.values['node.get'] = { node: { ...node, kind: 'agent', sessionId: 's' } }
       f.values['node.delete'] = { runtimeCleanup: { attempted: true, ok: true } }
     }
+    if (command.path.join(' ') === 'task run') {
+      f.values['node.get'] = {
+        node: { ...node, kind: 'task', data: { kind: 'task', requirement: 'Review' } },
+      }
+    }
     if (command.path.join(' ') === 'agent get') {
       f.values['node.get'] = { node: { ...node, kind: 'agent' } }
     }
@@ -314,6 +326,28 @@ it.each(targets)(
     if (command.path.join(' ') === 'agent wait') {
       args.push('--until', 'idle')
     }
+    const name = command.path.join(' ')
+    if (name === 'node delete' && flag !== 'node') {
+      // --node is optional there (the filter form is the alternative), so name a target;
+      // --spawned-by is itself a filter and conflicts with --node.
+      args.push(...(flag === 'spawned-by' ? ['--all'] : ['--node', '@self']))
+    }
+    if (['node update', 'node move', 'agent stop', 'terminal stop'].includes(name)) {
+      // The other bulk verbs: --node is optional, --spawned-by is a filter, and --space or
+      // --project scope the filter form, which is confirmed with --all.
+      if (['spawned-by', 'space', 'project'].includes(flag)) {
+        args.push(
+          '--all',
+          ...(name.startsWith('node ') && flag !== 'spawned-by' ? ['--kind', 'note'] : []),
+        )
+      } else if (flag !== 'node') {
+        args.push('--node', '@self')
+      }
+      if (name === 'node update') {
+        // A set shares only a few attributes; one of them has to change.
+        args.push('--color', 'red')
+      }
+    }
     for (const [key, spec] of Object.entries(command.options ?? {})) {
       if (key === flag) {
         continue
@@ -336,7 +370,7 @@ it.each(targets)(
     if (command.targetSpace === 'required' && flag === 'project') {
       args.push('--space', '@self')
     }
-    if (command.path.join(' ') === 'node move' && flag !== 'to') {
+    if (name === 'node move' && flag !== 'to') {
       // A move needs a destination; none of its destination options is required alone.
       args.push('--root-canvas')
     }
@@ -353,6 +387,27 @@ it.each(targets)(
     if (command.path.join(' ') === 'terminal send') {
       // It needs --text or --keys; neither is required alone.
       args.push('--text', 'sample')
+    }
+    if (command.path.join(' ') === 'plugin open') {
+      // --near places the window beside the anchor node, so it reads that node's frame.
+      f.values['node.get'] = { node: { ...node, frame: { x: 0, y: 0, width: 220, height: 260 } } }
+    }
+    if (command.path.join(' ') === 'website get') {
+      // It refuses a node of any other kind.
+      f.values['node.get'] = {
+        node: { ...node, kind: 'website', data: { kind: 'website', url: 'https://example.com/' } },
+      }
+    }
+    if (command.path.join(' ') === 'agent restart') {
+      // A window claims the request and the node is then read back with its new session.
+      f.values['node.get'] = { node: { ...node, kind: 'agent', sessionId: 'session-new' } }
+      f.values['agent.reload'] = {
+        nodeId: node.id,
+        projectId: project.id,
+        previousSessionId: 'session-old',
+        requestId: 'request',
+        accepted: true,
+      }
     }
     if (command.path.join(' ') === 'space move') {
       // It needs a placement or a destination; none is required alone.

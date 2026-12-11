@@ -150,7 +150,8 @@ export async function startWorkerFixture(
         kind,
         title: kind === 'agent' ? 'Reader' : 'Shell',
         ...(spaceId ? { space: { kind: 'spaceId', spaceId } } : {}),
-        frame: { x: kind === 'agent' ? 850 : 20, y: 20, width: 760, height: 540 },
+        // No x/y: the Worker places the node, as it does for a caller that names no position.
+        frame: { width: 760, height: 540 },
         data:
           kind === 'agent'
             ? { provider: 'codex', prompt: '' }

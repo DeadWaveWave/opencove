@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
+import { persistedSettings, withAgentRequest } from './agent-requests.helpers'
 import { withWorker, type WorkerFixture } from './fixture'
 import { jsonOutput, terminalCommand } from './terminal'
 
@@ -64,7 +65,7 @@ test('settings commands read and change settings on a real Worker', async () => 
     try {
       const table = personCli(worker, 'list', '--search', 'font', '-o', 'table')
       expect(table.status, table.stderr).toBe(0)
-      expect(table.stdout).toMatch(/uiFontSize\s+appearance\s+number\(14\.\.24, step 1\)\s+18/)
+      expect(table.stdout).toMatch(/uiFontSize\s+18\s+write\s+Interface Font Size/)
 
       const set = personCli(worker, 'set', 'uiFontSize', '20')
       expect(set.status, set.stderr).toBe(0)
@@ -93,7 +94,11 @@ test('settings commands read and change settings on a real Worker', async () => 
       expect(typo.status).toBe(2)
       const typoError = JSON.parse(typo.stderr).error
       expect(typoError.message).toContain('Did you mean: uiFontSize')
-      expect(typoError.hint).toBe('Run: opencove settings list --search font')
+      // Commands live in next, never in hint; candidates are printed once, at the top level.
+      expect(typoError.hint).toBeUndefined()
+      expect(typoError.next).toContain('opencove settings list font')
+      expect(typoError.candidates).toContain('uiFontSize')
+      expect(typoError.details?.candidates).toBeUndefined()
 
       const range = personCli(worker, 'set', 'uiFontSize', '99')
       expect(range.status).toBe(2)
@@ -114,7 +119,7 @@ test('settings commands read and change settings on a real Worker', async () => 
         'SETTINGS_SECRET',
       )
       expect(secret).not.toContain(CANARY)
-      expect(jsonOutput(secret)).toMatchObject({ value: { set: true }, access: 'human only' })
+      expect(jsonOutput(secret)).toMatchObject({ value: { set: true }, access: 'person' })
       const denied = await terminalCommand(
         worker,
         shell,
@@ -127,4 +132,46 @@ test('settings commands read and change settings on a real Worker', async () => 
       events.close()
     }
   })
+})
+
+test('an operator agent makes the terminal font bigger in two commands', async () => {
+  test.setTimeout(120_000)
+  await withAgentRequest({}, async ({ worker, cli }) => {
+    const before = await persistedSettings(worker)
+    const found = await cli.run(['settings', 'list', 'terminal', 'font'])
+    expect(found.status, found.stderr).toBe(0)
+    const list = found.json() as { settings: Record<string, unknown>[]; notice?: string }
+    expect(list.notice).toBeUndefined()
+    expect(list.settings[0]).toEqual({
+      key: 'terminalFontSize',
+      title: 'Terminal Font Size',
+      section: 'terminal',
+      value: before.terminalFontSize,
+      access: 'write',
+    })
+    const set = await cli.run(['settings', 'set', 'terminalFontSize', '15'])
+    expect(set.status, set.stderr).toBe(0)
+    expect(set.json()).toMatchObject({ changed: true, key: 'terminalFontSize', effect: 'live' })
+    expect(await persistedSettings(worker)).toEqual({ ...before, terminalFontSize: 15 })
+  })
+})
+
+test('a collaborator agent reads a notice and its set is refused with nothing changed', async () => {
+  test.setTimeout(120_000)
+  await withAgentRequest(
+    { settings: { agentControlLevel: 'collaborator' } },
+    async ({ worker, cli }) => {
+      const before = await persistedSettings(worker)
+      const found = await cli.run(['settings', 'list', 'terminal', 'font'])
+      expect(found.status, found.stderr).toBe(0)
+      const list = found.json() as { settings: Record<string, unknown>[]; notice?: string }
+      expect(list.notice).toBe(
+        'Agent control is collaborator: settings are read-only for agents. A person can switch it in Settings → Agent → Permissions → Agent control.',
+      )
+      expect(list.settings[0]).toMatchObject({ key: 'terminalFontSize', access: 'read' })
+      const refused = await cli.run(['settings', 'set', 'terminalFontSize', '15'])
+      expect(refused.status).toBe(4)
+      expect(await persistedSettings(worker)).toEqual(before)
+    },
+  )
 })

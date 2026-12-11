@@ -81,7 +81,7 @@ export function sessionGrantDeniedError(
       operationId: id,
       operationClass: operationClass(id),
       ...(denied?.requires ? { requires: denied.requires } : {}),
-      message: `${id} is not available to agent terminals: ${sessionGrantAccess(id, grant, control).reason}.`,
+      message: `${id} is not available to agent terminals: ${sessionGrantAccess(id, grant, control).reason}. Nothing was changed.`,
     },
   })
 }

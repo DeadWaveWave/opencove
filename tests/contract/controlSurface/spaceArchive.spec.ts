@@ -73,7 +73,7 @@ it('dry run lists the full scope and changes nothing', async () => {
   expect(result).toMatchObject({
     ok: true,
     value: {
-      changed: false,
+      changed: true,
       dryRun: true,
       revision: before,
       archiveRecordId: null,
@@ -194,6 +194,39 @@ it('refuses to delete work that would be lost and lists exactly what', async () 
   })
 })
 
+it('keeps a branch that gained unmerged commits after the preview', async () => {
+  // Merged when the request is checked, not merged once the sessions have stopped.
+  const git = fakeGit({
+    listWorktrees: vi.fn(async () => worktrees),
+    isBranchMerged: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false),
+  })
+  const { invoke } = await lifecycleSurface(seedState({ nodes, spaces }), { git })
+  const result = await invoke('space.archive', {
+    spaceId: 'review',
+    deleteWorktree: true,
+    deleteBranch: true,
+  })
+  expect(result).toMatchObject({
+    ok: true,
+    value: {
+      changed: true,
+      worktrees: [
+        {
+          removed: true,
+          deletedBranch: null,
+          error: 'Branch review was kept: it gained commits that are not merged.',
+        },
+      ],
+    },
+  })
+  expect(git.removeWorktree).toHaveBeenCalledExactlyOnceWith({
+    repoPath: '/repo',
+    worktreePath: '/trees/review',
+    force: false,
+    deleteBranch: false,
+  })
+})
+
 it('keeps the committed archive when a runtime refuses to stop or Git fails afterwards', async () => {
   const git = fakeGit({
     listWorktrees: vi.fn(async () => worktrees),
@@ -220,4 +253,29 @@ it('keeps the committed archive when a runtime refuses to stop or Git fails afte
   const workspace = await read(store)
   expect(workspace.spaces.map(space => space.id)).toEqual(['other'])
   expect(workspace.spaceArchiveRecords).toHaveLength(1)
+})
+
+it('a preview and the real archive report the same changed value and sessions, managed ones kept', async () => {
+  const git = fakeGit({ listWorktrees: vi.fn(async () => worktrees) })
+  const { store, invoke, killExactSession } = await lifecycleSurface(seedState({ nodes, spaces }), {
+    git,
+  })
+  Object.assign(store, {
+    observeManagedClaudeNode: (nodeId: string) => ({
+      binding: nodeId === 'shell' ? { nodeId } : null,
+    }),
+  })
+  const before = await store.readAppStateRevision()
+  const dry = await invoke('space.archive', { spaceId: 'review', dryRun: true })
+  const sessions = [{ nodeId: 'shell', sessionId: 'pty-shell', kind: 'terminal', kept: true }]
+  expect(dry).toMatchObject({ ok: true, value: { changed: true, dryRun: true, sessions } })
+  expect(await store.readAppStateRevision()).toBe(before)
+
+  const real = await invoke('space.archive', { spaceId: 'review', includingSelf: true })
+  expect(real).toMatchObject({ ok: true, value: { changed: true, dryRun: false, sessions } })
+  expect(killExactSession).not.toHaveBeenCalled()
+  expect(await invoke('space.archive', { spaceId: 'review' })).toMatchObject({
+    ok: false,
+    error: { code: 'space.not_found' },
+  })
 })

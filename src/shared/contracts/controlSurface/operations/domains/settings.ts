@@ -13,6 +13,10 @@ const settingKey = z
   .describe('Setting key, or key.entry for a declared map or object entry')
 const settingValue = z.unknown().describe('New value as JSON; arrays and maps are replaced whole')
 const settingChange = z.strictObject({ key: settingKey, value: settingValue })
+const dryRun = z
+  .boolean()
+  .optional()
+  .describe('Validate and report what would change; nothing is written')
 
 function requireValue<T extends { key: string; value?: unknown }>(change: T) {
   if (change.value === undefined) {
@@ -40,12 +44,17 @@ export const settingsListOperation = defineOperation({
         .describe('Match words in the key, title, section or aliases'),
       section: z.string().max(40).optional().describe('Only settings on this Settings page'),
       changedOnly: z.boolean().optional().describe('Only settings that differ from the default'),
+      detail: z
+        .boolean()
+        .optional()
+        .describe('Return every field per row instead of key, title, section, value and access'),
     }),
   ]),
   normalize: input => ({
     search: input?.search?.trim() || undefined,
     section: input?.section?.trim() || undefined,
     changedOnly: input?.changedOnly === true,
+    detail: input?.detail === true,
   }),
   errors: ['persistence.unavailable'],
 })
@@ -67,13 +76,18 @@ export const settingsSetOperation = defineOperation({
   availability: 'always',
   summary: 'Change one or more settings atomically, refusing values OpenCove would alter',
   input: z.union([
-    settingChange,
+    settingChange.extend({ dryRun }),
     z.strictObject({
       changes: z.array(settingChange).min(1).max(SETTINGS_SET_MAX_CHANGES),
+      dryRun,
     }),
   ]),
-  normalize: input =>
-    'changes' in input ? { changes: input.changes.map(requireValue) } : requireValue(input),
+  normalize: input => {
+    const dry = input.dryRun === true ? { dryRun: true } : {}
+    return 'changes' in input
+      ? { changes: input.changes.map(requireValue), ...dry }
+      : { ...requireValue(input), ...dry }
+  },
   errors: ['persistence.invalid_state', 'persistence.io_failed', 'persistence.unavailable'],
 })
 

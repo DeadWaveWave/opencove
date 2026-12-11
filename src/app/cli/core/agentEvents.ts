@@ -47,7 +47,7 @@ export async function* agentEvents(options: {
       'agent.stream_failed',
       [401, 403].includes(response.status) ? 4 : 1,
       `Agent event stream refused (HTTP ${response.status}).`,
-      'Check the connection and credentials; inspect with opencove agent get.',
+      'Check the connection and credentials, then inspect the agent with agent get.',
     )
   }
   yield* sseFrames(response.body, options.signal, options.onOpen)

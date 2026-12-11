@@ -1,0 +1,138 @@
+import type { CommandContext } from '../core/command'
+import type {
+  GetSpaceResult,
+  ListProjectsResult,
+} from '../../../shared/contracts/dto/controlSurface'
+import type {
+  CanvasNodeSummaryDto,
+  ListNodesResult,
+} from '../../../shared/contracts/dto/nodeControl'
+
+/** Where a list or filtered bulk command looked: one Space, the root canvas, or the whole project. */
+export interface ListScope {
+  project: { id: string; name: string } | null
+  space: { id: string; name: string } | null
+  rootCanvas?: true
+}
+
+export interface ScopedEnvelope {
+  scope: ListScope
+  /** Items that match the same filters in the rest of the caller's project. */
+  elsewhere: number
+}
+
+/** The one line every list help states. */
+export const SCOPE_RULE_HELP =
+  'Scope: your Space; --project @self = whole project. Results name it and count matches elsewhere.'
+
+type Invoke = CommandContext['invoke']
+
+export function isProjectScope(scope: ListScope): boolean {
+  return scope.space === null && scope.rootCanvas !== true
+}
+
+export async function describeScope(
+  invoke: Invoke,
+  target: { projectId: string | null; spaceId: string | null; rootCanvas?: boolean },
+): Promise<ListScope> {
+  let projectId = target.projectId
+  let space: ListScope['space'] = null
+  if (target.spaceId) {
+    const found = (await invoke('space.get', { spaceId: target.spaceId })) as GetSpaceResult
+    space = { id: target.spaceId, name: found.space?.name ?? target.spaceId }
+    projectId ??= found.projectId ?? null
+  }
+  let project: ListScope['project'] = null
+  if (projectId) {
+    const { projects } = (await invoke('project.list', null)) as ListProjectsResult
+    project = { id: projectId, name: projects?.find(item => item.id === projectId)?.name ?? '' }
+  }
+  return { project, space, ...(target.rootCanvas && !space ? { rootCanvas: true as const } : {}) }
+}
+
+/** Count project-wide matches that the scoped result did not include. */
+export function countElsewhere(
+  inScope: ReadonlyArray<{ id: string }>,
+  projectWide: ReadonlyArray<{ id: string }>,
+): number {
+  const seen = new Set(inScope.map(item => item.id))
+  return projectWide.filter(item => !seen.has(item.id)).length
+}
+
+/**
+ * Scope and elsewhere count of a node.list based result. `keep` applies the same client-side
+ * filters (state, title, root canvas) to the project-wide read as to the scoped one.
+ */
+export async function nodeListScope(
+  ctx: Pick<CommandContext, 'invoke'>,
+  result: Pick<ListNodesResult, 'projectId' | 'spaceId'>,
+  scoped: ReadonlyArray<{ id: string }>,
+  query: { kind?: unknown; spawnedByNodeId?: unknown; rootCanvas?: boolean },
+  keep: (nodes: CanvasNodeSummaryDto[]) => CanvasNodeSummaryDto[],
+): Promise<ScopedEnvelope> {
+  const scope = await describeScope(ctx.invoke, {
+    projectId: result.projectId,
+    spaceId: result.spaceId,
+    rootCanvas: query.rootCanvas,
+  })
+  if (isProjectScope(scope) || !scope.project) {
+    return { scope, elsewhere: 0 }
+  }
+  const wide = (await ctx.invoke('node.list', {
+    projectId: scope.project.id,
+    ...(query.kind !== undefined ? { kind: query.kind } : {}),
+    ...(query.spawnedByNodeId !== undefined ? { spawnedByNodeId: query.spawnedByNodeId } : {}),
+  })) as ListNodesResult
+  return { scope, elsewhere: countElsewhere(scoped, keep(wide.nodes ?? [])) }
+}
+
+/** Exact, case-insensitive title match; repeated --title means any of them. */
+export function filterByTitle<T extends { title?: string | null }>(
+  nodes: T[],
+  titles: unknown,
+): T[] {
+  if (titles === undefined) {
+    return nodes
+  }
+  const wanted = new Set([titles].flat().map(title => String(title).toLocaleLowerCase()))
+  return nodes.filter(node => wanted.has((node.title ?? '').toLocaleLowerCase()))
+}
+
+export const titleFilterOption = {
+  type: 'string' as const,
+  valueName: 'text',
+  multiple: true,
+  description: 'Exact title, any case; repeat for any of several',
+}
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`
+}
+
+/** One footer line for -o table: what was listed where, and what the scope left out. */
+export function scopeFooter(value: unknown, count: number, noun: string): string | undefined {
+  const envelope = value as Partial<ScopedEnvelope> | null
+  const scope = envelope?.scope
+  if (!scope) {
+    return undefined
+  }
+  const where = scope.space
+    ? scope.space.name
+    : scope.rootCanvas
+      ? 'the root canvas'
+      : scope.project
+        ? `project ${scope.project.name || scope.project.id}`
+        : 'all projects'
+  const elsewhere = envelope.elsewhere ?? 0
+  return `${plural(count, noun)} in ${where}${
+    elsewhere > 0 ? ` · ${elsewhere} more elsewhere in this project (--project @self)` : ''
+  }`
+}
+
+/** Table footer for node lists: names the kind when every listed node shares one. */
+export function nodeScopeFooter(value: unknown, count: number): string | undefined {
+  const nodes = (value as { nodes?: Array<{ kind?: string }> } | null)?.nodes ?? []
+  const kinds = new Set(nodes.map(node => node.kind))
+  const only = kinds.size === 1 ? [...kinds][0] : undefined
+  return scopeFooter(value, count, only ?? 'node')
+}

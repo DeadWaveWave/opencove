@@ -8,6 +8,7 @@ import {
   canvasArrangeOperation,
   canvasFocusOperation,
 } from '../../../../shared/contracts/controlSurface/operations/domains/canvas'
+import { registerWebsiteLiveViewIntents } from './websiteLiveViewIntents'
 import { registerOperation } from '../registerOperation'
 import {
   nodeManagedClaudeBindingOperation,
@@ -19,6 +20,11 @@ import {
   nodeDeleteOperation,
 } from '../../../../shared/contracts/controlSurface/operations/domains/node'
 import { nodeMoveOperation } from '../../../../shared/contracts/controlSurface/operations/domains/nodeMove'
+import { nodeConvertOperation } from '../../../../shared/contracts/controlSurface/operations/domains/nodeConvert'
+import {
+  websiteControlOperation,
+  websiteNavigateOperation,
+} from '../../../../shared/contracts/controlSurface/operations/domains/website'
 import type { ControlSurface } from '../controlSurface'
 import type { ControlSurfaceContext } from '../types'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
@@ -41,9 +47,12 @@ import {
   listNodesForNodeControl,
   updateNodeForNodeControl,
   moveNodesForNodeControl,
+  convertNodeForNodeControl,
   deleteNodeForNodeControl,
   resolveCanvasFocusTargetForNodeControl,
   arrangeCanvasForNodeControl,
+  controlWebsiteForNodeControl,
+  navigateWebsiteForNodeControl,
   type SpaceLocatorResolverDeps,
 } from '../../../../contexts/workspace/application'
 import { toNodeControlStateStore } from './nodeControlStateStore'
@@ -147,6 +156,7 @@ export function registerNodeControlHandlers(
     )
   }
   const mutationQueue = { current: Promise.resolve() }
+  const websiteIntents = registerWebsiteLiveViewIntents(controlSurface, deps)
   const withDeps = async (ctx: ControlSurfaceContext) => ({
     store: await readStore(),
     locatorDeps: createLocatorDeps(controlSurface, deps.topology, ctx),
@@ -176,6 +186,17 @@ export function registerNodeControlHandlers(
     handle: async (ctx, input) =>
       releaseTask({
         store: toNodeControlStateStore(await deps.getPersistenceStore()),
+        input,
+        now: ctx.now(),
+        authority: ctx.requestAuth?.kind === 'session-grant' ? ctx.requestAuth.grant : undefined,
+        assertActive: ctx.assertActive,
+      }),
+  })
+  registerOperation(controlSurface, nodeConvertOperation, {
+    defaultErrorCode: 'persistence.io_failed',
+    handle: async (ctx, input) =>
+      convertNodeForNodeControl({
+        store: await readStore(),
         input,
         now: ctx.now(),
         authority: ctx.requestAuth?.kind === 'session-grant' ? ctx.requestAuth.grant : undefined,
@@ -305,9 +326,14 @@ export function registerNodeControlHandlers(
           deps.killExactSession,
         )
         return await deleteNodeForNodeControl({
-          store: toNodeControlStateStore(await deps.getPersistenceStore()),
+          store: {
+            ...toNodeControlStateStore(await deps.getPersistenceStore()),
+            observeTerminalRun: deps.terminalRuns?.observe,
+          },
           runtime,
           input,
+          callerNodeId:
+            ctx.requestAuth?.kind === 'session-grant' ? ctx.requestAuth.grant.nodeId : null,
           now: ctx.now(),
           assertActive: ctx.assertActive,
         })
@@ -325,6 +351,30 @@ export function registerNodeControlHandlers(
             assertActive: ctx.assertActive,
           }),
       ),
+  })
+  registerOperation(controlSurface, websiteNavigateOperation, {
+    defaultErrorCode: 'common.unexpected',
+    handle: async (ctx, input) =>
+      queued(mutationQueue, async () =>
+        navigateWebsiteForNodeControl({
+          store: await readStore(),
+          input,
+          dispatch: websiteIntents.dispatch,
+          now: ctx.now(),
+          assertActive: ctx.assertActive,
+        }),
+      ),
+  })
+  registerOperation(controlSurface, websiteControlOperation, {
+    defaultErrorCode: 'common.unexpected',
+    handle: async (ctx, input) =>
+      controlWebsiteForNodeControl({
+        store: await readStore(),
+        input,
+        dispatch: websiteIntents.dispatch,
+        now: ctx.now(),
+        assertActive: ctx.assertActive,
+      }),
   })
   registerOperation(controlSurface, canvasFocusOperation, {
     defaultErrorCode: 'common.unexpected',

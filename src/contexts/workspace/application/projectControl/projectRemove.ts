@@ -91,9 +91,15 @@ export function planProjectRemoval(
           node.id === caller.nodeId || (!!node.sessionId && node.sessionId === caller.sessionId),
       ))
   if (containsCaller && !options.includingSelf) {
-    throw createAppError('project.contains_caller', {
-      debugMessage: `Project "${workspace.name}" contains the node you are running in. Nothing was changed.`,
-      details: { projectId },
+    // Not an authorization failure: the caller may remove it once it says so explicitly.
+    const own = caller?.nodeId ? ` (${caller.nodeId})` : ''
+    throw createAppError('common.invalid_input', {
+      debugMessage: `Project "${workspace.name}" contains your own node${own}; removing it would close you. Nothing was changed. Pass includingSelf (CLI: --including-self) to remove it anyway.`,
+      details: {
+        reason: 'including_self_required',
+        projectId,
+        ...(caller?.nodeId ? { nodeId: caller.nodeId } : {}),
+      },
     })
   }
 
@@ -101,10 +107,15 @@ export function planProjectRemoval(
   for (const node of workspace.nodes) {
     byKind[node.kind] = (byKind[node.kind] ?? 0) + 1
   }
-  // The GUI stops every node session except one a managed Claude binding owns.
+  // The GUI stops every node session except one a managed Claude binding owns. Ownership is read
+  // here, before the commit: the binding is gone once the node is.
+  const managed = new Set(
+    workspace.nodes
+      .filter(node => !!node.sessionId && (options.isManagedNode?.(node.id) ?? false))
+      .map(node => node.id),
+  )
   const runtimeNodes = workspace.nodes.filter(
-    node =>
-      (!!node.sessionId && !options.isManagedNode?.(node.id)) || closerFor(node.kind) !== null,
+    node => (!!node.sessionId && !managed.has(node.id)) || closerFor(node.kind) !== null,
   )
 
   const workspaces = state.workspaces.filter(candidate => candidate.id !== projectId)
@@ -124,7 +135,7 @@ export function planProjectRemoval(
     scope: {
       spaces: workspace.spaces.length,
       nodes: { total: workspace.nodes.length, byKind },
-      sessions: runtimeNodes
+      sessions: workspace.nodes
         .filter(node => !!node.sessionId)
         .map(node => ({
           nodeId: node.id,
@@ -132,6 +143,7 @@ export function planProjectRemoval(
           title: node.title,
           sessionId: node.sessionId as string,
           status: node.status,
+          ...(managed.has(node.id) ? { kept: true } : {}),
         })),
       containsCaller,
     },
@@ -159,7 +171,8 @@ export async function removeProject(options: {
     const state = requireNodeControlState(await options.store.readAppState())
     const plan = planProjectRemoval(state, projectId, planOptions)
     return {
-      changed: false,
+      // What the real run would do: the project leaves the document.
+      changed: true,
       dryRun: true,
       revision: await options.store.readAppStateRevision(),
       id: plan.id,
@@ -191,8 +204,10 @@ export async function removeProject(options: {
   })
 
   const failed: string[] = []
+  // runtimeNodes already excludes managed sessions (read in the plan); every stop has its own
+  // catch, so nothing after the commit can turn a removal that happened into an error.
   const stops = committed.runtimeNodes.map(async node => {
-    if (node.sessionId && !options.store.isManagedNode?.(node.id)) {
+    if (node.sessionId) {
       await Promise.resolve()
         .then(() => options.runtime.killSession(node.sessionId as string))
         .catch(() => {
@@ -224,7 +239,6 @@ export async function removeProject(options: {
       failed,
     },
     activeProjectId: committed.nextState.activeWorkspaceId,
-    warnings:
-      failed.length === 0 ? [] : [`${failed.length} runtime(s) did not stop; see runtimeCleanup.`],
+    warnings: failed.length === 0 ? [] : ['runtime_stop_failed'],
   }
 }

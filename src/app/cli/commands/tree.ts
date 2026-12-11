@@ -23,7 +23,7 @@ const spaceFields = [
   'nodes',
 ]
 
-async function chooseProject(ctx: CommandContext, projects: ListProjectsResult['projects']) {
+export async function chooseProject(ctx: CommandContext, projects: ListProjectsResult['projects']) {
   let projectId = ctx.options.project as string | undefined
   if (projectId === undefined && ctx.options.space !== undefined) {
     projectId = ((await ctx.invoke('space.get', { spaceId: ctx.options.space })) as GetSpaceResult)
@@ -38,17 +38,31 @@ async function chooseProject(ctx: CommandContext, projects: ListProjectsResult['
           'cli.ambiguous',
           6,
           'tree needs --project because several projects exist and no project is implied. Nothing was changed.',
-          'Run "opencove tree --project <name or id>" with one of the candidates.',
+          'Repeat the command with --project and one of the candidates.',
           { candidates: projects.map(({ id, name }) => ({ id, kind: 'project', name })) },
+          undefined,
+          [
+            ...projects.slice(0, 2).map(({ id }) => `opencove tree --project ${id}`),
+            'opencove project list',
+          ],
         )
-      : new CliError('project.not_found', 1, 'No project exists.', 'Run "opencove project add".')
+      : new CliError(
+          'project.not_found',
+          1,
+          'No project exists.',
+          'Ask the user to add a project in OpenCove.',
+        )
   }
   const project = projects.find(candidate => candidate.id === projectId)
   if (!project) {
     throw new CliError(
       'project.not_found',
       1,
-      `Project ${JSON.stringify(projectId)} was not found.`,
+      `Project ${JSON.stringify(projectId)} was not found. Nothing was changed.`,
+      undefined,
+      undefined,
+      undefined,
+      ['opencove project list'],
     )
   }
   return project
@@ -73,7 +87,7 @@ export const treeCommand = defineCommand({
   path: ['tree'],
   summary: 'Show every Space and node of a project as one tree',
   description:
-    'The cheapest way to orient yourself: the project, its Spaces (nested Spaces indented), each Space\'s nodes in reading order, then the root canvas. IDs are prefixes you can paste back as selectors; "← you" marks your own node. Inside OpenCove the project is yours; outside, --project is required when several exist. --space shows one Space and its child Spaces; --depth 1 shows Spaces with node counts only. Read-only. Use -o json for full IDs and frames.',
+    'The cheapest way to orient yourself: the project, its Spaces (nested Spaces indented), each Space\'s nodes in reading order, then the root canvas. IDs are prefixes you can paste back as selectors; "← you" marks your own node. Inside OpenCove the project is yours; outside, --project is required when several exist. --space shows one Space and its child Spaces; --depth 1 shows Spaces with node counts only. Read-only. With more than 60 rows the text shows one count line per Space; --full lists every node. Use -o json for full IDs and frames.',
   connect: true,
   options: {
     project: {
@@ -81,6 +95,8 @@ export const treeCommand = defineCommand({
       selector: 'project',
       valueName: 'selector',
       description: 'Project to show; defaults to yours inside OpenCove',
+      // An explicit --space names its own project; your project must not hide it.
+      defaultSelfUnless: ['space'],
     },
     space: {
       type: 'string',
@@ -88,6 +104,10 @@ export const treeCommand = defineCommand({
       valueName: 'selector',
       description: 'Show only this Space and its child Spaces',
       defaultSelf: false,
+    },
+    full: {
+      type: 'boolean',
+      description: 'List every node even when the tree has more than 60 rows',
     },
     depth: {
       type: 'number',
@@ -102,7 +122,8 @@ export const treeCommand = defineCommand({
     }
   },
   buildInput: () => null,
-  textOutput: result => treeText(result as TreeResult),
+  textOutput: (result, { options }) =>
+    treeText(result as TreeResult, { full: options.full === true }),
   render: {
     fields: [
       'project',

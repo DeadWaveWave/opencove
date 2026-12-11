@@ -15,6 +15,14 @@ import {
 import { reportNodeFrame } from './nodeFrame'
 import { nodeGetOutput } from './outputContracts'
 import { data, stringOption } from './nodes'
+import {
+  bulkExitCode,
+  bulkFilterOptions,
+  bulkOutput,
+  FILTER_KEYS_WITHOUT_TITLE,
+  isBulk,
+} from './bulkSelection'
+import { executeBulkUpdate, validateBulkUpdate } from './nodeUpdateBulk'
 
 /** Options every kind accepts, then the data options that belong to one kind (none: no data). */
 const commonKeys = ['title', 'frame', 'x', 'y', 'width', 'height', 'color', 'allow-overlap']
@@ -27,8 +35,15 @@ const kindKeys: Record<ManagedCanvasNodeKind, string[]> = {
 }
 const updatableKinds = Object.keys(kindKeys) as ManagedCanvasNodeKind[]
 
+const bulkFilterKeys = [...FILTER_KEYS_WITHOUT_TITLE, 'dry-run']
+
 const options: Record<string, OptionSpec> = {
-  node: stringOption('Node ID', true),
+  node: {
+    ...stringOption('Node ID'),
+    multiple: true,
+    description: 'Select a node; repeat for several (--color, --width, --height, --pinned only)',
+    conflicts: [...FILTER_KEYS_WITHOUT_TITLE],
+  },
   title: {
     ...stringOption('Title'),
     description: 'Set the node title (agent/terminal: a fixed window name)',
@@ -53,10 +68,8 @@ const options: Record<string, OptionSpec> = {
   'clear-tags': { type: 'boolean', description: 'Task: remove all tags', conflicts: ['tag'] },
   url: { ...stringOption('URL'), description: 'Website: set the address' },
   pinned: {
-    type: 'string',
-    valueName: 'true|false',
-    choices: ['true', 'false'],
-    description: 'Website: keep the website pinned',
+    type: 'boolean',
+    description: 'Website: pin the website; --no-pinned unpins it',
   },
   'session-mode': {
     ...stringOption('Session mode'),
@@ -72,7 +85,15 @@ const options: Record<string, OptionSpec> = {
   ...geometryOptions,
   color: colorOption,
   'allow-overlap': allowOverlapOption,
+  ...bulkFilterOptions(updatableKinds, 'update', { title: false }),
+  'dry-run': { type: 'boolean', description: 'Report what would change without writing' },
 }
+
+/** Several targets, a filter or a dry run take the bulk form and its per-target rows. */
+const bulkForm = (o: Record<string, unknown>) =>
+  isBulk(o, { title: false }) || o.node === undefined || o['dry-run'] === true
+
+const bulkRender = bulkOutput()
 
 function optionList(keys: string[]) {
   return keys.map(key => `--${key}`).join(', ')
@@ -89,7 +110,11 @@ function assertOptionsApply(kind: string, given: Record<string, unknown>, nodeId
   }
   const allowed = new Set([...commonKeys, ...kindKeys[kind as ManagedCanvasNodeKind]])
   const foreign = Object.keys(options).filter(
-    key => key !== 'node' && given[key] !== undefined && !allowed.has(key),
+    key =>
+      key !== 'node' &&
+      given[key] !== undefined &&
+      !allowed.has(key) &&
+      !(bulkFilterKeys as string[]).includes(key),
   )
   if (foreign.length) {
     usage(
@@ -103,20 +128,34 @@ export const nodeUpdateCommand = defineCommand({
   path: ['node', 'update'],
   summary: 'Update any canvas node; its kind is read from the node',
   description:
-    'Reads the node, then updates it with the options that apply to its kind; options of other kinds are refused before anything is written. Geometry never changes membership: coordinates whose Space growth would overlap a sibling Space are refused unless --allow-overlap; use "opencove node move" to change Space. "node update <kind>" keeps working.',
+    'Reads the node, then updates it with the options that apply to its kind; options of other kinds are refused before anything is written. Geometry never changes membership: coordinates whose Space growth would overlap a sibling Space are refused unless --allow-overlap; use "opencove node move" to change Space. Several nodes (repeat --node, or a filter with --all) share --color, --width, --height, --pinned and --dry-run, and report one row per node (exit 1 if any failed).',
   examples: [
     'opencove node update --node node-123 --title "Review"',
     'opencove node update --node node-123 --x 200 --y 120 --width 360',
-    'opencove node update --node node-123 --color green',
+    'opencove node update --kind task --state todo --color red --all',
   ],
   connect: true,
   operation: 'node.update',
   serverValidation: true,
   options,
   render: nodeGetOutput,
+  selectRender: ({ options: o }) => (bulkForm(o) ? bulkRender : nodeGetOutput),
+  exitCode: bulkExitCode,
+  // Frame combinations need no Worker: a bad one is a usage error (exit 2), not unreachable.
+  // Options of another kind are refused in execute, once the node's kind is read.
+  validateBeforeConnect: ({ options: o }) => {
+    if (bulkForm(o)) {
+      validateBulkUpdate(o)
+      return
+    }
+    requestedFrame(o)
+  },
   async execute(ctx) {
     const o = ctx.options
-    const nodeId = String(o.node)
+    if (bulkForm(o)) {
+      return executeBulkUpdate(ctx)
+    }
+    const nodeId = String([o.node].flat()[0])
     const { node } = (await ctx.invoke('node.get', { nodeId })) as GetNodeResult
     assertOptionsApply(node.kind, o, nodeId)
     const kind = node.kind as ManagedCanvasNodeKind

@@ -120,8 +120,16 @@ describe('canvas.arrange', () => {
     const before = await store.readAppStateRevision()
 
     const dry = await arrange({ projectId: 'project-1', dryRun: true })
-    expect(dry.value).toMatchObject({ changed: false, dryRun: true, revision: before })
-    expect(dry.value?.moved.length).toBeGreaterThan(0)
+    // A preview reports what WOULD change; nothing is written.
+    expect(dry.value).toMatchObject({ changed: true, dryRun: true, revision: before })
+    expect(dry.value?.nodes.length).toBeGreaterThan(0)
+    for (const node of dry.value?.nodes ?? []) {
+      expect(node).toMatchObject({
+        changed: true,
+        kind: expect.any(String),
+        title: expect.any(String),
+      })
+    }
     expect(await store.readAppStateRevision()).toBe(before)
 
     const first = await arrange({ projectId: 'project-1' })
@@ -130,17 +138,25 @@ describe('canvas.arrange', () => {
       dryRun: false,
       projectId: 'project-1',
       spaceId: null,
-      moved: dry.value?.moved,
+      nodes: dry.value?.nodes,
       spaces: dry.value?.spaces,
       warnings: [],
     })
     expect(first.value?.revision).toBe(before + 1)
     expect(await store.readAppStateRevision()).toBe(before + 1)
 
+    const settledPreview = await arrange({ projectId: 'project-1', dryRun: true })
+    expect(settledPreview.value).toMatchObject({
+      changed: false,
+      dryRun: true,
+      nodes: [],
+      revision: before + 1,
+    })
+
     const second = await arrange({ projectId: 'project-1' })
     expect(second.value).toMatchObject({
       changed: false,
-      moved: [],
+      nodes: [],
       spaces: [],
       revision: before + 1,
     })
@@ -150,8 +166,8 @@ describe('canvas.arrange', () => {
     const { arrange } = await createHarness()
     const inSpace = await arrange({ spaceId: 'space-1' })
     expect(inSpace.value).toMatchObject({ projectId: 'project-1', spaceId: 'space-1' })
-    for (const move of inSpace.value?.moved ?? []) {
-      expect(move.nodeId).toBe('node-3')
+    for (const move of inSpace.value?.nodes ?? []) {
+      expect(move.id).toBe('node-3')
     }
 
     expect((await arrange({ spaceId: 'space-missing' })).error?.code).toBe('space.not_found')

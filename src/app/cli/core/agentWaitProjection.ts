@@ -1,3 +1,4 @@
+import { shellWord } from './shellWord'
 import type { AgentRunEvent, AgentRunSnapshot } from '../../../shared/contracts/dto/agentRunState'
 import { agentRunSnapshotSchema } from '../../../shared/contracts/dto/agentRunStateSchema'
 import { AgentWaitReconciliation } from './agentWaitEvidence'
@@ -65,7 +66,10 @@ export class AgentWaitProjection {
         'agent.not_running',
         1,
         `No agent run state for node ${nodeId}.`,
-        'Run opencove node get --node <selector> and start or resume its agent session.',
+        'Check the node, then start or resume its agent session.',
+        undefined,
+        undefined,
+        [`opencove node get --node ${shellWord(nodeId)}`],
       )
     }
   }

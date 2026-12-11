@@ -22,8 +22,16 @@ mounts are currently unsupported.
 With `--in`, creation uses the selected parent Space. `--project` optionally narrows
 the parent lookup. Children inherit their parent’s directory, so `--directory`
 cannot accompany `--in`. Repeat `--move` to move direct members of the parent into
-the child. Duplicate node selections are moved once. Root-canvas nodes cannot be
-moved into a new top-level Space with this command; `--move` requires `--in`.
+the child. Duplicate node selections are moved once.
+
+Without `--in`, `--move` groups nodes into the new top-level Space in one write, like
+Create Space in OpenCove: root-canvas nodes are wrapped where they are (their bounding
+box plus 24 units of padding, at least the minimum Space size; nodes do not move), and
+nodes inside other Spaces are moved in with `node move --to` rules. A wrap that would
+newly overlap a sibling Space is refused with `layout.would_overlap` unless
+`--allow-overlap`; `--dry-run` reports the rectangle and membership without saving.
+The result adds `wrappedNodeIds` (wrapped in place), `movedNodeIds` (moved in from
+other Spaces) and `warnings`, plus `dryRun: true` for a dry run.
 
 For a child, `--frame '{"x":100,"y":100,"width":600,"height":400}'` requests a full
 canvas boundary. Without a frame, the Worker encloses the moved nodes with padding,
@@ -63,8 +71,7 @@ mount 内已存在的本地绝对目录，符号链接也不能越界；省略�
 
 指定 `--in` 可在父 Space 内创建子 Space，`--project` 可缩小父 Space 的查找范围。
 子 Space 继承父目录，不能同时指定 `--directory`。重复使用 `--move` 可移入多个父
-Space 的直属节点，相同节点只移动一次。目前不能将 root-canvas 节点移入新建顶层
-Space，因此 `--move` 必须与 `--in` 配合使用。
+Space 的直属节点，相同节点只移动一次。不带 `--in` 时，`--move` 像 OpenCove 的“创建 Space”一样把节点编入新的顶层 Space（根画布节点原地包围，其它 Space 中的节点按 `node move --to` 规则移入），重叠时返回 `layout.would_overlap`，除非 `--allow-overlap`。
 
 子 Space 的 `--frame` 接受完整的 `{x,y,width,height}` JSON 对象。不指定时，边界
 优先包围所选节点并留出间距；没有所选节点时，在父 Space 中心使用 420×300 的边界。
@@ -101,13 +108,20 @@ member of the selected Space. The Worker resolves parentage; moving never change
 
 ```sh
 opencove space update --space @self --name "Review"
-opencove space update --space "Review" --frame '{"width":1200,"height":800}'
-opencove space update --space space-123 --frame '{"x":100,"y":200}'
+opencove space update --space "Review" --width 1200 --height 800
+opencove space update --space "Review" --grow 100 --dry-run
 opencove space update --space "Review" --color green
 ```
 
 Select a Space explicitly with `--space`; the same selectors as `space get` apply.
-Supply at least one of `--name`, `--color` and `--frame`. `--color` takes a label
+Supply at least one of `--name`, `--color`, `--x/--y/--width/--height` (any subset;
+`--frame <json>` is the legacy spelling) and `--grow <n>` (every side moves outward by
+n). A Space also grows by itself when nodes are added to it. A boundary that newly
+overlaps a sibling Space is refused with `layout.would_overlap` (with `next`) unless
+`--allow-overlap`. `--dry-run` reports `changed` as what would change, writes nothing
+and keeps the revision. The result adds `changed`, `dryRun`, `revision`, `from` and
+`to` (the boundary before and after) and `warnings`; an update that changes nothing
+does not write. `--color` takes a label
 color (gray, red, orange, yellow, green, blue, purple) or `none` to clear it; the
 result then includes `labelColor` (null when cleared). Names follow `space create`: surrounding
 whitespace is removed and blank names are rejected. A frame accepts any nonempty
@@ -192,16 +206,17 @@ the canvas, the active project moves to the first remaining one when it was the 
 its task templates and roles are dropped. Terminal and agent sessions are stopped, except an agent
 whose Claude session OpenCove manages, as in the app. Files on disk, project mounts and approved
 folders are never touched, so `scope.mounts` lists mounts that stay behind. Removing the last
-project is allowed. `--dry-run` returns the same result with `changed: false, dryRun: true` and
-`scope: {spaces, nodes: {total, byKind}, sessions, mounts, containsCaller}`, and writes nothing.
-`sessions` lists `{nodeId, kind, title, sessionId, status}` for each session that would get a stop
-request.
+project is allowed. `--dry-run` returns the same result with `changed: true, dryRun: true` (what
+the removal would change) and `scope: {spaces, nodes: {total, byKind}, sessions, mounts,
+containsCaller}`, and writes nothing. `sessions` lists `{nodeId, kind, title, sessionId, status}`
+for each session in the project; a managed Claude session that is left running has `kept: true`.
 
 The removal is one atomic write; sessions are stopped after it commits. A session that refuses to
 stop does not undo the removal: the result carries `runtimeCleanup: {attempted, ok, failed}` with the
 session or node IDs that did not stop and a warning, and a notice goes to stderr. A project that
-contains your own terminal is refused with `project.contains_caller` and "Nothing was changed",
-unless you pass `--including-self`, which also ends your terminal. `--dry-run` applies the same
+contains your own terminal is refused with `common.invalid_input` (exit 2, `details.reason:
+"including_self_required"`), "Nothing was changed" and `next` holding your command with
+`--including-self` added, unless you pass `--including-self`, which also ends your terminal. `--dry-run` applies the same
 check. A removal cannot be undone; re-adding the folder creates a new, empty project.
 
 ## Create a worktree from a chosen base or an existing branch
@@ -227,7 +242,7 @@ already checked out in another worktree (`Branch "x" is already checked out at <
 名称首尾空白、拒绝空名称，相同名称返回 `changed: false` 且不写入；`project remove` 与应用中的
 “移除项目”一致：项目、其 Space 与节点从画布移除，终端与 agent 会话被停止，磁盘文件、mounts 与
 已批准目录保持不变。`--dry-run` 只报告范围，不写入。包含你自己终端的项目会被拒绝（
-`project.contains_caller`），除非传入 `--including-self`。移除一经提交即生效；个别会话未能停止时，
+`common.invalid_input`，`details.reason: "including_self_required"`，退出码 2），除非传入 `--including-self`。移除一经提交即生效；个别会话未能停止时，
 结果中的 `runtimeCleanup.failed` 会列出，项目仍已移除。
 
 ## 选择基准或使用已有分支创建 worktree
@@ -254,16 +269,20 @@ then below, left and above, with a 24-unit gap, and takes the first position tha
 overlaps no sibling Space; `@self` and `@parent` select nodes.
 
 `--to <space>` nests the Space in another Space and `--root-canvas` makes it
-top-level; without a placement it keeps its position. A Space cannot move into
+top-level; without a placement it keeps its position when that position is free;
+an un-nested Space that would overlap its former parent lands beside it instead. A Space cannot move into
 itself or into a Space inside it. The new parent and its ancestors grow (12 units
 of padding) to contain it; the former parent keeps its size. Directory, mount and
 worktree bindings are not changed, and a move that would put a Space Worktree
 inside another Space Worktree is refused.
 
-A move whose result newly overlaps a sibling Space (same parent, or both on the
-root canvas; touching edges and parent/child containment do not count) fails with
-`layout.would_overlap` (exit 1) and changes nothing. `--allow-overlap` accepts it
-and returns `warnings: ["space_overlap"]`. A move that changes nothing returns
+A move with explicit coordinates (`--x/--y`, `--by`) whose result newly overlaps a
+sibling Space (same parent, or both on the root canvas; touching edges and
+parent/child containment do not count; a Space without a stored rect counts by its
+members' bounds) fails with `layout.would_overlap` (exit 1, `next` with a `--near` or
+destination-only placement) and changes nothing. `--allow-overlap` accepts it and
+returns `warnings: ["space_overlap"]`. Automatic placement (`--near`, a plain `--to`
+or `--root-canvas`) never refuses; it warns when it could not avoid an overlap. A move that changes nothing returns
 `changed: false` without a write; `--dry-run` reports the result without saving.
 
 The result is `{changed, revision, dryRun, id, name, projectId, parentSpaceId,

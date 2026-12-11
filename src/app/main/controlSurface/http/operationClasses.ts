@@ -10,7 +10,11 @@ export type OperationId = (typeof CONTROL_SURFACE_OPERATIONS)[number]['id']
  * - `coordinate`: work between agents (prompts, task claims).
  * - `configure`: what a person can configure in the GUI (plugins, preferences).
  * - `human`: decisions only a person makes (approving folders, endpoints, mounts, Worker and
- *   web access, making new plugin code run, typing into another session).
+ *   web access, typing into another session).
+ *
+ * Making new plugin code run is human-only too, but whether a plugin call does that depends on its
+ * input and the plugin's state (enable vs disable; publishing over an enabled vs a disabled
+ * plugin), so those operations are `configure` with a constraint in `sessionGrantPolicy.ts`.
  * - `internal`: OpenCove's own plumbing (sync documents, maintenance, observation, debugging).
  *
  * The record is exhaustive over the operation registry: a new operation without a class fails
@@ -34,6 +38,9 @@ export const OPERATION_CLASSES = {
   'agent.list': 'read',
   'agent.listSessions': 'read',
   'agent.prompt': 'coordinate',
+  'agent.reload': 'runtime',
+  'agent.reload.claim': 'internal',
+  'agent.reload.complete': 'internal',
   'auth.issueWebSessionTicket': 'human',
   'canvas.arrange': 'canvas',
   'canvas.focus': 'canvas',
@@ -94,6 +101,7 @@ export const OPERATION_CLASSES = {
   'mount.promote': 'human',
   'mount.remove': 'human',
   'mountTarget.resolve': 'read',
+  'node.convert': 'canvas',
   'node.create': 'canvas',
   'node.delete': 'canvas',
   'node.get': 'read',
@@ -107,20 +115,20 @@ export const OPERATION_CLASSES = {
   'plugin.command.run': 'configure',
   'plugin.details': 'read',
   'plugin.discover': 'configure',
-  'plugin.git.apply': 'human',
+  'plugin.git.apply': 'configure',
   'plugin.git.check': 'configure',
   'plugin.git.install': 'configure',
-  'plugin.git.update': 'human',
+  'plugin.git.update': 'configure',
   'plugin.host.request': 'internal',
   'plugin.install': 'configure',
   'plugin.invoke': 'internal',
   'plugin.list': 'read',
   'plugin.preferences.get': 'read',
   'plugin.preferences.set': 'configure',
-  'plugin.reload': 'human',
+  'plugin.reload': 'configure',
   'plugin.repository.details': 'configure',
-  'plugin.rollback': 'human',
-  'plugin.setEnabled': 'human',
+  'plugin.rollback': 'configure',
+  'plugin.setEnabled': 'configure',
   'plugin.sidebar.items': 'internal',
   'plugin.skill.get': 'read',
   'plugin.source': 'read',
@@ -128,7 +136,7 @@ export const OPERATION_CLASSES = {
   'plugin.storage.set': 'configure',
   'plugin.uninstall': 'configure',
   'plugin.view.close': 'canvas',
-  'plugin.view.open': 'configure',
+  'plugin.view.open': 'internal',
   'plugin.view.preferences.get': 'read',
   'plugin.view.preferences.set': 'configure',
   'plugin.view.setTitle': 'canvas',
@@ -187,6 +195,9 @@ export const OPERATION_CLASSES = {
   'task.claim': 'coordinate',
   'task.release': 'coordinate',
   'terminal.send': 'runtime',
+  'website.control': 'runtime',
+  'website.navigate': 'canvas',
+  'website.liveView.ack': 'internal',
   'worker.config.get': 'human',
   'worker.config.set': 'human',
   'worker.maintenance.acquire': 'internal',

@@ -116,3 +116,55 @@ it('explains fixed members, frame adjustments and moving contents with space mov
   expect(f.out()).toContain('To move a space together with its contents, use opencove space move')
   expect(f.fetch).not.toHaveBeenCalled()
 })
+
+it('takes geometry the way node update does, with --allow-overlap and --dry-run', async () => {
+  const f = fixture()
+  expect(
+    await run(
+      [
+        'space',
+        'update',
+        '--space',
+        '@self',
+        '--x',
+        '100',
+        '--width',
+        '900',
+        '--allow-overlap',
+        '--dry-run',
+      ],
+      f.io,
+    ),
+  ).toBe(0)
+  expect(f.requests.find(r => r.id === 'space.update')?.payload).toEqual({
+    spaceId: space.id,
+    frame: { x: 100, width: 900 },
+    allowOverlap: true,
+    dryRun: true,
+  })
+})
+
+it('grows every side by --grow', async () => {
+  const f = fixture()
+  expect(await run(['space', 'update', '--space', '@self', '--grow', '40'], f.io)).toBe(0)
+  expect(f.requests.find(r => r.id === 'space.update')?.payload).toEqual({
+    spaceId: space.id,
+    grow: 40,
+  })
+})
+
+it.each([
+  ['--grow', '40', '--width', '5'],
+  ['--grow', '0'],
+  ['--frame', '{"x":1}', '--x', '1'],
+])('rejects conflicting geometry before connecting: %j', async (...args) => {
+  const f = fixture()
+  expect(await run(['space', 'update', '--space', '@self', ...args], f.io)).toBe(2)
+  expect(f.requests.find(r => r.id === 'space.update')).toBeUndefined()
+})
+
+it('says that a space grows by itself when nodes are added', async () => {
+  const f = fixture()
+  expect(await run(['space', 'update', '--help'], f.io)).toBe(0)
+  expect(f.out()).toContain('grows by itself')
+})

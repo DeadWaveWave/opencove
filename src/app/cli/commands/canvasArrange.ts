@@ -29,8 +29,8 @@ export const canvasArrangeCommand = defineCommand({
     },
   },
   render: declaredOutput(
-    ['changed', 'revision', 'projectId', 'spaceId', 'dryRun', 'moved', 'spaces', 'warnings'],
-    { changed: true, revision: 42, projectId: 'project-123', spaceId: null, moved: [] },
+    ['changed', 'revision', 'projectId', 'spaceId', 'dryRun', 'nodes', 'spaces', 'warnings'],
+    { changed: true, revision: 42, projectId: 'project-123', spaceId: null, nodes: [] },
   ),
   examples: [
     'opencove canvas arrange',
@@ -41,7 +41,8 @@ export const canvasArrangeCommand = defineCommand({
     if (o.space === undefined && o.project === undefined) {
       usage(
         'Supply --project or --space to choose what to arrange. Nothing was changed.',
-        'Run "opencove project list" to find a project.',
+        undefined,
+        ['opencove project list', 'opencove space list'],
       )
     }
     // A Space names its own project; sending both could only disagree.

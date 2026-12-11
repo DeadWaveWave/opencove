@@ -218,9 +218,15 @@ export async function archiveSpace(options: {
       title: node.title,
       spaceId: scope.spaces.find(space => space.nodeIds.includes(node.id))!.id,
     })),
-    sessions: scope.nodes
-      .filter(node => node.sessionId)
-      .map(node => ({ nodeId: node.id, sessionId: node.sessionId!, kind: node.kind })),
+    // Read before the write, as node delete does: ownership is gone once the node is.
+    sessions: sessionSummaries(
+      scope.nodes,
+      new Set(
+        scope.nodes
+          .filter(node => node.sessionId && (options.store.isManagedNode?.(node.id) ?? false))
+          .map(node => node.id),
+      ),
+    ),
     worktrees: inspected.worktrees,
     wouldLose: inspected.wouldLose,
     requiresIncludingSelf: containsSelf(scope.nodes),
@@ -228,7 +234,8 @@ export async function archiveSpace(options: {
   }
   if (input.dryRun) {
     return {
-      changed: false,
+      // What the real run would do: an archive always removes the Space.
+      changed: true,
       revision,
       dryRun: true,
       archiveRecordId: null,
@@ -317,13 +324,23 @@ export async function archiveSpace(options: {
       title: node.title,
       spaceId: committed.spaces.find(space => space.nodeIds.includes(node.id))!.id,
     })),
-    sessions: committed.removed
-      .filter(node => node.sessionId)
-      .map(node => ({ nodeId: node.id, sessionId: node.sessionId!, kind: node.kind })),
+    sessions: sessionSummaries(committed.removed, new Set(committed.managedNodeIds)),
     worktrees,
     runtimeCleanup,
     warnings,
   }
+}
+
+/** Sessions in scope; a managed Claude session is kept running and marked `kept`. */
+function sessionSummaries(nodes: WorkerSpaceArchiveScope['nodes'], managed: ReadonlySet<string>) {
+  return nodes
+    .filter(node => node.sessionId)
+    .map(node => ({
+      nodeId: node.id,
+      sessionId: node.sessionId!,
+      kind: node.kind,
+      ...(managed.has(node.id) ? { kept: true } : {}),
+    }))
 }
 
 function selfError(callerNodeId: string) {
@@ -367,18 +384,31 @@ async function removeWorktrees(
       continue
     }
     try {
+      // The preview ran before the sessions stopped: an agent may have committed since. Without
+      // an explicit discard the branch is deleted only if it is still merged at this point.
+      const keepBranch =
+        worktree.deleteBranch &&
+        worktree.branch !== null &&
+        input.discardUncommitted !== true &&
+        // eslint-disable-next-line no-await-in-loop -- Branch checks run once per worktree, in order.
+        (await git.isBranchMerged(repoPath, worktree.branch)) !== true
       // eslint-disable-next-line no-await-in-loop -- Git worktree removal is serialized per repo.
       const removed = await git.removeWorktree({
         repoPath,
         worktreePath: worktree.path,
         force: input.discardUncommitted === true,
-        deleteBranch: worktree.deleteBranch,
+        deleteBranch: worktree.deleteBranch && !keepBranch,
       })
+      const branchError = keepBranch
+        ? `Branch ${worktree.branch} was kept: it gained commits that are not merged.`
+        : removed.branchDeleteError
+          ? errorMessage(removed.branchDeleteError)
+          : null
       result.push({
         ...worktree,
         removed: true,
         deletedBranch: removed.deletedBranchName,
-        ...(removed.branchDeleteError ? { error: errorMessage(removed.branchDeleteError) } : {}),
+        ...(branchError ? { error: branchError } : {}),
       })
     } catch (error) {
       result.push({ ...worktree, removed: false, error: errorMessage(error) })

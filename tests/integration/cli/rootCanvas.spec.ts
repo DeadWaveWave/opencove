@@ -6,6 +6,8 @@ import { run } from '../../../src/app/cli/core/run'
 import type { CliIo } from '../../../src/app/cli/core/io'
 import { createControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
 import { registerNodeControlHandlers } from '../../../src/app/main/controlSurface/handlers/nodeControlHandlers'
+import { registerProjectHandlers } from '../../../src/app/main/controlSurface/handlers/projectHandlers'
+import { registerSpaceHandlers } from '../../../src/app/main/controlSurface/handlers/spaceHandlers'
 import { createWorkerTopologyStore } from '../../../src/app/main/controlSurface/topology/topologyStore'
 import type { CreateNodeResult } from '../../../src/shared/contracts/dto/nodeControl'
 import type { NodeControlAppState } from '../../../src/contexts/workspace/application/nodeControl/nodeControlState'
@@ -35,6 +37,9 @@ it('joins CLI target selection to Worker membership, placement and persistence w
     await topology.createMount({ projectId: 'project', endpointId: 'local', rootPath: root })
     const surface = createControlSurface()
     registerNodeControlHandlers(surface, { topology, getPersistenceStore: async () => store })
+    // A list names its scope: it also reads the Space and the project list.
+    registerProjectHandlers(surface, async () => store)
+    registerSpaceHandlers(surface, async () => store)
     const ctx = { now: () => new Date(), requestAuth: undefined as RequestAuth | undefined }
     const seed = await surface.invoke(ctx, {
       kind: 'command',

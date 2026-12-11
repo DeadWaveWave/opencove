@@ -23,6 +23,7 @@ import { systemOperations } from './domains/system'
 import { workerOperations } from './domains/worker'
 import { workspaceOperations } from './domains/workspace'
 import { worktreeOperations } from './domains/worktree'
+import { websiteOperations } from './domains/website'
 export const CONTROL_SURFACE_OPERATIONS = Object.freeze([
   ...activityOperations,
   ...agentOperations,
@@ -49,6 +50,7 @@ export const CONTROL_SURFACE_OPERATIONS = Object.freeze([
   ...workerOperations,
   ...workspaceOperations,
   ...worktreeOperations,
+  ...websiteOperations,
 ] as const)
 const byId = new Map<string, (typeof CONTROL_SURFACE_OPERATIONS)[number]>()
 for (const operation of CONTROL_SURFACE_OPERATIONS) {

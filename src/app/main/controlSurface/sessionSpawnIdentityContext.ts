@@ -21,7 +21,5 @@ export const canvasSpawnOperations = new Set([
 /** IDs only: the resident primer never receives titles or other user-controlled text. */
 export function localCanvasResidentContext(): ResidentContext {
   const identity = canvasSpawnIdentity.getStore()
-  return identity?.nodeId && !identity.delegated
-    ? { nodeId: identity.nodeId, spaceId: identity.spaceId, projectId: identity.projectId }
-    : 'none'
+  return identity?.nodeId && !identity.delegated ? { nodeId: identity.nodeId } : 'none'
 }

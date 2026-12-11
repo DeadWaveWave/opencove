@@ -72,7 +72,10 @@ describe('planProjectRemoval', () => {
       total: 4,
       byKind: { terminal: 1, agent: 1, website: 1, note: 1 },
     })
-    expect(plan.scope.sessions.map(session => session.nodeId)).toEqual(['shell'])
+    expect(plan.scope.sessions.map(session => [session.nodeId, session.kept ?? false])).toEqual([
+      ['shell', false],
+      ['claude', true],
+    ])
     expect(plan.runtimeNodes.map(item => item.id)).toEqual(['shell', 'site'])
   })
 
@@ -98,7 +101,13 @@ describe('planProjectRemoval', () => {
         ...options,
         caller: { projectId: 'x', nodeId: 'plain', sessionId: 'x' },
       }),
-    ).toThrow(expect.objectContaining({ code: 'project.contains_caller' }))
+    ).toThrow(
+      expect.objectContaining({
+        code: 'common.invalid_input',
+        details: { reason: 'including_self_required', projectId: 'a', nodeId: 'plain' },
+        debugMessage: expect.stringContaining('contains your own node'),
+      }),
+    )
     expect(input.workspaces).toHaveLength(3)
   })
 })

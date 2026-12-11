@@ -10,7 +10,12 @@ import {
 } from '../../../src/app/main/controlSurface/controlSurfaceHttpRequestHandler'
 import { WebSessionManager } from '../../../src/app/main/controlSurface/http/webSessionManager'
 import { SessionGrantRegistry } from '../../../src/app/main/controlSurface/http/sessionGrantRegistry'
-import type { GrantControl } from '../../../src/app/main/controlSurface/http/sessionGrantControlLevel'
+import {
+  grantControlMatters,
+  type GrantControl,
+} from '../../../src/app/main/controlSurface/http/sessionGrantControlLevel'
+import { sessionGrantRule } from '../../../src/app/main/controlSurface/http/sessionGrantPolicy'
+import { CONTROL_SURFACE_OPERATIONS } from '../../../src/shared/contracts/controlSurface/operations'
 import { registerSystemHandlers } from '../../../src/app/main/controlSurface/handlers/systemHandlers'
 
 function fixture() {
@@ -21,6 +26,14 @@ function fixture() {
     kind: 'command',
     validate: x => x,
     handle: store,
+    defaultErrorCode: 'common.unexpected',
+  })
+  surface.register('agent.reload', {
+    kind: 'command',
+    validate: x => x,
+    handle: ctx => ({
+      level: ctx.requestAuth?.kind === 'session-grant' ? ctx.requestAuth.control?.level : null,
+    }),
     defaultErrorCode: 'common.unexpected',
   })
   surface.register('node.list', {
@@ -135,6 +148,27 @@ it('reads the level on each configure request and refuses it after a person turn
   })
   expect(f.store).toHaveBeenCalledOnce()
   expect(f.readGrantControl).toHaveBeenCalledTimes(2)
+})
+
+it('hands the level to agent.reload, whose reach is wider at the Operator level', async () => {
+  const f = fixture()
+  expect(await f.call('agent.reload', 'command', { nodeId: 'other-agent' })).toEqual({
+    level: 'operator',
+  })
+  f.setControl({ level: 'collaborator', setting: 'collaborator' })
+  expect(await f.call('agent.reload', 'command', { nodeId: 'other-agent' })).toEqual({
+    level: 'collaborator',
+  })
+})
+
+it('resolves the level for every constrained operation whose rule names a level', () => {
+  const named = CONTROL_SURFACE_OPERATIONS.map(operation => operation.id).filter(id => {
+    const rule = sessionGrantRule(id, 'operator')
+    return rule.access === 'constrained' && /operator level/i.test(rule.reason)
+  })
+  // The handler of such an operation reads the level, so admission must have resolved it.
+  expect(named).toContain('agent.reload')
+  expect(named.filter(id => !grantControlMatters(id))).toEqual([])
 })
 
 it('does not read the level for an operation it cannot change', async () => {

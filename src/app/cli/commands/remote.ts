@@ -22,6 +22,7 @@ export function mapped(
   return defineCommand({
     path: path.split(' '),
     ...(operation === 'worktree.create' ? { quietIdPath: 'worktree.path' } : {}),
+    ...(operation === 'mount.create' ? { quietIdPath: 'mount.mountId' } : {}),
     operation,
     summary,
     render: remoteOutputs[operation],
@@ -160,10 +161,9 @@ const registerInput = register.buildInput!
 register.buildInput = args => {
   const port = Number(args.options.port)
   if (port <= 0 || port > 65535) {
-    usage(
-      'Invalid --port: expected a number from 1 to 65535',
-      'Run "opencove endpoint register --help" to see its options.',
-    )
+    usage('Invalid --port: expected a number from 1 to 65535', undefined, [
+      'opencove endpoint register --help',
+    ])
   }
   return registerInput(args)
 }

@@ -52,6 +52,7 @@ export async function renameProject(options: {
       return {
         state: replaceNodeControlWorkspace(state, { ...workspace, name }),
         value: { previousName: workspace.name },
+        unchanged: workspace.name === name,
       }
     },
   })

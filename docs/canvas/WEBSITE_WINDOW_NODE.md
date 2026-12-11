@@ -131,4 +131,5 @@ Pinned nodes and `keepAliveHosts` influence discard behavior but do not make bro
 - `tests/e2e/workspace-canvas.website-window.freeze.spec.ts`
 - `tests/e2e/workspace-canvas.website-window.device-pixel-ratio.spec.ts`
 - `tests/e2e/workspace-canvas.website-window.iframe.spec.ts`
+- `tests/e2e/workspace-canvas.website-window.cli.spec.ts` (CLI navigate and reload reach the live page; see `docs/cli/WEBSITE.md`)
 - `src/app/main/websiteWindow/WebsiteWindowManager.ts`

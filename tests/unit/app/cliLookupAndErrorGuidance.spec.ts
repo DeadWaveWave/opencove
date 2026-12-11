@@ -46,7 +46,7 @@ it.each(['api schema', 'api call'])('suggests unknown operations for %s before I
   const f = identityFixture(false)
   expect(await run([...path.split(' '), 'node.gte'], f.io)).toBe(2)
   expect(f.error().hint).toContain('node.get')
-  expect(f.error().hint).toContain('opencove api ops --prefix node')
+  expect(f.error().next).toEqual(['opencove api ops --prefix node'])
   expect(f.fetch).not.toHaveBeenCalled()
 })
 
@@ -55,15 +55,21 @@ it('gives actionable URI errors before IO', async () => {
   expect(await run(['fs', 'read', '--uri', 'README.md'], f.io)).toBe(2)
   expect(f.error().message).toContain('absolute file:// URI')
   expect(f.error().hint).toContain('README.md')
-  expect(f.error().hint).toContain('opencove mount list --project "@self" --fields mountId,rootUri')
+  expect(f.error().next).toEqual(['opencove mount list --fields mountId,rootUri'])
   expect(f.fetch).not.toHaveBeenCalled()
 })
 
 it('suggests close names only and reports the search scope', async () => {
   const f = identityFixture()
   expect(await run(['node', 'delete', '--node', 'shell'], f.io)).toBe(1)
-  expect(f.error().message).toContain(project.id)
-  expect(f.error().hint).toContain('Shell')
+  // The scope is named, not shown as an ID; the one close name is offered as a command, never guessed.
+  expect(f.error().message).toBe(
+    `No node titled "shell" in project "${project.name}". Nothing was changed.`,
+  )
+  expect(f.error().candidates).toEqual([
+    { id: node.id, kind: 'terminal', title: 'Shell', space: space.name },
+  ])
+  expect(f.error().next).toEqual([`opencove node delete --node ${node.id}`, 'opencove tree'])
   expect(f.requests.some(r => r.id === 'node.delete')).toBe(false)
 })
 
@@ -75,7 +81,7 @@ it('renames context directory and catalog fields', async () => {
   expect(await run(['api', 'ops', '--domains', '--fields', 'domain,commandOperations'], g.io)).toBe(
     0,
   )
-  expect(JSON.parse(g.out())).toContainEqual({ domain: 'node', commandOperations: 4 })
+  expect(JSON.parse(g.out())).toContainEqual({ domain: 'node', commandOperations: 5 })
 })
 
 it.each(['read', 'interact', 'admin'])(
@@ -158,5 +164,5 @@ it('suggests same-domain operation IDs when edit distance is large', async () =>
   const f = identityFixture(false)
   expect(await run(['api', 'schema', 'node.missing'], f.io)).toBe(2)
   expect(f.error().hint).toContain('node.')
-  expect(f.error().hint).toContain('opencove api ops --prefix node')
+  expect(f.error().next).toEqual(['opencove api ops --prefix node'])
 })

@@ -161,7 +161,7 @@ it.each([sessionLaunchAgentOperation, sessionLaunchAgentInMountOperation])(
           details: {
             reason: 'field_denied',
             field,
-            message: `${op.id}.${field} is not available to agent terminals: ${fields[field]}.`,
+            message: `${op.id}.${field} is not available to agent terminals: ${fields[field]}. Nothing was changed.`,
           },
         },
       })
@@ -177,7 +177,7 @@ it('distinguishes message delivery from user-only permission prompts and dialogs
     error: {
       details: {
         message:
-          'session.writeNode is not available to agent terminals: it requires a human decision: only a person can do this, by typing in that window; agents send messages with opencove agent prompt, and only a person answers permission prompts and dialogs.',
+          'session.writeNode is not available to agent terminals: it requires a human decision: only a person can do this, by typing in that window; agents send messages with opencove agent prompt, and only a person answers permission prompts and dialogs. Nothing was changed.',
       },
     },
   })
@@ -189,7 +189,7 @@ it.each(['sync.writeState', 'sync.writeWorkspaceStateRaw'])(
     expect(await f.surface.invoke(grantCtx, { kind: 'command', id, payload: null })).toMatchObject({
       error: {
         details: {
-          message: `${id} is not available to agent terminals: only the user can change settings; agent permissions are in ${fullAccessPath}.`,
+          message: `${id} is not available to agent terminals: only the user can change settings; agent permissions are in ${fullAccessPath}. Nothing was changed.`,
         },
       },
     })

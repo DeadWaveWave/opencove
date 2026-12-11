@@ -41,6 +41,23 @@
     "reason": "agent terminals can send messages but cannot run provider commands",
     "rejectedFields": {}
   },
+  "agent.reload": {
+    "local": "constrained",
+    "delegated": "denied",
+    "read": "denied",
+    "reason": "reload only agents your own creation tree started (any agent at the Operator level); your own agent only with includingSelf",
+    "rejectedFields": {}
+  },
+  "agent.reload.claim": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "agent.reload.complete": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
   "auth.issueWebSessionTicket": {
     "local": "denied",
     "delegated": "denied",
@@ -340,6 +357,11 @@
     "local": "allowed",
     "delegated": "denied",
     "read": "allowed"
+  },
+  "node.convert": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
   },
   "node.create": {
     "local": "constrained",
@@ -837,6 +859,21 @@
     "read": "denied",
     "reason": "types only into running plain terminals created by your own creation tree; send messages to agents with opencove agent prompt",
     "rejectedFields": {}
+  },
+  "website.control": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "website.liveView.ack": {
+    "local": "denied",
+    "delegated": "denied",
+    "read": "denied"
+  },
+  "website.navigate": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "denied"
   },
   "worker.config.get": {
     "local": "denied",

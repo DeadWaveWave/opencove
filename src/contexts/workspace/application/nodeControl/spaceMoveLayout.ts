@@ -5,13 +5,13 @@ import { createAppError } from '../../../../shared/errors/appError'
 import {
   collectAncestorSpaces,
   collectSpaceSubtree,
-  findNewSiblingSpaceOverlaps,
   growSpaceAncestors,
   resolveSpaceWorktreeBindings,
   type SpaceOverlapPair,
 } from '../../../space/application'
 import { getCollapsedNodeSize } from '../../domain/collapsedNodeGeometry'
 import type { NodeControlSpace, NodeControlWorkspace } from './nodeControlState'
+import { findShownSiblingOverlaps, guardNodeLayout } from './nodeLayoutGuard'
 
 /** Same padding the canvas keeps between a child Space and its parent's edge. */
 const CHILD_PADDING = 12
@@ -171,6 +171,38 @@ function applyMove(
   return growSpaceAncestors(translated, target.id, CHILD_PADDING)
 }
 
+function translateNodes(
+  workspace: NodeControlWorkspace,
+  nodeIds: Set<string>,
+  delta: { dx: number; dy: number },
+) {
+  return delta.dx === 0 && delta.dy === 0
+    ? workspace.nodes
+    : workspace.nodes.map(node =>
+        nodeIds.has(node.id)
+          ? { ...node, position: { x: node.position.x + delta.dx, y: node.position.y + delta.dy } }
+          : node,
+      )
+}
+
+/** Commands that work as written: automatic placement first, then the explicit opt-in. */
+function spaceMoveOverlapNext(spaceId: string, input: MoveSpaceInput, spaceIds: string[]) {
+  const to = input.to
+    ? input.to.kind === 'root'
+      ? ' --root-canvas'
+      : ` --to ${input.to.spaceId}`
+    : ''
+  const base = `opencove space move --space ${spaceId}${to}`
+  const sibling = spaceIds.find(id => id !== spaceId)
+  return [
+    ...(to ? [base] : []),
+    ...(sibling ? [`${base} --near ${sibling}`] : []),
+    input.position
+      ? `${base} --x ${input.position.x} --y ${input.position.y} --allow-overlap`
+      : `${base} --by ${input.by?.dx ?? 0},${input.by?.dy ?? 0} --allow-overlap`,
+  ]
+}
+
 /**
  * Move a Space with everything in it: descendant Spaces and member nodes keep their offsets, node
  * membership never changes, and the (new) ancestors grow to contain the moved Space. Pure.
@@ -206,40 +238,48 @@ export function planSpaceMove(
       invalid('The requested position exceeds the supported canvas coordinates.')
     }
     const spaces = applyMove(workspace, positioned, parentSpaceId, delta, subtreeIds)
-    return { delta, spaces, overlaps: findNewSiblingSpaceOverlaps(workspace.spaces, spaces) }
+    const nodes = translateNodes(workspace, subtreeNodeIds, delta)
+    const after = { ...workspace, spaces, nodes }
+    return { delta, spaces, nodes, overlaps: findShownSiblingOverlaps(workspace, after) }
   }
-
-  let chosen
-  if (reference) {
-    const attempts = nearCandidates(reference, targetRect).map(point =>
+  const slotsAround = (rect: SpaceUpdateFrame) =>
+    nearCandidates(rect, targetRect).map(point =>
       plan({ dx: point.x - targetRect.x, dy: point.y - targetRect.y }),
     )
+
+  const explicit = !!input.position || !!input.by
+  let chosen
+  if (reference) {
+    const attempts = slotsAround(reference)
     chosen = attempts.find(attempt => attempt.overlaps.length === 0) ?? attempts[0]
   } else if (input.position) {
     chosen = plan({ dx: input.position.x - targetRect.x, dy: input.position.y - targetRect.y })
   } else {
     chosen = plan(input.by ? { ...input.by } : { dx: 0, dy: 0 })
+    // A plain reparent is automatic placement: in place when that is free, else beside the
+    // former parent (an un-nested child would otherwise always overlap it).
+    const formerParent = workspace.spaces.find(space => space.id === target.parentSpaceId)
+    const besideFormerParent = (formerParent?.parentSpaceId ?? null) === parentSpaceId
+    if (!input.by && chosen.overlaps.length && besideFormerParent && formerParent?.rect) {
+      chosen = slotsAround(formerParent.rect).find(attempt => !attempt.overlaps.length) ?? chosen
+    }
   }
+  guardNodeLayout({
+    before: workspace,
+    after: { ...workspace, spaces: chosen.spaces, nodes: chosen.nodes },
+    explicit,
+    allowOverlap: input.allowOverlap,
+    next: spaceIds => spaceMoveOverlapNext(target.id, input, spaceIds),
+  })
 
   if (parentSpaceId !== (target.parentSpaceId ?? null)) {
     assertSingleWorktreeBoundary(chosen.spaces, subtreeIds, worktrees, workspace.path)
   }
 
-  const { delta, spaces } = chosen
+  const { delta, spaces, nodes } = chosen
   const movedNodeIds = [...subtreeNodeIds].filter(id =>
     workspace.nodes.some(node => node.id === id),
   )
-  const nodes =
-    delta.dx === 0 && delta.dy === 0
-      ? workspace.nodes
-      : workspace.nodes.map(node =>
-          subtreeNodeIds.has(node.id)
-            ? {
-                ...node,
-                position: { x: node.position.x + delta.dx, y: node.position.y + delta.dy },
-              }
-            : node,
-        )
   const previousById = new Map(workspace.spaces.map(space => [space.id, space] as const))
   const resizedSpaceIds = spaces
     .filter(

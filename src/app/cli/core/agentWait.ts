@@ -1,3 +1,4 @@
+import { shellWord } from './shellWord'
 import { setTimeout as delay } from 'node:timers/promises'
 import {
   agentRunEventSchema,
@@ -263,8 +264,10 @@ export async function waitForAgents(
         timedOut ? 'agent.wait_timeout' : 'cli.interrupted',
         timedOut ? 124 : 130,
         timedOut ? 'Timed out waiting for agents.' : 'Agent wait interrupted.',
-        'Inspect with opencove agent get --node <selector>; waiting never sends input.',
+        'Inspect the agents; waiting never sends input.',
         { ...(timedOut ? { reason: 'wait_timeout' } : {}), lastKnown: result() },
+        undefined,
+        nodeIds.slice(0, 3).map(nodeId => `opencove agent get --node ${shellWord(nodeId)}`),
       )
     }
     if (error instanceof z.ZodError) {

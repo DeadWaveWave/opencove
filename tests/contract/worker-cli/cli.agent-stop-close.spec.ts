@@ -64,10 +64,12 @@ test('agent stop closes an agent window like Close, refuses a terminal, and reco
         ),
       )
       expect(stopped).toEqual({
+        changed: true,
         nodeId: agent.nodeId,
         sessionId: agent.sessionId,
         closed: true,
         runtimeCleanup: { attempted: true, ok: true },
+        task: null,
       })
       await expect(worker.invoke('node.get', { nodeId: agent.nodeId }, 'query')).rejects.toThrow(
         /node\.not_found/,
@@ -89,7 +91,7 @@ test('agent stop closes an agent window like Close, refuses a terminal, and reco
       )
       expect(refused.exit).toBe(1)
       expect(refused.error.code).toBe('node.unsupported_operation')
-      expect(refused.error.hint).toContain(`opencove node delete --node ${victim.nodeId}`)
+      expect(refused.error.next).toContain(`opencove node delete --node ${victim.nodeId}`)
       expect(await worker.snapshot(victim.sessionId)).toBeDefined()
       expect(
         (await worker.invoke<GetNodeResult>('node.get', { nodeId: victim.nodeId }, 'query')).node

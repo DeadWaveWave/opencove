@@ -41,7 +41,16 @@ endpoint_not_found、endpoint_connection_unavailable 区分，均不可原样重
 `opencove endpoint list` 检查已注册目标。未经确认的其他连接失败标为 connection_failed，
 同样保持 false。CLI 不根据消息文本推断任何一种情况。
 
-A mutation dispatch makes the whole command non-retryable, including generic
+The Worker's own verdict wins when it says yes: an error whose Worker descriptor carries
+`details.retryable: true` (for example an `agent.*` prompt refusal where nothing was pasted
+or submitted) prints `retryable: true`, even after a mutation dispatch. Compatibility note: the
+envelope no longer repeats `details.retryable`; read the top-level `retryable` instead.
+
+Worker 自身判定可安全重试（`details.retryable: true`，例如未粘贴也未提交的 prompt 拒绝）时，
+顶层 `retryable` 为 `true`，即使已开始派发修改操作。兼容说明：信封不再包含
+`details.retryable`，请读取顶层 `retryable`。
+
+Otherwise, a mutation dispatch makes the whole command non-retryable, including generic
 `api call` mutations. Unknown delivery outcomes, attempted paste or attempted
 submission also force `false`. An audited connection refusal on a read can be retried; missing profile
 records alone do not establish a transient failure. A timeout after dispatch does not establish that a write failed.

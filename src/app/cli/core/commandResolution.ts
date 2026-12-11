@@ -3,6 +3,7 @@ import { CliError } from './errors'
 import { redirectFor, type RedirectTarget } from './commandRedirects'
 import { shellWord } from './shellWord'
 import { editDistance } from './suggestions'
+import { globals } from './args'
 
 /**
  * The command a word list names: the longest command path that prefixes the words. A command
@@ -53,8 +54,13 @@ export function groupChildren(commands: readonly Command[], group: readonly stri
 
 /** Options and positionals of a guess that matched no command, read without a command spec. */
 export interface LooseArgs {
-  options: Readonly<Record<string, string | true>>
+  /** Every value given per option, in order; true for a flag without a value. */
+  options: Readonly<Record<string, readonly (string | true)[]>>
+  /** Booleans the caller turned off (--no-x, --x false). */
+  negated: ReadonlySet<string>
   positionals: readonly string[]
+  /** A word the reader could not attribute, such as an unknown short flag. */
+  unreadable?: boolean
 }
 
 export function looseArgs(
@@ -62,36 +68,60 @@ export function looseArgs(
   specs: Readonly<Record<string, OptionSpec>>,
   pathLength: number,
 ): LooseArgs {
-  const options: Record<string, string | true> = {}
+  const options: Record<string, (string | true)[]> = {}
+  const negated = new Set<string>()
   const words: string[] = []
+  let unreadable = false
+  const add = (key: string, value: string | true) => (options[key] ??= []).push(value)
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === '--') {
       words.push(...argv.slice(i + 1))
       break
     }
+    if (!arg.startsWith('-') || arg === '-' || /^-\d/.test(arg)) {
+      words.push(arg)
+      continue
+    }
     if (!arg.startsWith('--')) {
-      if (!arg.startsWith('-') || arg === '-') {
-        words.push(arg)
-      } else if (arg === '-o' && argv[i + 1] !== undefined) {
-        options.output = argv[++i]
+      const letter = arg.slice(1)
+      const key =
+        letter === 'o'
+          ? 'output'
+          : letter === 'h'
+            ? 'help'
+            : Object.keys(specs).find(name => specs[name].short === letter)
+      if (!key) {
+        unreadable = true
+      } else if (specs[key]?.type !== 'boolean' && argv[i + 1] !== undefined) {
+        add(key, argv[++i])
+      } else {
+        add(key, true)
       }
       continue
     }
     const equals = arg.indexOf('=')
     const key = arg.slice(2, equals === -1 ? undefined : equals)
-    if (equals !== -1) {
-      options[key] = arg.slice(equals + 1)
-      continue
-    }
     const spec = specs[key]
     const next = argv[i + 1]
-    const takesValue = spec
-      ? spec.type !== 'boolean' || next === 'true' || next === 'false'
-      : key.endsWith('-file') || (next !== undefined && !next.startsWith('--'))
-    options[key] = takesValue && next !== undefined ? argv[++i] : true
+    const value =
+      equals !== -1
+        ? arg.slice(equals + 1)
+        : (spec
+              ? spec.type !== 'boolean' || next === 'true' || next === 'false'
+              : key.endsWith('-file') || (next !== undefined && !next.startsWith('--'))) &&
+            next !== undefined
+          ? argv[++i]
+          : true
+    if (key.startsWith('no-') && value === true && specs[key.slice(3)]?.type === 'boolean') {
+      negated.add(key.slice(3))
+    } else if (spec?.type === 'boolean' && value === 'false') {
+      negated.add(key)
+    } else {
+      add(key, value)
+    }
   }
-  return { options, positionals: words.slice(pathLength) }
+  return { options, negated, positionals: words.slice(pathLength), unreadable }
 }
 
 function commandLine(words: readonly string[]) {
@@ -100,29 +130,51 @@ function commandLine(words: readonly string[]) {
 
 /**
  * A complete command for target built from what the caller passed, or undefined when an
- * option the target needs is missing. Values are taken from the redirect's sources first,
- * then from an option of the same name.
+ * option the target needs is missing or the guess cannot be carried as written (a repeated
+ * single-valued option, an option the target lacks, more free words than slots). Values are
+ * taken from the redirect's sources first, then from an option of the same name.
  */
 export function targetCommand(
   command: Command,
   args: LooseArgs,
   target: Pick<RedirectTarget, 'from' | 'needs' | 'fixed'> = {},
 ): string | undefined {
-  const built: string[] = [...command.path]
-  const value = (name: string) => {
+  if (args.unreadable) {
+    return undefined
+  }
+  const usedOptions = new Set<string>()
+  const usedWords = new Set<number>()
+  const valuesOf = (name: string): readonly (string | true)[] | false | undefined => {
     for (const source of target.from?.[name] ?? [name]) {
-      const found = typeof source === 'number' ? args.positionals[source] : args.options[source]
-      if (found !== undefined) {
-        return found
+      if (typeof source === 'number') {
+        if (args.positionals[source] !== undefined) {
+          usedWords.add(source)
+          return [args.positionals[source]]
+        }
+      } else if (args.negated.has(source)) {
+        usedOptions.add(source)
+        return false
+      } else if (args.options[source]) {
+        usedOptions.add(source)
+        return args.options[source]
       }
     }
     return undefined
   }
-  for (const [name, spec] of Object.entries(command.options ?? {})) {
+  const flags: string[] = []
+  const specs = Object.entries(command.options ?? {})
+  for (const [name, spec] of [
+    ...specs,
+    ...Object.entries(globals).filter(([n]) => !command.options?.[n]),
+  ]) {
     const file = args.options[`${name}-file`]
-    const found = value(name)
-    if (spec.fileVariant && typeof file === 'string' && found === undefined) {
-      built.push(`--${name}-file`, file)
+    const found = valuesOf(name)
+    if (spec.fileVariant && file && found === undefined) {
+      if (file.length !== 1 || file[0] === true) {
+        return undefined
+      }
+      usedOptions.add(`${name}-file`)
+      flags.push(`--${name}-file`, file[0])
       continue
     }
     if (found === undefined) {
@@ -131,15 +183,44 @@ export function targetCommand(
       }
       continue
     }
-    if (spec.type === 'boolean') {
-      if (found === true || found === 'true') {
-        built.push(`--${name}`)
+    if (found === false) {
+      if (spec.type !== 'boolean') {
+        return undefined
       }
-    } else if (found !== true) {
-      built.push(`--${name}`, found)
+      flags.push(`--no-${name}`)
+      continue
+    }
+    if (found.length > 1 && !spec.multiple) {
+      return undefined
+    }
+    for (const item of found) {
+      if (spec.type === 'boolean' ? item !== true && item !== 'true' : item === true) {
+        return undefined
+      }
+      flags.push(
+        ...(item === true || spec.type === 'boolean' ? [`--${name}`] : [`--${name}`, item]),
+      )
     }
   }
-  return commandLine([...built, ...(target.fixed ?? [])])
+  if ([...Object.keys(args.options), ...args.negated].some(name => !usedOptions.has(name))) {
+    return undefined
+  }
+  // The caller's positional words that no option took fill the target's positional slots.
+  const free = args.positionals.filter((_, index) => !usedWords.has(index))
+  const slots = command.positionals ?? []
+  if (
+    free.length > slots.length ||
+    slots.some((slot, i) => slot.required && free[i] === undefined)
+  ) {
+    return undefined
+  }
+  const fixed = target.fixed ?? []
+  const dash = free.findIndex(word => word.startsWith('-'))
+  return commandLine(
+    dash === -1
+      ? [...command.path, ...free, ...flags, ...fixed]
+      : [...command.path, ...flags, ...fixed, ...free.slice(0, dash), '--', ...free.slice(dash)],
+  )
 }
 
 function nearestCommand(
@@ -175,7 +256,7 @@ export function unknownCommandError(
   globalNames: ReadonlySet<string>,
 ): CliError {
   const find = (path: readonly string[]) => commands.find(c => c.path.join(' ') === path.join(' '))
-  const match = redirectFor(words)
+  const match = redirectFor(commands, words)
   if (match) {
     const loose = args(match.guess.length)
     const next = match.redirect.targets.map(target => {
@@ -184,11 +265,16 @@ export function unknownCommandError(
         (command && targetCommand(command, loose, target)) ?? `${commandLine(target.path)} --help`
       )
     })
+    const first = match.redirect.targets[0]
     return new CliError(
       'cli.usage',
       2,
       `"opencove ${match.guess.join(' ')}" is not a command. ${match.redirect.message} Nothing was changed.`,
-      `Run "${commandLine(match.redirect.targets[0].path)} --help" to see its options.`,
+      first && next[0] && !next[0].endsWith(' --help')
+        ? undefined
+        : first
+          ? `Run "${commandLine(first.path)} --help" to see its options.`
+          : undefined,
       undefined,
       undefined,
       [...new Set(next)],
@@ -201,7 +287,9 @@ export function unknownCommandError(
   if (depth === words.length) {
     // A child is offered as a complete command only when it takes every option the caller gave.
     const loose = args(depth)
-    const given = Object.keys(loose.options).filter(name => !globalNames.has(name))
+    const given = [...Object.keys(loose.options), ...loose.negated].filter(
+      name => !globalNames.has(name),
+    )
     const complete = commands
       .filter(
         c =>

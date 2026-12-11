@@ -76,6 +76,8 @@ export async function listNodesForNodeControl(options: {
   locatorDeps: SpaceLocatorResolverDeps
   input: ListNodesInput
 }): Promise<ListNodesResult> {
+  // Read the revision first: the listed state is at least as new as the reported revision.
+  const revision = await options.store.readAppStateRevision()
   const state = requireNodeControlState(await options.store.readAppState())
   const kind = options.input.kind ?? null
 
@@ -89,6 +91,7 @@ export async function listNodesForNodeControl(options: {
     return {
       projectId: resolved.workspace.id,
       spaceId: resolved.space.id,
+      revision,
       nodes: await projectNodeLineages(
         options.store,
         resolved.space.nodeIds
@@ -123,6 +126,7 @@ export async function listNodesForNodeControl(options: {
   return {
     projectId,
     spaceId: null,
+    revision,
     nodes: await projectNodeLineages(
       options.store,
       workspaces.flatMap(workspace =>
@@ -287,6 +291,11 @@ export async function createNodeForNodeControl(options: {
           title: options.input.title,
           data: createData,
           agentRuntime,
+          taskTitle:
+            taskNodeId === undefined
+              ? null
+              : (resolved.workspace.nodes.find(candidate => candidate.id === taskNodeId)?.title ??
+                null),
         }),
         frame,
         data: createData,

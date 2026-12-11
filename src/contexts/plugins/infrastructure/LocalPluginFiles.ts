@@ -57,6 +57,16 @@ export async function writePluginJson(path: string, value: unknown): Promise<voi
   }
 }
 
+async function artifactFiles(root: string, relative = ''): Promise<string[]> {
+  const entries = await readdir(join(root, relative), { withFileTypes: true })
+  const files: string[] = []
+  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    const path = relative ? `${relative}/${entry.name}` : entry.name
+    files.push(...(entry.isDirectory() ? await artifactFiles(root, path) : [path]))
+  }
+  return files
+}
+
 function missing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException)?.code === 'ENOENT'
 }
@@ -253,6 +263,27 @@ export class LocalPluginFiles implements PluginFilesPort {
     }
     await compilePluginThemeResources(directory, artifact.id, artifact.contributes?.themes)
     return { ...record, directory }
+  }
+
+  /** Whether two artifacts hold byte-identical files (revisions are salted, so they differ). */
+  async sameContent(a: PluginSnapshot, b: PluginSnapshot): Promise<boolean> {
+    const [left, right] = await Promise.all([
+      artifactFiles(a.directory),
+      artifactFiles(b.directory),
+    ])
+    if (left.length !== right.length || left.some((path, index) => path !== right[index])) {
+      return false
+    }
+    for (const path of left) {
+      const [x, y] = await Promise.all([
+        readFile(join(a.directory, path)),
+        readFile(join(b.directory, path)),
+      ])
+      if (!x.equals(y)) {
+        return false
+      }
+    }
+    return true
   }
 
   async readResource(snapshot: PluginSnapshot, relative: string): Promise<PluginResource> {

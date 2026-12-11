@@ -4,9 +4,11 @@ import {
   lineageProjection,
   lineageFieldDescriptions,
 } from '../core/nodeLineage'
+import { shellWord } from '../core/shellWord'
 import { projectTaskLinks } from '../core/agentMetadata'
 import { kindWithArticle } from '../core/kindWording'
 import { defineCommand } from '../core/command'
+import { countElsewhere, describeScope, SCOPE_RULE_HELP, scopeFooter } from './listScope'
 import { agentReadCommand } from './agentRead'
 import { CliError, usage } from '../core/errors'
 import { stringOption } from './nodes'
@@ -80,6 +82,31 @@ async function nodeMetadata(ctx: CommandContext, nodeId: string | null) {
     throw error
   }
 }
+/** agent list covers one Space by default; count live agents of the same filters elsewhere. */
+async function agentListScope(ctx: CommandContext, agents: AgentRunSnapshot[]) {
+  const input = ctx.input as {
+    spaceId?: string
+    projectId?: string
+    state?: string
+    spawnedByNodeId?: string
+  }
+  const scope = await describeScope(ctx.invoke, {
+    projectId: input.projectId ?? null,
+    spaceId: input.spaceId ?? null,
+  })
+  if (!scope.space || !scope.project) {
+    return { scope, elsewhere: 0 }
+  }
+  const wide = (await ctx.invoke('agent.list', {
+    projectId: scope.project.id,
+    ...(input.state !== undefined ? { state: input.state } : {}),
+    ...(input.spawnedByNodeId !== undefined ? { spawnedByNodeId: input.spawnedByNodeId } : {}),
+  })) as { agents?: AgentRunSnapshot[] }
+  const ids = (list: AgentRunSnapshot[]) =>
+    list.map(agent => ({ id: agent.nodeId ?? agent.sessionId }))
+  return { scope, elsewhere: countElsewhere(ids(agents), ids(wide.agents ?? [])) }
+}
+
 export const agentQueryCommands = [
   defineCommand({
     path: ['agent', 'list'],
@@ -87,7 +114,8 @@ export const agentQueryCommands = [
     operation: 'agent.list',
     summary: 'List live agent run states and node titles',
     description:
-      'Returns {epoch, seq, agents}, one row per live agent session. Exited sessions are excluded by agent.list (so --state exited returns no rows); use agent get or wait for a known exited node. taskNodeId is the task whose linkedAgentNodeId points here (null if absent/ambiguous). Titles come from node metadata; null means unbound or deleted. turn.startedAt is epoch milliseconds, or absent when no turn is active. Inside OpenCove, the default scope is your space; --project selects a whole project.',
+      'Returns {epoch, seq, agents}, one row per live agent session. Exited sessions are excluded by agent.list (so --state exited returns no rows); use agent get or wait for a known exited node. taskNodeId is the task whose linkedAgentNodeId points here (null if absent/ambiguous). Titles come from node metadata; null means unbound or deleted. turn.startedAt is epoch milliseconds, or absent when no turn is active. ' +
+      SCOPE_RULE_HELP,
     options: {
       space: { ...stringOption('Space ID'), defaultSelfUnless: ['spawned-by'] },
       'spawned-by': spawnedByOption,
@@ -131,6 +159,7 @@ export const agentQueryCommands = [
         'turn.startedAt',
         'quality',
       ],
+      tableFooter: (value: unknown, count: number) => scopeFooter(value, count, 'agent'),
     },
     examples: [
       'opencove agent list -o table',
@@ -162,6 +191,7 @@ export const agentQueryCommands = [
       )
       return {
         ...result,
+        ...(await agentListScope(ctx, result.agents)),
         agents: rows.map(({ agent, node }) => ({
           ...agent,
           ...lineageProjection(node),
@@ -203,7 +233,10 @@ export const agentQueryCommands = [
           'agent.not_found',
           1,
           `${JSON.stringify(node.title)} is ${kindWithArticle(node.kind)}, not an agent window.`,
-          'Use "opencove node get --node <selector>" to inspect this node, or "opencove agent list" to find agent windows.',
+          undefined,
+          undefined,
+          undefined,
+          [`opencove node get --node ${shellWord(nodeId)}`, 'opencove agent list'],
         )
       }
       if (snapshot === null) {
@@ -211,7 +244,10 @@ export const agentQueryCommands = [
           'agent.not_found',
           1,
           `${JSON.stringify(node?.title ?? nodeId)} has no registered agent run state.`,
-          'Start or resume an agent window, then run "opencove agent list" to inspect its run state.',
+          'Start or resume an agent window, then list agents to inspect its run state.',
+          undefined,
+          undefined,
+          ['opencove agent list'],
         )
       }
       return {

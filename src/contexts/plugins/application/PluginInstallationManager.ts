@@ -24,6 +24,13 @@ import {
   type PluginRuntimeView as View,
 } from './PluginRuntimeState'
 import type { PluginManifest } from '../domain/pluginTypes'
+import {
+  assertMayPublishPluginCode,
+  assertMayStartPluginPreview,
+  PluginAlreadyInstalledError,
+  PERSON_PLUGIN_CODE_AUTHORITY,
+  type PluginCodeAuthority,
+} from '../domain/pluginCodeAuthority'
 import type {
   PluginDetails,
   PluginOpenViewInput,
@@ -168,22 +175,42 @@ export class PluginInstallationManager {
     )
   }
 
-  async install(directory: string): Promise<PluginManifest> {
+  /**
+   * Without the authority to start code, the plugin is installed disabled. Installing the same
+   * source with identical code again changes nothing; a different source or code is refused.
+   */
+  async install(
+    directory: string,
+    authority: PluginCodeAuthority = PERSON_PLUGIN_CODE_AUTHORITY,
+  ): Promise<PluginManifest & { changed: boolean }> {
     return await this.transact(async () => {
       const snapshot = await this.options.files.snapshot(directory)
       if (this.options.reservedIds.includes(snapshot.package.id)) {
         throw new Error('A built-in plugin already uses this id.')
       }
-      if (this.runtimes.has(snapshot.package.id)) {
-        throw new Error('Plugin already installed. Use plugin reload to apply source changes.')
+      const previous = this.runtimes.get(snapshot.package.id)
+      if (previous) {
+        if (
+          !previous.record.distribution &&
+          previous.record.sourceDirectory === snapshot.sourceDirectory &&
+          previous.snapshot &&
+          (await this.options.files.sameContent(previous.snapshot, snapshot))
+        ) {
+          return { ...this.manifest(previous), changed: false }
+        }
+        throw new PluginAlreadyInstalledError(snapshot.package.id)
       }
-      return await this.activate(snapshot, true)
+      return { ...(await this.activate(snapshot, authority.mayStartCode)), changed: true }
     })
   }
 
-  async reload(pluginId: string): Promise<PluginManifest> {
+  async reload(
+    pluginId: string,
+    authority: PluginCodeAuthority = PERSON_PLUGIN_CODE_AUTHORITY,
+  ): Promise<PluginManifest> {
     return await this.transact(async () => {
       const previous = this.get(pluginId)
+      assertMayPublishPluginCode(pluginId, previous.record.enabled, authority)
       if (previous.record.distribution) {
         throw new Error(
           'Managed Git source must be rebuilt through plugin reload on the control surface.',
@@ -215,9 +242,13 @@ export class PluginInstallationManager {
     snapshot: PluginSnapshot,
     expected: PluginPublicationExpectation | null,
     beforePublish?: () => Promise<void>,
+    authority: PluginCodeAuthority = PERSON_PLUGIN_CODE_AUTHORITY,
   ): Promise<PluginManifest> {
     return this.transact(async () => {
       const previous = this.runtimes.get(snapshot.package.id)
+      if (previous) {
+        assertMayPublishPluginCode(snapshot.package.id, previous.record.enabled, authority)
+      }
       assertPluginPublication(
         previous,
         snapshot,
@@ -225,7 +256,11 @@ export class PluginInstallationManager {
         this.runtimeEpoch,
         this.options.reservedIds,
       )
-      return this.activate(snapshot, previous?.record.enabled ?? true, beforePublish)
+      return this.activate(
+        snapshot,
+        previous?.record.enabled ?? authority.mayStartCode,
+        beforePublish,
+      )
     })
   }
 
@@ -252,12 +287,17 @@ export class PluginInstallationManager {
     return this.manifest(runtime)
   }
 
-  async setEnabled(pluginId: string, enabled: boolean): Promise<PluginManifest> {
+  async setEnabled(
+    pluginId: string,
+    enabled: boolean,
+    authority: PluginCodeAuthority = PERSON_PLUGIN_CODE_AUTHORITY,
+  ): Promise<PluginManifest & { changed: boolean }> {
     return await this.transact(async () => {
       const previous = this.get(pluginId)
       if (previous.record.enabled === enabled && !previous.error) {
-        return this.manifest(previous)
+        return { ...this.manifest(previous), changed: false }
       }
+      assertMayPublishPluginCode(pluginId, enabled, authority)
       if (!previous.snapshot) {
         if (enabled) {
           throw new Error('Plugin artifact is unavailable; reload its source first.')
@@ -266,9 +306,9 @@ export class PluginInstallationManager {
         await this.options.files.writeRegistry(this.recordsReplacing(pluginId, record))
         previous.record = record
         await this.retire(previous)
-        return this.manifest(previous)
+        return { ...this.manifest(previous), changed: true }
       }
-      return await this.activate(previous.snapshot, enabled)
+      return { ...(await this.activate(previous.snapshot, enabled)), changed: true }
     })
   }
 
@@ -281,9 +321,15 @@ export class PluginInstallationManager {
     })
   }
 
-  async openView(input: PluginOpenViewInput): Promise<PluginOpenViewResult> {
+  async openView(
+    input: PluginOpenViewInput,
+    authority: PluginCodeAuthority = PERSON_PLUGIN_CODE_AUTHORITY,
+  ): Promise<PluginOpenViewResult> {
     return await this.transact(async () => {
       const runtime = this.get(input.pluginId)
+      if (input.preview) {
+        assertMayStartPluginPreview(input.pluginId, authority)
+      }
       if (!runtime.snapshot) {
         throw new Error('Plugin artifact is unavailable.')
       }

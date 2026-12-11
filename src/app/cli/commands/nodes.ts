@@ -11,6 +11,8 @@ import { assertNever } from '../../../shared/utils/assertNever'
 import type { ManagedCanvasNodeKind } from '../../../shared/contracts/dto/nodeControl'
 import { hasNodeFrameCoordinates, NODE_NEAR_FRAME_ERROR } from '../../../shared/utils/nodeNearFrame'
 import { mutateNode } from './nodeMutation'
+import { nodeDeleteCommand } from './nodeDelete'
+import { filterByState, stateOptionDescription, validateStateFilter } from './nodeState'
 import {
   allowOverlapOption,
   colorOption,
@@ -23,8 +25,12 @@ import { validateTurnWaitOptions } from '../core/agentTurnComposition'
 import { spawnedByOption } from '../core/nodeLineage'
 import { kindWithArticle } from '../core/kindWording'
 import { nodeAgentMetadata } from '../core/agentMetadata'
-import type { ListNodesResult } from '../../../shared/contracts/dto/nodeControl'
-import { nodeDeleteOutput, canvasFocusOutput } from './outputContracts'
+import type {
+  CanvasNodeSummaryDto,
+  ListNodesResult,
+} from '../../../shared/contracts/dto/nodeControl'
+import { filterByTitle, nodeListScope, titleFilterOption } from './listScope'
+import { canvasFocusOutput } from './outputContracts'
 import {
   nodeListOutput,
   nodeGetOutput,
@@ -152,14 +158,14 @@ export function data(kind: ManagedCanvasNodeKind, o: Record<string, unknown>, cr
         provider: o.provider,
         model: o.model,
         ...(o.task === undefined ? {} : { taskNodeId: o.task }),
-        ...(o['full-access'] === undefined ? {} : { agentFullAccess: o['full-access'] === 'true' }),
+        ...(o['full-access'] === undefined ? {} : { agentFullAccess: o['full-access'] === true }),
       }
     case 'terminal':
       return { shell: o.shell, command: o.command, profileId: o.profile }
     case 'website':
       return {
         url: o.url,
-        pinned: create ? !!o.pinned : o.pinned === undefined ? undefined : o.pinned === 'true',
+        pinned: create ? !!o.pinned : o.pinned === undefined ? undefined : o.pinned === true,
         sessionMode: o['session-mode'] ?? (create ? 'shared' : undefined),
         profileId: o.profile,
       }
@@ -181,11 +187,10 @@ const kinds = ['note', 'task', 'website', 'agent', 'terminal'] as const
 export const nodeCommands = [
   defineCommand({
     path: ['node', 'list'],
-    summary: 'List canvas nodes',
+    summary:
+      'List canvas nodes; for everyday use: task list, note list, terminal list, website list',
     description:
-      nodeContentHelp +
-      '\n\n' +
-      'Lists per-kind summaries: data carries kind plus requirement, status, priority and tags for tasks, or url for websites; data carries only kind for notes, agents and terminals. Read full content, such as note text, with "opencove node get --node <id>".\n\ndata.status is task status. Top-level status is the lifecycle of an agent window, recorded by the Worker: running or standby while its process runs; exited (exit code 0) or failed (non-zero) after it ends, with exitCode and endedAt; stopped means recovery could not resume the agent and the window now hosts a shell. Terminal windows report no lifecycle status. It is not whether an agent is idle or working. STATE shows task status or agent lifecycle; agentState is the separate work-state field. sessionStatus aliases lifecycle status. agentState {state, quality, turnId} reports work for agents and observed agents in terminals; state working means the agent is working. Missing observations are unknown/degraded. context keeps its legacy state field.',
+      'Rows are summaries. Content by kind: note → data.preview (first line), data.chars (full text: node get → data.text); task → data.requirement, data.status, data.priority, data.tags; website → data.url; agent/terminal → status, sessionId. A requested field absent on a returned kind produces one stderr notice; stdout remains projected JSON.\n\ndata.status is task status. Top-level status is the lifecycle of an agent window, recorded by the Worker: running or standby while its process runs; exited (exit code 0) or failed (non-zero) after it ends, with exitCode and endedAt; stopped means recovery could not resume the agent and the window now hosts a shell. Terminal windows report no lifecycle status. It is not whether an agent is idle or working. STATE shows task status or agent lifecycle; agentState is the separate work-state field. agentState {state, quality, turnId} reports work for agents and observed agents in terminals; state working means the agent is working. Missing observations are unknown/degraded.',
     targetSpace: 'optional',
     currentContainer: true,
     connect: true,
@@ -197,8 +202,11 @@ export const nodeCommands = [
         description: "List only nodes on the project's root canvas, outside every Space",
       },
       kind: { ...stringOption('Node kind'), inputPath: 'kind' },
+      state: { type: 'string', valueName: 'state', description: stateOptionDescription },
+      title: titleFilterOption,
       'spawned-by': spawnedByOption,
     },
+    validateBeforeConnect: ({ options: o }) => validateStateFilter(o.kind, o.state),
     buildInput: ({ options: o }) => ({
       space: locator(o),
       projectId: o.project,
@@ -208,24 +216,35 @@ export const nodeCommands = [
     render: nodeListOutput,
     async execute(ctx) {
       const result = (await ctx.invoke('node.list', ctx.input)) as ListNodesResult
-      const nodes = ctx.options['root-canvas']
-        ? result.nodes.filter(node => node.spaceId === null)
-        : result.nodes
-      return { ...result, nodes: await nodeAgentMetadata(nodes, ctx, result) }
+      const input = ctx.input as { kind?: unknown; spawnedByNodeId?: unknown }
+      const rootCanvas = ctx.options['root-canvas'] === true
+      // Filter before any output limit, so --limit counts matching nodes only.
+      const keep = (nodes: CanvasNodeSummaryDto[]) =>
+        filterByTitle(filterByState(nodes, ctx.options.state), ctx.options.title)
+      const nodes = keep(
+        rootCanvas ? result.nodes.filter(node => node.spaceId === null) : result.nodes,
+      )
+      const scoped = await nodeListScope(
+        ctx,
+        result,
+        nodes,
+        { kind: input.kind, spawnedByNodeId: input.spawnedByNodeId, rootCanvas },
+        keep,
+      )
+      return { ...result, ...scoped, nodes: await nodeAgentMetadata(nodes, ctx, result) }
     },
   }),
-  ...(['get', 'delete'] as const).map(action =>
-    defineCommand({
-      path: ['node', action],
-      summary: `${action === 'get' ? 'Get' : 'Delete'} a canvas node`,
-      connect: true,
-      operation: `node.${action}`,
-      render: action === 'get' ? nodeGetOutput : nodeDeleteOutput,
-      description: action === 'get' ? nodeContentHelp : undefined,
-      options: { node: stringOption('Node ID', true) },
-      buildInput: ({ options: o }) => ({ nodeId: o.node }),
-    }),
-  ),
+  defineCommand({
+    path: ['node', 'get'],
+    summary: 'Get a canvas node',
+    connect: true,
+    operation: 'node.get',
+    render: nodeGetOutput,
+    description: nodeContentHelp,
+    options: { node: stringOption('Node ID', true) },
+    buildInput: ({ options: o }) => ({ nodeId: o.node }),
+  }),
+  nodeDeleteCommand,
   ...(['create', 'update'] as const).flatMap(action =>
     kinds.map(kind => {
       const create = action === 'create'
@@ -236,7 +255,7 @@ export const nodeCommands = [
             ? { text: { ...stringOption('Note text'), fileVariant: true } }
             : kind === 'task'
               ? {
-                  requirement: stringOption('Requirement', create),
+                  requirement: { ...stringOption('Requirement', create), fileVariant: true },
                   priority: stringOption('Priority'),
                   tag: {
                     ...stringOption('Tag'),
@@ -260,10 +279,10 @@ export const nodeCommands = [
                 ? {
                     url: stringOption('URL', create),
                     pinned: {
-                      type: create ? 'boolean' : 'string',
-                      description: 'Keep the website pinned',
-                      valueName: 'true|false',
-                      ...(!create ? { choices: ['true', 'false'] } : {}),
+                      type: 'boolean',
+                      description: create
+                        ? 'Keep the website pinned'
+                        : 'Pin the website; --no-pinned unpins it',
                     },
                     'session-mode': stringOption('Session mode'),
                     profile: stringOption('Profile'),
@@ -310,16 +329,15 @@ export const nodeCommands = [
                       model: stringOption('Model'),
                       task: {
                         type: 'string',
-                        valueName: 'nodeId',
+                        selector: 'node',
+                        valueName: 'selector',
                         description:
                           'Link to an existing task in the same Space and move it to doing',
                       },
                       'full-access': {
-                        type: 'string',
-                        valueName: 'true|false',
-                        choices: ['true', 'false'],
+                        type: 'boolean',
                         description:
-                          'Set Full Access for this agent and its restarts; omit to follow Settings',
+                          'Turn Full Access on (--no-full-access: off) for this agent and its restarts; omit to follow Settings',
                       },
                     }
                   : {

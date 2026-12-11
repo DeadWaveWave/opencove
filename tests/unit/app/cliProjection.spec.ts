@@ -36,7 +36,14 @@ it.each([
       spaceId: 's',
       nodes: [{ id: 'n', title: 'Task', data: { status: 'doing', tags: [] } }],
     },
-    expected: { projectId: 'p', spaceId: 's', nodes: [{ id: 'n', data: { status: 'doing' } }] },
+    // scope and elsewhere are envelope fields: projection keeps them.
+    expected: {
+      projectId: 'p',
+      spaceId: 's',
+      scope: expect.any(Object),
+      elsewhere: 0,
+      nodes: [{ id: 'n', data: { status: 'doing' } }],
+    },
   },
   {
     args: ['node', 'get', '--node', 'n'],
@@ -122,7 +129,8 @@ it('reports JSON line, column and parser reason', async () => {
 it('explains approved roots and conflicting locator flags', async () => {
   const f = fixture(null, { code: 'common.approved_path_required' })
   expect(await run(['fs', 'read', '--uri', 'file:///outside'], f.io)).toBe(1)
-  expect(f.error().hint).toContain('opencove mount list --project <id>')
+  expect(f.error().hint).toContain('approved root')
+  expect(f.error().next).toEqual(['opencove mount list'])
   const g = fixture()
   expect(await run(['node', 'list', '--space', 's', '--space-name', 'Main'], g.io)).toBe(2)
   expect(g.error().message).toContain('--space, --space-name')
@@ -142,7 +150,7 @@ it('includes dedicated commands by default and summarizes operation domains', as
   const g = fixture()
   expect(await run(['api', 'ops', '--domains', '--prefix', 'node'], g.io)).toBe(0)
   expect(JSON.parse(g.out())).toEqual([
-    { domain: 'node', operations: 8, schema: 8, commandOperations: 4 },
+    { domain: 'node', operations: 9, schema: 9, commandOperations: 5 },
   ])
 })
 it('shows task state in node tables without changing runtime status', async () => {

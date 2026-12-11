@@ -181,7 +181,7 @@ test('space move and space archive keep the canvas consistent from a real termin
     )
     expect(preview).toMatchObject({
       dryRun: true,
-      changed: false,
+      changed: true,
       spaces: [{ id: 'space-review' }, { id: 'space-planning', parentSpaceId: 'space-review' }],
       sessions: [{ nodeId: victim.nodeId, sessionId: victim.sessionId, kind: 'terminal' }],
       requiresIncludingSelf: false,
@@ -204,7 +204,9 @@ test('space move and space archive keep the canvas consistent from a real termin
       details: { reason: 'including_self_required', nodeId: runner.nodeId },
     })
     expect(refused.error.message).toContain('Nothing was changed.')
-    expect(refused.error.hint).toContain('--including-self')
+    expect(refused.error.next).toEqual([
+      'opencove space archive --space Runner -o json --including-self',
+    ])
     expect((await space(worker, 'space-runner')).nodeIds).toEqual([runner.nodeId])
 
     // Archive: nodes and Spaces go, the terminal in scope stops, one record is written.

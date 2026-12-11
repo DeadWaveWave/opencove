@@ -177,10 +177,11 @@ it('dry run reports the scope and writes nothing', async () => {
   const { invoke, store, killed, projects } = await setup()
   const before = await store.readAppStateRevision()
   const result = await invoke('project.remove', { projectId: 'alpha', dryRun: true })
+  // A preview reports what WOULD change: the removal would change the document.
   expect(result).toMatchObject({
     ok: true,
     value: {
-      changed: false,
+      changed: true,
       dryRun: true,
       revision: before,
       id: 'alpha',
@@ -253,7 +254,7 @@ it('keeps a removal committed and reports a session that refuses to stop', async
     value: {
       changed: true,
       runtimeCleanup: { attempted: true, ok: false, failed: ['session-shell'] },
-      warnings: [expect.stringContaining('did not stop')],
+      warnings: ['runtime_stop_failed'],
     },
   })
   expect((await projects()).map(item => item.id)).toEqual(['beta'])
@@ -269,7 +270,7 @@ it.each([
   for (const payload of [{ projectId: 'alpha' }, { projectId: 'alpha', dryRun: true }]) {
     expect(await invoke('project.remove', payload, grant)).toMatchObject({
       ok: false,
-      error: { code: 'project.contains_caller' },
+      error: { code: 'common.invalid_input', details: { reason: 'including_self_required' } },
     })
   }
   expect(killed).toEqual([])
@@ -312,4 +313,70 @@ it('replans when a concurrent write wins the revision race', async () => {
   }
   expect((await invoke('project.remove', { projectId: 'alpha' })).ok).toBe(true)
   expect((await projects()).map(item => item.name)).toEqual(['Beta!'])
+})
+
+it('reports a managed session as kept and never fails after the removal committed', async () => {
+  const { invoke, store, killed, projects } = await setup()
+  const realWrite = store.writeAppState
+  let committed = false
+  store.writeAppState = async (state, options) => {
+    const result = await realWrite(state, options)
+    committed ||= result.ok
+    return result
+  }
+  // Ownership is read in the plan; a read after the commit fails like an unavailable database.
+  Object.assign(store, {
+    observeManagedClaudeNode: (nodeId: string) => {
+      if (committed) {
+        throw new Error('persistence.unavailable')
+      }
+      return { binding: nodeId === 'alpha-shell' ? { nodeId } : null }
+    },
+  })
+  const dry = await invoke('project.remove', { projectId: 'alpha', dryRun: true })
+  expect(dry).toMatchObject({
+    ok: true,
+    value: {
+      changed: true,
+      scope: { sessions: [{ nodeId: 'alpha-shell', sessionId: 'session-shell', kept: true }] },
+    },
+  })
+  const result = await invoke('project.remove', { projectId: 'alpha' })
+  expect(result).toMatchObject({
+    ok: true,
+    value: {
+      changed: true,
+      dryRun: false,
+      scope: { sessions: [{ nodeId: 'alpha-shell', sessionId: 'session-shell', kept: true }] },
+      runtimeCleanup: { attempted: false, ok: true, failed: [] },
+      warnings: [],
+    },
+  })
+  expect(killed).toEqual([])
+  expect((await projects()).map(item => item.id)).toEqual(['beta'])
+})
+
+it('reads ownership only before the commit, so a failing read after it cannot fail the removal', async () => {
+  const { invoke, store, projects } = await setup()
+  const realWrite = store.writeAppState
+  let committed = false
+  store.writeAppState = async (state, options) => {
+    const result = await realWrite(state, options)
+    committed ||= result.ok
+    return result
+  }
+  Object.assign(store, {
+    observeManagedClaudeNode: () => {
+      if (committed) {
+        throw new Error('persistence.unavailable')
+      }
+      return { binding: null }
+    },
+  })
+  const result = await invoke('project.remove', { projectId: 'alpha' })
+  expect(result).toMatchObject({
+    ok: true,
+    value: { changed: true, runtimeCleanup: { ok: true }, warnings: [] },
+  })
+  expect((await projects()).map(item => item.id)).toEqual(['beta'])
 })

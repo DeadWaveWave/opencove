@@ -10,8 +10,13 @@ export function registerActivityHandlers(
 ): void {
   registerOperation(controlSurface, activityListOperation, {
     defaultErrorCode: 'common.unexpected',
-    handle: async (_ctx, input): Promise<ListActivityResult> => ({
-      entries: await log.list(input),
+    // A person sees every entry; an agent terminal only those made from its own project.
+    handle: async (ctx, input): Promise<ListActivityResult> => ({
+      entries: await log.list(
+        ctx.requestAuth?.kind === 'session-grant'
+          ? { ...input, projectId: ctx.requestAuth.grant.projectId }
+          : input,
+      ),
     }),
   })
 }

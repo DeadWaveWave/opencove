@@ -21,7 +21,7 @@ export const colorOption: OptionSpec = {
   type: 'string',
   valueName: 'color',
   choices: [...LABEL_COLORS, 'none', 'auto'],
-  description: `Set the node label color: ${LABEL_COLORS.join(', ')}; none shows no color; auto follows the Space`,
+  description: `Label color: ${LABEL_COLORS.join('|')}, none (no color) or auto (follow the Space)`,
 }
 
 /** The requested frame from either spelling, validated once for every node command. */

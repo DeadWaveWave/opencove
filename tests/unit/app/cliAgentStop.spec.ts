@@ -52,18 +52,57 @@ it('returns the node, its session, closed: true and the runtime cleanup', async 
   const f = fixture()
   expect(await run(stop, f.io)).toBe(0)
   expect(JSON.parse(f.out())).toEqual({
+    changed: true,
     nodeId: node.id,
     sessionId: 'session',
     closed: true,
     runtimeCleanup: cleanup,
+    task: null,
   })
   expect(f.stderr()).toBe('')
+})
+
+it('reports the linked task the close put back, with its status after the close', async () => {
+  const f = fixture()
+  f.values['node.delete'] = {
+    revision: 2,
+    results: [
+      {
+        target: node.id,
+        ok: true,
+        changed: true,
+        node: { id: node.id, kind: 'agent', title: 'Lead', linkedTaskId: 'task-123456' },
+      },
+    ],
+    nodeId: node.id,
+    runtimeCleanup: cleanup,
+  }
+  const agentNode = f.values['node.get']
+  const taskNode = {
+    node: {
+      ...node,
+      id: 'task-123456',
+      kind: 'task',
+      title: 'Review',
+      data: { kind: 'task', status: 'todo' },
+    },
+  }
+  Object.defineProperty(f.values, 'node.get', {
+    get: () => (f.requests.some(r => r.id === 'node.delete') ? taskNode : agentNode),
+  })
+  expect(await run(stop, f.io)).toBe(0)
+  expect(JSON.parse(f.out())).toMatchObject({
+    closed: true,
+    task: { id: 'task-123456', title: 'Review', status: 'todo' },
+  })
+  expect(f.requests.at(-1)).toMatchObject({ id: 'node.get', payload: { nodeId: 'task-123456' } })
 })
 
 it('closes an agent window that has no session, such as one that already exited', async () => {
   const f = fixture('agent', null)
   expect(await run(stop, f.io)).toBe(0)
-  expect(JSON.parse(f.out())).toMatchObject({ sessionId: null, closed: true })
+  // The window closes even when its process already ended, so the stop still changed something.
+  expect(JSON.parse(f.out())).toMatchObject({ changed: true, sessionId: null, closed: true })
 })
 
 it('prints a notice and still exits 0 when the runtime cleanup could not be confirmed', async () => {
@@ -89,7 +128,8 @@ it('refuses a terminal with the node delete hint and deletes nothing', async () 
   expect(f.error()).toMatchObject({
     code: 'node.unsupported_operation',
     message: expect.stringContaining('terminal'),
-    hint: `To close it anyway, run "opencove node delete --node ${node.id}".`,
+    hint: 'To close it anyway, delete the node.',
+    next: [`opencove node delete --node ${node.id}`],
   })
   expect(f.requests.some(r => ['node.delete', 'session.stopNode'].includes(r.id))).toBe(false)
 })
@@ -196,10 +236,12 @@ it('closes a remote agent window through node.delete like a local one (PQ3)', as
   }
   expect(await run(stop, f.io)).toBe(0)
   expect(JSON.parse(f.out())).toEqual({
+    changed: true,
     nodeId: node.id,
     sessionId: 'remote-session',
     closed: true,
     runtimeCleanup: cleanup,
+    task: null,
   })
   expect(f.requests.find(r => r.id === 'node.delete')?.payload).toEqual({ nodeId: node.id })
   expect(f.requests.some(r => r.id === 'session.stopNode')).toBe(false)

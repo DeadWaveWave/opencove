@@ -49,3 +49,39 @@ it('exits 5 before calling a Worker that lacks activity.list', async () => {
   expect(await run(['activity', 'list', '-o', 'json'], f.io)).toBe(5)
   expect(f.requests.some(r => r.id === 'activity.list')).toBe(false)
 })
+
+it('marks previews in the table and keeps dryRun in JSON', async () => {
+  const f = identityFixture()
+  f.values['activity.list'] = {
+    entries: [
+      { ...entry, operationId: 'space.archive', decision: 'allowed', dryRun: true },
+      { ...entry, operationId: 'space.archive', decision: 'allowed', outcome: 'ok' },
+    ],
+  }
+  expect(await run(['activity', 'list', '-o', 'table'], f.io)).toBe(0)
+  const [header, preview, real] = f.out().trimEnd().split('\n')
+  expect(header).toMatch(/DECISION\s+PREVIEW\s+NODEID/)
+  expect(preview).toMatch(/allowed\s+true\s+/)
+  expect(real).not.toContain('true')
+})
+
+it('turns --since 2h or an ISO time into an ISO since filter', async () => {
+  const f = identityFixture()
+  f.values['activity.list'] = { entries: [] }
+  const before = Date.now()
+  expect(await run(['activity', 'list', '--since', '2h', '-o', 'json'], f.io)).toBe(0)
+  const since = Date.parse((f.requests.at(-1)!.payload as { since: string }).since)
+  expect(since).toBeGreaterThanOrEqual(before - 2 * 3_600_000 - 1000)
+  expect(since).toBeLessThanOrEqual(Date.now() - 2 * 3_600_000 + 1000)
+
+  expect(
+    await run(['activity', 'list', '--since', '2026-01-02T03:04:05Z', '-o', 'json'], f.io),
+  ).toBe(0)
+  expect(f.requests.at(-1)).toMatchObject({ payload: { since: '2026-01-02T03:04:05.000Z' } })
+})
+
+it('refuses an unreadable --since before connecting', async () => {
+  const f = identityFixture()
+  expect(await run(['activity', 'list', '--since', 'yesterday', '-o', 'json'], f.io)).toBe(2)
+  expect(f.requests).toEqual([])
+})

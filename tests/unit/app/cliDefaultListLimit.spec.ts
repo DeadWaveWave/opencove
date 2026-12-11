@@ -54,7 +54,10 @@ it.each(
   const f = fixture()
   expect(await run(['node', 'list', ...flags], f.io)).toBe(0)
   if (flags.includes('table')) {
-    expect(f.out().trim().split('\n')).toHaveLength(51)
+    // Header, 50 rows, and the scope footer that counts every matching row.
+    const lines = f.out().trim().split('\n')
+    expect(lines).toHaveLength(52)
+    expect(lines.at(-1)).toMatch(/^120 /)
   } else {
     expect(JSON.parse(f.out()).nodes).toEqual(f.nodes.slice(0, 50).map(n => ({ id: n.id })))
   }

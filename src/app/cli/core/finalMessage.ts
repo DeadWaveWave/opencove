@@ -42,8 +42,8 @@ async function unreadable(ctx: CommandContext, error: CliError): Promise<never> 
     }
   }
   const nodeId = locator.nodeId ?? snapshot?.nodeId
-  const target = `--node ${shellWord(nodeId ?? '<selector>')}`
-  const screen = `opencove agent read ${target} --screen`
+  const target = nodeId ? `--node ${shellWord(nodeId)}` : undefined
+  const screen = target ? [`opencove agent read ${target} --screen`] : undefined
   const message = 'No readable final message is available for this session.'
   if (
     snapshot?.state === 'idle' &&
@@ -54,8 +54,10 @@ async function unreadable(ctx: CommandContext, error: CliError): Promise<never> 
       error.code,
       1,
       `${message} The provider has not written a readable transcript for this session.`,
-      `Check whether provider transcript saving is disabled. Inspect the terminal with "${screen}".`,
+      'Check whether provider transcript saving is disabled, and inspect the terminal screen.',
       error.details,
+      undefined,
+      screen,
     )
   }
   throw new CliError(
@@ -63,8 +65,12 @@ async function unreadable(ctx: CommandContext, error: CliError): Promise<never> 
     1,
     message,
     snapshot?.state === 'working'
-      ? `Use "opencove agent wait ${target} --until idle", then read again. Inspect the terminal with "${screen}".`
-      : `Inspect the terminal with "${screen}" and check provider transcript saving. Use agent get to inspect the current run state.`,
+      ? 'Wait until the agent is idle, then read again, or inspect the terminal screen.'
+      : 'Inspect the terminal screen and check provider transcript saving. Use agent get to inspect the current run state.',
     error.details,
+    undefined,
+    target && snapshot?.state === 'working'
+      ? [`opencove agent wait ${target} --until idle`, ...screen!]
+      : screen,
   )
 }

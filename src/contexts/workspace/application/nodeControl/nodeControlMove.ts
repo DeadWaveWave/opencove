@@ -3,14 +3,7 @@ import type {
   MoveNodesInput,
   MoveNodesResult,
 } from '../../../../shared/contracts/dto'
-import { createAppError } from '../../../../shared/errors/appError'
-import {
-  collectAncestorSpaces,
-  isRectInsideRect,
-  rectsOverlap,
-  resolveSpaceWorkingDirectory,
-  type RectLike,
-} from '../../../space/application'
+import { resolveSpaceWorkingDirectory, type RectLike } from '../../../space/application'
 import { normalizeAgentSettings } from '../../../settings/domain'
 import { commitNodeMutation } from './nodeMutationCommit'
 import {
@@ -50,52 +43,6 @@ function boundingBox(rects: RectLike[]): RectLike {
 
 function moveCommand(nodeIds: string[], suffix: string) {
   return `opencove node move ${nodeIds.map(id => `--node ${id}`).join(' ')} ${suffix}`
-}
-
-/** An explicit rectangle must be visibly inside its destination and inside no other Space. */
-function assertExplicitRectangles(
-  workspace: NodeControlWorkspace,
-  destinationId: string | null,
-  rects: RectLike[],
-  nodeIds: string[],
-) {
-  const derived = nodeNearSpaceRects(workspace)
-  const allowed = new Set(
-    destinationId
-      ? [
-          destinationId,
-          ...collectAncestorSpaces(workspace.spaces, destinationId).map(space => space.id),
-        ]
-      : [],
-  )
-  const destinationRect = destinationId ? derived.get(destinationId) : null
-  if (destinationRect && rects.some(rect => !isRectInsideRect(rect, destinationRect))) {
-    throw createAppError('common.invalid_input', {
-      debugMessage: `The requested position lies outside Space ${JSON.stringify(destinationId)} (x ${destinationRect.x}, y ${destinationRect.y}, width ${destinationRect.width}, height ${destinationRect.height}). Coordinates must place the nodes inside their destination. Nothing was changed.`,
-      details: {
-        reason: 'outside_destination',
-        destinationRect,
-        next: [moveCommand(nodeIds, `--to ${destinationId}`)],
-      },
-    })
-  }
-  for (const space of workspace.spaces) {
-    const rect = derived.get(space.id)
-    if (allowed.has(space.id) || !rect || !rects.some(item => rectsOverlap(item, rect))) {
-      continue
-    }
-    throw createAppError('common.invalid_input', {
-      debugMessage: `The requested position lies inside Space ${JSON.stringify(space.name)} (${space.id}), not ${destinationId ? `only in Space ${JSON.stringify(destinationId)}` : 'on the open root canvas'}. Coordinates never change membership. Nothing was changed.`,
-      details: {
-        reason: 'inside_other_space',
-        spaceId: space.id,
-        next: [
-          moveCommand(nodeIds, `--to ${space.id}`),
-          moveCommand(nodeIds, destinationId ? `--to ${destinationId}` : '--root-canvas'),
-        ],
-      },
-    })
-  }
 }
 
 type DirectoryExpectation = (
@@ -212,14 +159,6 @@ export function planNodeMove(
         y: origin.y + target.node.position.y - box.y,
       })
     }
-    if (placement.kind === 'at') {
-      assertExplicitRectangles(
-        before,
-        destinationId,
-        moving.map(target => ({ ...rectOf(target.node), ...positions.get(target.node.id)! })),
-        movingIds,
-      )
-    }
   }
   const pending = new Set(movingIds)
   for (const target of moving) {
@@ -245,6 +184,7 @@ export function planNodeMove(
         after: workspace,
         explicit: placement?.kind === 'at',
         allowOverlap: input.allowOverlap,
+        placed: { nodeIds: movingIds, destinationId, insideDestination: true },
         next: spaceIds => {
           const where = destinationId ? `--to ${destinationId}` : '--root-canvas'
           return [
@@ -287,9 +227,24 @@ export function planNodeMove(
       projectId: before.id,
       spaceId: destinationId,
       nodes,
+      spaces: grownSpaces(before, workspace),
       warnings,
     },
   }
+}
+
+/** Side effect of a move: Spaces whose stored boundary changed to fit the moved windows. */
+function grownSpaces(
+  before: NodeControlWorkspace,
+  after: NodeControlWorkspace,
+): MoveNodesResult['spaces'] {
+  return after.spaces.flatMap(space => {
+    const from = before.spaces.find(candidate => candidate.id === space.id)?.rect ?? null
+    const to = space.rect ?? null
+    return JSON.stringify(from) === JSON.stringify(to)
+      ? []
+      : [{ id: space.id, name: space.name, from, to }]
+  })
 }
 
 /** One CAS write for the whole request; a request that changes nothing writes nothing. */
@@ -309,7 +264,10 @@ export async function moveNodesForNodeControl(options: {
   const committed = await commitNodeMutation({
     store: options.store,
     assertActive: options.assertActive,
-    plan: state => planNodeMove(state, options.input),
+    plan: state => {
+      const plan = planNodeMove(state, options.input)
+      return { ...plan, unchanged: !plan.value.changed }
+    },
   })
   return toMoveResult(committed, committed.revision, false)
 }
@@ -322,6 +280,7 @@ function toMoveResult(value: MoveValue, revision: number, dryRun: boolean): Move
     projectId: value.projectId,
     spaceId: value.spaceId,
     nodes: value.nodes,
+    spaces: value.spaces,
     warnings: value.warnings,
   }
 }

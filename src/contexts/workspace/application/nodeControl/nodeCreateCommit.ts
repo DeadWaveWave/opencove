@@ -142,6 +142,8 @@ export async function commitCreatedNode(options: {
 }
 
 const finite = (value: unknown) => typeof value === 'number' && Number.isFinite(value)
+const spaceIdOf = (workspace: NodeControlWorkspace, nodeId: string) =>
+  workspace.spaces.find(space => space.nodeIds.includes(nodeId))?.id ?? null
 
 /** Explicit x/y are the caller's geometry; every other creation uses automatic placement. */
 export function guardCreatedNodeLayout(
@@ -155,6 +157,7 @@ export function guardCreatedNodeLayout(
     after,
     explicit: finite(input.frame?.x) || finite(input.frame?.y),
     allowOverlap: input.allowOverlap,
+    placed: { nodeIds: [node.id], destinationId: spaceIdOf(after, node.id) },
     next: spaceIds => [
       ...spaceIds.slice(0, 1).map(id => `opencove node create ${node.kind} --space ${id}`),
       `opencove node create ${node.kind}${input.space?.kind === 'spaceId' ? ` --space ${input.space.spaceId}` : ''} --allow-overlap`,

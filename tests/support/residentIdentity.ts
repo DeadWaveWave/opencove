@@ -4,11 +4,7 @@ import {
 } from '../../src/shared/runtime/agentHook/residentContext'
 
 /** Neutral canvas identity for resident-guidance tests. */
-export const TEST_RESIDENT_IDENTITY: ResidentCanvasIdentity = {
-  nodeId: 'node-123',
-  spaceId: 'space-123',
-  projectId: 'project-123',
-}
+export const TEST_RESIDENT_IDENTITY: ResidentCanvasIdentity = { nodeId: 'node-123' }
 
 export const TEST_RESIDENT_SETTINGS = { controlLevel: 'collaborator' } as const
 

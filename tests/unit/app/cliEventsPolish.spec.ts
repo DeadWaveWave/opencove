@@ -223,7 +223,7 @@ it('reports the last written cursor after filtering an unrelated event before di
     expect(records.at(-1).cursor).toBe(token(8))
     const error = JSON.parse(f.err()).error
     expect(error.details.cursor).toBe(token(8))
-    expect(error.hint).toContain(token(8))
+    expect(error.next).toEqual([`opencove events --after ${token(8)}`])
     expect((await readFile(file, 'utf8')).trim()).toBe(token(8))
   } finally {
     await rm(root, { recursive: true, force: true })

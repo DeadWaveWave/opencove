@@ -11,7 +11,7 @@ import {
   type NodeControlAppState,
   type NodeControlAppStateStore,
 } from './nodeControlState'
-import { planSpaceMove, type SpaceMovePlan } from './spaceMoveLayout'
+import { planSpaceMove } from './spaceMoveLayout'
 
 function planFromState(
   state: NodeControlAppState,
@@ -25,9 +25,6 @@ function planFromState(
     throw createAppError('space.not_found')
   }
   const plan = planSpaceMove(workspace, input, worktrees)
-  if (plan.overlaps.length > 0 && !input.allowOverlap) {
-    throw overlapError(plan)
-  }
   return {
     state: replaceNodeControlWorkspace(state, plan.workspace),
     value: {
@@ -47,24 +44,6 @@ function planFromState(
       warnings: plan.overlaps.length > 0 ? ['space_overlap'] : [],
     },
   }
-}
-
-function overlapError(plan: SpaceMovePlan) {
-  const byId = new Map(plan.workspace.spaces.map(space => [space.id, space] as const))
-  const names = plan.overlaps.map(pair => {
-    const other =
-      byId.get(pair.spaceId === plan.space.id ? pair.otherSpaceId : pair.spaceId) ??
-      byId.get(pair.otherSpaceId)
-    return JSON.stringify(other?.name || other?.id || pair.otherSpaceId)
-  })
-  return createAppError('layout.would_overlap', {
-    debugMessage: `Moving space ${JSON.stringify(plan.space.name || plan.space.id)} would make it overlap ${[...new Set(names)].join(', ')}. Nothing was changed.`,
-    details: {
-      spaceId: plan.space.id,
-      overlaps: plan.overlaps,
-      requested: plan.space.rect,
-    },
-  })
 }
 
 /**
@@ -99,6 +78,9 @@ export async function moveSpace(options: {
   return await commitNodeMutation({
     store: options.store,
     assertActive: options.assertActive,
-    plan: async current => planFromState(current, input, await loadWorktrees(current)),
+    plan: async current => {
+      const plan = planFromState(current, input, await loadWorktrees(current))
+      return { ...plan, unchanged: !plan.value.changed }
+    },
   })
 }

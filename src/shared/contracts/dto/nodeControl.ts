@@ -56,6 +56,14 @@ export interface CompactNodeDataDto {
   priority?: NodeTaskPriority
   tags?: string[]
   url?: string
+  pinned?: boolean
+  sessionMode?: 'shared' | 'incognito' | 'profile'
+  /** Notes: the first non-empty line, at most 80 characters (… when cut); absent on older Workers. */
+  preview?: string
+  /** Notes: the text length in characters; absent on older Workers. */
+  chars?: number
+  /** Only from `task list --full`, which reads each task. */
+  agentSessions?: TaskAgentSessionDto[]
 }
 
 export type TerminalRunState = 'running' | 'exited' | 'unknown'
@@ -100,6 +108,8 @@ export type CanvasNodeDetailDataDto =
       priority: NodeTaskPriority
       tags: string[]
       linkedAgentNodeId: string | null
+      /** Agent sessions recorded when a linked agent closed, newest first; never their prompts. */
+      agentSessions: TaskAgentSessionDto[]
     }
   | {
       kind: 'website'
@@ -126,6 +136,20 @@ export type CanvasNodeDetailDataDto =
       expectedDirectory: string | null
     }
 
+export interface TaskAgentSessionDto {
+  id: string
+  provider: string
+  /** The provider's own session id, used to resume; null when never recorded. */
+  sessionId: string | null
+  model: string | null
+  directory: string
+  startedAt: string
+  lastRunAt: string
+  endedAt: string | null
+  exitCode: number | null
+  status: string | null
+}
+
 export interface CanvasNodeDetailDto extends CanvasNodeSummaryDto {
   data: CanvasNodeDetailDataDto
   /** The node's own label color; absent when it follows its Space. */
@@ -142,6 +166,8 @@ export interface ListNodesInput {
 export interface ListNodesResult {
   projectId: string | null
   spaceId: string | null
+  /** App state revision the list was read at; absent on older Workers. */
+  revision?: number
   nodes: CanvasNodeSummaryDto[]
 }
 
@@ -189,6 +215,8 @@ export interface UpdateNodeInput {
 }
 
 export interface UpdateNodeResult {
+  /** False when the stored node already had every requested value: nothing was written. */
+  changed: boolean
   revision: number
   node: CanvasNodeDetailDto
   warnings?: NodeLayoutWarningDto[]
@@ -226,19 +254,67 @@ export interface MoveNodesResult {
   projectId: string
   spaceId: string | null
   nodes: MovedNodeDto[]
+  /** Spaces whose boundary the move grows (or, in a dry run, would grow). */
+  spaces: MovedSpaceDto[]
   warnings: NodeLayoutWarningDto[]
 }
 
+export interface MovedSpaceDto {
+  id: string
+  name: string
+  from: CanvasNodeFrameDto | null
+  to: CanvasNodeFrameDto | null
+}
+
 export interface DeleteNodeInput {
-  nodeId: string
+  /** One node (the original form). */
+  nodeId?: string
+  /** 1–50 nodes removed in one write. */
+  nodeIds?: string[]
+  /** Report what would be removed and write nothing. */
+  dryRun?: true
+  /** Allow the set to contain the caller's own node. */
+  includingSelf?: true
+}
+
+/** What a delete removes (or would remove, in a dry run). */
+export interface DeleteNodeTargetDto {
+  id: string
+  kind: ReadableCanvasNodeKind
+  title: string
+  projectId: string
+  spaceId: string | null
+  /** The node hosts a live agent or terminal session. */
+  runningSession: boolean
+  /** The task an agent is linked to, or the agent a task is linked to. */
+  linkedTaskId: string | null
+  linkedAgentNodeId: string | null
+}
+
+export interface DeleteNodeTargetResult {
+  target: string
+  ok: boolean
+  changed: boolean
+  node?: DeleteNodeTargetDto
+  runtimeCleanup?: { attempted: boolean; ok: boolean }
+  error?: { code: string; message: string }
 }
 
 export interface DeleteNodeResult {
+  /** Bulk counts: removed nodes and failed targets. */
+  changed: number
+  failed: number
+  dryRun: boolean
+  /** The set contains the caller's own node: a real run needs includingSelf. */
+  requiresIncludingSelf: boolean
   revision: number
-  projectId: string
-  spaceId: string | null
-  nodeId: string
-  runtimeCleanup: {
+  results: DeleteNodeTargetResult[]
+  warnings: string[]
+  /** Single-target fields, kept for the original one-node form. */
+  projectId?: string
+  spaceId?: string | null
+  nodeId?: string
+  runtimeCleanup?: {
     attempted: boolean
     ok: boolean
   }

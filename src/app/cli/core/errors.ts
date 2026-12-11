@@ -2,6 +2,8 @@ import {
   candidateText,
   errorCandidates,
   errorRetryable,
+  presentedError,
+  rememberWorkerRetryable,
   safeTerminalText,
 } from './errorPresentation'
 import type { CliIo } from './io'
@@ -9,7 +11,8 @@ import type { OptionSpec } from './command'
 /**
  * The error envelope carries exactly one retryable flag, at the top level (errorRetryable).
  * A Worker descriptor may still put its own retryable in details for the Desktop renderer;
- * every CliError drops it on construction and assignment, so no envelope can contradict itself.
+ * every CliError drops it on construction and assignment, so no envelope can contradict itself,
+ * and remembers a Worker "true" so the top-level flag can never deny it.
  */
 function withoutRetryable(details: unknown): unknown {
   if (
@@ -22,7 +25,7 @@ function withoutRetryable(details: unknown): unknown {
   }
   const rest = { ...(details as Record<string, unknown>) }
   delete rest.retryable
-  return rest
+  return rememberWorkerRetryable(rest, (details as Record<string, unknown>).retryable === true)
 }
 export class CliError extends Error {
   #details: unknown
@@ -50,20 +53,41 @@ export class CliError extends Error {
     this.#details = withoutRetryable(value)
   }
 }
+/**
+ * The same refusal in friendlier words: code, exit code, details (with the Worker's retryable),
+ * debugMessage and next survive unless the caller passes its own hint or next.
+ */
+export function withMessage(
+  error: CliError,
+  message: string,
+  hint?: string,
+  next?: readonly string[],
+): CliError {
+  return new CliError(
+    error.code,
+    error.exitCode,
+    message,
+    hint,
+    error.details,
+    error.debugMessage,
+    next ?? error.next,
+  )
+}
 export function usage(message: string, hint?: string, next?: readonly string[]): never {
   throw new CliError('cli.usage', 2, message, hint, undefined, undefined, next)
 }
 /** The single producer of the public error envelope (stderr JSON and batch entries). */
 export function errorEnvelope(error: CliError, safeToRepeat = true) {
   const candidates = errorCandidates(error)
+  const { hint, next, details } = presentedError(error)
   return {
     code: error.code,
     retryable: errorRetryable(error, safeToRepeat),
     ...(candidates ? { candidates } : {}),
     message: error.message,
-    hint: error.hint,
-    ...(error.next?.length ? { next: [...error.next] } : {}),
-    details: error.details,
+    hint,
+    ...(next ? { next } : {}),
+    details,
     ...(error.debugMessage ? { debugMessage: error.debugMessage } : {}),
   }
 }
@@ -89,10 +113,13 @@ export function printError(io: CliIo, error: CliError, json: boolean, safeToRepe
         ? '  delivery outcome: unknown.\n'
         : ''
   const lastKnown = flags.lastKnown ? `  lastKnown: ${JSON.stringify(flags.lastKnown)}\n` : ''
-  const next = (error.next ?? []).map(command => `  next: ${safeTerminalText(command)}\n`).join('')
+  const presented = presentedError(error)
+  const next = (presented.next ?? [])
+    .map(command => `  next: ${safeTerminalText(command)}\n`)
+    .join('')
   io.stderr.write(
     io.stderr.isTTY && !json
-      ? `error[${error.code}]: ${error.message}\n${searched}${dispatch}${lastKnown}${candidateText(candidates)}${error.hint ? `  hint: ${error.hint}\n` : ''}${next}`
+      ? `error[${error.code}]: ${error.message}\n${searched}${dispatch}${lastKnown}${candidateText(candidates)}${presented.hint ? `  hint: ${presented.hint}\n` : ''}${next}`
       : `${JSON.stringify({ error: errorEnvelope(error, safeToRepeat) })}\n`,
   )
 }

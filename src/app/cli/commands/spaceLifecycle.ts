@@ -3,9 +3,8 @@ import type {
   SpaceMoveReference,
 } from '../../../shared/contracts/dto/spaceLifecycle'
 import { defineCommand, type Command, type CommandArgs, type CommandContext } from '../core/command'
-import { CliError, usage } from '../core/errors'
+import { CliError, usage, withMessage } from '../core/errors'
 import { resolveSelectors } from '../core/selectors'
-import { shellWord } from '../core/shellWord'
 import { declaredOutput } from './declaredOutput'
 
 // Adapt --to/--near to the shared selector resolver without adding selector kinds to core.
@@ -61,12 +60,11 @@ async function resolveNear(ctx: CommandContext, selector: string): Promise<Space
     return { kind: 'node', nodeId: await resolveTarget(ctx, 'node', selector) }
   } catch (error) {
     if (error instanceof CliError && error.code === 'node.not_found') {
-      throw new CliError(
-        'node.not_found',
-        1,
+      throw withMessage(
+        error,
         `No space or node matches --near ${JSON.stringify(selector)}. Nothing was changed.`,
-        'Run "opencove space list" or "opencove node list" to find a reference.',
-        error.details,
+        undefined,
+        ['opencove space list', 'opencove node list'],
       )
     }
     throw error
@@ -113,7 +111,7 @@ export const spaceMoveCommand = defineCommand({
   usage:
     '--space <selector> [--x <n> --y <n> | --by <dx,dy> | --near <space or node>] [--to <space> | --root-canvas] [--allow-overlap] [--dry-run]',
   description:
-    'Moves the space boundary, its member nodes and the spaces inside it by the same offset; membership and running sessions are unchanged. Place it at --x/--y, shift it --by dx,dy, or put it next to a space or node with --near (@self means your node). --to nests it in another space and --root-canvas makes it top-level; a space cannot move into itself or a space inside it, and the new parent grows to contain it. A result that newly overlaps a sibling space is refused (layout.would_overlap) unless --allow-overlap is given. Returns {changed, revision, rect, previousRect, delta, parentSpaceId, movedSpaceIds, movedNodeIds, resizedSpaceIds, warnings}.',
+    'Moves the space boundary, its member nodes and the spaces inside it by the same offset; membership and running sessions are unchanged. Place it at --x/--y, shift it --by dx,dy, or put it next to a space or node with --near (@self means your node). --to nests it in another space and --root-canvas makes it top-level; a space cannot move into itself or a space inside it, and the new parent grows to contain it. Explicit coordinates (--x/--y, --by) that newly overlap a sibling space are refused (layout.would_overlap) unless --allow-overlap is given; --near and a plain --to/--root-canvas place it automatically (an un-nested space lands beside its former parent) and only warn (space_overlap). Returns {changed, revision, rect, previousRect, delta, parentSpaceId, movedSpaceIds, movedNodeIds, resizedSpaceIds, warnings}.',
   connect: true,
   operation: 'space.move',
   requireOperationDiscovery: true,
@@ -188,13 +186,10 @@ export const spaceMoveCommand = defineCommand({
       return await ctx.invoke('space.move', input)
     } catch (error) {
       if (error instanceof CliError && error.code === 'layout.would_overlap') {
-        const space = shellWord(input.spaceId)
-        throw new CliError(
-          error.code,
-          error.exitCode,
+        throw withMessage(
+          error,
           error.message,
-          `Place it next to another space or node instead: "opencove space move --space ${space} --near <selector>". To accept the overlap, repeat the command with --allow-overlap.`,
-          error.details,
+          'Place it next to another Space or node with --near instead, or repeat the command with --allow-overlap to accept the overlap.',
         )
       }
       throw error
@@ -285,16 +280,12 @@ export const spaceArchiveCommand = defineCommand({
       if (!(error instanceof CliError)) {
         throw error
       }
-      const space = shellWord(String(ctx.options.space))
-      const reason = (error.details as { reason?: unknown } | undefined)?.reason
       const hint =
-        reason === 'including_self_required'
-          ? `Review the scope with "opencove space archive --space ${space} --dry-run"; to archive it anyway, repeat the command with --including-self.`
-          : error.code === 'worktree.remove_uncommitted_changes'
-            ? `Commit or merge the work first, keep it by omitting --delete-worktree and --delete-branch, or repeat the command with --discard-uncommitted to destroy it.`
-            : undefined
+        error.code === 'worktree.remove_uncommitted_changes'
+          ? `Commit or merge the work first, keep it by omitting --delete-worktree and --delete-branch, or repeat the command with --discard-uncommitted to destroy it.`
+          : undefined
       if (hint) {
-        throw new CliError(error.code, error.exitCode, error.message, hint, error.details)
+        throw withMessage(error, error.message, hint)
       }
       throw error
     }

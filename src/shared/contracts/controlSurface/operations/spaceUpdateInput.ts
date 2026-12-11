@@ -27,12 +27,32 @@ export const spaceUpdateInput = z.strictObject({
     .nullable()
     .optional()
     .describe('Space label color; null clears it'),
+  grow: z
+    .number()
+    .positive()
+    .optional()
+    .describe('Move every side of the boundary outward by this many canvas units'),
+  allowOverlap: z
+    .boolean()
+    .optional()
+    .describe('Accept a frame that newly overlaps a sibling space'),
+  dryRun: z.boolean().optional().describe('Validate and report without saving'),
 })
 
 export function normalizeSpaceUpdateInput(input: UpdateSpaceInput): UpdateSpaceInput {
-  if (input.name === undefined && input.frame === undefined && input.labelColor === undefined) {
+  if (
+    input.name === undefined &&
+    input.frame === undefined &&
+    input.grow === undefined &&
+    input.labelColor === undefined
+  ) {
     throw createAppError('common.invalid_input', {
-      debugMessage: 'Supply a name, frame or label color to update the space.',
+      debugMessage: 'Supply a name, frame, grow or label color to update the space.',
+    })
+  }
+  if (input.grow !== undefined && input.frame !== undefined) {
+    throw createAppError('common.invalid_input', {
+      debugMessage: 'Supply either a frame or grow, not both.',
     })
   }
   if (input.frame && !Object.values(input.frame).some(value => value !== undefined)) {
@@ -44,6 +64,9 @@ export function normalizeSpaceUpdateInput(input: UpdateSpaceInput): UpdateSpaceI
   return {
     ...strings,
     ...(input.frame ? { frame: { ...input.frame } } : {}),
+    ...(input.grow !== undefined ? { grow: input.grow } : {}),
     ...(input.labelColor !== undefined ? { labelColor: input.labelColor } : {}),
+    ...(input.allowOverlap ? { allowOverlap: true } : {}),
+    ...(input.dryRun ? { dryRun: true } : {}),
   }
 }

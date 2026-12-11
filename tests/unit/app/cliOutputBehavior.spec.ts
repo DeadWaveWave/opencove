@@ -50,10 +50,12 @@ it('rejects clear-tags with tag before IO', async () => {
   expect(f.error().message).toContain('Cannot use --clear-tags and --tag together')
   expect(f.fetch).not.toHaveBeenCalled()
 })
+/** node list names its scope; a project-wide list leaves nothing elsewhere. */
+const projectScope = { scope: { project: { id: 'p', name: '' }, space: null }, elsewhere: 0 }
 it.each(['id', 'nodes.id'])('projects empty lists with %s', async fields => {
   const f = fixture({ projectId: 'p', nodes: [] })
   expect(await run(['node', 'list', '--fields', fields], f.io)).toBe(0)
-  expect(JSON.parse(f.out())).toEqual({ projectId: 'p', nodes: [] })
+  expect(JSON.parse(f.out())).toEqual({ projectId: 'p', ...projectScope, nodes: [] })
 })
 it.each([[], [{ id: 'n', invented: true }]])(
   'rejects mixed fields independent of data %j',
@@ -71,7 +73,11 @@ it.each(['id,title', 'nodes.id,nodes.title'])(
   async fields => {
     const f = fixture({ projectId: 'p', nodes: [{ id: 'n', title: 'Note', kind: 'note' }] })
     expect(await run(['node', 'list', '--fields', fields], f.io)).toBe(0)
-    expect(JSON.parse(f.out())).toEqual({ projectId: 'p', nodes: [{ id: 'n', title: 'Note' }] })
+    expect(JSON.parse(f.out())).toEqual({
+      projectId: 'p',
+      ...projectScope,
+      nodes: [{ id: 'n', title: 'Note' }],
+    })
   },
 )
 it('projects object paths relative to the printed object, including absent optional fields', async () => {
@@ -134,7 +140,7 @@ it.each([
   const f = fixture(null, { code })
   expect(await run(args as string[], f.io)).toBe(1)
   expect(f.error().details).toEqual(details)
-  expect(f.error().hint).toContain(`opencove ${list}`)
+  expect(f.error().next?.[0]).toContain(`opencove ${list}`)
 })
 it('filters operations offline and maps dedicated commands without expanding default output', async () => {
   const f = fixture()
@@ -178,15 +184,17 @@ it('matches summaries and returns an empty projected operation search', async ()
   expect(await run(['api', 'ops', '--prefix', 'does-not-exist', '--fields', 'id'], g.io)).toBe(0)
   expect(JSON.parse(g.out())).toEqual([])
 })
-it('declares table support consistently in every command help', async () => {
+it('declares table support in the help of exactly the commands that have it', async () => {
   for (const command of commands) {
     const f = fixture()
     expect(await run([...command.path, '--help'], f.io)).toBe(0)
-    expect(f.out()).toContain(
-      `Table output (-o table): ${command.render?.columns?.length ? 'supported' : 'not supported'}.`,
-    )
+    const result = f
+      .out()
+      .split('\n')
+      .find(line => line.startsWith('Result: '))
+    expect(Boolean(result?.includes('; -o table'))).toBe(Boolean(command.render?.columns?.length))
     if (command.render?.fields) {
-      expect(f.out()).toContain('Projection example:')
+      expect(result).toMatch(/^Result: \{.+\}/)
     }
     expect(f.fetch).not.toHaveBeenCalled()
   }
@@ -248,13 +256,13 @@ it('preserves full list envelopes when fields are omitted', async () => {
   const value = { projectId: 'p', nodes: [{ id: 'n' }] }
   const f = fixture(value)
   expect(await run(['node', 'list'], f.io)).toBe(0)
-  expect(JSON.parse(f.out())).toEqual(value)
+  expect(JSON.parse(f.out())).toEqual({ ...value, ...projectScope })
 })
 it('preserves session targets and points to nodes that expose session IDs', async () => {
   const f = fixture(null, { code: 'session.not_found' })
   expect(await run(['session', 'get', '--session', 'gone'], f.io)).toBe(1)
   expect(f.error().details).toEqual({ sessionId: 'gone' })
-  expect(f.error().hint).toContain('opencove node list')
+  expect(f.error().next?.[0]).toContain('opencove node list')
 })
 it('projects raw API output paths after reading', async () => {
   const f = fixture({ homeDirectory: '/home' })
@@ -339,7 +347,7 @@ it.each([
       retryable: false,
       message: expect.stringMatching(/is unavailable$/),
       details: { reason: 'offline', ...target },
-      hint: 'Run "opencove endpoint list" to find available targets.',
+      hint: 'List the available targets with the next command.',
       next: ['opencove endpoint list'],
     })
     expect(f.out()).toBe('')

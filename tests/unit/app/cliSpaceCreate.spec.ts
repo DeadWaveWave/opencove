@@ -240,8 +240,9 @@ it('rejects a node outside the selected parent before writing', async () => {
 })
 
 it.each([
-  ['--move', 'Shell'],
   ['--frame', '{}'],
+  ['--in', 'Main', '--dry-run'],
+  ['--in', 'Main', '--allow-overlap'],
   ['--in', 'Main', '--directory', '/repo'],
   ['--in', 'Main', '--frame', '[]'],
   ['--in', 'Main', '--frame', '{"x":1}'],
@@ -358,4 +359,39 @@ it('prevents duplicate creation when an older Worker omits result details', asyn
   expect(f.error().hint).toContain('Do not repeat the creation command')
   expect(f.out()).toBe('')
   expect(f.requests.filter(r => r.id === 'space.create')).toHaveLength(1)
+})
+
+it('groups root-canvas nodes into a new top-level space in one write', async () => {
+  const f = fixture()
+  f.values['space.create'] = {
+    projectId: project.id,
+    spaceId: createdSpace.id,
+    space: { ...createdSpace, nodeIds: [node.id] },
+    dryRun: true,
+    revision: 4,
+    wrappedNodeIds: [node.id],
+    movedNodeIds: [],
+    warnings: [],
+  }
+  expect(
+    await run(
+      ['space', 'create', '--name', 'Group', '--move', node.id, '--allow-overlap', '--dry-run'],
+      f.io,
+    ),
+  ).toBe(0)
+  expect(f.requests.find(r => r.id === 'space.create')?.payload).toEqual({
+    projectId: project.id,
+    name: 'Group',
+    nodeIds: [node.id],
+    allowOverlap: true,
+    dryRun: true,
+  })
+  expect(JSON.parse(f.out())).toEqual({
+    ...createdSpace,
+    projectId: project.id,
+    movedNodeIds: [],
+    wrappedNodeIds: [node.id],
+    dryRun: true,
+    warnings: [],
+  })
 })

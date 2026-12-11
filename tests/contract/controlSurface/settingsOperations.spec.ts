@@ -155,7 +155,7 @@ describe('settings operations', () => {
     for (const output of outputs) {
       expect(JSON.stringify(output)).not.toContain(CANARY)
     }
-    expect(outputs[1]).toMatchObject({ value: { set: true }, access: 'human only' })
+    expect(outputs[1]).toMatchObject({ value: { set: true }, access: 'person' })
     const denied = await envelope(agent, 'settings.set', { key: 'uiFontSize', value: 20 })
     expect(denied).toMatchObject({ ok: false, error: { code: 'common.forbidden' } })
     expect(JSON.stringify(denied)).not.toContain(CANARY)

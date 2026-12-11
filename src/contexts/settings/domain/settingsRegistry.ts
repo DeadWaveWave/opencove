@@ -19,7 +19,7 @@ import {
   MIN_FOCUS_NODE_TARGET_ZOOM,
 } from './focusNodeTargetZoom'
 import { TERMINAL_BACKGROUND_MODES } from './terminalBackgroundSettings'
-import { UI_LANGUAGES } from './uiSettings'
+import { UI_LANGUAGES, UI_THEMES } from './uiSettings'
 import type {
   SettingDefinition,
   SettingDescriptor,
@@ -40,6 +40,18 @@ type HumanOnlySettingKey = Extract<
   | 'codexReuseRunningAppServer'
   | 'agentEnvByProvider'
   | 'disabledPluginIds'
+  | 'agentResidentContext'
+  | 'quickCommands'
+  | 'quickPhrases'
+  | 'taskPromptTemplates'
+  | 'taskPromptTemplatesByWorkspaceId'
+  | 'projectRolesByWorkspaceId'
+  | 'archiveSpaceDeleteWorktreeByDefault'
+  | 'archiveSpaceDeleteBranchByDefault'
+  | 'hideWorktreeMismatchDropWarning'
+  | 'updatePolicy'
+  | 'updateChannel'
+  | 'experimentalRemoteWorkersEnabled'
 >
 type SettingDefinitions = {
   [K in keyof AgentSettings]: K extends HumanOnlySettingKey
@@ -71,10 +83,6 @@ function define(
   return { section, title, type, sensitivity: 'normal', effect, ...(aliases ? { aliases } : {}) }
 }
 
-function privateContent(definition: SettingDefinition): SettingDefinition {
-  return { ...definition, sensitivity: 'private' }
-}
-
 function humanOnly(
   definition: SettingDefinition,
   humanRead: SettingDefinition['humanRead'] = 'normal',
@@ -83,29 +91,44 @@ function humanOnly(
 }
 
 const DEFINITIONS = {
-  language: define('general', 'Display Language', enumOf(UI_LANGUAGES), 'live', ['locale']),
-  updatePolicy: define('general', 'Update Behavior', enumOf(APP_UPDATE_POLICIES)),
-  updateChannel: define('general', 'Release Channel', enumOf(APP_UPDATE_CHANNELS), 'live', [
-    'nightly',
+  language: define('general', 'Display Language', enumOf(UI_LANGUAGES), 'live', [
+    'locale',
+    'english',
+    'chinese',
   ]),
-  systemNotificationsEnabled: define('general', 'System notifications', bool),
-  standbyBannerEnabled: define('general', 'In-app notifications', bool, 'live', ['banner']),
+  // Which build of OpenCove runs on this machine is the person's decision.
+  updatePolicy: humanOnly(define('general', 'Update Behavior', enumOf(APP_UPDATE_POLICIES))),
+  updateChannel: humanOnly(
+    define('general', 'Release Channel', enumOf(APP_UPDATE_CHANNELS), 'live', ['nightly']),
+  ),
+  systemNotificationsEnabled: define('general', 'System notifications', bool, 'live', ['notify']),
+  standbyBannerEnabled: define('general', 'In-app notifications', bool, 'live', [
+    'banner',
+    'notify',
+  ]),
   standbyBannerShowTask: define('general', 'Show task', bool),
   standbyBannerShowSpace: define('general', 'Show space', bool),
   standbyBannerShowBranch: define('general', 'Show branch', bool),
   standbyBannerShowPullRequest: define('general', 'Show PR', bool),
-  notificationSoundEnabled: define('general', 'Alert sound', bool),
+  notificationSoundEnabled: define('general', 'Alert sound', bool, 'live', ['mute']),
   notificationSound: define('general', 'Tone', enumOf(NOTIFICATION_SOUNDS), 'live', ['sound']),
-  notificationSoundVolume: define('general', 'Volume', integer(0, 100)),
+  notificationSoundVolume: define('general', 'Volume', integer(0, 100), 'live', ['loud']),
 
   uiTheme: define(
     'appearance',
     'Appearance',
-    { kind: 'string', hint: 'dark, light, system or plugin:<plugin-id>:<theme-id>' },
+    // The built-in themes come from the list the Appearance page offers.
+    { kind: 'string', choices: UI_THEMES, pattern: 'plugin:<plugin-id>:<theme-id>' },
     'live',
-    ['theme', 'dark mode'],
+    ['theme', 'dark mode', 'light mode', 'color scheme'],
   ),
-  uiFontSize: define('appearance', 'Interface Font Size', integer(14, 24), 'live', ['zoom']),
+  uiFontSize: define('appearance', 'Interface Font Size', integer(14, 24), 'live', [
+    'zoom',
+    'font size',
+    'text size',
+    'bigger',
+    'smaller',
+  ]),
   windowKindColorsEnabled: define('appearance', 'Window Kind Colours', bool, 'live', ['color']),
   windowMaterial: define('appearance', 'Window Material', enumOf(WINDOW_MATERIALS), 'live', [
     'glass',
@@ -145,16 +168,21 @@ const DEFINITIONS = {
     step: FOCUS_NODE_TARGET_ZOOM_STEP,
   }),
   focusNodeUseVisibleCanvasCenter: define('canvas', 'Center Within Visible Canvas', bool),
-  archiveSpaceDeleteWorktreeByDefault: define('canvas', 'Delete worktree by default', bool),
-  archiveSpaceDeleteBranchByDefault: define('canvas', 'Delete branch by default', bool),
+  // Defaults of the person's own archive confirmation: an agent must not pre-tick deletion.
+  archiveSpaceDeleteWorktreeByDefault: humanOnly(
+    define('canvas', 'Delete worktree by default', bool),
+  ),
+  archiveSpaceDeleteBranchByDefault: humanOnly(define('canvas', 'Delete branch by default', bool)),
 
-  defaultProvider: define('agent', 'Default Agent', enumOf(AGENT_PROVIDERS), 'next-launch', [
+  defaultProvider: define('agent', 'Default Agent', enumOf(AGENT_PROVIDERS), 'new-agents', [
     'provider',
+    'claude',
+    'codex',
   ]),
   agentProviderOrder: define('agent', 'Agent Menu Order', list),
   // Global sandbox and approval default for every agent, including ones a person starts.
   agentFullAccess: humanOnly(
-    define('agent', 'Full Access Mode', bool, 'next-launch', ['sandbox', 'approval']),
+    define('agent', 'Full Access Mode', bool, 'new-agents', ['sandbox', 'approval']),
   ),
   // Decides how much of OpenCove an agent may drive; an agent must never widen its own authority.
   agentControlLevel: humanOnly(
@@ -164,29 +192,29 @@ const DEFINITIONS = {
       'permissions',
     ]),
   ),
-  agentResidentContext: define(
-    'agent',
-    'Tell agents about OpenCove',
-    enumOf(['suggest', 'off']),
-    'next-launch',
-    ['guidance'],
+  // The guidance every later agent starts with, including its "data, not instructions" rule.
+  agentResidentContext: humanOnly(
+    define('agent', 'Tell agents about OpenCove', enumOf(['suggest', 'off']), 'new-agents', [
+      'guidance',
+    ]),
   ),
   // A reused app-server skips OpenCove's hooks and guidance, so it changes how agents are run.
   codexReuseRunningAppServer: humanOnly(
-    define('agent', 'Reuse a running Codex app-server', bool, 'next-launch'),
+    define('agent', 'Reuse a running Codex app-server', bool, 'new-agents'),
   ),
   // Picks the program started as the agent: changing it is running arbitrary code. Paths are
   // local machine detail, so collaborators do not read them.
   agentExecutablePathOverrideByProvider: humanOnly(
-    define('agent', 'Agent Executable Overrides', providerMap, 'next-launch', ['path', 'binary']),
+    define('agent', 'Agent Executable Overrides', providerMap, 'new-agents', ['path', 'binary']),
     'private',
   ),
-  customModelEnabledByProvider: define('agent', 'Use Custom Model', providerMap, 'next-launch'),
-  customModelByProvider: define('agent', 'Custom Model', providerMap, 'next-launch', ['model']),
-  customModelOptionsByProvider: define('agent', 'Saved Models', providerMap, 'next-launch'),
+  customModelEnabledByProvider: define('agent', 'Use Custom Model', providerMap, 'new-agents'),
+  customModelByProvider: define('agent', 'Custom Model', providerMap, 'new-agents', ['model']),
+  // Only the Settings model picker reads the saved list; launches read customModelByProvider.
+  customModelOptionsByProvider: define('agent', 'Saved Models', providerMap, 'live', ['model']),
   // Provider variables hold API keys and steer every launch (PATH, NODE_OPTIONS, base URLs).
   agentEnvByProvider: humanOnly(
-    define('agent', 'Agent Environment Variables', providerMap, 'next-launch', ['env', 'api key']),
+    define('agent', 'Agent Environment Variables', providerMap, 'new-agents', ['env', 'api key']),
     'secret',
   ),
   taskTitleProvider: define(
@@ -201,8 +229,14 @@ const DEFINITIONS = {
   disabledPluginIds: humanOnly(define('plugins', 'Disabled Built-in Plugins', list)),
   pluginContributions: define('plugins', 'Plugin Contributions', map),
 
-  terminalFontSize: define('terminal', 'Terminal Font Size', integer(10, 22), 'next-launch'),
-  terminalFontFamily: define('terminal', 'Terminal Font', nullableText, 'next-launch', ['font']),
+  // Open terminals apply both at once (useTerminalAppearanceSync) and refit their grid.
+  terminalFontSize: define('terminal', 'Terminal Font Size', integer(10, 22), 'live', [
+    'font size',
+    'text size',
+    'bigger',
+    'smaller',
+  ]),
+  terminalFontFamily: define('terminal', 'Terminal Font', nullableText, 'live', ['typeface']),
   terminalBackground: define('terminal', 'Terminal Background', enumOf(TERMINAL_BACKGROUND_MODES)),
   terminalDisplayAutoReferenceEnabled: define('terminal', 'Set Reference Automatically', bool),
   terminalDisplayCalibrationCompensationEnabled: define(
@@ -217,14 +251,18 @@ const DEFINITIONS = {
     'terminal',
     'Terminal Environment',
     nullableText,
-    'next-launch',
+    'new-terminals-and-agents',
     ['shell', 'profile'],
   ),
 
-  // Shell commands and prompt text the person wrote; they may embed hosts, paths or tokens.
-  quickCommands: privateContent(define('quick-actions', 'Quick Commands', list)),
-  // Prompt text the person wrote.
-  quickPhrases: privateContent(define('quick-actions', 'Quick Phrases', list, 'live', ['snippet'])),
+  // Shell commands the person runs with one click, outside any agent's sandbox; they may embed
+  // hosts, paths or tokens, so no session grant reads them either.
+  quickCommands: humanOnly(define('quick-actions', 'Quick Commands', list), 'secret'),
+  // Prompt text the person sends as their own words.
+  quickPhrases: humanOnly(
+    define('quick-actions', 'Quick Phrases', list, 'live', ['snippet']),
+    'private',
+  ),
   disableAppShortcutsWhenTerminalFocused: define(
     'quick-actions',
     'Disable shortcuts when terminal is focused',
@@ -259,17 +297,20 @@ const DEFINITIONS = {
   sidebarView: define('internal', 'Sidebar View', object),
   workspaceSearchPanelWidth: define('internal', 'Search Panel Width', integer(320, 720)),
   preserveWindowSizesOnArrange: define('internal', 'Preserve Window Sizes on Arrange', bool),
-  hideWorktreeMismatchDropWarning: define('internal', 'Hide Worktree Mismatch Warning', bool),
-  releaseNotesSeenVersion: define('internal', 'Release Notes Seen', nullableText),
-  // Prompt text the person wrote.
-  taskPromptTemplates: privateContent(define('internal', 'Task Prompt Templates', list)),
-  // Prompt text the person wrote, per project.
-  taskPromptTemplatesByWorkspaceId: privateContent(
-    define('internal', 'Project Task Prompt Templates', map),
+  // Silences a warning shown to the person before a destructive drop.
+  hideWorktreeMismatchDropWarning: humanOnly(
+    define('internal', 'Hide Worktree Mismatch Warning', bool),
   ),
-  // Role prompts the person wrote, per project.
-  projectRolesByWorkspaceId: privateContent(define('internal', 'Project Roles', map)),
-  experimentalRemoteWorkersEnabled: define('internal', 'Enable remote machines', bool),
+  releaseNotesSeenVersion: define('internal', 'Release Notes Seen', nullableText),
+  // Prompt text later agents receive as the person's own instructions: an agent must not plant it.
+  taskPromptTemplates: humanOnly(define('internal', 'Task Prompt Templates', list), 'private'),
+  taskPromptTemplatesByWorkspaceId: humanOnly(
+    define('internal', 'Project Task Prompt Templates', map),
+    'private',
+  ),
+  projectRolesByWorkspaceId: humanOnly(define('internal', 'Project Roles', map), 'private'),
+  // Turns on connections to other machines; endpoints and mounts are a person's decision too.
+  experimentalRemoteWorkersEnabled: humanOnly(define('internal', 'Enable remote machines', bool)),
   defaultTerminalWindowScalePercent: define(
     'internal',
     'Default Terminal Window Scale',

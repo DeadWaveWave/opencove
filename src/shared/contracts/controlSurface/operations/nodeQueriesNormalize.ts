@@ -2,7 +2,6 @@ import { createAppError } from '../../../errors/appError'
 import type {
   CanvasFocusInput,
   CreateNodeInput,
-  DeleteNodeInput,
   GetNodeInput,
   ListNodesInput,
   ManagedCanvasNodeKind,
@@ -145,10 +144,6 @@ function normalizeLabelColorOverride(value: unknown): UpdateNodeInput['labelColo
     return value
   }
   throw createAppError('common.invalid_input', { debugMessage: 'Invalid node label color.' })
-}
-
-export function normalizeDeletePayload(payload: unknown): DeleteNodeInput {
-  return { nodeId: requiredString(isRecord(payload) ? payload.nodeId : null, 'nodeId') }
 }
 
 export function normalizeFocusPayload(payload: unknown): CanvasFocusInput {

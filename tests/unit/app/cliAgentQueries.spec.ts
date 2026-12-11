@@ -51,6 +51,14 @@ function fixture(inside = false) {
   f.values['session.finalMessage'] = finalMessage
   return { ...f, streams: stream.streams }
 }
+/** agent list names the Space it covered; the fixture has no agent elsewhere. */
+const spaceScope = {
+  scope: {
+    project: { id: who.projectId, name: 'Project' },
+    space: { id: who.spaceId, name: 'Main' },
+  },
+  elsewhere: 0,
+}
 it('lists titles and defaults to the caller space, preserving the cursor envelope', async () => {
   const f = fixture(true)
   expect(await run(['agent', 'list', '--state', 'working'], f.io)).toBe(0)
@@ -61,6 +69,7 @@ it('lists titles and defaults to the caller space, preserving the cursor envelop
   expect(JSON.parse(f.out())).toEqual({
     epoch: 'e',
     seq: 5,
+    ...spaceScope,
     agents: [{ ...snapshot, title: 'Shell', taskNodeId: null }],
   })
   expect(f.out()).toMatchSnapshot()
@@ -82,6 +91,7 @@ it('projects agent list fields and accepts explicit space selectors', async () =
   expect(JSON.parse(f.out())).toEqual({
     epoch: 'e',
     seq: 5,
+    ...spaceScope,
     agents: [{ nodeId: node.id, title: 'Shell', turn: { startedAt: 10 } }],
   })
 })
@@ -166,7 +176,7 @@ it.each(['session.transcript_not_ready', 'session.not_found'])(
     expect(f.out()).toBe('')
     expect(f.error()).toMatchObject({
       code,
-      hint: expect.stringMatching(/agent wait|start or resume/),
+      hint: expect.stringMatching(/idle|start or resume/),
     })
     expect(f.error()).toMatchSnapshot()
   },

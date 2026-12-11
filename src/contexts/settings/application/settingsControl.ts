@@ -5,20 +5,26 @@ import type { AgentSettings } from '../domain/agentSettings.types'
 import { areNormalizedSettingsValuesEqual, isRecord } from '../domain/settingsNormalization'
 import { SETTINGS_REGISTRY, type SettingKey } from '../domain/settingsRegistry'
 import {
+  SETTING_EFFECT_NOTE,
+  SETTING_SECTION_PAGE,
   SETTING_SECTIONS,
   type SettingDescriptor,
   type SettingEffect,
   type SettingSection,
 } from '../domain/settingsRegistry.types'
+import { rankSettings } from './settingsControlSearch'
 import {
+  COLLABORATOR_SETTINGS_NOTICE,
   allowedSettingValues,
   describeSettingType,
+  humanOnlyNotice,
   humanOnlyRefusal,
   readSettingPath,
   redactSettingValue,
   resolveSettingPath,
   settingAgentAccess,
   settingPathText,
+  settingValueArgument,
   writeSettingPath,
   type SettingAgentAccess,
   type SettingPath,
@@ -37,17 +43,30 @@ export interface SettingsStateStore {
   >
 }
 
+/** Everything about one key, as `settings get` returns it. */
 export type SettingView = {
   key: string
-  section: SettingSection
   title: string
+  section: SettingSection
+  /** Where a person finds the control. */
+  page: string
   type: string
+  /** The allowed values in words. */
+  allowed: string
   value: unknown
   default: unknown
   changed: boolean
+  effect: SettingEffect
+  effectNote?: string
   sensitivity: SettingDescriptor['sensitivity']
   access: SettingAgentAccess
-  effect: SettingEffect
+  aliases: readonly string[]
+  notice?: string
+}
+
+/** One `settings list` row: enough to find a key and see its value; `get` has the rest. */
+export type SettingListRow = Pick<SettingView, 'key' | 'title' | 'section' | 'value' | 'access'> & {
+  changed?: true
 }
 
 export type SettingChangeResult = {
@@ -56,6 +75,7 @@ export type SettingChangeResult = {
   value: unknown
   previous: unknown
   effect: SettingEffect
+  effectNote?: string
 }
 
 export type SettingsWriteResult = SettingChangeResult & {
@@ -63,6 +83,9 @@ export type SettingsWriteResult = SettingChangeResult & {
   /** Other keys OpenCove adjusted to stay consistent, such as the agent menu order. */
   alsoChanged: { key: string; value: unknown; previous: unknown }[]
   warnings: string[]
+  /** One sentence per warning, for the person. */
+  notes?: string[]
+  dryRun?: true
 }
 
 export type SettingsBatchResult = {
@@ -71,6 +94,32 @@ export type SettingsBatchResult = {
   results: SettingChangeResult[]
   alsoChanged: SettingsWriteResult['alsoChanged']
   warnings: string[]
+  notes?: string[]
+  dryRun?: true
+}
+
+/** Why OpenCove adjusted a key the caller did not name. */
+const ADJUSTED_REASON: Partial<Record<SettingKey, string>> = {
+  agentProviderOrder: 'the default agent is always first in the agent menu order',
+  updatePolicy: 'the release channel limits which update behaviors are allowed',
+}
+
+function adjustedNotes(alsoChanged: { key: string }[], touched: string[]): string[] {
+  return alsoChanged.map(
+    ({ key }) =>
+      `${key} changed too: ${ADJUSTED_REASON[key as SettingKey] ?? `OpenCove keeps it consistent with ${touched.join(', ')}`}.`,
+  )
+}
+
+function effectFields(effect: SettingEffect) {
+  return effect === 'live' ? { effect } : { effect, effectNote: SETTING_EFFECT_NOTE[effect] }
+}
+
+/** One sentence when the caller cannot write: a collaborator grant, or a human-only key. */
+function callerNotice(caller: SettingsCaller): { notice?: string } {
+  return caller.kind === 'grant' && caller.level === 'collaborator'
+    ? { notice: COLLABORATOR_SETTINGS_NOTICE }
+    : {}
 }
 
 const MAX_ATTEMPTS = 3
@@ -92,42 +141,52 @@ async function readSettingsSnapshot(store: SettingsStateStore) {
   return { revision, state, settings: normalizeAgentSettings(state.settings) }
 }
 
-function view(descriptor: SettingDescriptor, settings: AgentSettings, caller: SettingsCaller) {
+function view(
+  descriptor: SettingDescriptor,
+  settings: AgentSettings,
+  caller: SettingsCaller,
+): SettingView {
   const value = settings[descriptor.key as SettingKey]
+  const access = settingAgentAccess(descriptor, caller)
+  const notice =
+    access === 'person' ? { notice: humanOnlyNotice(descriptor) } : callerNotice(caller)
   return {
     key: descriptor.key,
-    section: descriptor.section,
     title: descriptor.title,
+    section: descriptor.section,
+    page: SETTING_SECTION_PAGE[descriptor.section],
     type: describeSettingType(descriptor.type),
+    allowed: allowedSettingValues({ key: descriptor.key as SettingKey, entry: null, descriptor }),
     value: redactSettingValue(descriptor, caller, value),
     default: redactSettingValue(descriptor, caller, descriptor.default),
     changed: !areNormalizedSettingsValuesEqual(value, descriptor.default),
+    ...effectFields(descriptor.effect),
     sensitivity: descriptor.sensitivity,
-    access: settingAgentAccess(descriptor, caller),
-    effect: descriptor.effect,
-  } satisfies SettingView
+    access,
+    aliases: descriptor.aliases ?? [],
+    ...(access === 'write' ? {} : notice),
+  }
 }
 
-function matchesSearch(descriptor: SettingDescriptor, search: string): boolean {
-  const haystack = [
-    descriptor.key,
-    descriptor.title,
-    descriptor.section,
-    ...(descriptor.aliases ?? []),
-  ]
-    .join(' ')
-    .toLowerCase()
-  return search
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .every(word => haystack.includes(word))
+function listRow(row: SettingView): SettingListRow {
+  return {
+    key: row.key,
+    title: row.title,
+    section: row.section,
+    value: row.value,
+    access: row.access,
+    ...(row.changed ? { changed: true as const } : {}),
+  }
 }
 
+/**
+ * Rows are compact (key, title, section, value, access, changed when it differs from the default)
+ * unless `detail` asks for every field; a collaborator grant also gets one `notice` sentence.
+ */
 export async function listSettings(
   store: SettingsStateStore,
   caller: SettingsCaller,
-  filter: { search?: string; section?: string; changedOnly?: boolean },
+  filter: { search?: string; section?: string; changedOnly?: boolean; detail?: boolean },
 ) {
   if (filter.section && !(SETTING_SECTIONS as readonly string[]).includes(filter.section)) {
     throw createAppError('common.invalid_input', {
@@ -136,12 +195,14 @@ export async function listSettings(
     })
   }
   const { revision, settings } = await readSettingsSnapshot(store)
-  const rows = (Object.values(SETTINGS_REGISTRY) as SettingDescriptor[])
-    .filter(descriptor => !filter.section || descriptor.section === filter.section)
-    .filter(descriptor => !filter.search || matchesSearch(descriptor, filter.search))
+  const inSection = (Object.values(SETTINGS_REGISTRY) as SettingDescriptor[]).filter(
+    descriptor => !filter.section || descriptor.section === filter.section,
+  )
+  const views = (filter.search ? rankSettings(inSection, filter.search) : inSection)
     .map(descriptor => view(descriptor, settings, caller))
     .filter(row => !filter.changedOnly || row.changed)
-  return { revision, total: rows.length, settings: rows }
+  const rows = filter.detail ? views.map(({ notice: _notice, ...row }) => row) : views.map(listRow)
+  return { revision, total: rows.length, settings: rows, ...callerNotice(caller) }
 }
 
 export async function getSetting(store: SettingsStateStore, caller: SettingsCaller, key: string) {
@@ -156,6 +217,7 @@ export async function getSetting(store: SettingsStateStore, caller: SettingsCall
   return {
     ...row,
     key: settingPathText(path),
+    allowed: allowedSettingValues(path),
     value: redactSettingValue(path.descriptor, caller, value),
     default: redactSettingValue(path.descriptor, caller, fallback),
     changed: !areNormalizedSettingsValuesEqual(value, fallback),
@@ -169,6 +231,8 @@ function refuseNormalizedValue(change: PlannedChange, stored: unknown): never {
   const { path } = change
   const text = settingPathText(path)
   const secret = path.descriptor.humanRead === 'secret'
+  // What normalization keeps is canonical, so it is always a value the caller can set as written.
+  const example = `opencove settings set ${text} ${settingValueArgument(stored)}`
   throw createAppError('common.invalid_input', {
     debugMessage: `Invalid value for ${text}${secret ? '' : `: ${JSON.stringify(change.value)}`}. Allowed: ${allowedSettingValues(path)}.${secret ? '' : ` OpenCove would store ${JSON.stringify(stored)} instead.`} Nothing was changed.`,
     details: {
@@ -178,7 +242,7 @@ function refuseNormalizedValue(change: PlannedChange, stored: unknown): never {
       ...(path.descriptor.type.kind === 'enum' && path.entry === null
         ? { values: path.descriptor.type.values }
         : {}),
-      hint: `Run: opencove settings get ${text}`,
+      next: [...(secret || example.length > 200 ? [] : [example]), `opencove settings get ${text}`],
     },
   })
 }
@@ -226,6 +290,7 @@ async function commitChanges(
   store: SettingsStateStore,
   caller: SettingsCaller,
   planned: PlannedChange[],
+  dryRun = false,
 ): Promise<SettingsBatchResult> {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     // eslint-disable-next-line no-await-in-loop -- Each attempt re-reads the revisioned state.
@@ -254,7 +319,7 @@ async function commitChanges(
         changed: !areNormalizedSettingsValuesEqual(value, previous),
         value: redactSettingValue(change.path.descriptor, caller, value),
         previous: redactSettingValue(change.path.descriptor, caller, previous),
-        effect: change.path.descriptor.effect,
+        ...effectFields(change.path.descriptor.effect),
       }
     })
     const touched = new Set(planned.map(change => change.path.key))
@@ -271,8 +336,15 @@ async function commitChanges(
       previous: redactSettingValue(SETTINGS_REGISTRY[key], caller, current[key]),
     }))
     const warnings = alsoChanged.length ? ['related_settings_adjusted'] : []
-    if (!results.some(result => result.changed) && alsoChanged.length === 0) {
-      return { changed: false, revision: snapshot.revision, results, alsoChanged, warnings }
+    const notes = adjustedNotes(alsoChanged, [...touched])
+    const report = { results, alsoChanged, warnings, ...(notes.length ? { notes } : {}) }
+    const changed = results.some(result => result.changed) || alsoChanged.length > 0
+    if (dryRun) {
+      // Validated and reported exactly as a write would be; nothing is stored.
+      return { changed, revision: snapshot.revision, ...report, dryRun: true }
+    }
+    if (!changed) {
+      return { changed: false, revision: snapshot.revision, ...report }
     }
     // eslint-disable-next-line no-await-in-loop -- The CAS write belongs to this attempt.
     const saved = await store.writeAppState(
@@ -283,7 +355,7 @@ async function commitChanges(
       const revision =
         // eslint-disable-next-line no-await-in-loop -- Preserve the store revision fallback.
         saved.revision ?? (await store.readAppStateRevision())
-      return { changed: true, revision, results, alsoChanged, warnings }
+      return { changed: true, revision, ...report }
     }
     if (!isRevisionConflict(saved.error) || attempt === MAX_ATTEMPTS - 1) {
       throw createAppError(saved.error)
@@ -293,30 +365,26 @@ async function commitChanges(
 }
 
 function single(result: SettingsBatchResult): SettingsWriteResult {
-  const [only] = result.results
-  return {
-    ...only,
-    changed: result.changed,
-    revision: result.revision,
-    alsoChanged: result.alsoChanged,
-    warnings: result.warnings,
-  }
+  const { results, ...rest } = result
+  return { ...results[0], ...rest }
 }
 
 export type SetSettingsInput =
-  | { key: string; value: unknown }
-  | { changes: { key: string; value: unknown }[] }
+  | { key: string; value: unknown; dryRun?: boolean }
+  | { changes: { key: string; value: unknown }[]; dryRun?: boolean }
 
 export async function setSettings(
   store: SettingsStateStore,
   caller: SettingsCaller,
   input: SetSettingsInput,
 ): Promise<SettingsWriteResult | SettingsBatchResult> {
+  const dryRun = input.dryRun === true
   if ('changes' in input) {
-    return commitChanges(store, caller, planChanges(input, caller, false))
+    return commitChanges(store, caller, planChanges(input, caller, false), dryRun)
   }
+  const change = { key: input.key, value: input.value }
   return single(
-    await commitChanges(store, caller, planChanges({ changes: [input] }, caller, false)),
+    await commitChanges(store, caller, planChanges({ changes: [change] }, caller, false), dryRun),
   )
 }
 

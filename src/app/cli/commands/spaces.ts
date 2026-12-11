@@ -1,5 +1,9 @@
 import type { CreateChildSpaceResult } from '../../../shared/contracts/dto'
-import type { CreateSpaceResult } from '../../../shared/contracts/dto/workspaceBootstrap'
+import { shellWord } from '../core/shellWord'
+import type {
+  CreateSpaceResult,
+  CreateTopLevelSpaceResult,
+} from '../../../shared/contracts/dto/workspaceBootstrap'
 import { defineCommand, type Command, type CommandArgs, type CommandContext } from '../core/command'
 import { resolveCurrentContainer } from '../core/currentContainer'
 import { CliError, usage } from '../core/errors'
@@ -13,15 +17,20 @@ function spaceInput({ options: o }: CommandArgs) {
     usage('--name must not be blank')
   }
   if (o.in === undefined) {
-    if (o.move !== undefined) {
-      usage(
-        '--move requires --in <space selector>; moving root-canvas nodes into a new top-level space is not supported',
-      )
-    }
     if (o.frame !== undefined) {
       usage('--frame requires --in <space selector>; top-level spaces are placed automatically')
     }
-    return { projectId: o.project, name: o.name, directoryPath: o.directory }
+    return {
+      projectId: o.project,
+      name: o.name,
+      directoryPath: o.directory,
+      ...(o.move ? { nodeIds: [...new Set(o.move as string[])] } : {}),
+      ...(o['allow-overlap'] ? { allowOverlap: true } : {}),
+      ...(o['dry-run'] ? { dryRun: true } : {}),
+    }
+  }
+  if (o['allow-overlap'] || o['dry-run']) {
+    usage('--allow-overlap and --dry-run apply to a top-level space; omit --in')
   }
   if (o.directory !== undefined) {
     usage('--directory cannot be used with --in; child spaces inherit their parent directory')
@@ -106,6 +115,17 @@ async function resolveParent(ctx: CommandContext) {
   })
 }
 
+/** Root-canvas grouping: --move selects nodes anywhere in the project (no parent to scope it). */
+async function resolveMembers(ctx: CommandContext): Promise<string[]> {
+  const args: CommandArgs = {
+    positionals: [],
+    options: { node: ctx.options.move, project: ctx.options.project },
+    explicitOptions: new Set(['node', ...(ctx.explicitOptions?.has('project') ? ['project'] : [])]),
+  }
+  await resolveSelectors(childTargets, args, ctx.io, ctx.invoke)
+  return [...new Set(args.options.node as string[])]
+}
+
 async function currentProject(ctx: CommandContext) {
   let io = ctx.io
   if (io.env.OPENCOVE_ENV !== '1' || !io.env.OPENCOVE_NODE_ID) {
@@ -130,11 +150,12 @@ export const spaceCreateCommand = defineCommand({
   path: ['space', 'create'],
   summary: 'Create a top-level or child space',
   usage:
-    '--name <name> [--project <selector>] [--directory <path>] | --name <name> --in <selector> [--frame <json>] [--move <selector>]...',
+    '--name <name> [--project <selector>] [--directory <path>] [--move <selector>]... [--allow-overlap] [--dry-run] | --name <name> --in <selector> [--frame <json>] [--move <selector>]...',
   description:
-    'Top-level spaces use your terminal node’s current project unless --project is given; outside OpenCove, supply --project. Placement is automatic. --directory must be an existing absolute local directory within the project’s default mount; symlinks cannot escape that mount. Omit it to use the mount root.\n\nWith --in, create a child space in the selected parent and inherit its directory. --move selects direct members of that parent. Without --frame, the boundary encloses the moved nodes, or defaults to 420×300 at the parent’s center. The server fits the boundary inside the parent, preserves room for moved nodes, and grows ancestors when needed. The result reports rect as {x,y,width,height} in canvas coordinates.',
+    'Top-level spaces use your terminal node’s current project unless --project is given; outside OpenCove, supply --project. Placement is automatic. With --move, the new space groups those nodes like Create Space in OpenCove: root-canvas nodes are wrapped where they are, nodes in other spaces are moved in (reported in movedNodeIds); a wrap that would overlap a sibling space is refused (layout.would_overlap) unless --allow-overlap. --directory must be an existing absolute local directory within the project’s default mount; symlinks cannot escape that mount. Omit it to use the mount root.\n\nWith --in, create a child space in the selected parent and inherit its directory. --move selects direct members of that parent. Without --frame, the boundary encloses the moved nodes, or defaults to 420×300 at the parent’s center. The server fits the boundary inside the parent, preserves room for moved nodes, and grows ancestors when needed. The result reports rect as {x,y,width,height} in canvas coordinates.',
   connect: true,
   operation: 'space.create',
+  quietIdPath: 'id',
   operationAliases: ['space.createChild'],
   selectOperation: ({ options }) =>
     options.in === undefined ? 'space.create' : 'space.createChild',
@@ -169,7 +190,15 @@ export const spaceCreateCommand = defineCommand({
       valueName: 'selector',
       multiple: true,
       description:
-        'Move a node from the parent; repeat for more nodes. Accepts @self, @parent, an exact ID, exact name or unique ID prefix (6+ characters); requires --in',
+        'Make a node a member; repeat for more nodes. With --in it must belong to that parent',
+    },
+    'allow-overlap': {
+      type: 'boolean',
+      description: 'Accept a top-level wrap that overlaps a sibling space',
+    },
+    'dry-run': {
+      type: 'boolean',
+      description: 'Report the rectangle and membership changes without saving',
     },
   },
   render: declaredOutput(
@@ -185,6 +214,9 @@ export const spaceCreateCommand = defineCommand({
       'rect.height',
       'directoryPath',
       'movedNodeIds',
+      'wrappedNodeIds',
+      'dryRun',
+      'warnings',
     ],
     { id: 'space-123' },
   ),
@@ -192,6 +224,7 @@ export const spaceCreateCommand = defineCommand({
     'opencove space create --name "Review"',
     'opencove space create --name "Migration" --project project-123 --directory /workspace/migration',
     'opencove space create --name "Review notes" --in @self --move "Brief" --move "Checklist"',
+    'opencove space create --name "Group" --move node-123 --move node-456',
   ],
   validateBeforeConnect({ options: o }, env) {
     if (
@@ -209,10 +242,20 @@ export const spaceCreateCommand = defineCommand({
     if (ctx.options.in === undefined) {
       const input = {
         ...(ctx.input as object),
+        ...(ctx.options.move ? { nodeIds: await resolveMembers(ctx) } : {}),
         projectId: ctx.options.project ?? (await currentProject(ctx)),
       }
-      const result = (await ctx.invoke('space.create', input)) as CreateSpaceResult
-      return spaceOutput(result.projectId, result.space, [])
+      const result = (await ctx.invoke('space.create', input)) as CreateSpaceResult &
+        Partial<CreateTopLevelSpaceResult>
+      if (!ctx.options.move && !ctx.options['dry-run']) {
+        return spaceOutput(result.projectId, result.space, [])
+      }
+      return {
+        ...spaceOutput(result.projectId, result.space, result.movedNodeIds ?? []),
+        wrappedNodeIds: result.wrappedNodeIds ?? [],
+        ...(result.dryRun ? { dryRun: true } : {}),
+        warnings: result.warnings ?? [],
+      }
     }
     const input = await resolveParent(ctx)
     let result: CreateChildSpaceResult
@@ -253,7 +296,10 @@ function spaceOutput(projectId: string, space: CreateSpaceResult['space'], moved
       'cli.result_unavailable',
       1,
       'The space was created, but this Worker did not return its details.',
-      'Run "opencove space list" to find it. Do not repeat the creation command.',
+      'Find it in the Space list. Do not repeat the creation command.',
+      undefined,
+      undefined,
+      [`opencove space list --project ${shellWord(projectId)}`],
     )
   }
   return {

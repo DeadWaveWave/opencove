@@ -15,6 +15,8 @@ their output and types into them. A terminal stays on the canvas after its comma
 | `terminal send --node <selector> (--text <text> [--enter] \| --text-file <path\|-> \| --keys <keys>)` | Types input (at most 32 KiB). Keys: `ctrl-c`, `ctrl-d`, `ctrl-z`, `ctrl-l`, `enter`, `tab`, `esc`, `backspace`, `up`, `down`, `left`, `right`. |
 | `terminal stop --node <selector>` | Ends the session and keeps the window. Idempotent: an exited terminal returns `changed: false`. |
 
+Without `--title`, `run` names the window after its command (first line, at most 40 characters); the name is then fixed like any `--title`.
+
 Single-terminal results share one shape:
 `{node: {id, title, projectId, spaceId}, sessionId, state, exitCode, startedAt, endedAt, command}`.
 `run` adds `changed`, `revision` and `warnings`; `wait` and `run --wait` add `outputTail` (last 20

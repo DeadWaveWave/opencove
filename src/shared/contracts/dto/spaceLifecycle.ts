@@ -60,6 +60,8 @@ export interface ArchiveSpaceSessionSummary {
   nodeId: string
   sessionId: string
   kind: string
+  /** True for a session OpenCove manages for a Claude agent: it is not stopped. */
+  kept?: boolean
 }
 
 export interface ArchiveSpaceWorktreeSummary {

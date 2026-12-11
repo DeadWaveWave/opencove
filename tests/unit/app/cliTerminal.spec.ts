@@ -116,6 +116,28 @@ describe('terminal run', () => {
     })
   })
 
+  it('titles the terminal after its command unless --title is given', async () => {
+    const f = fixture({
+      handlers: { 'node.create': () => ({ revision: 7, node: running }) },
+      nodeGets: [{ ...running, id: who.nodeId, kind: 'agent' }],
+    })
+    const command = `npm test\n${'x'.repeat(60)}`
+    expect(await run(['terminal', 'run', `  ${command}`], f.io)).toBe(0)
+    expect(f.requests.find(r => r.id === 'node.create')?.payload).toMatchObject({
+      title: 'npm test',
+      data: { command: `  ${command}` },
+    })
+    const long = fixture({
+      handlers: { 'node.create': () => ({ revision: 7, node: running }) },
+      nodeGets: [{ ...running, id: who.nodeId, kind: 'agent' }],
+    })
+    expect(await run(['terminal', 'run', `echo ${'y'.repeat(60)}`], long.io)).toBe(0)
+    const created = long.requests.find(r => r.id === 'node.create')
+    const title = (created?.payload as { title: string } | undefined)?.title ?? ''
+    expect(title).toBe(`echo ${'y'.repeat(34)}…`)
+    expect(Array.from(title)).toHaveLength(40)
+  })
+
   it('prints only the node ID with -q', async () => {
     const f = fixture({
       handlers: { 'node.create': () => ({ revision: 7, node: running }) },
@@ -185,7 +207,7 @@ describe('terminal wait', () => {
     expect(f.error()).toMatchObject({
       code: 'terminal.wait_timeout',
       hint: `Keep waiting: opencove terminal wait --node ${ID}`,
-      details: { next: [`opencove terminal wait --node ${ID}`] },
+      next: [`opencove terminal wait --node ${ID}`],
     })
     expect(f.calls('terminal.send') + f.calls('session.stopNode')).toBe(0)
   })
@@ -214,7 +236,8 @@ describe('terminal wait', () => {
   it('refuses an agent window with a pointer to agent commands', async () => {
     const f = fixture({ nodeGets: [{ ...running, kind: 'agent', terminal: undefined }] })
     expect(await run(['terminal', 'get', '--node', ID, '-o', 'json'], f.io)).toBe(1)
-    expect(f.error().hint).toContain('opencove agent get')
+    expect(f.error().hint).toContain('agent get')
+    expect(f.error().next).toEqual(['opencove terminal list', `opencove node get --node ${ID}`])
   })
 })
 
@@ -232,19 +255,15 @@ describe('terminal list, get and read', () => {
     expect(await run(['terminal', 'list', '--state', 'exited'], f.io)).toBe(0)
     expect(f.requests.find(r => r.id === 'node.list')?.payload).toMatchObject({ kind: 'terminal' })
     expect(JSON.parse(f.out())).toEqual({
-      projectId: who.projectId,
-      spaceId: null,
+      scope: expect.objectContaining({ space: null }),
+      elsewhere: 0,
       terminals: [
         {
           id: 'other',
           title: 'Build',
-          projectId: who.projectId,
-          spaceId: who.spaceId,
-          sessionId: 'session-1',
+          space: 'Main',
           state: 'exited',
           exitCode: 0,
-          startedAt: STARTED,
-          endedAt: ENDED,
           command: 'npm test',
         },
       ],
@@ -332,7 +351,8 @@ describe('terminal send', () => {
     })
     expect(await run(['terminal', 'send', '--node', ID, '--text', 'x', '-o', 'json'], f.io)).toBe(4)
     expect(f.error().message).toContain('Nothing was sent.')
-    expect(f.error().hint).toContain('opencove terminal run')
+    expect(f.error().hint).toContain('terminal run')
+    expect(f.error().next).toEqual(['opencove terminal list'])
   })
 
   it('points to agent prompt when the terminal runs an agent', async () => {
@@ -352,7 +372,8 @@ describe('terminal send', () => {
       },
     })
     expect(await run(['terminal', 'send', '--node', ID, '--text', 'x', '-o', 'json'], f.io)).toBe(1)
-    expect(f.error().hint).toBe(`opencove agent prompt --node ${ID} --text "<message>"`)
+    expect(f.error().hint).toContain('agent prompt')
+    expect(f.error().next).toEqual([`opencove agent get --node ${ID}`])
   })
 
   it('rejects unknown keys and missing input before sending', async () => {

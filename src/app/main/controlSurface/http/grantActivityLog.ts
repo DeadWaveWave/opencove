@@ -25,24 +25,80 @@ const TARGET_KEYS = [
   'parentSpaceId',
 ] as const
 const MAX_TARGET_VALUE = 128
+const MAX_TARGET_ITEMS = 50
+/** Short, non-secret fields: a setting key (never its value) and a plugin source. */
+const SOURCE_KEYS = ['key', 'directory', 'repository'] as const
 
-/**
- * Ids a request names, for the activity record. Only these known id fields are kept, as short
- * strings: never prompt text, file contents, environment values or other free text.
- */
-export function summarizeGrantTarget(payload: unknown): Record<string, string> {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+function shortStrings(values: unknown[]): string[] {
+  return values
+    .filter((value): value is string => typeof value === 'string' && value.length > 0)
+    .slice(0, MAX_TARGET_ITEMS)
+    .map(value => value.slice(0, MAX_TARGET_VALUE))
+}
+
+function setList(target: Record<string, string | string[]>, key: string, values: unknown[]) {
+  const list = shortStrings(values)
+  if (list.length > 0) {
+    target[key] = list
+  }
+}
+
+/** Names of what a successful write touched: a project or Space `name`, node titles. */
+function resultNames(value: unknown): Record<string, string | string[]> {
+  if (!isRecord(value)) {
     return {}
   }
-  const record = payload as Record<string, unknown>
-  const target: Record<string, string> = {}
-  for (const key of TARGET_KEYS) {
-    const value = record[key]
-    if (typeof value === 'string' && value.length > 0) {
-      target[key] = value.slice(0, MAX_TARGET_VALUE)
+  const names: Record<string, string | string[]> = {}
+  if (typeof value.name === 'string' && value.name.length > 0) {
+    names.name = value.name.slice(0, MAX_TARGET_VALUE)
+  }
+  const nodes = [
+    ...(Array.isArray(value.nodes) ? value.nodes : []),
+    ...(Array.isArray(value.results) ? value.results.map(item => isRecord(item) && item.node) : []),
+  ]
+  setList(
+    names,
+    'names',
+    nodes.map(node => (isRecord(node) ? node.title : null)),
+  )
+  return names
+}
+
+/**
+ * What a request named, for the activity record: known id fields as short strings, bulk `nodeIds`
+ * (capped), a setting key (never its value), a plugin source, and, from a successful result, the
+ * names of what it touched. Never prompt text, file contents, environment values or settings values.
+ */
+export function summarizeGrantTarget(
+  payload: unknown,
+  value?: unknown,
+): Record<string, string | string[]> {
+  if (!isRecord(payload)) {
+    return {}
+  }
+  const record = payload
+  const target: Record<string, string | string[]> = {}
+  for (const key of [...TARGET_KEYS, ...SOURCE_KEYS]) {
+    const item = record[key]
+    if (typeof item === 'string' && item.length > 0) {
+      target[key] = item.slice(0, MAX_TARGET_VALUE)
     }
   }
-  return target
+  if (Array.isArray(record.nodeIds)) {
+    setList(target, 'nodeIds', record.nodeIds)
+  }
+  if (Array.isArray(record.changes)) {
+    setList(
+      target,
+      'keys',
+      record.changes.map(change => (isRecord(change) ? change.key : null)),
+    )
+  }
+  return { ...target, ...resultNames(value) }
 }
 
 /**
@@ -99,6 +155,7 @@ export class GrantActivityLog {
     const read = (path: string) => readFile(path, 'utf8').catch(() => '')
     const text = `${await read(`${this.#path}.1`)}${await read(this.#path)}`
     const limit = filter.limit ?? DEFAULT_LIST_LIMIT
+    const since = filter.since === undefined ? undefined : Date.parse(filter.since)
     const entries: GrantActivityEntry[] = []
     const lines = text.split('\n')
     for (let index = lines.length - 1; index >= 0 && entries.length < limit; index--) {
@@ -107,7 +164,9 @@ export class GrantActivityLog {
         entry &&
         (filter.nodeId === undefined || entry.nodeId === filter.nodeId) &&
         (filter.operationId === undefined || entry.operationId === filter.operationId) &&
-        (filter.decision === undefined || entry.decision === filter.decision)
+        (filter.decision === undefined || entry.decision === filter.decision) &&
+        (filter.projectId === undefined || entry.projectId === filter.projectId) &&
+        (since === undefined || Date.parse(entry.at) >= since)
       ) {
         entries.push(entry)
       }
@@ -130,6 +189,16 @@ function parseEntry(line: string): GrantActivityEntry | null {
   }
 }
 
+/** A preview is any request whose input carries the shared `dryRun: true` flag. */
+function isDryRun(payload: unknown): boolean {
+  return (
+    typeof payload === 'object' &&
+    payload !== null &&
+    !Array.isArray(payload) &&
+    (payload as Record<string, unknown>).dryRun === true
+  )
+}
+
 const RECORDED_ALLOWED_CLASSES: ReadonlySet<string> = new Set([
   'canvas',
   'runtime',
@@ -145,7 +214,7 @@ export function grantActivityEntry(input: {
   auth: { grant: Pick<SessionGrant, 'nodeId' | 'sessionId' | 'projectId'>; control?: GrantControl }
   operationId: string
   payload: unknown
-  result: { ok: boolean; error?: { code?: string; details?: unknown } }
+  result: { ok: boolean; value?: unknown; error?: { code?: string; details?: unknown } }
   now: Date
 }): GrantActivityEntry | null {
   const { auth, operationId, result } = input
@@ -169,9 +238,10 @@ export function grantActivityEntry(input: {
     decision: denied ? 'denied' : 'allowed',
     ...(denied ? { reason } : { outcome: result.ok ? ('ok' as const) : ('failed' as const) }),
     ...(auth.control ? { level: auth.control.level } : {}),
+    ...(isDryRun(input.payload) ? { dryRun: true as const } : {}),
     nodeId: auth.grant.nodeId,
     sessionId: auth.grant.sessionId,
     projectId: auth.grant.projectId || null,
-    target: summarizeGrantTarget(input.payload),
+    target: summarizeGrantTarget(input.payload, result.ok ? result.value : undefined),
   }
 }

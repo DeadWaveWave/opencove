@@ -26,7 +26,8 @@ import {
   type NodeControlWorkspace,
 } from './nodeControlState'
 
-type ArrangePlan = Omit<CanvasArrangeResult, 'changed' | 'revision' | 'dryRun'> & {
+type ArrangePlan = Omit<CanvasArrangeResult, 'changed' | 'revision' | 'dryRun' | 'nodes'> & {
+  moved: Array<Omit<CanvasArrangeResult['nodes'][number], 'changed'>>
   workspace: NodeControlWorkspace
 }
 
@@ -148,7 +149,7 @@ function planCanvasArrange(state: NodeControlAppState, input: CanvasArrangeInput
     if (sameFrame(from, to)) {
       return node
     }
-    moved.push({ nodeId: node.id, from, to })
+    moved.push({ id: node.id, kind: node.kind, title: node.title, from, to })
     return { ...node, position: { x: to.x, y: to.y }, width: to.width, height: to.height }
   })
 
@@ -181,13 +182,16 @@ function hasChanges(plan: ArrangePlan): boolean {
 
 function toResult(
   plan: ArrangePlan,
-  outcome: { changed: boolean; revision: number; dryRun: boolean },
+  outcome: { revision: number; dryRun: boolean },
 ): CanvasArrangeResult {
+  // A dry run reports what the real run would change, so both report the same values.
+  const changed = hasChanges(plan)
   return {
+    changed,
     ...outcome,
     projectId: plan.projectId,
     spaceId: plan.spaceId,
-    moved: plan.moved,
+    nodes: plan.moved.map(move => ({ ...move, changed: true })),
     spaces: plan.spaces,
     warnings: plan.warnings,
   }
@@ -203,7 +207,7 @@ export async function arrangeCanvasForNodeControl(options: {
   const revision = await store.readAppStateRevision()
   const preview = planCanvasArrange(requireNodeControlState(await store.readAppState()), input)
   if (dryRun || !hasChanges(preview)) {
-    return toResult(preview, { changed: false, revision, dryRun })
+    return toResult(preview, { revision, dryRun })
   }
   // Re-plans from the snapshot of each attempt, so a concurrent write is never overwritten.
   const committed = await commitNodeMutation({
@@ -211,11 +215,14 @@ export async function arrangeCanvasForNodeControl(options: {
     assertActive: options.assertActive,
     plan: state => {
       const plan = planCanvasArrange(state, input)
-      return { state: replaceNodeControlWorkspace(state, plan.workspace), value: { plan } }
+      return {
+        state: replaceNodeControlWorkspace(state, plan.workspace),
+        value: { plan },
+        unchanged: !hasChanges(plan),
+      }
     },
   })
   return toResult(committed.plan, {
-    changed: hasChanges(committed.plan),
     revision: committed.revision,
     dryRun,
   })
