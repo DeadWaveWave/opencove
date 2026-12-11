@@ -8,6 +8,7 @@ import type {
   NodeTaskStatus,
 } from '../../../../shared/contracts/dto'
 import { resolveTerminalRun } from '../../../terminal/domain'
+import { toTaskAgentSessions } from './nodeTaskSessions'
 import type {
   NodeControlNode,
   NodeControlTerminalRunObserver,
@@ -76,31 +77,61 @@ function normalizeTaskStatus(value: unknown): NodeTaskStatus {
     : 'todo'
 }
 
-export function toCompactNodeData(node: { kind: unknown; task?: unknown }): {
+type CompactNodeData = {
   kind: string
   requirement?: string
   status?: NodeTaskStatus
   priority?: NodeTaskPriority
   tags?: string[]
   url?: string
+  pinned?: boolean
+  sessionMode?: 'shared' | 'incognito' | 'profile'
   linkedAgentNodeId?: string | null
-} {
+  preview?: string
+  chars?: number
+}
+
+/** Per-kind list summaries; kinds without an entry carry only their kind. */
+const compactDataByKind: Partial<
+  Record<string, (data: Record<string, unknown>) => Omit<CompactNodeData, 'kind'>>
+> = {
+  task: data => ({
+    requirement: normalizeString(data.requirement),
+    status: normalizeTaskStatus(data.status),
+    priority: normalizeTaskPriority(data.priority),
+    tags: normalizeStringArray(data.tags),
+    linkedAgentNodeId: normalizeOptionalString(data.linkedAgentNodeId),
+  }),
+  website: data => {
+    const { url, pinned, sessionMode } = toWebsiteData(data)
+    return { url, pinned, sessionMode }
+  },
+  // A bounded preview, never the text: lists stay small whatever a note holds.
+  note: data => {
+    const text = normalizeString(data.text)
+    return { preview: notePreview(text), chars: text.length }
+  },
+}
+
+export function toCompactNodeData(node: { kind: unknown; task?: unknown }): CompactNodeData {
   const kind = typeof node.kind === 'string' ? node.kind : 'unknown'
   const data = isRecord(node.task) ? node.task : {}
-  if (kind === 'task') {
-    return {
-      kind,
-      requirement: normalizeString(data.requirement),
-      status: normalizeTaskStatus(data.status),
-      priority: normalizeTaskPriority(data.priority),
-      tags: normalizeStringArray(data.tags),
-      linkedAgentNodeId: normalizeOptionalString(data.linkedAgentNodeId),
-    }
+  const compact = Object.hasOwn(compactDataByKind, kind) ? compactDataByKind[kind] : undefined
+  return { kind, ...compact?.(data) }
+}
+
+const NOTE_PREVIEW_MAX = 80
+
+/** The first non-empty line of a note, bounded; never scans past that line. */
+function notePreview(text: string): string {
+  const start = text.search(/\S/)
+  if (start < 0) {
+    return ''
   }
-  if (kind === 'website') {
-    return { kind, url: normalizeString(data.url) }
-  }
-  return { kind }
+  const newline = text.indexOf('\n', start)
+  const end = Math.min(newline < 0 ? text.length : newline, start + NOTE_PREVIEW_MAX * 2)
+  const line = text.slice(start, end).trim()
+  return line.length > NOTE_PREVIEW_MAX ? line.slice(0, NOTE_PREVIEW_MAX - 1).trimEnd() + '…' : line
 }
 
 function resolveNodeSpaceId(workspace: NodeControlWorkspace, nodeId: string): string | null {
@@ -148,6 +179,22 @@ function toNodeSummaryBase(options: NodeDtoOptions): CanvasNodeSummaryDto {
   }
 }
 
+function toWebsiteData(task: unknown): Extract<CanvasNodeDetailDataDto, { kind: 'website' }> {
+  const website = isRecord(task) ? task : {}
+  const sessionMode: 'shared' | 'incognito' | 'profile' =
+    website.sessionMode === 'incognito' || website.sessionMode === 'profile'
+      ? website.sessionMode
+      : 'shared'
+  const profileId = sessionMode === 'profile' ? normalizeOptionalString(website.profileId) : null
+  return {
+    kind: 'website',
+    url: normalizeString(website.url),
+    pinned: website.pinned === true,
+    sessionMode: profileId ? sessionMode : sessionMode === 'profile' ? 'shared' : sessionMode,
+    profileId,
+  }
+}
+
 function toNodeData(node: NodeControlNode): CanvasNodeDetailDataDto {
   if (
     node.kind === 'plugin' ||
@@ -175,23 +222,12 @@ function toNodeData(node: NodeControlNode): CanvasNodeDetailDataDto {
       priority: normalizeTaskPriority(task.priority),
       tags: normalizeStringArray(task.tags),
       linkedAgentNodeId: normalizeOptionalString(task.linkedAgentNodeId),
+      agentSessions: toTaskAgentSessions(task.agentSessions),
     }
   }
 
   if (node.kind === 'website') {
-    const website = isRecord(node.task) ? node.task : {}
-    const sessionMode =
-      website.sessionMode === 'incognito' || website.sessionMode === 'profile'
-        ? website.sessionMode
-        : 'shared'
-    const profileId = sessionMode === 'profile' ? normalizeOptionalString(website.profileId) : null
-    return {
-      kind: 'website',
-      url: normalizeString(website.url),
-      pinned: website.pinned === true,
-      sessionMode: profileId ? sessionMode : sessionMode === 'profile' ? 'shared' : sessionMode,
-      profileId,
-    }
+    return toWebsiteData(node.task)
   }
 
   if (node.kind === 'agent') {

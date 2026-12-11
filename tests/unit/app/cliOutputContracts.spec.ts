@@ -111,15 +111,15 @@ it.each([
   },
   {
     args: ['plugin', 'reload', 'sample'],
-    fields: 'plugin.id',
+    fields: 'id',
     value: { id: 'sample', version: '1' },
     expected: { id: 'sample' },
   },
   {
     args: ['plugin', 'reload', 'sample'],
-    fields: 'id',
+    fields: 'changed,id,version',
     value: { status: 'updated', candidateId: 'c', plugin: { id: 'sample', version: '1' } },
-    expected: { status: 'updated', candidateId: 'c', plugin: { id: 'sample' } },
+    expected: { changed: true, id: 'sample', version: '1' },
   },
   {
     args: ['plugin', 'discover'],
@@ -206,7 +206,7 @@ it.each(
       { status: 'failed', error: 'Publication rejected a stale candidate' },
       { status: 'conflict', error: 'Merge conflict in plugin source' },
     ].flatMap(failure =>
-      [undefined, 'id', 'plugin.id'].map(fields => ({ command, fields, ...failure })),
+      [undefined, 'id', 'changed'].map(fields => ({ command, fields, ...failure })),
     ),
   ),
 )(

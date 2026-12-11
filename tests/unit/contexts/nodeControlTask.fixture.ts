@@ -99,6 +99,7 @@ export function fixture() {
     data: Record<string, unknown> = { taskNodeId: 'task' },
     root = false,
     callerNodeId?: string,
+    title?: string,
   ) =>
     createNodeForNodeControl({
       store,
@@ -137,6 +138,7 @@ export function fixture() {
       input: {
         kind: 'agent',
         ...(root ? { projectId: 'project' } : { space: { kind: 'spaceId', spaceId: 'space' } }),
+        ...(title === undefined ? {} : { title }),
         data,
       },
     })

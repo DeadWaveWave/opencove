@@ -26,12 +26,14 @@ export interface ProjectRemovalSession {
   title: string
   sessionId: string
   status: string | null
+  /** True for a session OpenCove manages for a Claude agent: it gets no stop request. */
+  kept?: boolean
 }
 
 export interface ProjectRemovalScope {
   spaces: number
   nodes: { total: number; byKind: Record<string, number> }
-  /** Sessions that receive a stop request when the project is removed. */
+  /** Sessions in the project: each receives a stop request unless it is `kept`. */
   sessions: ProjectRemovalSession[]
   /** Project mounts. Removing a project leaves them, and approved roots, in place. */
   mounts: Array<{ mountId: string; name: string; rootPath: string; endpointId: string }>

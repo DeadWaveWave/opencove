@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { createAppError } from '../../../../errors/appError'
 import { spaceUpdateInput, normalizeSpaceUpdateInput } from '../spaceUpdateInput'
 import {
   normalizeSpaceArchiveInput,
@@ -90,6 +91,14 @@ export const spaceListOperation = defineOperation({
   errors: ['persistence.unavailable'],
 })
 
+function normalizeNodeIds(nodeIds: string[]): string[] {
+  const ids = [...new Set(nodeIds.map(id => id.trim()))]
+  if (ids.some(id => !id)) {
+    throw createAppError('common.invalid_input', { debugMessage: 'nodeIds must not be blank.' })
+  }
+  return ids
+}
+
 export const spaceCreateOperation = defineOperation({
   id: 'space.create',
   kind: 'command',
@@ -100,9 +109,33 @@ export const spaceCreateOperation = defineOperation({
     projectId: z.string(),
     name: z.string(),
     directoryPath: z.string().optional(),
+    nodeIds: z
+      .array(z.string())
+      .min(1)
+      .max(50)
+      .optional()
+      .describe(
+        'Nodes that become members: root-canvas nodes are wrapped in place, others moved in',
+      ),
+    allowOverlap: z
+      .boolean()
+      .optional()
+      .describe('Accept a wrapping rectangle that newly overlaps a sibling space'),
+    dryRun: z.boolean().optional().describe('Validate and report without saving'),
   }),
-  normalize: input => normalizeBootstrapInput(input),
-  errors: ['persistence.invalid_state', 'persistence.io_failed', 'persistence.unavailable'],
+  normalize: ({ nodeIds, allowOverlap, dryRun, ...strings }) => ({
+    ...normalizeBootstrapInput(strings),
+    ...(nodeIds ? { nodeIds: normalizeNodeIds(nodeIds) } : {}),
+    ...(allowOverlap ? { allowOverlap: true } : {}),
+    ...(dryRun ? { dryRun: true } : {}),
+  }),
+  errors: [
+    'node.not_found',
+    'layout.would_overlap',
+    'persistence.invalid_state',
+    'persistence.io_failed',
+    'persistence.unavailable',
+  ],
 })
 
 export const spaceUpdateOperation = defineOperation({
@@ -115,6 +148,7 @@ export const spaceUpdateOperation = defineOperation({
   normalize: normalizeSpaceUpdateInput,
   errors: [
     'space.not_found',
+    'layout.would_overlap',
     'persistence.invalid_state',
     'persistence.io_failed',
     'persistence.unavailable',

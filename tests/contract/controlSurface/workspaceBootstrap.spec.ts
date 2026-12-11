@@ -12,17 +12,19 @@ import { createInMemoryPersistenceStore } from './controlSurfaceHttpServer.sessi
 it('exports field-level schemas with the intended authority', () => {
   expect(projectAddOperation.scope).toBe('admin')
   expect(spaceCreateOperation.scope).toBe('interact')
-  for (const [operation, properties] of [
-    [projectAddOperation, ['path', 'name']],
-    [spaceCreateOperation, ['projectId', 'name', 'directoryPath']],
+  const text = ['projectId', 'name', 'directoryPath'] as const
+  for (const [operation, properties, trimmed] of [
+    [projectAddOperation, ['path', 'name'], ['path', 'name']],
+    // nodeIds, allowOverlap and dryRun wrap existing nodes in the new Space (space create --move).
+    [spaceCreateOperation, [...text, 'nodeIds', 'allowOverlap', 'dryRun'], text],
   ] as const) {
     const schema = z.toJSONSchema(operation.input, { io: 'input', unrepresentable: 'throw' })
     expect(Object.keys(schema.properties ?? {})).toEqual(properties)
     expect(
       operation.normalize(
-        operation.input.parse(Object.fromEntries(properties.map(key => [key, ' value ']))),
+        operation.input.parse(Object.fromEntries(trimmed.map(key => [key, ' value ']))),
       ),
-    ).toEqual(Object.fromEntries(properties.map(key => [key, 'value'])))
+    ).toEqual(Object.fromEntries(trimmed.map(key => [key, 'value'])))
   }
 })
 

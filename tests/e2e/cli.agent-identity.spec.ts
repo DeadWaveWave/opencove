@@ -118,6 +118,10 @@ test('a canvas terminal discovers its identity, neighbors and scope through the 
       // A canvas terminal on the Home Worker can reach the canvas (D7: only delegated, remote
       // sessions cannot).
       canvasReachable: true,
+      // A plain terminal runs no agent, so it stays at collaborator whatever Agent control says
+      // (a new profile starts at operator).
+      controlLevel: 'collaborator',
+      controlLevelSetting: 'operator',
       // A root terminal with no agents started yet; admission uses the same computation.
       lineageQuota: {
         depth: 1,

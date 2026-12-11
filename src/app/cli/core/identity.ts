@@ -117,7 +117,8 @@ export function sessionIdentity(env: Record<string, string | undefined>, invoke:
       if (identity.caller === 'session-grant' && kind === 'space' && !id) {
         usage(
           'This OpenCove terminal does not belong to a space.',
-          'Use --space <selector> to choose a space, or run "opencove context" to inspect your project.',
+          'Use --space <selector> to choose a space, or inspect your project context.',
+          ['opencove context'],
         )
       }
       if (identity.caller !== 'session-grant' || !id) {

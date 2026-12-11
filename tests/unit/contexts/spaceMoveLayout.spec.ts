@@ -69,8 +69,12 @@ it('moves a space with its member nodes and descendant spaces, keeping offsets a
   expect(initial.spaces[0].rect).toEqual({ x: 0, y: 0, width: 800, height: 600 })
 })
 
-it('reports a newly overlapping sibling instead of hiding it', () => {
-  const plan = planSpaceMove(workspace(), { spaceId: 'a', position: { x: 1000, y: 100 } })
+it('reports a newly overlapping sibling it was allowed to create instead of hiding it', () => {
+  const plan = planSpaceMove(workspace(), {
+    spaceId: 'a',
+    position: { x: 1000, y: 100 },
+    allowOverlap: true,
+  })
   expect(plan.overlaps).toEqual([{ spaceId: 'a', otherSpaceId: 'b' }])
 })
 
@@ -102,14 +106,13 @@ it('nests a space in another space and grows the new parent to contain it', () =
   })
 })
 
-it('un-nests a space to the root canvas without moving it', () => {
+it('un-nests a space to the root canvas beside its former parent', () => {
   const plan = planSpaceMove(workspace(), { spaceId: 'a-child', to: { kind: 'root' } })
   const child = plan.workspace.spaces.find(space => space.id === 'a-child')!
   expect(child.parentSpaceId).toBeNull()
-  expect(child.rect).toEqual({ x: 40, y: 220, width: 300, height: 200 })
-  expect(plan).toMatchObject({ previousParentSpaceId: 'a', changed: true })
-  // In place, the former parent and child become overlapping siblings: the caller must decide.
-  expect(plan.overlaps).toEqual([{ spaceId: 'a', otherSpaceId: 'a-child' }])
+  // In place it would overlap its former parent; a plain un-nest is automatic placement.
+  expect(child.rect).toEqual({ x: 824, y: 0, width: 300, height: 200 })
+  expect(plan).toMatchObject({ previousParentSpaceId: 'a', changed: true, overlaps: [] })
 })
 
 it.each([

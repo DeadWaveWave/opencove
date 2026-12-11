@@ -17,14 +17,24 @@ export interface CanvasArrangeInput {
 }
 
 export interface CanvasArrangeResult {
-  /** True only when the layout was written; always false for a dry run. */
+  /** True when the layout changes; in a dry run, true when it would change (nothing is written). */
   changed: boolean
   revision: number
   projectId: string
   spaceId: string | null
   dryRun: boolean
-  /** Windows whose position or size the arrange changes, with their frames before and after. */
-  moved: Array<{ nodeId: string; from: CanvasArrangeFrame; to: CanvasArrangeFrame }>
+  /**
+   * Windows whose position or size the arrange changes, with their frames before and after.
+   * Every listed window changes (or, in a dry run, would change), so each `changed` is true.
+   */
+  nodes: Array<{
+    id: string
+    kind: string
+    title: string
+    from: CanvasArrangeFrame
+    to: CanvasArrangeFrame
+    changed: boolean
+  }>
   /** Spaces whose boundary the arrange changes, with the new boundary. */
   spaces: Array<{ spaceId: string; rect: CanvasArrangeFrame }>
   /** `space_no_room` or `space_missing_rect` when a Space could not be arranged. */

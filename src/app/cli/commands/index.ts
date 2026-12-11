@@ -1,5 +1,6 @@
 import { taskNoteCommands } from './taskNotes'
 import { treeCommand } from './tree'
+import { searchCommand } from './search'
 import { eventsCommand } from './events'
 import { spaceUpdateCommand } from './spaceUpdate'
 import { canvasArrangeCommand } from './canvasArrange'
@@ -12,6 +13,7 @@ import {
 } from './projects'
 import { spaceArchiveCommand, spaceMoveCommand } from './spaceLifecycle'
 import { agentStopCommand } from './agentStop'
+import { agentRestartCommand } from './agentRestart'
 import { activityListCommand } from './activity'
 import { operationAccessCatalog, operationAccessInfo } from './operationAccessCatalog'
 import { agentHistoryClearCommand } from './agentHistory'
@@ -41,7 +43,9 @@ import { CliError } from '../core/errors'
 import { nodeCommands, stringOption } from './nodes'
 import { nodeUpdateCommand } from './nodeUpdate'
 import { nodeMoveCommand } from './nodeMove'
+import { nodeConvertCommand } from './nodeConvert'
 import { terminalCommands } from './terminal'
+import { websiteCommands } from './website'
 export const commands: Command[] = [
   eventsCommand,
   spaceCreateCommand,
@@ -56,18 +60,21 @@ export const commands: Command[] = [
   ...identityCommands,
   agentPromptCommand,
   agentStopCommand,
+  agentRestartCommand,
   activityListCommand,
   agentDeliveryCommand,
   agentHistoryClearCommand,
   ...agentQueryCommands,
   skillCommand,
   ...nodeCommands,
-  // After every "node update <kind>": the runner picks the first path matching the leading words.
   nodeUpdateCommand,
   nodeMoveCommand,
+  nodeConvertCommand,
   ...terminalCommands,
+  ...websiteCommands,
   ...taskNoteCommands,
   treeCommand,
+  searchCommand,
   ...lifecycleCommands,
   ptyAttach,
   ...pluginCommands,

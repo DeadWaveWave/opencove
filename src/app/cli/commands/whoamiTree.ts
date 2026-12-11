@@ -30,7 +30,7 @@ export async function whoamiTree(ctx: CommandContext) {
       'cli.unsupported',
       5,
       'This Worker cannot show the occupants of your agent tree.',
-      'Update OpenCove and its Worker, then run opencove whoami --tree again.',
+      'Update OpenCove and its Worker, then run whoami --tree again.',
       { identity },
     )
   }

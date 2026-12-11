@@ -9,9 +9,12 @@ const value = {
   projectId: project.id,
   spaceId: null,
   dryRun: false,
-  moved: [
+  nodes: [
     {
-      nodeId: 'node-123456',
+      id: 'node-123456',
+      kind: 'note',
+      title: 'Progress',
+      changed: true,
       from: { x: 13, y: 7, width: 300, height: 200 },
       to: { x: 0, y: 0, width: 240, height: 160 },
     },
@@ -50,12 +53,12 @@ it.each(['Main', 'space-', '@self', space.id])(
 it('arranges an explicit project from outside OpenCove and projects fields', async () => {
   const f = fixture(false)
   expect(
-    await run(['canvas', 'arrange', '--project', 'Project', '--fields', 'changed,moved'], f.io),
+    await run(['canvas', 'arrange', '--project', 'Project', '--fields', 'changed,nodes'], f.io),
   ).toBe(0)
   expect(f.requests.find(r => r.id === 'canvas.arrange')?.payload).toEqual({
     projectId: project.id,
   })
-  expect(JSON.parse(f.out())).toEqual({ changed: true, moved: value.moved })
+  expect(JSON.parse(f.out())).toEqual({ changed: true, nodes: value.nodes })
 })
 
 it('needs a target outside OpenCove and sends nothing without one', async () => {

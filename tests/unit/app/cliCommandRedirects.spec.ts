@@ -2,7 +2,7 @@
 import { expect, it, vi } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
 import { parseCommand } from '../../../src/app/cli/core/args'
-import { commandRedirects } from '../../../src/app/cli/core/commandRedirects'
+import { allRedirects } from '../../../src/app/cli/core/commandRedirects'
 import { resolveCommandPath } from '../../../src/app/cli/core/commandResolution'
 import { commands } from '../../../src/app/cli/commands'
 import type { CliIo } from '../../../src/app/cli/core/io'
@@ -31,6 +31,7 @@ function shellSplit(line: string): string[] {
   return words
 }
 
+const commandRedirects = allRedirects(commands)
 const find = (path: readonly string[]) => commands.find(c => c.path.join(' ') === path.join(' '))
 
 it('points every redirect at a real command and never shadows one', () => {
@@ -66,15 +67,25 @@ it('builds next commands that parse against the real registry', async () => {
           }
         }
       }
-      const argv = [...guess, ...[...given].flatMap(([name, value]) => [`--${name}`, value])]
+      const positionals = Math.max(
+        0,
+        ...redirect.targets.map(
+          target => find(target.path)!.positionals?.filter(p => p.required).length ?? 0,
+        ),
+      )
+      const argv = [
+        ...guess,
+        ...Array.from({ length: positionals }, () => 'Sample word'),
+        ...[...given].flatMap(([name, value]) => [`--${name}`, value]),
+      ]
       const f = fixture()
       expect(await run(argv, f.io), argv.join(' ')).toBe(2)
       expect(f.io.fetch).not.toHaveBeenCalled()
       const { message, next } = f.error()
       expect(message).toContain(`"opencove ${guess.join(' ')}" is not a command.`)
       expect(message).toContain('Nothing was changed.')
-      expect(next).toHaveLength(redirect.targets.length)
-      for (const line of next!) {
+      expect(next ?? []).toHaveLength(redirect.targets.length)
+      for (const line of next ?? []) {
         expect(line, line).not.toMatch(/--help$/)
         const [program, ...words] = shellSplit(line)
         expect(program).toBe('opencove')
@@ -92,9 +103,9 @@ it('builds next commands that parse against the real registry', async () => {
 it('builds the redirect from positionals and falls back to help when a value is missing', async () => {
   const positional = fixture()
   expect(await run(['node', 'rename', 'Example', 'New name'], positional.io)).toBe(2)
-  expect(positional.error().next).toContain(
-    "opencove node update note --node Example --title 'New name'",
-  )
+  expect(positional.error().next).toEqual([
+    "opencove node update --node Example --title 'New name'",
+  ])
   const missing = fixture()
   expect(await run(['agent', 'kill'], missing.io)).toBe(2)
   expect(missing.error()).toEqual({
@@ -108,4 +119,132 @@ it('builds the redirect from positionals and falls back to help when a value is 
   const kill = fixture()
   expect(await run(['agent', 'kill', '--node', 'Reviewer'], kill.io)).toBe(2)
   expect(kill.error().next).toEqual(['opencove agent stop --node Reviewer'])
+})
+
+it.each([
+  [['space', 'delete', '--space', 'Review'], ['opencove space archive --space Review --dry-run']],
+  [['space', 'rm', 'Review'], ['opencove space archive --space Review --dry-run']],
+  [['project', 'rm', '--project', 'Demo'], ['opencove project remove --project Demo --dry-run']],
+  [
+    ['node', 'resize', '--node', 'node-123', '--width', '400', '--height', '300'],
+    ['opencove node update --node node-123 --width 400 --height 300'],
+  ],
+  [
+    ['node', 'mv', '--node', 'node-123', '--to', 'Review'],
+    ['opencove node move --node node-123 --to Review'],
+  ],
+  [['terminal', 'create', 'npm test', '--wait'], ["opencove terminal run 'npm test' --wait"]],
+  [
+    ['terminal', 'type', '--node', 'node-123', '--text', 'y'],
+    ['opencove terminal send --node node-123 --text y'],
+  ],
+  [['settings', 'show'], ['opencove settings list']],
+  [['settings', 'write', 'uiFontSize', '14'], ['opencove settings set uiFontSize 14']],
+  [['config', 'get', 'uiFontSize'], ['opencove settings get uiFontSize']],
+  [['plugin', 'remove', 'example'], ['opencove plugin uninstall example']],
+  [['space', 'ls'], ['opencove space list']],
+  [['node', 'describe', 'node-123'], ['opencove node get --node node-123']],
+  [['space', 'new', '--name', 'Review'], ['opencove space create --name Review']],
+])('carries the caller’s options into the redirect: %j', async (argv, next) => {
+  const f = fixture()
+  expect(await run(argv, f.io)).toBe(2)
+  expect(f.error().next).toEqual(next)
+})
+
+it.each([
+  ['agent', 'resume'],
+  ['agent', 'reload'],
+  ['agent', 'relaunch'],
+  ['node', 'restart'],
+  ['node', 'reload'],
+])('sends "%s %s" to agent restart, which does it', async (noun, verb) => {
+  const f = fixture()
+  expect(await run([noun, verb, '--node', 'Reviewer'], f.io)).toBe(2)
+  expect(f.io.fetch).not.toHaveBeenCalled()
+  const error = f.error()
+  expect(error.next).toEqual(['opencove agent restart --node Reviewer'])
+  expect(error.message).toContain('"opencove agent restart"')
+  expect(error.message).toContain('Nothing was changed.')
+})
+
+it.each([
+  [
+    ['terminal', 'input', '--node', 'x', '--keys', 'ctrl-c', '--keys', 'enter'],
+    'opencove terminal send --node x --keys ctrl-c --keys enter',
+    { options: { node: 'x', keys: ['ctrl-c', 'enter'] } },
+  ],
+  [
+    ['node', 'rm', '--node', 'aaa', '--node', 'bbb'],
+    'opencove node delete --node aaa --node bbb',
+    { options: { node: ['aaa', 'bbb'] } },
+  ],
+  [
+    ['node', 'mv', '--node', 'a', '--node', 'b', '--to', 'S'],
+    'opencove node move --node a --node b --to S',
+    { options: { node: ['a', 'b'], to: 'S' } },
+  ],
+  [
+    ['task', 'new', 'Fix it', '--tag', 'a', '--tag', 'b'],
+    "opencove node create task --requirement 'Fix it' --tag a --tag b",
+    { options: { requirement: 'Fix it', tag: ['a', 'b'] } },
+  ],
+  [
+    ['node', 'edit', 'abc', '--no-pinned'],
+    'opencove node update --node abc --no-pinned',
+    { options: { node: ['abc'], pinned: false } },
+  ],
+  [
+    ['node', 'edit', 'abc', '--pinned', 'false'],
+    'opencove node update --node abc --no-pinned',
+    { options: { node: ['abc'], pinned: false } },
+  ],
+  [
+    ['node', 'edit', 'abc', '--pinned', '--pretty'],
+    'opencove node update --node abc --pinned --pretty',
+    { options: { node: ['abc'], pinned: true, pretty: true } },
+  ],
+  [['terminal', 'create', '--space', 'S', '--', 'ls', '-la'], 'opencove terminal run --help', null],
+  [['terminal', 'create', 'a', 'b'], 'opencove terminal run --help', null],
+  [
+    ['terminal', 'create', '--', '--version'],
+    'opencove terminal run -- --version',
+    { positionals: ['--version'] },
+  ],
+  [
+    ['settings', 'write', 'k', '--', '-5'],
+    'opencove settings set k -- -5',
+    { positionals: ['k', '-5'] },
+  ],
+  [['node', 'edit', 'abc', '--bogus', '1'], 'opencove node update --help', null],
+  [['node', 'edit', 'abc', '-x'], 'opencove node update --help', null],
+])('builds a next that re-parses to the guess: %j', async (argv, next, parsed) => {
+  const f = fixture()
+  expect(await run(argv, f.io)).toBe(2)
+  expect(f.io.fetch).not.toHaveBeenCalled()
+  expect(f.error().next).toEqual([next])
+  if (parsed) {
+    const words = shellSplit(next).slice(1)
+    const command = resolveCommandPath(commands, words)!
+    const result = await parseCommand(words, command, fixture({ OPENCOVE_ENV: '1' }).io)
+    expect(result).toMatchObject(parsed)
+  }
+})
+
+it.each([
+  [['ls'], ['opencove tree']],
+  [['list'], ['opencove tree']],
+  [['ps'], ['opencove terminal list', 'opencove agent list']],
+  [['run', 'npm test'], ["opencove terminal run 'npm test'"]],
+  [['open', 'https://example.com'], ['opencove node create website --url https://example.com']],
+  [['config'], ['opencove settings list']],
+  [['config', 'get', 'uiFontSize'], ['opencove settings get uiFontSize']],
+])('redirects the root-level guess %j to a runnable command', async (argv, next) => {
+  const f = fixture()
+  expect(await run(argv, f.io)).toBe(2)
+  expect(f.io.fetch).not.toHaveBeenCalled()
+  expect(f.error().next).toEqual(next)
+})
+
+it('keeps "status" a real command', () => {
+  expect(resolveCommandPath(commands, ['status'])?.path).toEqual(['status'])
 })

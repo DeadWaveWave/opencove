@@ -2,6 +2,7 @@ import { turnReplyFields } from '../core/agentTurnComposition'
 import { lineageFields, lineageFieldDescriptions } from '../core/nodeLineage'
 import { agentMetadataFields } from '../core/agentMetadata'
 import { declaredOutput, noResultOutput } from './declaredOutput'
+import { nodeScopeFooter } from './listScope'
 import type { RenderSpec } from '../core/command'
 const nodeFields = [
   'id',
@@ -44,6 +45,7 @@ const dataFields = [
   'priority',
   'tags',
   'linkedAgentNodeId',
+  'agentSessions',
   'url',
   'pinned',
   'sessionMode',
@@ -64,10 +66,23 @@ const summaryDataFields = [
   'requirement',
   'tags',
   'url',
+  'pinned',
+  'sessionMode',
   'linkedAgentNodeId',
+  'preview',
+  'chars',
+]
+const terminalRunFields = [
+  'terminal',
+  'terminal.state',
+  'terminal.exitCode',
+  'terminal.startedAt',
+  'terminal.endedAt',
+  'terminal.command',
 ]
 const nodeSummaryMetadataFields = [
   ...agentMetadataFields,
+  ...terminalRunFields,
   'taskNodeId',
   'data',
   ...summaryDataFields.map(field => `data.${field}`),
@@ -88,6 +103,7 @@ export const nodeListOutput: RenderSpec = {
   ),
   columns: ['id', 'kind', 'title', 'state'],
   tableFields: { state: ['data.status', 'status'] },
+  tableFooter: nodeScopeFooter,
   examples: [
     'opencove node list --fields id,data.status',
     '{"projectId":"p","spaceId":null,"nodes":[{"id":"n","data":{"status":"doing"}}]}',
@@ -288,18 +304,6 @@ export const remoteOutputs: Record<string, RenderSpec> = {
   },
 }
 
-export const nodeDeleteOutput = declaredOutput(
-  [
-    'nodeId',
-    'revision',
-    'projectId',
-    'spaceId',
-    'runtimeCleanup',
-    'runtimeCleanup.attempted',
-    'runtimeCleanup.ok',
-  ],
-  { nodeId: 'n' },
-)
 export const canvasFocusOutput = (kind: 'node' | 'space') =>
   declaredOutput(
     ['kind', 'nodeId', 'spaceId'],

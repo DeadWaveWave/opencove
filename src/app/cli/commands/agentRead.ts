@@ -247,8 +247,10 @@ async function readOne(ctx: CommandContext) {
         ctx.options.screen || ctx.options.scrollback
           ? 'No current terminal screen was found for this node.'
           : 'No agent conversation was found for this node.',
-        'Run opencove node list to check the selector, then start or resume its agent session before reading.',
+        'Check the selector in the node list, then start or resume its agent session before reading.',
         error.details,
+        undefined,
+        ['opencove node list'],
       )
     }
     throw await presentReadAttention(

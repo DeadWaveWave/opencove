@@ -109,8 +109,13 @@ const LEVEL_AWARE_OPERATIONS: ReadonlySet<string> = new Set([
   // Private settings values are shown to an operator-level agent only.
   'settings.list',
   'settings.get',
+  // Its handler lets an operator-level agent reload agents outside its own creation tree.
+  'agent.reload',
 ])
-/** Only these requests read the level; every other decision is the same at both levels. */
+/**
+ * Only these requests read the level; every other decision is the same at both levels. A handler
+ * that reads `requestAuth.control` must have its operation here, or it decides as a collaborator.
+ */
 export function grantControlMatters(operationId: string): boolean {
   return operationClass(operationId) === 'configure' || LEVEL_AWARE_OPERATIONS.has(operationId)
 }

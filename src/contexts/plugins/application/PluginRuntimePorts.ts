@@ -31,6 +31,7 @@ export interface PluginFilesPort {
   writeRegistry(records: PluginInstallationRecord[]): Promise<void>
   snapshot(directory: string): Promise<PluginSnapshot>
   restore(record: PluginInstallationRecord): Promise<PluginSnapshot>
+  sameContent(a: PluginSnapshot, b: PluginSnapshot): Promise<boolean>
   readResource(snapshot: PluginSnapshot, path: string): Promise<PluginResource>
   readDetails(
     snapshot: PluginSnapshot,

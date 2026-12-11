@@ -1,3 +1,4 @@
+import { shellWord } from './shellWord'
 import type { AgentWaitProjection, WaitSnapshot, WaitCompletion } from './agentWaitProjection'
 import type { AgentRunEvent } from '../../../shared/contracts/dto/agentRunState'
 import type { WaitOptions } from './agentWait'
@@ -175,7 +176,7 @@ export class AgentWaitPolicy {
       exited
         ? `Agent exited: ${nodes}.`
         : `Waiting observed for ${nodes}; the agent may need the user — inspect before acting.`,
-      "Ask the user to resolve it in OpenCove (Desktop or this Worker's Web UI). Inspect with opencove agent read --node <id> --screen using the same connection options, and check the session/turn IDs match. Then run the same wait again; for exact turns reuse the same --turn. Event waits (--until turn-end) cannot resume a completion already observed: prefer --turn.",
+      "Ask the user to resolve it in OpenCove (Desktop or this Worker's Web UI). Inspect its screen (next) using the same connection options, and check the session/turn IDs match. Then run the same wait again; for exact turns reuse the same --turn. Event waits (--until turn-end) cannot resume a completion already observed: prefer --turn.",
       {
         mode: this.options.any ? 'any' : 'all',
         ...(this.options.until ? { until: this.options.until } : {}),
@@ -187,6 +188,11 @@ export class AgentWaitPolicy {
               blockedSummary: projection.snapshot(target.nodeId)?.blockedSummary ?? null,
             })),
       },
+      undefined,
+      targets
+        .filter(t => t.status === (exited ? 'exited' : 'waiting'))
+        .slice(0, 3)
+        .map(t => `opencove agent read --node ${shellWord(t.nodeId)} --screen`),
     )
   }
 }

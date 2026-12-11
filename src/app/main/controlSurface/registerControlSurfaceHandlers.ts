@@ -1,6 +1,7 @@
 import { registerAgentPromptHandlers } from './handlers/agentPromptHandlers'
 import { registerWorkspaceBootstrapHandlers } from './handlers/workspaceBootstrapHandlers'
 import { registerAgentRunStateHandlers } from './handlers/agentRunStateHandlers'
+import { registerAgentReloadHandlers } from './handlers/agentReloadHandlers'
 import { registerPluginHostHandlers } from './handlers/pluginHostHandlers'
 import type { ControlSurfaceContext } from './types'
 import type { PluginDistributionService } from '@contexts/plugins/application/PluginDistributionService'
@@ -102,6 +103,10 @@ export function registerControlSurfaceHandlers(
     deliveries,
     deps.getPersistenceStore,
   )
+  registerAgentReloadHandlers(controlSurface, {
+    getPersistenceStore: deps.getPersistenceStore,
+    publishSyncEvent: deps.publishSyncEvent,
+  })
   registerSystemHandlers(controlSurface, {
     appVersion: deps.appVersion,
     deploymentId: deps.deploymentId,

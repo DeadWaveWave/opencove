@@ -59,12 +59,6 @@ it.each([
     'private',
     'shared, incognito, profile',
   ],
-  [
-    ['node', 'update', 'website', '--node', 'n', '--pinned', 'yes'],
-    '--pinned',
-    'yes',
-    'true, false',
-  ],
   [['plugin', 'install-git', 'repo', '--build', 'yarn'], '--build', 'yarn', 'none, npm, pnpm'],
   [['node', 'list', '-o', 'csv'], '--output', 'csv', 'json, table'],
   [
@@ -193,9 +187,9 @@ it('projects domain summaries and lists their fields on errors', async () => {
   ).toBe(0)
   expect(JSON.parse(f.out())).toContainEqual({
     domain: 'node',
-    operations: 8,
-    schema: 8,
-    commandOperations: 4,
+    operations: 9,
+    schema: 9,
+    commandOperations: 5,
   })
   const g = fixture()
   expect(await run(['api', 'ops', '--domains', '--fields', 'id'], g.io)).toBe(2)
@@ -447,9 +441,13 @@ it.each([
   expect(f.io.readTextFile).not.toHaveBeenCalled()
 })
 
-it.each([[], ['api']])('leads with filtered discovery: %j', async (...path) => {
+// The root help became a capability map; discovery moved to the "help options" topic.
+it.each([
+  ['help', 'options'],
+  ['api', '--help'],
+])('leads with filtered discovery: %s %s', async (...argv) => {
   const f = fixture()
-  expect(await run([...path, '--help'], f.io)).toBe(0)
+  expect(await run(argv, f.io)).toBe(0)
   expect(f.out()).toContain('opencove api ops --domains')
   expect(f.out()).toContain('opencove api ops --prefix node --fields id,cliCommand')
 })

@@ -8,7 +8,7 @@ import type { ControlSurface } from '../../../src/app/main/controlSurface/contro
 
 const documented: Record<string, [string[], string[]]> = {
   'canvas.focus': [['target'], ['target']],
-  'node.delete': [['nodeId'], ['nodeId']],
+  'node.delete': [['nodeId', 'nodeIds', 'dryRun', 'includingSelf'], []],
   'node.get': [['nodeId'], ['nodeId']],
   'node.list': [['space', 'projectId', 'kind', 'spawnedByNodeId'], []],
   'node.update': [

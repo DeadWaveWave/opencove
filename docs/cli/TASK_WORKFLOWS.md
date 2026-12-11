@@ -30,6 +30,19 @@ after a move to another Space in the same project. It preserves history and
 `lastRunAt` and does not stop, delete or archive the agent. A grant outside the holder’s recorded ancestry
 receives exit 4 with `reason: not_current_holder` and current holder details.
 
+## Run a task
+
+`opencove task run --task <selector> [--provider <id>] [--model <id>] [--prompt <text>|--prompt-file <path|->] [--wait] [--read] [--timeout <duration>]`
+is Run in the app: it starts an agent linked to the task in the task's Space (the root canvas for a
+root task), with the task requirement as the prompt unless `--prompt` is given, and the task moves
+to `doing`. It composes `node.get` and `node.create` (`taskNodeId`). A task still linked to an agent
+window is refused with `task.already_claimed` before anything starts; `next` names
+`agent prompt` (running agent) or `agent stop` / `task release` (ended window). `--wait`, `--read`,
+`--timeout` and `-q` behave as in `node create agent`.
+
+`node create agent --task` accepts a task selector (name, ID prefix or ID). `--requirement-file`
+reads a task requirement on `node create task` and `node update task`.
+
 ## Append to a shared note
 
 ```sh

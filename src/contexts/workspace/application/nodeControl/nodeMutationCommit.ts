@@ -6,6 +6,9 @@ import {
   type NodeControlAppStateStore,
 } from './nodeControlState'
 
+/** `unchanged: true` means the plan found nothing to do: the commit writes nothing. */
+export type NodeMutationPlan<T> = { state: NodeControlAppState; value: T; unchanged?: boolean }
+
 export type NodeMutationAuthority = { projectId: string; nodeId: string | null }
 
 /** Only a definite CAS conflict permits replay of the read-only plan, never an unknown outcome. */
@@ -14,9 +17,7 @@ export async function commitNodeMutation<T>(options: {
   assertActive?: () => void
   /** Only for a plan that deliberately removes the last project, as the GUI's remove does. */
   allowEmptyWorkspaceOverwrite?: boolean
-  plan: (
-    state: NodeControlAppState,
-  ) => { state: NodeControlAppState; value: T } | Promise<{ state: NodeControlAppState; value: T }>
+  plan: (state: NodeControlAppState) => NodeMutationPlan<T> | Promise<NodeMutationPlan<T>>
 }): Promise<T & { revision: number }> {
   for (let attempt = 0; attempt < 3; attempt++) {
     options.assertActive?.()
@@ -26,6 +27,11 @@ export async function commitNodeMutation<T>(options: {
     const state = requireNodeControlState(await options.store.readAppState())
     // eslint-disable-next-line no-await-in-loop -- Authorization may read immutable lineage before committing this snapshot.
     const plan = await options.plan(state)
+    if (plan.unchanged === true) {
+      // A write that changes nothing writes nothing (e.g. a replay after another writer already
+      // made the same change): report the revision this plan was made against.
+      return { ...plan.value, revision: expectedRevision }
+    }
     options.assertActive?.()
     // eslint-disable-next-line no-await-in-loop
     const result = await options.store.writeAppState(plan.state, {

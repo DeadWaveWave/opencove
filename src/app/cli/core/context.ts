@@ -71,8 +71,10 @@ export async function resolveConnection(
                 `A Worker is running for ${userData}. Pass --user-data "${userData}" to use it.`,
             )
             .join(' ')
-        : 'Start the OpenCove app, or run "opencove worker start". Use --user-data <dir> to target another profile.',
+        : 'Start the OpenCove app, or start a Worker with the next command. Use --user-data <dir> to target another profile.',
       { profiles: profile === undefined ? [] : [profile], running },
+      undefined,
+      running.length ? undefined : ['opencove worker start'],
     )
   }
   return candidates[0]

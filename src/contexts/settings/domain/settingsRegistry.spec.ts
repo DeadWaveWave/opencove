@@ -80,29 +80,44 @@ describe('settings registry', () => {
         'agentEnvByProvider',
         'agentExecutablePathOverrideByProvider',
         'agentFullAccess',
+        'agentResidentContext',
+        'archiveSpaceDeleteBranchByDefault',
+        'archiveSpaceDeleteWorktreeByDefault',
         'codexReuseRunningAppServer',
         'disabledPluginIds',
+        'experimentalRemoteWorkersEnabled',
+        'hideWorktreeMismatchDropWarning',
+        'projectRolesByWorkspaceId',
+        'quickCommands',
+        'quickPhrases',
+        'taskPromptTemplates',
+        'taskPromptTemplatesByWorkspaceId',
+        'updateChannel',
+        'updatePolicy',
       ].sort(),
     )
     expect(settingReadClass(SETTINGS_REGISTRY.agentEnvByProvider)).toBe('secret')
     expect(settingReadClass(SETTINGS_REGISTRY.agentExecutablePathOverrideByProvider)).toBe(
       'private',
     )
+    // Commands a person runs with one click may embed tokens: no session grant reads them.
     expect(
       descriptors
         .filter(d => settingReadClass(d) === 'secret')
         .map(d => d.key)
         .sort(),
-    ).toEqual(['agentEnvByProvider'])
+    ).toEqual(['agentEnvByProvider', 'quickCommands'])
+    // Text and commands that later run or are sent as the person's own are never agent-writable.
+    expect(descriptors.filter(d => d.sensitivity === 'private').map(d => d.key)).toEqual([])
     expect(
       descriptors
-        .filter(d => d.sensitivity === 'private')
+        .filter(d => settingReadClass(d) === 'private')
         .map(d => d.key)
         .sort(),
     ).toEqual(
       [
+        'agentExecutablePathOverrideByProvider',
         'projectRolesByWorkspaceId',
-        'quickCommands',
         'quickPhrases',
         'taskPromptTemplates',
         'taskPromptTemplatesByWorkspaceId',

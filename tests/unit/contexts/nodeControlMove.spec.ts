@@ -32,6 +32,7 @@ describe('node.move', () => {
       'projectId',
       'spaceId',
       'nodes',
+      'spaces',
       'warnings',
     ])
     expect(w.spaces.map(space => space.nodeIds)).toEqual([[], ['n2', 'n1'], []])
@@ -234,7 +235,7 @@ describe('layout guard on node.update and node.create', () => {
   it('keeps the existing update result shape when nothing overlaps', async () => {
     const f = moveFixture()
     const result = await f.update({ frame: { x: 200, y: 200 } })
-    expect(Object.keys(result)).toEqual(['revision', 'node'])
+    expect(Object.keys(result)).toEqual(['changed', 'revision', 'node'])
   })
 
   it('refuses an explicit create frame before launching a runtime', async () => {
@@ -251,5 +252,27 @@ describe('layout guard on node.update and node.create', () => {
     expect(f.runtime.spawnTerminal).not.toHaveBeenCalled()
     expect(f.state()).toEqual(before)
     expect(newOverlaps(before.workspaces[0], f.workspace())).toEqual([])
+  })
+})
+
+describe('node move reports the Spaces it grew', () => {
+  it('lists the same grown Spaces in a dry run and in the real move, then none', async () => {
+    const f = moveFixture()
+    const child = f.workspace().spaces.find(space => space.id === 'child')!
+    child.rect = { x: 1450, y: 50, width: 200, height: 150 }
+    const input = { to: { kind: 'space' as const, spaceId: 'child' }, allowOverlap: true }
+    const dry = await f.move({ ...input, dryRun: true })
+    expect(dry).toMatchObject({ changed: true, dryRun: true, revision: 1 })
+    expect(dry.spaces).toContainEqual({
+      id: 'child',
+      name: 'Nested',
+      from: { x: 1450, y: 50, width: 200, height: 150 },
+      to: expect.objectContaining({ width: expect.any(Number) }),
+    })
+    const real = await f.move(input)
+    expect(real).toMatchObject({ changed: true, dryRun: false, spaces: dry.spaces })
+    expect(real.nodes).toEqual(dry.nodes)
+    const again = await f.move(input)
+    expect(again).toMatchObject({ changed: false, revision: real.revision, spaces: [] })
   })
 })

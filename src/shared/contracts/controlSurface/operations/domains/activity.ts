@@ -20,6 +20,10 @@ export const activityListOperation = defineOperation({
     nodeId: z.string().min(1).optional().describe('Only calls made by this canvas node'),
     operationId: z.string().min(1).optional().describe('Only calls to this operation'),
     decision: z.enum(['allowed', 'denied']).optional().describe('Only allowed or refused calls'),
+    since: z.iso
+      .datetime({ offset: true })
+      .optional()
+      .describe('Only calls at or after this ISO time'),
   }),
   errors: [],
 })

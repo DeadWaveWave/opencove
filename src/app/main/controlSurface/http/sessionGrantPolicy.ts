@@ -9,6 +9,7 @@ import {
 } from './sessionGrantLaunchPolicy'
 import { OPERATION_CLASSES, type OperationClass, type OperationId } from './operationClasses'
 import type { SessionGrant } from './sessionGrantRegistry'
+import { checkPluginSetEnabled } from './sessionGrantPluginPolicy'
 export type { OperationId } from './operationClasses'
 export type GrantCheckDeps = {
   readonly grant: SessionGrant
@@ -45,6 +46,22 @@ const runtime = {
   check: () => {},
 } as const
 
+// New plugin code starts only by a person's decision. The handlers pass the caller's authority into
+// the installation transaction, which judges the plugin's state; these rows document the rule.
+const pluginStaysStopped = {
+  access: 'constrained',
+  reason: 'a plugin an agent installs stays disabled until a person enables it',
+  rejectedFields: {},
+  check: () => {},
+} as const
+const pluginDisabledOnly = {
+  access: 'constrained',
+  reason:
+    'agents may change the code of a disabled plugin only; applying code to an enabled plugin is for a person',
+  rejectedFields: {},
+  check: () => {},
+} as const
+
 /**
  * Per-operation constraints on top of the class decision. They apply at every level; an
  * operation listed here is still refused when its class is unavailable at the caller's level.
@@ -55,6 +72,14 @@ const SESSION_GRANT_CONSTRAINTS = {
     reason: 'agent terminals can send messages but cannot run provider commands',
     rejectedFields: {},
     check: checkSessionGrantPrompt,
+  },
+  'agent.reload': {
+    access: 'constrained',
+    reason:
+      'reload only agents your own creation tree started (any agent at the Operator level); your own agent only with includingSelf',
+    rejectedFields: {},
+    // The lineage check needs the durable creation records, so the handler enforces it.
+    check: () => {},
   },
   'node.create': {
     access: 'constrained',
@@ -91,6 +116,18 @@ const SESSION_GRANT_CONSTRAINTS = {
     rejectedFields: {},
     check: () => {},
   },
+  'plugin.setEnabled': {
+    access: 'constrained',
+    reason: 'agents may disable a plugin; only a person enables one, because that starts its code',
+    rejectedFields: {},
+    check: checkPluginSetEnabled,
+  },
+  'plugin.install': pluginStaysStopped,
+  'plugin.git.install': pluginStaysStopped,
+  'plugin.git.update': pluginDisabledOnly,
+  'plugin.git.apply': pluginDisabledOnly,
+  'plugin.reload': pluginDisabledOnly,
+  'plugin.rollback': pluginDisabledOnly,
   'pty.spawn': runtime,
   'pty.spawnInMount': runtime,
   'session.launchAgent': launch,
@@ -134,9 +171,12 @@ const pluginViewReason =
   'plugin code runs with plugin authority; only an open plugin view calls this'
 /** Why OpenCove keeps each internal operation to itself. */
 const INTERNAL_REASONS: Partial<Record<OperationId, string>> = {
+  'agent.reload.claim': 'only the OpenCove window that performs a reload claims its request',
   'plugin.host.request': pluginViewReason,
   'plugin.invoke': pluginViewReason,
   'plugin.sidebar.items': pluginViewReason,
+  'plugin.view.open':
+    'only an OpenCove window mounts a plugin view, and a preview view starts plugin code; agents open a plugin window with opencove plugin open',
   'session.attachAgentStateWatcher': 'agent observation is managed by OpenCove',
   'session.detachAgentStateWatcher': 'agent observation is managed by OpenCove',
   'session.prepareOrRevive': 'session recovery is managed by OpenCove',

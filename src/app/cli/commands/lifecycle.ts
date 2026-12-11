@@ -231,7 +231,10 @@ export const lifecycleCommands = [
               'worker.lifecycle',
               2,
               error.message,
-              `Run "opencove worker ${name} --help" to see its options.`,
+              undefined,
+              undefined,
+              undefined,
+              [`opencove worker ${name} --help`],
             )
           }
           throw error

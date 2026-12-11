@@ -180,7 +180,10 @@ describe('settings set', () => {
     const store = memoryStore({ ...DEFAULT_AGENT_SETTINGS })
     const error = await failure(() => setSettings(store, person, { key: 'uiFontSise', value: 1 }))
     expect(error.message).toContain('Unknown setting "uiFontSise". Did you mean: uiFontSize')
-    expect(error.details).toMatchObject({ hint: 'Run: opencove settings list --search font' })
+    expect(error.details).toMatchObject({
+      next: ['opencove settings get uiFontSize', 'opencove settings list font'],
+    })
+    expect(error.details).not.toHaveProperty('hint')
   })
 
   it('replays a definite revision conflict and keeps the concurrent change', async () => {
@@ -281,7 +284,7 @@ describe('settings authority', () => {
       normalizeAgentSettings({ quickPhrases }).quickPhrases,
     )
     const rows = (await listSettings(store, collaborator, { section: 'agent' })).settings
-    expect(rows.find(row => row.key === 'agentFullAccess')?.access).toBe('human only')
+    expect(rows.find(row => row.key === 'agentFullAccess')?.access).toBe('person')
     expect(rows.find(row => row.key === 'defaultProvider')?.access).toBe('read')
   })
 })

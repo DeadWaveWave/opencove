@@ -146,7 +146,7 @@ describe('offline plugin commands', () => {
           value:
             body.id === 'system.capabilities'
               ? { protocolVersion: CONTROL_SURFACE_PROTOCOL_VERSION }
-              : [{ id: 'sample-plugin' }],
+              : { plugins: [{ id: 'sample-plugin', displayName: 'Sample', version: '1.0.0' }] },
         }),
       )
     })
@@ -164,7 +164,9 @@ describe('offline plugin commands', () => {
         'fixture',
       ])
       expect(result.exitCode, result.stderr).toBe(0)
-      expect(JSON.parse(result.stdout)).toEqual([{ id: 'sample-plugin' }])
+      expect(JSON.parse(result.stdout)).toEqual({
+        plugins: [{ id: 'sample-plugin', name: 'Sample', version: '1.0.0', commands: 0 }],
+      })
       expect(requests).toEqual(['plugin.list'])
     } finally {
       server.closeAllConnections()
@@ -215,9 +217,14 @@ describe('offline plugin commands', () => {
         'fixture',
       ])
       expect(result.exitCode, result.stderr).toBe(0)
-      expect(JSON.parse(result.stdout)).toEqual({
-        plugin: { id: 'my-plugin' },
-      })
+      // Mutations report what changed and the plugin state; details keep the Worker result.
+      expect(JSON.parse(result.stdout)).toEqual(
+        fixture.id === 'plugin.details'
+          ? { plugin: { id: 'my-plugin' } }
+          : fixture.id === 'plugin.uninstall'
+            ? { changed: true, id: 'my-plugin', warnings: [] }
+            : { changed: true, id: 'my-plugin', running: false, warnings: [] },
+      )
       expect(requests).toEqual([
         {
           kind: fixture.kind,

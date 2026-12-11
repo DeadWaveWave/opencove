@@ -246,7 +246,7 @@ it('shares compact task state with node list/get and excludes note contents', as
             position: { x: 0, y: 0 },
             width: 320,
             height: 240,
-            task: { text: 'private long note' },
+            task: { text: 'Heading\nprivate long note' },
           },
           ...['website', 'agent', 'terminal'].map(kind => ({
             id: kind,
@@ -302,7 +302,7 @@ it('shares compact task state with node list/get and excludes note contents', as
             tags: ['a'],
           },
         },
-        { id: 'note', data: { kind: 'note' } },
+        { id: 'note', data: { kind: 'note', preview: 'Heading', chars: 25 } },
         { id: 'website', data: { kind: 'website', url: 'https://example.com' } },
         { id: 'agent', data: { kind: 'agent' } },
         { id: 'terminal', data: { kind: 'terminal' } },
@@ -321,7 +321,7 @@ it('shares compact task state with node list/get and excludes note contents', as
       space: {
         nodes: [
           { id: 'task', data: list.data },
-          { id: 'note', data: { kind: 'note' } },
+          { id: 'note', data: { kind: 'note', preview: 'Heading', chars: 25 } },
           { id: 'website', data: { kind: 'website', url: 'https://example.com' } },
           { id: 'agent', data: { kind: 'agent' } },
           { id: 'terminal', data: { kind: 'terminal' } },

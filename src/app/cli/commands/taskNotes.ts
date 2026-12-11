@@ -1,9 +1,12 @@
-import { defineCommand, type OptionSpec } from '../core/command'
+import { defineCommand, type CommandContext, type OptionSpec } from '../core/command'
+import { taskRunCommand } from './taskRun'
 import { nodeKindOutput } from './outputContracts'
 import { declaredOutput } from './declaredOutput'
 import { nodeCommands } from './nodes'
 import { nodeListOutput } from './outputContracts'
-import type { ListNodesResult } from '../../../shared/contracts/dto/nodeControl'
+import { scopeFooter } from './listScope'
+import { FULL_ROWS_HELP, compactList, wantsFullRows, withSpaceNames } from './kindListRows'
+import type { GetNodeResult, ListNodesResult } from '../../../shared/contracts/dto/nodeControl'
 
 const selector = (description: string): OptionSpec => ({
   type: 'string',
@@ -16,21 +19,44 @@ const taskOutput = {
   fields: [...nodeKindOutput('task', false).fields!, 'revision', 'changed'],
   projectedEnvelopeFields: ['revision', 'changed'],
 }
+const SESSION_READ_CONCURRENCY = 8
+/** --full: each task's recorded agent sessions, which only node.get carries. */
+async function withAgentSessions(ctx: CommandContext, result: ListNodesResult) {
+  const nodes = [...result.nodes]
+  for (let i = 0; i < nodes.length; i += SESSION_READ_CONCURRENCY) {
+    await Promise.all(
+      nodes.slice(i, i + SESSION_READ_CONCURRENCY).map(async (node, offset) => {
+        const { node: detail } = (await ctx.invoke('node.get', {
+          nodeId: node.id,
+        })) as GetNodeResult
+        const agentSessions = 'agentSessions' in detail.data ? detail.data.agentSessions : []
+        nodes[i + offset] = { ...node, data: { ...node.data, kind: node.kind, agentSessions } }
+      }),
+    )
+  }
+  return { ...result, nodes }
+}
 const nodeList = nodeCommands.find(command => command.path.join(' ') === 'node list')!
 /** A thin `node list` with the kind fixed; filtering, scope, limits and rendering are shared. */
 const TASK_ONLY = { task: { status: true }, note: {} } as const
 function kindList(kind: 'task' | 'note') {
-  const { kind: _kind, 'spawned-by': _spawnedBy, ...options } = nodeList.options!
+  const {
+    kind: _kind,
+    'spawned-by': _spawnedBy,
+    state: _state,
+    title: _title,
+    ...options
+  } = nodeList.options!
   const isTask = 'status' in TASK_ONLY[kind]
   return defineCommand({
     ...nodeList,
     path: [kind, 'list'],
     summary: `List the ${kind}s on the canvas`,
-    description: `Lists ${kind} nodes in your Space (or --space / --project). ${
+    description: `Lists ${kind} nodes, one compact row each: id, title, space (name), ${
       isTask
-        ? 'Use --status to keep one status. Columns: id, title, status, priority, linkedAgentNodeId.'
-        : 'Columns: id, title. Read a note\'s text with "opencove node get --node <id> --fields data.text".'
-    } Same scope, limits and -o table as node list.`,
+        ? 'status, priority, tags and agent (the linked agent node) when set. --status keeps one status; --full adds data.agentSessions.'
+        : 'preview (first line, at most 80 characters) and chars. Read the text with node get.'
+    } ${FULL_ROWS_HELP}`,
     options: {
       ...options,
       ...(isTask
@@ -47,38 +73,50 @@ function kindList(kind: 'task' | 'note') {
     buildInput: args => nodeList.buildInput!({ ...args, options: { ...args.options, kind } }),
     render: {
       ...nodeListOutput,
+      fields: [...nodeListOutput.fields!, 'space', ...(isTask ? ['data.agentSessions'] : [])],
       columns: isTask
-        ? ['id', 'title', 'status', 'priority', 'linkedAgentNodeId']
-        : ['id', 'title'],
+        ? ['id', 'title', 'space', 'status', 'priority', 'tags', 'agent']
+        : ['id', 'title', 'space', 'preview', 'chars'],
+      tableFooter: (value: unknown, count: number) => scopeFooter(value, count, kind),
       tableFields: {
         status: ['data.status'],
         priority: ['data.priority'],
-        linkedAgentNodeId: ['data.linkedAgentNodeId'],
+        tags: ['data.tags'],
+        agent: ['data.linkedAgentNodeId'],
+        preview: ['data.preview'],
+        chars: ['data.chars'],
       },
       examples: [
-        `opencove ${kind} list --fields id,title`,
-        `{"nodes":[{"id":"node-123","title":"Review"}]}`,
+        `opencove ${kind} list --fields id,title,space`,
+        `{"nodes":[{"id":"node-123","title":"Review","space":"Main"}]}`,
       ],
     },
+    // Task status is the task --state vocabulary: node list filters it in and out of scope alike.
     async execute(ctx) {
-      const result = (await nodeList.execute!(ctx)) as ListNodesResult
-      const status = ctx.options.status
-      return status === undefined
-        ? result
-        : { ...result, nodes: result.nodes.filter(node => node.data?.status === status) }
+      const listed = (await nodeList.execute!({
+        ...ctx,
+        options: { ...ctx.options, state: ctx.options.status },
+      })) as ListNodesResult
+      const full =
+        isTask && ctx.options.full === true ? await withAgentSessions(ctx, listed) : listed
+      const rows = await withSpaceNames(ctx, full, full.nodes)
+      return wantsFullRows(ctx.options)
+        ? { ...full, nodes: rows }
+        : compactList(kind, 'nodes', full, rows)
     },
     examples: isTask
       ? [
           'opencove task list',
           'opencove task list --status todo --space "Review"',
-          'opencove task list --project "Lab" -o table',
+          'opencove task list --project @self -o table',
         ]
-      : ['opencove note list', 'opencove note list --space "Review" -o table'],
+      : ['opencove note list', 'opencove note list --space "Review" --full'],
   })
 }
 export const taskNoteCommands = [
   kindList('task'),
   kindList('note'),
+  taskRunCommand,
   defineCommand({
     path: ['task', 'claim'],
     summary: 'Claim a task for an existing agent',

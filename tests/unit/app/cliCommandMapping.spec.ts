@@ -204,12 +204,33 @@ it.each(cases)('maps %j without leaking transport envelopes', async (args, id, p
   }
   expect(await run(args, f.io), f.err()).toBe(0)
   expect(JSON.parse(String(f.fetch.mock.calls[0][1]?.body))).toMatchObject({ id, payload })
+  // Plugin mutations report what changed and the plugin state instead of the Worker result.
+  const pluginShaped =
+    args[0] === 'plugin'
+      ? ({
+          list: '{"result":"value","plugins":[]}\n',
+          uninstall: '{"changed":true,"id":"sample","warnings":[]}\n',
+        }[args[1]] ??
+        ([
+          'install',
+          'install-git',
+          'reload',
+          'enable',
+          'disable',
+          'update',
+          'apply',
+          'rollback',
+        ].includes(args[1])
+          ? '{"changed":true,"running":false,"warnings":[]}\n'
+          : undefined))
+      : undefined
   expect(f.out()).toBe(
-    id === 'session.finalMessage'
-      ? '{"message":"Done"}\n'
-      : id.startsWith('filesystem.writeFileText')
-        ? '{"uri":"file:///a","bytes":13}\n'
-        : '{"result":"value"}\n',
+    pluginShaped ??
+      (id === 'session.finalMessage'
+        ? '{"message":"Done"}\n'
+        : id.startsWith('filesystem.writeFileText')
+          ? '{"uri":"file:///a","bytes":13}\n'
+          : '{"result":"value"}\n'),
   )
   expect(f.out()).not.toContain('__opencoveControlEnvelope')
 })

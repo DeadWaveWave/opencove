@@ -308,9 +308,9 @@ Every registered operation has exactly one class in `http/operationClasses.ts`
 | `canvas` | Create, change or remove canvas content | `node.create/update/delete`, `note.*`, `space.*`, `canvas.focus` |
 | `runtime` | Processes, files and Git | `session.launchAgent`, `session.kill`, `filesystem.writeFileText`, `gitWorktree.*`, `worktree.*` |
 | `coordinate` | Work between agents | `agent.prompt`, `task.claim`, `task.release` |
-| `configure` | What a person configures in the GUI | `plugin.install/uninstall`, `plugin.git.install/check`, `plugin.discover`, `plugin.repository.details`, `plugin.preferences.set`, `plugin.storage.set`, `plugin.command.run`, `plugin.window.open`, `plugin.view.open` |
-| `human` | Decisions only a person makes | `project.add`, `workspace.approveRoot`, `workspace.allocateProjectPlaceholder`, `mount.*` writes, `endpoint.*` writes and `endpoint.readDirectory`, `worker.*` except maintenance, `auth.*`, `plugin.setEnabled`, `plugin.git.apply/update`, `plugin.reload`, `plugin.rollback`, `session.writeNode` |
-| `internal` | OpenCove's own plumbing | `sync.*` writes, `sync.state`, `sync.readWorkspaceStateRaw`, `worker.maintenance.*`, `pty.debugCrashHost`, `session.cleanupUnreferenced`, agent state watchers, `session.prepareOrRevive`, `workspace.ensureDirectory`, `plugin.invoke`, `plugin.host.request`, `plugin.sidebar.items` |
+| `configure` | What a person configures in the GUI | `plugin.install/uninstall`, `plugin.git.install/check`, `plugin.discover`, `plugin.repository.details`, `plugin.preferences.set`, `plugin.storage.set`, `plugin.command.run`, `plugin.window.open`; constrained (see below): `plugin.setEnabled`, `plugin.install`, `plugin.git.install/update/apply`, `plugin.reload`, `plugin.rollback` |
+| `human` | Decisions only a person makes | `project.add`, `workspace.approveRoot`, `workspace.allocateProjectPlaceholder`, `mount.*` writes, `endpoint.*` writes and `endpoint.readDirectory`, `worker.*` except maintenance, `auth.*`, `session.writeNode` |
+| `internal` | OpenCove's own plumbing | `sync.*` writes, `sync.state`, `sync.readWorkspaceStateRaw`, `worker.maintenance.*`, `pty.debugCrashHost`, `session.cleanupUnreferenced`, agent state watchers, `session.prepareOrRevive`, `workspace.ensureDirectory`, `plugin.invoke`, `plugin.host.request`, `plugin.sidebar.items`, `plugin.view.open` |
 
 The person chooses the **agent control level** in Settings → Agent → Permissions → Agent control
 (setting `agentControlLevel`):
@@ -321,6 +321,27 @@ The person chooses the **agent control level** in Settings → Agent → Permiss
 - `operator`: also `configure`.
 - `human` and `internal` are never available to a session grant, at any level. No grant can change
   `agentControlLevel`; only a person can.
+
+**Plugin code starts only by a person's decision.** A plugin backend runs unsandboxed and starts
+with the Worker, so making new plugin code run is human-only even though the plugin operations are
+`configure`. Whether a call does that depends on its input and the plugin's state, so it is a
+constraint (`SESSION_GRANT_CONSTRAINTS`, `http/sessionGrantPluginPolicy.ts`), not a class: a grant
+may disable but never enable (`plugin.setEnabled` with `enabled: true` is refused with
+`requires: person`); a grant-initiated `plugin.install`/`plugin.git.install` lands disabled; and
+`plugin.git.update/apply`, `plugin.reload` and `plugin.rollback` succeed only while the plugin is
+disabled. The handlers pass `PluginCodeAuthority` into the installation transaction, which judges
+the plugin's state there (`PluginCodeStartRefusedError`), so the state cannot change between check
+and publish. Bearer, Desktop and Web callers keep `mayStartCode: true`. Plugin host calls made by
+an enabled plugin are not re-checked against the grant that ran its command.
+
+A preview is the one way a disabled plugin's backend starts, so a preview view is refused in the
+same transaction for a caller that may not start code, and `plugin.view.open` is `internal`: only
+an OpenCove window mounts a plugin view. An agent opens a plugin window with `plugin.window.open`,
+which needs the plugin enabled.
+
+Installing or updating from Git with a build step runs the repository's build script once in the
+Worker, as a command in a terminal the agent opens would run; that is build tooling, not the
+plugin's backend, which stays stopped until a person enables the plugin.
 
 New installs default to `operator`. A saved settings record that predates the key resolves to
 `collaborator` (compat `settings-agent-control-level-default`); an invalid value never widens
@@ -398,7 +419,7 @@ suggests a broader credential. Invalid or revoked credentials return 401. `detai
 | `operationClass` | Its class (on `operation_denied`) |
 | `requires` | Who can do it instead (on `operation_denied`): `operator_level` (a `configure` operation at `collaborator`), `person` (`human`), `opencove` (`internal` or unknown) |
 | `field` | The refused field (on `field_denied`) |
-| `message` | `<id> is not available to agent terminals: <reason>.` |
+| `message` | `<id> is not available to agent terminals: <reason>. Nothing was changed.` |
 
 A `configure` refusal says the operation needs the Operator agent control level and that a person
 can turn it on in Settings → Agent → Permissions → Agent control. When the person already chose
@@ -425,7 +446,7 @@ HTTP admission appends one JSON line per grant call that was refused (any class)
 mutation (`canvas`, `runtime`, `coordinate`, `configure`) to `<userData>/grant-activity.jsonl`
 (`http/grantActivityLog.ts`, owned by the Worker; no SQLite change). Each entry holds `at`,
 `operationId`, `class`, `decision` (`allowed` or `denied`), `outcome` (`ok`/`failed`, allowed only),
-`reason` (denied only), `level` (when the request resolved it), the caller's `nodeId`, `sessionId`,
+`reason` (denied only), `level` (when the request resolved it), `dryRun: true` (when the request input carried `dryRun: true`, so the call only previewed and wrote nothing; read generically from the input, absent otherwise), the caller's `nodeId`, `sessionId`,
 `projectId`, and `target`: only known id fields of the request (`nodeId`, `spaceId`, `pluginId`, …),
 never prompt text, file contents or setting values. The file is capped at 1 MiB and rotates once
 (`.1`). Writes are serialized and never fail a request. `activity.list` (`read`, `host` reach)

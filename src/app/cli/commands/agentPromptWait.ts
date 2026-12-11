@@ -58,8 +58,10 @@ export async function promptAndWait(ctx: CommandContext): Promise<unknown> {
         'agent.prompt_stalled',
         1,
         'Prompt submission is unconfirmed. Never resend.',
-        `Check opencove agent delivery ${shellWord(deliveryId)} or inspect the agent screen.`,
+        'Check the delivery record or inspect the agent screen.',
         { lastKnown: confirmed },
+        undefined,
+        [`opencove agent delivery ${shellWord(deliveryId)}`],
       )
     }
     if (

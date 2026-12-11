@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { SCOPE_RULE_HELP } from '../../../src/app/cli/commands/listScope'
 import { readFileSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
@@ -193,8 +194,12 @@ it('lists root nodes in an explicitly selected project outside OpenCove', async 
 it('explains project-wide list defaults outside Spaces in offline help', async () => {
   const f = identityFixture(false)
   expect(await run(['node', 'list', '--help'], f.io)).toBe(0)
-  expect(f.out()).toContain(
-    'Outside every Space, list all nodes in your project; use --root-canvas to list only root nodes',
+  // One scope wording on the leaf; the outside-every-Space rule lives in "opencove help output".
+  expect(f.out()).toContain(SCOPE_RULE_HELP)
+  const topic = identityFixture(false)
+  expect(await run(['help', 'output'], topic.io)).toBe(0)
+  expect(topic.out()).toContain(
+    'Outside every Space a list covers your project; --root-canvas lists root nodes only.',
   )
   expect(f.fetch).not.toHaveBeenCalled()
 })

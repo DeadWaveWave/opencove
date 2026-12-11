@@ -10,11 +10,17 @@ export {
 } from './nodeControl/nodeControlUseCases'
 export { updateNodeForNodeControl } from './nodeControl/nodeControlUpdate'
 export { moveNodesForNodeControl } from './nodeControl/nodeControlMove'
+export { convertNodeForNodeControl } from './nodeControl/nodeConvert'
 export { deleteNodeForNodeControl } from './nodeControl/nodeControlDelete'
 export { archiveSpace, type SpaceArchiveGitPort } from './nodeControl/spaceArchive'
 export { moveSpace } from './nodeControl/spaceMove'
 export { resolveCanvasFocusTargetForNodeControl } from './nodeControl/nodeControlFocus'
 export { arrangeCanvasForNodeControl } from './nodeControl/nodeControlArrange'
+export {
+  controlWebsiteForNodeControl,
+  navigateWebsiteForNodeControl,
+  type WebsiteLiveViewIntent,
+} from './nodeControl/websiteLiveView'
 export type { SpaceLocatorResolverDeps } from './nodeControl/spaceLocator'
 export type {
   NodeControlAppStateStore,

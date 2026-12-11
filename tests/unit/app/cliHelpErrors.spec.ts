@@ -61,7 +61,7 @@ it.each(groups)('lists real %s subcommands offline', async group => {
   expect(f.out()).toMatchSnapshot()
   expect(f.out()).not.toContain('(legacy)')
   expect(f.out()).not.toContain('--timeout')
-  expect(f.out()).toContain('Global options: see "opencove --help".')
+  expect(f.out()).toMatch(/\nLeaf help: opencove .* More: opencove help .*options\n$/)
   expect(f.io.fetch).not.toHaveBeenCalled()
   expect(f.io.readTextFile).not.toHaveBeenCalled()
 })
@@ -85,17 +85,20 @@ it.each([false, true])('error golden texts (TTY=%s)', async tty => {
   expect(texts).toMatchSnapshot()
 })
 it.each([
-  ['--spaec', 'Did you mean --space?'],
-  ['--space-n', 'Did you mean --space-name?'],
+  ['--spaec', 'use --space.'],
+  ['--space-n', 'use --space-name.'],
   ['--frobnicate', undefined],
 ])('bounds option suggestions for %s', async (flag, suggestion) => {
   const f = fixture()
   expect(await run(['node', 'list', flag!], f.io)).toBe(2)
   const error = JSON.parse(f.err()).error
   if (suggestion) {
-    expect(error.hint).toContain(suggestion)
+    // One plausible option is named in the message, with the corrected command in next.
+    expect(error.message).toContain(suggestion)
+    expect(error.next).toHaveLength(1)
   } else {
     expect(error.hint).not.toContain('Did you mean')
+    expect(error.next).toBeUndefined()
   }
   expect(error.hint).toContain('Run "opencove node list --help" to see its options.')
 })
@@ -138,7 +141,7 @@ it('shows required options and positional arguments in command usage', async () 
   expect(f.out()).toContain('Usage: opencove api schema <operation-id> [options]')
   const g = fixture()
   expect(await run(['space', 'get', '--help'], g.io)).toBe(0)
-  expect(g.out()).toContain('Usage: opencove space get [--space <id>] [options]')
+  expect(g.out()).toContain('Usage: opencove space get [--space <selector>] [options]')
   expect(g.out()).toContain('(required outside OpenCove)')
   expect(g.out()).not.toContain('(required)')
   expect(g.out()).toMatchSnapshot()
@@ -146,7 +149,7 @@ it('shows required options and positional arguments in command usage', async () 
 it('keeps required options without a self default mandatory in help', async () => {
   const f = fixture()
   expect(await run(['node', 'get', '--help'], f.io)).toBe(0)
-  expect(f.out()).toContain('Usage: opencove node get --node <id> [options]')
+  expect(f.out()).toContain('Usage: opencove node get --node <selector> [options]')
   expect(f.out()).toContain('(required)')
   expect(f.out()).not.toContain('(required outside OpenCove)')
 })
@@ -154,12 +157,20 @@ it('renders defaultable target space groups as optional and preserves mandatory 
   const f = fixture()
   expect(await run(['node', 'create', 'note', '--help'], f.io)).toBe(0)
   expect(f.out()).toContain(
-    'Usage: opencove node create note [--near <selector> | --root-canvas | --space <id> | <other-target-space-options>] [options]',
+    'Usage: opencove node create note [--near|--root-canvas|--space <selector>] [options]',
   )
-  expect(f.out()).toContain('Target container (choose one):')
-  expect(f.out()).toContain("Create on the project's root canvas, outside every Space")
+  // The container choices are ordinary options; the rule lives in "opencove help placement".
   expect(f.out()).toContain(
-    'inside OpenCove: your current Space, or the root canvas when you are outside any Space',
+    "--root-canvas             Create on the project's root canvas, outside every Space",
+  )
+  expect(f.out()).toContain(
+    '--space <selector>        Select a space by its ID (default: your current Space)',
+  )
+  expect(f.out()).toContain('More: opencove help selectors | placement |')
+  const placement = fixture()
+  expect(await run(['help', 'placement'], placement.io)).toBe(0)
+  expect(placement.out()).toContain(
+    'your current Space, or the root canvas when you are outside every Space',
   )
   const command = commands.find(candidate => candidate.path.join(' ') === 'canvas focus space')!
   const withoutDefault = {
@@ -168,9 +179,9 @@ it('renders defaultable target space groups as optional and preserves mandatory 
   }
   const text = help([withoutDefault], command.path)
   expect(text).toContain(
-    'Usage: opencove canvas focus space (--space <id> | <other-target-space-options>) [options]',
+    'Usage: opencove canvas focus space (--space <selector> | --space-name <name> | --worker ...) [options]',
   )
-  expect(text).toContain('Target space (choose exactly one):')
+  expect(text).toContain('--space-name <name>')
 })
 it('documents the supported browser modes and task priorities', async () => {
   const website = fixture()

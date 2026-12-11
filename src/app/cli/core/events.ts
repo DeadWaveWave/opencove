@@ -1,3 +1,4 @@
+import { shellWord } from './shellWord'
 import { canvasUnreachableStreamError } from './eventStreamRefusal'
 import { loadEventCheckpoint, saveEventCheckpoint } from './eventCheckpoint'
 import { resolveEventSelection } from './eventSelection'
@@ -270,10 +271,10 @@ export async function runEvents(ctx: CommandContext): Promise<number> {
       ready
         ? 'The event connection closed. Resume with the last cursor.'
         : 'The Worker closed the connection before the v1 handshake.',
-      ready
-        ? `Run opencove events --after ${lastCursor ?? '<cursor>'}.`
-        : 'Update and restart the Worker.',
+      ready ? resumeHint(lastCursor) : 'Update and restart the Worker.',
       { cursor: lastCursor },
+      undefined,
+      ready ? resumeNext(lastCursor) : undefined,
     )
   } catch (error) {
     if ((error as NodeJS.ErrnoException)?.code === 'EPIPE') {
@@ -293,12 +294,24 @@ export async function runEvents(ctx: CommandContext): Promise<number> {
       'events.disconnected',
       3,
       'The event connection failed. Resume with the last cursor.',
-      `Run opencove events --after ${lastCursor ?? '<cursor>'}.`,
+      resumeHint(lastCursor),
       { cursor: lastCursor },
+      undefined,
+      resumeNext(lastCursor),
     )
   } finally {
     clearTimeout(timer)
     io.signal?.removeEventListener('abort', abort)
     controller.abort()
   }
+}
+
+function resumeHint(cursor: string | undefined) {
+  return cursor
+    ? 'Resume with the next command.'
+    : 'Run events again with --after and the last cursor you saved.'
+}
+
+function resumeNext(cursor: string | undefined) {
+  return cursor ? [`opencove events --after ${shellWord(cursor)}`] : undefined
 }

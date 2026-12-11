@@ -1,4 +1,5 @@
 import type { CanvasFocusEventTarget } from './nodeControl'
+import type { WebsiteLiveViewAction } from './websiteWindow'
 
 export interface GetSyncStateResult {
   revision: number
@@ -21,6 +22,25 @@ export type SyncEventPayload =
       revision: number
       projectId: string
       target: CanvasFocusEventTarget
+      createdAt: string
+    }
+  | {
+      /** Windows answer with website.liveView.ack; see WindowIntentRequests. */
+      type: 'website.liveView'
+      revision: number
+      requestId: string
+      nodeId: string
+      action: WebsiteLiveViewAction
+      url: string | null
+      createdAt: string
+    }
+  | {
+      /** Only a window that shows the project may claim it; see agent.reload.claim. */
+      type: 'agent.reload_requested'
+      revision: number
+      requestId: string
+      projectId: string
+      nodeId: string
       createdAt: string
     }
 

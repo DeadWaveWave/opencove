@@ -87,8 +87,11 @@ it.each([
   expect(options).toEqual({ expectedRevision: 1 })
   // Only growing right reaches the sibling Space; the allowed overlap is reported.
   expect(result.warnings).toEqual(_direction === 'right' ? ['space_overlap'] : undefined)
+  expect(result.changed).toBe(true)
   expect(Object.keys(result)).toEqual(
-    _direction === 'right' ? ['revision', 'node', 'warnings'] : ['revision', 'node'],
+    _direction === 'right'
+      ? ['changed', 'revision', 'node', 'warnings']
+      : ['changed', 'revision', 'node'],
   )
 })
 
@@ -314,7 +317,18 @@ it('never retries a thrown write with an unknown outcome', async () => {
   expect(f.writeAppState).toHaveBeenCalledTimes(1)
 })
 
-it.each(['title', 'root', 'unchanged'] as const)(
+it('writes nothing, so cannot conflict, when the update changes nothing', async () => {
+  const f = fixture(),
+    before = structuredClone(f.state())
+  await expect(f.update({ frame: { x: 3000 } })).resolves.toMatchObject({
+    changed: false,
+    revision: 1,
+  })
+  expect(f.writeAppState).not.toHaveBeenCalled()
+  expect(f.state()).toEqual(before)
+})
+
+it.each(['title', 'root'] as const)(
   'keeps the original single-attempt conflict behavior for %s updates',
   async mode => {
     const f = fixture(),

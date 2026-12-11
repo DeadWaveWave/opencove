@@ -16,12 +16,8 @@ import type { ControlSurfaceContext } from '../../../src/app/main/controlSurface
 it('uses trusted local canvas identity and rejects cwd-only and delegated remote identity', async () => {
   expect(localCanvasResidentContext()).toBe('none')
   const identity = { projectId: 'p', spaceId: 's', nodeId: 'n' }
-  // IDs only: the resident context carries no titles or other user-controlled text.
-  expect(canvasSpawnIdentity.run(identity, localCanvasResidentContext)).toEqual({
-    nodeId: 'n',
-    spaceId: 's',
-    projectId: 'p',
-  })
+  // The node ID only: no titles, and no Space or project that a later move would make stale.
+  expect(canvasSpawnIdentity.run(identity, localCanvasResidentContext)).toEqual({ nodeId: 'n' })
   const delegated = await resolveCanvasSpawnIdentity(
     { requestAuth: { kind: 'bearer' } } as ControlSurfaceContext,
     { workerSpawnIdentity: identity },

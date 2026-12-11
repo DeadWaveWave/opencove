@@ -1,0 +1,248 @@
+import type {
+  DeleteNodeResult,
+  DeleteNodeTargetResult,
+} from '../../../shared/contracts/dto/nodeControl'
+import { NODE_DELETE_MAX_TARGETS } from '../../../shared/contracts/controlSurface/operations/domains/nodeDelete'
+import { defineCommand } from '../core/command'
+import { CliError, usage } from '../core/errors'
+import { declaredOutput } from './declaredOutput'
+import {
+  bulkFilterOptions,
+  createdByCaller,
+  FILTER_KEYS,
+  selectFiltered,
+  usesFilter,
+  validateBulkFilter,
+} from './bulkSelection'
+import { SCOPE_RULE_HELP, type ScopedEnvelope } from './listScope'
+
+const NODE_KINDS = [
+  'note',
+  'task',
+  'website',
+  'agent',
+  'terminal',
+  'plugin',
+  'document',
+  'folder',
+  'image',
+  'role',
+] as const
+
+export const nodeDeleteOutput = declaredOutput(
+  [
+    'changed',
+    'failed',
+    'dryRun',
+    'requiresIncludingSelf',
+    'revision',
+    'results',
+    'results.target',
+    'results.ok',
+    'results.changed',
+    'results.node',
+    'results.node.id',
+    'results.node.kind',
+    'results.node.title',
+    'results.node.spaceId',
+    'results.node.runningSession',
+    'results.node.linkedTaskId',
+    'results.node.linkedAgentNodeId',
+    'results.runtimeCleanup',
+    'results.error',
+    'results.createdByYou',
+    'scope',
+    'scope.project',
+    'scope.space',
+    'scope.rootCanvas',
+    'elsewhere',
+    'warnings',
+    'nodeId',
+    'projectId',
+    'spaceId',
+    'runtimeCleanup',
+    'runtimeCleanup.attempted',
+    'runtimeCleanup.ok',
+  ],
+  {
+    changed: 1,
+    failed: 0,
+    dryRun: false,
+    revision: 8,
+    results: [
+      {
+        target: 'node-123',
+        ok: true,
+        changed: true,
+        node: { id: 'node-123', kind: 'terminal', title: 'Tests', runningSession: false },
+      },
+    ],
+    warnings: [],
+  },
+)
+
+type DeleteOutput = Omit<DeleteNodeResult, 'revision' | 'results'> & {
+  revision?: number
+  results: Array<DeleteNodeTargetResult & { createdByYou?: boolean }>
+} & Partial<ScopedEnvelope>
+
+type Part = Omit<DeleteNodeResult, 'revision'> & { revision?: number }
+
+function failedRows(nodeIds: string[], error: { code: string; message: string }) {
+  return nodeIds.map(target => ({ target, ok: false, changed: false, error }))
+}
+
+function merge(parts: Part[], dryRun: boolean): DeleteOutput {
+  const results: DeleteNodeTargetResult[] = parts.flatMap(part => part.results ?? [])
+  const warnings = [...new Set(parts.flatMap(part => part.warnings ?? []))]
+  const last = parts.findLast(part => part.revision !== undefined)
+  return {
+    changed: results.filter(result => result.changed).length,
+    failed: results.filter(result => !result.ok).length,
+    dryRun,
+    requiresIncludingSelf: parts.some(part => part.requiresIncludingSelf),
+    ...(last ? { revision: last.revision } : {}),
+    results,
+    warnings,
+  }
+}
+
+/**
+ * Send batches in order. A failing batch does not hide the batches already committed: its
+ * targets and those never sent become failed rows, and the merged result is returned.
+ */
+async function sendBatches(
+  batches: string[][],
+  send: (nodeIds: string[]) => Promise<DeleteNodeResult>,
+): Promise<Part[]> {
+  const parts: Part[] = []
+  for (const [index, batch] of batches.entries()) {
+    try {
+      // eslint-disable-next-line no-await-in-loop -- Batches commit in order, one write each.
+      parts.push(await send(batch))
+    } catch (error) {
+      if (index === 0) {
+        throw error
+      }
+      const reason =
+        error instanceof CliError
+          ? { code: error.code, message: error.message }
+          : { code: 'common.unexpected', message: String(error) }
+      const unsent = batches.slice(index + 1).flat()
+      parts.push({
+        changed: 0,
+        failed: batch.length + unsent.length,
+        dryRun: false,
+        requiresIncludingSelf: false,
+        results: [
+          ...failedRows(batch, reason),
+          ...failedRows(unsent, {
+            code: 'node.delete_not_sent',
+            message: `Not sent because an earlier batch failed (${reason.code}). This node was not deleted.`,
+          }),
+        ],
+        warnings: [],
+      })
+      break
+    }
+  }
+  return parts
+}
+
+/** @internal */
+export const sendBatchesForTests = sendBatches
+
+export const nodeDeleteCommand = defineCommand({
+  path: ['node', 'delete'],
+  summary: 'Delete canvas nodes, one by one or every match of a filter',
+  description: `Removes nodes as Close does: agents and terminals stop; a linked task keeps the agent session. Repeat --node, or filter (--kind, --state, --title, --spawned-by) with --all. ${SCOPE_RULE_HELP} --dry-run writes nothing and reports the real run's rows, plus createdByYou. Your own node needs --including-self. Batches of 50: if one fails, earlier ones stay deleted and the rest are failed rows (exit 1).`,
+  examples: [
+    'opencove node delete --node node-123 --node node-456',
+    'opencove node delete --kind terminal --state exited --all --dry-run',
+    'opencove node delete --kind terminal --state exited --space "Review" --all',
+  ],
+  connect: true,
+  mutation: true,
+  operation: 'node.delete',
+  // Targets of the filter form are known only after listing; execute builds each request.
+  serverValidation: true,
+  render: nodeDeleteOutput,
+  options: {
+    node: {
+      type: 'string',
+      valueName: 'selector',
+      multiple: true,
+      description: 'Select a node to delete; repeat for several',
+      conflicts: [...FILTER_KEYS],
+    },
+    ...bulkFilterOptions(NODE_KINDS, 'delete'),
+    'dry-run': { type: 'boolean', description: 'Report what would be deleted without writing' },
+    'including-self': {
+      type: 'boolean',
+      description: 'Allow the selection to contain your own node',
+    },
+  },
+  validateBeforeConnect: ({ options: o }) => {
+    if (o.node !== undefined) {
+      return
+    }
+    if (!usesFilter(o)) {
+      usage(
+        'Choose what to delete: --node <selector> (repeatable), or --kind <kind> --all.',
+        'Preview a filtered delete with --dry-run.',
+      )
+    }
+    validateBulkFilter(o, 'node delete')
+  },
+  exitCode: result => (((result as Partial<DeleteOutput>).failed ?? 0) > 0 ? 1 : 0),
+  async execute(ctx) {
+    const o = ctx.options
+    const dryRun = o['dry-run'] === true
+    const selection = o.node !== undefined ? undefined : await selectFiltered(ctx, 'delete')
+    const ids = selection ? selection.ids : [o.node].flat().map(String)
+    const unique = [...new Set(ids)]
+    if (o.node !== undefined && unique.length === 1) {
+      // The single-node form keeps its original result fields (nodeId, runtimeCleanup, …).
+      return await ctx.invoke('node.delete', {
+        nodeId: unique[0],
+        ...(dryRun ? { dryRun: true } : {}),
+        ...(o['including-self'] ? { includingSelf: true } : {}),
+      })
+    }
+    const batches: string[][] = []
+    for (let start = 0; start < unique.length; start += NODE_DELETE_MAX_TARGETS) {
+      batches.push(unique.slice(start, start + NODE_DELETE_MAX_TARGETS))
+    }
+    const send = (nodeIds: string[], preview: boolean) =>
+      ctx.invoke('node.delete', {
+        nodeIds,
+        ...(preview ? { dryRun: true } : {}),
+        ...(o['including-self'] ? { includingSelf: true } : {}),
+      }) as Promise<DeleteNodeResult>
+    if (!dryRun && !o['including-self'] && batches.length > 1) {
+      // Self-protection covers the whole selection: find the caller before any batch writes.
+      for (const batch of batches) {
+        // eslint-disable-next-line no-await-in-loop -- Stop at the first batch holding the caller.
+        if ((await send(batch, true)).requiresIncludingSelf) {
+          // The real request is refused by the Worker with nothing changed.
+          // eslint-disable-next-line no-await-in-loop
+          await send(batch, false)
+        }
+      }
+    }
+    const merged = merge(await sendBatches(batches, batch => send(batch, dryRun)), dryRun)
+    if (dryRun) {
+      const mine = await createdByCaller(ctx, selection?.scope.project?.id ?? null)
+      merged.results = merged.results.map(row => ({
+        ...row,
+        createdByYou: row.node ? mine(row.node.id) : false,
+      }))
+    }
+    if (!selection) {
+      return merged
+    }
+    const { scope, elsewhere, revision } = selection
+    // An empty selection writes nothing and still reports the revision it was read at.
+    return { ...merged, revision: merged.revision ?? revision, scope, elsewhere }
+  },
+})

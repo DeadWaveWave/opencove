@@ -5,11 +5,22 @@ import type {
 } from '../../../shared/contracts/dto/nodeControl'
 import { TERMINAL_SEND_MAX_BYTES } from '../../../shared/contracts/controlSurface/operations/domains/terminal'
 import { defineCommand, type CommandContext, type OptionSpec } from '../core/command'
-import { CliError, usage } from '../core/errors'
+import { CliError, usage, withMessage } from '../core/errors'
 import { requireWorkerOperation } from '../core/operationDiscovery'
 import { shellWord } from '../core/shellWord'
 import { declaredOutput } from './declaredOutput'
 import { locator, locatorOptions } from './nodes'
+import { nodeListScope, scopeFooter } from './listScope'
+import { FULL_ROWS_HELP, compactList, wantsFullRows, withSpaceNames } from './kindListRows'
+import { filterByState } from './nodeState'
+import { bulkExitCode } from './bulkSelection'
+import {
+  executeBulkTerminalStop,
+  isBulkTerminalStop,
+  terminalStopBulkOptions,
+  terminalStopBulkRender,
+  validateBulkTerminalStop,
+} from './terminalStopBulk'
 import {
   DEFAULT_TERMINAL_WAIT_MS,
   asTerminalNode,
@@ -37,6 +48,24 @@ const KEYS: Record<string, string> = {
   'ctrl-d': '\x04',
   'ctrl-l': '\x0c',
   'ctrl-z': '\x1a',
+}
+
+const TITLE_MAX_CHARS = 40
+
+/** Window title for a command: its first line, control characters removed, bounded length. */
+function titleFromCommand(command: string): string {
+  const line =
+    command
+      .split(/\r?\n/u)
+      .map(part =>
+        part
+          .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
+          .replace(/\s+/gu, ' ')
+          .trim(),
+      )
+      .find(part => part.length > 0) ?? ''
+  const chars = Array.from(line)
+  return chars.length > TITLE_MAX_CHARS ? chars.slice(0, TITLE_MAX_CHARS - 1).join('') + '…' : line
 }
 
 const nodeOption: OptionSpec = {
@@ -111,7 +140,11 @@ const runCommand = defineCommand({
       valueName: 'selector',
       description: 'Place next to this node, e.g. --near @self',
     },
-    title: { type: 'string', valueName: 'text', description: 'Set a fixed window name' },
+    title: {
+      type: 'string',
+      valueName: 'text',
+      description: 'Window name (default: the command, first 40 characters)',
+    },
     shell: { type: 'string', valueName: 'path', description: 'Run the command with this shell' },
     profile: { type: 'string', valueName: 'id', description: 'Use this terminal profile' },
     wait: { type: 'boolean', description: 'Wait for the command to exit' },
@@ -134,7 +167,7 @@ const runCommand = defineCommand({
     if (!command.trim()) {
       usage(
         'The command to run must not be blank.',
-        'For example: opencove terminal run "npm test"',
+        'Pass the command as one argument, for example: terminal run "npm test"',
       )
     }
     if (o.timeout !== undefined && !o.wait) {
@@ -153,7 +186,7 @@ const runCommand = defineCommand({
             ...(o.project !== undefined ? { projectId: o.project } : {}),
           }
         : {}),
-      ...(o.title !== undefined ? { title: o.title } : {}),
+      title: o.title !== undefined ? o.title : titleFromCommand(command),
       data: { shell: o.shell ?? null, command, profileId: o.profile ?? null },
     }
   },
@@ -190,11 +223,12 @@ const listCommand = defineCommand({
   path: ['terminal', 'list'],
   summary: 'List terminals with their run state',
   description: [
-    'List terminal windows of a project or one Space with state, exit code and timestamps. Inside OpenCove it lists your own project by default. Agent windows are listed by opencove agent list.',
+    `Lists terminal windows, one compact row each: id, title, space (name), state, and exitCode and command when set. ${FULL_ROWS_HELP} Agent windows are listed by opencove agent list.`,
     stateHelp,
   ].join('\n\n'),
   connect: true,
   operation: 'node.list',
+  currentContainer: true,
   options: {
     space: {
       type: 'string',
@@ -206,6 +240,11 @@ const listCommand = defineCommand({
       type: 'string',
       valueName: 'selector',
       description: 'List terminals of this project',
+    },
+    'root-canvas': {
+      type: 'boolean',
+      description: 'Only the root canvas, outside every Space',
+      conflicts: ['space'],
     },
     state: {
       type: 'string',
@@ -227,6 +266,7 @@ const listCommand = defineCommand({
       'title',
       'projectId',
       'spaceId',
+      'space',
       'sessionId',
       'state',
       'exitCode',
@@ -234,10 +274,11 @@ const listCommand = defineCommand({
       'endedAt',
       'command',
     ],
-    columns: ['id', 'title', 'state', 'exitCode'],
+    columns: ['id', 'title', 'space', 'state', 'exitCode', 'command'],
+    tableFooter: (value, count) => scopeFooter(value, count, 'terminal'),
     examples: [
       '--fields id,state,exitCode',
-      '{"projectId":"project-123","spaceId":null,"terminals":[{"id":"node-123","state":"exited","exitCode":0}]}',
+      '{"terminals":[{"id":"node-123","state":"exited","exitCode":0}]}',
     ],
   },
   buildInput: ({ options: o }) => ({
@@ -249,7 +290,10 @@ const listCommand = defineCommand({
   async execute(ctx) {
     const result = (await ctx.invoke('node.list', ctx.input)) as ListNodesResult
     // node.list already filtered by kind: terminal.
-    const terminals = result.nodes
+    const rootCanvas = ctx.options['root-canvas'] === true
+    const terminals = (
+      rootCanvas ? result.nodes.filter(node => node.spaceId === null) : result.nodes
+    )
       .map(node => {
         if (!node.terminal) {
           throw workerLacksTerminalRuns()
@@ -258,7 +302,18 @@ const listCommand = defineCommand({
         return { ...owner, ...run }
       })
       .filter(item => ctx.options.state === undefined || item.state === ctx.options.state)
-    return { projectId: result.projectId, spaceId: result.spaceId, terminals }
+    const scoped = await nodeListScope(
+      ctx,
+      result,
+      terminals,
+      { kind: 'terminal', rootCanvas },
+      nodes => filterByState(nodes, ctx.options.state),
+    )
+    const full = { projectId: result.projectId, spaceId: result.spaceId, ...scoped }
+    const rows = await withSpaceNames(ctx, full, terminals)
+    return wantsFullRows(ctx.options)
+      ? { ...full, terminals: rows }
+      : compactList('terminal', 'terminals', full, rows)
   },
 })
 
@@ -340,7 +395,8 @@ const waitTerminalCommand = defineCommand({
     until: {
       type: 'string',
       valueName: 'condition',
-      description: 'exit (default), or output:<regex> to wait for a matching rendered line',
+      description:
+        'exit (default), or output:<regex> to wait for a matching line printed after the wait starts',
     },
     timeout: timeoutOption,
   },
@@ -396,23 +452,20 @@ function presentSendRefusal(error: unknown, nodeId: string): unknown {
     typeof details.message === 'string' ? details.message : error.message
   ).replaceAll('<id>', nodeId)
   if (error.code === 'common.forbidden' && details.refusal === 'not_created_by_caller') {
-    return new CliError(
-      error.code,
-      4,
+    return withMessage(
+      error,
       `${message} Nothing was sent.`,
-      'Start your own with opencove terminal run "<command>", then send to it.',
-      error.details,
+      'Start your own terminal with terminal run, then send to it.',
+      ['opencove terminal list'],
     )
   }
   if (error.code === 'node.unsupported_operation' || error.code === 'session.not_found') {
-    return new CliError(
-      error.code,
-      1,
+    const agent = details.refusal === 'agent_node' || details.refusal === 'hosts_agent'
+    return withMessage(
+      error,
       `${message} Nothing was sent.`,
-      details.refusal === 'agent_node' || details.refusal === 'hosts_agent'
-        ? `opencove agent prompt --node ${nodeId} --text "<message>"`
-        : `opencove terminal get --node ${nodeId}`,
-      error.details,
+      agent ? 'Send messages to an agent with agent prompt --node <id> --text "…".' : undefined,
+      [`opencove ${agent ? 'agent' : 'terminal'} get --node ${shellWord(nodeId)}`],
     )
   }
   return error
@@ -483,26 +536,47 @@ const sendCommand = defineCommand({
 
 const STOP_SETTLE_MS = 3_000
 
+const singleStopRender = declaredOutput(['changed', ...resultFields, 'warnings'], {
+  changed: true,
+  ...resultExample,
+  warnings: [],
+})
+
 const stopCommand = defineCommand({
   path: ['terminal', 'stop'],
   summary: 'Stop a terminal’s process and keep its window',
   description:
-    'End the terminal’s session the way closing its process would, and keep the window, its saved output and its run record on the canvas. Stopping a terminal that already exited, or whose session this Worker cannot observe, changes nothing (changed: false). To remove the window as well, run opencove node delete --node <id>. ' +
+    'End the terminal’s session as closing its process would; keep the window, its saved output and run record. An exited or unobservable terminal is changed: false. Repeat --node, or filter with --all (your Space): one row per terminal. To remove the window, run opencove node delete --node <id>. ' +
     stateHelp,
   connect: true,
   mutation: true,
   operation: 'session.stopNode',
   // The session to stop is read from the terminal first; the Worker validates that request.
   serverValidation: true,
-  options: { node: nodeOption },
-  examples: ['opencove terminal stop --node "Dev server"'],
-  render: declaredOutput(['changed', ...resultFields, 'warnings'], {
-    changed: true,
-    ...resultExample,
-    warnings: [],
-  }),
+  options: {
+    node: {
+      ...nodeOption,
+      required: false,
+      multiple: true,
+      description: 'Select a terminal; repeat for several',
+      conflicts: ['state', 'title', 'spawned-by', 'root-canvas', 'all'],
+    },
+    ...terminalStopBulkOptions,
+  },
+  examples: [
+    'opencove terminal stop --node "Dev server"',
+    'opencove terminal stop --state running --all --dry-run',
+  ],
+  render: singleStopRender,
+  selectRender: ({ options: o }) =>
+    isBulkTerminalStop(o) ? terminalStopBulkRender : singleStopRender,
+  exitCode: bulkExitCode,
+  validateBeforeConnect: ({ options: o }) => validateBulkTerminalStop(o),
   async execute(ctx) {
-    let node: TerminalNode = await readTerminalNode(ctx, String(ctx.options.node))
+    if (isBulkTerminalStop(ctx.options)) {
+      return executeBulkTerminalStop(ctx)
+    }
+    let node: TerminalNode = await readTerminalNode(ctx, String([ctx.options.node].flat()[0]))
     const sessionId = node.terminal.sessionId
     if (node.terminal.state !== 'running' || !sessionId) {
       return {

@@ -10,6 +10,9 @@ export interface TreeNode {
   title: string
   state: string | null
   provider: string | null
+  /** Terminal nodes only: the recorded exit code and the command the terminal was created with. */
+  exitCode?: number | null
+  command?: string | null
   frame: Frame
   isSelf: boolean
 }
@@ -47,12 +50,14 @@ type Rule = (node: CanvasNodeSummaryDto, snapshot?: AgentRunSnapshot) => string 
 /** What the state column shows per node kind; other kinds have none. */
 const STATE_RULES: Record<string, Rule> = {
   agent: (node, snapshot) => snapshot?.state ?? node.status ?? 'unknown',
-  terminal: (node, snapshot) => snapshot?.state ?? node.status ?? null,
+  terminal: node => node.terminal?.state ?? null,
   task: node => node.data?.status ?? null,
 }
 
 const MIN_SHORT_ID = 6
 const MAX_TEXT = 48
+const MAX_COMMAND = 40
+const DEFAULT_TERMINAL_TITLE = 'Terminal'
 
 function commonPrefix(a: string, b: string) {
   let i = 0
@@ -111,6 +116,9 @@ export function buildTree(input: TreeInput): TreeResult {
       title: node.title,
       state,
       provider: snapshot && node.kind in STATE_RULES ? snapshot.provider : null,
+      ...(node.terminal
+        ? { exitCode: node.terminal.exitCode, command: node.terminal.command }
+        : {}),
       frame: node.frame,
       isSelf: input.selfNodeId !== null && node.id === input.selfNodeId,
     }
@@ -158,10 +166,30 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 const counts = (container: { nodeCount: number; spaceCount: number }) =>
   `(${[plural(container.nodeCount, 'node'), ...(container.spaceCount ? [plural(container.spaceCount, 'space')] : [])].join(', ')})`
 
+/** State column text: terminals read "running" or "exited 3"; an unknown terminal shows nothing. */
+function stateText(node: TreeNode): string {
+  if (node.command !== undefined) {
+    if (node.state === 'exited') {
+      return typeof node.exitCode === 'number' ? `exited ${node.exitCode}` : 'exited'
+    }
+    return node.state === 'running' ? 'running' : ''
+  }
+  return node.state ?? ''
+}
+
+/** The command is only worth a column when the title does not already say what runs. */
+function commandText(node: TreeNode): string {
+  return node.command && node.title.trim() === DEFAULT_TERMINAL_TITLE
+    ? oneLine(node.command, MAX_COMMAND)
+    : ''
+}
+
 function nodeRows(nodes: TreeNode[]): string[] {
   const rows = nodes.map(node => ({
-    cells: [oneLine(node.kind), oneLine(node.title), node.shortId, node.state ?? ''],
-    tail: [node.provider ?? '', node.isSelf ? '← you' : ''].filter(Boolean).join('  '),
+    cells: [oneLine(node.kind), oneLine(node.title), node.shortId, stateText(node)],
+    tail: [commandText(node), node.provider ?? '', node.isSelf ? '← you' : '']
+      .filter(Boolean)
+      .join('  '),
   }))
   const widths = [0, 1, 2, 3].map(i =>
     Math.max(...rows.map(row => Array.from(row.cells[i]).length)),
@@ -187,8 +215,47 @@ function spaceLine(space: TreeSpace, parentPath: string) {
   return parts.join('  ')
 }
 
+/** Above this many rows the text view shows one count line per Space unless --full. */
+export const TREE_ROW_LIMIT = 60
+
+function rowCount(tree: TreeResult): number {
+  const spaceRows = (spaces: TreeSpace[]): number =>
+    spaces.reduce(
+      (total, space) => total + 1 + (space.nodes?.length ?? 0) + spaceRows(space.spaces ?? []),
+      0,
+    )
+  return spaceRows(tree.spaces) + (tree.rootNodes?.length ?? 0)
+}
+
+/** Spaces with their own node counts and nested Spaces; no node rows. */
+function collapsedText(tree: TreeResult, rows: number): string {
+  const lines = [`${oneLine(tree.project.name)}  project ${tree.project.shortId}`]
+  const walk = (spaces: TreeSpace[], parentPath: string, indent: string) => {
+    spaces.forEach((space, index) => {
+      const last = index === spaces.length - 1
+      const line = spaceLine({ ...space, nodes: undefined, spaceCount: 0 }, parentPath)
+      lines.push(`${indent}${last ? '└─ ' : '├─ '}${line}`)
+      walk(space.spaces ?? [], space.directoryPath, indent + (last ? '   ' : '│  '))
+    })
+  }
+  walk(tree.spaces, tree.project.path, '')
+  if (tree.rootNodeCount) {
+    lines.push(`root canvas  ${counts({ nodeCount: tree.rootNodeCount, spaceCount: 0 })}`)
+  }
+  lines.push(
+    `${rows} rows: showing counts only. Add --full for every node, or --space <selector> for one Space.`,
+  )
+  return lines.join('\n') + '\n'
+}
+
 /** Compact orientation text; the JSON result carries the same facts with full IDs. */
-export function treeText(tree: TreeResult): string {
+export function treeText(tree: TreeResult, options: { full?: boolean } = {}): string {
+  if (!options.full) {
+    const rows = rowCount(tree)
+    if (rows > TREE_ROW_LIMIT) {
+      return collapsedText(tree, rows)
+    }
+  }
   const lines = [`${oneLine(tree.project.name)}  project ${tree.project.shortId}`]
   const children = (
     spaces: TreeSpace[],

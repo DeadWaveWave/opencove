@@ -33,6 +33,15 @@ const nd = (
   frame: frame(x, y),
 })
 
+const runRecord = {
+  state: 'running',
+  sessionId: 's',
+  exitCode: null,
+  startedAt: null,
+  endedAt: null,
+  command: null,
+}
+
 function labFixture(inside = true) {
   const f = identityFixture(inside)
   f.values['project.list'] = {
@@ -53,10 +62,15 @@ function labFixture(inside = true) {
     nodes: [
       nd('51ad3511-0000', '979e4a11-0000', 'note', 'Progress', 300, 0),
       nd('541fbd11-0000', '979e4a11-0000', 'agent', 'Builder', 0, 200),
-      { ...nd('140cce11-aaaa', '979e4a11-0000', 'terminal', 'Lead', 0, 0), status: 'running' },
+      {
+        ...nd('140cce11-aaaa', '979e4a11-0000', 'terminal', 'Lead', 0, 0),
+        terminal: { ...runRecord, state: 'running' },
+      },
       nd('8c25b311-0000', null, 'note', 'Scratch', 0, 0),
     ],
   }
+  // A Space read names its own project, like the Worker.
+  f.values['space.get'] = { projectId: 'cd1662aa-0000', space: sp('979e4a11-0000', 'Space 1') }
   if (inside) {
     f.io.env.OPENCOVE_PROJECT_ID = 'cd1662aa-0000'
     f.io.env.OPENCOVE_NODE_ID = '140cce11-aaaa'
@@ -191,6 +205,11 @@ it('outside OpenCove asks for --project when several projects exist', async () =
   const error = f.error()
   expect(error.message).toContain('--project')
   expect(error.candidates.map((c: { name: string }) => c.name)).toEqual(['Lab', 'Docs'])
+  expect(error.next).toEqual([
+    'opencove tree --project cd1662aa-0000',
+    'opencove tree --project ee0001aa-0000',
+    'opencove project list',
+  ])
   expect(f.requests.map(r => r.id)).not.toContain('node.list')
   expect(await run(['tree', '--project', 'Lab'], f.io)).toBe(0)
   expect(f.out()).toContain('Lab  project cd1662')
@@ -206,6 +225,8 @@ it('outside OpenCove uses the only project without a flag', async () => {
 it('lists tasks and notes through node.list with the kind fixed', async () => {
   const f = labFixture()
   f.values['node.list'] = {
+    projectId: 'cd1662aa-0000',
+    spaceId: '979e4a11-0000',
     nodes: [
       {
         ...nd('t1000001', '979e4a11-0000', 'task', 'Draft', 0, 0),
@@ -222,7 +243,8 @@ it('lists tasks and notes through node.list with the kind fixed', async () => {
   }
   expect(await run(['task', 'list', '--status', 'done', '-o', 'table'], f.io)).toBe(0)
   expect(f.out()).toBe(
-    'ID        TITLE  STATUS  PRIORITY  LINKEDAGENTNODEID\nt2000002  Ship   done    low       a1\n',
+    'ID        TITLE  SPACE    STATUS  PRIORITY  TAGS  AGENT\nt2000002  Ship   Space 1  done    low             a1\n' +
+      '1 task in Space 1\n',
   )
   expect(f.requests.filter(r => r.id === 'node.list').at(-1)?.payload).toMatchObject({
     kind: 'task',
@@ -232,4 +254,131 @@ it('lists tasks and notes through node.list with the kind fixed', async () => {
   expect(f.requests.filter(r => r.id === 'node.list').at(-1)?.payload).toMatchObject({
     kind: 'note',
   })
+})
+
+it('shows terminal run state, exit codes and the command behind a default title', async () => {
+  const f = labFixture()
+  const terminal = (id: string, title: string, y: number, record: Record<string, unknown>) => ({
+    ...nd(id, '979e4a11-0000', 'terminal', title, 0, y),
+    terminal: { ...runRecord, ...record },
+  })
+  f.values['node.list'] = {
+    nodes: [
+      terminal('aaaaaa11', 'Terminal', 0, { command: 'npm run dev', state: 'running' }),
+      terminal('bbbbbb11', 'Terminal', 10, { command: 'make test', state: 'exited', exitCode: 3 }),
+      terminal('cccccc11', 'Terminal', 20, { command: 'true', state: 'exited', exitCode: 0 }),
+      terminal('dddddd11', 'Terminal', 30, { command: 'x'.repeat(60), state: 'unknown' }),
+      terminal('eeeeee11', 'Dev server', 40, { command: 'npm run dev', state: 'running' }),
+      nd('ffffff11', '979e4a11-0000', 'terminal', 'Shell', 0, 50),
+    ],
+  }
+  expect(await run(['tree'], f.io)).toBe(0)
+  const out = f.out()
+  expect(out).toContain('terminal  Terminal    aaaaaa  running   npm run dev\n')
+  expect(out).toContain('bbbbbb  exited 3  make test\n')
+  expect(out).toContain('cccccc  exited 0  true\n')
+  expect(out).toContain(`dddddd            ${'x'.repeat(39)}…\n`)
+  expect(out).toContain('Dev server  eeeeee  running\n')
+  expect(out).toContain('Shell       ffffff\n')
+  const json = labFixture()
+  json.values['node.list'] = f.values['node.list']
+  expect(await run(['tree', '-o', 'json'], json.io)).toBe(0)
+  const nodes = JSON.parse(json.out()).spaces[0].nodes
+  expect(nodes[1]).toMatchObject({ state: 'exited', exitCode: 3, command: 'make test' })
+})
+
+it('names the way to pick a project when none is in context, and when the name is unknown', async () => {
+  const f = labFixture(false)
+  f.values['project.list'] = {
+    projects: [
+      { ...project, id: 'cd1662aa-0000', name: 'Lab', path: '/work' },
+      { ...project, id: 'ee0001aa-0000', name: 'Docs', path: '/docs' },
+    ],
+  }
+  expect(await run(['tree'], f.io)).toBe(6)
+  expect(f.error()).toMatchObject({ code: 'cli.ambiguous' })
+  expect(f.error().next.at(-1)).toBe('opencove project list')
+  const unknown = labFixture(false)
+  expect(await run(['tree', '--project', 'Nope'], unknown.io)).toBe(1)
+  expect(unknown.error()).toMatchObject({
+    code: 'project.not_found',
+    next: ['opencove project list'],
+  })
+})
+
+function bigTree() {
+  const f = labFixture()
+  f.values['node.list'] = {
+    nodes: [
+      ...Array.from({ length: 40 }, (_, i) =>
+        nd(`aa${String(i).padStart(4, '0')}11`, '979e4a11-0000', 'note', `Note ${i}`, 0, i),
+      ),
+      ...Array.from({ length: 30 }, (_, i) =>
+        nd(`bb${String(i).padStart(4, '0')}11`, '80f54d11-0000', 'note', `Item ${i}`, 0, i),
+      ),
+      nd('8c25b311-0000', null, 'note', 'Scratch', 0, 0),
+    ],
+  }
+  return f
+}
+
+it('prints one count line per Space above 60 rows unless --full', async () => {
+  const f = bigTree()
+  expect(await run(['tree'], f.io)).toBe(0)
+  expect(f.out()).toBe(
+    [
+      'Lab  project cd1662',
+      '├─ Space 1  979e4a  /work/lab  (40 nodes)',
+      '│  └─ Review notes  b71c20  (0 nodes)',
+      '└─ Review  80f54d  (30 nodes)',
+      'root canvas  (1 node)',
+      '74 rows: showing counts only. Add --full for every node, or --space <selector> for one Space.',
+      '',
+    ].join('\n'),
+  )
+  const full = bigTree()
+  expect(await run(['tree', '--full'], full.io)).toBe(0)
+  expect(full.out()).toContain('Note 39')
+  expect(full.out()).not.toContain('counts only')
+  const json = bigTree()
+  expect(await run(['tree', '-o', 'json'], json.io)).toBe(0)
+  expect(JSON.parse(json.out()).spaces[0].nodes).toHaveLength(40)
+})
+
+it('keeps the full listing at 60 rows or fewer', async () => {
+  const f = labFixture()
+  expect(await run(['tree'], f.io)).toBe(0)
+  expect(f.out()).not.toContain('counts only')
+})
+
+it('--space of another project shows that project, not an empty tree of your own', async () => {
+  const f = labFixture()
+  f.values['project.list'] = {
+    projects: [
+      { ...project, id: 'cd1662aa-0000', name: 'Lab', path: '/work' },
+      { ...project, id: 'ee000000-0000', name: 'Other', path: '/other' },
+    ],
+  }
+  f.values['space.get'] = {
+    projectId: 'ee000000-0000',
+    space: sp('aa000000-0000', 'Elsewhere'),
+  }
+  f.values['space.list'] = {
+    projectId: 'ee000000-0000',
+    spaces: [sp('aa000000-0000', 'Elsewhere')],
+  }
+  expect(await run(['tree', '--space', 'aa000000-0000', '-o', 'json'], f.io)).toBe(0)
+  const out = JSON.parse(f.out())
+  expect(out.project.id).toBe('ee000000-0000')
+  expect(out.spaces.map((space: { name: string }) => space.name)).toEqual(['Elsewhere'])
+  expect(f.requests.filter(r => r.id === 'space.list').at(-1)?.payload).toEqual({
+    projectId: 'ee000000-0000',
+  })
+})
+
+it('--space outside the chosen project is space.not_found', async () => {
+  const f = labFixture(false)
+  f.values['space.get'] = { projectId: 'ee000000-0000', space: sp('aa000000-0000', 'Elsewhere') }
+  expect(await run(['tree', '--project', 'Lab', '--space', 'aa000000-0000'], f.io)).toBe(1)
+  expect(f.error().code).toBe('space.not_found')
 })

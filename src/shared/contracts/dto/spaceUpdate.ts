@@ -13,9 +13,20 @@ export interface UpdateSpaceInput {
   frame?: Partial<SpaceUpdateFrame>
   /** Null clears the label color. */
   labelColor?: LabelColor | null
+  /** Move every side of the boundary outward by this many canvas units; excludes `frame`. */
+  grow?: number
+  /** Accept explicit geometry that newly overlaps a sibling Space. */
+  allowOverlap?: boolean
+  /** Validate and report; write nothing. */
+  dryRun?: boolean
 }
 
 export interface UpdateSpaceResult {
+  /** True when the update changes (or, in a dry run, would change) the Space or its ancestors. */
+  changed: boolean
+  dryRun: boolean
+  /** Unchanged in a dry run or a no-op. */
+  revision: number
   id: string
   name: string
   projectId: string
@@ -29,4 +40,8 @@ export interface UpdateSpaceResult {
   frameAdjusted?: boolean
   /** Present when the update set or cleared the label color. */
   labelColor?: LabelColor | null
+  /** The boundary before and after the update; null for a Space without a stored boundary. */
+  from: SpaceUpdateFrame | null
+  to: SpaceUpdateFrame | null
+  warnings: string[]
 }

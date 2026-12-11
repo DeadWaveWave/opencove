@@ -81,7 +81,7 @@ function recordGrantActivity(
   deps: ControlSurfaceHttpRequestHandlerDeps,
   auth: RequestAuth,
   request: { id: string; payload?: unknown },
-  result: { ok: boolean; error?: { code?: string; details?: unknown } },
+  result: { ok: boolean; value?: unknown; error?: { code?: string; details?: unknown } },
 ): void {
   if (auth.kind !== 'session-grant' || !deps.grantActivity) {
     return

@@ -60,17 +60,15 @@ function scopedFixture() {
 it('enriches ambiguity with space names and single-line note previews capped at 60 characters', async () => {
   const f = scopedFixture()
   expect(await run(['node', 'delete', '--node', 'Notes'], f.io)).toBe(6)
-  const candidates = f.error().details.candidates
+  const candidates = f.error().candidates
   expect(candidates).toHaveLength(2)
   expect(candidates[0]).toMatchObject({
-    spaceId: space.id,
-    spaceName: 'Main',
+    space: 'Main',
     preview: 'First note ' + 'x'.repeat(48) + '…',
   })
   expect(candidates[0].preview).toHaveLength(60)
   expect(candidates[1]).toMatchObject({
-    spaceId: 'space-other',
-    spaceName: 'Side',
+    space: 'Side',
     preview: 'Second note',
   })
   expect(f.requests.some(r => r.id === 'node.delete')).toBe(false)
@@ -125,23 +123,27 @@ it.each([
   expect(f.requests.some(r => r.id === 'node.delete')).toBe(false)
 })
 
-it('reports project and space scope and suggests at most three close names, without choosing any', async () => {
+it('names the Space it searched and offers at most five near matches, without choosing any', async () => {
   const f = scopedFixture()
   expect(await run(['node', 'delete', '--node', 'notes', '--space', 'Main'], f.io)).toBe(1)
-  expect(f.error().message).toContain(`project "${project.id}", space "${space.id}"`)
-  expect(f.error().hint).toContain('Suggested name: "Notes"')
+  expect(f.error().message).toBe('No node titled "notes" in Space "Main". Nothing was changed.')
+  expect(f.error().candidates).toEqual([
+    { id: 'abcdef-note-1', kind: 'note', title: 'Notes', space: 'Main' },
+  ])
+  expect(f.error().next[0]).toBe('opencove node delete --node abcdef-note-1 --space Main')
   expect(f.requests.some(r => r.id === 'node.delete')).toBe(false)
   const g = identityFixture()
   g.values['node.list'] = {
-    nodes: ['Cat', 'Bat', 'Hat', 'Mat', 'Far away'].map((title, i) => ({
+    nodes: ['Cat', 'Bat', 'Hat', 'Mat', 'Pat', 'Rat', 'Far away'].map((title, i) => ({
       ...node,
       id: `n${i}`,
       title,
     })),
   }
   expect(await run(['node', 'delete', '--node', 'cat'], g.io)).toBe(1)
-  expect(g.error().hint.match(/Suggested name/g)).toHaveLength(3)
-  expect(g.error().hint).not.toContain('Far away')
+  expect(g.error().candidates).toHaveLength(5)
+  expect(JSON.stringify(g.error().candidates)).not.toContain('Far away')
+  expect(g.error().next).toEqual(['opencove tree'])
 })
 
 it('uses a selected space owner for names outside the session project', async () => {

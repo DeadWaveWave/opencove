@@ -12,11 +12,17 @@ export interface GrantActivityEntry {
   reason?: string
   /** Effective agent control level, when the request depended on it (configure operations). */
   level?: 'operator' | 'collaborator'
+  /** True when the request asked for a preview (`dryRun: true`): nothing was written. */
+  dryRun?: true
   nodeId: string | null
   sessionId: string
   projectId: string | null
-  /** Ids named by the request (nodeId, spaceId, pluginId, ...); never free text. */
-  target: Record<string, string>
+  /**
+   * What the request named: ids (nodeId, spaceId, pluginId, nodeIds, ...), a setting `key`/`keys`
+   * (never the value), a plugin `directory`/`repository`, and the `name`/`names` of the project,
+   * Space or nodes a write touched. Never prompt text, file contents or setting values.
+   */
+  target: Record<string, string | string[]>
 }
 
 export interface ListActivityInput {
@@ -24,6 +30,10 @@ export interface ListActivityInput {
   nodeId?: string
   operationId?: string
   decision?: 'allowed' | 'denied'
+  /** Only entries at or after this ISO time. */
+  since?: string
+  /** Only entries made by callers in this project (set by the Worker for a session grant). */
+  projectId?: string
 }
 
 export interface ListActivityResult {

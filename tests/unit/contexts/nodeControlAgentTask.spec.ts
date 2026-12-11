@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { fixture, now } from './nodeControlTask.fixture'
 import { createAppErrorDescriptor } from '../../../src/shared/errors/appError'
+import { buildAgentNodeTitle } from '../../../src/contexts/workspace/presentation/renderer/utils/agentTitle'
 
 describe('agent creation task link', () => {
   it.each([undefined, 'task'])(
@@ -36,6 +37,39 @@ describe('agent creation task link', () => {
       })
     },
   )
+
+  it('titles the agent the way the canvas titles a task run: provider prefix, then the task title', async () => {
+    const f = fixture()
+    f.advance(state => {
+      state.workspaces[0].nodes[0].title = 'Write the login docs'
+    })
+    const result = await f.run({
+      taskNodeId: 'task',
+      prompt: 'Document the login flow in README.md',
+    })
+    // The same function the canvas calls for Run agent: the two surfaces cannot drift apart.
+    expect(result.node.title).toBe(buildAgentNodeTitle('codex', 'Write the login docs'))
+    expect(result.node.title).toBe('codex · Write the login docs')
+    const stored = f.state().workspaces[0].nodes.find(node => node.id === result.node.id)
+    expect(stored).toMatchObject({
+      title: 'codex · Write the login docs',
+      titlePinnedByUser: false,
+    })
+  })
+
+  it('keeps the title the caller typed for a task agent, and pins it', async () => {
+    const f = fixture()
+    const result = await f.run({ taskNodeId: 'task' }, false, undefined, 'Docs writer')
+    expect(result.node.title).toBe('Docs writer')
+    const stored = f.state().workspaces[0].nodes.find(node => node.id === result.node.id)
+    expect(stored).toMatchObject({ title: 'Docs writer', titlePinnedByUser: true })
+  })
+
+  it('still titles an agent without a task after its prompt', async () => {
+    const f = fixture()
+    const result = await f.run({ prompt: 'Document the login flow in README.md' })
+    expect(result.node.title).toBe('Document the login flow in README.md')
+  })
 
   it('leaves the task untouched and agent.taskId null when omitted', async () => {
     const f = fixture(),

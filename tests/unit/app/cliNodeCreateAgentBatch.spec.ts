@@ -803,12 +803,22 @@ it.each([
         title,
         ok: false,
         exitCode,
-        error: { error: single.error() },
+        error: { error: withoutOwnCommand(single.error()) },
       })),
     )
     expect(batch.requests.some(request => request.id === 'node.create')).toBe(false)
   },
 )
+/**
+ * A single command's selector error repeats the caller's own command with each candidate ID;
+ * a batch entry has no command line of its own, so it keeps every other part of the error.
+ */
+function withoutOwnCommand(error: { next?: string[] }) {
+  const next = error.next?.filter(command => !command.startsWith('opencove node create agent '))
+  const rest = { ...error }
+  delete rest.next
+  return next?.length ? { ...rest, next } : rest
+}
 it.each(['\u202e', '\u2067'])(
   'escapes bidi %j in batch titles and replies while preserving JSON',
   async control => {

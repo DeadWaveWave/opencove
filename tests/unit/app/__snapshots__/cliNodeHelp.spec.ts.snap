@@ -1,9 +1,37 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`documents Full Access as a create-only choice with a Settings default 1`] = `
-"Usage: opencove node create agent [--near <selector> | --root-canvas | --space <id> | <other-target-space-options>] [options]
-
+"Usage: opencove node create agent [--near|--root-canvas|--space <selector>] [options]
 Create an agent node
+
+Examples:
+  opencove node create agent --space space-123 --prompt "Review the test failures" --wait --read --timeout 2m
+  opencove node create agent --root-canvas --project project-123 --title "Release review" --pretty
+
+Options:
+  --prompt <text>, --prompt-file <path|->  Set the initial agent prompt
+  --prompts-file <path>     Launch 1–10 prompts from a JSON file or stdin; requires --wait
+  --wait                    Wait for the initial prompt turn to end
+  --read                    Include the exact initial turn reply; requires --wait
+  --timeout <duration>      First-turn identification and wait budget (default 20s; minimum 250ms) (wait budget; --request-timeout limits each request)
+  --provider <id>           Select the agent provider. Accepted IDs: claude-code, codex, opencode, gemini, pi, kimi; omit to use the configured default
+  --model <id>              Select the agent model
+  --task <selector>         Link to an existing task in the same Space and move it to doing
+  --full-access             Turn Full Access on (--no-full-access: off) for this agent and its restarts; omit to follow Settings
+  --space <selector>        Select a space by its ID (default: your current Space)
+  --space-name <name>       Find the Space by name (or --worker with --branch or --path)
+  --project <selector>      Pick the root-canvas project, or narrow a Space lookup
+  --root-canvas             Create on the project's root canvas, outside every Space
+  --title <text>            Set a fixed window name; omit on creation to keep automatic titles
+  --frame <json>            Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; agent: width 400–720, height 520–1040; inspect appliedFrame and frameAdjusted for the actual applied size
+  --x <n>                   Set the canvas x coordinate
+  --y <n>                   Set the canvas y coordinate
+  --width <n>               Set the width in canvas units
+  --height <n>              Set the height in canvas units
+  --allow-overlap           Accept explicit coordinates that make two sibling Spaces overlap
+  --near <selector>         Place near a reference node; recommend --near @self for helper nodes
+  --focus                   Focus after creation
+  -q, --quiet               Print only the new ID
 
 Agent-terminal prompt rules:
 - Launches: describe a task in a sentence; single ASCII words and provider command names are refused; unspaced Chinese/Japanese/Korean text is fine.
@@ -24,54 +52,8 @@ For agents creating helper nodes, recommend --near @self to place them near the 
 
 Without explicit x/y, root-canvas placement searches next to you when run inside OpenCove and avoids Spaces. If your node belongs to another project, the search starts at the canvas origin. Use --focus to reveal the node. Explicit --x and --y place the node exactly there and never change its Space; a position whose Space growth would overlap a sibling Space is refused (layout.would_overlap) unless --allow-overlap.
 
-Default target inside OpenCove: your current Space, or the root canvas when you are outside any Space. An explicit --project alone does not select a container; creation also needs --near, --root-canvas or a Space target.
+Result: {revision, projectId, spaceId, node{id, kind, title, spawnedBy, lineageDepth, …, data{kind, provider, prompt, model, effectiveModel, executionDirectory, expectedDirectory, …}}}
 
-Target container (choose one):
-  --root-canvas                                 Create on the project's root canvas, outside every Space
-  --space <id>                                  Select a space by its ID; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-  --space-name <name> [--project <id>]          Find a named space, optionally within a project
-  --worker <id-or-name> --branch <branch>       Find a space by worker and Git branch
-  --worker <id-or-name> --path <absolute-path>  Find a space by worker and working directory
-  --project <id>                                Select the root-canvas project, or narrow a Space lookup; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-
-Options:
-  --prompt <text>             Set the initial agent prompt
-  --prompt-file <path|->      Read prompt from a UTF-8 file, or use - for stdin
-  --prompts-file <path>       Launch 1–10 prompts from a JSON file or stdin; requires --wait
-  --wait                      Wait for the initial prompt turn to end
-  --read                      Include the exact initial turn reply; requires --wait
-  --timeout <duration>        First-turn identification and wait budget (default 20s; minimum 250ms)
-  --provider <id>             Select the agent provider. Accepted IDs: claude-code, codex, opencode, gemini, pi, kimi; omit to use the configured default
-  --model <id>                Select the agent model
-  --task <nodeId>             Link to an existing task in the same Space and move it to doing
-  --full-access <true|false>  Set Full Access for this agent and its restarts; omit to follow Settings
-  --title <text>              Set a fixed window name; omit on creation to keep automatic titles
-  --frame <json>              Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; agent: width 400–720, height 520–1040; inspect appliedFrame and frameAdjusted for the actual applied size
-  --x <n>                     Set the canvas x coordinate
-  --y <n>                     Set the canvas y coordinate
-  --width <n>                 Set the width in canvas units
-  --height <n>                Set the height in canvas units
-  --allow-overlap             Accept explicit coordinates that make two sibling Spaces overlap
-  --near <selector>           Place near a reference node; recommend --near @self for helper nodes; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters)
-  --focus                     Focus after creation
-  -q, --quiet                 Print only the created object identifier followed by a newline
-
-Table output (-o table): not supported.
-Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, exitCode, endedAt, spawnedBy, lineageDepth, lineageStatus, data, data.kind, turnId, outcome, endedAt, reply, reply.nodeId, reply.sessionId, reply.turnId, reply.deliveryIds, reply.promptIds, reply.promptId, reply.outcome, reply.message, reply.truncated, reply.messageKind, reply.persisted, reply.memoryOnlyReason, reply.source, replyUnavailableReason, data.provider, data.prompt, data.model, data.effectiveModel, data.executionDirectory, data.expectedDirectory, data.taskId
-
-Field descriptions:
-  spawnedBy      ID of the node that created this node; null for a root or unavailable lineage
-  lineageDepth   A node started by the user has lineageDepth 1; each agent-created generation adds one. Null when lineage is unavailable
-  lineageStatus  recorded when creation is recorded, root when no parent is recorded, unavailable when lineage cannot be read
-
-Projection example:
-  opencove node create agent --space space-123 --fields id,title
-  {"revision":1,"projectId":"p","spaceId":"space-123","node":{"id":"n","title":"Agent"}}
-
-Examples:
-  opencove node create agent --space space-123 --prompt "Review the test failures" --wait --read --timeout 2m
-  opencove node create agent --root-canvas --project project-123 --title "Release review" --pretty
-
-Global options: see "opencove --help". Here --timeout is the wait budget; --request-timeout <duration> limits each request.
+More: opencove help selectors | placement | output | waiting | errors | options
 "
 `;

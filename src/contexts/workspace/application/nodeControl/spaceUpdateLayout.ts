@@ -11,6 +11,7 @@ import {
 import { getCollapsedNodeSize } from '../../domain/collapsedNodeGeometry'
 import { SPACE_NODE_PADDING } from '../../domain/workspaceSpaceLayout'
 import type { NodeControlWorkspace } from './nodeControlState'
+import { guardNodeLayout } from './nodeLayoutGuard'
 
 const CHILD_PADDING = 12
 
@@ -43,7 +44,16 @@ export function planSpaceUpdate(workspace: NodeControlWorkspace, input: UpdateSp
         }
       : space,
   )
-  if (input.frame) {
+  const frame =
+    input.grow !== undefined && target.rect
+      ? {
+          x: target.rect.x - input.grow,
+          y: target.rect.y - input.grow,
+          width: target.rect.width + 2 * input.grow,
+          height: target.rect.height + 2 * input.grow,
+        }
+      : input.frame
+  if (frame || input.grow !== undefined) {
     if (!target.rect) {
       throw createAppError('common.invalid_input', {
         debugMessage:
@@ -56,7 +66,7 @@ export function planSpaceUpdate(workspace: NodeControlWorkspace, input: UpdateSp
         debugMessage: 'This space has an invalid parent hierarchy. Its frame was not changed.',
       })
     }
-    const requested = { ...target.rect, ...input.frame }
+    const requested = { ...target.rect, ...frame }
     assertFiniteRect(requested)
     spaces = spaces.map(space => (space.id === target.id ? { ...space, rect: requested } : space))
     const nodeById = new Map(workspace.nodes.map(node => [node.id, node]))
@@ -109,8 +119,33 @@ export function planSpaceUpdate(workspace: NodeControlWorkspace, input: UpdateSp
       }
     }
   }
-  return {
-    workspace: { ...workspace, spaces },
-    space: spaces.find(space => space.id === target.id)!,
-  }
+  const after = { ...workspace, spaces }
+  const space = spaces.find(candidate => candidate.id === target.id)!
+  const warnings = frame
+    ? guardNodeLayout({
+        before: workspace,
+        after,
+        // Every frame value is the caller's: a boundary update has no automatic placement.
+        explicit: true,
+        allowOverlap: input.allowOverlap,
+        next: spaceIds => spaceUpdateOverlapNext(target.id, input, spaceIds),
+      })
+    : []
+  return { workspace: after, space, warnings }
+}
+
+/** Automatic placement first (it never overlaps when a free slot exists), then the opt-in. */
+function spaceUpdateOverlapNext(spaceId: string, input: UpdateSpaceInput, spaceIds: string[]) {
+  const sibling = spaceIds.find(id => id !== spaceId)
+  const frame =
+    input.grow !== undefined
+      ? ` --grow ${input.grow}`
+      : (['x', 'y', 'width', 'height'] as const)
+          .filter(key => input.frame?.[key] !== undefined)
+          .map(key => ` --${key} ${input.frame![key]}`)
+          .join('')
+  return [
+    ...(sibling ? [`opencove space move --space ${spaceId} --near ${sibling}`] : []),
+    `opencove space update --space ${spaceId}${frame} --allow-overlap`,
+  ]
 }

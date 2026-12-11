@@ -27,6 +27,11 @@ it.each([0, 1, 2, 3])(
     expect(JSON.parse(f.out())).toEqual({
       projectId: project.id,
       spaceId: space.id,
+      scope: {
+        project: { id: project.id, name: project.name },
+        space: { id: space.id, name: space.name },
+      },
+      elsewhere: 0,
       nodes: [{ id: node.id }, { id: 'n2' }].slice(0, limit || undefined),
       ...(limit > 0 && limit < 2 ? { truncated: true, total: 2 } : {}),
     })
@@ -44,7 +49,7 @@ it('limits bare-array catalogs only when cut, after filters and projection', asy
   expect(Array.isArray(value)).toBe(true)
   expect(value).toHaveLength(1)
   expect(Object.keys(value[0])).toEqual(['id'])
-  expect(notices).toEqual(['Showing 1 of 8 operations; use --limit 0 for all.\n'])
+  expect(notices).toEqual(['Showing 1 of 9 operations; use --limit 0 for all.\n'])
   expect(f.fetch).not.toHaveBeenCalled()
   const g = identityFixture(false)
   expect(await run(['api', 'ops', '--prefix', 'absent', '--limit', '0'], g.io)).toBe(0)
@@ -159,12 +164,12 @@ it('notices missing fields on mixed node lists but ignores empty lists', async (
   }
 })
 
-it.each(['0', '8', '10'])('keeps complete bare arrays silent with --limit %s', async limit => {
+it.each(['0', '9', '10'])('keeps complete bare arrays silent with --limit %s', async limit => {
   const f = identityFixture(false)
   const notices: string[] = []
   f.io.stderr.write = text => notices.push(text)
   expect(await run(['api', 'ops', '--prefix', 'node', '--limit', limit], f.io)).toBe(0)
-  expect(JSON.parse(f.out())).toHaveLength(8)
+  expect(JSON.parse(f.out())).toHaveLength(9)
   expect(notices).toEqual([])
 })
 

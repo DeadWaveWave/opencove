@@ -50,6 +50,8 @@ export interface RenderSpec {
   listKey?: string
   envelopeFields?: Record<string, string>
   columns?: string[]
+  /** One line printed under -o table rows, e.g. the list scope; rowCount is before --limit. */
+  tableFooter?(value: unknown, rowCount: number): string | undefined
 }
 export interface CommandArgs {
   options: Record<string, unknown>
@@ -93,7 +95,7 @@ export interface Command {
   /** Use the caller node's current container for implicit node create/list targets. */
   currentContainer?: boolean
   targetSpace?: 'required' | 'optional'
-  /** Stable identifier to print for --quiet, relative to the operation result. */
+  /** Stable identifier to print for --quiet, relative to the command's output. */
   quietIdPath?: string
   /** Check the Worker operation catalog before sending this operation, including api call. */
   requireOperationDiscovery?: boolean
@@ -136,7 +138,7 @@ export function defineCommand(command: Command): Command {
       type: 'boolean',
       short: 'q',
       conflicts: ['fields', 'output'],
-      description: 'Print only the created object identifier followed by a newline',
+      description: 'Print only the new ID',
     }
   }
   if (command.render?.defaultLimit) {
@@ -146,7 +148,7 @@ export function defineCommand(command: Command): Command {
     options.space = {
       type: 'string',
       valueName: 'selector',
-      description: 'Require every node selector, including full IDs, to belong to this space',
+      description: 'Only match nodes in this Space, even by full ID',
       defaultSelf: false,
     }
   }

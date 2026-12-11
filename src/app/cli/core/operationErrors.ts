@@ -15,11 +15,7 @@ export function unknownOperation(id: string): never {
     .map(op => op.id)
   usage(
     `Unknown operation: ${id}`,
-    [
-      nearest.length ? `Closest IDs: ${nearest.join(', ')}.` : '',
-      `Run "opencove api ops --prefix ${domain}" to explore this domain.`,
-    ]
-      .filter(Boolean)
-      .join(' '),
+    nearest.length ? `Closest IDs: ${nearest.join(', ')}.` : undefined,
+    [`opencove api ops --prefix ${domain}`],
   )
 }

@@ -110,7 +110,7 @@ test('real Worker refuses overlapping explicit coordinates and moves membership 
     const updateError = JSON.parse(update.stderr).error
     expect(updateError).toMatchObject({ code: 'layout.would_overlap' })
     expect(updateError.message).toContain('Nothing was changed.')
-    expect(updateError.hint).toContain('opencove node move --node note-main --to space-review')
+    expect(updateError.next).toContain('opencove node move --node note-main --to space-review')
     const afterUpdate = await layout(worker)
     expect(afterUpdate.rect('Main')).toEqual(before.rect('Main'))
     expect(afterUpdate.members('Main')).toEqual(['note-main'])
@@ -190,7 +190,7 @@ test('real Worker refuses overlapping explicit coordinates and moves membership 
       'space-main',
     ])
     expect(scoped.status).toBe(1)
-    expect(JSON.parse(scoped.stderr).error.hint).toContain(
+    expect(JSON.parse(scoped.stderr).error.next).toContain(
       'opencove node move --node note-main --to space-main',
     )
   })

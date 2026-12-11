@@ -99,6 +99,20 @@ it('reads the kind for a kind-agnostic update and sends the kind-specific payloa
   ])
 })
 
+it.each([
+  [['--pinned'], true],
+  [['--pinned', 'true'], true],
+  [['--no-pinned'], false],
+  [['--pinned', 'false'], false],
+])('a kind-agnostic update %j pins or unpins a website', async (args, pinned) => {
+  const f = fixture()
+  const website = { ...node, kind: 'website', frame: { x: 0, y: 0, width: 300, height: 200 } }
+  f.values['node.get'] = { node: website }
+  f.values['node.update'] = { revision: 3, node: website }
+  expect(await run(['node', 'update', '--node', node.id, ...args], f.io)).toBe(0)
+  expect(f.sent('node.update')).toEqual([expect.objectContaining({ data: { pinned } })])
+})
+
 it('refuses options of another kind, naming the ones that apply', async () => {
   const f = fixture()
   f.values['node.get'] = { node: { ...node, kind: 'note' } }
@@ -180,7 +194,7 @@ it('shows Worker-suggested next commands for a refused layout', async () => {
   ).toBe(1)
   expect(f.error()).toMatchObject({
     code: 'layout.would_overlap',
-    hint: `Next: "opencove node move --node ${node.id} --to ${other.id}"`,
+    next: [`opencove node move --node ${node.id} --to ${other.id}`],
   })
 })
 
@@ -190,6 +204,37 @@ it('says where a node outside the selected Space is and how to move it', async (
   expect(f.error()).toMatchObject({
     code: 'node.not_found',
     message: expect.stringContaining(`is in space "${space.id}"`),
-    hint: expect.stringContaining(`opencove node move --node ${node.id} --to ${other.id}`),
+    next: [`opencove node move --node ${node.id} --to ${other.id}`],
   })
+  expect(f.error().hint).not.toContain('opencove ')
+})
+
+it('refuses --frame with --x before connecting to a Worker', async () => {
+  const f = fixture()
+  expect(await run(['node', 'update', '--node', node.id, '--frame', '{}', '--x', '1'], f.io)).toBe(
+    2,
+  )
+  expect(f.error()).toMatchObject({ code: 'cli.usage' })
+  expect(f.requests).toEqual([])
+})
+
+it('prints the Worker changed flag of a kind-agnostic update', async () => {
+  const f = fixture()
+  f.values['node.get'] = { node: { ...node, kind: 'note' } }
+  f.values['node.update'] = { changed: false, revision: 3, node: { ...node, kind: 'note' } }
+  expect(await run(['node', 'update', '--node', node.id, '--title', 'Same'], f.io)).toBe(0)
+  expect(JSON.parse(f.out())).toMatchObject({ changed: false, revision: 3 })
+})
+
+it.each([['--space']])('explains that %s is lookup scope, not the destination', async flag => {
+  const f = fixture()
+  expect(await run(['node', 'move', '--node', 'Shell', flag, 'Review'], f.io)).toBe(2)
+  expect(f.error()).toMatchObject({
+    code: 'cli.usage',
+    message: expect.stringContaining(
+      '--space only narrows where the node is looked up; to move it there use --to',
+    ),
+    next: ['opencove node move --node Shell --to Review'],
+  })
+  expect(f.sent('node.move')).toEqual([])
 })

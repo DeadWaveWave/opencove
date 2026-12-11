@@ -14,43 +14,48 @@ import {
 import { registerOperation } from '../registerOperation'
 import type { ControlSurface } from '../controlSurface'
 import type { PluginDistributionService } from '@contexts/plugins/application/PluginDistributionService'
+import {
+  pluginCodeAuthority,
+  pluginCodeStartRefusal,
+  pluginCodeStartRefused,
+} from '../http/sessionGrantPluginPolicy'
 
 export function registerPluginDistributionHandlers(
   surface: ControlSurface,
   service: PluginDistributionService,
 ): void {
-  const fail = (error: unknown): never => {
+  const fail = (operationId: string, error: unknown): never => {
+    const refused = pluginCodeStartRefused(error)
+    if (refused) {
+      throw pluginCodeStartRefusal(operationId, refused)
+    }
     const reason = String(error instanceof Error ? error.message : error).slice(0, 2000)
     throw createAppError('plugin.operation_failed', { params: { reason }, debugMessage: reason })
   }
 
   const registerSchema = <Wire extends z.ZodType, T>(
     operation: SchemaOperation<string, 'query' | 'command', Wire, T>,
-    handle: (value: T) => Promise<unknown>,
+    handle: (value: T, authority: { mayStartCode: boolean }) => Promise<unknown>,
   ) =>
     registerOperation(surface, operation, {
-      handle: async (_ctx, value) => {
+      handle: async (ctx, value) => {
         try {
-          return await handle(value)
+          return await handle(value, pluginCodeAuthority(ctx.requestAuth))
         } catch (error) {
-          return fail(error)
+          return fail(operation.id, error)
         }
       },
       defaultErrorCode: 'common.invalid_input',
     })
-  registerSchema(pluginGitInstallOperation, value => service.install(value))
+  registerSchema(pluginGitInstallOperation, (value, authority) => service.install(value, authority))
   registerSchema(pluginSourceOperation, value => service.inspect(value))
   registerSchema(pluginGitCheckOperation, value => service.check(value.pluginId, value.ref))
-  registerSchema(pluginGitUpdateOperation, value => service.update(value.pluginId, value.ref))
-  registerSchema(
-    pluginGitApplyOperation,
-
-    value => service.apply(value),
+  registerSchema(pluginGitUpdateOperation, (value, authority) =>
+    service.update(value.pluginId, value.ref, authority),
   )
-  registerSchema(
-    pluginRollbackOperation,
-
-    value => service.rollback(value.pluginId, value.revision),
+  registerSchema(pluginGitApplyOperation, (value, authority) => service.apply(value, authority))
+  registerSchema(pluginRollbackOperation, (value, authority) =>
+    service.rollback(value.pluginId, value.revision, authority),
   )
   registerSchema(pluginRepositoryDetailsOperation, value => service.repositoryDetails(value))
   registerSchema(

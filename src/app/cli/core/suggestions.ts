@@ -12,11 +12,3 @@ export function editDistance(a: string, b: string): number {
   }
   return row[b.length]
 }
-export function closeNames(value: string, names: string[]): string[] {
-  return [...new Set(names)]
-    .map(name => ({ name, distance: editDistance(value.toLowerCase(), name.toLowerCase()) }))
-    .filter(item => item.distance <= 2)
-    .sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name))
-    .slice(0, 3)
-    .map(item => item.name)
-}

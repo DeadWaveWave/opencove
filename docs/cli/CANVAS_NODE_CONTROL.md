@@ -47,6 +47,7 @@ opencove node update agent --node <selector> [--title <text>] [--frame <json>] [
 opencove node update terminal --node <selector> [--title <text>] [--frame <json>] [--pretty]
 opencove node move --node <selector>... (--to <space selector> | --root-canvas | --near <node selector>) [--near <node selector> | --x <n> --y <n>] [--allow-overlap] [--dry-run]
 opencove agent stop --node <selector>
+opencove agent restart --node <selector> [--including-self] [--timeout <duration>]
 opencove node delete --node <selector> [--space <selector>] [--pretty]
 opencove canvas focus node --node <id> [--pretty]
 opencove canvas focus space [space locator] [--pretty]
@@ -181,7 +182,7 @@ Usecases：
 
 ## Frame results
 
-`node update --frame` (or `--x/--y/--width/--height`) grows the node's Space and ancestors with padding in the same update, without shrinking boundaries, moving other nodes or changing membership. Coordinates never change membership: when that growth would make the Space overlap a sibling Space it did not overlap before, the update is refused with `layout.would_overlap` unless `allowOverlap` (`--allow-overlap`) is passed. Use `node move` to change Space.
+`node update --frame` (or `--x/--y/--width/--height`) grows the node's Space and ancestors with padding in the same update, without shrinking boundaries, moving other nodes or changing membership. Coordinates never change membership: when that growth would make the Space overlap a sibling Space it did not overlap before, the update is refused with `layout.would_overlap`, and coordinates inside a Space the node does not belong to (also for a root-canvas node) are refused with `inside_other_space`, unless `allowOverlap` (`--allow-overlap`) is passed. Use `node move` to change Space.
 
 中文：`node update --frame` 在同一次更新中扩展所属 Space 和各级祖先并保留留白，不缩小边界、不移动其它节点、不改变归属。坐标不会改变归属：若扩展会让该 Space 与原本不重叠的同级 Space 重叠，更新被拒绝（`layout.would_overlap`），除非传入 `--allow-overlap`。改变归属请用 `node move`。
 
@@ -228,26 +229,90 @@ Task creation keeps these result fields even without `--frame`.
 The CLI `node move` requires the operation in the Worker catalog (older Worker: exit 5 before any
 write). `--to` takes a Space selector, `--root-canvas` the root canvas, `--node` repeats.
 
+## Deleting nodes (`node.delete`)
+
+`node.delete` (command, class canvas, grant policy `allow`) removes 1–50 nodes in one CAS write:
+
+```jsonc
+{ "nodeIds": ["node-123", "node-456"],   // or the original { "nodeId": "node-123" }
+  "dryRun": true, "includingSelf": true } // both optional
+```
+
+- Relations are cleaned by the shared planner `planNodeRemoval`
+  (`src/contexts/workspace/domain/nodeRemovalPlan.ts`), the same rule as Close in the app: a removed
+  task unlinks its agent; a removed agent releases its task (link cleared, `doing` back to `todo`)
+  and prepends its session record to `agentSessions` (newest first, at most 50). Space `nodeIds` and
+  `collapsedNodeIds` lose the node. Runtimes (sessions, website and plugin windows) stop after the
+  write; a failure adds `warnings: ["runtime_stop_failed"]`.
+- A concurrent write between the snapshot and the commit fails the delete (`persistence.invalid_state`);
+  nothing is stopped.
+- Unknown IDs in `nodeIds` are per-target failures (`ok: false`, `error.code: "node.not_found"`);
+  the others are still deleted. The single `nodeId` form keeps failing with `node.not_found`.
+- A set containing the session grant's own node is refused with `common.invalid_input`
+  (`details.reason: "including_self_required"`) and nothing changes, unless `includingSelf`.
+- `dryRun` writes nothing and reports `requiresIncludingSelf`.
+- Result: `{changed: n, failed: n, dryRun, requiresIncludingSelf, revision, results: [{target, ok,
+  changed, node: {id, kind, title, projectId, spaceId, runningSession, linkedTaskId,
+  linkedAgentNodeId}, runtimeCleanup, error?}], warnings}`; the `nodeId` form also returns
+  `nodeId`, `projectId`, `spaceId` and `runtimeCleanup`.
+- Image assets stay on disk: the canvas image store is owned by the desktop process
+  (`workspace:delete-canvas-image`), not by the Worker.
+
+CLI: `node delete --node <selector>…` (repeatable) or the filter form
+`node delete --kind <kind> [--state <state>] [--space <selector>|--project <selector>] --all`, with
+`--dry-run` and `--including-self`. The filter form needs `--all`; inside OpenCove its scope
+defaults to the caller's project, outside it needs `--space` or `--project`. Matches are written 50
+per request; self-protection is checked across all batches before the first write. Exit 1 when any
+target failed. `agent stop` accepts `--including-self` for the caller's own agent window.
+
+### State filter
+
+`node list --state` and `node delete --state` require `--kind` and use one vocabulary:
+terminal `running|exited|unknown` (the terminal run record), agent
+`running|standby|waiting|restoring|exited|failed|stopped` (lifecycle status), task
+`todo|doing|ai_done|done`. Other combinations are usage errors listing the valid states. Filtering
+happens before `--limit`. `terminal.state`, `terminal.exitCode`, `terminal.startedAt`,
+`terminal.endedAt` and `terminal.command` are projectable in `node list --fields`.
+
 ## Layout guard
 
-One pure helper, `findNewSiblingSpaceOverlaps` (`src/contexts/space/application/spaceSiblingOverlap.ts`),
-compares Space rectangles before and after a write and returns sibling pairs (same parent, or both
-top-level) that overlap afterwards but did not before. Parent/child containment is not an overlap;
-a Space without a rectangle is compared by the bounds derived from its members.
+One guard, `guardNodeLayout` (`src/contexts/workspace/application/nodeControl/nodeLayoutGuard.ts`),
+decides placement for every canvas write: `node.create`, `node.update`, `node.move`, `space.create`
+(including `--move` grouping), `space.update` and `space.move`. It compares the rectangles the canvas
+shows before and after the planned write; a Space without a stored rectangle is compared by the
+bounds derived from its members, on both sides. Sibling pairs (same parent, or both top-level) come
+from `findNewSiblingSpaceOverlaps`; parent/child containment and touching edges are not overlaps.
 
-`node.create`, `node.update` and `node.move` apply it to their planned write:
-
-- Explicit geometry (create with x or y, any update frame, move with `at`) that would add an overlap
-  is refused with `layout.would_overlap` (exit 1, "Nothing was changed.", `details.overlaps`,
-  `details.next` with `node move --to` suggestions) unless `allowOverlap: true`. A create is checked
-  before any runtime is launched and again in its commit.
-- Automatic placement (create without x/y, near, move without `at`) stays best-effort and returns
-  `warnings: ["space_overlap"]` when it could not avoid one; an allowed explicit overlap reports the
-  same warning. `node.create`/`node.update` results carry `warnings` only when non-empty.
+- Explicit geometry (create with x or y, any node update frame, node move with `at`, space move with
+  `--x/--y` or `--by`, any space update frame or `--grow`, a `space create --move` wrap of
+  root-canvas nodes) that makes sibling Spaces newly overlap is refused with `layout.would_overlap`
+  (exit 1, "Nothing was changed.", `details.overlaps`, `next` with a placement that works).
+- Explicit node coordinates that put the node inside a Space it is not a member of (or, for
+  `node move`, outside its destination) are refused with `common.invalid_input` and
+  `details.reason` `inside_other_space` / `outside_destination`, with `node move --to` in `next`.
+  Coordinates never change membership.
+- `allowOverlap: true` (`--allow-overlap`) accepts either and reports `warnings: ["space_overlap"]`.
+- Automatic placement (create without x/y, `--near`, node move without `at`, space move with
+  `--near` or a plain `--to`/`--root-canvas`, top-level `space create`) never refuses; it returns
+  `warnings: ["space_overlap"]` when it could not avoid one. `node.create`/`node.update` results
+  carry `warnings` only when non-empty.
 
 Until the CLI error envelope carries `next`, the CLI shows Worker-suggested commands in `hint`
 (`Next: "…"`). A node selected with `--space S` that lives elsewhere answers `node.not_found` naming
 its real container, with `opencove node move --node <id> --to <S>` in the hint.
+
+## Arranging a canvas (`canvas arrange`)
+
+`opencove canvas arrange (--project <selector> | --space <selector>) [--dry-run]` runs the same
+layout as Arrange in the GUI for a project's root canvas or one Space; membership never changes.
+The result follows the other canvas commands:
+`{changed, revision, projectId, spaceId, dryRun, nodes, spaces, warnings}`, where `nodes` lists only
+the windows whose frame changes, as `{id, kind, title, from, to, changed}`. With `--dry-run`,
+`changed` (top level and per node) says what WOULD change and nothing is written; it is `false`
+only when the canvas is already arranged. `spaces` lists Space boundaries that change. Example
+(dry run):
+`{"changed":true,"revision":8,"projectId":"project-123","spaceId":null,"dryRun":true,"nodes":[{"id":"node-123","kind":"note","title":"Progress","from":{"x":13,"y":7,"width":300,"height":200},"to":{"x":0,"y":0,"width":240,"height":160},"changed":true}],"spaces":[],"warnings":[]}`.
+The earlier `moved[].nodeId` field is now `nodes[].id`.
 
 ## Node Semantics
 
@@ -317,6 +382,73 @@ Focus:
 - `canvas.focus` 发布 sync event。
 - 当前没有活跃 canvas client 时返回 `delivered: false`，不写 durable viewport。
 
+## Restarting an agent (`agent.reload`)
+
+`agent restart` does what the agent header's Reload session button does; it adds a trigger, not a
+second relaunch path. Relaunch and node-to-session binding stay owned by the window that shows the
+agent (`useAgentNodeLifecycle.reloadAgentNode`), so the Worker cannot restart an agent by itself:
+
+1. `agent.reload` (command, class `runtime`) checks the target and the caller, then broadcasts the
+   sync event `agent.reload_requested {requestId, projectId, nodeId}` to every connected window.
+2. A window claims the request with `agent.reload.claim` (class `internal`) only when its mounted
+   canvas shows that project and holds the agent node. It never switches the user's project.
+3. The Worker grants each `requestId` once (`AgentReloadRequests`: the request leaves a map exactly
+   once, by the first claim or by expiry after 3 s). Only the granted window runs Reload session;
+   a second window, a replayed event or a late claim gets `granted: false`.
+4. `agent.reload` returns `accepted: true` when a window claimed it, else `accepted: false` with
+   nothing changed. The CLI then polls `node.get` until the node's `sessionId` differs from the one
+   recorded before the request.
+
+Results and errors:
+
+- Success: `{changed: true, nodeId, previousSessionId, sessionId, warnings: []}`, exit 0.
+- No window claimed it: `agent.restart_unavailable`, exit 1, "Restarting needs the OpenCove window
+  that shows this agent. Ask the user to click Reload session in the agent's header. Nothing was
+  changed."
+- No new session before `--timeout` (default 30 s, 1 s to 10 m): `agent.restart_unconfirmed`,
+  exit 124, with "Do not repeat agent restart" and `next: ["opencove node get --node <id> --fields
+  sessionId"]`. The CLI never resends the request.
+- Only `agent` nodes (`node.unsupported_operation`, reason `not_agent`). An older Worker without
+  `agent.reload` fails with exit 5 before any request.
+
+Session grants: a Collaborator may restart agents its own creation tree started (recorded lineage,
+as `terminal send` uses); an Operator may restart any agent, as a person can with the button.
+Restarting the caller's own agent ends the turn that asked, so it is refused (`common.invalid_input`,
+reason `including_self_required`, exit 2) unless `--including-self` is passed.
+
+## Finding things (`search`)
+
+`opencove search <text>` is composed in the CLI from existing reads: `project.list`, `space.list`
+and `node.list` for the project, plus one `node.get` per note (note text is not in `node.list`;
+skipped when `--kind` excludes notes). It matches case-insensitively, as a substring, on node
+titles, note text, task requirements and tags, website URLs, terminal commands and Space names.
+It searches the caller's project unless `--project` picks another or `--space` keeps one Space and
+its child Spaces; the result's `scope` (`projectId`, `projectName`, `spaceId`, `spaceName`) says
+which. Result: `{ query, scope, matches: [{ type, id, kind?, title, spaceId, spaceName, field,
+snippet }], total, truncated }`; title and name matches first; snippets are at most 80 characters
+around the first match; 20 matches by default (`--limit`, `--full`). No match is exit 0 with
+`matches: []`.
+
+## Converting a note into a task (`node.convert`)
+
+`opencove node convert --node <note> [--kind task] [--priority] [--status] [--dry-run]` sends one
+`node.convert` (command, class `canvas`), one CAS write, matching the GUI's "Convert to Task": the
+node keeps its ID, Space, position and label color; the trimmed note text becomes the requirement;
+the title is the first 24 characters of the whitespace-collapsed text (`...` appended when longer);
+the window takes the default task size for the current window-size setting, and its Space grows to
+fit (a resulting sibling-Space overlap is reported as `warnings: ["space_overlap"]`). Status and
+priority default to `todo`/`medium`. An empty note, a node of another kind, or another target kind
+is invalid input (exit 2). A node that is already a task returns `changed: false` without a write.
+Result: `{ changed, dryRun?, revision, from, node, warnings }`. Unlike the GUI, neighbouring windows
+are not pushed aside.
+
+## Task agent sessions
+
+`node get` on a task includes `data.agentSessions`: the sessions recorded when a linked agent
+closed, newest first, as `{ id, provider, sessionId, model, directory, startedAt, lastRunAt,
+endedAt, exitCode, status }`. The recorded prompt is never returned. `task list` stays compact;
+`task list --full` reads each task and adds `data.agentSessions`.
+
 ## Invariants
 
 1. Query 不修改状态，也不移动视口。
@@ -327,8 +459,9 @@ Focus:
 6. Focus 不覆盖 durable viewport。
 7. Agent/Terminal runtime 交互不通过 `node.update` 表达。
 8. Coordinates never change membership; only `node.move` changes which Space a node belongs to.
-9. A node write with explicit geometry never creates a new sibling-Space overlap unless `allowOverlap`
-   is passed; automatic placement that cannot avoid one reports `warnings: ["space_overlap"]`.
+9. A node or Space write with explicit geometry never creates a new sibling-Space overlap, nor puts
+   a node inside a Space it does not belong to, unless `allowOverlap` is passed; automatic placement
+   that cannot avoid one reports `warnings: ["space_overlap"]`.
 10. `node.move` never shrinks the source Space and never touches a moved node's runtime session.
 
 ## Verification Anchors

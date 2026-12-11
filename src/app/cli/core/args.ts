@@ -1,11 +1,11 @@
-import { editDistance } from './suggestions'
 import { jsonErrorOffset } from './jsonLocation'
 import { parseArgs, type ParseArgsConfig } from 'node:util'
 import type { Command, OptionSpec } from './command'
 import type { CliIo } from './io'
 import { choiceMessage, CliError, usage } from './errors'
-import { applySelfDefaults } from './selectors'
-import { shellWord } from './shellWord'
+import { applySelfDefaults, spaceLocatorGiven } from './selectors'
+import { primaryTarget, takePositionalTarget } from './positionalTarget'
+import { unknownOptionError } from './optionGuesses'
 export const globals: Record<string, OptionSpec> = {
   endpoint: {
     type: 'string',
@@ -44,23 +44,31 @@ export const globals: Record<string, OptionSpec> = {
     description:
       'Choose JSON (default; agent read/session final default to message text) or a supported table layout',
   },
+  json: {
+    type: 'boolean',
+    description: 'Same as -o json; a command with its own --json option keeps its meaning',
+  },
   help: { type: 'boolean', description: 'Show help for this command or group' },
   version: { type: 'boolean', description: 'Print the CLI version' },
 }
 export function commandHelpHint(path: string[]) {
   return `Run "opencove${path.length ? ' ' + path.join(' ') : ''} --help" to see its options.`
 }
-export function suggest(value: string, choices: string[]): string {
-  const prefixes = choices.filter(c => c.startsWith(value))
-  const best =
-    prefixes.length === 1
-      ? prefixes[0]
-      : [...choices].sort((a, b) => editDistance(value, a) - editDistance(value, b))[0]
-  return best && (prefixes.length === 1 || editDistance(value, best) <= 2)
-    ? `Did you mean ${best}?`
-    : ''
-}
-export function parse(argv: string[], specs: Record<string, OptionSpec>, path: string[] = []) {
+/** A negative number is a value, never a flag ("plugin prefs set p k -5"). */
+const negativeNumber = /^-\d+(?:\.\d+)?$/
+/** Marks a negative number for parseArgs, which would read it as a short option. */
+const valueMark = '\u0000'
+
+export function parse(
+  argv: string[],
+  specs: Record<string, OptionSpec>,
+  path: string[] = [],
+  command?: Command,
+) {
+  // A command's own --json before a positional value keeps "true"/"false" as that value.
+  const literalBooleans = new Set(
+    command?.options?.json?.type === 'boolean' && command.positionals?.length ? ['json'] : [],
+  )
   const options: NonNullable<ParseArgsConfig['options']> = {}
   for (const [key, spec] of Object.entries(specs)) {
     options[key] = {
@@ -108,7 +116,14 @@ export function parse(argv: string[], specs: Record<string, OptionSpec>, path: s
     const spec = key === undefined ? undefined : specs[key]
     const option = key === undefined ? undefined : options[key]
     const next = argv[i + 1]
-    if (spec?.type === 'boolean' && isBooleanWord(inline ?? (equals === -1 ? next : undefined))) {
+    if (negativeNumber.test(arg)) {
+      push(valueMark + arg, [arg])
+      continue
+    }
+    if (
+      spec?.type === 'boolean' &&
+      isBooleanWord(inline ?? (equals === -1 && !literalBooleans.has(key!) ? next : undefined))
+    ) {
       const value = inline ?? next
       push(`--${key}`, inline === undefined ? [arg, argv[++i]] : [arg])
       if (value === 'false') {
@@ -163,7 +178,13 @@ export function parse(argv: string[], specs: Record<string, OptionSpec>, path: s
     for (const name of negated) {
       ;(result.values as Record<string, unknown>)[name] = false
     }
-    return { ...result, origin }
+    const unmark = (value: string) => (value.startsWith(valueMark) ? value.slice(1) : value)
+    for (const token of result.tokens) {
+      if (token.kind === 'positional') {
+        token.value = unmark(token.value)
+      }
+    }
+    return { ...result, positionals: result.positionals.map(unmark), origin }
   } catch (error) {
     if (error instanceof CliError) {
       throw error
@@ -174,18 +195,7 @@ export function parse(argv: string[], specs: Record<string, OptionSpec>, path: s
     const context = `"opencove${path.length ? ' ' + path.join(' ') : ''}"`
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION') {
-      usage(
-        `Unknown option ${flag} for ${context}.`,
-        [
-          suggest(
-            flag,
-            Object.keys(options).map(k => `--${k}`),
-          ),
-          hint,
-        ]
-          .filter(Boolean)
-          .join(' '),
-      )
+      unknownOptionError(flag, argv, Object.keys(options), path, command)
     }
     if (message.includes('ambiguous')) {
       usage(
@@ -237,41 +247,24 @@ export function commandWords(argv: string[], specs: Record<string, OptionSpec>):
   return words
 }
 const durationKeys = new Set(['timeout', 'request-timeout'])
-/**
- * A caller who writes the target as a positional ("node get Example") gets the exact command
- * with the target moved into the command's only required selector option.
- */
-function strayTargetPositional(command: Command, parsed: ReturnType<typeof parse>) {
-  const selectors = Object.entries(command.options ?? {}).filter(
-    ([, spec]) => spec.required && spec.selector,
-  )
-  const positionals = parsed.tokens.filter(token => token.kind === 'positional')
-  const stray = positionals.slice(command.path.length + (command.positionals?.length ?? 0))
-  if (selectors.length !== 1 || stray.length !== 1) {
-    return
-  }
-  const [key] = selectors[0]
-  if (key in parsed.values) {
-    return
-  }
-  const skipped = new Set(
-    [...positionals.slice(0, command.path.length), ...stray].map(t => t.index),
-  )
-  const rest = parsed.origin.flatMap((tokens, index) => (skipped.has(index) ? [] : tokens))
-  const name = `opencove ${command.path.join(' ')}`
-  usage(
-    `"${name}" takes its ${command.options![key].selector} as --${key}, not as a positional argument. Nothing was changed.`,
-    commandHelpHint(command.path),
-    [[name, `--${key}`, shellWord(stray[0].value), ...rest.map(shellWord)].join(' ')],
-  )
-}
 export async function parseCommand(argv: string[], command: Command, io: CliIo) {
   const specs = { ...globals, ...command.options }
-  const parsed = parse(argv, specs, command.path)
+  const parsed = parse(argv, specs, command.path, command)
   const values: Record<string, unknown> = { ...parsed.values }
-  if (!values.help) {
-    strayTargetPositional(command, parsed)
+  if (!command.options?.json && values.json !== undefined) {
+    // Global --json is -o json, unless the command declares a --json of its own.
+    if (values.json && values.output !== undefined && values.output !== 'json') {
+      usage('Use --json or -o table, not both.', commandHelpHint(command.path))
+    }
+    // -q prints only the ID, which is what the caller wants beside --json.
+    if (values.json && !values.quiet) {
+      values.output = 'json'
+    }
+    delete values.json
   }
+  // "node get Progress" is "node get --node Progress"; the word counts as an explicit option.
+  const tookTarget = !values.help && takePositionalTarget(command, parsed, values)
+  const positionals = tookTarget ? [] : parsed.positionals.slice(command.path.length)
   if (!values.help) {
     applySelfDefaults(values, command, io.env)
   }
@@ -330,7 +323,7 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
         typeof spec.choices === 'function'
           ? spec.choices({
               options: values,
-              positionals: parsed.positionals.slice(command.path.length),
+              positionals,
             })
           : spec.choices
       if (choices && !choices.includes(String(value))) {
@@ -423,7 +416,7 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
     !values['root-canvas'] &&
     command.targetSpace === 'required' &&
     !(command.operation === 'node.create' && values.near !== undefined) &&
-    !['space', 'space-name', 'worker', 'branch', 'path'].some(key => values[key] !== undefined)
+    !spaceLocatorGiven(values, command)
   ) {
     usage(
       `Missing required option --space (or another target space option) for "opencove ${command.path.join(' ')}".`,
@@ -432,7 +425,6 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
         : commandHelpHint(command.path),
     )
   }
-  const positionals = parsed.positionals.slice(command.path.length)
   if (
     !values.help &&
     (positionals.length > (command.positionals?.length ?? 0) ||
@@ -443,7 +435,14 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
       commandHelpHint(command.path),
     )
   }
-  return { options: values, positionals, explicitOptions: new Set(Object.keys(parsed.values)) }
+  return {
+    options: values,
+    positionals,
+    explicitOptions: new Set([
+      ...Object.keys(parsed.values),
+      ...(tookTarget ? [primaryTarget(command)!] : []),
+    ]),
+  }
 }
 
 export function globalArgv(argv: string[], specs: Record<string, OptionSpec>): string[] {

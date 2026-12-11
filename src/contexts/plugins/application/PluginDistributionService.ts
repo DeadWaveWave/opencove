@@ -6,6 +6,14 @@ import type {
   PluginGitCandidate,
   PluginGitInstallInput,
 } from '../domain/pluginDistributionTypes'
+import {
+  assertMayPublishPluginCode,
+  PERSON_PLUGIN_CODE_AUTHORITY,
+  PluginCodeStartRefusedError,
+  type PluginCodeAuthority,
+} from '../domain/pluginCodeAuthority'
+
+const PERSON = PERSON_PLUGIN_CODE_AUTHORITY
 
 /** Candidate IO is isolated; only the installation manager may publish a generation. */
 export class PluginDistributionService {
@@ -32,15 +40,23 @@ export class PluginDistributionService {
       },
     }
   }
-  async install(input: PluginGitInstallInput): Promise<PluginDistributionResult> {
-    return this.serialize(async () => this.publish(await this.source.clone(input)))
+  async install(
+    input: PluginGitInstallInput,
+    authority: PluginCodeAuthority = PERSON,
+  ): Promise<PluginDistributionResult> {
+    return this.serialize(async () => this.publish(await this.source.clone(input), authority))
   }
-  async update(pluginId: string, ref?: string): Promise<PluginDistributionResult> {
+  async update(
+    pluginId: string,
+    ref?: string,
+    authority: PluginCodeAuthority = PERSON,
+  ): Promise<PluginDistributionResult> {
     return this.serialize(async () => {
       const { record, expected } = await this.expected(pluginId)
       if (!record.distribution) {
         throw new Error('This installation has no managed Git source.')
       }
+      assertMayPublishPluginCode(pluginId, record.enabled, authority)
       const candidate = await this.source.merge(record.distribution, ref)
       candidate.pluginId = pluginId
       candidate.expected = expected
@@ -48,26 +64,38 @@ export class PluginDistributionService {
       if (candidate.status === 'conflict') {
         return this.result(candidate, 'conflict')
       }
-      return this.publish(candidate)
+      return this.publish(candidate, authority)
     })
   }
   async rebuild(
     pluginId: string,
+    authority: PluginCodeAuthority = PERSON,
   ): Promise<PluginDistributionResult | import('../domain/pluginTypes').PluginManifest> {
     return this.serialize(async () => {
       const { record, expected } = await this.expected(pluginId)
       if (!record.distribution) {
-        return this.manager.reload(pluginId)
+        return this.manager.reload(pluginId, authority)
       }
+      assertMayPublishPluginCode(pluginId, record.enabled, authority)
       const candidate = await this.source.rebuild(record.distribution)
       candidate.pluginId = pluginId
       candidate.expected = expected
       await this.source.save(candidate)
-      return this.publish(candidate)
+      return this.publish(candidate, authority)
     })
   }
-  async apply(candidateId: string): Promise<PluginDistributionResult> {
-    return this.serialize(async () => this.publish(await this.source.candidate(candidateId)))
+  async apply(
+    candidateId: string,
+    authority: PluginCodeAuthority = PERSON,
+  ): Promise<PluginDistributionResult> {
+    return this.serialize(async () => {
+      const candidate = await this.source.candidate(candidateId)
+      if (candidate.pluginId && !authority.mayStartCode) {
+        const { record } = await this.manager.installationState(candidate.pluginId)
+        assertMayPublishPluginCode(candidate.pluginId, record.enabled, authority)
+      }
+      return this.publish(candidate, authority)
+    })
   }
   private result(
     candidate: PluginGitCandidate,
@@ -80,7 +108,10 @@ export class PluginDistributionService {
       ...(candidate.error ? { error: candidate.error } : {}),
     }
   }
-  private async publish(candidate: PluginGitCandidate): Promise<PluginDistributionResult> {
+  private async publish(
+    candidate: PluginGitCandidate,
+    authority: PluginCodeAuthority,
+  ): Promise<PluginDistributionResult> {
     if (candidate.status === 'published') {
       throw new Error('Candidate already published; prepare a new update.')
     }
@@ -122,6 +153,7 @@ export class PluginDistributionService {
             )
           }
         },
+        authority,
       )
       candidate.status = 'published'
       delete candidate.error
@@ -129,6 +161,10 @@ export class PluginDistributionService {
       await this.source.save(candidate).catch(() => undefined)
       return { ...this.result(candidate, candidate.expected ? 'updated' : 'installed'), plugin }
     } catch (error) {
+      if (error instanceof PluginCodeStartRefusedError) {
+        // An authority refusal is not a build failure: the candidate stays ready for a person.
+        throw error
+      }
       candidate.status = 'failed'
       candidate.error = error instanceof Error ? error.message : String(error)
       await this.source.save(candidate)
@@ -177,15 +213,16 @@ export class PluginDistributionService {
         })),
     }
   }
-  async rollback(pluginId: string, revision: string) {
+  async rollback(pluginId: string, revision: string, authority: PluginCodeAuthority = PERSON) {
     return this.serialize(async () => {
       const { record, expected } = await this.expected(pluginId)
+      assertMayPublishPluginCode(pluginId, record.enabled, authority)
       const version = record.history?.find(item => item.revision === revision)
       if (!version) {
         throw new Error('Revision is not in this installation’s retained code history.')
       }
       const snapshot = await this.files.restore({ ...version, enabled: record.enabled })
-      return this.manager.publishPrepared(snapshot, expected)
+      return this.manager.publishPrepared(snapshot, expected, undefined, authority)
     })
   }
   repositoryDetails(repository: string) {

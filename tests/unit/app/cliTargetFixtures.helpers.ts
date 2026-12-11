@@ -16,6 +16,11 @@ export function runWithTargetFixtures(argv: string[], io: CliIo) {
       pending.set(`${kind}.list`, value)
     }
   }
+  // node create agent --task takes a node selector too.
+  const task = argv.indexOf('--task')
+  if (task >= 0 && argv[task + 1] && !pending.has('node.list')) {
+    pending.set('node.list', argv[task + 1])
+  }
   return run(argv, {
     ...io,
     fetch: async (url, init) => {

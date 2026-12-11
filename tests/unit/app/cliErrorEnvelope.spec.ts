@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest'
-import { CliError, printError } from '../../../src/app/cli/core/errors'
+import { CliError, errorEnvelope, printError } from '../../../src/app/cli/core/errors'
 import { run } from '../../../src/app/cli/core/run'
 import { identityFixture, node } from './cliIdentity.helpers'
 
@@ -37,7 +37,7 @@ it.each([
   )
   expect(f.error().retryable).toBe(false)
 })
-it('promotes ambiguity candidates while preserving details and renders them on TTY', async () => {
+it('prints ambiguity candidates once, at the top level, and renders them on TTY', async () => {
   for (const tty of [false, true]) {
     const f = identityFixture(false)
     let stderr = ''
@@ -54,7 +54,7 @@ it('promotes ambiguity candidates while preserving details and renders them on T
       expect(stderr).toContain('other-node')
     } else {
       const { error } = JSON.parse(stderr)
-      expect(error.candidates).toEqual(error.details.candidates)
+      expect(error.details).toBeUndefined()
       expect(error.candidates).toHaveLength(2)
       expect(error.retryable).toBe(false)
     }
@@ -85,7 +85,7 @@ it.each([['ping'], ['node', 'create', 'note', '--space', 'space-123456']].map(ar
 )
 
 it.each(['space', 'profile'])(
-  'exposes normalized %s ambiguity candidates without changing legacy details',
+  'exposes normalized %s ambiguity candidates once, at the top level',
   kind => {
     const f = identityFixture(false)
     const details =
@@ -93,7 +93,7 @@ it.each(['space', 'profile'])(
         ? { candidates: [{ spaceId: 's', spaceName: 'Main', projectId: 'p' }] }
         : [{ userData: '/profile', port: 1234 }]
     printError(f.io, new CliError(kind + '.ambiguous', 6, 'Ambiguous', undefined, details), true)
-    expect(f.error().details).toEqual(details)
+    expect(f.error().details).toBeUndefined()
     expect(f.error().candidates[0]).toMatchObject({
       kind: kind === 'space' ? 'space' : 'profile',
       id: kind === 'space' ? 's' : '/profile',
@@ -170,7 +170,7 @@ it('carries exactly one retryable, at the top level, whatever the Worker put in 
   printError(f.io, error, true)
   expect(f.error()).toEqual({
     code: 'agent.not_running',
-    retryable: false,
+    retryable: true,
     message: 'No running agent',
     details: { reason: 'later' },
   })
@@ -193,7 +193,8 @@ it('reports agent.not_running from a plain terminal with one retryable', async (
       }),
     )
   expect(await run(['agent', 'prompt', '--node', node.id, '--text', 'hello'], f.io)).toBe(1)
-  expect(f.error().retryable).toBe(false)
+  // Nothing was pasted or submitted: the Worker's "safe to send again" reaches the caller.
+  expect(f.error().retryable).toBe(true)
   expect(f.error().details).not.toHaveProperty('retryable')
 })
 it('names the list command as next for a missing target', async () => {
@@ -204,5 +205,42 @@ it('names the list command as next for a missing target', async () => {
   expect(f.error()).toMatchObject({
     message: 'Node "node-404" was not found',
     next: ['opencove node list'],
+  })
+})
+
+it('says each thing once: lifts details.next and drops repeated or empty details', () => {
+  const error = new CliError(
+    'layout.would_overlap',
+    1,
+    'The move would overlap Space "Review". Nothing was changed.',
+    'Nothing was changed.',
+    {
+      message: 'The move would overlap Space "Review". Nothing was changed.',
+      hint: 'Nothing was changed.',
+      next: [
+        'opencove node move --node node-123 --to Review',
+        'opencove node move --node node-123',
+      ],
+    },
+    undefined,
+    ['opencove node move --node node-123 --to Review'],
+  )
+  expect(errorEnvelope(error)).toEqual({
+    code: 'layout.would_overlap',
+    retryable: false,
+    message: 'The move would overlap Space "Review". Nothing was changed.',
+    hint: undefined,
+    next: ['opencove node move --node node-123 --to Review', 'opencove node move --node node-123'],
+    details: undefined,
+  })
+  const single = new CliError('x.failed', 1, 'Failed.', 'Try again later.', {
+    next: 'opencove ping',
+  })
+  expect(JSON.parse(JSON.stringify(errorEnvelope(single)))).toEqual({
+    code: 'x.failed',
+    retryable: false,
+    message: 'Failed.',
+    hint: 'Try again later.',
+    next: ['opencove ping'],
   })
 })

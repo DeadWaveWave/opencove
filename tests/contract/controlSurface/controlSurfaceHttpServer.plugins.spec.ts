@@ -90,14 +90,25 @@ describe('independent plugin control surface and asset leases', () => {
           (item: { id: string }) => item.id,
         ),
       ).toContain('clock')
+      expect((await call('plugin.install', { directory: source })).data).toMatchObject({
+        ok: true,
+        value: { id: 'clock', changed: false },
+      })
+      await writeFile(join(source, 'ui/app.js'), 'window.clock = "edited"')
       const invalid = await call('plugin.install', { directory: source })
       expect(invalid.data).toMatchObject({
         ok: false,
         error: {
           code: 'plugin.operation_failed',
           params: { reason: expect.stringContaining('already installed') },
+          details: {
+            reason: 'plugin_already_installed',
+            pluginId: 'clock',
+            next: ['opencove plugin reload clock'],
+          },
         },
       })
+      await writeFile(join(source, 'ui/app.js'), 'window.clock = true')
       const opened = (await call('plugin.view.open', { pluginId: 'clock', nodeId: 'clock-node' }))
         .data.value
       expect(

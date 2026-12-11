@@ -65,16 +65,29 @@ export async function updateNodeForNodeControl(options: {
           }
         : {}),
     }
-    const warnings = growthSpaceId
+    const warnings = frameChanged
       ? guardNodeLayout({
           before: matched.workspace,
           after: nextWorkspace,
           // An update has no automatic placement: every coordinate or size is the caller's.
           explicit: true,
           allowOverlap: options.input.allowOverlap,
-          next: spaceIds => updateOverlapNext(matched.workspace, nextNode, growthSpaceId, spaceIds),
+          placed: { nodeIds: [nextNode.id], destinationId: matched.spaceId },
+          next: spaceIds =>
+            updateOverlapNext(matched.workspace, nextNode, matched.spaceId, spaceIds),
         })
       : []
+    const detail = () =>
+      toCanvasNodeDetail({
+        node: nextNode,
+        workspace: nextWorkspace,
+        spaceId: matched.spaceId,
+        observeTerminalRun: options.store.observeTerminalRun,
+      })
+    // A write that changes nothing writes nothing.
+    if (sameStoredNode(matched.node, nextNode)) {
+      return { changed: false, revision: expectedRevision, node: detail() }
+    }
     options.assertActive?.()
     const result = await options.store.writeAppState(
       replaceNodeControlWorkspace(state, nextWorkspace),
@@ -82,13 +95,9 @@ export async function updateNodeForNodeControl(options: {
     )
     if (result.ok) {
       return {
+        changed: true,
         revision: result.revision ?? (await options.store.readAppStateRevision()),
-        node: toCanvasNodeDetail({
-          node: nextNode,
-          workspace: nextWorkspace,
-          spaceId: matched.spaceId,
-          observeTerminalRun: options.store.observeTerminalRun,
-        }),
+        node: detail(),
         ...(warnings.length ? { warnings } : {}),
       }
     }
@@ -100,6 +109,19 @@ export async function updateNodeForNodeControl(options: {
   }
   /* eslint-enable no-await-in-loop */
   throw new Error('Node update persistence attempts exhausted.')
+}
+
+/** Equal apart from the task's own `updatedAt` stamp, which every task update renews. */
+function sameStoredNode(before: NodeControlNode, after: NodeControlNode): boolean {
+  const comparable = (node: NodeControlNode) =>
+    JSON.stringify({
+      ...node,
+      task:
+        node.task && typeof node.task === 'object'
+          ? { ...(node.task as Record<string, unknown>), updatedAt: null }
+          : node.task,
+    })
+  return comparable(before) === comparable(after)
 }
 
 function updateNode(
@@ -155,10 +177,12 @@ function updateNode(
 function updateOverlapNext(
   workspace: NodeControlWorkspace,
   node: NodeControlNode,
-  spaceId: string,
+  spaceId: string | null,
   spaceIds: string[],
 ): string[] {
-  const own = new Set([spaceId, ...collectAncestorSpaces(workspace.spaces, spaceId).map(s => s.id)])
+  const own = new Set(
+    spaceId ? [spaceId, ...collectAncestorSpaces(workspace.spaces, spaceId).map(s => s.id)] : [],
+  )
   const frame = JSON.stringify({ x: node.position.x, y: node.position.y })
   return [
     ...spaceIds

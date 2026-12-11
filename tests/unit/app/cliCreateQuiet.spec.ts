@@ -49,3 +49,29 @@ it('keeps quiet errors on stderr with empty stdout', async () => {
   expect(f.out()).toBe('')
   expect(f.error().retryable).toBe(false)
 })
+
+it.each([
+  [
+    ['space', 'create', '--name', 'Review', '--project', 'project-123', '-q'],
+    'space.create',
+    { projectId: 'project-123', spaceId: 'space-new', mountId: 'm', space: { id: 'space-new' } },
+    'space-new',
+  ],
+  [
+    ['space', 'create', '--name', 'Review', '--in', 'space-123', '-q'],
+    'space.createChild',
+    { projectId: 'project-123', activeSpaceId: null, childSpace: { id: 'space-child' } },
+    'space-child',
+  ],
+  [
+    ['project', 'add', '--path', '/repo/demo', '-q'],
+    'project.add',
+    { projectId: 'project-new', project: { id: 'project-new', name: 'demo', path: '/repo/demo' } },
+    'project-new',
+  ],
+])('prints only the created ID with -q: %j', async (argv, operation, result, id) => {
+  const f = identityFixture(false)
+  f.values[operation] = result
+  expect(await run(argv, f.io)).toBe(0)
+  expect(f.out()).toBe(id + '\n')
+})
