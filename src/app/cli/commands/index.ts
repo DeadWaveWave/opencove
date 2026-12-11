@@ -1,4 +1,5 @@
 import { taskNoteCommands } from './taskNotes'
+import { treeCommand } from './tree'
 import { eventsCommand } from './events'
 import { spaceUpdateCommand } from './spaceUpdate'
 import { spaceCreateCommand } from './spaces'
@@ -43,6 +44,7 @@ export const commands: Command[] = [
   skillCommand,
   ...nodeCommands,
   ...taskNoteCommands,
+  treeCommand,
   ...lifecycleCommands,
   ptyAttach,
   ...pluginCommands,
