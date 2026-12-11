@@ -140,13 +140,17 @@ exports[`projection help golden worktree create 1`] = `
 
 Create a worktree for a space
 
+Give a root-bound Space its own Git worktree and bind the Space to it. By default a new branch starts at HEAD. Use --base to start it at another branch, tag or commit, or --branch to check out an existing branch that no worktree has checked out; --branch cannot be combined with --name or --base. Nothing is changed when a ref or branch does not exist or the branch is already checked out.
+
 When no target is given, inside OpenCove defaults to your own space; project options default to your own project.
 
 Options:
-  --space <id>     Select the space; also accepts @self, an exact name or a unique ID prefix (6+ characters) (required outside OpenCove)
-  --name <branch>  Name the worktree branch
-  -q, --quiet      Print only the created object identifier followed by a newline
-  --project <id>   Narrow target lookup to a project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
+  --space <id>       Select the space; also accepts @self, an exact name or a unique ID prefix (6+ characters) (required outside OpenCove)
+  --name <branch>    Name the new branch
+  --base <ref>       Start the new branch at this branch or ref; default HEAD
+  --branch <branch>  Check out this existing branch instead of creating one
+  -q, --quiet        Print only the created object identifier followed by a newline
+  --project <id>     Narrow target lookup to a project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
 
 Table output (-o table): not supported.
 Projectable fields: path, head, branch
@@ -156,7 +160,9 @@ Projection example:
   {"projectId":"p","activeSpaceId":"s","spaceId":"s","spaceDirectoryPath":"/repo","spaceName":"Main","worktree":{"path":"/repo"}}
 
 Examples:
-  opencove worktree create --space space-123
+  opencove worktree create --space "Review" --base main
+  opencove worktree create --space "Review" --branch feature/login
+  opencove worktree create --space "Review" --name fix-login
 
 Global options: see "opencove --help".
 "

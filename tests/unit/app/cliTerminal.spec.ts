@@ -1,0 +1,384 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest'
+import { run } from '../../../src/app/cli/core/run'
+import { identityFixture, who } from './cliIdentity.helpers'
+
+const ID = '11111111-2222-4333-8444-555555555555'
+const STARTED = '2026-01-01T10:00:00.000Z'
+const ENDED = '2026-01-01T10:00:04.000Z'
+
+function terminalNode(record: Record<string, unknown>, extra: Record<string, unknown> = {}) {
+  return {
+    id: ID,
+    kind: 'terminal',
+    title: 'Tests',
+    projectId: who.projectId,
+    spaceId: who.spaceId,
+    frame: { x: 0, y: 0, width: 520, height: 360 },
+    data: { kind: 'terminal' },
+    sessionId: 'session-1',
+    terminal: {
+      state: 'running',
+      sessionId: 'session-1',
+      exitCode: null,
+      startedAt: STARTED,
+      endedAt: null,
+      command: 'npm test',
+      ...record,
+    },
+    ...extra,
+  }
+}
+const running = terminalNode({})
+const exited = (exitCode: number) => terminalNode({ state: 'exited', exitCode, endedAt: ENDED })
+const snapshot = (text: string) => ({
+  sessionId: 'session-1',
+  cols: 80,
+  rows: 5,
+  bufferKind: 'normal',
+  serializedScreen: text,
+})
+
+type Handler = (payload: Record<string, unknown>, call: number) => unknown
+
+/** Routes each operation to a handler; `nodeGets` answers successive node.get calls in order. */
+function fixture(options: {
+  nodeGets?: (Record<string, unknown> | 'unreachable')[]
+  handlers?: Record<string, Handler>
+  inside?: boolean
+}) {
+  const f = identityFixture(options.inside ?? true)
+  const calls = new Map<string, number>()
+  const base = f.io.fetch
+  f.io.fetch = async (url, init) => {
+    if (new URL(String(url)).pathname !== '/invoke') {
+      return base(url, init)
+    }
+    const request = JSON.parse(String(init?.body))
+    const call = calls.get(request.id) ?? 0
+    calls.set(request.id, call + 1)
+    f.requests.push(request)
+    const reply = (value: unknown) =>
+      new Response(JSON.stringify({ __opencoveControlEnvelope: true, ok: true, value }))
+    if (request.id === 'node.get' && options.nodeGets) {
+      const next = options.nodeGets[Math.min(call, options.nodeGets.length - 1)]
+      if (next === 'unreachable') {
+        throw new TypeError('fetch failed')
+      }
+      return reply({ node: next })
+    }
+    const handler = options.handlers?.[request.id]
+    if (handler) {
+      const value = handler(request.payload, call)
+      if (value instanceof Response) {
+        return value
+      }
+      return reply(value)
+    }
+    return reply(Object.hasOwn(f.values, request.id) ? f.values[request.id] : {})
+  }
+  return Object.assign(f, { calls: (id: string) => calls.get(id) ?? 0 })
+}
+const failure = (status: number, error: Record<string, unknown>) =>
+  new Response(JSON.stringify({ __opencoveControlEnvelope: true, ok: false, error }), { status })
+
+describe('terminal run', () => {
+  it('creates a terminal through node.create and returns without waiting', async () => {
+    const f = fixture({
+      handlers: {
+        'node.create': () => ({
+          revision: 7,
+          projectId: who.projectId,
+          spaceId: who.spaceId,
+          node: running,
+        }),
+      },
+      nodeGets: [{ ...running, id: who.nodeId, kind: 'agent' }],
+    })
+    expect(await run(['terminal', 'run', 'npm test', '--title', 'Tests'], f.io)).toBe(0)
+    expect(f.requests.find(r => r.id === 'node.create')?.payload).toMatchObject({
+      kind: 'terminal',
+      title: 'Tests',
+      space: { kind: 'spaceId', spaceId: who.spaceId },
+      data: { shell: null, command: 'npm test', profileId: null },
+    })
+    expect(JSON.parse(f.out())).toEqual({
+      changed: true,
+      revision: 7,
+      node: { id: ID, title: 'Tests', projectId: who.projectId, spaceId: who.spaceId },
+      sessionId: 'session-1',
+      state: 'running',
+      exitCode: null,
+      startedAt: STARTED,
+      endedAt: null,
+      command: 'npm test',
+      warnings: [],
+    })
+  })
+
+  it('prints only the node ID with -q', async () => {
+    const f = fixture({
+      handlers: { 'node.create': () => ({ revision: 7, node: running }) },
+      nodeGets: [{ ...running, id: who.nodeId, kind: 'agent' }],
+    })
+    expect(await run(['terminal', 'run', 'npm test', '-q'], f.io)).toBe(0)
+    expect(f.out()).toBe(`${ID}\n`)
+  })
+
+  it('waits for the exit, returns the output tail and exits 1 for a nonzero exit code', async () => {
+    const f = fixture({
+      handlers: {
+        'node.create': () => ({ revision: 7, node: running }),
+        'session.presentationSnapshot': () => snapshot('$ npm test\r\n1 failing\r\n'),
+      },
+      nodeGets: [{ ...running, id: who.nodeId, kind: 'agent' }, running, exited(3)],
+    })
+    expect(await run(['terminal', 'run', 'npm test', '--wait'], f.io)).toBe(1)
+    expect(JSON.parse(f.out())).toMatchObject({
+      state: 'exited',
+      exitCode: 3,
+      endedAt: ENDED,
+      outputTail: ['$ npm test', '1 failing'],
+    })
+  })
+
+  it('fails with exit 5 before creating anything on a Worker without terminal run records', async () => {
+    const f = fixture({ nodeGets: [{ ...running, id: who.nodeId, kind: 'agent' }] })
+    f.values['system.operations'] = { operations: [{ id: 'node.create' }] }
+    expect(await run(['terminal', 'run', 'npm test', '-o', 'json'], f.io)).toBe(5)
+    expect(f.calls('node.create')).toBe(0)
+  })
+
+  it('rejects a blank command and --timeout without --wait', async () => {
+    expect(await run(['terminal', 'run', ' '], fixture({}).io)).toBe(2)
+    expect(await run(['terminal', 'run', 'ls', '--timeout', '5s'], fixture({}).io)).toBe(2)
+  })
+})
+
+describe('terminal wait', () => {
+  it('ends a wait interrupted by a Worker restart with an unknown outcome instead of hanging', async () => {
+    const f = fixture({
+      nodeGets: [
+        running,
+        running,
+        'unreachable',
+        'unreachable',
+        terminalNode({ state: 'unknown' }),
+      ],
+    })
+    expect(await run(['terminal', 'wait', '--node', ID], f.io)).toBe(1)
+    expect(JSON.parse(f.out())).toMatchObject({ state: 'unknown', reason: 'session_not_observed' })
+  })
+
+  it('ends as unknown when the terminal now holds another session', async () => {
+    const replaced = terminalNode({ sessionId: 'session-2' }, { sessionId: 'session-2' })
+    const f = fixture({ nodeGets: [running, running, replaced] })
+    expect(await run(['terminal', 'wait', '--node', ID], f.io)).toBe(1)
+    expect(JSON.parse(f.out())).toMatchObject({ state: 'unknown', reason: 'session_replaced' })
+  })
+
+  it('times out with exit 124, leaves the terminal running and says how to keep waiting', async () => {
+    const f = fixture({ nodeGets: [running] })
+    expect(
+      await run(['terminal', 'wait', '--node', ID, '--timeout', '300ms', '-o', 'json'], f.io),
+    ).toBe(124)
+    expect(f.error()).toMatchObject({
+      code: 'terminal.wait_timeout',
+      hint: `Keep waiting: opencove terminal wait --node ${ID}`,
+      details: { next: [`opencove terminal wait --node ${ID}`] },
+    })
+    expect(f.calls('terminal.send') + f.calls('session.stopNode')).toBe(0)
+  })
+
+  it('returns the first rendered line matching --until output', async () => {
+    const f = fixture({
+      nodeGets: [running],
+      handlers: {
+        'session.presentationSnapshot': (_payload, call) =>
+          snapshot(call === 0 ? 'booting\r\n' : 'booting\r\nListening on 3000\r\n'),
+      },
+    })
+    expect(
+      await run(['terminal', 'wait', '--node', ID, '--until', 'output:Listening on \\d+'], f.io),
+    ).toBe(0)
+    expect(JSON.parse(f.out())).toMatchObject({ state: 'running', matched: 'Listening on 3000' })
+  })
+
+  it('rejects an invalid --until', async () => {
+    expect(
+      await run(['terminal', 'wait', '--node', ID, '--until', 'output:('], fixture({}).io),
+    ).toBe(2)
+    expect(await run(['terminal', 'wait', '--node', ID, '--until', 'idle'], fixture({}).io)).toBe(2)
+  })
+
+  it('refuses an agent window with a pointer to agent commands', async () => {
+    const f = fixture({ nodeGets: [{ ...running, kind: 'agent', terminal: undefined }] })
+    expect(await run(['terminal', 'get', '--node', ID, '-o', 'json'], f.io)).toBe(1)
+    expect(f.error().hint).toContain('opencove agent get')
+  })
+})
+
+describe('terminal list, get and read', () => {
+  it('filters by state and flattens each terminal', async () => {
+    const f = fixture({
+      handlers: {
+        'node.list': () => ({
+          projectId: who.projectId,
+          spaceId: null,
+          nodes: [running, { ...exited(0), id: 'other', title: 'Build' }],
+        }),
+      },
+    })
+    expect(await run(['terminal', 'list', '--state', 'exited'], f.io)).toBe(0)
+    expect(f.requests.find(r => r.id === 'node.list')?.payload).toMatchObject({ kind: 'terminal' })
+    expect(JSON.parse(f.out())).toEqual({
+      projectId: who.projectId,
+      spaceId: null,
+      terminals: [
+        {
+          id: 'other',
+          title: 'Build',
+          projectId: who.projectId,
+          spaceId: who.spaceId,
+          sessionId: 'session-1',
+          state: 'exited',
+          exitCode: 0,
+          startedAt: STARTED,
+          endedAt: ENDED,
+          command: 'npm test',
+        },
+      ],
+    })
+  })
+
+  it('reports exit 5 when the Worker lists terminals without run state', async () => {
+    const f = fixture({
+      handlers: { 'node.list': () => ({ nodes: [{ ...running, terminal: undefined }] }) },
+    })
+    expect(await run(['terminal', 'list', '-o', 'json'], f.io)).toBe(5)
+  })
+
+  it('reads saved output when the Worker no longer holds the session', async () => {
+    const f = fixture({
+      nodeGets: [exited(0)],
+      handlers: {
+        'session.presentationSnapshot': () =>
+          failure(200, { code: 'session.not_found', debugMessage: 'Unknown session' }),
+        'sync.readNodeScrollback': () => 'hello\r\nworld\r\n',
+      },
+    })
+    expect(await run(['terminal', 'read', '--node', ID], f.io)).toBe(0)
+    expect(JSON.parse(f.out())).toEqual({
+      nodeId: ID,
+      sessionId: 'session-1',
+      state: 'exited',
+      source: 'saved',
+      lines: ['hello', 'world'],
+    })
+  })
+})
+
+describe('terminal send', () => {
+  it('maps keys to terminal input', async () => {
+    const f = fixture({
+      handlers: {
+        'terminal.send': payload => ({
+          nodeId: payload.nodeId,
+          sessionId: 'session-1',
+          accepted: true,
+        }),
+      },
+      nodeGets: [running],
+    })
+    expect(
+      await run(['terminal', 'send', '--node', ID, '--keys', 'ctrl-c,up', '--keys', 'enter'], f.io),
+    ).toBe(0)
+    expect(f.requests.find(r => r.id === 'terminal.send')?.payload).toEqual({
+      nodeId: ID,
+      data: '\x03\x1b[A\r',
+    })
+    expect(JSON.parse(f.out())).toEqual({
+      changed: true,
+      nodeId: ID,
+      sessionId: 'session-1',
+      bytes: 5,
+      warnings: [],
+    })
+  })
+
+  it('appends Enter to --text only with --enter', async () => {
+    const f = fixture({
+      handlers: { 'terminal.send': payload => ({ nodeId: payload.nodeId, sessionId: 's' }) },
+      nodeGets: [running],
+    })
+    expect(await run(['terminal', 'send', '--node', ID, '--text', 'ls', '--enter'], f.io)).toBe(0)
+    expect(f.requests.find(r => r.id === 'terminal.send')?.payload.data).toBe('ls\r')
+  })
+
+  it('presents a lineage refusal with exit 4 and says nothing was sent', async () => {
+    const f = fixture({
+      nodeGets: [running],
+      handlers: {
+        'terminal.send': () =>
+          failure(200, {
+            code: 'common.forbidden',
+            details: {
+              reason: 'operation_denied',
+              refusal: 'not_created_by_caller',
+              message: 'You can type only into terminals that you or agents you started created.',
+            },
+          }),
+      },
+    })
+    expect(await run(['terminal', 'send', '--node', ID, '--text', 'x', '-o', 'json'], f.io)).toBe(4)
+    expect(f.error().message).toContain('Nothing was sent.')
+    expect(f.error().hint).toContain('opencove terminal run')
+  })
+
+  it('points to agent prompt when the terminal runs an agent', async () => {
+    const f = fixture({
+      nodeGets: [running],
+      handlers: {
+        'terminal.send': () =>
+          failure(200, {
+            code: 'node.unsupported_operation',
+            debugMessage: 'This terminal is running an agent.',
+            details: {
+              reason: 'hosts_agent',
+              refusal: 'hosts_agent',
+              message: 'This terminal is running an agent.',
+            },
+          }),
+      },
+    })
+    expect(await run(['terminal', 'send', '--node', ID, '--text', 'x', '-o', 'json'], f.io)).toBe(1)
+    expect(f.error().hint).toBe(`opencove agent prompt --node ${ID} --text "<message>"`)
+  })
+
+  it('rejects unknown keys and missing input before sending', async () => {
+    const f = fixture({ nodeGets: [running] })
+    expect(await run(['terminal', 'send', '--node', ID, '--keys', 'hyper'], f.io)).toBe(2)
+    expect(await run(['terminal', 'send', '--node', ID], f.io)).toBe(2)
+    expect(f.calls('terminal.send')).toBe(0)
+  })
+})
+
+describe('terminal stop', () => {
+  it('is a no-op on a terminal that already exited', async () => {
+    const f = fixture({ nodeGets: [exited(0)] })
+    expect(await run(['terminal', 'stop', '--node', ID], f.io)).toBe(0)
+    expect(JSON.parse(f.out())).toMatchObject({ changed: false, state: 'exited' })
+    expect(f.calls('session.stopNode')).toBe(0)
+  })
+
+  it('stops the bound session and keeps the window', async () => {
+    const f = fixture({ nodeGets: [running, running, exited(129)] })
+    expect(await run(['terminal', 'stop', '--node', ID], f.io)).toBe(0)
+    expect(f.requests.find(r => r.id === 'session.stopNode')?.payload).toEqual({
+      nodeId: ID,
+      sessionId: 'session-1',
+    })
+    expect(JSON.parse(f.out())).toMatchObject({ changed: true, state: 'exited', exitCode: 129 })
+    expect(f.calls('node.delete')).toBe(0)
+  })
+})

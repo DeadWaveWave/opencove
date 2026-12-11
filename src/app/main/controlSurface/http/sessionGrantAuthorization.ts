@@ -2,20 +2,39 @@ import { getControlSurfaceOperation } from '../../../../shared/contracts/control
 import { operationReach } from '../../../../shared/contracts/controlSurface/operationReach'
 import { createAppErrorDescriptor } from '../../../../shared/errors/appError'
 import { canvasUnreachableDetails } from '../../../../shared/errors/canvasReachError'
-import { sessionGrantRule } from './sessionGrantPolicy'
+import { operationClass } from './operationClasses'
+import { sessionGrantRule, type GrantDenialRequirement } from './sessionGrantPolicy'
 import type { SessionGrant } from './sessionGrantRegistry'
+import type { GrantControl } from './sessionGrantControlLevel'
 
 type GrantAuthority = Pick<SessionGrant, 'tier' | 'delegated'>
+type Denial = { reason: string; requires?: GrantDenialRequirement; canvas?: true }
+
+const COLLABORATOR: GrantControl = { level: 'collaborator', setting: null }
+
+/** An Operator setting does not reach this caller: say why instead of pointing at Settings. */
+function scopedReason(denied: Denial, control: GrantControl): string {
+  return denied.requires === 'operator_level' && control.setting === 'operator'
+    ? 'it needs the Operator agent control level, which applies only to an agent running on a canvas this Worker owns; this session stays at Collaborator, so a person can do this in OpenCove'
+    : denied.reason
+}
 
 /** Policy denials keep their own reason; reach is checked last, so it never hides one. */
-function denial(id: string, grant: GrantAuthority): { reason: string; canvas?: true } | null {
-  const rule = sessionGrantRule(id)
+function denial(id: string, grant: GrantAuthority, control: GrantControl): Denial | null {
+  const rule = sessionGrantRule(id, control.level)
   const op = getControlSurfaceOperation(id)
   if (rule.access === 'deny') {
-    return { reason: rule.reason }
+    return { reason: rule.reason, requires: rule.requires }
   }
-  if (!op || op.scope === 'admin' || id.startsWith('worker.') || id.startsWith('auth.')) {
-    return { reason: 'this action requires a human decision in OpenCove' }
+  // Ceiling independent of the class table: admin operations are reachable only as an
+  // Operator-level configure operation, and Worker or web-auth administration never.
+  if (
+    !op ||
+    id.startsWith('worker.') ||
+    id.startsWith('auth.') ||
+    (op.scope === 'admin' && operationClass(id) !== 'configure')
+  ) {
+    return { reason: 'this action requires a human decision in OpenCove', requires: 'person' }
   }
   if (grant.tier === 'read' && op.scope !== 'read') {
     return { reason: 'this credential permits read-only operations' }
@@ -26,21 +45,33 @@ function denial(id: string, grant: GrantAuthority): { reason: string; canvas?: t
   return null
 }
 
-export function sessionGrantAccess(id: string, grant: GrantAuthority) {
-  const denied = denial(id, grant)
+export function sessionGrantAccess(
+  id: string,
+  grant: GrantAuthority,
+  control: GrantControl = COLLABORATOR,
+) {
+  const denied = denial(id, grant, control)
   if (denied) {
-    return { access: 'denied' as const, reason: denied.reason }
+    return { access: 'denied' as const, reason: scopedReason(denied, control) }
   }
-  const rule = sessionGrantRule(id)
+  const rule = sessionGrantRule(id, control.level)
   return rule.access === 'constrained'
     ? { access: 'constrained' as const, reason: rule.reason, rejectedFields: rule.rejectedFields }
     : { access: 'allowed' as const }
 }
-export function sessionGrantAllowsOperation(id: string, grant: GrantAuthority): boolean {
-  return denial(id, grant) === null
+export function sessionGrantAllowsOperation(
+  id: string,
+  grant: GrantAuthority,
+  control: GrantControl = COLLABORATOR,
+): boolean {
+  return denial(id, grant, control) === null
 }
-export function sessionGrantDeniedError(id: string, grant: GrantAuthority) {
-  const denied = denial(id, grant)
+export function sessionGrantDeniedError(
+  id: string,
+  grant: GrantAuthority,
+  control: GrantControl = COLLABORATOR,
+) {
+  const denied = denial(id, grant, control)
   if (denied?.canvas) {
     return createAppErrorDescriptor('common.forbidden', { details: canvasUnreachableDetails(id) })
   }
@@ -48,7 +79,9 @@ export function sessionGrantDeniedError(id: string, grant: GrantAuthority) {
     details: {
       reason: 'operation_denied',
       operationId: id,
-      message: `${id} is not available to agent terminals: ${sessionGrantAccess(id, grant).reason}.`,
+      operationClass: operationClass(id),
+      ...(denied?.requires ? { requires: denied.requires } : {}),
+      message: `${id} is not available to agent terminals: ${sessionGrantAccess(id, grant, control).reason}.`,
     },
   })
 }

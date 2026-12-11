@@ -8,6 +8,7 @@ import type {
   TerminalSessionStateEvent,
 } from '../../contracts/dto'
 import type { AgentSessionIdentityObservation } from '../../contracts/dto/agentSessionIdentityObservation'
+import type { ResidentContext, ResidentContextSettings } from './residentContext'
 
 export interface AgentHookEnvelope extends PromptSubmissionEvidence {
   claudeSessionId?: string
@@ -35,10 +36,13 @@ export interface AgentHookChannel extends ClaudeTranscriptPort, ClaudeBindingEvi
   start: () => Promise<void>
   reserveSpawn: (options?: {
     environment?: Readonly<NodeJS.ProcessEnv>
-    residentContext?: 'canvas' | 'none'
+    residentContext?: ResidentContext
     isInvocationCurrent?: () => boolean
   }) => Promise<AgentHookSpawnReservation>
-  setResidentContextEnabled?: (resolve: () => Promise<boolean>) => void
+  /** Resolves the executing Worker's setting: `null` is Off; a throw skips the guidance. */
+  setResidentContextSettings?: (resolve: () => Promise<ResidentContextSettings | null>) => void
+  /** Launch-time primer for providers that apply it in-process (Pi). Never throws; `null` skips. */
+  resolveResidentPrimer?: (residentContext: ResidentContext | undefined) => Promise<string | null>
   onState: (listener: (event: TerminalSessionStateEvent) => void) => () => void
   onMetadata: (listener: (event: TerminalSessionMetadataEvent) => void) => () => void
   disposeSession: (sessionId: string) => void

@@ -1,15 +1,22 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runInNewContext } from 'node:vm'
-import { piAgentStatusExtensionSource } from '../../../src/contexts/agent/infrastructure/providers/pi/PiAgentStatusExtension'
+import {
+  piAgentExtensionSourceWithPrimer,
+  piAgentStatusExtensionSource,
+} from '../../../src/contexts/agent/infrastructure/providers/pi/PiAgentStatusExtension'
+import { TEST_RESIDENT_PRIMER } from '../../support/residentIdentity'
 
-function harness(envOverrides: Record<string, string | undefined> = {}) {
+function harness(
+  envOverrides: Record<string, string | undefined> = {},
+  source = piAgentStatusExtensionSource,
+) {
   const requests: {
     body: Record<string, unknown>
     finish: () => void
     destroy: ReturnType<typeof vi.fn>
   }[] = []
-  const handlers = new Map<string, (event: Record<string, unknown>, ctx: unknown) => void>()
+  const handlers = new Map<string, (event: Record<string, unknown>, ctx: unknown) => unknown>()
   let fileExists = false
   let idle = true
   let sessionId = 'a'
@@ -61,9 +68,7 @@ function harness(envOverrides: Record<string, string | undefined> = {}) {
       return req
     }),
   }
-  const code = piAgentStatusExtensionSource
-    .replace(/^import .*$/gm, '')
-    .replace('export default', 'globalThis.factory =')
+  const code = source.replace(/^import .*$/gm, '').replace('export default', 'globalThis.factory =')
   const sandbox = runInNewContext(code + '; globalThis', context)
   const load = () => sandbox.factory({ on: (name: string, handler) => handlers.set(name, handler) })
   const ctx = {
@@ -103,6 +108,51 @@ afterEach(() => {
 })
 
 describe('launch-scoped Pi status extension', () => {
+  it('appends the embedded primer to the chained system prompt of every turn', async () => {
+    vi.useFakeTimers()
+    const h = harness({}, piAgentExtensionSourceWithPrimer(TEST_RESIDENT_PRIMER))
+    h.emit('session_start', { reason: 'startup' })
+    for (const turn of ['first', 'second']) {
+      expect(h.emit('before_agent_start', { systemPrompt: `Base ${turn}`, prompt: 'hi' })).toEqual({
+        systemPrompt: `Base ${turn}\n\n${TEST_RESIDENT_PRIMER}`,
+      })
+    }
+    // Pi's documented contract: a missing or foreign-shaped prompt is left untouched.
+    expect(h.emit('before_agent_start', {})).toBeUndefined()
+    await flush()
+    h.requests[0].finish()
+    await flush()
+    expect(h.requests.at(-1)?.body.state).toBe('working')
+    h.emit('session_shutdown')
+    expect(h.emit('before_agent_start', { systemPrompt: 'Base' })).toBeUndefined()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('returns nothing from before_agent_start without a primer or credentials', () => {
+    vi.useFakeTimers()
+    const plain = harness()
+    plain.emit('session_start')
+    expect(plain.emit('before_agent_start', { systemPrompt: 'Base' })).toBeUndefined()
+    plain.emit('session_shutdown')
+    const unauthenticated = harness(
+      { OPENCOVE_PI_HOOK_TOKEN: undefined },
+      piAgentExtensionSourceWithPrimer(TEST_RESIDENT_PRIMER),
+    )
+    expect(unauthenticated.emit('before_agent_start', { systemPrompt: 'Base' })).toBeUndefined()
+  })
+
+  it('embeds the primer as inert string data', () => {
+    const tricky = 'a\'b"c`d${e}\\f\u2028g\u2029h</script>'
+    const h = harness({}, piAgentExtensionSourceWithPrimer(tricky))
+    h.emit('session_start')
+    expect(h.emit('before_agent_start', { systemPrompt: 'Base' })).toEqual({
+      systemPrompt: `Base\n\n${tricky}`,
+    })
+    expect(piAgentExtensionSourceWithPrimer(null)).toBe(piAgentStatusExtensionSource)
+    expect(piAgentStatusExtensionSource).toContain('/* opencove:resident-primer */ null')
+    h.emit('session_shutdown')
+  })
+
   it('keeps the agent_end idle-check handler for Pi releases without agent_settled', () => {
     expect(piAgentStatusExtensionSource).toContain("pi.on('agent_end', (_event, ctx) => {")
     expect(piAgentStatusExtensionSource).toContain("pi.on('agent_settled', (_event, ctx) => {")

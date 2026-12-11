@@ -29,6 +29,8 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
   // New installs ask before agents run commands or change files; see LEGACY_AGENT_FULL_ACCESS.
   agentFullAccess: false,
   agentResidentContext: 'suggest',
+  // A new install lets canvas agents configure OpenCove; see normalizeAgentControlLevel.
+  agentControlLevel: 'operator',
   codexReuseRunningAppServer: false,
   defaultTerminalProfileId: null,
   agentExecutablePathOverrideByProvider: DEFAULT_AGENT_EXECUTABLE_PATH_OVERRIDE_BY_PROVIDER,

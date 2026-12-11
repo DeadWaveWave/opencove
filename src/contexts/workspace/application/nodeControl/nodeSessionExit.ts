@@ -1,4 +1,5 @@
 import { planAgentSessionExit } from '../../../agent/domain'
+import { planTerminalSessionExit } from '../../../terminal/domain'
 import {
   isNodeControlRevisionConflict,
   type NodeControlAppState,
@@ -28,9 +29,10 @@ function planExits(
       if (!exit || exit.sessionId === '') {
         return node
       }
-      const plan = planAgentSessionExit(node, exit)
+      // One exit, one holder: an agent's lifecycle or a terminal's run record.
+      const plan = planAgentSessionExit(node, exit) ?? planTerminalSessionExit(node, exit)
       if (!plan) {
-        // The holder is a terminal or an agent past its run: nothing is left to record, and
+        // The holder is past its run (an ended agent or terminal): nothing is left to record, and
         // waiting for another binding would never apply it.
         outcomes.set(exit.sessionId, outcomes.get(exit.sessionId) ?? 'already_terminal')
         return node
@@ -54,7 +56,7 @@ function planExits(
 }
 
 /**
- * Records PTY exits of agent sessions in durable state with revision CAS. Nothing is written when
+ * Records PTY exits of agent and terminal sessions in durable state with revision CAS. Nothing is written when
  * no exit applies, so a replayed or stale exit leaves the revision untouched.
  */
 export async function recordAgentSessionExits(options: {

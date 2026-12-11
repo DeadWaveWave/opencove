@@ -12,7 +12,9 @@ import {
   requireNodeControlState,
   type NodeControlAppStateStore,
   type NodeControlNode,
+  type NodeControlWorkspace,
 } from './nodeControlState'
+import { guardNodeLayout } from './nodeLayoutGuard'
 import { resolvePlacement, workspaceWithNode } from './nodeCreatePlacement'
 import { resolveCreateFrame } from './nodeDataFactory'
 import { toCanvasNodeDetail } from './nodeDtos'
@@ -97,6 +99,7 @@ export async function commitCreatedNode(options: {
       spaceId,
       Boolean(options.input.near),
     )
+    const warnings = guardCreatedNodeLayout(current.workspace, inserted, options.input, node)
     const workspace =
       options.taskNodeId === undefined
         ? inserted
@@ -120,9 +123,15 @@ export async function commitCreatedNode(options: {
         spaceId,
         node: (
           await projectNodeLineages(options.store, [
-            toCanvasNodeDetail({ node, workspace, spaceId }),
+            toCanvasNodeDetail({
+              node,
+              workspace,
+              spaceId,
+              observeTerminalRun: options.store.observeTerminalRun,
+            }),
           ])
         )[0],
+        ...(warnings.length ? { warnings } : {}),
       }
     }
     if (!isNodeControlRevisionConflict(result.error) || attempt === 2) {
@@ -130,6 +139,27 @@ export async function commitCreatedNode(options: {
     }
   }
   throw new Error('Node creation persistence attempts exhausted.')
+}
+
+const finite = (value: unknown) => typeof value === 'number' && Number.isFinite(value)
+
+/** Explicit x/y are the caller's geometry; every other creation uses automatic placement. */
+export function guardCreatedNodeLayout(
+  before: NodeControlWorkspace,
+  after: NodeControlWorkspace,
+  input: CreateNodeInput,
+  node: Pick<NodeControlNode, 'id' | 'kind'>,
+) {
+  return guardNodeLayout({
+    before,
+    after,
+    explicit: finite(input.frame?.x) || finite(input.frame?.y),
+    allowOverlap: input.allowOverlap,
+    next: spaceIds => [
+      ...spaceIds.slice(0, 1).map(id => `opencove node create ${node.kind} --space ${id}`),
+      `opencove node create ${node.kind}${input.space?.kind === 'spaceId' ? ` --space ${input.space.spaceId}` : ''} --allow-overlap`,
+    ],
+  })
 }
 
 /** An unknown write outcome must not tear down a session that may already belong to a window. */

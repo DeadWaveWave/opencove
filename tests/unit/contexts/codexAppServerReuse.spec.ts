@@ -1,3 +1,4 @@
+import { TEST_RESIDENT_IDENTITY } from '../../support/residentIdentity'
 import { createTestAgentLaunchArtifactRoot } from '../../support/agentLaunchArtifactRoot'
 import { EventEmitter } from 'node:events'
 import { connect } from 'node:net'
@@ -67,7 +68,7 @@ describe.skipIf(process.platform === 'win32').each(['HOME', 'CODEX_HOME'])(
             model: null,
             resumeSessionId: null,
             workspaceDirectory: '/tmp/workspace',
-            residentContext: 'canvas',
+            residentContext: TEST_RESIDENT_IDENTITY,
             agentFullAccess: false,
             codexReuseRunningAppServer: reuse,
             environment: homeSource === 'CODEX_HOME' ? { CODEX_HOME: codexHome } : {},
@@ -91,7 +92,7 @@ describe.skipIf(process.platform === 'win32').each(['HOME', 'CODEX_HOME'])(
           plan.onStarted?.('pty-codex')
           expect(commit).toHaveBeenCalledExactlyOnceWith('pty-codex')
           expect(vi.mocked(channel.reserveSpawn).mock.calls).toEqual(
-            skipped ? [[]] : [[{ residentContext: 'canvas' }]],
+            skipped ? [[]] : [[{ residentContext: TEST_RESIDENT_IDENTITY }]],
           )
         } finally {
           artifacts.seal()

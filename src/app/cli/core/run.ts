@@ -7,14 +7,20 @@ import { listLimitNotice, cappedListNotice } from './listOutput'
 import { promptValidationPresentation } from '../../../shared/errors/agentPromptError'
 import { commands } from '../commands'
 import { getControlSurfaceOperation } from '../../../shared/contracts/controlSurface/operations'
-import { commandWords, globalArgv, globals, parseCommand, suggest } from './args'
+import { commandWords, globalArgv, globals, parseCommand } from './args'
+import {
+  knownGroupDepth,
+  looseArgs,
+  resolveCommandPath,
+  unknownCommandError,
+} from './commandResolution'
 import { CliError, inputErrorMessage, printError, usage, validationError } from './errors'
 import { resolveConnection } from './context'
 import { invoke } from './transport'
 import { get, rawRenderSpec, render, validateRenderOptions } from './render'
 import { help } from './help'
 import type { CliIo } from './io'
-import type { OperationId } from './command'
+import type { Command, OperationId } from './command'
 import { version } from '../../../../package.json'
 import { resolveSelectors } from './selectors'
 import { requireNodeNearPlacement } from './nodeNearPlacement'
@@ -51,7 +57,9 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
   try {
     const specs = { ...globals, ...Object.assign({}, ...commands.map(c => c.options)) }
     const words = commandWords(argv, specs)
-    const command = commands.find(c => c.path.every((part, i) => words[i] === part))
+    // Resolve the command before parsing its options: an unknown command is reported as such,
+    // never as an unknown option of a command that does not exist.
+    const command = resolveCommandPath(commands, words)
     promptCommand = words[0] === 'agent' && words[1] === 'prompt'
     const globalOptions = await parseCommand(
       globalArgv(argv, specs),
@@ -59,6 +67,7 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
         path: command?.path ?? [],
         summary: '',
         connect: false,
+        ...(command?.options?.timeout ? { options: { timeout: command.options.timeout } } : {}),
         ...(words[0] === 'agent' && words[1] === 'prompt'
           ? { operation: 'agent.prompt' as const }
           : {}),
@@ -67,31 +76,28 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
     )
     json = globalOptions.options.output === 'json'
     if (!command) {
-      const parsed = await parseCommand(argv, { path: words, summary: '', connect: false }, io)
-      json = parsed.options.output === 'json'
-      if (parsed.options.version) {
+      if (globalOptions.options.version) {
         io.stdout.write(version + '\n')
         return 0
       }
-      if (
-        !words.length ||
-        (parsed.options.help && commands.some(c => words.every((p, i) => c.path[i] === p)))
-      ) {
-        io.stdout.write(help(commands, words))
+      if (!words.length) {
+        // The root keeps strict parsing: "opencove --bogus" is an unknown option of opencove.
+        const parsed = await parseCommand(argv, { path: [], summary: '', connect: false }, io)
+        io.stdout.write(help(commands, []))
         return parsed.options.help ? 0 : 2
       }
-      usage(
-        `Unknown command "${words.join(' ')}" for opencove.`,
-        [
-          suggest(words.join(' '), [
-            ...new Set(
-              commands.flatMap(c => c.path.map((_, i) => c.path.slice(0, i + 1).join(' '))),
-            ),
-          ]),
-          `Run "opencove${commands.some(c => c.path[0] === words[0]) ? ' ' + words[0] : ''} --help" to see its commands.`,
-        ]
-          .filter(Boolean)
-          .join(' '),
+      if (words[0] === 'help') {
+        return await helpWord(argv, words.slice(1), io)
+      }
+      if (globalOptions.options.help && knownGroupDepth(commands, words) === words.length) {
+        io.stdout.write(help(commands, words))
+        return 0
+      }
+      throw unknownCommandError(
+        commands,
+        words,
+        pathLength => looseArgs(argv, specs, pathLength),
+        new Set(Object.keys(globals)),
       )
     }
     const args = await parseCommand(argv, command, io)
@@ -268,7 +274,12 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
               callOptions?.timeoutMs ??
               (operationId === 'agent.prompt'
                 ? Number((payload as { timeoutMs?: number }).timeoutMs ?? 15000) + 5000
-                : Number(args.options.timeout ?? command.timeoutMs ?? 20000)),
+                : Number(
+                    args.options['request-timeout'] ??
+                      args.options.timeout ??
+                      command.timeoutMs ??
+                      20000,
+                  )),
             fetch: io.fetch,
             signal: callOptions?.signal ?? io.signal,
             errorTargets: command.errorTargets,
@@ -379,5 +390,37 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
     return cliError.exitCode
   } finally {
     scope?.dispose()
+  }
+}
+
+/**
+ * "opencove help [words]" prints what "opencove [words] --help" prints; a single word that is a
+ * bundled skill topic and not a command prints that topic, like "opencove skill <topic>".
+ */
+async function helpWord(argv: string[], words: string[], io: CliIo): Promise<number> {
+  const command = resolveCommandPath(commands, words)
+  if (!words.length || knownGroupDepth(commands, words) === words.length || command) {
+    io.stdout.write(help(commands, command ? command.path : words))
+    return 0
+  }
+  const skill = resolveCommandPath(commands, ['skill'])
+  if (skill && words.length === 1 && isSkillTopic(skill, words[0], io)) {
+    const at = argv.indexOf('help')
+    return run([...argv.slice(0, at), 'skill', ...argv.slice(at + 1)], io)
+  }
+  throw unknownCommandError(
+    commands,
+    words,
+    pathLength => ({ options: {}, positionals: words.slice(pathLength) }),
+    new Set(Object.keys(globals)),
+  )
+}
+
+function isSkillTopic(skill: Command, topic: string, io: CliIo): boolean {
+  try {
+    skill.validateBeforeConnect?.({ options: {}, positionals: [topic] }, io.env)
+    return true
+  } catch {
+    return false
   }
 }

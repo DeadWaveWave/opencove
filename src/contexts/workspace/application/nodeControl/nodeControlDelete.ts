@@ -38,28 +38,7 @@ export async function deleteNodeForNodeControl(options: {
     replaceNodeControlWorkspace(state, nextWorkspace),
     expectedRevision,
   )
-  const cleanup = { attempted: false, ok: true }
-
-  if (matched.node.sessionId && !managed) {
-    cleanup.attempted = true
-    await Promise.resolve(options.runtime.killSession(matched.node.sessionId)).catch(() => {
-      cleanup.ok = false
-    })
-  }
-
-  if (matched.node.kind === 'website' && options.runtime.closeWebsiteNode) {
-    cleanup.attempted = true
-    await Promise.resolve(options.runtime.closeWebsiteNode(matched.node.id)).catch(() => {
-      cleanup.ok = false
-    })
-  }
-
-  if (matched.node.kind === 'plugin' && options.runtime.closePluginNode) {
-    cleanup.attempted = true
-    await Promise.resolve(options.runtime.closePluginNode(matched.node.id)).catch(() => {
-      cleanup.ok = false
-    })
-  }
+  const cleanup = await stopRemovedNodeRuntime(matched.node, managed, options.runtime)
 
   return {
     revision,
@@ -70,7 +49,42 @@ export async function deleteNodeForNodeControl(options: {
   }
 }
 
-function removeNodeWithRelations(
+/**
+ * Stop what a removed node was running, the same way for every removal (node delete, Space
+ * archive). Failures are reported, never thrown: the node is already gone from the document.
+ */
+export async function stopRemovedNodeRuntime(
+  node: NodeControlNode,
+  managed: boolean,
+  runtime: Pick<NodeControlRuntimeDeps, 'killSession' | 'closeWebsiteNode' | 'closePluginNode'>,
+): Promise<{ attempted: boolean; ok: boolean }> {
+  const cleanup = { attempted: false, ok: true }
+
+  if (node.sessionId && !managed) {
+    cleanup.attempted = true
+    await Promise.resolve(runtime.killSession(node.sessionId)).catch(() => {
+      cleanup.ok = false
+    })
+  }
+
+  if (node.kind === 'website' && runtime.closeWebsiteNode) {
+    cleanup.attempted = true
+    await Promise.resolve(runtime.closeWebsiteNode(node.id)).catch(() => {
+      cleanup.ok = false
+    })
+  }
+
+  if (node.kind === 'plugin' && runtime.closePluginNode) {
+    cleanup.attempted = true
+    await Promise.resolve(runtime.closePluginNode(node.id)).catch(() => {
+      cleanup.ok = false
+    })
+  }
+
+  return cleanup
+}
+
+export function removeNodeWithRelations(
   workspace: NodeControlWorkspace,
   target: NodeControlNode,
   now: Date,

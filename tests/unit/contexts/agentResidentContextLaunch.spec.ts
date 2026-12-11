@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { TEST_RESIDENT_IDENTITY } from '../../support/residentIdentity'
 import { createTestAgentLaunchArtifactRoot } from '../../support/agentLaunchArtifactRoot'
 import { expect, it, vi } from 'vitest'
 import {
@@ -15,7 +16,12 @@ import type { ControlSurfaceContext } from '../../../src/app/main/controlSurface
 it('uses trusted local canvas identity and rejects cwd-only and delegated remote identity', async () => {
   expect(localCanvasResidentContext()).toBe('none')
   const identity = { projectId: 'p', spaceId: 's', nodeId: 'n' }
-  expect(canvasSpawnIdentity.run(identity, localCanvasResidentContext)).toBe('canvas')
+  // IDs only: the resident context carries no titles or other user-controlled text.
+  expect(canvasSpawnIdentity.run(identity, localCanvasResidentContext)).toEqual({
+    nodeId: 'n',
+    spaceId: 's',
+    projectId: 'p',
+  })
   const delegated = await resolveCanvasSpawnIdentity(
     { requestAuth: { kind: 'bearer' } } as ControlSurfaceContext,
     { workerSpawnIdentity: identity },
@@ -26,12 +32,12 @@ it('uses trusted local canvas identity and rejects cwd-only and delegated remote
 })
 
 it.each([
-  ['claude', 'linux', true, 'canvas'],
-  ['codex', 'linux', true, 'canvas'],
+  ['claude', 'linux', true, TEST_RESIDENT_IDENTITY],
+  ['codex', 'linux', true, TEST_RESIDENT_IDENTITY],
   ['codex', 'linux', false, 'none'],
   ['codex', 'win32', true, null],
 ] as const)(
-  '%s %s lifecycle=%s reserves context=%s',
+  '%s %s lifecycle=%s reserves context=%o',
   async (provider, platform, lifecycle, expected) => {
     const reserve = vi.fn(async () => ({
       env: {},
@@ -62,7 +68,7 @@ it.each([
           })
     try {
       await contribution.hookInjection.prepareHookInjection({
-        residentContext: 'canvas',
+        residentContext: TEST_RESIDENT_IDENTITY,
         workspaceDirectory: '/tmp',
         artifacts,
       })

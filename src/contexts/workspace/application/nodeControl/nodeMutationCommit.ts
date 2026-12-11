@@ -12,6 +12,8 @@ export type NodeMutationAuthority = { projectId: string; nodeId: string | null }
 export async function commitNodeMutation<T>(options: {
   store: NodeControlAppStateStore
   assertActive?: () => void
+  /** Only for a plan that deliberately removes the last project, as the GUI's remove does. */
+  allowEmptyWorkspaceOverwrite?: boolean
   plan: (
     state: NodeControlAppState,
   ) => { state: NodeControlAppState; value: T } | Promise<{ state: NodeControlAppState; value: T }>
@@ -26,7 +28,10 @@ export async function commitNodeMutation<T>(options: {
     const plan = await options.plan(state)
     options.assertActive?.()
     // eslint-disable-next-line no-await-in-loop
-    const result = await options.store.writeAppState(plan.state, { expectedRevision })
+    const result = await options.store.writeAppState(plan.state, {
+      expectedRevision,
+      ...(options.allowEmptyWorkspaceOverwrite ? { allowEmptyWorkspaceOverwrite: true } : {}),
+    })
     if (result.ok) {
       // eslint-disable-next-line no-await-in-loop -- Preserve the existing store revision fallback.
       const revision = result.revision ?? (await options.store.readAppStateRevision())

@@ -2,9 +2,17 @@ import { taskNoteCommands } from './taskNotes'
 import { treeCommand } from './tree'
 import { eventsCommand } from './events'
 import { spaceUpdateCommand } from './spaceUpdate'
+import { canvasArrangeCommand } from './canvasArrange'
 import { spaceCreateCommand } from './spaces'
-import { projectAddCommand } from './projects'
+import {
+  projectAddCommand,
+  projectGetCommand,
+  projectRemoveCommand,
+  projectRenameCommand,
+} from './projects'
+import { spaceArchiveCommand, spaceMoveCommand } from './spaceLifecycle'
 import { agentStopCommand } from './agentStop'
+import { activityListCommand } from './activity'
 import { operationAccessCatalog, operationAccessInfo } from './operationAccessCatalog'
 import { agentHistoryClearCommand } from './agentHistory'
 import type { GetSpaceResult } from '../../../shared/contracts/dto'
@@ -21,6 +29,7 @@ import { ptyAttach } from './pty'
 import { pluginCommands } from './plugins'
 import { remoteCommands } from './remote'
 import { filesystemCommands } from './filesystem'
+import { settingsCommands } from './settings'
 import * as z from 'zod'
 import {
   CONTROL_SURFACE_OPERATIONS,
@@ -30,19 +39,33 @@ import { defineCommand, type Command, type CommandContext } from '../core/comman
 import { unknownOperation } from '../core/operationErrors'
 import { CliError } from '../core/errors'
 import { nodeCommands, stringOption } from './nodes'
+import { nodeUpdateCommand } from './nodeUpdate'
+import { nodeMoveCommand } from './nodeMove'
+import { terminalCommands } from './terminal'
 export const commands: Command[] = [
   eventsCommand,
   spaceCreateCommand,
   spaceUpdateCommand,
+  spaceMoveCommand,
+  spaceArchiveCommand,
+  canvasArrangeCommand,
   projectAddCommand,
+  projectGetCommand,
+  projectRenameCommand,
+  projectRemoveCommand,
   ...identityCommands,
   agentPromptCommand,
   agentStopCommand,
+  activityListCommand,
   agentDeliveryCommand,
   agentHistoryClearCommand,
   ...agentQueryCommands,
   skillCommand,
   ...nodeCommands,
+  // After every "node update <kind>": the runner picks the first path matching the leading words.
+  nodeUpdateCommand,
+  nodeMoveCommand,
+  ...terminalCommands,
   ...taskNoteCommands,
   treeCommand,
   ...lifecycleCommands,
@@ -50,6 +73,7 @@ export const commands: Command[] = [
   ...pluginCommands,
   ...remoteCommands,
   ...filesystemCommands,
+  ...settingsCommands,
   ...(
     [
       ['ping', 'system.ping'],
@@ -242,6 +266,7 @@ export const commands: Command[] = [
         'reason',
         'policyVersion',
         'rejectedFields',
+        'class',
       ],
       columns: ['id', 'kind', 'contract', 'cliCommand', 'scope', 'access'],
     },
@@ -270,6 +295,7 @@ export const commands: Command[] = [
         'reason',
         'policyVersion',
         'rejectedFields',
+        'class',
       ],
       { $schema: 'https://json-schema.org/draft/2020-12/schema' },
     ),

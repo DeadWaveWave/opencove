@@ -53,10 +53,18 @@ export function normalizeCreateWorktreePayload(payload: unknown): CreateWorktree
     })
   }
 
-  return {
-    spaceId,
-    name: normalizeOptionalString(payload.name),
+  const name = normalizeOptionalString(payload.name)
+  const base = normalizeOptionalString(payload.base)
+  const branch = normalizeOptionalString(payload.branch)
+  if (branch && (name || base)) {
+    throw createAppError('common.invalid_input', {
+      debugMessage:
+        'worktree.create: branch checks out an existing branch and cannot be combined with name or base.',
+    })
   }
+
+  // Absent optional fields stay absent: a payload without them normalizes exactly as before.
+  return { spaceId, name, ...(base ? { base } : {}), ...(branch ? { branch } : {}) }
 }
 
 export function normalizeArchiveWorktreePayload(payload: unknown): ArchiveWorktreeInput {

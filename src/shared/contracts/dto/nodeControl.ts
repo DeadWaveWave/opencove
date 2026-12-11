@@ -4,6 +4,7 @@ import type { AgentProviderId } from './agent'
 import type { AppErrorDescriptor } from './error'
 import type { TerminalRuntimeKind } from './terminal'
 import type { WebsiteWindowSessionMode } from './websiteWindow'
+import type { LabelColor } from '../../types/labelColor'
 
 export type ManagedCanvasNodeKind = 'note' | 'task' | 'website' | 'agent' | 'terminal'
 
@@ -57,6 +58,19 @@ export interface CompactNodeDataDto {
   url?: string
 }
 
+export type TerminalRunState = 'running' | 'exited' | 'unknown'
+
+/** A terminal node's run record: durable end first, then what the Worker observes now. */
+export interface TerminalRunDto {
+  state: TerminalRunState
+  sessionId: string | null
+  exitCode: number | null
+  startedAt: string | null
+  endedAt: string | null
+  /** The command the terminal was created with; null for a shell or after a Worker restart. */
+  command: string | null
+}
+
 export interface CanvasNodeSummaryDto extends NodeLineageProjection {
   data?: CompactNodeDataDto
   id: string
@@ -69,6 +83,8 @@ export interface CanvasNodeSummaryDto extends NodeLineageProjection {
   sessionId?: string | null
   exitCode?: number
   endedAt?: string
+  /** Terminal nodes only, from node.list, node.get, node.create and node.update. */
+  terminal?: TerminalRunDto
 }
 
 export type CanvasNodeDetailDataDto =
@@ -112,6 +128,8 @@ export type CanvasNodeDetailDataDto =
 
 export interface CanvasNodeDetailDto extends CanvasNodeSummaryDto {
   data: CanvasNodeDetailDataDto
+  /** The node's own label color; absent when it follows its Space. */
+  labelColor?: LabelColor | 'none'
 }
 
 export interface ListNodesInput {
@@ -144,13 +162,19 @@ export interface CreateNodeInput {
   title?: string | null
   frame?: Partial<CanvasNodeFrameDto> | null
   data?: unknown
+  /** Accept explicit coordinates that make sibling Spaces overlap. */
+  allowOverlap?: boolean
 }
+
+/** Automatic placement could not avoid a new sibling-Space overlap. */
+export type NodeLayoutWarningDto = 'space_overlap'
 
 export interface CreateNodeResult {
   revision: number
   projectId: string
   spaceId: string | null
   node: CanvasNodeDetailDto
+  warnings?: NodeLayoutWarningDto[]
 }
 
 export interface UpdateNodeInput {
@@ -159,11 +183,50 @@ export interface UpdateNodeInput {
   title?: string | null
   frame?: Partial<CanvasNodeFrameDto> | null
   data?: unknown
+  /** `null` follows the Space color; `'none'` shows no color. */
+  labelColorOverride?: LabelColor | 'none' | null
+  allowOverlap?: boolean
 }
 
 export interface UpdateNodeResult {
   revision: number
   node: CanvasNodeDetailDto
+  warnings?: NodeLayoutWarningDto[]
+}
+
+export type MoveNodesDestination = { kind: 'space'; spaceId: string } | { kind: 'root' }
+
+export type MoveNodesPlacement =
+  | { kind: 'near'; nodeId: string }
+  | { kind: 'at'; x: number; y: number }
+
+export interface MoveNodesInput {
+  nodeIds: string[]
+  /** Omitted only with near placement: the reference's own container. */
+  to?: MoveNodesDestination
+  placement?: MoveNodesPlacement
+  allowOverlap?: boolean
+  dryRun?: boolean
+}
+
+export interface MovedNodeDto {
+  id: string
+  kind: ReadableCanvasNodeKind
+  title: string
+  fromSpaceId: string | null
+  spaceId: string | null
+  frame: CanvasNodeFrameDto
+  changed: boolean
+}
+
+export interface MoveNodesResult {
+  changed: boolean
+  dryRun: boolean
+  revision: number
+  projectId: string
+  spaceId: string | null
+  nodes: MovedNodeDto[]
+  warnings: NodeLayoutWarningDto[]
 }
 
 export interface DeleteNodeInput {

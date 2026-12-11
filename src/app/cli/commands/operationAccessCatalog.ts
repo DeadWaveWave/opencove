@@ -4,6 +4,8 @@ type Access = {
   reason?: string
   policyVersion: string
   rejectedFields?: Record<string, string>
+  /** Operation class (read, canvas, runtime, coordinate, configure, human, internal). */
+  class?: string
 }
 // Discovery is advisory; only a versioned Worker policy can claim caller access.
 export function operationAccessInfo(value: unknown, version?: unknown): Access | undefined {
@@ -40,6 +42,7 @@ export function operationAccessInfo(value: unknown, version?: unknown): Access |
     ...(typeof policy.reason === 'string' ? { reason: policy.reason } : {}),
     policyVersion,
     ...(rejectedFields ? { rejectedFields } : {}),
+    ...(typeof policy.class === 'string' ? { class: policy.class } : {}),
   }
 }
 

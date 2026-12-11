@@ -227,12 +227,43 @@ describe('agent exit recorder', () => {
     },
   )
 
-  it('does not record an exit for a terminal node', async () => {
+  it('records a terminal exit as its run record and leaves status alone', async () => {
     const f = setup([node('t', { kind: 'terminal', sessionId: 's-t', status: null })])
     f.recorder.observe({ sessionId: 's-t', exitCode: 1 })
     await f.recorder.drain()
+    expect(f.writes).toHaveLength(1)
+    expect(f.nodeById('t')).toMatchObject({
+      status: null,
+      exitCode: 1,
+      endedAt: NOW.toISOString(),
+    })
+  })
+
+  it('records a terminal exit that happened before node.create committed its binding', async () => {
+    const f = setup([])
+    f.recorder.observe({ sessionId: 's-fast', exitCode: 0 })
+    await f.recorder.drain()
     expect(f.writes).toHaveLength(0)
-    expect(f.nodeById('t').status).toBeNull()
+    f.addNode(node('t', { kind: 'terminal', sessionId: 's-fast', status: null }))
+    f.recorder.reconcile(f.state)
+    await f.recorder.drain()
+    expect(f.nodeById('t')).toMatchObject({ exitCode: 0, endedAt: NOW.toISOString() })
+  })
+
+  it('does not write over a terminal whose end is already recorded', async () => {
+    const f = setup([
+      node('t', {
+        kind: 'terminal',
+        sessionId: 's-t',
+        status: null,
+        exitCode: 3,
+        endedAt: '2026-11-29T09:00:00.000Z',
+      }),
+    ])
+    f.recorder.observe({ sessionId: 's-t', exitCode: 0 })
+    await f.recorder.drain()
+    expect(f.writes).toHaveLength(0)
+    expect(f.nodeById('t')).toMatchObject({ exitCode: 3 })
   })
 
   it('writes a duplicate exit once', async () => {

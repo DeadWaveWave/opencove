@@ -416,6 +416,7 @@ it('returns exit 6 for an ambiguous space locator and preserves server error', a
       message: 'Multiple spaces match this name',
       details: { ...details, space: { kind: 'spaceName', name: 'same-name' } },
       hint: 'Run "opencove space list" to find available targets.',
+      next: ['opencove space list'],
     },
   })
 })

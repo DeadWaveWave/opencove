@@ -3,7 +3,9 @@ import { tryManagedClaudeTestHook } from './http/managedClaudeTestHook'
 import { invokeCallerLifetime } from './http/invokeCallerLifetime'
 import type { AgentRunStateRegistry } from '../../../contexts/agent/application/AgentRunStateRegistry'
 import { isAgentRuntimeStream, serveAgentRuntimeEvents } from './http/agentRuntimeSse'
-import type { SessionGrantRegistry } from './http/sessionGrantRegistry'
+import type { SessionGrant, SessionGrantRegistry } from './http/sessionGrantRegistry'
+import { grantControlMatters, type GrantControl } from './http/sessionGrantControlLevel'
+import { grantActivityEntry, type GrantActivityLog } from './http/grantActivityLog'
 import {
   sessionGrantAllowsOperation,
   sessionGrantDeniedError,
@@ -40,6 +42,10 @@ export interface ControlSurfaceHttpRequestHandlerDeps {
   ctx: ControlSurfaceContext
   token: string
   sessionGrants?: SessionGrantRegistry
+  /** Current agent control level of a grant caller; must resolve to collaborator on failure. */
+  readGrantControl?: (grant: SessionGrant) => Promise<GrantControl>
+  /** Records grant refusals and admitted mutations; never fails a request. */
+  grantActivity?: Pick<GrantActivityLog, 'record'>
   webSessions: WebSessionManager
   controlSurface: ControlSurface
   getPersistenceStore: () => Promise<PersistenceStore>
@@ -69,6 +75,27 @@ function listenerServesWeb(role: ControlSurfaceHttpListenerOptions['role']): boo
 
 function requiresPrivateBearer(operationId: string): boolean {
   return operationId.startsWith('worker.')
+}
+
+function recordGrantActivity(
+  deps: ControlSurfaceHttpRequestHandlerDeps,
+  auth: RequestAuth,
+  request: { id: string; payload?: unknown },
+  result: { ok: boolean; error?: { code?: string; details?: unknown } },
+): void {
+  if (auth.kind !== 'session-grant' || !deps.grantActivity) {
+    return
+  }
+  const entry = grantActivityEntry({
+    auth,
+    operationId: request.id,
+    payload: request.payload,
+    result,
+    now: deps.ctx.now(),
+  })
+  if (entry) {
+    void deps.grantActivity.record(entry)
+  }
 }
 
 function sendForbidden(res: ServerResponse): void {
@@ -356,12 +383,17 @@ export function createControlSurfaceHttpRequestHandler(
         sendJson(res, 401, buildUnauthorizedResult())
         return
       }
-      if (auth.kind === 'session-grant' && !sessionGrantAllowsOperation(request.id, auth.grant)) {
-        sendJson(res, 403, {
-          __opencoveControlEnvelope: true,
-          ok: false,
-          error: sessionGrantDeniedError(request.id, auth.grant),
-        })
+      const requestAuth: RequestAuth =
+        auth.kind === 'session-grant' && deps.readGrantControl && grantControlMatters(request.id)
+          ? { ...auth, control: await deps.readGrantControl(auth.grant) }
+          : auth
+      if (
+        requestAuth.kind === 'session-grant' &&
+        !sessionGrantAllowsOperation(request.id, requestAuth.grant, requestAuth.control)
+      ) {
+        const error = sessionGrantDeniedError(request.id, requestAuth.grant, requestAuth.control)
+        recordGrantActivity(deps, requestAuth, request, { ok: false, error })
+        sendJson(res, 403, { __opencoveControlEnvelope: true, ok: false, error })
         return
       }
       if (
@@ -390,7 +422,7 @@ export function createControlSurfaceHttpRequestHandler(
         result = await deps.controlSurface.invoke(
           {
             ...deps.ctx,
-            requestAuth: auth,
+            requestAuth,
             signal: caller.signal,
             assertActive: caller.assertActive,
           },
@@ -399,6 +431,7 @@ export function createControlSurfaceHttpRequestHandler(
       } finally {
         caller.dispose()
       }
+      recordGrantActivity(deps, requestAuth, request, result)
       sendJson(res, 200, result)
     } catch (error) {
       sendJson(res, 400, {

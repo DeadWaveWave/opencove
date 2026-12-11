@@ -1,0 +1,260 @@
+import { setTimeout as delay } from 'node:timers/promises'
+import type {
+  CanvasNodeDetailDto,
+  GetNodeResult,
+  TerminalRunDto,
+} from '../../../shared/contracts/dto/nodeControl'
+import type { GetSessionPresentationSnapshotResult } from '../../../shared/contracts/dto/controlSurface'
+import type { CommandContext } from '../core/command'
+import { CliError } from '../core/errors'
+import { replayScreen } from '../core/screenReplay'
+
+export type TerminalNode = CanvasNodeDetailDto & { terminal: TerminalRunDto }
+
+/** The single-terminal result shape shared by get, run, wait and stop. */
+export function terminalResult(node: TerminalNode) {
+  const { terminal } = node
+  return {
+    node: { id: node.id, title: node.title, projectId: node.projectId, spaceId: node.spaceId },
+    sessionId: terminal.sessionId,
+    state: terminal.state,
+    exitCode: terminal.exitCode,
+    startedAt: terminal.startedAt,
+    endedAt: terminal.endedAt,
+    command: terminal.command,
+  }
+}
+
+export function workerLacksTerminalRuns(): CliError {
+  return new CliError(
+    'cli.unsupported',
+    5,
+    'The connected OpenCove Worker is older than this CLI and does not report terminal run state.',
+    'Restart or update OpenCove, then retry.',
+  )
+}
+
+function notATerminal(node: CanvasNodeDetailDto): CliError {
+  return new CliError(
+    'node.unsupported_operation',
+    1,
+    `${JSON.stringify(node.title)} is a ${node.kind} node, not a terminal.`,
+    `Run "opencove terminal list" to find terminals. For an agent window, use "opencove agent get --node ${node.id}" or "opencove agent read --node ${node.id}".`,
+  )
+}
+
+/** Proves the node is a terminal this Worker reports run state for. */
+export function asTerminalNode(node: CanvasNodeDetailDto): TerminalNode {
+  if (node.kind !== 'terminal') {
+    throw notATerminal(node)
+  }
+  if (!node.terminal) {
+    throw workerLacksTerminalRuns()
+  }
+  return node as TerminalNode
+}
+
+export async function readTerminalNode(
+  ctx: Pick<CommandContext, 'invoke'>,
+  nodeId: string,
+): Promise<TerminalNode> {
+  const { node } = (await ctx.invoke(
+    'node.get',
+    { nodeId },
+    { fresh: true, timeoutMs: 20_000 },
+  )) as GetNodeResult
+  return asTerminalNode(node)
+}
+
+// Saved output has no recorded geometry; a wide grid keeps its lines unwrapped.
+const SAVED_OUTPUT_GRID = { cols: 400, rows: 200, bufferKind: 'normal' as const }
+const MAX_HISTORY_LINES = 5000
+
+/**
+ * Rendered lines of the terminal: the live (or just-exited) screen this Worker holds, else the
+ * output saved for the node, which survives a Worker restart.
+ */
+export async function readTerminalLines(
+  ctx: Pick<CommandContext, 'invoke'>,
+  node: TerminalNode,
+  history: boolean,
+): Promise<{ source: 'live' | 'saved' | 'none'; lines: string[] }> {
+  const sessionId = node.terminal.sessionId
+  if (sessionId) {
+    try {
+      const snapshot = (await ctx.invoke(
+        'session.presentationSnapshot',
+        { sessionId },
+        { fresh: true, timeoutMs: 20_000 },
+      )) as GetSessionPresentationSnapshotResult
+      return { source: 'live', lines: replayScreen(snapshot, history ? MAX_HISTORY_LINES : 0) }
+    } catch (error) {
+      // The Worker no longer holds the session (restart, retired); fall back to saved output.
+      if (!(error instanceof CliError) || error.exitCode !== 1) {
+        throw error
+      }
+    }
+  }
+  const saved = (await ctx.invoke(
+    'sync.readNodeScrollback',
+    { nodeId: node.id },
+    { fresh: true, timeoutMs: 20_000 },
+  )) as string | null
+  if (!saved) {
+    return { source: 'none', lines: [] }
+  }
+  const lines = replayScreen(
+    { ...SAVED_OUTPUT_GRID, serializedScreen: saved },
+    history ? MAX_HISTORY_LINES : 0,
+  )
+  return { source: 'saved', lines }
+}
+
+const OUTPUT_TAIL_LINES = 20
+
+export async function outputTail(
+  ctx: Pick<CommandContext, 'invoke'>,
+  node: TerminalNode,
+): Promise<string[]> {
+  try {
+    return (await readTerminalLines(ctx, node, true)).lines.slice(-OUTPUT_TAIL_LINES)
+  } catch (error) {
+    if (error instanceof CliError && error.exitCode === 1) {
+      return []
+    }
+    throw error
+  }
+}
+
+export type TerminalWaitUntil = { kind: 'exit' } | { kind: 'output'; pattern: RegExp }
+
+export const DEFAULT_TERMINAL_WAIT_MS = 600_000
+const UNREACHABLE_GRACE_MS = 30_000
+const POLL_MIN_MS = 250
+const POLL_MAX_MS = 1_000
+
+export function parseTerminalUntil(value: unknown): TerminalWaitUntil {
+  const text = value === undefined ? 'exit' : String(value)
+  if (text === 'exit') {
+    return { kind: 'exit' }
+  }
+  if (text.startsWith('output:') && text.length > 'output:'.length) {
+    try {
+      return { kind: 'output', pattern: new RegExp(text.slice('output:'.length), 'm') }
+    } catch (error) {
+      throw new CliError(
+        'cli.usage',
+        2,
+        `Invalid --until regular expression: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+  }
+  throw new CliError(
+    'cli.usage',
+    2,
+    `Invalid --until ${JSON.stringify(text)}: expected exit or output:<regex>.`,
+    'For example: --until exit, or --until "output:Listening on".',
+  )
+}
+
+function isUnreachable(error: unknown): boolean {
+  return error instanceof CliError && (error.exitCode === 3 || error.code === 'transport.timeout')
+}
+
+/**
+ * Waits for a terminal by bounded polling of its run record (node.get), not the event stream.
+ * The record is the durable truth and outlives the Worker process: after a restart the same read
+ * answers with the recorded end or `unknown`, while an event stream would end with nothing to say
+ * and agent events carry no terminal exits. One read per 250 ms–1 s is cheap for a Worker.
+ * The wait is pinned to the session it started on: a replaced session ends it as `unknown`.
+ */
+export async function waitForTerminal(
+  ctx: Pick<CommandContext, 'invoke' | 'io'>,
+  start: TerminalNode,
+  options: { until: TerminalWaitUntil; timeoutMs: number; resumeCommand: string },
+) {
+  const deadline = Date.now() + options.timeoutMs
+  const heldSessionId = start.terminal.sessionId
+  let node = start
+  let interval = POLL_MIN_MS
+  let unreachableSince: number | null = null
+  for (;;) {
+    if (node.terminal.sessionId !== heldSessionId) {
+      return {
+        ...terminalResult(node),
+        state: 'unknown' as const,
+        exitCode: null,
+        endedAt: null,
+        reason: 'session_replaced',
+      }
+    }
+    if (options.until.kind === 'output') {
+      const { lines } = await readTerminalLines(ctx, node, true)
+      const pattern = options.until.pattern
+      const matched = lines.find(line => pattern.test(line))
+      if (matched !== undefined) {
+        return { ...terminalResult(node), matched }
+      }
+      if (node.terminal.state !== 'running') {
+        return {
+          ...terminalResult(node),
+          matched: null,
+          outputTail: lines.slice(-OUTPUT_TAIL_LINES),
+        }
+      }
+    } else if (node.terminal.state === 'exited') {
+      return { ...terminalResult(node), outputTail: await outputTail(ctx, node) }
+    } else if (node.terminal.state === 'unknown') {
+      // Not observable by this Worker and no recorded end: say so instead of waiting forever.
+      return { ...terminalResult(node), reason: 'session_not_observed' }
+    }
+    if (Date.now() >= deadline) {
+      throw new CliError(
+        'terminal.wait_timeout',
+        124,
+        'Timed out waiting for the terminal. It is still running and nothing was sent to it.',
+        `Keep waiting: ${options.resumeCommand}`,
+        { reason: 'wait_timeout', next: [options.resumeCommand], lastKnown: terminalResult(node) },
+      )
+    }
+    try {
+      await delay(Math.min(interval, Math.max(0, deadline - Date.now())), undefined, {
+        signal: ctx.io.signal,
+      })
+    } catch {
+      throw new CliError(
+        'cli.interrupted',
+        130,
+        'Terminal wait interrupted. The terminal keeps running.',
+        `Resume: ${options.resumeCommand}`,
+      )
+    }
+    interval = Math.min(POLL_MAX_MS, Math.round(interval * 1.5))
+    try {
+      node = await readTerminalNode(ctx, node.id)
+      unreachableSince = null
+    } catch (error) {
+      if (!isUnreachable(error)) {
+        throw error
+      }
+      unreachableSince ??= Date.now()
+      if (Date.now() - unreachableSince >= UNREACHABLE_GRACE_MS || Date.now() >= deadline) {
+        throw new CliError(
+          'context.unreachable',
+          3,
+          "Lost the OpenCove Worker while waiting; the terminal's outcome is unknown.",
+          `When OpenCove is running again, run "opencove terminal get --node ${node.id}".`,
+          { state: 'unknown', lastKnown: terminalResult(node) },
+        )
+      }
+    }
+  }
+}
+
+export function terminalWaitExitCode(result: unknown): number {
+  const value = result as { state?: string; exitCode?: number | null; matched?: string | null }
+  if (value.matched !== undefined) {
+    return value.matched === null ? 1 : 0
+  }
+  return value.state === 'exited' && value.exitCode === 0 ? 0 : 1
+}

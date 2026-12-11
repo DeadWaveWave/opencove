@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { TEST_RESIDENT_IDENTITY } from '../../support/residentIdentity'
 import { createTestAgentLaunchArtifactRoot } from '../../support/agentLaunchArtifactRoot'
 import { EventEmitter } from 'node:events'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
@@ -104,14 +105,17 @@ it.skipIf(process.platform === 'win32')(
       resolveCodexReuseRunningAppServer: readPolicy,
       createHttpServer: http.createHttpServer,
     })
-    const terminal = await gateway.reserveTerminal({ residentContext: 'canvas' })
+    const terminal = await gateway.reserveTerminal({ residentContext: TEST_RESIDENT_IDENTITY })
     terminal.commit('terminal-codex')
     try {
       const isolated = await http.post(terminal.token, 'isolated')
       expect(isolated.status).toBe(200)
       expect(isolated.args).toContain('--config')
       expect(plan).toHaveBeenLastCalledWith(
-        expect.objectContaining({ codexReuseRunningAppServer: false, residentContext: 'canvas' }),
+        expect.objectContaining({
+          codexReuseRunningAppServer: false,
+          residentContext: TEST_RESIDENT_IDENTITY,
+        }),
       )
       expect(connect).not.toHaveBeenCalled()
       expect(

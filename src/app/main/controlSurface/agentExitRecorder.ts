@@ -23,8 +23,9 @@ export type AgentExitRecorder = {
 }
 
 /**
- * The Worker-side owner of an agent's observed exit (invariant I1): the single writer of
- * `status` exited/failed, `exitCode` and `endedAt`, keyed on the exited session id. Exits queue on
+ * The Worker-side owner of an observed session exit (invariant I1): the single writer of an agent's
+ * `status` exited/failed, `exitCode` and `endedAt`, and of a terminal's run record (`exitCode` and
+ * `endedAt` only), keyed on the exited session id. Exits queue on
  * one promise chain and every drain commits them in one CAS write.
  */
 export function createAgentExitRecorder(options: {

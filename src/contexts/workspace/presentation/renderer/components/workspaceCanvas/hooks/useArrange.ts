@@ -8,7 +8,7 @@ import {
 } from '@xyflow/react'
 import { useTranslation } from '@app/renderer/i18n'
 import type { AgentSettings } from '@contexts/settings/domain/agentSettings'
-import type { TerminalNodeData } from '../../../types'
+import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
 import { useCanvasDocumentCommands, useReadCanvasDocument } from '../../../store/canvasStoreContext'
 import {
   arrangeWorkspaceAll,
@@ -18,17 +18,20 @@ import {
   type WorkspaceArrangeStyle,
   type WorkspaceArrangeWarning,
 } from '../../../utils/workspaceArrange'
+import {
+  resolveArrangeWrapWidth,
+  WORKSPACE_ARRANGE_DEFAULT_VIEWPORT,
+} from '@contexts/workspace/domain/workspaceArrange/workspaceArrange.viewport'
 import { resolveWorkspaceCanvasAnimationDuration } from '../helpers'
 import { useCanvasCamera } from '../canvasCamera'
 import type { ShowWorkspaceCanvasMessage } from '../types'
 import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 import { bindWorkspaceCanvasArrangeInSpaceTestAction } from '../testHarness'
 
-const DEFAULT_VIEWPORT_WIDTH = 1440
-const DEFAULT_VIEWPORT_HEIGHT = 900
-const DEFAULT_VIEWPORT_MARGIN_PX = 96
-const MIN_WRAP_WIDTH_PX = 720
-const MAX_WRAP_WIDTH_PX = 3200
+const { width: DEFAULT_VIEWPORT_WIDTH, height: DEFAULT_VIEWPORT_HEIGHT } =
+  WORKSPACE_ARRANGE_DEFAULT_VIEWPORT
+
+type CanvasArrangeResult = WorkspaceArrangeResult<Node<TerminalNodeData>, WorkspaceSpaceState>
 
 function resolveViewportSize(): { width: number; height: number } {
   const width =
@@ -41,17 +44,6 @@ function resolveViewportSize(): { width: number; height: number } {
       : DEFAULT_VIEWPORT_HEIGHT
 
   return { width: Math.round(width), height: Math.round(height) }
-}
-
-export function resolveArrangeWrapWidth(viewport: { width: number; height: number }): number {
-  const defaultAspect = DEFAULT_VIEWPORT_WIDTH / DEFAULT_VIEWPORT_HEIGHT
-  const aspect =
-    viewport.height > 0 && Number.isFinite(viewport.width / viewport.height)
-      ? viewport.width / viewport.height
-      : defaultAspect
-  const wrapWidth = (DEFAULT_VIEWPORT_WIDTH - DEFAULT_VIEWPORT_MARGIN_PX) * (aspect / defaultAspect)
-
-  return Math.max(MIN_WRAP_WIDTH_PX, Math.min(MAX_WRAP_WIDTH_PX, Math.round(wrapWidth)))
 }
 
 function summarizeWarnings(warnings: WorkspaceArrangeWarning[]): { skippedSpaceCount: number } {
@@ -95,11 +87,11 @@ export function useWorkspaceCanvasArrange({
   // does not move the viewport. Returns the layout, for the warnings.
   const commitArrange = useCallback(
     (
-      plan: (input: Pick<WorkspaceArrangeResult, 'nodes' | 'spaces'>) => WorkspaceArrangeResult,
+      plan: (input: Pick<CanvasArrangeResult, 'nodes' | 'spaces'>) => CanvasArrangeResult,
       options?: { focusSpaceId?: string },
-    ): WorkspaceArrangeResult | null => {
+    ): CanvasArrangeResult | null => {
       const { focusNodeTargetZoom } = readAgentSettings()
-      const outcome: { result: WorkspaceArrangeResult | null } = { result: null }
+      const outcome: { result: CanvasArrangeResult | null } = { result: null }
       updateCanvasDocument(
         ({ nodes, spaces }) => {
           const planned = plan({ nodes, spaces })

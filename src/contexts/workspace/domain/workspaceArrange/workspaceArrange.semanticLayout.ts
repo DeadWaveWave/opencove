@@ -6,7 +6,7 @@ import {
   type GridItem,
   type GridOccupiedRegion,
 } from './workspaceArrange.gridPacking'
-import { resolveCanonicalNodeGridSpan } from './workspaceNodeSizing'
+import { resolveCanonicalNodeGridSpan } from '../workspaceNodeSizing'
 import type { WorkspaceArrangeSemanticGroup } from './workspaceArrange.semantic'
 
 interface WorkspaceArrangeSemanticLanePartition {

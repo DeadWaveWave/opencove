@@ -1,7 +1,6 @@
-import type { Node } from '@xyflow/react'
-import type { StandardWindowSizeBucket } from '@contexts/settings/domain/agentSettings'
-import type { Size, TerminalNodeData, WorkspaceSpaceState } from '../types'
-import { computeSpaceRectFromNodes } from './spaceLayout'
+import type { StandardWindowSizeBucket } from '../../../settings/domain/agentSettings'
+import type { Size } from '../workspaceNodeSizing'
+import { computeSpaceRectFromNodes } from '../workspaceSpaceLayout'
 import { computeBoundingRect, snapDown, type Rect } from './workspaceArrange.flowPacking'
 import type { PlacementCandidate } from './workspaceArrange.canvasPacking'
 import {
@@ -26,19 +25,24 @@ import {
   resolveArrangeStyle,
   WORKSPACE_ARRANGE_GAP_PX,
   WORKSPACE_ARRANGE_GRID_PX,
+  type WorkspaceArrangeNode,
   type WorkspaceArrangeResult,
+  type WorkspaceArrangeSpace,
   type WorkspaceArrangeStyle,
 } from './workspaceArrange.shared'
 import { resolveViewportAspectRatio } from './workspaceArrange.viewport'
 import {
-  normalizeWorkspaceNodesToCanonicalSizing,
   resolveCanonicalBucketCellSize,
   WORKSPACE_CANONICAL_GUTTER_PX,
-} from './workspaceNodeSizing'
+} from '../workspaceNodeSizing'
+import { normalizeWorkspaceNodesToCanonicalSizing } from './workspaceArrange.canonicalSizing'
 
 const SECTION_PACKING_ASPECT_EPSILON = 0.01
 
-export function arrangeWorkspaceCanvas({
+export function arrangeWorkspaceCanvas<
+  N extends WorkspaceArrangeNode,
+  S extends WorkspaceArrangeSpace,
+>({
   nodes,
   spaces,
   wrapWidth,
@@ -48,15 +52,15 @@ export function arrangeWorkspaceCanvas({
   gap = WORKSPACE_ARRANGE_GAP_PX,
   grid = WORKSPACE_ARRANGE_GRID_PX,
 }: {
-  nodes: Node<TerminalNodeData>[]
-  spaces: WorkspaceSpaceState[]
+  nodes: N[]
+  spaces: S[]
   wrapWidth: number
   viewport?: Partial<Size>
   standardWindowSizeBucket?: StandardWindowSizeBucket
   style?: WorkspaceArrangeStyle
   gap?: number
   grid?: number
-}): WorkspaceArrangeResult {
+}): WorkspaceArrangeResult<N, S> {
   const resolvedStyle = resolveArrangeStyle(style)
   const ownedNodeIdSet = computeOwnedNodeIdSet(spaces)
   const rootNodeIdSet = new Set(
@@ -83,7 +87,7 @@ export function arrangeWorkspaceCanvas({
 
     const ownedNodes = space.nodeIds
       .map(nodeId => nodeById.get(nodeId))
-      .filter((node): node is Node<TerminalNodeData> => Boolean(node))
+      .filter((node): node is N => Boolean(node))
 
     if (ownedNodes.length === 0) {
       return space

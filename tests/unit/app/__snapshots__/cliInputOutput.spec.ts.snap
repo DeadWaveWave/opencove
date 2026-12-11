@@ -6,21 +6,24 @@ exports[`command help snapshots:  1`] = `
 Usage: opencove <command> [options]
 
 Workspace:
-  project  List projects and find their IDs
-  space    List and inspect project spaces
-  node     Create, read, update and delete canvas nodes
-  task     List, claim and release tasks for existing agents
-  note     List notes and append text to shared notes
-  canvas   Focus nodes and spaces on the canvas
-  agent    List, inspect, prompt, wait for and read agents
-  events   Stream agent observations and resume from a saved cursor
+  project   List projects and find their IDs
+  space     List and inspect project spaces
+  node      Create, read, update and delete canvas nodes
+  task      List, claim and release tasks for existing agents
+  note      List notes and append text to shared notes
+  canvas    Focus and arrange nodes and spaces on the canvas
+  agent     List, inspect, prompt, wait for and read agents
+  terminal  Run commands in visible terminals, wait for them and read their output
+  events    Stream agent observations and resume from a saved cursor
+  settings  List, read and change OpenCove settings
 
 Introspection:
-  skill    Print the bundled agent usage guide
-  whoami   Show your caller identity and permission scope
-  context  Orient yourself in a project and space
-  tree     See every Space and node of a project at a glance
-  api      Discover operations, inspect input schemas and invoke the Control Surface
+  skill     Print the bundled agent usage guide
+  whoami    Show your caller identity and permission scope
+  context   Orient yourself in a project and space
+  tree      See every Space and node of a project at a glance
+  api       Discover operations, inspect input schemas and invoke the Control Surface
+  activity  List what agent terminals changed or were refused
 
 Runtime:
   ping      Check whether the Control Surface responds
@@ -42,16 +45,19 @@ Selectors:
   @self uses your terminal identity. Names are scoped by --project or your own project inside OpenCove; explicit --space constrains every node selector, including full IDs. Ambiguous targets require a full ID.
 
 Global options:
-  --endpoint <url>         Connect to this Control Surface URL
-  --token <token>          Authenticate with this bearer token
-  --user-data <dir>        Use this profile directory
-  --timeout <ms>           Set the request timeout in milliseconds (default: 20000)
-  --pretty                 Indent JSON output for readability
-  --limit <n>              Limit output lists to n items (0 means all); cut object lists add truncated totals, bare arrays write one stderr notice
-  --fields <a,b,...>       Select item-relative fields; preserve envelopes and accept item-key prefixes. api call queries also accept raw output paths
-  -o, --output json|table  Choose JSON (default; agent read/session final default to message text) or a supported table layout
-  -h, --help               Show help for this command or group
-  --version                Print the CLI version
+  --endpoint <url>              Connect to this Control Surface URL
+  --token <token>               Authenticate with this bearer token
+  --user-data <dir>             Use this profile directory
+  --timeout <ms>                Earlier spelling of --request-timeout; commands that wait define their own --timeout wait budget
+  --request-timeout <duration>  Set the request timeout, e.g. 30s, 2m or 20000 (milliseconds; default: 20000)
+  --pretty                      Indent JSON output for readability
+  --limit <n>                   Limit output lists to n items (0 means all); cut object lists add truncated totals, bare arrays write one stderr notice
+  --fields <a,b,...>            Select item-relative fields; preserve envelopes and accept item-key prefixes. api call queries also accept raw output paths
+  -o, --output json|table       Choose JSON (default; agent read/session final default to message text) or a supported table layout
+  -h, --help                    Show help for this command or group
+  --version                     Print the CLI version
+
+Booleans: --flag turns an option on and --no-flag turns it off; --flag true|false is also accepted.
 
 Exit codes: 0 success; 1 operation failure; 2 invalid input; 3 unreachable; 4 unauthorized; 5 incompatible protocol; 6 ambiguous target; 10 waiting observed; 11 agent exited during wait; 124 timeout; 130 interrupted.
 
@@ -112,7 +118,7 @@ Examples:
   opencove agent prompt --node node-123 --expect-turn turn-123 --text "Include refunds"
   cat prompt.txt | opencove agent prompt --node node-123 --text-file -
 
-Global options: see "opencove --help".
+Global options: see "opencove --help". Here --timeout is the wait budget; --request-timeout <duration> limits each request.
 "
 `;
 
@@ -161,7 +167,7 @@ exports[`command help snapshots: api ops --domains 1`] = `
 
 List Control Surface operations with their kind, contract and CLI command
 
-The full JSON catalog is large (about 30 KB). Start with --domains, then narrow with --prefix or --search and --fields. Each operation includes scope (read, interact or admin); inside OpenCove, access comes from the Worker policy (allowed, denied or constrained). Offline or with an older Worker, access is unknown. The allowed flag is omitted for unknown or constrained access.
+The full JSON catalog is large (about 33 KB). Start with --domains, then narrow with --prefix or --search and --fields. Each operation includes scope (read, interact or admin); inside OpenCove, access comes from the Worker policy (allowed, denied or constrained). Offline or with an older Worker, access is unknown. The allowed flag is omitted for unknown or constrained access.
 
 With --domains, output is an array of summaries with these projectable fields:
   domain: Operation ID prefix before the first dot
@@ -179,7 +185,7 @@ Options:
 List output: --limit <n> keeps up to n items per list; 0 means all. Cut object lists add top-level truncated totals; bare arrays keep their shape and write one stderr notice. Cut tables also write one stderr notice.
 
 Table output (-o table): supported.
-Projectable fields: id, kind, contract, summary, cliCommand, scope, access, allowed, reason, policyVersion, rejectedFields
+Projectable fields: id, kind, contract, summary, cliCommand, scope, access, allowed, reason, policyVersion, rejectedFields, class
 
 Projection example:
   opencove api ops --prefix node --fields id,cliCommand
@@ -200,7 +206,7 @@ exports[`command help snapshots: api ops 1`] = `
 
 List Control Surface operations with their kind, contract and CLI command
 
-The full JSON catalog is large (about 30 KB). Start with --domains, then narrow with --prefix or --search and --fields. Each operation includes scope (read, interact or admin); inside OpenCove, access comes from the Worker policy (allowed, denied or constrained). Offline or with an older Worker, access is unknown. The allowed flag is omitted for unknown or constrained access.
+The full JSON catalog is large (about 33 KB). Start with --domains, then narrow with --prefix or --search and --fields. Each operation includes scope (read, interact or admin); inside OpenCove, access comes from the Worker policy (allowed, denied or constrained). Offline or with an older Worker, access is unknown. The allowed flag is omitted for unknown or constrained access.
 
 With --domains, output is an array of summaries with these projectable fields:
   domain: Operation ID prefix before the first dot
@@ -218,7 +224,7 @@ Options:
 List output: --limit <n> keeps up to n items per list; 0 means all. Cut object lists add top-level truncated totals; bare arrays keep their shape and write one stderr notice. Cut tables also write one stderr notice.
 
 Table output (-o table): supported.
-Projectable fields: id, kind, contract, summary, cliCommand, scope, access, allowed, reason, policyVersion, rejectedFields
+Projectable fields: id, kind, contract, summary, cliCommand, scope, access, allowed, reason, policyVersion, rejectedFields, class
 
 Projection example:
   opencove api ops --prefix node --fields id,cliCommand
@@ -256,7 +262,7 @@ For several agents, use --prompts-file <path|-> --wait [--read]: a UTF-8 JSON ar
 
 For agents creating helper nodes, recommend --near @self to place them near the caller in its current Space (or root). --near is opt-in; combine with --root-canvas to place outside Spaces. Size-only --frame (width/height) is allowed with --near; x/y are refused.
 
-Without explicit x/y, root-canvas placement searches next to you when run inside OpenCove and avoids Spaces. If your node belongs to another project, the search starts at the canvas origin. Use --focus to reveal the node. A --frame with both x and y places the node exactly there, even if it overlaps a Space.
+Without explicit x/y, root-canvas placement searches next to you when run inside OpenCove and avoids Spaces. If your node belongs to another project, the search starts at the canvas origin. Use --focus to reveal the node. Explicit --x and --y place the node exactly there and never change its Space; a position whose Space growth would overlap a sibling Space is refused (layout.would_overlap) unless --allow-overlap.
 
 Default target inside OpenCove: your current Space, or the root canvas when you are outside any Space. An explicit --project alone does not select a container; creation also needs --near, --root-canvas or a Space target.
 
@@ -281,6 +287,11 @@ Options:
   --full-access <true|false>  Set Full Access for this agent and its restarts; omit to follow Settings
   --title <text>              Set a fixed window name; omit on creation to keep automatic titles
   --frame <json>              Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; agent: width 400–720, height 520–1040; inspect appliedFrame and frameAdjusted for the actual applied size
+  --x <n>                     Set the canvas x coordinate
+  --y <n>                     Set the canvas y coordinate
+  --width <n>                 Set the width in canvas units
+  --height <n>                Set the height in canvas units
+  --allow-overlap             Accept explicit coordinates that make two sibling Spaces overlap
   --near <selector>           Place near a reference node; recommend --near @self for helper nodes; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters)
   --focus                     Focus after creation
   -q, --quiet                 Print only the created object identifier followed by a newline
@@ -301,7 +312,7 @@ Examples:
   opencove node create agent --space space-123 --prompt "Review the test failures" --wait --read --timeout 2m
   opencove node create agent --root-canvas --project project-123 --title "Release review" --pretty
 
-Global options: see "opencove --help".
+Global options: see "opencove --help". Here --timeout is the wait budget; --request-timeout <duration> limits each request.
 "
 `;
 

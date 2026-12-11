@@ -1,7 +1,7 @@
-import type { Node } from '@xyflow/react'
-import type { TerminalNodeData, WorkspaceSpaceState } from '../types'
+import type { WorkspaceNodeKind } from '../workspaceNodeSizing'
+import { resolvePresentedNodeKind } from '../workspaceNodePresentation'
 import { stableRectSort, type Rect } from './workspaceArrange.flowPacking'
-import { resolvePresentedNodeKind } from './agentPresentation'
+import type { WorkspaceArrangeNode, WorkspaceArrangeSpace } from './workspaceArrange.shared'
 
 export type WorkspaceArrangeOrder = 'position' | 'createdAt'
 
@@ -21,8 +21,8 @@ function createSpaceArrangeItem({
   space,
   nodeById,
 }: {
-  space: WorkspaceSpaceState
-  nodeById: Map<string, Node<TerminalNodeData>>
+  space: WorkspaceArrangeSpace
+  nodeById: Map<string, WorkspaceArrangeNode>
 }): WorkspaceArrangeItem | null {
   if (!space.rect) {
     return null
@@ -39,7 +39,7 @@ function createSpaceArrangeItem({
   }
 }
 
-function createNodeArrangeItem(node: Node<TerminalNodeData>): WorkspaceArrangeItem {
+function createNodeArrangeItem(node: WorkspaceArrangeNode): WorkspaceArrangeItem {
   return {
     key: `node:${node.id}`,
     kind: 'node',
@@ -56,7 +56,7 @@ function createNodeArrangeItem(node: Node<TerminalNodeData>): WorkspaceArrangeIt
   }
 }
 
-export function resolveNodeCreatedAt(node: Node<TerminalNodeData>): number | null {
+export function resolveNodeCreatedAt(node: WorkspaceArrangeNode): number | null {
   const taskCreatedAt =
     node.data.kind === 'task' && typeof node.data.task?.createdAt === 'string'
       ? node.data.task.createdAt.trim()
@@ -79,7 +79,7 @@ export function resolveNodeCreatedAt(node: Node<TerminalNodeData>): number | nul
   return null
 }
 
-export function resolveNodeKindRank(kind: TerminalNodeData['kind']): number {
+export function resolveNodeKindRank(kind: WorkspaceNodeKind): number {
   switch (kind) {
     case 'task':
       return 1
@@ -98,8 +98,8 @@ function resolveSpaceCreatedAt({
   space,
   nodeById,
 }: {
-  space: WorkspaceSpaceState
-  nodeById: Map<string, Node<TerminalNodeData>>
+  space: WorkspaceArrangeSpace
+  nodeById: Map<string, WorkspaceArrangeNode>
 }): number | null {
   let best: number | null = null
   for (const nodeId of space.nodeIds) {
@@ -182,7 +182,7 @@ export function createArrangeItemsForSpaceNodes({
   nodes,
   order,
 }: {
-  nodes: Node<TerminalNodeData>[]
+  nodes: WorkspaceArrangeNode[]
   order: WorkspaceArrangeOrder
 }): Array<{ id: string; width: number; height: number }> {
   const items = nodes.map(node => ({
@@ -225,8 +225,8 @@ export function createArrangeItemsForCanvas({
   spaces,
   order,
 }: {
-  nodes: Node<TerminalNodeData>[]
-  spaces: WorkspaceSpaceState[]
+  nodes: WorkspaceArrangeNode[]
+  spaces: WorkspaceArrangeSpace[]
   order: WorkspaceArrangeOrder
 }): WorkspaceArrangeItem[] {
   return sortWorkspaceArrangeItems(
@@ -243,8 +243,8 @@ export function createArrangeItemsForCanvasSpaces({
   spaces,
   order,
 }: {
-  nodes: Node<TerminalNodeData>[]
-  spaces: WorkspaceSpaceState[]
+  nodes: WorkspaceArrangeNode[]
+  spaces: WorkspaceArrangeSpace[]
   order: WorkspaceArrangeOrder
 }): WorkspaceArrangeItem[] {
   const nodeById = new Map(nodes.map(node => [node.id, node]))
@@ -266,8 +266,8 @@ export function createArrangeItemsForCanvasRootNodes({
   spaces,
   order,
 }: {
-  nodes: Node<TerminalNodeData>[]
-  spaces: WorkspaceSpaceState[]
+  nodes: WorkspaceArrangeNode[]
+  spaces: WorkspaceArrangeSpace[]
   order: WorkspaceArrangeOrder
 }): WorkspaceArrangeItem[] {
   const ownedNodeIdSet = new Set(spaces.flatMap(space => space.nodeIds))

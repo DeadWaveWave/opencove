@@ -12,6 +12,7 @@ import {
   normalizeUpdatePayload,
 } from '../nodeQueriesNormalize'
 import { defineOperation } from '../defineOperation'
+import { nodeMoveOperation } from './nodeMove'
 import * as z from 'zod'
 const nodeIdInput = z.strictObject({ nodeId: z.string() })
 const nodeListInput = z
@@ -45,6 +46,7 @@ export const nodeCreateOperation = defineOperation({
     'terminal.spawn_failed',
     'worker.unavailable',
     'terminal.runtime_not_ready',
+    'layout.would_overlap',
     'worktree.git_unavailable',
     'worktree.not_a_git_repo',
     'worktree.list_worktrees_failed',
@@ -133,6 +135,7 @@ export const nodeUpdateOperation = defineOperation({
   errors: [
     'node.not_found',
     'node.unsupported_operation',
+    'layout.would_overlap',
     'persistence.unavailable',
     'persistence.invalid_state',
     'persistence.io_failed',
@@ -163,4 +166,5 @@ export const nodeOperations = [
   nodeGetOperation,
   nodeListOperation,
   nodeUpdateOperation,
+  nodeMoveOperation,
 ] as const

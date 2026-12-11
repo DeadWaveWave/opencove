@@ -7,6 +7,10 @@ export interface CallerIdentity {
   lineageQuota?: LineageQuota
   /** False when this terminal runs for a canvas on another Worker; absent on older Workers. */
   canvasReachable?: boolean
+  /** Effective agent control level of this caller; absent on older Workers and non-grant callers. */
+  controlLevel?: string
+  /** The person's saved level; null when the Worker could not read it. */
+  controlLevelSetting?: string | null
   caller: string
   scope: string
   projectId: string | null
@@ -55,6 +59,10 @@ export function callerIdentity(value: unknown, includeTree = false): CallerIdent
     nodeId: id('nodeId'),
     sessionId: id('sessionId'),
     ...(typeof wire.canvasReachable === 'boolean' ? { canvasReachable: wire.canvasReachable } : {}),
+    ...(typeof wire.controlLevel === 'string' ? { controlLevel: wire.controlLevel } : {}),
+    ...(typeof wire.controlLevelSetting === 'string' || wire.controlLevelSetting === null
+      ? { controlLevelSetting: wire.controlLevelSetting }
+      : {}),
   }
 }
 
@@ -67,6 +75,8 @@ export const identityFields = [
   'sessionId',
   'lineageQuota',
   'canvasReachable',
+  'controlLevel',
+  'controlLevelSetting',
   ...['depth', 'maxDepth', 'liveInTree', 'maxLiveInTree', 'remainingLiveInTree'].map(
     field => `lineageQuota.${field}`,
   ),

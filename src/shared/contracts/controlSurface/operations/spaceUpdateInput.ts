@@ -2,6 +2,7 @@ import * as z from 'zod'
 import type { UpdateSpaceInput } from '../../dto/spaceUpdate'
 import { createAppError } from '../../../errors/appError'
 import { normalizeBootstrapInput } from './workspaceBootstrapNormalize'
+import { LABEL_COLORS } from '../../../types/labelColor'
 
 export const spaceUpdateInput = z.strictObject({
   spaceId: z.string().describe('Identifier of the space to update'),
@@ -21,12 +22,17 @@ export const spaceUpdateInput = z.strictObject({
     })
     .optional()
     .describe('Partial boundary; expands as needed around fixed contents'),
+  labelColor: z
+    .enum(LABEL_COLORS)
+    .nullable()
+    .optional()
+    .describe('Space label color; null clears it'),
 })
 
 export function normalizeSpaceUpdateInput(input: UpdateSpaceInput): UpdateSpaceInput {
-  if (input.name === undefined && input.frame === undefined) {
+  if (input.name === undefined && input.frame === undefined && input.labelColor === undefined) {
     throw createAppError('common.invalid_input', {
-      debugMessage: 'Supply a name or frame to update the space.',
+      debugMessage: 'Supply a name, frame or label color to update the space.',
     })
   }
   if (input.frame && !Object.values(input.frame).some(value => value !== undefined)) {
@@ -35,5 +41,9 @@ export function normalizeSpaceUpdateInput(input: UpdateSpaceInput): UpdateSpaceI
     })
   }
   const strings = normalizeBootstrapInput({ spaceId: input.spaceId, name: input.name })
-  return { ...strings, ...(input.frame ? { frame: { ...input.frame } } : {}) }
+  return {
+    ...strings,
+    ...(input.frame ? { frame: { ...input.frame } } : {}),
+    ...(input.labelColor !== undefined ? { labelColor: input.labelColor } : {}),
+  }
 }

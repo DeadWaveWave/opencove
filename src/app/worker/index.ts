@@ -203,6 +203,9 @@ async function main(): Promise<void> {
       codexSessionDiscovery,
       runtimeExecutable: process.execPath,
       runtimePlatform: process.platform,
+      // Every hook channel receives the same Worker setting resolver from the activity runtime.
+      residentPrimer: async residentContext =>
+        (await claudeHookChannel.resolveResidentPrimer?.(residentContext)) ?? null,
     }),
   )
   const ptyRuntime = createHeadlessPtyRuntime({

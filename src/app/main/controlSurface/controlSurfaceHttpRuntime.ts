@@ -46,6 +46,8 @@ import type {
   ControlSurfaceWebAccessPolicy,
 } from './controlSurfaceHttpRuntime.contract'
 import { createControlSurfaceHttpRequestHandler } from './controlSurfaceHttpRequestHandler'
+import { readGrantControl } from './http/sessionGrantControlLevel'
+import { GrantActivityLog } from './http/grantActivityLog'
 import { createControlSurfaceHttpListener } from './controlSurfaceHttpListener'
 import { ControlSurfaceAcceptedRequestOwner } from './controlSurfaceAcceptedRequestOwner'
 import { ManagedRuntimeMaintenance } from '../../../contexts/topology/application/ManagedRuntimeMaintenance'
@@ -202,7 +204,7 @@ export function createControlSurfaceHttpRuntime(
     createPersistenceStore: options.createPersistenceStore,
   })
   const agentClients = new Set<ServerResponse>()
-  // The Worker that observed a PTY exit is the single writer of an agent's exit fields.
+  // The Worker that observed a PTY exit is the single writer of agent and terminal exit fields.
   const exitRecorder = createAgentExitRecorder({
     getStore: async () => toNodeControlStateStore(await getPersistenceStore()),
     now: ctx.now,
@@ -318,7 +320,9 @@ export function createControlSurfaceHttpRuntime(
     })
   }
   registerPluginDistributionHandlers(controlSurface, pluginDistribution)
+  const grantActivity = new GrantActivityLog(options.userDataPath)
   registerControlSurfaceHandlers(controlSurface, {
+    grantActivity,
     agentSpawnRuntime: spawnRuntime.port,
     context: ctx,
     plugins,
@@ -400,6 +404,12 @@ export function createControlSurfaceHttpRuntime(
   }
   const handleRequest = createControlSurfaceHttpRequestHandler({
     sessionGrants: sessionAccess.grants,
+    readGrantControl: grant =>
+      readGrantControl(grant, {
+        readAppState: async () => await (await persistence.getPersistenceStore()).readAppState(),
+        readAgentState: sessionId => agentRuns.registry.get({ sessionId })?.state ?? null,
+      }),
+    grantActivity,
     plugins,
     ctx,
     token,

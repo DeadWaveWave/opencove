@@ -5,7 +5,7 @@ exports[`help golden api ops 1`] = `
 
 List Control Surface operations with their kind, contract and CLI command
 
-The full JSON catalog is large (about 30 KB). Start with --domains, then narrow with --prefix or --search and --fields. Each operation includes scope (read, interact or admin); inside OpenCove, access comes from the Worker policy (allowed, denied or constrained). Offline or with an older Worker, access is unknown. The allowed flag is omitted for unknown or constrained access.
+The full JSON catalog is large (about 33 KB). Start with --domains, then narrow with --prefix or --search and --fields. Each operation includes scope (read, interact or admin); inside OpenCove, access comes from the Worker policy (allowed, denied or constrained). Offline or with an older Worker, access is unknown. The allowed flag is omitted for unknown or constrained access.
 
 With --domains, output is an array of summaries with these projectable fields:
   domain: Operation ID prefix before the first dot
@@ -23,7 +23,7 @@ Options:
 List output: --limit <n> keeps up to n items per list; 0 means all. Cut object lists add top-level truncated totals; bare arrays keep their shape and write one stderr notice. Cut tables also write one stderr notice.
 
 Table output (-o table): supported.
-Projectable fields: id, kind, contract, summary, cliCommand, scope, access, allowed, reason, policyVersion, rejectedFields
+Projectable fields: id, kind, contract, summary, cliCommand, scope, access, allowed, reason, policyVersion, rejectedFields, class
 
 Projection example:
   opencove api ops --prefix node --fields id,cliCommand
@@ -50,7 +50,7 @@ Options:
   --variant <kind>  Select one input kind from a discriminated union
 
 Table output (-o table): not supported.
-Projectable fields: $schema, type, properties, required, oneOf, anyOf, allOf, additionalProperties, items, $defs, $ref, description, enum, const, not, access, allowed, reason, policyVersion, rejectedFields
+Projectable fields: $schema, type, properties, required, oneOf, anyOf, allOf, additionalProperties, items, $defs, $ref, description, enum, const, not, access, allowed, reason, policyVersion, rejectedFields, class
 
 Projection example:
   opencove api schema node.create --fields '$schema'
@@ -147,6 +147,94 @@ Global options: see "opencove --help".
 "
 `;
 
+exports[`help golden node move 1`] = `
+"Usage: opencove node move --node <selector> [options]
+
+Move nodes into another Space or onto the root canvas
+
+Changes which Space the nodes belong to, inside one project, in one write; running agents and terminals keep running. Without a position each node gets a free slot. --near places the group beside a node, in that node's container unless --to is given. --x/--y place the group's top-left corner inside the destination (with --root-canvas: outside every Space). Groups keep their relative offsets. The destination grows to fit; the old Space never shrinks. Already there: changed is false.
+
+Options:
+  --node <selector>   Select a node to move; repeat for several (up to 50); also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters) (required)
+  --to <selector>     Move into this Space; also accepts @self, an exact name or a unique ID prefix (6+ characters)
+  --root-canvas       Move onto the project's root canvas, outside every Space
+  --near <selector>   Place beside this node, in its container unless --to is given; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters)
+  --x <n>             Canvas x of the group's top-left corner
+  --y <n>             Canvas y of the group's top-left corner
+  --allow-overlap     Accept explicit coordinates that make two sibling Spaces overlap
+  --dry-run           Report what would change without writing
+  --space <selector>  Require every node selector, including full IDs, to belong to this space; also accepts @self, an exact name or a unique ID prefix (6+ characters)
+  --project <id>      Narrow target lookup to a project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
+
+Table output (-o table): not supported.
+Projectable fields: changed, dryRun, revision, projectId, spaceId, nodes, nodes.id, nodes.kind, nodes.title, nodes.fromSpaceId, nodes.spaceId, nodes.frame, nodes.changed, warnings
+
+Projection example:
+  opencove node move --node '<selector>' --fields changed
+  {"changed":true,"revision":8,"spaceId":"space-456","nodes":[{"id":"node-123","fromSpaceId":"space-123","spaceId":"space-456","changed":true}],"warnings":[]}
+
+Examples:
+  opencove node move --node node-123 --to "Review"
+  opencove node move --node node-123 --node node-456 --near node-789
+  opencove node move --node node-123 --root-canvas --x 2400 --y 0 --dry-run
+
+Global options: see "opencove --help".
+"
+`;
+
+exports[`help golden node update 1`] = `
+"Usage: opencove node update --node <id> [options]
+
+Update any canvas node; its kind is read from the node
+
+Reads the node, then updates it with the options that apply to its kind; options of other kinds are refused before anything is written. Geometry never changes membership: coordinates whose Space growth would overlap a sibling Space are refused unless --allow-overlap; use "opencove node move" to change Space. "node update <kind>" keeps working.
+
+Options:
+  --node <id>                                Select a canvas node by its ID; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters) (required)
+  --title <text>                             Set the node title (agent/terminal: a fixed window name)
+  --text <text>                              Note: set the note contents
+  --text-file <path|->                       Read text from a UTF-8 file, or use - for stdin
+  --requirement <text>                       Task: describe the requirement
+  --requirement-file <path|->                Read requirement from a UTF-8 file, or use - for stdin
+  --priority <low|medium|high|urgent>        Task: set the priority
+  --status <todo|doing|ai_done|done>         Task: set the status
+  --tag <tag>                                Task: replace all tags; repeat for each tag in the new list
+  --clear-tags                               Task: remove all tags
+  --url <url>                                Website: set the address
+  --pinned <true|false>                      Website: keep the website pinned
+  --session-mode <shared|incognito|profile>  Website: choose the browser session mode
+  --profile <id>                             Website: select the browser profile
+  --frame <json>                             Set x, y, width and height as one JSON object; prefer --x, --y, --width and --height
+  --x <n>                                    Set the canvas x coordinate
+  --y <n>                                    Set the canvas y coordinate
+  --width <n>                                Set the width in canvas units
+  --height <n>                               Set the height in canvas units
+  --color <color>                            Set the node label color: gray, red, orange, yellow, green, blue, purple; none shows no color; auto follows the Space
+  --allow-overlap                            Accept explicit coordinates that make two sibling Spaces overlap
+  --space <selector>                         Require every node selector, including full IDs, to belong to this space; also accepts @self, an exact name or a unique ID prefix (6+ characters)
+  --project <id>                             Narrow target lookup to a project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
+
+Table output (-o table): not supported.
+Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, exitCode, endedAt, spawnedBy, lineageDepth, lineageStatus, data, data.kind, data.content, data.text, data.requirement, data.status, data.priority, data.tags, data.linkedAgentNodeId, data.url, data.pinned, data.sessionMode, data.profileId, data.provider, data.prompt, data.model, data.effectiveModel, data.executionDirectory, data.expectedDirectory, data.taskId, data.runtimeKind
+
+Field descriptions:
+  spawnedBy      ID of the node that created this node; null for a root or unavailable lineage
+  lineageDepth   A node started by the user has lineageDepth 1; each agent-created generation adds one. Null when lineage is unavailable
+  lineageStatus  recorded when creation is recorded, root when no parent is recorded, unavailable when lineage cannot be read
+
+Projection example:
+  opencove node update --node '<id>' --fields id,title
+  {"node":{"id":"n","title":"Note"}}
+
+Examples:
+  opencove node update --node node-123 --title "Review"
+  opencove node update --node node-123 --x 200 --y 120 --width 360
+  opencove node update --node node-123 --color green
+
+Global options: see "opencove --help".
+"
+`;
+
 exports[`help golden node update task 1`] = `
 "Usage: opencove node update task --node <id> [options]
 
@@ -161,6 +249,12 @@ Options:
   --node <id>                          Select a canvas node by its ID; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters) (required)
   --title <text>                       Set the node title
   --frame <json>                       Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; task: width 220–360, height 260–520; inspect appliedFrame and frameAdjusted for the actual applied size
+  --x <n>                              Set the canvas x coordinate
+  --y <n>                              Set the canvas y coordinate
+  --width <n>                          Set the width in canvas units
+  --height <n>                         Set the height in canvas units
+  --allow-overlap                      Accept explicit coordinates that make two sibling Spaces overlap
+  --color <color>                      Set the node label color: gray, red, orange, yellow, green, blue, purple; none shows no color; auto follows the Space
   --space <selector>                   Require every node selector, including full IDs, to belong to this space; also accepts @self, an exact name or a unique ID prefix (6+ characters)
   --project <id>                       Narrow target lookup to a project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
 

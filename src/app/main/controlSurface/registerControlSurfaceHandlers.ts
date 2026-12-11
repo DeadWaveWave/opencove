@@ -14,7 +14,10 @@ import type { MultiEndpointPtyRuntime } from './ptyStream/multiEndpointPtyRuntim
 import type { PtyStreamHub } from './ptyStream/ptyStreamHub'
 import type { SyncEventPayload } from '../../../shared/contracts/dto'
 import { registerSystemHandlers } from './handlers/systemHandlers'
+import { registerActivityHandlers } from './handlers/activityHandlers'
+import type { GrantActivityLog } from './http/grantActivityLog'
 import { registerProjectHandlers } from './handlers/projectHandlers'
+import { registerSpaceLifecycleHandlers } from './handlers/spaceLifecycleHandlers'
 import { registerSpaceHandlers } from './handlers/spaceHandlers'
 import { registerFilesystemHandlers } from './handlers/filesystemHandlers'
 import { registerFilesystemMountHandlers } from './handlers/filesystemMountHandlers'
@@ -30,9 +33,11 @@ import { registerSessionStreamingHandlers } from './handlers/sessionStreamingHan
 import { registerTerminalAgentActivityHandlers } from './handlers/terminalAgentActivityHandlers'
 import { registerPtyMountHandlers } from './handlers/ptyMountHandlers'
 import { registerSyncHandlers } from './handlers/syncHandlers'
+import { registerSettingsHandlers } from './handlers/settingsHandlers'
 import { registerTopologyHandlers } from './handlers/topologyHandlers'
 import { registerAuthHandlers } from './handlers/authHandlers'
 import { registerNodeControlHandlers } from './handlers/nodeControlHandlers'
+import { createTerminalRunRegistry, registerTerminalHandlers } from './handlers/terminalHandlers'
 import { registerPluginHandlers } from './handlers/pluginHandlers'
 import { registerPluginCommandHandlers } from './handlers/pluginCommandHandlers'
 import type { EndpointHealthService } from './topology/endpointHealthService'
@@ -81,8 +86,11 @@ export function registerControlSurfaceHandlers(
     agentProviderRegistry: AgentProviderRegistry
     cleanupUnreferencedSession?: (id: string) => Promise<boolean>
     terminalAgentActivity?: TerminalAgentActivityEnvironmentService
+    /** The record HTTP admission writes; read by activity.list. */
+    grantActivity: Pick<GrantActivityLog, 'list'>
   },
 ): void {
+  registerActivityHandlers(controlSurface, deps.grantActivity)
   const deliveries = registerAgentPromptHandlers(
     controlSurface,
     deps.ptyStreamHub,
@@ -126,7 +134,12 @@ export function registerControlSurfaceHandlers(
     endpointHealth: deps.endpointHealth,
     readSshConfigHosts,
   })
-  registerProjectHandlers(controlSurface, deps.getPersistenceStore)
+  registerProjectHandlers(controlSurface, deps.getPersistenceStore, {
+    topology: deps.topology,
+    killSession: id => deps.ptyRuntime.kill(id),
+    closeWebsiteNode: deps.closeWebsiteNode,
+    closePluginNode: nodeId => deps.plugins.closeNodeViews(nodeId),
+  })
   registerWorkspaceBootstrapHandlers(controlSurface, deps)
   registerSpaceHandlers(controlSurface, deps.getPersistenceStore)
   registerWorkspaceHandlers(controlSurface, {
@@ -193,7 +206,13 @@ export function registerControlSurfaceHandlers(
     terminalSpawnAdmission: deps.terminalSpawnAdmission,
     terminalAgentActivity: deps.terminalAgentActivity,
   })
+  const terminalRuns = createTerminalRunRegistry(deps.ptyStreamHub)
+  registerTerminalHandlers(controlSurface, {
+    getPersistenceStore: deps.getPersistenceStore,
+    ptyStreamHub: deps.ptyStreamHub,
+  })
   registerNodeControlHandlers(controlSurface, {
+    terminalRuns,
     killExactSession: id => deps.ptyRuntime.kill(id),
     agentSpawnRuntime: deps.agentSpawnRuntime
       ? { ...deps.agentSpawnRuntime, isSessionActive: id => deps.ptyStreamHub.isSessionActive(id) }
@@ -204,6 +223,13 @@ export function registerControlSurfaceHandlers(
     closeWebsiteNode: deps.closeWebsiteNode,
     closePluginNode: nodeId => deps.plugins.closeNodeViews(nodeId),
   })
+  registerSpaceLifecycleHandlers(controlSurface, {
+    getPersistenceStore: deps.getPersistenceStore,
+    approvedWorkspaces: deps.approvedWorkspaces,
+    killExactSession: id => deps.ptyRuntime.kill(id),
+    closeWebsiteNode: deps.closeWebsiteNode,
+    closePluginNode: nodeId => deps.plugins.closeNodeViews(nodeId),
+  })
   registerPluginHostHandlers(controlSurface, deps)
   registerPluginHandlers(controlSurface, deps.plugins, deps.pluginDistribution)
   registerPluginCommandHandlers(controlSurface, {
@@ -211,6 +237,7 @@ export function registerControlSurfaceHandlers(
     getPersistenceStore: deps.getPersistenceStore,
     publishSyncEvent: deps.publishSyncEvent,
   })
+  registerSettingsHandlers(controlSurface, deps.getPersistenceStore)
   registerSyncHandlers(controlSurface, deps.getPersistenceStore, {
     approveStateRoots: createStateRootApprover(deps.approvedWorkspaces),
     onStatePersisted: deps.onStatePersisted,

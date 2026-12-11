@@ -206,7 +206,12 @@ export interface ListWorktreesResult {
 
 export interface CreateWorktreeInput {
   spaceId: string
+  /** Name of the new branch. Not combined with `branch`. */
   name?: string | null
+  /** Branch or ref the new branch starts at; defaults to HEAD. Not combined with `branch`. */
+  base?: string | null
+  /** Check out this existing branch instead of creating a new one. */
+  branch?: string | null
 }
 
 export interface CreateWorktreeResult {

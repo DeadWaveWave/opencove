@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { normalizeCreatePayload } from '../nodeNormalize'
 import { createAppError } from '../../../../errors/appError'
 import { AGENT_PROVIDER_IDS } from '../../../dto/agent'
+import { LABEL_COLORS } from '../../../../types/labelColor'
 
 const optionalText = (description: string) => z.string().describe(description).nullish()
 const priority = z
@@ -43,6 +44,10 @@ const frame = z
     height: z.number().nullish().describe('Height in canvas units; clamped to node limits'),
   })
   .nullish()
+const allowOverlap = z
+  .boolean()
+  .optional()
+  .describe('Accept explicit coordinates that make sibling Spaces overlap')
 export const nodeSpaceLocator = z
   .discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('spaceId'), spaceId: z.string() }),
@@ -77,11 +82,18 @@ const create = {
   projectId: optionalText('Owning project ID'),
   title: optionalText('Node title; omitted or blank uses a kind-specific title'),
   frame,
+  allowOverlap,
 }
 const update = {
   nodeId: z.string().min(1).describe('Existing node ID'),
   title: optionalText('Replacement title'),
   frame,
+  labelColorOverride: z
+    .enum([...LABEL_COLORS, 'none'])
+    .nullable()
+    .optional()
+    .describe("Node label color; 'none' shows no color, null follows the Space color"),
+  allowOverlap,
 }
 export const nodeCreateInput = z.discriminatedUnion('kind', [
   z.strictObject({

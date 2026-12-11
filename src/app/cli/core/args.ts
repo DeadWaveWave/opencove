@@ -5,6 +5,7 @@ import type { Command, OptionSpec } from './command'
 import type { CliIo } from './io'
 import { choiceMessage, CliError, usage } from './errors'
 import { applySelfDefaults } from './selectors'
+import { shellWord } from './shellWord'
 export const globals: Record<string, OptionSpec> = {
   endpoint: {
     type: 'string',
@@ -16,7 +17,13 @@ export const globals: Record<string, OptionSpec> = {
   timeout: {
     type: 'number',
     valueName: 'ms',
-    description: 'Set the request timeout in milliseconds (default: 20000)',
+    description:
+      'Earlier spelling of --request-timeout; commands that wait define their own --timeout wait budget',
+  },
+  'request-timeout': {
+    type: 'number',
+    valueName: 'duration',
+    description: 'Set the request timeout, e.g. 30s, 2m or 20000 (milliseconds; default: 20000)',
   },
   pretty: { type: 'boolean', description: 'Indent JSON output for readability' },
   limit: {
@@ -73,19 +80,66 @@ export function parse(argv: string[], specs: Record<string, OptionSpec>, path: s
   }
   // Required option arguments are literal, including leading dashes. Keep strict
   // validation for actual flags and stop normalization at positional delimiters.
+  // Every boolean accepts --flag, --no-flag and the earlier --flag true|false spelling;
+  // string options declared as true|false accept the same three forms.
   const literalArgs: string[] = []
+  /** The caller's own tokens behind each literal argument, for commands echoed in errors. */
+  const origin: string[][] = []
+  const negated = new Set<string>()
+  const push = (literal: string, from: string[]) => {
+    literalArgs.push(literal)
+    origin.push(from)
+  }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === '--') {
-      literalArgs.push(...argv.slice(i))
+      for (const rest of argv.slice(i)) {
+        push(rest, [rest])
+      }
       break
     }
-    const key = arg.startsWith('--') ? arg.slice(2) : arg === '-o' ? 'output' : undefined
+    const equals = arg.startsWith('--') ? arg.indexOf('=') : -1
+    const inline = equals === -1 ? undefined : arg.slice(equals + 1)
+    const key = arg.startsWith('--')
+      ? arg.slice(2, equals === -1 ? undefined : equals)
+      : arg === '-o'
+        ? 'output'
+        : undefined
+    const spec = key === undefined ? undefined : specs[key]
     const option = key === undefined ? undefined : options[key]
-    if (option?.type === 'string' && argv[i + 1] !== undefined) {
-      literalArgs.push(`--${key}=${argv[++i]}`)
+    const next = argv[i + 1]
+    if (spec?.type === 'boolean' && isBooleanWord(inline ?? (equals === -1 ? next : undefined))) {
+      const value = inline ?? next
+      push(`--${key}`, inline === undefined ? [arg, argv[++i]] : [arg])
+      if (value === 'false') {
+        negated.add(key!)
+      }
+      continue
+    }
+    if (key?.startsWith('no-') && inline === undefined && !option) {
+      const base = key.slice(3)
+      if (specs[base]?.type === 'boolean') {
+        push(`--${base}`, [arg])
+        negated.add(base)
+        continue
+      }
+      if (isBooleanText(specs[base])) {
+        push(`--${base}=false`, [arg])
+        continue
+      }
+    }
+    if (
+      isBooleanText(spec) &&
+      inline === undefined &&
+      (next === undefined || next.startsWith('-'))
+    ) {
+      push(`--${key}=true`, [arg])
+      continue
+    }
+    if (option?.type === 'string' && inline === undefined && next !== undefined) {
+      push(`--${key}=${next}`, [arg, argv[++i]])
     } else {
-      literalArgs.push(arg)
+      push(arg, [arg])
     }
   }
   try {
@@ -106,7 +160,10 @@ export function parse(argv: string[], specs: Record<string, OptionSpec>, path: s
       }
       seen.add(token.name)
     }
-    return result
+    for (const name of negated) {
+      ;(result.values as Record<string, unknown>)[name] = false
+    }
+    return { ...result, origin }
   } catch (error) {
     if (error instanceof CliError) {
       throw error
@@ -139,6 +196,20 @@ export function parse(argv: string[], specs: Record<string, OptionSpec>, path: s
     usage(`Invalid or missing value for option ${flag} for ${context}.`, hint)
   }
 }
+function isBooleanWord(value: string | undefined): boolean {
+  return value === 'true' || value === 'false'
+}
+function isBooleanText(spec: OptionSpec | undefined): boolean {
+  return (
+    spec?.type === 'string' &&
+    !spec.multiple &&
+    (spec.valueName === 'true|false' ||
+      (Array.isArray(spec.choices) &&
+        spec.choices.length === 2 &&
+        spec.choices.includes('true') &&
+        spec.choices.includes('false')))
+  )
+}
 // Consume option values as indivisible tokens before identifying the command path.
 export function commandWords(argv: string[], specs: Record<string, OptionSpec>): string[] {
   const words: string[] = []
@@ -154,16 +225,53 @@ export function commandWords(argv: string[], specs: Record<string, OptionSpec>):
     }
     const key = arg.slice(2).split('=')[0]
     const spec = specs[key] ?? (arg === '-o' ? globals.output : undefined)
-    if (!arg.includes('=') && ((spec && spec.type !== 'boolean') || key.endsWith('-file'))) {
+    if (
+      !arg.includes('=') &&
+      ((spec && spec.type !== 'boolean') ||
+        key.endsWith('-file') ||
+        (spec?.type === 'boolean' && isBooleanWord(argv[i + 1])))
+    ) {
       i++
     }
   }
   return words
 }
+const durationKeys = new Set(['timeout', 'request-timeout'])
+/**
+ * A caller who writes the target as a positional ("node get Example") gets the exact command
+ * with the target moved into the command's only required selector option.
+ */
+function strayTargetPositional(command: Command, parsed: ReturnType<typeof parse>) {
+  const selectors = Object.entries(command.options ?? {}).filter(
+    ([, spec]) => spec.required && spec.selector,
+  )
+  const positionals = parsed.tokens.filter(token => token.kind === 'positional')
+  const stray = positionals.slice(command.path.length + (command.positionals?.length ?? 0))
+  if (selectors.length !== 1 || stray.length !== 1) {
+    return
+  }
+  const [key] = selectors[0]
+  if (key in parsed.values) {
+    return
+  }
+  const skipped = new Set(
+    [...positionals.slice(0, command.path.length), ...stray].map(t => t.index),
+  )
+  const rest = parsed.origin.flatMap((tokens, index) => (skipped.has(index) ? [] : tokens))
+  const name = `opencove ${command.path.join(' ')}`
+  usage(
+    `"${name}" takes its ${command.options![key].selector} as --${key}, not as a positional argument. Nothing was changed.`,
+    commandHelpHint(command.path),
+    [[name, `--${key}`, shellWord(stray[0].value), ...rest.map(shellWord)].join(' ')],
+  )
+}
 export async function parseCommand(argv: string[], command: Command, io: CliIo) {
   const specs = { ...globals, ...command.options }
   const parsed = parse(argv, specs, command.path)
   const values: Record<string, unknown> = { ...parsed.values }
+  if (!values.help) {
+    strayTargetPositional(command, parsed)
+  }
   if (!values.help) {
     applySelfDefaults(values, command, io.env)
   }
@@ -229,7 +337,9 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
         usage(choiceMessage(`--${key}`, received, choices), commandHelpHint(command.path))
       }
       if (spec.type === 'number') {
-        const duration = key === 'timeout' ? /^(\d+(?:\.\d+)?)(ms|s|m)$/.exec(String(value)) : null
+        const duration = durationKeys.has(key)
+          ? /^(\d+(?:\.\d+)?)(ms|s|m)$/.exec(String(value))
+          : null
         const number = duration
           ? Number(duration[1]) * ({ ms: 1, s: 1000, m: 60000 }[duration[2]] ?? 1)
           : Number(value)
@@ -270,6 +380,21 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
     (!Number.isSafeInteger(values.limit) || Number(values.limit) < 0)
   ) {
     usage('--limit must be a non-negative safe integer')
+  }
+  if (!command.options?.timeout && values.timeout !== undefined) {
+    // Without a wait budget of its own, --timeout is the earlier spelling of --request-timeout.
+    if (values['request-timeout'] !== undefined) {
+      usage(
+        'Use --request-timeout or --timeout, not both: on this command both set the request timeout.',
+        'Keep --request-timeout.',
+      )
+    }
+    values['request-timeout'] = values.timeout
+  } else if (!command.options?.timeout && values['request-timeout'] !== undefined) {
+    values.timeout = values['request-timeout']
+  }
+  if (values['request-timeout'] !== undefined && Number(values['request-timeout']) <= 0) {
+    usage('Request timeout must be positive')
   }
   if (values.timeout !== undefined && Number(values.timeout) <= 0) {
     if (command.operation === 'agent.prompt') {

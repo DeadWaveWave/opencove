@@ -1,10 +1,10 @@
-import type { Node } from '@xyflow/react'
-import type { TerminalNodeData } from '../types'
+import type { WorkspaceNodeKind } from '../workspaceNodeSizing'
+import { resolvePresentedNodeKind } from '../workspaceNodePresentation'
+import type { WorkspaceArrangeNode } from './workspaceArrange.shared'
 import type { Rect } from './workspaceArrange.flowPacking'
 import { stableRectSort } from './workspaceArrange.flowPacking'
 import type { WorkspaceArrangeOrder } from './workspaceArrange.ordering'
 import { resolveNodeCreatedAt, resolveNodeKindRank } from './workspaceArrange.ordering'
-import { resolvePresentedNodeKind } from './agentPresentation'
 export {
   createWorkspaceArrangeSemanticFlowItems,
   createWorkspaceArrangeSemanticGridItems,
@@ -15,8 +15,8 @@ export {
 type WorkspaceArrangeSemanticGroupKind = 'single' | 'taskAgentPair'
 
 interface WorkspaceArrangeSemanticMember {
-  node: Node<TerminalNodeData>
-  kind: TerminalNodeData['kind']
+  node: WorkspaceArrangeNode
+  kind: WorkspaceNodeKind
 }
 
 export interface WorkspaceArrangeSemanticGroup {
@@ -35,7 +35,7 @@ export interface WorkspaceArrangeSemanticGroupPartition {
   contentGroups: WorkspaceArrangeSemanticGroup[]
 }
 
-function toNodeRect(node: Node<TerminalNodeData>): Rect {
+function toNodeRect(node: WorkspaceArrangeNode): Rect {
   return {
     x: node.position.x,
     y: node.position.y,
@@ -88,7 +88,7 @@ export function isWorkspaceArrangePlanningGroup(group: WorkspaceArrangeSemanticG
   return group.kind === 'taskAgentPair' || group.members[0]?.kind === 'task'
 }
 
-function createSingleSemanticGroup(node: Node<TerminalNodeData>): WorkspaceArrangeSemanticGroup {
+function createSingleSemanticGroup(node: WorkspaceArrangeNode): WorkspaceArrangeSemanticGroup {
   const rect = toNodeRect(node)
   const kind = resolvePresentedNodeKind(node.data)
   const group: WorkspaceArrangeSemanticGroup = {
@@ -112,8 +112,8 @@ function createTaskAgentPairSemanticGroup({
   taskNode,
   agentNode,
 }: {
-  taskNode: Node<TerminalNodeData>
-  agentNode: Node<TerminalNodeData>
+  taskNode: WorkspaceArrangeNode
+  agentNode: WorkspaceArrangeNode
 }): WorkspaceArrangeSemanticGroup {
   const rect = unionRects([toNodeRect(taskNode), toNodeRect(agentNode)])
   const createdAt = resolveNodeCreatedAt(taskNode) ?? resolveNodeCreatedAt(agentNode)
@@ -200,7 +200,7 @@ export function createWorkspaceArrangeSemanticGroups({
   nodes,
   order,
 }: {
-  nodes: Node<TerminalNodeData>[]
+  nodes: WorkspaceArrangeNode[]
   order: WorkspaceArrangeOrder
 }): WorkspaceArrangeSemanticGroup[] {
   if (nodes.length <= 1) {

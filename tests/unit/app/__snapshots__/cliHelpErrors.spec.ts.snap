@@ -33,12 +33,18 @@ exports[`documents named-window commands offline: "node" 1`] = `
 
 Update an agent node
 
-Rename this window and keep its name when the agent session changes. The name is saved as provided, with surrounding whitespace removed. Use --frame to also move or resize it.
+Rename this window and keep its name when the agent session changes. The name is saved as provided, with surrounding whitespace removed. Use --x, --y, --width and --height to also move or resize it within its Space.
 
 Options:
   --node <id>         Select a canvas node by its ID; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters) (required)
   --title <text>      Set a fixed window name; omit on creation to keep automatic titles
   --frame <json>      Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; agent: width 400–720, height 520–1040; inspect appliedFrame and frameAdjusted for the actual applied size
+  --x <n>             Set the canvas x coordinate
+  --y <n>             Set the canvas y coordinate
+  --width <n>         Set the width in canvas units
+  --height <n>        Set the height in canvas units
+  --allow-overlap     Accept explicit coordinates that make two sibling Spaces overlap
+  --color <color>     Set the node label color: gray, red, orange, yellow, green, blue, purple; none shows no color; auto follows the Space
   --space <selector>  Require every node selector, including full IDs, to belong to this space; also accepts @self, an exact name or a unique ID prefix (6+ characters)
   --project <id>      Narrow target lookup to a project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
 
@@ -62,12 +68,18 @@ exports[`documents named-window commands offline: "node" 2`] = `
 
 Update a terminal node
 
-Rename this window and keep its name when the agent session changes. The name is saved as provided, with surrounding whitespace removed. Use --frame to also move or resize it.
+Rename this window and keep its name when the agent session changes. The name is saved as provided, with surrounding whitespace removed. Use --x, --y, --width and --height to also move or resize it within its Space.
 
 Options:
   --node <id>         Select a canvas node by its ID; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters) (required)
   --title <text>      Set a fixed window name; omit on creation to keep automatic titles
   --frame <json>      Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; terminal: width 400–720, height 260–520; inspect appliedFrame and frameAdjusted for the actual applied size
+  --x <n>             Set the canvas x coordinate
+  --y <n>             Set the canvas y coordinate
+  --width <n>         Set the width in canvas units
+  --height <n>        Set the height in canvas units
+  --allow-overlap     Accept explicit coordinates that make two sibling Spaces overlap
+  --color <color>     Set the node label color: gray, red, orange, yellow, green, blue, purple; none shows no color; auto follows the Space
   --space <selector>  Require every node selector, including full IDs, to belong to this space; also accepts @self, an exact name or a unique ID prefix (6+ characters)
   --project <id>      Narrow target lookup to a project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
 
@@ -145,20 +157,21 @@ Global options: see "opencove --help".
 `;
 
 exports[`documents named-window commands offline: "space" 2`] = `
-"Usage: opencove space update --space <selector> [--name <text>] [--frame <json>]
+"Usage: opencove space update --space <selector> [--name <text>] [--color <label|none>] [--frame <json>]
 
-Rename a space or adjust its boundary
+Rename a space, recolor it or adjust its boundary
 
-Rename a space or change its canvas boundary without moving any member node or child space. Names follow the same rules as space create. Supply a name, a frame, or both. The requested boundary expands as needed to contain the fixed contents with padding; requested x and y may also be adjusted. Ancestors grow when necessary. appliedFrame and frameAdjusted report changes to requested frame values. To move a space together with its contents, drag it in OpenCove. Directory and worktree bindings are preserved.
+Rename a space or change its canvas boundary without moving any member node or child space. Names follow the same rules as space create. Supply at least one of --name, --color and --frame. --color sets the label color; none clears it. The requested boundary expands as needed to contain the fixed contents with padding; requested x and y may also be adjusted. Ancestors grow when necessary. appliedFrame and frameAdjusted report changes to requested frame values. To move a space together with its contents, use opencove space move. Directory and worktree bindings are preserved.
 
 Options:
-  --space <selector>  Select the space to rename or arrange; also accepts @self, an exact name or a unique ID prefix (6+ characters) (required)
-  --name <text>       Set a nonblank name; surrounding whitespace is removed
-  --frame <json>      Set boundary x, y, width or height; dimensions must be positive and contents stay in place
-  --project <id>      Narrow target lookup to a project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
+  --space <selector>    Select the space to rename or arrange; also accepts @self, an exact name or a unique ID prefix (6+ characters) (required)
+  --name <text>         Set a nonblank name; surrounding whitespace is removed
+  --color <label|none>  Set the label color, or none to clear it
+  --frame <json>        Set boundary x, y, width or height; dimensions must be positive and contents stay in place
+  --project <id>        Narrow target lookup to a project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
 
 Table output (-o table): not supported.
-Projectable fields: id, name, projectId, parentSpaceId, rect, rect.x, rect.y, rect.width, rect.height, directoryPath, movedNodeIds, frameAdjusted, appliedFrame, appliedFrame.x, appliedFrame.y, appliedFrame.width, appliedFrame.height
+Projectable fields: id, name, projectId, parentSpaceId, rect, rect.x, rect.y, rect.width, rect.height, directoryPath, movedNodeIds, labelColor, frameAdjusted, appliedFrame, appliedFrame.x, appliedFrame.y, appliedFrame.width, appliedFrame.height
 
 Projection example:
   opencove space update --space '<selector>' --fields id
@@ -168,6 +181,7 @@ Examples:
   opencove space update --space @self --name "Review"
   opencove space update --space "Review" --frame '{"width":1200,"height":800}'
   opencove space update --space space-123 --frame '{"x":100,"y":200}'
+  opencove space update --space "Review" --color green
 
 Global options: see "opencove --help".
 "
@@ -179,7 +193,7 @@ exports[`error golden texts (TTY=false) 1`] = `
 ",
   "not running": "{"error":{"code":"context.unreachable","retryable":false,"message":"OpenCove is not running for profile /tmp/opencove-test/profile-a.","hint":"Start the OpenCove app, or run \\"opencove worker start\\". Use --user-data <dir> to target another profile.","details":{"profiles":["/tmp/opencove-test/profile-a"],"running":[]}}}
 ",
-  "unknown command": "{"error":{"code":"cli.usage","retryable":false,"message":"Unknown command \\"nodes list\\" for opencove.","hint":"Did you mean node list? Run \\"opencove --help\\" to see its commands."}}
+  "unknown command": "{"error":{"code":"cli.usage","retryable":false,"message":"Unknown command \\"nodes\\".","hint":"Did you mean \\"opencove node list\\"?","next":["opencove node list --help"]}}
 ",
   "unknown option": "{"error":{"code":"cli.usage","retryable":false,"message":"Unknown option --frobnicate for \\"opencove node list\\".","hint":"Run \\"opencove node list --help\\" to see its options."}}
 ",
@@ -195,8 +209,9 @@ exports[`error golden texts (TTY=true) 1`] = `
   searched profiles: /tmp/opencove-test/profile-a
   hint: Start the OpenCove app, or run "opencove worker start". Use --user-data <dir> to target another profile.
 ",
-  "unknown command": "error[cli.usage]: Unknown command "nodes list" for opencove.
-  hint: Did you mean node list? Run "opencove --help" to see its commands.
+  "unknown command": "error[cli.usage]: Unknown command "nodes".
+  hint: Did you mean "opencove node list"?
+  next: opencove node list --help
 ",
   "unknown option": "error[cli.usage]: Unknown option --frobnicate for "opencove node list".
   hint: Run "opencove node list --help" to see its options.
@@ -267,7 +282,9 @@ Commands:
   list                                       List canvas nodes
   get                                        Get a canvas node
   create <note|task|website|agent|terminal>  Create canvas nodes
+  update                                     Update any canvas node; its kind is read from the node
   update <note|task|website|agent|terminal>  Update canvas nodes
+  move                                       Move nodes into another Space or onto the root canvas
   delete                                     Delete a canvas node
 
 Global options: see "opencove --help".
@@ -306,8 +323,11 @@ exports[`lists real project subcommands offline 1`] = `
 "Usage: opencove project <command> [options]
 
 Commands:
-  add   Add a local directory as a project
-  list  List projects
+  add     Add a local directory as a project
+  get     Show one project with its Spaces, nodes and mounts
+  rename  Rename a project
+  remove  Remove a project from OpenCove and stop its sessions
+  list    List projects
 
 Global options: see "opencove --help".
 "
@@ -353,10 +373,12 @@ exports[`lists real space subcommands offline 1`] = `
 "Usage: opencove space <command> [options]
 
 Commands:
-  create  Create a top-level or child space
-  update  Rename a space or adjust its boundary
-  list    List spaces
-  get     Get a space
+  create   Create a top-level or child space
+  update   Rename a space, recolor it or adjust its boundary
+  move     Move a space with everything in it, or nest or un-nest it
+  archive  Archive a space and everything inside it
+  list     List spaces
+  get      Get a space
 
 Global options: see "opencove --help".
 "
@@ -380,7 +402,7 @@ exports[`lists real worktree subcommands offline 1`] = `
 Commands:
   list     List Git worktrees
   create   Create a worktree for a space
-  archive  Archive a space worktree
+  archive  Remove a space’s Git worktree and point the space back at the project folder
 
 Global options: see "opencove --help".
 "

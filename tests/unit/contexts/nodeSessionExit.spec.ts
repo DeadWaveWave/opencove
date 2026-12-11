@@ -42,8 +42,17 @@ describe('recordAgentSessionExits outcomes', () => {
       { ...base, id: 'bound', kind: 'agent', sessionId: 's-bound', status: 'running' },
       { ...base, id: 'done', kind: 'agent', sessionId: 's-done', status: 'exited' },
       { ...base, id: 'shell', kind: 'terminal', sessionId: 's-shell', status: null },
+      {
+        ...base,
+        id: 'ended-shell',
+        kind: 'terminal',
+        sessionId: 's-ended',
+        status: null,
+        exitCode: 0,
+        endedAt: '2026-11-29T09:00:00.000Z',
+      },
     ])
-    const exits = ['s-bound', 's-done', 's-shell', 's-nobody'].map(sessionId => ({
+    const exits = ['s-bound', 's-done', 's-shell', 's-ended', 's-nobody'].map(sessionId => ({
       sessionId,
       exitCode: 1,
       endedAt: '2026-11-29T10:00:00.000Z',
@@ -51,7 +60,8 @@ describe('recordAgentSessionExits outcomes', () => {
     expect(await recordAgentSessionExits({ store, exits })).toEqual([
       { sessionId: 's-bound', outcome: 'recorded' },
       { sessionId: 's-done', outcome: 'already_terminal' },
-      { sessionId: 's-shell', outcome: 'already_terminal' },
+      { sessionId: 's-shell', outcome: 'recorded' },
+      { sessionId: 's-ended', outcome: 'already_terminal' },
       { sessionId: 's-nobody', outcome: 'no_bound_node' },
     ])
   })

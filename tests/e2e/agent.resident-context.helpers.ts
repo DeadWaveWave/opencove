@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import type { MessagesRequest } from './agent.prompt.real-claude.helpers'
 import type { ResponsesRequest } from './agent.prompt.real-codex.helpers'
-import { residentContextV1 } from '../../src/shared/runtime/agentHook/residentContext'
+import { RESIDENT_PRIMER_LEAD } from '../../src/shared/runtime/agentHook/residentContext'
 
 export function claudeContext(body: MessagesRequest): string {
   const system =
@@ -25,7 +25,9 @@ export function codexContext(body: ResponsesRequest): string {
 }
 export function expectResidentContext(text: string, enabled: boolean) {
   if (enabled) {
-    expect(text).toContain(residentContextV1)
+    // The primer carries per-launch IDs; its opening sentence is fixed.
+    expect(text).toContain(RESIDENT_PRIMER_LEAD)
+    expect(text).toContain('opencove help <topic>')
   } else {
     expect(text).not.toContain('You are running inside OpenCove')
   }

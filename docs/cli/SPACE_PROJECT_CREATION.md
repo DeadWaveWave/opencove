@@ -103,15 +103,18 @@ member of the selected Space. The Worker resolves parentage; moving never change
 opencove space update --space @self --name "Review"
 opencove space update --space "Review" --frame '{"width":1200,"height":800}'
 opencove space update --space space-123 --frame '{"x":100,"y":200}'
+opencove space update --space "Review" --color green
 ```
 
 Select a Space explicitly with `--space`; the same selectors as `space get` apply.
-Supply `--name`, `--frame`, or both. Names follow `space create`: surrounding
+Supply at least one of `--name`, `--color` and `--frame`. `--color` takes a label
+color (gray, red, orange, yellow, green, blue, purple) or `none` to clear it; the
+result then includes `labelColor` (null when cleared). Names follow `space create`: surrounding
 whitespace is removed and blank names are rejected. A frame accepts any nonempty
 subset of x, y, width and height; values must be finite and dimensions positive.
 All four fields change only the Space boundary. Member nodes keep their positions
 and sizes, and child Spaces keep their rects. To move a Space together with its
-contents, drag it in OpenCove.
+contents, use `space move`.
 
 The applied boundary is the smallest rectangle containing both the requested
 frame and the fixed contents with padding: 24 canvas units around direct nodes
@@ -141,7 +144,9 @@ commands for bindings.
 之一，也可同时提供。选择器与 `space get` 相同。名称规则与 `space create` 一致：
 去除首尾空白，不接受空名称。`--frame` 接受 x、y、width、height 的非空子集，数值
 必须有限，宽高必须为正数。四个字段都只调整 Space 的边界：成员节点的位置和尺寸、
-子 Space 的 rect 均保持不变。需要连同内容一起移动时，请在 OpenCove 中拖动 Space。
+子 Space 的 rect 均保持不变。需要连同内容一起移动时，请使用 `space move`。
+`--color` 设置标签颜色（gray、red、orange、yellow、green、blue、purple），`none` 清除；
+此时结果包含 `labelColor`。
 
 实际边界取同时包围请求框和固定内容的最小矩形：直属节点周围保留 24 个画布单位，
 按其显示尺寸计算（包括折叠卡片）；子 Space 周围保留 12 个。因此，请求的 x/y 也可能
@@ -159,3 +164,178 @@ commands for bindings.
 名称和受影响的边界一次保存；如遇并发冲突，请重新查询 Space 后再决定是否更新。
 智能体终端可以改名和调整边界；目录、worktree 绑定、父子关系和成员归属保持不变。
 需要修改 worktree 绑定时，请使用 `worktree` 命令。
+
+## Rename, inspect and remove projects
+
+```sh
+opencove project get --project "App"
+opencove project rename --project "App" --name "Review"
+opencove project remove --project "Review" --dry-run
+opencove project remove --project "Review"
+```
+
+`--project` accepts `@self`, a full ID, an exact name or a unique ID prefix of at least six
+characters. `project get` and `project rename` default to your own terminal's project;
+`project remove` has no default and always needs `--project`.
+
+`project get` composes existing reads and returns `{id, name, path, worktreesRoot, active,
+activeSpaceId, spaces, nodes: {total, byKind, rootCanvas}, mounts}`. `spaces` is the number of
+Spaces, including child Spaces; `rootCanvas` counts nodes outside every Space. `mounts` lists
+`{mountId, name, rootPath, endpointId}`.
+
+`project rename` trims the name and rejects a blank one, like the project menu in OpenCove. It
+returns `{changed, revision, id, name, previousName, warnings}`. The same name succeeds with
+`changed: false` and writes nothing. The folder on disk is not renamed.
+
+`project remove` does what Remove project does in OpenCove. The project, its Spaces and nodes leave
+the canvas, the active project moves to the first remaining one when it was the removed one, and
+its task templates and roles are dropped. Terminal and agent sessions are stopped, except an agent
+whose Claude session OpenCove manages, as in the app. Files on disk, project mounts and approved
+folders are never touched, so `scope.mounts` lists mounts that stay behind. Removing the last
+project is allowed. `--dry-run` returns the same result with `changed: false, dryRun: true` and
+`scope: {spaces, nodes: {total, byKind}, sessions, mounts, containsCaller}`, and writes nothing.
+`sessions` lists `{nodeId, kind, title, sessionId, status}` for each session that would get a stop
+request.
+
+The removal is one atomic write; sessions are stopped after it commits. A session that refuses to
+stop does not undo the removal: the result carries `runtimeCleanup: {attempted, ok, failed}` with the
+session or node IDs that did not stop and a warning, and a notice goes to stderr. A project that
+contains your own terminal is refused with `project.contains_caller` and "Nothing was changed",
+unless you pass `--including-self`, which also ends your terminal. `--dry-run` applies the same
+check. A removal cannot be undone; re-adding the folder creates a new, empty project.
+
+## Create a worktree from a chosen base or an existing branch
+
+```sh
+opencove worktree create --space "Review" --base main
+opencove worktree create --space "Review" --branch feature/login
+opencove worktree create --space "Review" --name fix-login
+```
+
+`worktree create` gives a Space bound to the project root its own Git worktree and binds the
+Space to it; the Space takes the branch name. By default a new branch named after the Space (or
+`--name`) starts at `HEAD`. `--base <ref>` starts it at another branch, tag or commit.
+`--branch <name>` checks out an existing local branch instead of creating one. `--branch` cannot
+be combined with `--name` or `--base` (exit 2). The command fails with "Nothing was changed" when
+the base is not a branch, tag or commit (`Base "x" is not a branch, tag or commit in this
+repository`), when the branch does not exist (`Branch "x" does not exist`), or when the branch is
+already checked out in another worktree (`Branch "x" is already checked out at <path>`).
+
+## 重命名、查看与移除项目
+
+`project get` 返回项目路径、Space 数量、按类型统计的节点数量与 mounts；`project rename` 去除
+名称首尾空白、拒绝空名称，相同名称返回 `changed: false` 且不写入；`project remove` 与应用中的
+“移除项目”一致：项目、其 Space 与节点从画布移除，终端与 agent 会话被停止，磁盘文件、mounts 与
+已批准目录保持不变。`--dry-run` 只报告范围，不写入。包含你自己终端的项目会被拒绝（
+`project.contains_caller`），除非传入 `--including-self`。移除一经提交即生效；个别会话未能停止时，
+结果中的 `runtimeCleanup.failed` 会列出，项目仍已移除。
+
+## 选择基准或使用已有分支创建 worktree
+
+`worktree create --base <ref>` 让新分支从指定的分支、标签或提交开始；`--branch <name>` 检出已有的
+本地分支而不是新建，且不能与 `--name`、`--base` 同时使用。基准或分支不存在，或分支已在其他
+worktree 中检出时，命令失败且不做任何修改。
+
+## Move and nest Spaces
+
+```sh
+opencove space move --space "Review" --by 400,0
+opencove space move --space "Review" --near "Planning"
+opencove space move --space "Review" --to "Sprint" --dry-run
+opencove space move --space space-123 --root-canvas --x 0 --y 1200
+```
+
+`space move` moves a Space together with everything in it: its boundary, its
+member nodes and every Space inside it shift by the same offset, so their
+relative positions stay the same. Node membership and running sessions do not
+change. Choose at most one placement: `--x` and `--y` (the new top-left corner),
+`--by dx,dy`, or `--near <space or node>`. `--near` tries right of the reference,
+then below, left and above, with a 24-unit gap, and takes the first position that
+overlaps no sibling Space; `@self` and `@parent` select nodes.
+
+`--to <space>` nests the Space in another Space and `--root-canvas` makes it
+top-level; without a placement it keeps its position. A Space cannot move into
+itself or into a Space inside it. The new parent and its ancestors grow (12 units
+of padding) to contain it; the former parent keeps its size. Directory, mount and
+worktree bindings are not changed, and a move that would put a Space Worktree
+inside another Space Worktree is refused.
+
+A move whose result newly overlaps a sibling Space (same parent, or both on the
+root canvas; touching edges and parent/child containment do not count) fails with
+`layout.would_overlap` (exit 1) and changes nothing. `--allow-overlap` accepts it
+and returns `warnings: ["space_overlap"]`. A move that changes nothing returns
+`changed: false` without a write; `--dry-run` reports the result without saving.
+
+The result is `{changed, revision, dryRun, id, name, projectId, parentSpaceId,
+previousParentSpaceId, rect, previousRect, delta, movedSpaceIds, movedNodeIds,
+resizedSpaceIds, warnings}`.
+
+## 移动与嵌套 Space
+
+`space move` 连同内容移动 Space：边界、成员节点和内部所有 Space 平移同一偏移，相对位置
+不变，节点归属与运行中的会话不变。位置最多选一种：`--x`/`--y`（新的左上角）、
+`--by dx,dy` 或 `--near <Space 或节点>`（依次尝试参照物右、下、左、上，间距 24，取第一个
+不与同级 Space 重叠的位置；`@self`、`@parent` 表示节点）。`--to <Space>` 嵌入另一个
+Space，`--root-canvas` 取消嵌套；不能移入自身或其内部的 Space。新的父级及其祖先按需扩大，
+原父级尺寸不变；目录、mount 与 worktree 绑定不变，嵌套后同一祖先链出现两个 Space Worktree
+时拒绝。结果新产生同级 Space 重叠时返回 `layout.would_overlap`（退出码 1），不做任何修改；
+`--allow-overlap` 接受并返回 `warnings: ["space_overlap"]`。未发生变化时返回
+`changed: false` 且不写入；`--dry-run` 只报告不保存。
+
+## Archive Spaces
+
+```sh
+opencove space archive --space "Review" --dry-run
+opencove space archive --space "Review"
+opencove space archive --space space-123 --delete-worktree --delete-branch
+```
+
+`space archive` is Archive in OpenCove for one Space and every Space inside it:
+the sessions of their nodes are stopped, the nodes and Spaces leave the canvas,
+and one archive record is saved that the archive records window in OpenCove
+shows like any other. Archived Spaces cannot be restored. There is no
+`space delete`.
+
+Run `--dry-run` first. It lists `spaces`, `nodes` (`id`, `kind`, `title`,
+`spaceId`), `sessions` that would be stopped, `worktrees` (path, branch,
+`action: keep|delete`), `wouldLose`, and whether a real run needs
+`--including-self` (`requiresIncludingSelf`) or `--discard-uncommitted`
+(`requiresDiscardUncommitted`). It changes nothing and never refuses for those two
+reasons.
+
+Git worktrees and branches are kept by default. `--delete-worktree` removes the
+worktree of every Space Worktree in scope and `--delete-branch` (only with
+`--delete-worktree`) also deletes their branches. If a worktree to be removed has
+uncommitted changes, or a branch to be deleted is not merged into the default
+branch (or Git cannot tell), the archive fails with
+`worktree.remove_uncommitted_changes` and `details.wouldLose` unless
+`--discard-uncommitted` is given. A Space that contains your own node fails with
+`common.invalid_input` (exit 2, `details.reason: "including_self_required"`) unless
+`--including-self` is given.
+
+The canvas change is one save: nodes, Spaces and the record are removed and
+written together, or not at all. Sessions are stopped afterwards, like
+`node delete`; a session that does not stop is reported in
+`runtimeCleanup.failedNodeIds` with `warnings: ["runtime_stop_failed"]`.
+Requested worktree removal runs last; a Git failure leaves the worktree on disk
+and is reported per worktree (`removed: false`, `error`) with
+`warnings: ["worktree_remove_failed"]` (or `branch_delete_failed`). The record's
+`git.pullRequest` is always null when written by the Worker.
+
+`worktree archive` is different: it removes only a Space's worktree and points
+the Space back at the project folder; the Space and its nodes stay.
+
+## 归档 Space
+
+`space archive` 等同于 OpenCove 中的 Archive：作用于目标 Space 及其内部所有 Space，停止
+其节点的会话，从画布移除这些节点和 Space，并保存一条归档记录，在 OpenCove 的归档记录窗口中
+与 GUI 创建的记录无异。归档无法恢复，也没有 `space delete`。先运行 `--dry-run`：列出
+Space、节点、将停止的会话、worktree、`wouldLose`，以及实际执行是否需要
+`--including-self` / `--discard-uncommitted`，不做任何修改。worktree 与分支默认保留；
+`--delete-worktree` 删除范围内所有 Space Worktree，`--delete-branch` 必须与其同用。将被删除
+的内容有未提交改动或未合并分支时，除非指定 `--discard-uncommitted`，否则以
+`worktree.remove_uncommitted_changes` 拒绝并列出 `details.wouldLose`。范围包含调用者自己的
+节点时，除非指定 `--including-self`，否则以 `common.invalid_input`（退出码 2）拒绝。画布修改
+一次保存；之后才停止会话、最后删除 worktree，失败分别在 `runtimeCleanup` 与 `worktrees[].error`
+中报告，不回滚归档。`worktree archive` 只移除 worktree 并让 Space 指回项目目录，Space 与
+节点保留。

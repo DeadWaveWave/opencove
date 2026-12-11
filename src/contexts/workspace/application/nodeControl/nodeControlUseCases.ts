@@ -23,8 +23,12 @@ import { resolveNodeCreationTarget, type ResolvedNodeCreationTarget } from './no
 import type { TerminalPtyGeometry } from '../../../../shared/contracts/dto'
 import { resolveNodeInitialTerminalPtyGeometry } from '../../domain/terminalPtyGeometry'
 import { normalizeAgentSettings } from '../../../settings/domain/agentSettings'
-import { resolvePlacement } from './nodeCreatePlacement'
-import { commitCreatedNode, cleanupFailedNodeCreation } from './nodeCreateCommit'
+import { resolvePlacement, workspaceWithNode } from './nodeCreatePlacement'
+import {
+  commitCreatedNode,
+  cleanupFailedNodeCreation,
+  guardCreatedNodeLayout,
+} from './nodeCreateCommit'
 import { assertTaskCanTakeAgent } from './nodeTaskLink'
 import {
   listSpacesForNodeControl,
@@ -96,6 +100,7 @@ export async function listNodesForNodeControl(options: {
               node,
               workspace: resolved.workspace,
               spaceId: resolved.space.id,
+              observeTerminalRun: options.store.observeTerminalRun,
             }),
           ),
         options.input.spawnedByNodeId,
@@ -125,7 +130,12 @@ export async function listNodesForNodeControl(options: {
           .filter(node => isReadableNodeKind(node.kind))
           .filter(node => !kind || node.kind === kind)
           .map(node =>
-            toCanvasNodeSummary({ node, workspace, spaceId: spaceByNodeId.get(node.id) ?? null }),
+            toCanvasNodeSummary({
+              node,
+              workspace,
+              spaceId: spaceByNodeId.get(node.id) ?? null,
+              observeTerminalRun: options.store.observeTerminalRun,
+            }),
           ),
       ),
       options.input.spawnedByNodeId,
@@ -143,7 +153,11 @@ export async function getNodeForNodeControl(options: {
     throw createAppError('node.not_found')
   }
 
-  return { node: (await projectNodeLineages(options.store, [toCanvasNodeDetail(matched)]))[0] }
+  const detail = toCanvasNodeDetail({
+    ...matched,
+    observeTerminalRun: options.store.observeTerminalRun,
+  })
+  return { node: (await projectNodeLineages(options.store, [detail]))[0] }
 }
 
 export async function createNodeForNodeControl(options: {
@@ -184,6 +198,30 @@ export async function createNodeForNodeControl(options: {
     placement: placement.placement,
     frame: options.input.frame,
   })
+
+  // Refuse an overlapping explicit frame before any process is launched; the commit rechecks.
+  guardCreatedNodeLayout(
+    resolved.workspace,
+    workspaceWithNode(
+      resolved.workspace,
+      {
+        ...makeNode({
+          kind: options.input.kind,
+          title: '',
+          frame,
+          data: createData,
+          now: options.now.toISOString(),
+          agentRuntime: null,
+          terminalRuntime: null,
+        }),
+        id: '',
+      },
+      resolved.space?.id ?? null,
+      Boolean(options.input.near),
+    ),
+    options.input,
+    { id: '', kind: options.input.kind },
+  )
 
   // One size for both runtime kinds: the estimate for the created frame and the font size (#905).
   const spawnGeometry = resolveNodeInitialTerminalPtyGeometry({

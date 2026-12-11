@@ -22,6 +22,7 @@ import type {
   StandardWindowSizeBucket,
 } from './canvasSettings'
 import type { AgentEnvByProvider } from './agentEnv'
+import type { AgentControlLevel } from './agentControlLevel'
 import type { FocusNodeTargetZoom } from './focusNodeTargetZoom'
 import type { KeybindingOverrides } from './keybindings'
 import type { ProjectRolesByWorkspaceId } from './projectRoles'
@@ -98,6 +99,7 @@ export interface AgentSettings
   agentProviderOrder: AgentProvider[]
   agentFullAccess: boolean
   agentResidentContext: 'suggest' | 'off'
+  agentControlLevel: AgentControlLevel
   codexReuseRunningAppServer: boolean
   defaultTerminalProfileId: TerminalProfileId
   agentExecutablePathOverrideByProvider: AgentExecutablePathOverrideByProvider<AgentProvider>

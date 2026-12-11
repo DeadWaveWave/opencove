@@ -3,6 +3,7 @@ import type {
   CreateNodeResult,
 } from '../../../shared/contracts/dto/nodeControl'
 import type { CommandContext } from '../core/command'
+import { requestedFrame } from './nodeGeometry'
 
 /** Compare only requested components; automatic placement is not an adjustment. */
 export function reportNodeFrame(
@@ -11,7 +12,7 @@ export function reportNodeFrame(
   kind: string,
   always = false,
 ) {
-  const requested = ctx.options.frame as Partial<CanvasNodeFrameDto> | undefined
+  const requested = requestedFrame(ctx.options) as Partial<CanvasNodeFrameDto> | undefined
   if (!requested && !always) {
     return value
   }

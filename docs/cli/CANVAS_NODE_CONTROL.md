@@ -39,16 +39,30 @@ opencove node create task [--root-canvas | space locator] --requirement <text> [
 opencove node create website [--root-canvas | space locator] --url <url> [--title <text>] [--pinned] [--session-mode <shared|incognito|profile>] [--profile <id>] [--frame <json>] [--focus] [--pretty]
 opencove node create agent [--root-canvas | space locator] [--title <text>] [--prompt <text>] [--provider <id>] [--model <id>] [--full-access true|false] [--task <nodeId>] [--frame <json>] [--focus] [--pretty]
 opencove node create terminal [--root-canvas | space locator] [--title <text>] [--shell <path>] [--command <text>] [--profile <id>] [--frame <json>] [--focus] [--pretty]
+opencove node update --node <selector> [--title <text>] [kind data options] [--x <n>] [--y <n>] [--width <n>] [--height <n>] [--color <color|none|auto>] [--allow-overlap] [--pretty]
 opencove node update note --node <id> [--title <text>] [--text <text>] [--frame <json>] [--pretty]
 opencove node update task --node <id> [--title <text>] [--requirement <text>] [--priority <low|medium|high|urgent>] [--status <todo|doing|ai_done|done>] [--tag <tag>] [--frame <json>] [--pretty]
 opencove node update website --node <id> [--title <text>] [--url <url>] [--pinned <true|false>] [--session-mode <shared|incognito|profile>] [--profile <id>] [--frame <json>] [--pretty]
 opencove node update agent --node <selector> [--title <text>] [--frame <json>] [--pretty]
 opencove node update terminal --node <selector> [--title <text>] [--frame <json>] [--pretty]
+opencove node move --node <selector>... (--to <space selector> | --root-canvas | --near <node selector>) [--near <node selector> | --x <n> --y <n>] [--allow-overlap] [--dry-run]
 opencove agent stop --node <selector>
 opencove node delete --node <selector> [--space <selector>] [--pretty]
 opencove canvas focus node --node <id> [--pretty]
 opencove canvas focus space [space locator] [--pretty]
 ```
+
+Geometry: every `node create <kind>` and both `node update` forms accept `--x --y --width --height`
+as the readable spelling of `--frame <json>`; using both spellings together is a usage error (exit 2).
+`--allow-overlap` passes through to the layout guard below. `node update` (both forms) accepts
+`--color <gray|red|orange|yellow|green|blue|purple|none|auto>`: `none` shows no label color, `auto`
+follows the Space (`labelColorOverride: null`). `node get`/`update` report `node.labelColor` only when
+the node overrides its Space color.
+
+The kind-agnostic `node update --node <selector>` reads the node with `node get`, then sends the same
+`node.update` payload as `node update <kind>`. Options of another kind are refused before anything is
+written (exit 2), naming the options that apply to that kind. Agent and terminal nodes take no data
+options. `node update <kind>` keeps working unchanged.
 
 `--focus` 是 create 的 CLI 编排：
 
@@ -149,6 +163,7 @@ Operation ids:
 - `node.get`
 - `node.create`
 - `node.update`
+- `node.move`
 - `node.delete`
 - `canvas.focus`
 
@@ -166,9 +181,9 @@ Usecases：
 
 ## Frame results
 
-`node update --frame` grows the node's Space and ancestors with padding in the same update, without shrinking boundaries, moving other nodes or changing membership; explicit coordinates are preserved even when Space boundaries overlap.
+`node update --frame` (or `--x/--y/--width/--height`) grows the node's Space and ancestors with padding in the same update, without shrinking boundaries, moving other nodes or changing membership. Coordinates never change membership: when that growth would make the Space overlap a sibling Space it did not overlap before, the update is refused with `layout.would_overlap` unless `allowOverlap` (`--allow-overlap`) is passed. Use `node move` to change Space.
 
-中文：`node update --frame` 在同一次更新中扩展所属 Space 和各级祖先并保留留白，不缩小边界、不移动其它节点、不改变归属；即使 Space 边界重叠，也保留指定坐标。
+中文：`node update --frame` 在同一次更新中扩展所属 Space 和各级祖先并保留留白，不缩小边界、不移动其它节点、不改变归属。坐标不会改变归属：若扩展会让该 Space 与原本不重叠的同级 Space 重叠，更新被拒绝（`layout.would_overlap`），除非传入 `--allow-overlap`。改变归属请用 `node move`。
 
 With `--frame`, every supported kind reports `appliedFrame` and `frameAdjusted`
 after create or update. Only explicitly requested components count as adjusted;
@@ -176,6 +191,63 @@ automatic placement does not. Adjustments print one stderr notice naming the kin
 including with `--focus`, while stdout remains JSON. Notes are clamped to width
 220–360 and height 140–260 canvas units; a 400×300 request applies 360×260.
 Task creation keeps these result fields even without `--frame`.
+
+## Moving nodes between Spaces (`node.move`)
+
+`node.move` (command, class canvas, grant policy `allow`) is the only way to change membership:
+
+```jsonc
+{ "nodeIds": ["node-123"],                 // 1–50 nodes, all in one project
+  "to": { "kind": "space", "spaceId": "space-456" } | { "kind": "root" },
+  "placement": { "kind": "near", "nodeId": "node-789" } | { "kind": "at", "x": 0, "y": 0 },
+  "allowOverlap": true, "dryRun": true }     // all optional except nodeIds and to
+```
+
+- `to` may be omitted only with near placement: the destination is the reference's own container.
+  With `to`, a near reference must belong directly to that destination.
+- Nodes, reference and destination must share one project; otherwise `common.invalid_input`
+  (`details.reason: "cross_project"`). Unknown IDs are `node.not_found` / `space.not_found`.
+- Without placement, each node that changes container gets a free slot from the same placement
+  solver creation uses (inside the destination Space, or on the root canvas beside the node's old
+  Space), each avoiding the previous ones. Nodes already in the destination stay where they are.
+- `near` places the group's bounding box beside the reference; `at` puts the group's top-left corner
+  at x/y. Both keep the nodes' relative offsets. With `at`, every node rectangle must lie inside the
+  destination's rectangle and intersect no other Space except the destination's ancestors (for root:
+  no Space at all); otherwise `common.invalid_input` (`outside_destination` / `inside_other_space`)
+  with `details.next`.
+- The destination and its ancestors grow by the creation growth rule. The source never shrinks: a
+  source without a stored rectangle keeps its pre-move bounds as its rectangle.
+- A task that is `doing` or linked to a running agent is refused (`node.unsupported_operation`), as
+  on the canvas. Agents and terminals keep their session; like a canvas drop, their expected
+  directory becomes the destination's directory.
+- Already in the destination with no placement: success with `changed: false` and no write.
+  `dryRun` returns the planned result and writes nothing. Otherwise the request is one CAS write.
+- Result: `{changed, dryRun, revision, projectId, spaceId, nodes: [{id, kind, title, fromSpaceId,
+  spaceId, frame, changed}], warnings}`.
+
+The CLI `node move` requires the operation in the Worker catalog (older Worker: exit 5 before any
+write). `--to` takes a Space selector, `--root-canvas` the root canvas, `--node` repeats.
+
+## Layout guard
+
+One pure helper, `findNewSiblingSpaceOverlaps` (`src/contexts/space/application/spaceSiblingOverlap.ts`),
+compares Space rectangles before and after a write and returns sibling pairs (same parent, or both
+top-level) that overlap afterwards but did not before. Parent/child containment is not an overlap;
+a Space without a rectangle is compared by the bounds derived from its members.
+
+`node.create`, `node.update` and `node.move` apply it to their planned write:
+
+- Explicit geometry (create with x or y, any update frame, move with `at`) that would add an overlap
+  is refused with `layout.would_overlap` (exit 1, "Nothing was changed.", `details.overlaps`,
+  `details.next` with `node move --to` suggestions) unless `allowOverlap: true`. A create is checked
+  before any runtime is launched and again in its commit.
+- Automatic placement (create without x/y, near, move without `at`) stays best-effort and returns
+  `warnings: ["space_overlap"]` when it could not avoid one; an allowed explicit overlap reports the
+  same warning. `node.create`/`node.update` results carry `warnings` only when non-empty.
+
+Until the CLI error envelope carries `next`, the CLI shows Worker-suggested commands in `hint`
+(`Next: "…"`). A node selected with `--space S` that lives elsewhere answers `node.not_found` naming
+its real container, with `opencove node move --node <id> --to <S>` in the hint.
 
 ## Node Semantics
 
@@ -254,11 +326,21 @@ Focus:
 5. Space locator 歧义必须失败。
 6. Focus 不覆盖 durable viewport。
 7. Agent/Terminal runtime 交互不通过 `node.update` 表达。
+8. Coordinates never change membership; only `node.move` changes which Space a node belongs to.
+9. A node write with explicit geometry never creates a new sibling-Space overlap unless `allowOverlap`
+   is passed; automatic placement that cannot avoid one reports `warnings: ["space_overlap"]`.
+10. `node.move` never shrinks the source Space and never touches a moved node's runtime session.
 
 ## Verification Anchors
 
 - `tests/unit/app/cliNodeControl.spec.ts`
 - `tests/unit/contexts/nodeControl.spec.ts`
+- `tests/unit/contexts/nodeControlMove.spec.ts`
+- `tests/unit/contexts/nodeLayoutGuard.property.spec.ts`
+- `tests/unit/contexts/space/spaceSiblingOverlap.spec.ts`
+- `tests/contract/controlSurface/nodeMove.spec.ts`
+- `tests/contract/worker-cli/cli.node-move-layout.spec.ts`
+- `tests/unit/app/cliNodeMove.spec.ts`
 - `src/app/cli/commands/nodes.ts`
 - `src/app/main/controlSurface/handlers/nodeControlHandlers.ts`
 

@@ -12,14 +12,19 @@ const documented: Record<string, [string[], string[]]> = {
   'node.get': [['nodeId'], ['nodeId']],
   'node.list': [['space', 'projectId', 'kind', 'spawnedByNodeId'], []],
   'node.update': [
-    ['kind', 'nodeId', 'title', 'frame', 'data'],
+    ['kind', 'nodeId', 'title', 'frame', 'data', 'allowOverlap', 'labelColorOverride'],
     ['kind', 'nodeId'],
   ],
   'project.list': [[], []],
+  'project.remove': [['projectId', 'dryRun', 'includingSelf'], ['projectId']],
+  'project.rename': [
+    ['projectId', 'name'],
+    ['projectId', 'name'],
+  ],
   'space.get': [['spaceId'], ['spaceId']],
   'space.list': [['projectId'], []],
   'worktree.archive': [['spaceId', 'force', 'deleteBranch'], ['spaceId']],
-  'worktree.create': [['spaceId', 'name'], ['spaceId']],
+  'worktree.create': [['spaceId', 'name', 'base', 'branch'], ['spaceId']],
   'worktree.list': [['projectId'], []],
 }
 interface JsonSchema {

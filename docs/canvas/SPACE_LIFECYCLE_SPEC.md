@@ -53,6 +53,9 @@ Move / resize / arrange:
 - Top-level Space 在画布内自由布局。
 - Child Space 保持在 parent Space 视觉边界内，移动或缩放时不得破坏 parent-child tree。
 - 视觉变化只更新 layout / rect / parent 关系，不得自动改写 worktree binding。
+- Worker 侧 `space.move`（CLI `space move`）是“连同内容移动”的唯一入口：目标 Space、所有 descendant Spaces 和它们拥有的 nodes 平移同一个 delta；node 归属与 runtime 不变；一次 CAS 写入（`commitNodeMutation`）。定位方式三选一：显式左上角、相对 delta、`near` 另一个 Space / node（依次尝试右、下、左、上，取第一个不产生新重叠的位置）。
+- `space.move` 的 `to` 改变 `parentSpaceId`：`{kind:'space'}` 嵌套、`{kind:'root'}` 取消嵌套。不能移入自身或自己的 subtree；新的祖先链用 `growSpaceAncestors` 扩大以包住它；旧 parent 不收缩。改 parent 不改写 directory / mount / worktree binding；若会让一条祖先链出现第二个 Space Worktree，拒绝（`common.invalid_input`）。
+- 结果新产生的同级 Space 重叠（同 parent 或都在 root，触边不算，parent/child 包含不算）以 `layout.would_overlap` 拒绝且不写入；`allowOverlap: true` 时写入并返回 `warnings: ["space_overlap"]`。已在目标状态时返回 `changed: false` 且不写入；`dryRun` 不写入。
 
 Node operations:
 
@@ -77,6 +80,14 @@ Archive:
 - Child Space Worktree 归档可以针对该 child 自己的 worktree / branch 提供删除选项。
 - Parent Space 归档如果包含 descendant Space Worktree，必须逐个列出这些 descendant worktree deletion choices；不得因为归档 parent 就隐式删除所有 child worktrees。
 - Archive record 必须能快照整个 subtree。旧的 single-space archive record 继续兼容读取和展示，但新记录不能只保存 target Space 的 `nodeIds`。
+
+Worker-side archive（`space.archive`，CLI `space archive`）:
+
+- 与 GUI Archive 等价的 Worker 操作：scope 用共享的 `resolveSpaceArchiveScope`；记录由 `buildWorkerSpaceArchiveRecord` 生成，与渲染端 `buildSpaceArchiveRecord` 对同一文档的输出逐字段相同（单测锁定），因此出现在 GUI 的 archive records window 中且无法区分来源。最多保留 50 条记录（与 GUI 相同）。
+- 顺序与提交点：(1) 只读预检：scope、自我保护、将被删除的 worktree 的 Git 状态；任何拒绝或 `dryRun` 都不改变任何东西。(2) **提交点**：一次 CAS 写入同时删除 scope 内 Spaces / nodes（关系清理与 node delete 相同）并追加 archive record；冲突时基于新文档重新规划，scope 内 Space 集合变化则不写入并报错。(3) 按 node delete 的方式停止被删除 nodes 的 runtime；停不下来的 runtime 不回滚提交，在 `runtimeCleanup.failedNodeIds` 与 `warnings: ["runtime_stop_failed"]` 中报告。(4) 最后才执行请求的 worktree / branch 删除；Git 失败不触碰文档（文档已一致），以 `removed: false`、`error` 与 `worktree_remove_failed` 报告，worktree 保留在磁盘上。
+- Worktree 默认保留（与 GUI 默认勾选可能不同）：只有 `deleteWorktree` 才删除 scope 内**所有** Space Worktree，`deleteBranch` 需与之同用。将删除的 worktree 有未提交改动，或将删除的 branch 未合并进默认分支（无法判断也算），在没有 `discardUncommitted` 时以 `worktree.remove_uncommitted_changes` 拒绝，并在 `details.wouldLose` 精确列出。
+- scope 包含调用者自己的 node 时，没有 `includingSelf` 即以 `common.invalid_input`（`details.reason: including_self_required`）拒绝。
+- 与 GUI 的差异：Worker 记录的 `git.pullRequest` 恒为 null（不查询 GitHub）；GUI 先逐个关闭 agent / terminal 再删除，Worker 先提交删除再停止 runtime；GUI 可选择不保存记录，Worker 总是写一条记录；GUI 对 descendant worktree 逐个选择，Worker 的删除选项作用于 scope 内全部 worktree。
 
 Archive persistence / review:
 
@@ -125,7 +136,8 @@ archiveScope = {
 | Git worktree list / branch status | worktree context | runtime observation from Git |
 | Space Worktree creation/removal side effects | worktree context + mount routing | external filesystem / Git operation |
 | Archive record | workspace context | durable snapshot for user-visible history |
-| Archive deletion choices | archive UI flow | explicit user intent, not durable default truth |
+| Archive deletion choices | archive UI flow / `space.archive` input | explicit user intent, not durable default truth |
+| Runtime stop on archive | Worker session owner | after the document commit, like node delete |
 
 Settings defaults may preselect deletion checkboxes, but they do not replace explicit per-worktree choices in a scoped archive flow.
 
@@ -157,3 +169,9 @@ Current targeted checks:
 - `tests/unit/contexts/workspaceSpaceActionMenu.spec.tsx`
 - `tests/unit/contexts/useSpaces.createSpaceFromNodeDirectory.spec.tsx`
 - `tests/unit/contexts/resolveSpaceMountContext.spec.ts`
+- `tests/unit/contexts/space/spaceMoveOverlap.spec.ts`
+- `tests/unit/contexts/spaceMoveLayout.spec.ts`
+- `tests/unit/contexts/spaceArchivePlan.spec.ts` (GUI record parity)
+- `tests/contract/controlSurface/spaceMove.spec.ts`
+- `tests/contract/controlSurface/spaceArchive.spec.ts`
+- `tests/contract/worker-cli/cli.space-lifecycle.spec.ts`

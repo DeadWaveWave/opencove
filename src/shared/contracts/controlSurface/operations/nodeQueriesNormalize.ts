@@ -11,6 +11,7 @@ import type {
   UpdatableCanvasNodeKind,
 } from '../../dto'
 import { normalizeSpaceLocator } from './spaceLocator'
+import { isLabelColor } from '../../../types/labelColor'
 function isManagedNodeKind(value: unknown): value is ManagedCanvasNodeKind {
   return (
     value === 'note' ||
@@ -132,7 +133,18 @@ export function normalizeUpdatePayload(payload: unknown): UpdateNodeInput {
     title: optionalString(payload.title),
     frame: normalizeFrame(payload.frame),
     data: payload.data ?? null,
+    ...(payload.labelColorOverride !== undefined
+      ? { labelColorOverride: normalizeLabelColorOverride(payload.labelColorOverride) }
+      : {}),
+    ...(payload.allowOverlap === true ? { allowOverlap: true } : {}),
   }
+}
+
+function normalizeLabelColorOverride(value: unknown): UpdateNodeInput['labelColorOverride'] {
+  if (value === null || value === 'none' || isLabelColor(value)) {
+    return value
+  }
+  throw createAppError('common.invalid_input', { debugMessage: 'Invalid node label color.' })
 }
 
 export function normalizeDeletePayload(payload: unknown): DeleteNodeInput {
