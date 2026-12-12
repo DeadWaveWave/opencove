@@ -78,6 +78,18 @@ it('names the targets the audit found missing: focus, claim, settings key, files
   expect(
     target('gitWorktree.renameBranch', { repoPath: '/r', worktreePath: '/r/w', nextName: 'b2' }),
   ).toMatchObject({ worktreePath: '/r/w', nextName: 'b2' })
+  // A branch name and a setting key are names: kept as typed, unless the value holds ":" (no
+  // name can), which is read as a source.
+  const renamed = (nextName: string) =>
+    target('gitWorktree.renameBranch', { repoPath: '/r', worktreePath: '/r/w', nextName })
+  expect(renamed('feature#12')).toMatchObject({ nextName: 'feature#12' })
+  expect(renamed('me@fix')).toMatchObject({ nextName: 'me@fix' })
+  expect(renamed('what?')).toMatchObject({ nextName: 'what?' })
+  expect(renamed('https://u:p@h/x?t=1')).toMatchObject({ nextName: 'https://h/x' })
+  expect(renamed('u:p@host')).toMatchObject({ nextName: 'host' })
+  expect(target('settings.reset', { key: 'terminal?fontSize#1' })).toEqual({
+    key: 'terminal?fontSize#1',
+  })
   expect(target('filesystem.deleteEntry', { uri: 'file:///tmp/a.txt' })).toEqual({
     uri: 'file:///tmp/a.txt',
   })
@@ -158,6 +170,14 @@ it.each([
   ['/home/dev/C#/project', '/home/dev/C#/project'],
   ['./notes/what?.md', './notes/what?.md'],
   ['@scope/pkg', '@scope/pkg'],
+  // An "@" after "?" or "#" may close a password that holds one: nothing of it is kept.
+  ['https://u:p#w@h/', 'https://…'],
+  ['https://u:p?w@h:99999/', 'https://…'],
+  ['ssh://u:p#w@h/x', 'ssh://…'],
+  ['u:p#w@h/x', '…'],
+  ['u:p?w@h/x', '…'],
+  ['host?email=a@b/c', '…'],
+  ['//u:p#w@host/x', '//…'],
 ])('records the URI %j as %j', (input, recorded) => {
   expect(record('filesystem.deleteEntry', { uri: input })?.uri).toBe(recorded)
 })

@@ -339,6 +339,8 @@ export function commandWords(argv: string[], specs: Record<string, OptionSpec>):
   return words
 }
 const durationKeys = new Set(['timeout', 'request-timeout'])
+/** How many corrections one line may fold; each round parses the line once. */
+const CORRECTION_ROUNDS = 8
 /**
  * Parse the caller's command. A refusal that offers a corrected command has that command parsed
  * again (nothing runs, nothing is sent), and each further correction the CLI knows is folded in,
@@ -359,7 +361,7 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
     const tried = new Set([JSON.stringify(words)])
     // The refusal of the last corrected command, when it does not parse.
     let failure: unknown
-    for (let round = 0; round < 8; round++) {
+    for (let round = 0; round < CORRECTION_ROUNDS; round++) {
       try {
         // A correction round reads no stdin and no file: it only checks that the words parse.
         const args = await parseCommandOnce([...words], command, io, false)
@@ -372,7 +374,14 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
         failure = further
         const correction = correctionOf(further)
         const line = correction && JSON.stringify(correction.words)
-        if (!correction || !line || tried.has(line)) {
+        if (!correction || !line) {
+          break
+        }
+        if (tried.has(line) || round === CORRECTION_ROUNDS - 1) {
+          // Its corrected command was refused before, or will not be checked: none is printed.
+          if (further instanceof CliError) {
+            further.next = commandHelpNext(command.path)
+          }
           break
         }
         tried.add(line)

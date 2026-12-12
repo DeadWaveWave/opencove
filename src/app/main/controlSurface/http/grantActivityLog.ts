@@ -46,6 +46,9 @@ const SOURCE_KEYS = [
   'nextName',
 ] as const
 
+/** The source fields that hold a name, not a place: a setting key and a branch name. */
+const NAME_KEYS: ReadonlySet<string> = new Set(['key', 'nextName'])
+
 /** @internal Every payload field a recorded write can name its target by (the audit test reads this). */
 export const activityTargetFieldsForTests: ReadonlySet<string> = new Set([
   ...TARGET_KEYS,
@@ -77,7 +80,13 @@ function withoutCredentialSlots(
   rest: string,
   within: 'all' | 'firstSegment',
 ): string {
-  const bare = rest.replace(/[?#].*$/, '')
+  const tail = rest.search(/[?#]/)
+  // An "@" after a "?" or "#" may close a password that holds one: which part names the host
+  // is unknown, so none of it is kept.
+  if (tail !== -1 && rest.includes('@', tail)) {
+    return `${prefix}…`
+  }
+  const bare = tail === -1 ? rest : rest.slice(0, tail)
   const end = within === 'all' ? -1 : bare.search(/[\\/]/)
   const scope = end === -1 ? bare : bare.slice(0, end)
   const at = scope.lastIndexOf('@')
@@ -208,7 +217,10 @@ export function summarizeGrantTarget(
   for (const key of SOURCE_KEYS) {
     const item = record[key]
     if (typeof item === 'string' && item.length > 0) {
-      target[key] = sourceValue(item).slice(0, MAX_TARGET_VALUE)
+      // A setting key and a branch name are names, kept as typed ("feature#12", "me@fix").
+      // Neither can hold ":", so a value with one is not a name and is read as a source.
+      const name = NAME_KEYS.has(key) && !item.includes(':')
+      target[key] = (name ? item : sourceValue(item)).slice(0, MAX_TARGET_VALUE)
     }
   }
   if (typeof locator?.name === 'string' && locator.name) {

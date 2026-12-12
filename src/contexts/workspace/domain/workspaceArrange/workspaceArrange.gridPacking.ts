@@ -46,14 +46,17 @@ export const MAX_GRID_CELLS = 4_000_000
  * arrange inside a Space names it (`arrangeWorkspaceInSpace` restates the refusal).
  */
 export function arrangeTooLargeError(cells: number, space?: { id: string; name: string }) {
+  const counted = Number.isFinite(cells)
   return createAppError('common.invalid_input', {
     debugMessage:
       `${space ? `Space ${JSON.stringify(space.name)}` : 'The canvas'} is too large to arrange: ` +
-      `its grid could need up to ${cells} cells, more than the limit of ${MAX_GRID_CELLS}. ` +
+      (counted
+        ? `its grid could need up to ${cells} cells, more than the limit of ${MAX_GRID_CELLS}. `
+        : `its grid has no finite size, and the limit is ${MAX_GRID_CELLS} cells. `) +
       'Nothing was changed.',
     details: {
       reason: 'arrange_too_large',
-      cells,
+      ...(counted ? { cells } : {}),
       limit: MAX_GRID_CELLS,
       ...(space ? { spaceId: space.id } : {}),
     },

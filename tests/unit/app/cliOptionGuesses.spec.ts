@@ -117,6 +117,35 @@ it('leaves an output form flag to the usual answer where it cannot be the -o for
   expect(await run(['terminal', 'read', '--node', 'Shell', '--raw', 'false'], negated.io)).toBe(2)
   expect(negated.error().message).not.toContain('-o text')
   expect(negated.error().next?.join(' ')).not.toContain('-o text')
+  // The name of an output form is never taken for a near option (--table for --title), with
+  // any value and on a command without that form: a guess there could rename a node.
+  for (const argv of [
+    ['node', 'list', '--table', 'false'],
+    ['node', 'list', '--table=false'],
+    ['node', 'update', '--node', 'n1', '--table', 'x'],
+    ['node', 'update', '--node', 'n1', '--table', 'false'],
+  ]) {
+    const plain = fixture()
+    expect(await run(argv, plain.io)).toBe(2)
+    expect(plain.error(), argv.join(' ')).toMatchObject({
+      message: `Unknown option --table for "opencove ${argv.slice(0, 2).join(' ')}".`,
+      next: [`opencove ${argv.slice(0, 2).join(' ')} --help`],
+    })
+  }
+  // Beside an -o that names the same form the flag only repeats it: it is dropped, twice too.
+  for (const [argv, next] of [
+    [['node', 'list', '-o', 'table', '--table'], 'opencove node list -o table'],
+    [['node', 'list', '--table', '--table'], 'opencove node list -o table'],
+    [['node', 'list', '--output=table', '--table', 'true'], 'opencove node list --output=table'],
+  ] as Array<[string[], string]>) {
+    const repeated = fixture()
+    expect(await run(argv, repeated.io)).toBe(2)
+    expect(repeated.error(), argv.join(' ')).toMatchObject({
+      message: 'Unknown option --table for "opencove node list": use -o table.',
+      next: [next],
+    })
+    await expectNextParses(repeated.error().next!)
+  }
   // A value attached to the flag is the caller's: the form is named, their words are not cut.
   const attached = fixture()
   expect(await run(['note', 'get', 'Progress', '--raw=short'], attached.io)).toBe(2)

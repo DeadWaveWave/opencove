@@ -42,6 +42,23 @@ describe('the arrange_too_large refusal states a bound and names the Space', () 
     )
   })
 
+  it('a count that is not finite is not printed as a number', () => {
+    let error: unknown
+    try {
+      resolveDenseGridAutoPlacement({
+        items: [{ id: 'a', colSpan: 1, rowSpan: Number.POSITIVE_INFINITY }],
+        columnCount: 3,
+      })
+    } catch (caught) {
+      error = caught
+    }
+    expect(error).toMatchObject({
+      debugMessage: `The canvas is too large to arrange: its grid has no finite size, and the limit is ${MAX_GRID_CELLS} cells. Nothing was changed.`,
+      details: { reason: 'arrange_too_large', limit: MAX_GRID_CELLS },
+    })
+    expect((error as { details: object }).details).not.toHaveProperty('cells')
+  })
+
   it('an arrange inside a Space names that Space, not the canvas', () => {
     const nodes = Array.from({ length: 3 }, (_, index) => ({
       id: `n${index}`,

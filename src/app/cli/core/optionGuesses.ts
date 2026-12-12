@@ -82,6 +82,11 @@ function declaredFor(name: string, declared: readonly string[], command?: Comman
   if (known.length) {
     return known
   }
+  // The name of an output form is never taken for an option spelt like it: "--table false" does
+  // not filter by title, and "--table x" on a command without tables does not rename anything.
+  if (Object.hasOwn(outputFlags, name)) {
+    return []
+  }
   const prefixes = declared.filter(option => option.startsWith(name))
   if (prefixes.length) {
     return prefixes
@@ -117,6 +122,18 @@ function correctedWords(
     words.splice(at, valued ? 2 : 1, ...(replacement ? [replacement, value!] : []))
   }
   return words
+}
+
+/** The forms the caller's own -o names: "-o json", "--output=json", "-ojson". */
+function ownOutputForms(argv: readonly string[]): string[] {
+  return argv.flatMap((arg, index) => {
+    const attached = /^(?:-o|--output)=(.*)$/.exec(arg) ?? /^-o(\w.*)$/.exec(arg)
+    return attached
+      ? [attached[1]]
+      : arg === '-o' || arg === '--output'
+        ? [argv[index + 1] ?? '']
+        : []
+  })
 }
 
 /** The value written with an option: after `=`, or the next word when it is not an option. */
@@ -205,12 +222,18 @@ export function unknownOptionError(
     value !== 'false' &&
     (name !== 'text' || value === undefined)
   ) {
-    // Beside an -o of the caller's own, which form was meant is theirs to say; a value attached
-    // to the flag (--text=…) is theirs too, and a corrected command would drop it.
-    const chosen = argv.some(
-      arg => /^(-o|--output)(=|$)|^-o\w/.test(arg) || arg.startsWith(`${flag}=`),
-    )
-    const words = chosen ? undefined : correctedWords(argv, flag, '-o', form)
+    // Beside an -o of the caller's own, which form was meant is theirs to say, unless it names
+    // this same form: then the flag only repeats it and is dropped. A value attached to the
+    // flag (--text=…) is theirs too, and a corrected command would drop it.
+    const attached = argv.some(arg => arg.startsWith(`${flag}=`))
+    const own = ownOutputForms(argv)
+    const words = attached
+      ? undefined
+      : own.length === 0
+        ? correctedWords(argv, flag, '-o', form)
+        : own.every(given => given === form)
+          ? correctedWords(argv, flag)
+          : undefined
     const note = `use -o ${form}`
     correcting(words && { words, note }, () =>
       usage(
