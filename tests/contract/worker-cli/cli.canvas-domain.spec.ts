@@ -3,7 +3,7 @@ import { listNodes, listSpaces, note, rect, withAgentRequest } from './agent-req
 
 test.setTimeout(120_000)
 
-// Security H1: numbers far outside the canvas froze the Worker. They are refused before any
+// Numbers far outside the canvas froze the Worker. They are refused before any
 // planner runs, and the Worker still answers afterwards.
 test('a grow of 1e308 and a note at x=2e16 are refused with exit 2; the Worker still answers', async () => {
   await withAgentRequest(
@@ -45,7 +45,7 @@ test('a grow of 1e308 and a note at x=2e16 are refused with exit 2; the Worker s
       expect(far.status, far.stderr).toBe(2)
       expect(far.stderr).toContain('frame.x')
 
-      // Review 9, finding 1: `note.create` straight to the Worker with the review's input.
+      // `note.create` straight to the Worker: the operation refuses it, not only the CLI.
       const noteError = await worker
         .invoke('note.create', { spaceId: 'space-lab', x: 2e16, width: 1e300 })
         .then(

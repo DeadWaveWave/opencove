@@ -6,6 +6,7 @@ import { shellWord } from './shellWord'
 import type { CliIo } from './io'
 import { shellFlavour } from './shellFlavour'
 import { renderShellCommand } from '../../../shared/utils/shellCommand'
+import { durationText } from './waitBudget'
 
 export const turnReplyFields = [
   'turnId',
@@ -85,14 +86,21 @@ export function retainTurnError(error: unknown, ids: object, recovery: string): 
 /** Both initial and follow-up prompts use the same exact-turn wait/read contract. */
 export async function waitAndReadTurn(ctx: CommandContext, ids: TurnIdentity, deadline: number) {
   const remaining = deadline - ctx.io.now()
+  // Every caller's deadline is this budget from when it started.
+  const budgetMs = Number(ctx.options.timeout ?? 20000)
   if (remaining <= 0) {
-    throw new CliError('agent.wait_timeout', 124, 'Timed out waiting for the agent turn.')
+    throw new CliError(
+      'agent.wait_timeout',
+      124,
+      `Timed out after ${durationText(budgetMs)} waiting for the agent turn.`,
+    )
   }
   const ended = await waitForAgents({
     nodeIds: [ids.nodeId],
     turnId: ids.turnId,
     any: false,
     timeoutMs: remaining,
+    budgetMs,
     connection: ctx.connection!,
     fetch: ctx.io.fetch,
     signal: ctx.io.signal,

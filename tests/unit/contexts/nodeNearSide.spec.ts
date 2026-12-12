@@ -30,7 +30,7 @@ describe('the side of its --near anchor a node landed on', () => {
     })
   })
 
-  it('says where the node went when every side of the anchor is taken (SIM5-1)', async () => {
+  it('says where the node went when every side of the anchor is taken', async () => {
     const f = fixture()
     const w = f.state().workspaces[0]
     // The reference is at (3000,2000) 300x200; wide blockers fill each side well beyond it.

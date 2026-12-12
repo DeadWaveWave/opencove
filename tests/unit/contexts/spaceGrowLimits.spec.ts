@@ -311,7 +311,7 @@ function nestedFixture() {
 }
 
 describe('a nested grow says which ancestors grew along, and checks what it writes', () => {
-  it('reports the parent that grew along as a row (review W2)', () => {
+  it('reports the parent that grew along as a row', () => {
     const plan = planSpaceUpdate(nestedFixture(), { spaceId: 'c', grow: 300 })
     expect(plan.grown).toEqual({ left: 300, top: 300, right: 300, bottom: 300 })
     expect(plan.ancestorsGrown).toEqual([
@@ -324,7 +324,7 @@ describe('a nested grow says which ancestors grew along, and checks what it writ
     ])
   })
 
-  it('measures an ancestor corner conflict along the side that reaches it (review W4)', () => {
+  it('measures an ancestor corner conflict along the side that reaches it', () => {
     const w = nestedFixture()
     // Diagonal to P's top-right corner: 50 to the right of P, 60 above it.
     w.nodes = [{ ...note('corner', 1050, -260), title: 'Corner' }]
@@ -347,7 +347,7 @@ describe('a nested grow says which ancestors grew along, and checks what it writ
     ])
   })
 
-  it('plans with the fit the write runs: a parent that must refit has no room (review W5)', () => {
+  it('plans with the fit the write runs: a parent that must refit has no room', () => {
     const w = nestedFixture()
     // P's own note sticks out of P: any write refits P to 1304, within the gap of S at 1310.
     w.nodes = [{ ...note('own', 980, 500), title: 'Own' }]

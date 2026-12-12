@@ -52,7 +52,7 @@ const GEOMETRY_CONTAINERS = new Set([
 
 /**
  * A schema that says nothing about its type (`z.unknown()`, `z.any()`): `{}` in JSON Schema. A
- * geometry field like that passes any number through unseen (review 9, finding 1).
+ * geometry field like that passes any number through unseen.
  */
 const untyped = (schema: JsonSchema): boolean =>
   schema.type === undefined &&
@@ -114,7 +114,7 @@ function geometryNumbers(schema: JsonSchema, path: string, out: [string, JsonSch
 const lower = (s: JsonSchema) => s.minimum ?? s.exclusiveMinimum
 const upper = (s: JsonSchema) => s.maximum ?? s.exclusiveMaximum
 
-describe('every canvas geometry number an operation accepts is bounded (security H1)', () => {
+describe('every canvas geometry number an operation accepts is bounded', () => {
   const fields = CONTROL_SURFACE_OPERATIONS.flatMap(operation =>
     operation.contract === 'schema'
       ? geometryNumbers(
@@ -171,11 +171,11 @@ describe('every canvas geometry number an operation accepts is bounded (security
   })
 })
 
-describe('the Worker refuses out-of-domain geometry before any planner runs (security H1)', () => {
+describe('the Worker refuses out-of-domain geometry before any planner runs', () => {
   it.each([
     ['space.update', { spaceId: 'kid', grow: 1e308, dryRun: true }, 'grow'],
     ['space.update', { spaceId: 'kid', frame: { x: 2e16 } }, 'frame.x'],
-    // Review 9, finding 1: the exact input that was still persisted.
+    // An input that an unbounded `note.create` schema once let through to the store.
     ['note.create', { spaceId: 'kid', x: 2e16, width: 1e300 }, 'x'],
   ])('%s %j is common.invalid_input naming the field and the limit', async (id, payload, field) => {
     const control = createControlSurface()
@@ -192,7 +192,7 @@ describe('the Worker refuses out-of-domain geometry before any planner runs (sec
   })
 })
 
-describe('note.create still takes what current callers send (review 9, finding 1)', () => {
+describe('note.create still takes what current callers send', () => {
   const operation = CONTROL_SURFACE_OPERATIONS.find(item => item.id === 'note.create')!
   it.each([
     { spaceId: 's' },

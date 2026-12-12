@@ -130,7 +130,7 @@ it('no initial turn times out with IDs and cannot be retried as a create', async
     code: 'agent.wait_timeout',
     retryable: false,
     message:
-      'No first turn was observed before the deadline. Lifecycle telemetry may be unavailable; the agent may still be running or may have finished.',
+      'No first turn was observed within 250ms. Lifecycle telemetry may be unavailable; the agent may still be running or may have finished.',
     hint: expect.stringContaining('Do not recreate the node or resend the prompt'),
     details: { nodeId: node.id, sessionId: 's' },
   })

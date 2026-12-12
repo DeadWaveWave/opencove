@@ -46,7 +46,7 @@ const finite = (value: unknown): boolean =>
         ? Object.values(value).every(finite)
         : true
 
-describe('the layout planners end for any finite input (security H1)', () => {
+describe('the layout planners end for any finite input', () => {
   it('the review reproduction: grow 1e308 with a note at x=2e16 returns a finite plan', () => {
     const plan = planSpaceGrow(hostile(2e16), 'kid', 1e308, false)
     expect(finite(plan.frame)).toBe(true)
@@ -103,7 +103,7 @@ describe('the layout planners end for any finite input (security H1)', () => {
     )
   })
 
-  it('the grid measures what it allocates: columns times rows (review 9, finding 2)', () => {
+  it('the grid measures what it allocates: columns times rows', () => {
     // Small spans, but 3e7 columns: the old cap (sum of spans) let this allocate gigabytes.
     let error: unknown
     try {
@@ -114,7 +114,7 @@ describe('the layout planners end for any finite input (security H1)', () => {
     } catch (caught) {
       error = caught
     }
-    // An honest refusal, not `common.unexpected` (review 9, finding 3).
+    // A refusal that says what is wrong, not `common.unexpected`.
     expect(error).toMatchObject({
       code: 'common.invalid_input',
       details: { reason: 'arrange_too_large' },

@@ -95,7 +95,8 @@ person should see or what must keep running.
 Exit status of `run --wait`, `wait` and `send --until`: 0 when the command exited 0 (or the output
 matched), 1 for any other exit code or an unknown outcome (stdout still carries the JSON), 124 on
 timeout with the terminal left running, 3 when the Worker stays unreachable for 30 s, 130 on
-Ctrl-C. The default wait is 10 minutes. A timeout (`terminal.wait_timeout`) says where the
+Ctrl-C. The default wait is 10 minutes; `--timeout` takes `30s`, `2m` or a bare number of
+milliseconds, at least 250 ms. A timeout (`terminal.wait_timeout`) says where the
 terminal stands: `details.outputTail` holds its last 20 lines (empty when they cannot be read), an
 output wait adds "No line matched <regex>." to the message, and `next` holds the `terminal wait`
 command that continues the wait. After `send --until` the message says "The text was typed; the

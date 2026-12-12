@@ -212,7 +212,7 @@ it('words a grow by what happened on each side, and says nothing for a full grow
   }
   const full = { left: 300, top: 300, right: 300, bottom: 300 }
   expect(await notices({ grown: full, limitedBy: [] })).toBe('')
-  // A full grow that grew an ancestor along names it (review W2).
+  // A full grow that grew an ancestor along names it.
   const mainRect = { x: 0, y: 0, width: 1000, height: 800 }
   expect(
     await notices({

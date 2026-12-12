@@ -30,8 +30,12 @@ opencove settings reset <key>
   alsoChanged, warnings, notes?}`. `alsoChanged` lists other keys OpenCove adjusted to stay
   consistent; `warnings` then contains `related_settings_adjusted` and `notes` one sentence per key,
   for example `agentProviderOrder changed too: the default agent is always first in the agent menu
-  order.` `set --dry-run` validates and reports the same result with `dryRun: true` and the current
-  `revision`; `changed` says what would change and nothing is written.
+  order.` A value this change left unused adds `related_setting_not_in_use` and a note naming the
+  key to change, for example `customModelEnabledByProvider.codex is false: codex agents use the
+  provider's default model until it is true.` (the custom model is used only while the same entry
+  of `customModelEnabledByProvider` is true). `set --dry-run` validates and reports the same
+  result with `dryRun: true` and the current `revision`; `changed` says what would change and
+  nothing is written.
 - `effect` says when a change applies, checked against the code that reads each key:
 
 | Effect | Meaning | `effectNote` |
@@ -53,6 +57,8 @@ descriptor per key; a new key without one fails to compile) and
 - `--json` parses any value as JSON, for example `--json null` to clear a nullable text setting.
 - Per-provider maps and `websiteWindowPolicy` accept `key.entry`, such as
   `customModelByProvider.codex` or `websiteWindowPolicy.maxActiveCount`. Other maps have no entries.
+  `get` of such a key says so in `allowed`. One entry:
+  `opencove settings set customModelByProvider.codex gpt-5.2`.
 - A value OpenCove would not keep exactly as given (out of range, unknown choice, untrimmed text,
   duplicates, a policy the release channel forbids) is refused with exit 2 and nothing changes;
   `next` starts with the same command and the value OpenCove would keep:

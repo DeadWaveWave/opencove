@@ -14,6 +14,7 @@ opencove settings set uiFontSize 16 --dry-run
 opencove settings set uiFontSize 16
 opencove settings reset uiFontSize
 opencove settings set taskTagOptions --json '["feature","bug"]'
+opencove settings set customModelByProvider.codex gpt-5.2
 ```
 
 `settings list <words…>` finds keys by what they do, best match first (an unfiltered list says
@@ -23,7 +24,9 @@ shows the allowed values, the default, the Settings page and `effect`: `live` (a
 `new-agents` or `new-terminals-and-agents` (applies to sessions started afterwards; `effectNote`
 says so). `set` returns `changed`, `previous` and `alsoChanged` when OpenCove adjusted a related
 key. A value OpenCove would not keep exactly is refused (exit 2, nothing changed) with the
-allowed values and a corrected command in `next`. Lists and maps take JSON and are replaced whole.
+allowed values and a corrected command in `next`. Lists and maps take JSON and are replaced whole;
+one map entry is `<key>.<entry>`. A custom model is used only while the same entry of
+`customModelEnabledByProvider` is true; `set` says so in `notes`.
 
 Human-only settings are refused at every level (exit 4) with the page where the user changes
 them: the agent control level, Full Access, provider environment and executables, quick commands

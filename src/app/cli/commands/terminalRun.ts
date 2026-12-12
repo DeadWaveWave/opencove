@@ -12,6 +12,7 @@ import { commandLine } from '../core/shellWord'
 import { replayOutput } from '../core/screenReplay'
 import { renderShellCommand } from '../../../shared/utils/shellCommand'
 import { shellFlavour } from '../core/shellFlavour'
+import { durationText } from '../core/waitBudget'
 
 export type TerminalNode = CanvasNodeDetailDto & { terminal: TerminalRunDto }
 
@@ -681,7 +682,7 @@ export async function waitForTerminal(
       throw new CliError(
         'terminal.wait_timeout',
         124,
-        `Timed out waiting for the terminal.${noMatch} ${keepsRunning()}`,
+        `Timed out after ${durationText(options.timeoutMs)} waiting for the terminal.${noMatch} ${keepsRunning()}`,
         `Keep waiting: ${resume()}`,
         {
           reason: 'wait_timeout',

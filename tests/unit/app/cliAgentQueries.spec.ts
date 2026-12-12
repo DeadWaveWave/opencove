@@ -243,6 +243,7 @@ it('wait timeout exits 124 with lastKnown on stderr and no stdout', async () => 
   expect(f.out()).toBe('')
   expect(f.error()).toMatchObject({
     code: 'agent.wait_timeout',
+    message: 'Timed out after 250ms waiting for agents.',
     details: { lastKnown: { agents: [snapshot] } },
   })
 })

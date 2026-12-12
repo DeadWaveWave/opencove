@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /**
- * The canvas's numeric domain, for every geometry value a caller can send (security H1). The
+ * The canvas's numeric domain, for every geometry value a caller can send. The
  * layout planners search and allocate over canvas units; values far beyond what a person can draw
  * (1e308, or 2e16, past which a double cannot step by 1) made them spin. A person's canvas spans a
  * few thousand units, a large one some hundred thousand: the limits leave room for any real

@@ -71,6 +71,11 @@ export interface SettingDefinition {
   humanRead?: SettingReadClass
   effect: SettingEffect
   aliases?: readonly string[]
+  /**
+   * Each entry of this map is used only while the same entry of the boolean map `key` is true;
+   * `otherwise` says what happens meanwhile, `<entry>` standing for the entry name.
+   */
+  usedWhen?: { key: string; otherwise: string }
 }
 
 export interface SettingDescriptor<

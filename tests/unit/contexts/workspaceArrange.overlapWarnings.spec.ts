@@ -130,7 +130,7 @@ describe('canvas.arrange reports what a grown Space now overlaps', () => {
     })
   })
 
-  it('makes room in the parent when a grown child Space would cover its node (W1)', async () => {
+  it('makes room in the parent when a grown child Space would cover its node', async () => {
     const initial = state(
       [
         space('parent', 'Research', { x: 0, y: 0, width: 2000, height: 2000 }, ['p']),
@@ -193,7 +193,7 @@ describe('canvas.arrange reports what a grown Space now overlaps', () => {
   })
 })
 
-it('a dry run reports the revision of the snapshot it planned on (W5)', async () => {
+it('a dry run reports the revision of the snapshot it planned on', async () => {
   // Another write lands between the revision read and the state read.
   const older = crowdedRoot()
   const newer = state(

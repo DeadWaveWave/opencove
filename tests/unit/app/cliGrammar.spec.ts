@@ -97,7 +97,7 @@ it('gives every destructive mutation (delete, remove, archive) a --dry-run', () 
   expect(missing.sort()).toEqual(Object.keys(dryRunExceptions).sort())
 })
 
-/** Operations added after protocol baseline eeba8a4 (wave 1); an older Worker lacks them. */
+/** Operations added after protocol baseline eeba8a4; an older Worker lacks them. */
 const newOperations = [
   'activity.list',
   'canvas.arrange',

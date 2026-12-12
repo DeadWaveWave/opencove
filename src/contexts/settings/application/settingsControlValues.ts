@@ -273,8 +273,12 @@ export function allowedSettingValues(path: SettingPath): string {
     }
     case 'list':
       return 'a JSON array in canonical form (no duplicates, no blank entries)'
-    default:
-      return `a JSON ${type.kind} in canonical form`
+    default: {
+      // Only declared entries are addressable (resolveSettingPath); other maps are replaced whole.
+      const first = type.keys?.[0]
+      const entry = first ? `; one entry is <key>.<name>, e.g. ${path.key}.${first}` : ''
+      return `a JSON ${type.kind} in canonical form${entry}`
+    }
   }
 }
 
