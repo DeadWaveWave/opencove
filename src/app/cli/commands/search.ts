@@ -1,26 +1,31 @@
 import { defineCommand, type CommandContext } from '../core/command'
 import { usage } from '../core/errors'
+import { shellWord } from '../core/shellWord'
 import { chooseProject } from './tree'
-import { SEARCH_KINDS, searchCanvas, type SearchMatch } from './searchModel'
+import type { ListScope } from './listScope'
+import { SEARCHED_FIELDS, SEARCH_KINDS, searchCanvas, type SearchMatch } from './searchModel'
 import type { ListProjectsResult, ListSpacesResult } from '../../../shared/contracts/dto'
 import type { GetNodeResult, ListNodesResult } from '../../../shared/contracts/dto/nodeControl'
 
 const MATCH_FIELDS = ['type', 'id', 'kind', 'title', 'spaceId', 'spaceName', 'field', 'snippet']
+const TABLE_COLUMNS = ['kind', 'title', 'space', 'field', 'snippet']
+/** At most this many node.get reads run at once; every note in scope is read (no count cap). */
 const NOTE_READ_CONCURRENCY = 8
 /** Kinds whose searchable body is not in node.list and needs one node.get each. */
 const BODY_TEXT_KINDS = new Set(['note'])
 
 export interface SearchResult {
   query: string
-  scope: {
-    projectId: string
-    projectName: string
-    spaceId: string | null
-    spaceName: string | null
-  }
+  scope: Pick<ListScope, 'project' | 'space'>
+  /** How many matches contain every term of the query. */
+  matchedAll: number
   matches: SearchMatch[]
   total: number
   truncated: boolean
+  /** Only when nothing matched: what was searched, and how the query was read. */
+  searched?: { fields: readonly string[]; terms: string[] }
+  /** Only when nothing matched inside --space: the same search over the whole project. */
+  next?: string[]
 }
 
 function kindsOf(value: unknown): string[] {
@@ -44,11 +49,21 @@ async function noteTexts(ctx: CommandContext, ids: string[]) {
   return texts
 }
 
+function projectWideSearch(ctx: CommandContext, query: string, kinds: string[], projectId: string) {
+  return [
+    'opencove',
+    'search',
+    shellWord(query),
+    ...kinds.flatMap(kind => ['--kind', kind]),
+    ...(ctx.explicitOptions?.has('project') ? ['--project', shellWord(projectId)] : []),
+  ].join(' ')
+}
+
 export const searchCommand = defineCommand({
   path: ['search'],
   summary: 'Find nodes and Spaces by the words you remember',
   description:
-    'Case-insensitive match on node titles, note text, task requirements and tags, website URLs, terminal commands and Space names, in your project unless --project or --space narrows it ("scope" says which). Title matches first; each match names its field and an excerpt. No match is success. Read-only.',
+    'Matches any word (a "quoted phrase" is one word) in titles, note text, task requirements and tags, URLs, commands, file paths and Space names of your project or --space ("scope"). Ranked by words matched, titles first; partial matches list "terms". No match is success and says what was searched. Read-only.',
   connect: true,
   positionals: [{ name: 'text', required: true }],
   options: {
@@ -82,21 +97,23 @@ export const searchCommand = defineCommand({
   render: {
     defaultLimit: 20,
     listKey: 'matches',
-    fields: [
-      'query',
-      'scope',
-      'matches',
-      ...MATCH_FIELDS.map(field => `matches.${field}`),
-      'total',
-      'truncated',
+    fields: [...MATCH_FIELDS, 'terms'],
+    columns: TABLE_COLUMNS,
+    tableColumns: value =>
+      (value as SearchResult).matches.some(match => match.terms)
+        ? [...TABLE_COLUMNS, 'terms']
+        : TABLE_COLUMNS,
+    tableFields: { kind: ['kind', 'type'], space: ['spaceName'], terms: ['terms'] },
+    tableFooter: (value, count) =>
+      `${count} match${count === 1 ? '' : 'es'} (${(value as SearchResult).matchedAll} contain every word)`,
+    examples: [
+      '--fields id,title',
+      '{"query":"review","scope":{},"matchedAll":1,"total":1,"truncated":false,"matches":[{"id":"node-123","title":"Review"}]}',
     ],
-    columns: ['type', 'id', 'kind', 'title', 'space', 'field', 'snippet'],
-    tableFields: { space: ['spaceName'] },
-    examples: ['--fields matches.id', '{"matches":[{"id":"node-123"}]}'],
   },
   examples: [
     'opencove search "review"',
-    'opencove search "login" --kind task --kind note -o table',
+    `opencove search 'ideas "next release"' --kind note -o table`,
     'opencove search "pnpm test" --kind terminal --space "Build"',
   ],
   async execute(ctx): Promise<SearchResult> {
@@ -114,7 +131,7 @@ export const searchCommand = defineCommand({
       ctx,
       nodes.nodes.filter(node => bodyKinds.includes(node.kind)).map(node => node.id),
     )
-    const found = searchCanvas({
+    const { terms, ...found } = searchCanvas({
       query,
       spaces: spaces.spaces,
       nodes: nodes.nodes,
@@ -122,15 +139,21 @@ export const searchCommand = defineCommand({
       kinds,
       ...(spaceId ? { spaceId } : {}),
     })
+    const empty = found.matches.length === 0
     return {
       query,
       scope: {
-        projectId: project.id,
-        projectName: project.name,
-        spaceId: spaceId ?? null,
-        spaceName: spaceId ? (spaces.spaces.find(s => s.id === spaceId)?.name ?? null) : null,
+        project: { id: project.id, name: project.name },
+        space: spaceId
+          ? { id: spaceId, name: spaces.spaces.find(s => s.id === spaceId)?.name ?? spaceId }
+          : null,
       },
-      ...found,
+      matchedAll: found.matchedAll,
+      matches: found.matches,
+      total: found.total,
+      truncated: found.truncated,
+      ...(empty ? { searched: { fields: SEARCHED_FIELDS, terms } } : {}),
+      ...(empty && spaceId ? { next: [projectWideSearch(ctx, query, kinds, project.id)] } : {}),
     }
   },
 })

@@ -15,15 +15,29 @@ export type TerminalSessionExitPlan = { exitCode: number; endedAt: string }
 export type TerminalSessionObservation = {
   status: 'running' | 'exited' | 'absent'
   exitCode: number | null
+  /** This Worker ended the session on request (session.stopNode). */
+  stopped?: boolean
 }
 
 export type TerminalRunView = {
   state: TerminalRunState
   sessionId: string | null
   exitCode: number | null
+  stopped?: true
   startedAt: string | null
   endedAt: string | null
   command: string | null
+}
+
+/**
+ * A process killed on request has no exit code of its own: the PTY reports a signal death as 0,
+ * so a stopped session's 0 is reported as null (unknown), never as a clean exit.
+ */
+function endedFields(
+  exitCode: number,
+  stopped: boolean,
+): Pick<TerminalRunView, 'exitCode' | 'stopped'> {
+  return stopped ? { stopped: true, exitCode: exitCode === 0 ? null : exitCode } : { exitCode }
 }
 
 /**
@@ -60,15 +74,26 @@ export function resolveTerminalRun(
 ): TerminalRunView {
   const sessionId = node.sessionId && node.sessionId.length > 0 ? node.sessionId : null
   const base = { sessionId, startedAt: node.startedAt, command }
+  const stopped = sessionId !== null && observation?.stopped === true
   if (node.endedAt && typeof node.exitCode === 'number') {
-    return { ...base, state: 'exited', exitCode: node.exitCode, endedAt: node.endedAt }
+    return {
+      ...base,
+      state: 'exited',
+      ...endedFields(node.exitCode, stopped),
+      endedAt: node.endedAt,
+    }
   }
   if (sessionId && observation?.status === 'running') {
     return { ...base, state: 'running', exitCode: null, endedAt: null }
   }
   if (sessionId && observation?.status === 'exited' && typeof observation.exitCode === 'number') {
     // Observed, and the durable write is still in flight.
-    return { ...base, state: 'exited', exitCode: observation.exitCode, endedAt: null }
+    return {
+      ...base,
+      state: 'exited',
+      ...endedFields(observation.exitCode, stopped),
+      endedAt: null,
+    }
   }
   return { ...base, state: 'unknown', exitCode: null, endedAt: null }
 }

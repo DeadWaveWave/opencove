@@ -2,6 +2,7 @@ import { hasNodeFrameCoordinates, NODE_NEAR_FRAME_ERROR } from '../../../utils/n
 import { createAppError } from '../../../errors/appError'
 import { assertInitialPromptText } from '../../../utils/initialPromptValidation'
 import type { CreateNodeInput, ManagedCanvasNodeKind } from '../../dto'
+import { isManagedCanvasNodeKind } from '../../dto/nodeControl'
 import { normalizeSpaceLocator } from './spaceLocator'
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
@@ -16,13 +17,7 @@ function optionalString(value: unknown): string | null {
 }
 
 function managedKind(value: unknown): ManagedCanvasNodeKind {
-  if (
-    value === 'note' ||
-    value === 'task' ||
-    value === 'website' ||
-    value === 'agent' ||
-    value === 'terminal'
-  ) {
+  if (isManagedCanvasNodeKind(value)) {
     return value
   }
   throw createAppError('common.invalid_input', { debugMessage: 'Invalid node kind.' })

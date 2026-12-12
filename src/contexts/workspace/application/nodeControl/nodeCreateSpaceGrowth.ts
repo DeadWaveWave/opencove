@@ -38,11 +38,26 @@ export function growNodeCreationSpaces(
   return growSpaceAncestors(spaces, spaceId, SPACE_NODE_PADDING)
 }
 
-/** Tiers: unchanged geometry, safe growth, growth intersecting unrelated Spaces. */
-export function nearGrowthRanker(
+function intersects(a: RectLike, b: RectLike): boolean {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
+}
+
+/**
+ * Ranks a candidate rectangle for a node placed automatically in `spaceId` by the growth it
+ * forces: 0 = no Space changes shape, 1 = safe growth, 2 = some grown Space (the target or an
+ * ancestor) newly intersects a Space outside its own branch, or newly covers a node outside its
+ * subtree (not a member of it or of a Space inside it): a parent's own member beside a child, a
+ * sibling's member, or a node on the root canvas. "Newly" applies to misplacement too: a node an
+ * ancestor's frame already covers without owning it is already shown inside a Space it does not
+ * belong to, so growing over it adds no new wrong containment and does not count.
+ * Invariant: automatic placement never takes a tier-2 slot while a tier 0/1 slot exists.
+ * `excludeNodeIds` are nodes being relocated: they never block.
+ */
+export function spaceGrowthRanker(
   workspace: NodeControlWorkspace,
   spaceId: string,
   effectiveRects: ReturnType<typeof nodeNearSpaceRects>,
+  excludeNodeIds?: ReadonlySet<string>,
 ) {
   const byId = new Map(workspace.spaces.map(space => [space.id, space]))
   const ancestors = new Map<string, Set<string>>()
@@ -55,6 +70,30 @@ export function nearGrowthRanker(
     }
     ancestors.set(space.id, ids)
   }
+  // Node ids owned by each Space's subtree (its members and its descendants' members).
+  const subtreeNodes = new Map<string, Set<string>>(
+    workspace.spaces.map(space => [space.id, new Set()]),
+  )
+  for (const space of workspace.spaces) {
+    for (const ownerId of ancestors.get(space.id)!) {
+      space.nodeIds.forEach(nodeId => subtreeNodes.get(ownerId)?.add(nodeId))
+    }
+  }
+  const nodes = workspace.nodes
+    .filter(node => !excludeNodeIds?.has(node.id))
+    .map(node => ({
+      id: node.id,
+      rect: { ...node.position, width: node.width, height: node.height },
+    }))
+  const rectBefore = (id: string) => byId.get(id)?.rect ?? effectiveRects.get(id)
+  /** Already shown inside an ancestor of `grownId` that does not own it. */
+  const alreadyMisplaced = (grownId: string, node: (typeof nodes)[number]) =>
+    [...ancestors.get(grownId)!].some(ancestorId => {
+      const frame = ancestorId === grownId ? null : rectBefore(ancestorId)
+      return !!frame && intersects(frame, node.rect) && !subtreeNodes.get(ancestorId)!.has(node.id)
+    })
+  const newlyCovers = (before: RectLike | null | undefined, after: RectLike, rect: RectLike) =>
+    intersects(after, rect) && !(before && intersects(before, rect))
   return (rect: RectLike): number => {
     const grown = growNodeCreationSpaces(workspace, spaceId, rect, effectiveRects)
     let changed = false
@@ -78,15 +117,20 @@ export function nearGrowthRanker(
           continue
         }
         const obstacle = effectiveRects.get(other.id)
-        if (
-          obstacle &&
-          after.x < obstacle.x + obstacle.width &&
-          after.x + after.width > obstacle.x &&
-          after.y < obstacle.y + obstacle.height &&
-          after.y + after.height > obstacle.y
-        ) {
+        if (obstacle && newlyCovers(before, after, obstacle)) {
           return 2
         }
+      }
+      const owned = subtreeNodes.get(space.id)!
+      if (
+        nodes.some(
+          node =>
+            !owned.has(node.id) &&
+            newlyCovers(before, after, node.rect) &&
+            !alreadyMisplaced(space.id, node),
+        )
+      ) {
+        return 2
       }
     }
     return changed ? 1 : 0

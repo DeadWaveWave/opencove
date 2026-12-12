@@ -47,6 +47,9 @@ function setList(target: Record<string, string | string[]>, key: string, values:
   }
 }
 
+/** Node titles keyed by id, read before the call (a deleted node keeps its name here). */
+export type GrantActivityTitles = ReadonlyMap<string, string>
+
 /** Names of what a successful write touched: a project or Space `name`, node titles. */
 function resultNames(value: unknown): Record<string, string | string[]> {
   if (!isRecord(value)) {
@@ -55,6 +58,10 @@ function resultNames(value: unknown): Record<string, string | string[]> {
   const names: Record<string, string | string[]> = {}
   if (typeof value.name === 'string' && value.name.length > 0) {
     names.name = value.name.slice(0, MAX_TARGET_VALUE)
+  }
+  // A single created or changed node (node create, convert, update of one node).
+  if (isRecord(value.node) && typeof value.node.title === 'string' && value.node.title) {
+    names.title = value.node.title.slice(0, MAX_TARGET_VALUE)
   }
   const nodes = [
     ...(Array.isArray(value.nodes) ? value.nodes : []),
@@ -76,6 +83,7 @@ function resultNames(value: unknown): Record<string, string | string[]> {
 export function summarizeGrantTarget(
   payload: unknown,
   value?: unknown,
+  titles?: GrantActivityTitles,
 ): Record<string, string | string[]> {
   if (!isRecord(payload)) {
     return {}
@@ -98,7 +106,28 @@ export function summarizeGrantTarget(
       record.changes.map(change => (isRecord(change) ? change.key : null)),
     )
   }
-  return { ...target, ...resultNames(value) }
+  // Titles only, as they were when the call was made: never note text, prompts or output.
+  const before: Record<string, string | string[]> = {}
+  const title = typeof target.nodeId === 'string' ? titles?.get(target.nodeId) : undefined
+  if (title) {
+    before.title = title.slice(0, MAX_TARGET_VALUE)
+  }
+  if (Array.isArray(target.nodeIds) && titles) {
+    setList(
+      before,
+      'names',
+      target.nodeIds.map(id => titles.get(id)),
+    )
+  }
+  return { ...target, ...before, ...resultNames(value) }
+}
+
+/** The node ids a request names (`nodeId`, bulk `nodeIds`), capped like the record. */
+export function namedNodeIds(payload: unknown): string[] {
+  if (!isRecord(payload)) {
+    return []
+  }
+  return shortStrings([payload.nodeId, ...(Array.isArray(payload.nodeIds) ? payload.nodeIds : [])])
 }
 
 /**
@@ -117,9 +146,35 @@ export class GrantActivityLog {
 
   #pending: Promise<void> = Promise.resolve()
 
-  public constructor(userDataPath: string, options: { maxBytes?: number } = {}) {
+  readonly #nodeTitles: ((nodeIds: readonly string[]) => Promise<GrantActivityTitles>) | undefined
+
+  public constructor(
+    userDataPath: string,
+    options: {
+      maxBytes?: number
+      /** Current titles of these nodes; read before a recorded call so a deletion keeps names. */
+      nodeTitles?: (nodeIds: readonly string[]) => Promise<GrantActivityTitles>
+    } = {},
+  ) {
     this.#path = join(userDataPath, GRANT_ACTIVITY_FILE)
     this.#maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES
+    this.#nodeTitles = options.nodeTitles
+  }
+
+  /** Titles of the nodes a grant call names, for calls that are recorded; never throws. */
+  public async titlesBefore(
+    operationId: string,
+    payload: unknown,
+  ): Promise<GrantActivityTitles | undefined> {
+    const ids = namedNodeIds(payload)
+    if (
+      !this.#nodeTitles ||
+      ids.length === 0 ||
+      !RECORDED_ALLOWED_CLASSES.has(classOf(operationId))
+    ) {
+      return undefined
+    }
+    return await this.#nodeTitles(ids).catch(() => undefined)
   }
 
   public record(entry: GrantActivityEntry): Promise<void> {
@@ -216,6 +271,7 @@ export function grantActivityEntry(input: {
   payload: unknown
   result: { ok: boolean; value?: unknown; error?: { code?: string; details?: unknown } }
   now: Date
+  titles?: GrantActivityTitles
 }): GrantActivityEntry | null {
   const { auth, operationId, result } = input
   const operationClass = classOf(operationId)
@@ -242,6 +298,6 @@ export function grantActivityEntry(input: {
     nodeId: auth.grant.nodeId,
     sessionId: auth.grant.sessionId,
     projectId: auth.grant.projectId || null,
-    target: summarizeGrantTarget(input.payload, result.ok ? result.value : undefined),
+    target: summarizeGrantTarget(input.payload, result.ok ? result.value : undefined, input.titles),
   }
 }

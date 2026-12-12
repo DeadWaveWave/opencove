@@ -42,6 +42,7 @@ it.each([space.id, null])(
       ...createdSpace,
       projectId: 'current-project',
       movedNodeIds: [],
+      warnings: [],
     })
   },
 )
@@ -241,7 +242,6 @@ it('rejects a node outside the selected parent before writing', async () => {
 
 it.each([
   ['--frame', '{}'],
-  ['--in', 'Main', '--dry-run'],
   ['--in', 'Main', '--allow-overlap'],
   ['--in', 'Main', '--directory', '/repo'],
   ['--in', 'Main', '--frame', '[]'],
@@ -386,11 +386,100 @@ it('groups root-canvas nodes into a new top-level space in one write', async () 
     allowOverlap: true,
     dryRun: true,
   })
+  const { id: _id, ...notCreated } = createdSpace
+  // A dry run creates nothing: its result carries no ID.
   expect(JSON.parse(f.out())).toEqual({
-    ...createdSpace,
+    ...notCreated,
     projectId: project.id,
     movedNodeIds: [],
     wrappedNodeIds: [node.id],
+    pushed: [],
+    dryRun: true,
+    warnings: [],
+  })
+})
+
+it('prints no ID for a dry run with -q', async () => {
+  const f = fixture()
+  f.values['space.create'] = {
+    projectId: project.id,
+    space: createdSpace,
+    dryRun: true,
+    wrappedNodeIds: [],
+    movedNodeIds: [],
+    warnings: [],
+  }
+  expect(await run(['space', 'create', '--name', 'Group', '--dry-run', '-q'], f.io)).toBe(0)
+  expect(f.out()).toBe('')
+})
+
+it('keeps the plan warnings of a plain create', async () => {
+  const f = fixture()
+  f.values['space.create'] = { projectId: project.id, space: createdSpace, warnings: ['x'] }
+  expect(await run(['space', 'create', '--name', 'Group'], f.io)).toBe(0)
+  expect(JSON.parse(f.out()).warnings).toEqual(['x'])
+})
+
+it('reports pushed bystanders of a grouping', async () => {
+  const f = fixture()
+  const pushed = [
+    { id: 'n2', kind: 'node', title: 'Progress', from: { x: 0, y: 0 }, to: { x: 500, y: 0 } },
+  ]
+  f.values['space.create'] = {
+    projectId: project.id,
+    space: createdSpace,
+    dryRun: false,
+    wrappedNodeIds: [node.id],
+    movedNodeIds: [],
+    pushed,
+    warnings: [],
+  }
+  expect(await run(['space', 'create', '--name', 'Group', '--move', node.id], f.io)).toBe(0)
+  expect(JSON.parse(f.out())).toMatchObject({ id: createdSpace.id, pushed })
+})
+
+it('resolves --move in the caller project when --project is omitted', async () => {
+  const f = fixture()
+  f.values['node.get'] = { node: { ...node, spaceId: null } }
+  f.values['node.list'] = { nodes: [node] }
+  expect(await run(['space', 'create', '--name', 'Group', '--move', 'Shell'], f.io)).toBe(0)
+  const lookups = f.requests.filter(r => r.id === 'node.list')
+  expect(lookups.length).toBeGreaterThan(0)
+  for (const lookup of lookups) {
+    expect(lookup.payload).toMatchObject({ projectId: project.id })
+  }
+  expect(f.requests.find(r => r.id === 'space.create')?.payload).toMatchObject({
+    projectId: project.id,
+    nodeIds: [node.id],
+  })
+})
+
+it('supports --dry-run for a child space with the same result shape', async () => {
+  const f = fixture()
+  f.values['space.createChild'] = {
+    projectId: project.id,
+    childSpace: { ...createdSpace, parentSpaceId: space.id },
+    movedNodeIds: [],
+    dryRun: true,
+  }
+  expect(
+    await run(['space', 'create', '--name', 'Review', '--in', 'Main', '--dry-run', '-q'], f.io),
+  ).toBe(0)
+  expect(f.out()).toBe('')
+  expect(f.requests.find(r => r.id === 'space.createChild')?.payload).toMatchObject({
+    dryRun: true,
+  })
+  const g = fixture()
+  g.values['space.createChild'] = f.values['space.createChild']
+  expect(
+    await run(['space', 'create', '--name', 'Review', '--in', 'Main', '--dry-run'], g.io),
+  ).toBe(0)
+  const { id: _id, ...notCreated } = createdSpace
+  expect(JSON.parse(g.out())).toEqual({
+    ...notCreated,
+    parentSpaceId: space.id,
+    projectId: project.id,
+    movedNodeIds: [],
     dryRun: true,
     warnings: [],
   })

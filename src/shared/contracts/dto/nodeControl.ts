@@ -6,15 +6,24 @@ import type { TerminalRuntimeKind } from './terminal'
 import type { WebsiteWindowSessionMode } from './websiteWindow'
 import type { LabelColor } from '../../types/labelColor'
 
-export type ManagedCanvasNodeKind = 'note' | 'task' | 'website' | 'agent' | 'terminal'
+/** Kinds node.create and node.update accept; the one list every validator reads. */
+export const MANAGED_CANVAS_NODE_KINDS = [
+  'note',
+  'task',
+  'website',
+  'agent',
+  'terminal',
+  'document',
+  'folder',
+] as const
 
-export type ReadableCanvasNodeKind =
-  | ManagedCanvasNodeKind
-  | 'plugin'
-  | 'document'
-  | 'folder'
-  | 'image'
-  | 'role'
+export type ManagedCanvasNodeKind = (typeof MANAGED_CANVAS_NODE_KINDS)[number]
+
+export function isManagedCanvasNodeKind(value: unknown): value is ManagedCanvasNodeKind {
+  return (MANAGED_CANVAS_NODE_KINDS as readonly unknown[]).includes(value)
+}
+
+export type ReadableCanvasNodeKind = ManagedCanvasNodeKind | 'plugin' | 'image' | 'role'
 
 export type UpdatableCanvasNodeKind = ManagedCanvasNodeKind
 
@@ -62,6 +71,8 @@ export interface CompactNodeDataDto {
   preview?: string
   /** Notes: the text length in characters; absent on older Workers. */
   chars?: number
+  /** Documents and folders: the absolute path the window shows. */
+  path?: string | null
   /** Only from `task list --full`, which reads each task. */
   agentSessions?: TaskAgentSessionDto[]
 }
@@ -73,6 +84,11 @@ export interface TerminalRunDto {
   state: TerminalRunState
   sessionId: string | null
   exitCode: number | null
+  /**
+   * True when this Worker ended the session on request (terminal stop); exitCode is then the
+   * process's own code, or null when it was killed. Not kept across a Worker restart.
+   */
+  stopped?: true
   startedAt: string | null
   endedAt: string | null
   /** The command the terminal was created with; null for a shell or after a Worker restart. */
@@ -96,7 +112,15 @@ export interface CanvasNodeSummaryDto extends NodeLineageProjection {
 }
 
 export type CanvasNodeDetailDataDto =
-  | { kind: 'plugin' | 'document' | 'folder' | 'image' | 'role'; content: unknown }
+  | { kind: 'plugin' | 'image' | 'role'; content: unknown }
+  | {
+      kind: 'document' | 'folder'
+      /** Absolute path of the file (document) or directory (folder). */
+      path: string | null
+      uri: string | null
+      /** Folders: the highest directory the window may browse up to. */
+      rootPath?: string | null
+    }
   | {
       kind: 'note'
       text: string
@@ -193,7 +217,7 @@ export interface CreateNodeInput {
 }
 
 /** Automatic placement could not avoid a new sibling-Space overlap. */
-export type NodeLayoutWarningDto = 'space_overlap'
+export type NodeLayoutWarningDto = 'space_overlap' | 'space_covers_node'
 
 export interface CreateNodeResult {
   revision: number
@@ -212,11 +236,15 @@ export interface UpdateNodeInput {
   /** `null` follows the Space color; `'none'` shows no color. */
   labelColorOverride?: LabelColor | 'none' | null
   allowOverlap?: boolean
+  /** Plan and guard the update, report it, write nothing. */
+  dryRun?: boolean
 }
 
 export interface UpdateNodeResult {
   /** False when the stored node already had every requested value: nothing was written. */
   changed: boolean
+  /** A dry run: `changed` and `node` are what the write would produce; nothing was written. */
+  dryRun?: true
   revision: number
   node: CanvasNodeDetailDto
   warnings?: NodeLayoutWarningDto[]

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launchApp, removePathWithRetry, seedWorkspaceState } from './workspace-canvas.helpers'
-import { contains, type Rect } from './workspace-canvas.child-space.helpers'
+import { contains, overlaps, type Rect } from './workspace-canvas.child-space.helpers'
 import { jsonOutput, terminalCommand } from './cli.terminal.helpers'
 import { createTerminalInSpace, focusSpace } from './cli.space.helpers'
 
@@ -81,7 +81,8 @@ test('a note created in a full child Space grows its boundary inside its parent'
     )
     const note = created.node as { id: string; spaceId: string; frame: Rect }
     expect(note.spaceId).toBe(childId)
-    expect(note.frame.x).toBeGreaterThanOrEqual((child.rect as Rect).x + (child.rect as Rect).width)
+    // The Space was full: the note lies outside the boundary it had, so the Space had to grow.
+    expect(overlaps(child.rect as Rect, note.frame)).toBe(false)
 
     const childGet = jsonOutput(
       await terminalCommand(page, binding, `opencove space get --space ${childId}`, 'GET_CHILD'),
@@ -97,6 +98,11 @@ test('a note created in a full child Space grows its boundary inside its parent'
     expect(parentGet.nodeIds).toEqual([binding.nodeId])
     expect(contains(childGet.rect, noteGet.frame, 24)).toBe(true)
     expect(contains(parentGet.rect, childGet.rect, 24)).toBe(true)
+    // Growth takes the free side: the parent's own terminal is never covered by the child Space.
+    const organizer = jsonOutput(
+      await terminalCommand(page, binding, 'opencove node get --node @self', 'GET_SELF'),
+    ).node as { frame: Rect }
+    expect(overlaps(childGet.rect, organizer.frame)).toBe(false)
     const brief = jsonOutput(
       await terminalCommand(page, binding, `opencove node get --node ${briefId}`, 'GET_BRIEF'),
     ).node as { frame: Rect }

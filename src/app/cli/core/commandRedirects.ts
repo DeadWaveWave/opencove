@@ -283,14 +283,11 @@ const commandRedirects: readonly CommandRedirect[] = [
     targets: [{ path: ['node', 'create', 'note'], from: { text: ['text', 0] } }],
   },
   {
-    paths: [
-      ['note', 'update'],
-      ['note', 'edit'],
-    ],
+    paths: [['note', 'edit']],
     message:
-      'Note text is replaced with "opencove node update note" and extended with "opencove note append".',
+      'Note text is replaced with "opencove note update" and extended with "opencove note append".',
     targets: [
-      { path: ['node', 'update', 'note'], from: { node: nodeTarget, text: ['text', 1] } },
+      { path: ['note', 'update'], from: { node: nodeTarget, text: ['text', 1] } },
       { path: ['note', 'append'], from: { node: nodeTarget, text: ['text', 1] } },
     ],
   },
@@ -329,9 +326,20 @@ const commandRedirects: readonly CommandRedirect[] = [
     targets: [{ path: ['node', 'create', 'website'], from: { url: ['url', 0] }, needs: ['url'] }],
   },
   {
-    paths: [['task', 'update']],
-    message: 'Tasks are changed with "opencove node update task".',
-    targets: [{ path: ['node', 'update', 'task'], from: { node: ['node', 'task', 'id', 0] } }],
+    paths: [
+      ['task', 'edit'],
+      ['task', 'set'],
+    ],
+    message: 'Tasks are changed with "opencove task update".',
+    targets: [{ path: ['task', 'update'], from: { node: ['node', 'task', 'id', 0] } }],
+  },
+  {
+    paths: [
+      ['task', 'complete'],
+      ['task', 'finish'],
+    ],
+    message: 'A task is marked done with "opencove task done".',
+    targets: [{ path: ['task', 'done'], from: { node: ['node', 'task', 'id', 0] } }],
   },
 ]
 

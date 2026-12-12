@@ -8,9 +8,10 @@ import type { CommandContext } from '../core/command'
 import { CliError, usage } from '../core/errors'
 import { kindWithArticle } from '../core/kindWording'
 import {
+  BulkProgress,
   bulkResult,
+  notChanged,
   optionWords,
-  rowError,
   selectTargets,
   usesFilter,
   validateBulkFilter,
@@ -82,6 +83,8 @@ const PINNABLE: Record<ManagedCanvasNodeKind, boolean> = {
   website: true,
   agent: false,
   terminal: false,
+  document: false,
+  folder: false,
 }
 const UPDATABLE: readonly string[] = Object.keys(PINNABLE)
 
@@ -89,6 +92,7 @@ async function updateOne(
   ctx: CommandContext,
   nodeId: string,
   dryRun: boolean,
+  progress: BulkProgress,
 ): Promise<{ row: BulkRow; result?: UpdateNodeResult }> {
   const o = ctx.options
   const failed = (error: unknown, node?: BulkRow['node']) => ({
@@ -97,7 +101,7 @@ async function updateOne(
       ok: false,
       changed: false,
       ...(node ? { node } : {}),
-      error: rowError(error),
+      error: progress.fail(error),
     },
   })
   let node: CanvasNodeDetailDto
@@ -140,6 +144,7 @@ async function updateOne(
       ...labelColorInput(o),
       ...(o.pinned !== undefined ? { data: { pinned: o.pinned === true } } : {}),
     })) as UpdateNodeResult
+    progress.commit()
     return { row: { target: nodeId, ok: true, changed: result.changed, node: summary }, result }
   } catch (error) {
     return failed(error, summary)
@@ -148,20 +153,26 @@ async function updateOne(
 
 /**
  * Several nodes or a filter: one node.update per target, in order. node.update takes one node,
- * and a set update is a handful of independent writes, so each target reports its own outcome.
+ * and a set update is a handful of independent writes, so each target reports its own outcome;
+ * once one is written, a later failure never hides it (BulkProgress).
  */
 export async function executeBulkUpdate(ctx: CommandContext) {
   const dryRun = ctx.options['dry-run'] === true
   const { ids, selection } = await selectTargets(ctx, 'update')
+  const progress = new BulkProgress(notChanged('node.update_not_sent'))
   const rows: BulkRow[] = []
   const warnings: string[] = []
   let revision: number | undefined
   for (const id of ids) {
+    if (progress.halted) {
+      rows.push(progress.notSent(id))
+      continue
+    }
     // eslint-disable-next-line no-await-in-loop -- One write per target, in order.
-    const { row, result } = await updateOne(ctx, id, dryRun)
+    const { row, result } = await updateOne(ctx, id, dryRun, progress)
     rows.push(row)
     revision = result?.revision ?? revision
     warnings.push(...(result?.warnings ?? []))
   }
-  return bulkResult(rows, { dryRun, revision, warnings, selection })
+  return bulkResult(rows, { dryRun, revision, warnings, selection, ctx })
 }

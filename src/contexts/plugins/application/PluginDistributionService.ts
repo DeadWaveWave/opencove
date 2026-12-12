@@ -1,19 +1,32 @@
 import type { PluginInstallationManager } from './PluginInstallationManager'
-import type { PluginFilesPort } from './PluginRuntimePorts'
+import type { PluginFilesPort, PluginSnapshot } from './PluginRuntimePorts'
 import type { PluginDistributionPort } from './PluginDistributionPort'
 import type {
   PluginDistributionResult,
   PluginGitCandidate,
   PluginGitInstallInput,
+  PluginGitSource,
 } from '../domain/pluginDistributionTypes'
 import {
+  assertMayBuildPluginSource,
   assertMayPublishPluginCode,
+  PluginAlreadyInstalledError,
   PERSON_PLUGIN_CODE_AUTHORITY,
   PluginCodeStartRefusedError,
   type PluginCodeAuthority,
 } from '../domain/pluginCodeAuthority'
 
 const PERSON = PERSON_PLUGIN_CODE_AUTHORITY
+
+/** What a managed Git source would build, in the shape of an install request. */
+function distributionRequest(source: PluginGitSource, ref?: string) {
+  return {
+    repository: source.repository,
+    ref: ref ?? source.ref,
+    directory: source.packageDirectory,
+    build: source.build,
+  }
+}
 
 /** Candidate IO is isolated; only the installation manager may publish a generation. */
 export class PluginDistributionService {
@@ -44,6 +57,8 @@ export class PluginDistributionService {
     input: PluginGitInstallInput,
     authority: PluginCodeAuthority = PERSON,
   ): Promise<PluginDistributionResult> {
+    // Refused before anything is cloned: nothing to clean up, nothing installed.
+    assertMayBuildPluginSource(input, authority)
     return this.serialize(async () => this.publish(await this.source.clone(input), authority))
   }
   async update(
@@ -57,6 +72,7 @@ export class PluginDistributionService {
         throw new Error('This installation has no managed Git source.')
       }
       assertMayPublishPluginCode(pluginId, record.enabled, authority)
+      assertMayBuildPluginSource(distributionRequest(record.distribution, ref), authority)
       const candidate = await this.source.merge(record.distribution, ref)
       candidate.pluginId = pluginId
       candidate.expected = expected
@@ -77,6 +93,7 @@ export class PluginDistributionService {
         return this.manager.reload(pluginId, authority)
       }
       assertMayPublishPluginCode(pluginId, record.enabled, authority)
+      assertMayBuildPluginSource(distributionRequest(record.distribution), authority)
       const candidate = await this.source.rebuild(record.distribution)
       candidate.pluginId = pluginId
       candidate.expected = expected
@@ -115,6 +132,9 @@ export class PluginDistributionService {
     if (candidate.status === 'published') {
       throw new Error('Candidate already published; prepare a new update.')
     }
+    // `apply` of a prepared candidate reaches here without the checks above.
+    assertMayBuildPluginSource(distributionRequest(candidate.source), authority)
+    let snapshot: PluginSnapshot | null = null
     try {
       if (candidate.expected && candidate.pluginId) {
         const current = await this.expected(candidate.pluginId)
@@ -125,7 +145,7 @@ export class PluginDistributionService {
         }
       }
       const directory = await this.source.build(candidate)
-      const snapshot = await this.files.snapshot(directory)
+      snapshot = await this.files.snapshot(directory)
       if (candidate.pluginId && snapshot.package.id !== candidate.pluginId) {
         throw new Error('A Git update cannot change plugin id.')
       }
@@ -161,8 +181,19 @@ export class PluginDistributionService {
       await this.source.save(candidate).catch(() => undefined)
       return { ...this.result(candidate, candidate.expected ? 'updated' : 'installed'), plugin }
     } catch (error) {
+      // All or nothing: a publication that did not happen leaves no artifact behind.
+      if (snapshot) {
+        await this.files.discard(snapshot)
+      }
       if (error instanceof PluginCodeStartRefusedError) {
         // An authority refusal is not a build failure: the candidate stays ready for a person.
+        throw error
+      }
+      if (error instanceof PluginAlreadyInstalledError) {
+        // Refused like a directory install: a fresh clone that can never publish is removed too.
+        if (!candidate.expected) {
+          await this.source.discard(candidate)
+        }
         throw error
       }
       candidate.status = 'failed'

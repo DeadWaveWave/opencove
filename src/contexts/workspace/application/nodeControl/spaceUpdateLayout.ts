@@ -12,6 +12,7 @@ import { getCollapsedNodeSize } from '../../domain/collapsedNodeGeometry'
 import { SPACE_NODE_PADDING } from '../../domain/workspaceSpaceLayout'
 import type { NodeControlWorkspace } from './nodeControlState'
 import { guardNodeLayout } from './nodeLayoutGuard'
+import { GROW_LIMITED_WARNING, growBlockedError, planSpaceGrow, sidesSum } from './spaceGrowLimits'
 
 const CHILD_PADDING = 12
 
@@ -44,15 +45,14 @@ export function planSpaceUpdate(workspace: NodeControlWorkspace, input: UpdateSp
         }
       : space,
   )
-  const frame =
+  const growth =
     input.grow !== undefined && target.rect
-      ? {
-          x: target.rect.x - input.grow,
-          y: target.rect.y - input.grow,
-          width: target.rect.width + 2 * input.grow,
-          height: target.rect.height + 2 * input.grow,
-        }
-      : input.frame
+      ? planSpaceGrow(workspace, target.id, input.grow, input.allowOverlap === true)
+      : null
+  if (growth && sidesSum(growth.grown) === 0) {
+    throw growBlockedError(workspace, target.id, input, growth.limitedBy)
+  }
+  const frame = growth ? growth.frame : input.frame
   if (frame || input.grow !== undefined) {
     if (!target.rect) {
       throw createAppError('common.invalid_input', {
@@ -121,7 +121,7 @@ export function planSpaceUpdate(workspace: NodeControlWorkspace, input: UpdateSp
   }
   const after = { ...workspace, spaces }
   const space = spaces.find(candidate => candidate.id === target.id)!
-  const warnings = frame
+  const warnings: string[] = frame
     ? guardNodeLayout({
         before: workspace,
         after,
@@ -131,7 +131,13 @@ export function planSpaceUpdate(workspace: NodeControlWorkspace, input: UpdateSp
         next: spaceIds => spaceUpdateOverlapNext(target.id, input, spaceIds),
       })
     : []
-  return { workspace: after, space, warnings }
+  const limited = growth && growth.limitedBy.length > 0
+  return {
+    workspace: after,
+    space,
+    warnings: limited ? [...warnings, GROW_LIMITED_WARNING] : warnings,
+    ...(limited ? { grown: growth.grown, growLimitedBy: growth.limitedBy } : {}),
+  }
 }
 
 /** Automatic placement first (it never overlaps when a free slot exists), then the opt-in. */

@@ -5,7 +5,11 @@ import type { AgentRunStateRegistry } from '../../../contexts/agent/application/
 import { isAgentRuntimeStream, serveAgentRuntimeEvents } from './http/agentRuntimeSse'
 import type { SessionGrant, SessionGrantRegistry } from './http/sessionGrantRegistry'
 import { grantControlMatters, type GrantControl } from './http/sessionGrantControlLevel'
-import { grantActivityEntry, type GrantActivityLog } from './http/grantActivityLog'
+import {
+  grantActivityEntry,
+  type GrantActivityLog,
+  type GrantActivityTitles,
+} from './http/grantActivityLog'
 import {
   sessionGrantAllowsOperation,
   sessionGrantDeniedError,
@@ -29,6 +33,7 @@ import { type SyncEventPayload } from './http/syncSse'
 import { tryHandleWebAuthRoutes } from './http/webAuthRoutes'
 import { gateWebUiEntrypoint } from './http/webUiEntryGate'
 import { serveSyncEvents } from './http/serveSyncEvents'
+import { markSyncClientCannotAnswer } from './http/publishSyncEvent'
 import { shouldAllowDevWebUiOrigin } from './http/devWebUiOrigin'
 import { buildUnauthorizedResult } from './http/unauthorizedResult'
 import type {
@@ -45,7 +50,7 @@ export interface ControlSurfaceHttpRequestHandlerDeps {
   /** Current agent control level of a grant caller; must resolve to collaborator on failure. */
   readGrantControl?: (grant: SessionGrant) => Promise<GrantControl>
   /** Records grant refusals and admitted mutations; never fails a request. */
-  grantActivity?: Pick<GrantActivityLog, 'record'>
+  grantActivity?: Pick<GrantActivityLog, 'record'> & Partial<Pick<GrantActivityLog, 'titlesBefore'>>
   webSessions: WebSessionManager
   controlSurface: ControlSurface
   getPersistenceStore: () => Promise<PersistenceStore>
@@ -82,6 +87,7 @@ function recordGrantActivity(
   auth: RequestAuth,
   request: { id: string; payload?: unknown },
   result: { ok: boolean; value?: unknown; error?: { code?: string; details?: unknown } },
+  titles?: GrantActivityTitles,
 ): void {
   if (auth.kind !== 'session-grant' || !deps.grantActivity) {
     return
@@ -92,6 +98,7 @@ function recordGrantActivity(
     payload: request.payload,
     result,
     now: deps.ctx.now(),
+    titles,
   })
   if (entry) {
     void deps.grantActivity.record(entry)
@@ -296,6 +303,9 @@ export function createControlSurfaceHttpRequestHandler(
             ? afterRevisionParsed
             : null
 
+        if (auth.kind === 'session-grant') {
+          markSyncClientCannotAnswer(res)
+        }
         res.statusCode = 200
         res.setHeader('content-type', 'text/event-stream; charset=utf-8')
         res.setHeader('cache-control', 'no-cache, no-transform')
@@ -392,7 +402,13 @@ export function createControlSurfaceHttpRequestHandler(
         !sessionGrantAllowsOperation(request.id, requestAuth.grant, requestAuth.control)
       ) {
         const error = sessionGrantDeniedError(request.id, requestAuth.grant, requestAuth.control)
-        recordGrantActivity(deps, requestAuth, request, { ok: false, error })
+        recordGrantActivity(
+          deps,
+          requestAuth,
+          request,
+          { ok: false, error },
+          await deps.grantActivity?.titlesBefore?.(request.id, request.payload),
+        )
         sendJson(res, 403, { __opencoveControlEnvelope: true, ok: false, error })
         return
       }
@@ -416,6 +432,11 @@ export function createControlSurfaceHttpRequestHandler(
         sendJson(res, 401, buildUnauthorizedResult())
         return
       }
+      // Node titles as they are before the call: a deleted node is still named in the record.
+      const titles =
+        requestAuth.kind === 'session-grant'
+          ? await deps.grantActivity?.titlesBefore?.(request.id, request.payload)
+          : undefined
       const caller = invokeCallerLifetime(deps.ctx, res, auth, deps.sessionGrants, deps.webSessions)
       let result
       try {
@@ -431,7 +452,7 @@ export function createControlSurfaceHttpRequestHandler(
       } finally {
         caller.dispose()
       }
-      recordGrantActivity(deps, requestAuth, request, result)
+      recordGrantActivity(deps, requestAuth, request, result, titles)
       sendJson(res, 200, result)
     } catch (error) {
       sendJson(res, 400, {

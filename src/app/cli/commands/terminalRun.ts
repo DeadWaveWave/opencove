@@ -19,6 +19,7 @@ export function terminalResult(node: TerminalNode) {
     sessionId: terminal.sessionId,
     state: terminal.state,
     exitCode: terminal.exitCode,
+    ...(terminal.stopped ? { stopped: true } : {}),
     startedAt: terminal.startedAt,
     endedAt: terminal.endedAt,
     command: terminal.command,
@@ -166,6 +167,9 @@ function isUnreachable(error: unknown): boolean {
 
 type OutputBaseline = { count: number; last: string | undefined }
 
+/** Every rendered line counts: the terminal's whole output. */
+const WHOLE_OUTPUT: OutputBaseline = { count: 0, last: undefined }
+
 /**
  * The lines printed after the baseline was taken. The history is capped, so once it is full the
  * baseline's last line is found again by content; a rewritten last line counts as new output.
@@ -190,19 +194,32 @@ function linesAfter(lines: string[], baseline: OutputBaseline): string[] {
  * answers with the recorded end or `unknown`, while an event stream would end with nothing to say
  * and agent events carry no terminal exits. One read per 250 ms–1 s is cheap for a Worker.
  * The wait is pinned to the session it started on: a replaced session ends it as `unknown`.
+ *
+ * Output matching counts lines printed after the wait starts, unless `wholeOutput` (a terminal this
+ * command just created) or the session had already ended at the first read: then "did it print X"
+ * has an answer in the whole rendered buffer.
  */
 export async function waitForTerminal(
   ctx: Pick<CommandContext, 'invoke' | 'io'>,
   start: TerminalNode,
-  options: { until: TerminalWaitUntil; timeoutMs: number; resumeCommand: string },
+  options: {
+    until: TerminalWaitUntil
+    timeoutMs: number
+    resumeCommand: string
+    wholeOutput?: boolean
+  },
 ) {
   const deadline = Date.now() + options.timeoutMs
   const heldSessionId = start.terminal.sessionId
   let node = start
   let interval = POLL_MIN_MS
   let unreachableSince: number | null = null
-  /** Output already on screen when the wait starts never matches (a restarted dev server). */
-  let baseline: OutputBaseline | null = null
+  /**
+   * Output already on screen when the wait starts never matches (a restarted dev server), unless
+   * the session had already ended: then nothing new can come and the whole output answers.
+   */
+  let baseline: OutputBaseline | null =
+    options.wholeOutput || start.terminal.state !== 'running' ? WHOLE_OUTPUT : null
   /** A transport loss is tolerated for the same grace whichever read hit it. */
   const unreachable = (error: unknown) => {
     if (!isUnreachable(error)) {

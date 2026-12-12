@@ -86,7 +86,12 @@ it.each([
     path[0] === 'agent' ? 1 : 0,
   )
   if (path[0] === 'agent') {
-    expect(f.error().code).toBe('agent.not_found')
+    // agent --node resolves names among agent windows: a note of that title is not one.
+    expect(f.error()).toMatchObject({
+      code: 'node.unsupported_operation',
+      message: '"Notes" is a note, not an agent.',
+      next: [`opencove agent list --space ${space.id}`, 'opencove node get --node abcdef-note-1'],
+    })
   }
   expect(f.requests.find(r => r.id === 'node.list')?.payload.space).toEqual({
     kind: 'spaceId',
@@ -105,7 +110,12 @@ it('scopes prefixes and exact IDs to an explicit space', async () => {
   expect(await run(['node', 'get', '--node', g.notes[1].id, '--space', 'Main'], g.io)).toBe(1)
   expect(g.error()).toMatchObject({
     code: 'node.not_found',
-    hint: expect.stringContaining('Drop --space'),
+    message: `No node with ID "${g.notes[1].id}" in Space "Main". It is in Space "Side".`,
+    candidates: [{ id: g.notes[1].id, kind: 'note', title: 'Notes', space: 'Side' }],
+    next: [
+      `opencove node get --node ${g.notes[1].id} --space space-other`,
+      `opencove node list --space ${space.id}`,
+    ],
   })
   expect(g.out()).toBe('')
 })
@@ -130,7 +140,12 @@ it('names the Space it searched and offers at most five near matches, without ch
   expect(f.error().candidates).toEqual([
     { id: 'abcdef-note-1', kind: 'note', title: 'Notes', space: 'Main' },
   ])
-  expect(f.error().next[0]).toBe('opencove node delete --node abcdef-note-1 --space Main')
+  // A fuzzy guess is read first; the write is offered only as a dry run.
+  expect(f.error().next).toEqual([
+    'opencove node get --node abcdef-note-1',
+    'opencove node delete --node abcdef-note-1 --space Main --dry-run',
+    `opencove node list --space ${space.id}`,
+  ])
   expect(f.requests.some(r => r.id === 'node.delete')).toBe(false)
   const g = identityFixture()
   g.values['node.list'] = {

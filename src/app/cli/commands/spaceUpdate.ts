@@ -13,7 +13,7 @@ export const spaceUpdateCommand = defineCommand({
   usage:
     '--space <selector> [--name <text>] [--color <label|none>] [--x|--y|--width|--height <n> | --grow <n>] [--dry-run]',
   description:
-    'Changes the boundary without moving any member node or child space: requested x and y may also be adjusted to keep contents inside; ancestors grow. A new overlap with a sibling space is refused (layout.would_overlap) unless --allow-overlap. from/to: the frame before and after. To move a space together with its contents, use opencove space move.',
+    'Changes the boundary without moving any member node or child space: requested x and y may also be adjusted to keep contents inside; ancestors grow. A new sibling overlap is refused (layout.would_overlap) unless --allow-overlap; covering a non-member node always is. --grow stops each side short of both (grow_limited, grown); a space also grows by itself as nodes are added. To move a space together with its contents, use opencove space move.',
   connect: true,
   operation: 'space.update',
   options: {
@@ -45,7 +45,7 @@ export const spaceUpdateCommand = defineCommand({
     grow: {
       type: 'number',
       valueName: 'n',
-      description: 'Move every side out by n; a space also grows by itself as nodes are added',
+      description: 'Move each side out by up to n',
     },
     'allow-overlap': allowOverlapOption,
     'dry-run': { type: 'boolean', description: 'Report without saving' },
@@ -69,6 +69,8 @@ export const spaceUpdateCommand = defineCommand({
       'revision',
       'from',
       'to',
+      'grown',
+      'growLimitedBy',
       'warnings',
     ],
     { id: 'space-123' },
@@ -112,6 +114,12 @@ export const spaceUpdateCommand = defineCommand({
       ctx.io.stderr.write(
         `Notice: space frame adjusted; applied frame: ${JSON.stringify(result.appliedFrame)}.\n`,
       )
+    }
+    if (result.growLimitedBy?.length) {
+      const sides = result.growLimitedBy
+        .map(item => `${item.side} ${result.grown?.[item.side]} (${item.kind} "${item.name}")`)
+        .join(', ')
+      ctx.io.stderr.write(`Notice: --grow limited; grew ${sides}.\n`)
     }
     return result
   },

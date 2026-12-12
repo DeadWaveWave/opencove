@@ -64,7 +64,7 @@ Options:
   --space <selector>    Only match nodes in this Space, even by full ID
   --project <selector>  Narrow target lookup to a project
 
-Content by kind: note → data.text; task → data.requirement, data.status, data.priority, data.tags; website → data.url; agent/terminal → status, sessionId. node list returns summaries: use node get for full note text and other content. A requested field absent on a returned kind produces one stderr notice; stdout remains projected JSON.
+Content by kind: note → data.text; task → data.requirement, data.status, data.priority, data.tags; website → data.url; document/folder → data.path; agent/terminal → status, sessionId. node list returns summaries: use node get for full note text and other content. A requested field absent on a returned kind produces one stderr notice; stdout remains projected JSON.
 
 Result: {node{id, kind, title, spawnedBy, lineageDepth, lineageStatus, …, data{kind, content, text, requirement, status, priority, tags, linkedAgentNodeId, …}}}
 
@@ -91,7 +91,7 @@ Options:
   --spawned-by <selector>  Filter direct children; --project filters results. Creator names use your project, or the selected Space’s project
   --full                   Show all results (default: first 50)
 
-Rows are summaries. Content by kind: note → data.preview (first line), data.chars (full text: node get → data.text); task → data.requirement, data.status, data.priority, data.tags; website → data.url; agent/terminal → status, sessionId. A requested field absent on a returned kind produces one stderr notice; stdout remains projected JSON.
+Rows are summaries. Content by kind: note → data.preview (first line), data.chars (full text: node get → data.text); task → data.requirement, data.status, data.priority, data.tags; website → data.url; document/folder → data.path; agent/terminal → status, sessionId. A requested field absent on a returned kind produces one stderr notice; stdout remains projected JSON.
 
 data.status is task status. Top-level status is the lifecycle of an agent window, recorded by the Worker: running or standby while its process runs; exited (exit code 0) or failed (non-zero) after it ends, with exitCode and endedAt; stopped means recovery could not resume the agent and the window now hosts a shell. Terminal windows report no lifecycle status. It is not whether an agent is idle or working. STATE shows task status or agent lifecycle; agentState is the separate work-state field. agentState {state, quality, turnId} reports work for agents and observed agents in terminals; state working means the agent is working. Missing observations are unknown/degraded.
 
@@ -131,7 +131,7 @@ Options:
 
 Changes which Space the nodes belong to, inside one project, in one write; running agents and terminals keep running. Without a position each node gets a free slot; a group keeps its relative offsets. The destination grows to fit; the old Space never shrinks. Already there: changed is false. A filter with --all moves every match (at most 50) in the same write.
 
-Result: {changed, dryRun, revision, projectId, spaceId, nodes, spaces, scope, elsewhere, warnings}
+Result: {changed, dryRun, revision, projectId, spaceId, nodes, spaces, scope, elsewhere, warnings, next}
 
 More: opencove help selectors | placement | output | dry-run | errors | options
 "
@@ -175,7 +175,7 @@ Options:
   --space <selector>        Only match nodes in this Space, even by full ID
   --project <selector>      Narrow target lookup to a project
 
-Reads the node, then updates it with the options that apply to its kind; options of other kinds are refused before anything is written. Geometry never changes membership: coordinates whose Space growth would overlap a sibling Space are refused unless --allow-overlap; use "opencove node move" to change Space. Several nodes (repeat --node, or a filter with --all) share --color, --width, --height, --pinned and --dry-run, and report one row per node (exit 1 if any failed).
+Reads the node, then updates it with the options that apply to its kind; options of other kinds are refused before anything is written. Geometry never changes membership: coordinates whose Space growth would overlap a sibling Space are refused unless --allow-overlap; use "opencove node move" to change Space. --dry-run reports the result and writes nothing. Several nodes (repeat --node, or a filter with --all) share --color, --width, --height and --pinned, one row per node.
 
 Result: {node{id, kind, title, spawnedBy, lineageDepth, lineageStatus, …, data{kind, content, text, requirement, status, priority, tags, linkedAgentNodeId, …}}}
 
@@ -221,10 +221,11 @@ List spaces
 
 Examples:
   opencove space list
-  opencove space list --project project-123
+  opencove space list --archived -o table
 
 Options:
   --project <selector>  Filter by project ID (default: @self)
+  --archived            List archive records instead, newest first
 
 Lists space IDs, names, directories, nodeIds and nodeCount without full nodes. rect is {x,y,width,height} in canvas coordinates, or null when no geometry is saved. boundary describes the Space’s access scope. Use --fields nodes to include node objects.
 

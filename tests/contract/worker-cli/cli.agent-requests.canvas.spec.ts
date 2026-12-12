@@ -299,7 +299,11 @@ test('guessing "space delete" answers with the archive dry-run command', async (
     const before = await listSpaces(worker)
     const guess = await cli.run(['space', 'delete', '--space', 'Review'])
     expect(guess.status).toBe(2)
-    expect(guess.error().next).toEqual(['opencove space archive --space Review --dry-run'])
+    // The preview first, then the command itself.
+    expect(guess.error().next).toEqual([
+      'opencove space archive --space Review --dry-run',
+      'opencove space archive --space Review',
+    ])
     expect(await listSpaces(worker)).toEqual(before)
     const next = await cli.run(argvOfNext(guess.error().next[0]))
     expect(next.status, next.stderr).toBe(0)

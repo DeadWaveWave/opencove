@@ -11,7 +11,11 @@ import {
 } from '../../../space/application'
 import { getCollapsedNodeSize } from '../../domain/collapsedNodeGeometry'
 import type { NodeControlSpace, NodeControlWorkspace } from './nodeControlState'
-import { findShownSiblingOverlaps, guardNodeLayout } from './nodeLayoutGuard'
+import {
+  findShownSiblingOverlaps,
+  guardNodeLayout,
+  type NodeLayoutWarning,
+} from './nodeLayoutGuard'
 
 /** Same padding the canvas keeps between a child Space and its parent's edge. */
 const CHILD_PADDING = 12
@@ -28,6 +32,7 @@ export interface SpaceMovePlan {
   movedNodeIds: string[]
   resizedSpaceIds: string[]
   overlaps: SpaceOverlapPair[]
+  warnings: NodeLayoutWarning[]
   changed: boolean
 }
 
@@ -264,7 +269,7 @@ export function planSpaceMove(
       chosen = slotsAround(formerParent.rect).find(attempt => !attempt.overlaps.length) ?? chosen
     }
   }
-  guardNodeLayout({
+  const warnings = guardNodeLayout({
     before: workspace,
     after: { ...workspace, spaces: chosen.spaces, nodes: chosen.nodes },
     explicit,
@@ -299,6 +304,7 @@ export function planSpaceMove(
     movedNodeIds,
     resizedSpaceIds,
     overlaps: chosen.overlaps,
+    warnings,
     changed:
       delta.dx !== 0 ||
       delta.dy !== 0 ||

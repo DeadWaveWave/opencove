@@ -9,6 +9,7 @@ const value = {
   projectId: project.id,
   spaceId: null,
   dryRun: false,
+  moved: { nodes: 1, spaces: 0 },
   nodes: [
     {
       id: 'node-123456',

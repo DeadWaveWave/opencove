@@ -41,7 +41,7 @@ function planFromState(
       movedSpaceIds: plan.movedSpaceIds,
       movedNodeIds: plan.movedNodeIds,
       resizedSpaceIds: plan.resizedSpaceIds,
-      warnings: plan.overlaps.length > 0 ? ['space_overlap'] : [],
+      warnings: plan.warnings,
     },
   }
 }

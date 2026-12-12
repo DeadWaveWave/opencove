@@ -156,6 +156,27 @@ describe('kind lists print compact rows', () => {
     })
   })
 
+  it('terminal list: stopped: true marks a terminal that terminal stop ended', async () => {
+    const stopped = {
+      ...base('term-c', 'terminal', space.id, 'Server'),
+      data: { kind: 'terminal' },
+      terminal: { ...run0, state: 'exited', exitCode: null, stopped: true, command: 'npm start' },
+    }
+    const f = fixture([...nodes, stopped])
+    expect(await run(['terminal', 'list'], f.io)).toBe(0)
+    const rows = f.json().terminals
+    expect(rows.find((row: { id: string }) => row.id === 'term-c')).toEqual({
+      id: 'term-c',
+      title: 'Server',
+      space: 'Main',
+      state: 'exited',
+      stopped: true,
+      command: 'npm start',
+    })
+    // Omitted otherwise.
+    expect(rows.find((row: { id: string }) => row.id === node.id)).not.toHaveProperty('stopped')
+  })
+
   it('--full prints the full node rows with the Space name added', async () => {
     const f = fixture()
     expect(await run(['website', 'list', '--full'], f.io)).toBe(0)

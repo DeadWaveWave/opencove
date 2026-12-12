@@ -46,10 +46,14 @@ const nodes = [
   },
 ]
 
-/** A Worker double: node.get per node, node.delete per target, session.stopNode ends a run. */
+/**
+ * A Worker double: node.get per node, node.delete per target. session.stopNode ends a run, and
+ * as on a real Worker the end is recorded a moment later: the first read after it still says
+ * running.
+ */
 function fixture() {
   const f = identityFixture(true)
-  const stopped = new Set<string>()
+  const stopped = new Map<string, number>()
   const original = f.io.fetch!
   f.io.fetch = async (url, init) => {
     const request = JSON.parse(String(init?.body ?? '{}'))
@@ -71,13 +75,22 @@ function fixture() {
     }
     const found = nodes.find(item => item.id === payload.nodeId)
     if (request.id === 'node.get' && found) {
-      const done = stopped.has(found.id) && 'terminal' in found
+      const reads = stopped.get(found.id)
+      if (reads !== undefined) {
+        stopped.set(found.id, reads + 1)
+      }
+      const done = reads !== undefined && reads >= 1 && 'terminal' in found
       return answer({
-        node: done ? { ...found, terminal: { ...found.terminal, state: 'exited' } } : found,
+        node: done
+          ? {
+              ...found,
+              terminal: { ...found.terminal, state: 'exited', exitCode: null, stopped: true },
+            }
+          : found,
       })
     }
     if (request.id === 'session.stopNode') {
-      stopped.add(payload.nodeId)
+      stopped.set(payload.nodeId, 0)
       return answer({})
     }
     if (request.id === 'node.delete' && payload.nodeIds) {
@@ -161,7 +174,7 @@ it('agent stop --dry-run sends a dry-run close', async () => {
   expect(JSON.parse(f.out())).toMatchObject({ dryRun: true, changed: 1 })
 })
 
-it('stops every running terminal of the Space but never the caller', async () => {
+it('refuses a filtered stop that holds the caller’s own terminal, before stopping any', async () => {
   const f = fixture()
   expect(await run(['terminal', 'stop', '--state', 'running', '--all'], f.io)).toBe(2)
   expect(f.error()).toMatchObject({
@@ -183,7 +196,14 @@ it('terminal stop with several targets stops the running ones', async () => {
     changed: 1,
     failed: 0,
     results: [
-      { target: 'node-ddddd04', ok: true, changed: true, state: 'exited' },
+      {
+        target: 'node-ddddd04',
+        ok: true,
+        changed: true,
+        state: 'exited',
+        stopped: true,
+        exitCode: null,
+      },
       { target: 'node-eeeee05', ok: true, changed: false, state: 'exited' },
     ],
   })

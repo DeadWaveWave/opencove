@@ -14,6 +14,8 @@ export interface ConvertNodeInput {
   to: NodeConversionTarget
   priority?: NodeTaskPriority
   status?: NodeTaskStatus
+  /** The task's title; default: a note's pinned title, else the first 24 characters of its text. */
+  title?: string
   dryRun?: boolean
 }
 

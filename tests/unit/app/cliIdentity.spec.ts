@@ -287,6 +287,12 @@ it.each(targets)(
         serializedScreen: '$ npm test\r\n',
       }
     }
+    // A selector that takes one node kind resolves names among that kind only.
+    const listedKind = command.options?.[flag]?.nodeKinds?.[0]
+    if (listedKind && form !== 'self') {
+      const listed = f.values['node.list'] as { nodes: Record<string, unknown>[] }
+      f.values['node.list'] = { nodes: listed.nodes.map(item => ({ ...item, kind: listedKind })) }
+    }
     f.values['agent.list'] = { epoch: 'e', seq: 1, agents: [] }
     f.values['agent.finalMessage'] = {
       sessionId: 's',
@@ -392,10 +398,16 @@ it.each(targets)(
       // --near places the window beside the anchor node, so it reads that node's frame.
       f.values['node.get'] = { node: { ...node, frame: { x: 0, y: 0, width: 220, height: 260 } } }
     }
-    if (command.path.join(' ') === 'website get') {
-      // It refuses a node of any other kind.
-      f.values['node.get'] = {
-        node: { ...node, kind: 'website', data: { kind: 'website', url: 'https://example.com/' } },
+    if (
+      ['website', 'task', 'note'].includes(command.path[0]) &&
+      ['get', 'update', 'done'].includes(command.path[1])
+    ) {
+      // The kind nouns' get/update refuse a node of any other kind; an update needs a change.
+      const noun = command.path[0]
+      f.values['node.get'] = { node: { ...node, kind: noun, data: { kind: noun } } }
+      f.values['node.update'] = { changed: true, revision: 2, node: { ...node, kind: noun } }
+      if (command.path[1] === 'update') {
+        args.push('--title', 'sample')
       }
     }
     if (command.path.join(' ') === 'agent restart') {
@@ -407,6 +419,17 @@ it.each(targets)(
         previousSessionId: 'session-old',
         requestId: 'request',
         accepted: true,
+      }
+    }
+    if (command.path.join(' ') === 'worktree rename-branch') {
+      // It renames the branch of the Space's own worktree, never the repository's main folder.
+      const tree = '/repo/.opencove/worktrees/main'
+      f.values['space.get'] = { projectId: project.id, space: { ...space, directoryPath: tree } }
+      f.values['gitWorktree.listWorktrees'] = {
+        worktrees: [
+          { path: '/repo', head: null, branch: 'main' },
+          { path: tree, head: null, branch: 'review' },
+        ],
       }
     }
     if (command.path.join(' ') === 'space move') {
@@ -435,7 +458,13 @@ it.each(targets)(
       expect(f.requests.map(r => r.id)).toEqual(['system.whoami', 'system.capabilities'])
       return
     }
-    expect(code, JSON.stringify(f.requests)).toBe(0)
+    if (name === 'terminal restart') {
+      // It only answers with the commands that restart the terminal; the target still resolves.
+      expect(code, JSON.stringify(f.requests)).toBe(1)
+      expect(f.error()).toMatchObject({ code: 'terminal.restart_unavailable' })
+    } else {
+      expect(code, JSON.stringify(f.requests)).toBe(0)
+    }
     expect(
       f.requests.filter(
         request =>

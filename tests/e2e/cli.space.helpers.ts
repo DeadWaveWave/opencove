@@ -1,7 +1,12 @@
 import { expect, type Page } from '@playwright/test'
 import type { CreateNodeResult } from '../../src/shared/contracts/dto/nodeControl'
 
-export async function createTerminalInSpace(page: Page, parentId: string) {
+/** `frame` must not touch a Space the terminal does not belong to: coordinates never change membership. */
+export async function createTerminalInSpace(
+  page: Page,
+  parentId: string,
+  frame = { x: 600, y: 120, width: 760, height: 540 },
+) {
   const created = await page.evaluate(
     async payload => {
       return window.opencoveApi.controlSurface.invoke<CreateNodeResult>({
@@ -11,12 +16,12 @@ export async function createTerminalInSpace(page: Page, parentId: string) {
           kind: 'terminal',
           space: { kind: 'spaceId', spaceId: payload.parentId },
           title: 'Space organizer',
-          frame: { x: 600, y: 120, width: 760, height: 540 },
+          frame: payload.frame,
           data: { shell: payload.shell },
         },
       })
     },
-    { parentId, shell: process.platform === 'win32' ? 'powershell.exe' : '/bin/sh' },
+    { parentId, frame, shell: process.platform === 'win32' ? 'powershell.exe' : '/bin/sh' },
   )
   if (!created.node.sessionId) {
     throw new Error('Created terminal has no session ID')

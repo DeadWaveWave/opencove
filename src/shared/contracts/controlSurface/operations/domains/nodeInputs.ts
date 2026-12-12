@@ -94,6 +94,7 @@ const update = {
     .optional()
     .describe("Node label color; 'none' shows no color, null follows the Space color"),
   allowOverlap,
+  dryRun: z.boolean().optional().describe('Report the planned result without writing'),
 }
 export const nodeCreateInput = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -140,6 +141,23 @@ export const nodeCreateInput = z.discriminatedUnion('kind', [
       })
       .nullish(),
   }),
+  ...(
+    [
+      ['document', 'file'],
+      ['folder', 'directory'],
+    ] as const
+  ).map(([kind, entry]) =>
+    z.strictObject({
+      ...create,
+      kind: z.literal(kind),
+      data: z.strictObject({
+        path: z
+          .string()
+          .regex(/\S/)
+          .describe(`Absolute path of an existing ${entry} inside an approved folder`),
+      }),
+    }),
+  ),
 ])
 export const nodeUpdateInput = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -178,6 +196,8 @@ export const nodeUpdateInput = z.discriminatedUnion('kind', [
     kind: z.literal('website'),
     data: z.strictObject(website).partial().nullish(),
   }),
+  z.strictObject({ ...update, kind: z.literal('document') }),
+  z.strictObject({ ...update, kind: z.literal('folder') }),
 ])
 
 export function normalizeNodeCreateInput(wire: z.output<typeof nodeCreateInput>) {

@@ -54,6 +54,8 @@ type TerminalRow = {
   space: string | null
   state: string
   exitCode: number | null
+  /** Ended by terminal stop (the Worker's run record); absent otherwise. */
+  stopped?: true
   command: string | null
 }
 
@@ -90,6 +92,7 @@ const compactRows: Record<ListedKind, (row: unknown) => object> = {
       ...(terminal.exitCode !== null && terminal.exitCode !== undefined
         ? { exitCode: terminal.exitCode }
         : {}),
+      ...(terminal.stopped ? { stopped: true } : {}),
       ...(terminal.command ? { command: terminal.command } : {}),
     }
   },

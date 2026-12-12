@@ -13,6 +13,12 @@ export const nodeConvertInput = z.strictObject({
     .enum(['todo', 'doing', 'ai_done', 'done'])
     .optional()
     .describe('Task status; defaults to todo, as in the GUI'),
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe("The task's title; defaults to the note's own title if it was named, else its text"),
   dryRun: z.boolean().optional().describe('Report the converted node without writing'),
 })
 

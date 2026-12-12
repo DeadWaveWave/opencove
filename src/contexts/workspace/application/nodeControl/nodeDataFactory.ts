@@ -20,6 +20,14 @@ import {
 } from '../../domain/workspaceNodeSizing'
 import type { NodeControlNode } from './nodeControlState'
 import type { NodeWorkerBinding } from '../../../../shared/types/nodeWorkerBinding'
+import { isAbsolute, posix, resolve, win32 } from 'node:path'
+import { toFileUri } from '../../../filesystem/domain'
+import {
+  filesystemNodePayload,
+  filesystemNodeTitle,
+  isFilesystemNodeKind,
+  type FilesystemNodeKind,
+} from '../../domain/filesystemCanvasNode'
 
 export type NodeControlCreateData =
   | { kind: 'note'; text: string }
@@ -46,6 +54,19 @@ export type NodeControlCreateData =
       taskNodeId?: string
     }
   | { kind: 'terminal'; shell: string | null; command: string | null; profileId: string | null }
+  | {
+      kind: FilesystemNodeKind
+      path: string
+      uri: string
+      /** Folders, once the target is known: the highest directory the window may browse. */
+      rootUri?: string
+    }
+
+export type FilesystemCreateData = Extract<NodeControlCreateData, { kind: FilesystemNodeKind }>
+
+export function isFilesystemCreateData(data: NodeControlCreateData): data is FilesystemCreateData {
+  return isFilesystemNodeKind(data.kind)
+}
 
 export interface AgentNodeRuntimeData {
   resumeSessionId?: string | null
@@ -138,6 +159,22 @@ function normalizeAgentProvider(value: unknown): AgentProviderId | null {
   throw createAppError('common.invalid_input', { debugMessage: 'Invalid agent provider.' })
 }
 
+/** An absolute path on the Worker's machine; the CLI resolves relative paths before sending. */
+function normalizeFilesystemPath(
+  kind: FilesystemNodeKind,
+  value: unknown,
+): { path: string; uri: string } {
+  const raw = typeof value === 'string' ? value.trim() : ''
+  const absolute = raw && (isAbsolute(raw) || posix.isAbsolute(raw) || win32.isAbsolute(raw))
+  if (!absolute) {
+    throw createAppError('common.invalid_input', {
+      debugMessage: `node.create ${kind} requires data.path, an absolute path.`,
+    })
+  }
+  const path = isAbsolute(raw) ? resolve(raw) : raw
+  return { path, uri: toFileUri(path) }
+}
+
 export function normalizeCreateNodeData(
   kind: ManagedCanvasNodeKind,
   data: unknown,
@@ -190,6 +227,10 @@ export function normalizeCreateNodeData(
       sessionMode: profileId ? 'profile' : sessionMode === 'profile' ? 'shared' : sessionMode,
       profileId,
     }
+  }
+
+  if (isFilesystemNodeKind(kind)) {
+    return { kind, ...normalizeFilesystemPath(kind, record.path) }
   }
 
   if (kind === 'agent') {
@@ -268,6 +309,10 @@ export function resolveNodeTitle(options: {
     return 'Terminal'
   }
 
+  if (isFilesystemCreateData(options.data)) {
+    return filesystemNodeTitle(options.data.uri, 'Document')
+  }
+
   return 'Note'
 }
 
@@ -319,10 +364,13 @@ export function makeNode(options: {
   now: string
   agentRuntime?: AgentNodeRuntimeData | null
   terminalRuntime?: TerminalNodeRuntimeData | null
+  /** Documents and folders: the filesystem the window reads. */
+  workerBinding?: NodeWorkerBinding | null
 }): NodeControlNode {
   const runtime = options.agentRuntime ?? options.terminalRuntime ?? null
-  const kindData =
-    options.data.kind === 'note'
+  const kindData = isFilesystemCreateData(options.data)
+    ? filesystemNodePayload(options.data)
+    : options.data.kind === 'note'
       ? { text: options.data.text }
       : options.data.kind === 'task'
         ? {
@@ -384,7 +432,7 @@ export function makeNode(options: {
     kind: options.kind,
     profileId: runtime?.profileId ?? null,
     runtimeKind: runtime?.runtimeKind ?? null,
-    workerBinding: runtime?.workerBinding ?? null,
+    workerBinding: runtime?.workerBinding ?? options.workerBinding ?? null,
     terminalProviderHint: null,
     labelColorOverride: null,
     status:
@@ -405,4 +453,11 @@ export function makeNode(options: {
     task: kindData,
     scrollback: null,
   }
+}
+
+/** Kinds whose caller-given title is a fixed name (pinned), as a rename in the GUI pins it. */
+const PINS_GIVEN_TITLE: Readonly<Record<string, true>> = { agent: true, terminal: true, note: true }
+
+export function pinsGivenTitle(kind: string, title: string | null | undefined): boolean {
+  return PINS_GIVEN_TITLE[kind] === true && Boolean(title?.trim())
 }

@@ -69,35 +69,62 @@ async function actOnLivePage(
   await navigateWebsiteWindow(event.nodeId, url)
 }
 
+/** This window's stable answer identity, so a repeated answer counts once. */
+const LIVE_VIEW_CLIENT_ID =
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `window-${Date.now()}-${Math.random().toString(36).slice(2)}`
+
+type LiveViewAck = {
+  applied: boolean
+  error?: string
+  phase?: 'received' | 'acted'
+  claimId?: string
+}
+
 /**
  * Applies a Worker's website live-view intent to this window's own live page and tells the
  * Worker what it did (website.liveView.ack). Only a window that holds a live page for the node
- * acts; navigation loads the address even when the saved address did not change, because the
- * page may show something else (an error page, a redirect target, a page not loaded yet).
+ * acts: it claims the request on receipt, acts only when the claim was granted, then reports the
+ * outcome, so the Worker never says "nothing changed" about a page that acted. Navigation loads
+ * the address even when the saved address did not change, because the page may show something
+ * else (an error page, a redirect target, a page not loaded yet).
  */
 export function applyWebsiteLiveViewIntent(
   event: Extract<SyncEventPayload, { type: 'website.liveView' }>,
 ): void {
   const runtime = useWebsiteWindowStore.getState().runtimeByNodeId[event.nodeId]
   const live = runtime !== undefined && runtime.lifecycle !== 'cold'
-  const ack = (payload: { applied: boolean; error?: string }) =>
-    window.opencoveApi?.controlSurface
-      ?.invoke?.({
-        kind: 'command',
-        id: 'website.liveView.ack',
-        payload: { requestId: event.requestId, ...payload },
-      })
-      .catch(() => undefined)
+  const ack = async (payload: LiveViewAck): Promise<{ recorded?: boolean; claimId?: string }> =>
+    ((await window.opencoveApi?.controlSurface?.invoke?.({
+      kind: 'command',
+      id: 'website.liveView.ack',
+      payload: { requestId: event.requestId, clientId: LIVE_VIEW_CLIENT_ID, ...payload },
+    })) as { recorded?: boolean; claimId?: string } | undefined) ?? {}
   if (!live) {
-    void ack({ applied: false })
+    void ack({ applied: false }).catch(() => undefined)
     return
   }
-  void actOnLivePage(event, runtime.url).then(
-    () => ack({ applied: true }),
-    (error: unknown) =>
-      ack({
-        applied: true,
-        error: (error instanceof Error && error.message.trim()) || 'The page did not respond.',
-      }),
-  )
+  const act = (report: (outcome: { error?: string }) => Promise<unknown>) =>
+    actOnLivePage(event, runtime.url).then(
+      () => report({}),
+      (error: unknown) =>
+        report({
+          error: (error instanceof Error && error.message.trim()) || 'The page did not respond.',
+        }),
+    )
+  void ack({ applied: true, phase: 'received' })
+    .then(
+      claim => {
+        // Not granted: the Worker already answered its caller without this window.
+        if (claim.recorded !== true || claim.claimId === undefined) {
+          return
+        }
+        const { claimId } = claim
+        return act(outcome => ack({ applied: true, phase: 'acted', claimId, ...outcome }))
+      },
+      // An older Worker without the claim phase: act, then claim and report at once.
+      () => act(outcome => ack({ applied: true, ...outcome })),
+    )
+    .catch(() => undefined)
 }

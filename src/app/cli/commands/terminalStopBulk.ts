@@ -1,10 +1,11 @@
 import type { CommandContext, OptionSpec } from '../core/command'
 import { CliError, usage } from '../core/errors'
 import {
+  BulkProgress,
   bulkOutput,
   bulkResult,
   kindFilterOptions,
-  rowError,
+  notChanged,
   selectTargets,
   usesKindFilter,
   validateBulkFilter,
@@ -22,7 +23,7 @@ export const terminalStopBulkOptions: Record<string, OptionSpec> = {
   },
 }
 
-export const terminalStopBulkRender = bulkOutput(['state'])
+export const terminalStopBulkRender = bulkOutput(['state', 'stopped', 'exitCode'])
 
 /** Several terminals, a filter or a dry run: one row per terminal. */
 export const isBulkTerminalStop = (o: Record<string, unknown>) =>
@@ -40,13 +41,59 @@ export function validateBulkTerminalStop(o: Record<string, unknown>): void {
   }
 }
 
-const row = (node: TerminalNode, changed: boolean): BulkRow => ({
+const row = (node: TerminalNode, changed: boolean, stopped = false): BulkRow => ({
   target: node.id,
   ok: true,
   changed,
   node: { id: node.id, kind: node.kind, title: node.title },
   state: node.terminal.state,
+  ...(stopped ? stopFacts(node) : {}),
 })
+
+const STOP_SETTLE_MS = 3_000
+
+/**
+ * What a stop did to the process: stopped, and the exit code only when it is the process's own
+ * (a killed process has none; the Worker reports null rather than a made-up 0).
+ */
+export function stopFacts(node: TerminalNode): { stopped: true; exitCode: number | null } {
+  return { stopped: true, exitCode: node.terminal.exitCode }
+}
+
+/**
+ * Stop one running terminal and read it back once its end is recorded (or after a short
+ * settle), so the reported state is the one a following list shows. The Worker refuses the
+ * caller's own terminal unless `includingSelf`.
+ */
+export async function stopAndSettle(
+  ctx: CommandContext,
+  node: TerminalNode,
+  includingSelf: boolean,
+): Promise<TerminalNode> {
+  await ctx.invoke(
+    'session.stopNode',
+    {
+      nodeId: node.id,
+      sessionId: node.terminal.sessionId,
+      ...(includingSelf ? { includingSelf: true } : {}),
+    },
+    { timeoutMs: 20_000 },
+  )
+  let read = node
+  const settleBy = Date.now() + STOP_SETTLE_MS
+  while (read.terminal.state === 'running' && Date.now() < settleBy) {
+    // eslint-disable-next-line no-await-in-loop -- Poll the recorded end, one read at a time.
+    await new Promise(resolve => setTimeout(resolve, 100))
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      read = await readTerminalNode(ctx, node.id)
+    } catch {
+      // The stop went through; an unreadable end is reported as not observed, never as running.
+      return { ...read, terminal: { ...read.terminal, state: 'unknown', exitCode: null } }
+    }
+  }
+  return read
+}
 
 async function callerNode(ctx: CommandContext): Promise<string | null> {
   return ctx.io.env.OPENCOVE_ENV === '1'
@@ -56,18 +103,22 @@ async function callerNode(ctx: CommandContext): Promise<string | null> {
 
 /**
  * Read every target first, refuse a set holding the caller's own terminal before any stop
- * (same refusal as node delete), then stop the running ones in order, one request each.
+ * (same refusal as node delete; the Worker also refuses each request for it), then stop the
+ * running ones in order, one request each. A stop that went through is never lost from the
+ * result: a later failure is a row and the rest are not-sent rows (BulkProgress).
  */
 export async function executeBulkTerminalStop(ctx: CommandContext) {
   const dryRun = ctx.options['dry-run'] === true
+  const includingSelf = ctx.options['including-self'] === true
   const { ids, selection } = await selectTargets(ctx, 'stop', { kind: 'terminal' })
+  const progress = new BulkProgress(notChanged('terminal.stop_not_sent'))
   const read: Array<{ node: TerminalNode } | { failed: BulkRow }> = []
   for (const id of ids) {
     try {
       // eslint-disable-next-line no-await-in-loop -- Every target is read before any stop.
       read.push({ node: await readTerminalNode(ctx, id) })
     } catch (error) {
-      read.push({ failed: { target: id, ok: false, changed: false, error: rowError(error) } })
+      read.push({ failed: { target: id, ok: false, changed: false, error: progress.fail(error) } })
     }
   }
   const nodes = read.flatMap(item => ('node' in item ? [item.node] : []))
@@ -75,7 +126,7 @@ export async function executeBulkTerminalStop(ctx: CommandContext) {
     node.terminal.state === 'running' && !!node.terminal.sessionId
   const me = await callerNode(ctx)
   const mine = nodes.find(node => node.id === me && running(node))
-  if (mine && !dryRun && !ctx.options['including-self']) {
+  if (mine && !dryRun && !includingSelf) {
     throw new CliError(
       'common.invalid_input',
       2,
@@ -91,28 +142,26 @@ export async function executeBulkTerminalStop(ctx: CommandContext) {
       continue
     }
     const item = entry.node
+    const summary = { id: item.id, kind: item.kind, title: item.title }
+    if (progress.halted) {
+      rows.push(progress.notSent(item.id, summary))
+      continue
+    }
     if (!running(item) || dryRun) {
       rows.push(row(item, dryRun && running(item)))
       continue
     }
     try {
-      const { id, terminal } = item
       // eslint-disable-next-line no-await-in-loop -- Stops go out in order, one per terminal.
-      await ctx.invoke(
-        'session.stopNode',
-        { nodeId: id, sessionId: terminal.sessionId },
-        {
-          timeoutMs: 20_000,
-        },
-      )
-      // eslint-disable-next-line no-await-in-loop
-      rows.push(row(await readTerminalNode(ctx, id), true))
+      const stopped = await stopAndSettle(ctx, item, includingSelf)
+      progress.commit()
+      rows.push(row(stopped, true, true))
     } catch (error) {
-      rows.push({ ...row(item, false), ok: false, error: rowError(error) })
+      rows.push({ ...row(item, false), ok: false, error: progress.fail(error) })
     }
   }
   return {
-    ...bulkResult(rows, { dryRun, selection }),
+    ...bulkResult(rows, { dryRun, selection, ctx }),
     ...(dryRun ? { requiresIncludingSelf: !!mine } : {}),
   }
 }

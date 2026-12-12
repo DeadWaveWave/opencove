@@ -1,5 +1,14 @@
-export function normalizeStopNode(value: unknown) {
-  const input = value as { nodeId?: unknown; sessionId?: unknown; agentOnly?: unknown } | null
+export function normalizeStopNode(value: unknown): {
+  nodeId: string
+  sessionId: string
+  includingSelf?: true
+} {
+  const input = value as {
+    nodeId?: unknown
+    sessionId?: unknown
+    agentOnly?: unknown
+    includingSelf?: unknown
+  } | null
   if (typeof input?.nodeId !== 'string' || typeof input.sessionId !== 'string') {
     throw new Error('Stopping a node requires its exact nodeId and sessionId.')
   }
@@ -8,7 +17,11 @@ export function normalizeStopNode(value: unknown) {
   if (input.agentOnly !== undefined) {
     throw new Error('agentOnly is no longer supported; agent stop closes the window (node.delete).')
   }
-  return { nodeId: input.nodeId, sessionId: input.sessionId }
+  return {
+    nodeId: input.nodeId,
+    sessionId: input.sessionId,
+    ...(input.includingSelf === true ? { includingSelf: true as const } : {}),
+  }
 }
 export function normalizeWriteNode(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {

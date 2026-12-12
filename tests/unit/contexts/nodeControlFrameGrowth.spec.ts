@@ -154,8 +154,9 @@ it('seeds missing branch bounds from all pre-update members and child Spaces', a
 it('refuses a frame whose growth overlaps a sibling Space without allowOverlap', async () => {
   const f = fixture(),
     before = structuredClone(f.state())
+  // The node stays outside the sibling; only its Space's growth reaches it.
   await expect(
-    f.update({ frame: { x: 3600, y: 2100 }, allowOverlap: undefined }),
+    f.update({ frame: { x: 3200, y: 2100 }, allowOverlap: undefined }),
   ).rejects.toMatchObject({
     code: 'layout.would_overlap',
     details: { overlaps: [{ spaceId: 'sibling', otherSpaceId: 'space' }] },
@@ -167,23 +168,36 @@ it('refuses a frame whose growth overlaps a sibling Space without allowOverlap',
 it('keeps an explicit frame when the caller allows the sibling overlap', async () => {
   const f = fixture(),
     sibling = structuredClone(f.state().workspaces[0].spaces[3])
-  const result = await f.update({ frame: { x: 3600, y: 2100 } })
+  // The node stays outside the sibling; only its Space's growth reaches it.
+  const result = await f.update({ frame: { x: 3200, y: 2100 } })
   expect(result.warnings).toEqual(['space_overlap'])
-  expect(result.node.frame).toMatchObject({ x: 3600, y: 2100 })
+  expect(result.node.frame).toMatchObject({ x: 3200, y: 2100 })
   expectBranch(f, result.node.frame)
   expect(f.state().workspaces[0].spaces[3]).toEqual(sibling)
-  expect(isRectInsideRect(result.node.frame, sibling.rect!)).toBe(true)
+  expect(isRectInsideRect(result.node.frame, sibling.rect!)).toBe(false)
 })
 
-it('keeps root membership and all Space geometry unchanged even when moved over a Space', async () => {
+it('refuses a frame inside the sibling Space even with allowOverlap', async () => {
+  const f = fixture(),
+    before = structuredClone(f.state())
+  await expect(f.update({ frame: { x: 3600, y: 2100 } })).rejects.toMatchObject({
+    code: 'common.invalid_input',
+    details: { reason: 'inside_other_space', spaceId: 'sibling' },
+  })
+  expect(f.state()).toEqual(before)
+})
+
+it('keeps root membership and all Space geometry unchanged: moving over a Space is refused', async () => {
   const f = fixture(),
     w = f.state().workspaces[0]
   w.spaces[0].nodeIds = []
-  const spaces = structuredClone(w.spaces)
-  const result = await f.update({ frame: { x: 3600, y: 2100 } })
-  expect(result.node.spaceId).toBeNull()
-  expect(f.state().workspaces[0].spaces).toEqual(spaces)
-  expect(f.writeAppState).toHaveBeenCalledTimes(1)
+  const before = structuredClone(f.state())
+  await expect(f.update({ frame: { x: 3600, y: 2100 } })).rejects.toMatchObject({
+    code: 'common.invalid_input',
+    details: { reason: 'inside_other_space' },
+  })
+  expect(f.state()).toEqual(before)
+  expect(f.writeAppState).not.toHaveBeenCalled()
 })
 
 it.each([undefined, null, {}, { x: 3000, y: 2000, width: 300, height: 200 }])(
@@ -192,7 +206,12 @@ it.each([undefined, null, {}, { x: 3000, y: 2000, width: 300, height: 200 }])(
     const f = fixture()
     f.state().workspaces[0].spaces[0].rect = null
     const expected = structuredClone(f.state())
-    expected.workspaces[0].nodes[0].title = 'Renamed'
+    // A renamed note keeps its name, as a rename in the app does; nothing else is rewritten.
+    Object.assign(expected.workspaces[0].nodes[0], {
+      title: 'Renamed',
+      titlePinnedByUser: true,
+      titleIsLiteral: true,
+    })
     await f.update({ title: ' Renamed ', ...(frame === undefined ? {} : { frame }) })
     expect(JSON.stringify(f.writeAppState.mock.calls[0][0])).toBe(JSON.stringify(expected))
     expect(f.writeAppState).toHaveBeenCalledTimes(1)
@@ -209,7 +228,7 @@ it('recomputes both the node patch and growth from a fresh CAS snapshot', async 
       w.nodes[0].position.y = 4000
       w.nodes[0].height = 240
       w.nodes.push(concurrentNote('concurrent'))
-      w.spaces[1].rect = { x: -5000, y: -5000, width: 11000, height: 11000 }
+      w.spaces[1].rect = { x: 2000, y: 1500, width: 3000, height: 3000 }
     })
     expect(f.state().workspaces[0].nodes[0].position.x).toBe(3000)
     expect(f.state().workspaces[0].spaces[0].rect!.width).toBe(348)
@@ -225,7 +244,7 @@ it('recomputes both the node patch and growth from a fresh CAS snapshot', async 
   })
   expectBranch(f, result.node.frame)
   expect(f.state().workspaces[0].nodes.at(-1)!.id).toBe('concurrent')
-  expect(f.state().workspaces[0].spaces[1].rect!.x).toBe(-5000)
+  expect(f.state().workspaces[0].spaces[1].rect!.x).toBe(2000)
   expect(f.writeAppState.mock.calls.map(([, options]) => options!.expectedRevision)).toEqual([1, 2])
 })
 
@@ -365,29 +384,40 @@ it('checks lifecycle again before a rebased write', async () => {
   expect(f.state()).toEqual(before)
 })
 
-it.each([false, true])(
-  'preserves explicit creation outside the Space and over a sibling (root=%s)',
-  async root => {
-    const f = fixture(),
-      before = structuredClone(f.state().workspaces[0])
-    const result = await f.run({
+it('preserves explicit creation outside the Space whose growth overlaps a sibling', async () => {
+  const f = fixture(),
+    before = structuredClone(f.state().workspaces[0])
+  const result = await f.run({
+    near: undefined,
+    projectId: 'project',
+    space: { kind: 'spaceId', spaceId: 'space' },
+    frame: { x: 3200, y: 2100, width: 300, height: 200 },
+    allowOverlap: true,
+  })
+  expect(result.node.frame).toEqual({ x: 3200, y: 2100, width: 300, height: 200 })
+  expect(result.spaceId).toBe('space')
+  expectBranch(f, result.node.frame)
+  expect(f.state().workspaces[0].spaces[3]).toEqual(before.spaces[3])
+  expect(f.state().workspaces[0].nodes.slice(0, -1)).toEqual(before.nodes)
+})
+
+it.each([
+  ['inside the sibling', { kind: 'spaceId', spaceId: 'space' } as const, 3600],
+  ['on the root canvas inside a Space', undefined, 3200],
+])('refuses explicit creation %s even with allowOverlap', async (_name, space, x) => {
+  const f = fixture(),
+    before = structuredClone(f.state())
+  await expect(
+    f.run({
       near: undefined,
       projectId: 'project',
-      space: root ? undefined : { kind: 'spaceId', spaceId: 'space' },
-      frame: { x: 3600, y: 2100, width: 300, height: 200 },
+      space,
+      frame: { x, y: 2100, width: 300, height: 200 },
       allowOverlap: true,
-    })
-    expect(result.node.frame).toEqual({ x: 3600, y: 2100, width: 300, height: 200 })
-    expect(result.spaceId).toBe(root ? null : 'space')
-    if (root) {
-      expect(f.state().workspaces[0].spaces).toEqual(before.spaces)
-    } else {
-      expectBranch(f, result.node.frame)
-    }
-    expect(f.state().workspaces[0].spaces[3]).toEqual(before.spaces[3])
-    expect(f.state().workspaces[0].nodes.slice(0, -1)).toEqual(before.nodes)
-  },
-)
+    }),
+  ).rejects.toMatchObject({ details: { reason: 'inside_other_space' } })
+  expect(f.state()).toEqual(before)
+})
 
 it('preserves explicit creation coordinates while rebasing after a CAS conflict', async () => {
   const f = fixture(),

@@ -61,7 +61,16 @@ it('returns after the node is bound to a new session', async () => {
     warnings: [],
   })
   expect(f.reloads()).toEqual([
-    expect.objectContaining({ kind: 'command', payload: { nodeId: agent.id, timeoutMs: 30_000 } }),
+    // No --timeout: the Worker's default (30s) applies, so an older Worker is not sent the field.
+    expect.objectContaining({ kind: 'command', payload: { nodeId: agent.id } }),
+  ])
+})
+
+it('asks the Worker to wait at most 60s for the window, however long --timeout is', async () => {
+  const f = restartFixture({})
+  expect(await run(['agent', 'restart', '--node', agent.id, '--timeout', '5m'], f.io)).toBe(0)
+  expect(f.reloads()).toEqual([
+    expect.objectContaining({ payload: { nodeId: agent.id, timeoutMs: 60_000 } }),
   ])
 })
 

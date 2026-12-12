@@ -5,6 +5,8 @@ import { eventsCommand } from './events'
 import { spaceUpdateCommand } from './spaceUpdate'
 import { canvasArrangeCommand } from './canvasArrange'
 import { spaceCreateCommand } from './spaces'
+import { readSpaceGit } from './spaceGit'
+import { worktreeRenameBranchCommand } from './worktreeRenameBranch'
 import {
   projectAddCommand,
   projectGetCommand,
@@ -12,6 +14,7 @@ import {
   projectRenameCommand,
 } from './projects'
 import { spaceArchiveCommand, spaceMoveCommand } from './spaceLifecycle'
+import { archivedInput, archivedOption, archivedRender, listArchived } from './spaceArchives'
 import { agentStopCommand } from './agentStop'
 import { agentRestartCommand } from './agentRestart'
 import { activityListCommand } from './activity'
@@ -42,6 +45,7 @@ import { unknownOperation } from '../core/operationErrors'
 import { CliError } from '../core/errors'
 import { nodeCommands, stringOption } from './nodes'
 import { nodeUpdateCommand } from './nodeUpdate'
+import { nodeCreateFilesystemCommands } from './nodeCreateFilesystem'
 import { nodeMoveCommand } from './nodeMove'
 import { nodeConvertCommand } from './nodeConvert'
 import { terminalCommands } from './terminal'
@@ -67,6 +71,7 @@ export const commands: Command[] = [
   ...agentQueryCommands,
   skillCommand,
   ...nodeCommands,
+  ...nodeCreateFilesystemCommands,
   nodeUpdateCommand,
   nodeMoveCommand,
   nodeConvertCommand,
@@ -79,6 +84,7 @@ export const commands: Command[] = [
   ptyAttach,
   ...pluginCommands,
   ...remoteCommands,
+  worktreeRenameBranchCommand,
   ...filesystemCommands,
   ...settingsCommands,
   ...(
@@ -132,12 +138,20 @@ export const commands: Command[] = [
     summary: 'List spaces',
     connect: true,
     operation: 'space.list',
-    options: { project: stringOption('Project ID') },
-    buildInput: ({ options: o }) => (o.project ? { projectId: o.project } : null),
+    operationAliases: ['space.listArchived'],
+    selectOperation: ({ options: o }) => (o.archived ? 'space.listArchived' : 'space.list'),
+    options: { project: stringOption('Project ID'), archived: archivedOption },
+    buildInput: ({ options: o }) =>
+      o.archived ? archivedInput(o) : o.project ? { projectId: o.project } : null,
     render: spaceListOutput,
+    selectRender: ({ options: o }) => (o.archived ? archivedRender : spaceListOutput),
     description:
       'Lists space IDs, names, directories, nodeIds and nodeCount without full nodes. rect is {x,y,width,height} in canvas coordinates, or null when no geometry is saved. boundary describes the Space’s access scope. Use --fields nodes to include node objects.',
-    async execute({ input, invoke, options }) {
+    async execute(ctx) {
+      const { input, invoke, options } = ctx
+      if (options.archived) {
+        return listArchived(ctx)
+      }
       const result = (await invoke(
         'space.list',
         input,
@@ -164,18 +178,26 @@ export const commands: Command[] = [
     connect: true,
     operation: 'space.get',
     render: spaceGetOutput,
-    options: { space: stringOption('Space ID', true) },
+    options: {
+      space: stringOption('Space ID', true),
+      git: {
+        type: 'boolean',
+        description: 'Add git: branch, changed files and pull request (extra reads)',
+      },
+    },
     buildInput: ({ options: o }) => ({ spaceId: o.space }),
-    async execute({ invoke, input }) {
+    async execute({ invoke, input, options }) {
       const result = (await invoke('space.get', input)) as GetSpaceResult
-      return {
-        ...result,
-        space: {
-          ...result.space,
-          projectId: result.projectId,
-          nodeCount: result.space.nodeIds?.length ?? result.space.nodes?.length ?? 0,
-        },
+      const space = {
+        ...result.space,
+        projectId: result.projectId,
+        nodeCount: result.space.nodeIds?.length ?? result.space.nodes?.length ?? 0,
       }
+      if (!options.git) {
+        return { ...result, space }
+      }
+      const { git, warnings } = await readSpaceGit(invoke, result.space, result.projectId)
+      return { ...result, space: { ...space, git }, warnings }
     },
   }),
   defineCommand({

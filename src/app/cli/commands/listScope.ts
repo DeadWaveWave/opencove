@@ -1,4 +1,6 @@
 import type { CommandContext } from '../core/command'
+import { setOption } from '../core/selectorMisses'
+import { shellWord } from '../core/shellWord'
 import type {
   GetSpaceResult,
   ListProjectsResult,
@@ -19,6 +21,8 @@ export interface ScopedEnvelope {
   scope: ListScope
   /** Items that match the same filters in the rest of the caller's project. */
   elsewhere: number
+  /** Present when elsewhere > 0: the caller's own command for the whole project. */
+  next?: string[]
 }
 
 /** The one line every list help states. */
@@ -135,4 +139,64 @@ export function nodeScopeFooter(value: unknown, count: number): string | undefin
   const kinds = new Set(nodes.map(node => node.kind))
   const only = kinds.size === 1 ? [...kinds][0] : undefined
   return scopeFooter(value, count, only ?? 'node')
+}
+
+/**
+ * How the caller names this project in a command it runs next: `@self` from inside it, else its ID
+ * (a caller outside OpenCove has no `@self`).
+ */
+export function projectSelector(
+  env: Record<string, string | undefined>,
+  projectId: string,
+): string {
+  return env.OPENCOVE_ENV === '1' && env.OPENCOVE_PROJECT_ID === projectId ? '@self' : projectId
+}
+
+/**
+ * The caller's own list command over the whole project: Space and root-canvas scoping dropped
+ * (with any `drop` flags), `--project <project>` added unless a project is already named.
+ */
+export function projectWideCommand(
+  argv: readonly string[],
+  drop: readonly string[] = [],
+  project = '@self',
+): string {
+  const words = [...argv]
+  for (const option of ['space', 'space-name']) {
+    setOption(words, option, null)
+  }
+  for (const option of ['root-canvas', ...drop]) {
+    setOption(words, option, null, true)
+  }
+  const end = words.indexOf('--')
+  const named = words
+    .slice(0, end === -1 ? undefined : end)
+    .some(word => word === '--project' || word.startsWith('--project='))
+  if (!named) {
+    setOption(words, 'project', project)
+  }
+  return ['opencove', ...words.map(shellWord)].join(' ')
+}
+
+/** A scoped list that left matches out gains `next` (right after `elsewhere`) to list them all. */
+export function withScopeNext(
+  value: unknown,
+  argv: readonly string[],
+  env: Record<string, string | undefined>,
+): unknown {
+  const envelope = value as Partial<ScopedEnvelope> | null
+  if (
+    !envelope?.scope?.project ||
+    isProjectScope(envelope.scope) ||
+    typeof envelope.elsewhere !== 'number' ||
+    envelope.elsewhere <= 0
+  ) {
+    return value
+  }
+  const next = [projectWideCommand(argv, [], projectSelector(env, envelope.scope.project.id))]
+  return Object.fromEntries(
+    Object.entries(envelope).flatMap(entry =>
+      entry[0] === 'elsewhere' ? [entry, ['next', next]] : entry[0] === 'next' ? [] : [entry],
+    ),
+  )
 }

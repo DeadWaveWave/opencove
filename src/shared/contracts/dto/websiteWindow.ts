@@ -190,4 +190,9 @@ export interface WebsiteLiveViewAckInput {
   applied: boolean
   /** Why acting on the live page failed, when it did. */
   error?: string
+  /** `received` claims before acting; `acted` reports the outcome of that claim. */
+  phase?: 'received' | 'acted'
+  claimId?: string
+  /** Stable ID of the answering window. */
+  clientId?: string
 }

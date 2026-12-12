@@ -52,6 +52,8 @@ export interface ControlSurfaceCapabilitiesResult {
     nodeNearPlacementV1?: boolean
     boundedAgentSpawningV1?: boolean
     operationRegistry?: boolean
+    /** Input fields added to existing operations after the last release are accepted. */
+    controlSurfaceInputsV2?: boolean
     webShell: boolean
     sync: {
       state: boolean
@@ -112,7 +114,11 @@ export interface ExecutionContextDto {
 }
 
 export interface ListProjectsResult {
-  activeProjectId: string | null
+  /**
+   * Which project a window shows is client-local view state; the shared record holds a
+   * placeholder, so a current Worker omits this. Older Workers sent that placeholder.
+   */
+  activeProjectId?: string | null
   projects: Array<{
     id: string
     name: string
@@ -144,6 +150,24 @@ export interface ListSpacesResult {
   }>
 }
 
+/** One space archive record as the app's archive window lists it. */
+export interface SpaceArchiveSummary {
+  id: string
+  /** The archived Space's ID; it no longer exists on the canvas. */
+  spaceId: string
+  name: string
+  archivedAt: string
+  /** Nodes saved in the record. */
+  nodes: number
+  branch: string | null
+  pullRequest: number | null
+}
+
+export interface ListSpaceArchivesResult {
+  projectId: string
+  records: SpaceArchiveSummary[]
+}
+
 export interface GetSpaceInput {
   spaceId: string
 }
@@ -173,6 +197,8 @@ export interface CreateChildSpaceInput {
   initialNodeIds?: string[] | null
   rect?: { x: number; y: number; width: number; height: number } | null
   anchor?: { x: number; y: number } | null
+  /** Validate and report the child Space; write nothing. */
+  dryRun?: boolean
 }
 
 export interface CreateChildSpaceResult {
@@ -191,6 +217,8 @@ export interface CreateChildSpaceResult {
     rect: { x: number; y: number; width: number; height: number } | null
   }
   movedNodeIds: string[]
+  /** True when nothing was written. */
+  dryRun?: boolean
 }
 
 export interface ListWorktreesInput {

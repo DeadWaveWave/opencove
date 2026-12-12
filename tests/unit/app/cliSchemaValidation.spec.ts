@@ -119,10 +119,10 @@ it('exports reusable schema references', async () => {
   const schema = JSON.parse(f.out())
   expect(schema.$defs).toBeDefined()
   expect(f.out()).toContain('"$ref":"#/$defs/')
-  expect(schema.oneOf).toHaveLength(5)
+  expect(schema.oneOf).toHaveLength(7)
   expect(f.fetch).not.toHaveBeenCalled()
 })
-it.each(['note', 'task', 'website', 'agent', 'terminal'])(
+it.each(['note', 'task', 'website', 'agent', 'terminal', 'document', 'folder'])(
   'exports only the %s schema variant',
   async kind => {
     const f = fixture()
@@ -133,7 +133,7 @@ it.each(['note', 'task', 'website', 'agent', 'terminal'])(
   },
 )
 it.each([
-  ['node.create', 'bogus', 'note, task, website, agent, terminal'],
+  ['node.create', 'bogus', 'note, task, website, agent, terminal, document, folder'],
   ['node.get', 'note', 'none'],
   ['system.homeDirectory', 'note', 'none'],
 ])('lists available variants for %s', async (id, variant, variants) => {

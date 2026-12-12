@@ -110,6 +110,7 @@ async function agentListScope(ctx: CommandContext, agents: AgentRunSnapshot[]) {
 export const agentQueryCommands = [
   defineCommand({
     path: ['agent', 'list'],
+    scopedList: true,
     connect: true,
     operation: 'agent.list',
     summary: 'List live agent run states and node titles',
@@ -263,7 +264,7 @@ export const agentQueryCommands = [
     path: ['agent', 'wait'],
     connect: true,
     usage:
-      '--node <selector> (--turn <turnId> | --until idle|waiting|exited|turn-end [--node <selector> ...] [--any|--all]) [--timeout <duration>] [options]',
+      '--node <selector> [--turn <turnId> | --until idle|waiting|exited|turn-end [--node <selector> ...] [--any|--all]] [--timeout <duration>] [options]',
     summary: 'Wait until agents reach a state or finish a turn',
     description: [
       'Wait without sending input. Save turnId: prompt → delivery status → wait --turn <turnId> → read --turn <turnId>. Never resend after timeout.',
@@ -278,7 +279,7 @@ export const agentQueryCommands = [
         choices: ['idle', 'waiting', 'exited', 'turn-end'],
         conflicts: ['turn'],
         valueName: 'idle|waiting|exited|turn-end',
-        description: 'Condition to observe',
+        description: 'Condition to observe (default without --turn: idle)',
       },
       turn: {
         ...stringOption('Exact OpenCove turn ID returned by agent prompt'),
@@ -307,9 +308,6 @@ export const agentQueryCommands = [
       },
     },
     buildInput: ({ options: o }) => {
-      if (o.turn === undefined && o.until === undefined) {
-        usage('Use exactly one of --turn or --until.')
-      }
       if (
         o.turn !== undefined &&
         (String(o.turn).trim() === '' || (o.node as string[]).length !== 1 || o.any)
@@ -366,13 +364,15 @@ export const agentQueryCommands = [
         : stateWaitRender,
     examples: [
       'opencove agent wait --node node-123 --turn turn-123 --timeout 2m',
-      'opencove agent wait --node "Reviewer" --until idle --timeout 2m',
+      'opencove agent wait --node "Reviewer" --timeout 2m',
       'opencove agent wait --node node-123 --node node-456 --until waiting --any --timeout 30s',
     ],
     async execute(ctx) {
       return waitForAgents({
         nodeIds: ctx.options.node as string[],
-        until: ctx.options.until as WaitUntil,
+        // "Wait until it finishes": without --turn or --until, wait for idle.
+        until: (ctx.options.until ??
+          (ctx.options.turn === undefined ? 'idle' : undefined)) as WaitUntil,
         turnId: ctx.options.turn as string | undefined,
         any: ctx.options.any === true,
         throughWaiting: ctx.options['through-waiting'] === true,

@@ -15,6 +15,7 @@ import {
   type NodeControlWorkspace,
 } from './nodeControlState'
 import { guardNodeLayout } from './nodeLayoutGuard'
+import { refusedCreate } from './nodeCreateRefusal'
 import { resolvePlacement, workspaceWithNode } from './nodeCreatePlacement'
 import { resolveCreateFrame } from './nodeDataFactory'
 import { toCanvasNodeDetail } from './nodeDtos'
@@ -152,17 +153,17 @@ export function guardCreatedNodeLayout(
   input: CreateNodeInput,
   node: Pick<NodeControlNode, 'id' | 'kind'>,
 ) {
-  return guardNodeLayout({
-    before,
-    after,
-    explicit: finite(input.frame?.x) || finite(input.frame?.y),
-    allowOverlap: input.allowOverlap,
-    placed: { nodeIds: [node.id], destinationId: spaceIdOf(after, node.id) },
-    next: spaceIds => [
-      ...spaceIds.slice(0, 1).map(id => `opencove node create ${node.kind} --space ${id}`),
-      `opencove node create ${node.kind}${input.space?.kind === 'spaceId' ? ` --space ${input.space.spaceId}` : ''} --allow-overlap`,
-    ],
-  })
+  try {
+    return guardNodeLayout({
+      before,
+      after,
+      explicit: finite(input.frame?.x) || finite(input.frame?.y),
+      allowOverlap: input.allowOverlap,
+      placed: { nodeIds: [node.id], destinationId: spaceIdOf(after, node.id) },
+    })
+  } catch (error) {
+    throw refusedCreate(error, after, node)
+  }
 }
 
 /** An unknown write outcome must not tear down a session that may already belong to a window. */

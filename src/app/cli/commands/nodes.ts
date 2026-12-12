@@ -41,7 +41,7 @@ import { defineCommand, type CommandArgs, type OptionSpec } from '../core/comman
 import { usage } from '../core/errors'
 import { AGENT_PROVIDER_IDS } from '../../../shared/contracts/dto'
 const nodeContentHelp =
-  'Content by kind: note → data.text; task → data.requirement, data.status, data.priority, data.tags; website → data.url; agent/terminal → status, sessionId. node list returns summaries: use node get for full note text and other content. A requested field absent on a returned kind produces one stderr notice; stdout remains projected JSON.'
+  'Content by kind: note → data.text; task → data.requirement, data.status, data.priority, data.tags; website → data.url; document/folder → data.path; agent/terminal → status, sessionId. node list returns summaries: use node get for full note text and other content. A requested field absent on a returned kind produces one stderr notice; stdout remains projected JSON.'
 const optionChoices: Record<string, readonly string[]> = {
   'Node kind': [
     'note',
@@ -162,6 +162,10 @@ export function data(kind: ManagedCanvasNodeKind, o: Record<string, unknown>, cr
       }
     case 'terminal':
       return { shell: o.shell, command: o.command, profileId: o.profile }
+    case 'document':
+    case 'folder':
+      // The path is a positional word, resolved by the create command itself.
+      return {}
     case 'website':
       return {
         url: o.url,
@@ -178,7 +182,7 @@ const rootCanvasOption: OptionSpec = {
   description: "Create on the project's root canvas, outside every Space",
   conflicts: ['space', 'space-name', 'worker', 'branch', 'path'],
 }
-const nodeLocatorOptions: Record<string, OptionSpec> = {
+export const nodeLocatorOptions: Record<string, OptionSpec> = {
   ...locatorOptions,
   space: { ...locatorOptions.space, defaultSelfUnless: ['root-canvas', 'spawned-by'] },
   'root-canvas': rootCanvasOption,
@@ -190,9 +194,10 @@ export const nodeCommands = [
     summary:
       'List canvas nodes; for everyday use: task list, note list, terminal list, website list',
     description:
-      'Rows are summaries. Content by kind: note → data.preview (first line), data.chars (full text: node get → data.text); task → data.requirement, data.status, data.priority, data.tags; website → data.url; agent/terminal → status, sessionId. A requested field absent on a returned kind produces one stderr notice; stdout remains projected JSON.\n\ndata.status is task status. Top-level status is the lifecycle of an agent window, recorded by the Worker: running or standby while its process runs; exited (exit code 0) or failed (non-zero) after it ends, with exitCode and endedAt; stopped means recovery could not resume the agent and the window now hosts a shell. Terminal windows report no lifecycle status. It is not whether an agent is idle or working. STATE shows task status or agent lifecycle; agentState is the separate work-state field. agentState {state, quality, turnId} reports work for agents and observed agents in terminals; state working means the agent is working. Missing observations are unknown/degraded.',
+      'Rows are summaries. Content by kind: note → data.preview (first line), data.chars (full text: node get → data.text); task → data.requirement, data.status, data.priority, data.tags; website → data.url; document/folder → data.path; agent/terminal → status, sessionId. A requested field absent on a returned kind produces one stderr notice; stdout remains projected JSON.\n\ndata.status is task status. Top-level status is the lifecycle of an agent window, recorded by the Worker: running or standby while its process runs; exited (exit code 0) or failed (non-zero) after it ends, with exitCode and endedAt; stopped means recovery could not resume the agent and the window now hosts a shell. Terminal windows report no lifecycle status. It is not whether an agent is idle or working. STATE shows task status or agent lifecycle; agentState is the separate work-state field. agentState {state, quality, turnId} reports work for agents and observed agents in terminals; state working means the agent is working. Missing observations are unknown/degraded.',
     targetSpace: 'optional',
     currentContainer: true,
+    scopedList: true,
     connect: true,
     operation: 'node.list',
     options: {

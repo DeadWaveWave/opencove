@@ -7,13 +7,29 @@ export interface SpaceUpdateFrame {
   height: number
 }
 
+export type SpaceGrowSide = 'left' | 'top' | 'right' | 'bottom'
+
+/** Pixels each side actually moved out under `grow`. */
+export type SpaceGrowSides = Record<SpaceGrowSide, number>
+
+/** What stopped one side of a `grow` short. */
+export interface SpaceGrowBlocker {
+  side: SpaceGrowSide
+  kind: 'space' | 'node'
+  id: string
+  name: string
+}
+
 export interface UpdateSpaceInput {
   spaceId: string
   name?: string
   frame?: Partial<SpaceUpdateFrame>
   /** Null clears the label color. */
   labelColor?: LabelColor | null
-  /** Move every side of the boundary outward by this many canvas units; excludes `frame`. */
+  /**
+   * Move every side outward by up to this many canvas units, each as far as it can without
+   * covering a loose node or (unless allowOverlap) overlapping a sibling Space; excludes `frame`.
+   */
   grow?: number
   /** Accept explicit geometry that newly overlaps a sibling Space. */
   allowOverlap?: boolean
@@ -43,5 +59,9 @@ export interface UpdateSpaceResult {
   /** The boundary before and after the update; null for a Space without a stored boundary. */
   from: SpaceUpdateFrame | null
   to: SpaceUpdateFrame | null
+  /** Present when `grow` was limited on some side: what each side actually grew. */
+  grown?: SpaceGrowSides
+  /** Present with `grown`: what stopped each limited side. */
+  growLimitedBy?: SpaceGrowBlocker[]
   warnings: string[]
 }

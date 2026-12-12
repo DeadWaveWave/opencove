@@ -2,6 +2,7 @@ import type { RenderSpec } from './command'
 import { limitOutput } from './listOutput'
 import { usage } from './errors'
 import { hasPath, outputPaths, project } from './projection'
+import { aliasNote } from './fieldAliases'
 
 function ownValue<T>(dictionary: Record<string, T> | undefined, key: string): T | undefined {
   return dictionary && Object.hasOwn(dictionary, key) ? dictionary[key] : undefined
@@ -66,7 +67,8 @@ function selectedFields(options: Record<string, unknown>, spec: RenderSpec): str
   if (unknown.length) {
     usage(
       `Unknown fields: ${unknown.join(', ')}. Available fields: ${spec.fields.join(', ')}`,
-      unknown.map(key => ownValue(spec.fieldHints, key)).find(Boolean),
+      unknown.map(key => ownValue(spec.fieldHints, key)).find(Boolean) ??
+        aliasNote(unknown, spec.fields),
     )
   }
   return keys.map(key => ownValue(spec.aliases, key) ?? key)
@@ -161,11 +163,16 @@ export function render(value: unknown, options: Record<string, unknown>, spec: R
     }
   }
   if (options.output === 'table') {
-    const columns = options.fields !== undefined ? keys! : spec.columns!
+    const columns =
+      options.fields !== undefined ? keys! : (spec.tableColumns?.(value) ?? spec.columns!)
     const cells = [
       columns.map(column => column.toUpperCase()),
       ...rows.slice(0, Number(options.limit) > 0 ? Number(options.limit) : undefined).map(row =>
         columns.map(key => {
+          const computed = spec.tableCell?.(key, row)
+          if (computed !== undefined) {
+            return computed
+          }
           const paths = ownValue(spec.tableFields, key) ?? [key]
           const v = paths
             .map(path => get(row, path))

@@ -107,17 +107,17 @@ More: opencove help selectors | output | errors | options
 `;
 
 exports[`agent wait help is offline and complete 1`] = `
-"Usage: opencove agent wait --node <selector> (--turn <turnId> | --until idle|waiting|exited|turn-end [--node <selector> ...] [--any|--all]) [--timeout <duration>] [options]
+"Usage: opencove agent wait --node <selector> [--turn <turnId> | --until idle|waiting|exited|turn-end [--node <selector> ...] [--any|--all]] [--timeout <duration>] [options]
 Wait until agents reach a state or finish a turn
 
 Examples:
   opencove agent wait --node node-123 --turn turn-123 --timeout 2m
-  opencove agent wait --node "Reviewer" --until idle --timeout 2m
+  opencove agent wait --node "Reviewer" --timeout 2m
   opencove agent wait --node node-123 --node node-456 --until waiting --any --timeout 30s
 
 Options:
   --node <selector>         Select a canvas node by its ID (required)
-  --until <idle|waiting|exited|turn-end>  Condition to observe
+  --until <idle|waiting|exited|turn-end>  Condition to observe (default without --turn: idle)
   --turn <turnId>           Exact OpenCove turn ID returned by agent prompt
   --any                     Stop on the first success or waiting/exited observation of an unfulfilled target
   --all                     Resolve when all selected nodes match (default)

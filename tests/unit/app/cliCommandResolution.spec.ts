@@ -71,7 +71,7 @@ it('reports an unknown command before any option of it, with or without --help',
       retryable: false,
       message:
         'Unknown command "space explode". "opencove space" has: archive, create, get, list, move, update.',
-      hint: 'Run "opencove space --help" to see its commands.',
+      hint: 'The next command lists its commands.',
       next: ['opencove space --help'],
     })
     expect(f.io.fetch).not.toHaveBeenCalled()
@@ -107,7 +107,7 @@ it('moves one stray positional into a required selector that is not the primary 
   // Two positionals, or an explicit selector, keep the ordinary diagnostics.
   const two = fixture()
   expect(await run(['worktree', 'create', 'a', 'b'], two.io)).toBe(2)
-  expect(two.error().next).toBeUndefined()
+  expect(two.error().next).toEqual(['opencove worktree create --help'])
   const explicit = fixture()
   expect(await run(['node', 'get', '--node', 'a', '--pretty', 'b'], explicit.io)).toBe(2)
   expect(explicit.error().message).toContain('Invalid positional arguments')
@@ -118,7 +118,7 @@ it('renders next commands on a TTY after the hint', async () => {
   expect(await run(['node', 'move', 'Example', 'Review'], f.io)).toBe(2)
   expect(f.err()).toBe(
     'error[cli.usage]: "opencove node move" takes the node to move as --node and the destination as --to, not as positional arguments. Nothing was changed.\n' +
-      '  hint: Run "opencove node move --help" to see its options.\n' +
+      '  hint: The next command is yours with the target written as an option.\n' +
       '  next: opencove node move --node Example --to Review\n',
   )
 })

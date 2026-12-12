@@ -10,7 +10,7 @@ export const projectListOperation = defineOperation({
   kind: 'query',
   scope: 'read',
   availability: 'always',
-  summary: 'List persisted projects and identify the active project',
+  summary: 'List persisted projects',
   input: z.union([
     z.looseObject({}),
     // This no-argument query accepts and preserves any payload, including non-JSON numbers.

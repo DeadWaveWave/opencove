@@ -60,7 +60,12 @@ describe('a selector that matches nothing names the scope and leads to the right
       argv: ['node', 'delete', '--node', 'Progres'],
       message: 'No node titled "Progres" in project "Project". Nothing was changed.',
       candidate: { id: 'node-progress1', kind: 'terminal', title: 'Progress', space: 'Main' },
-      next: ['opencove node delete --node node-progress1', 'opencove tree'],
+      // A fuzzy guess on a write: read it first, then preview the write; never the write itself.
+      next: [
+        'opencove node get --node node-progress1',
+        'opencove node delete --node node-progress1 --dry-run',
+        'opencove tree',
+      ],
     },
     {
       argv: ['space', 'get', '--space=Mian'],

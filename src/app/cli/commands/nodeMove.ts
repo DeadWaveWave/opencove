@@ -5,6 +5,7 @@ import { declaredOutput } from './declaredOutput'
 import { allowOverlapOption } from './nodeGeometry'
 import {
   bulkFilterOptions,
+  elsewhereNext,
   FILTER_KEYS_WITHOUT_TITLE,
   optionWords,
   selectTargets,
@@ -47,6 +48,7 @@ export const nodeMoveOutput = declaredOutput(
     'scope.space',
     'elsewhere',
     'warnings',
+    'next',
   ],
   {
     changed: true,
@@ -173,6 +175,7 @@ export const nodeMoveCommand = defineCommand({
         scope,
         elsewhere,
         warnings: [],
+        ...elsewhereNext(ctx, selection!),
       }
     }
     if (ids.length > MOVE_MAX_TARGETS) {
@@ -182,6 +185,6 @@ export const nodeMoveCommand = defineCommand({
       )
     }
     const moved = (await ctx.invoke('node.move', { ...input, nodeIds: ids })) as object
-    return { ...moved, scope, elsewhere }
+    return { ...moved, scope, elsewhere, ...elsewhereNext(ctx, selection!) }
   },
 })

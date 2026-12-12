@@ -91,10 +91,37 @@ test('terminal send types only into terminals the caller created', async () => {
 
     const stopped = await cli(worker, shell, `opencove terminal stop --node ${child}`, 'STOP')
     expect(stopped.exit).toBe(0)
-    expect(stopped.json).toMatchObject({ changed: true })
+    // A killed process has no exit code of its own: never a made-up clean 0.
+    expect(stopped.json).toMatchObject({ changed: true, stopped: true })
+    expect(stopped.json.exitCode).not.toBe(0)
     await expect.poll(async () => (await terminalRun(worker, child))?.state).toBe('exited')
+    expect(await terminalRun(worker, child)).toMatchObject({ stopped: true, exitCode: null })
     const again = await cli(worker, shell, `opencove terminal stop --node ${child}`, 'STOP_AGAIN')
     expect(again.json).toMatchObject({ changed: false, state: 'exited' })
+  })
+})
+
+test('terminal stop refuses the caller’s own shell unless --including-self', async () => {
+  test.skip(process.platform === 'win32', 'POSIX shell command lines; see the report')
+  await withOutputWorkspace([], async (worker, shell) => {
+    const refused = await cli(worker, shell, 'opencove terminal stop --node @self -o json', 'SELF')
+    expect(refused.exit).toBe(2)
+    expect(refused.json).toMatchObject({
+      error: {
+        code: 'common.invalid_input',
+        next: [expect.stringMatching(/^opencove terminal stop --node .*@self.* --including-self$/)],
+      },
+    })
+    expect(JSON.stringify(refused.json)).toContain('Nothing was changed.')
+    expect(await terminalRun(worker, shell.nodeId)).toMatchObject({ state: 'running' })
+
+    // The shell ends with the command, so no framed answer comes back: read the run record.
+    await worker.invoke('session.writeNode', {
+      ...shell,
+      data: 'opencove terminal stop --node @self --including-self\r',
+    })
+    await expect.poll(async () => (await terminalRun(worker, shell.nodeId))?.state).toBe('exited')
+    expect(await terminalRun(worker, shell.nodeId)).toMatchObject({ stopped: true })
   })
 })
 
@@ -124,5 +151,63 @@ test('after a Worker restart a terminal reports its recorded exit or unknown, ne
     const waited = await cli(worker, reader, `opencove terminal wait --node ${liveId}`, 'WAIT')
     expect(waited.exit).toBe(1)
     expect(waited.json).toMatchObject({ state: 'unknown', reason: 'session_not_observed' })
+  })
+})
+
+test('terminal run returns the command it started, and --until output returns once it prints', async () => {
+  test.skip(process.platform === 'win32', 'POSIX shell command lines; see the report')
+  await withOutputWorkspace([], async (worker, shell) => {
+    const idle = 'node -e "setInterval(() => {}, 1000)"'
+    const started = await cli(worker, shell, `opencove terminal run ${shellWord(idle)}`, 'IDLE')
+    expect(started.exit).toBe(0)
+    expect(started.json).toMatchObject({ changed: true, state: 'running', command: idle })
+
+    const server =
+      "node -e \"setTimeout(() => console.log('rea' + 'dy'), 300); setInterval(() => {}, 1000)\""
+    const up = await cli(
+      worker,
+      shell,
+      `opencove terminal run ${shellWord(server)} --until output:ready --timeout 15s`,
+      'UNTIL',
+    )
+    expect(up.exit).toBe(0)
+    expect(up.json).toMatchObject({
+      changed: true,
+      state: 'running',
+      command: server,
+      matched: 'ready',
+    })
+    const upId = (up.json.node as { id: string }).id
+    expect(await terminalRun(worker, upId)).toMatchObject({ state: 'running' })
+  })
+})
+
+test('terminal restart changes nothing and its next commands start the same command again', async () => {
+  test.skip(process.platform === 'win32', 'POSIX shell command lines; see the report')
+  await withOutputWorkspace([], async (worker, shell) => {
+    const idle = 'node -e "setInterval(() => {}, 1000)"'
+    const started = await cli(worker, shell, `opencove terminal run ${shellWord(idle)}`, 'START')
+    const id = (started.json.node as { id: string }).id
+    const refused = await cli(
+      worker,
+      shell,
+      `opencove terminal restart --node ${id} -o json`,
+      'RESTART',
+    )
+    expect(refused.exit).toBe(1)
+    const error = refused.json.error as { code: string; message: string; next: string[] }
+    expect(error.code).toBe('terminal.restart_unavailable')
+    expect(error.message).toContain('Nothing was changed.')
+    expect(error.next).toEqual([
+      `opencove terminal stop --node ${id}`,
+      `opencove terminal run ${shellWord(idle)} --near ${id}`,
+    ])
+    expect(await terminalRun(worker, id)).toMatchObject({ state: 'running', command: idle })
+
+    const stopped = await cli(worker, shell, error.next[0]!, 'STOP')
+    expect(stopped.exit).toBe(0)
+    const again = await cli(worker, shell, error.next[1]!, 'AGAIN')
+    expect(again.exit).toBe(0)
+    expect(again.json).toMatchObject({ changed: true, state: 'running', command: idle })
   })
 })

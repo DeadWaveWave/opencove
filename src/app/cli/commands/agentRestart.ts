@@ -6,10 +6,13 @@ import { shellWord } from '../core/shellWord'
 import { declaredOutput } from './declaredOutput'
 import { stringOption } from './nodes'
 
+/** Equal to the Worker's agent.reload default, so a plain restart sends no timeoutMs. */
 const DEFAULT_TIMEOUT_MS = 30_000
 const POLL_INTERVAL_MS = 250
 /** The Worker's claim window plus transport slack, on top of the time given to the window. */
 const RELOAD_TRANSPORT_SLACK_MS = 8_000
+/** The longest the Worker waits for the window's reload outcome; the rebind poll may wait longer. */
+const RELOAD_OUTCOME_MAX_MS = 60_000
 
 function presentRefusal(error: unknown, node: string): unknown {
   if (!(error instanceof CliError)) {
@@ -106,9 +109,12 @@ export const agentRestartCommand = defineCommand({
         {
           nodeId: node.id,
           ...(ctx.options['including-self'] === true ? { includingSelf: true } : {}),
-          timeoutMs,
+          // Sent only when asked: the Worker's default is the same 30s.
+          ...(ctx.options.timeout !== undefined
+            ? { timeoutMs: Math.min(timeoutMs, RELOAD_OUTCOME_MAX_MS) }
+            : {}),
         },
-        { timeoutMs: timeoutMs + RELOAD_TRANSPORT_SLACK_MS },
+        { timeoutMs: Math.min(timeoutMs, RELOAD_OUTCOME_MAX_MS) + RELOAD_TRANSPORT_SLACK_MS },
       )) as AgentReloadResult
     } catch (error) {
       throw presentRefusal(error, node.id)

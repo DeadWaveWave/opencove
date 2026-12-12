@@ -35,10 +35,21 @@ function node(id: string, kind: 'website' | 'note', task: Record<string, unknown
   }
 }
 
-/** How each connected window answers: holds a live page, holds none, never answers, or fails. */
-type WindowKind = 'live' | 'none' | 'silent' | 'fail'
+/**
+ * How each connected window answers: claims on receipt and reports (live), holds no page (none),
+ * never answers (silent), fails (fail), claims but never reports (slow), answers in one ack as
+ * an older window does (legacy), or repeats that one ack (repeat).
+ */
+type WindowKind = 'live' | 'none' | 'silent' | 'fail' | 'slow' | 'legacy' | 'repeat'
 
-async function createHarness(windows: WindowKind[]) {
+/** Windows long enough that no answer races them; a test that needs silence passes short ones. */
+const PATIENT = { answerMs: 60_000, outcomeMs: 60_000 }
+const BRIEF = { answerMs: 20, outcomeMs: 20 }
+
+async function createHarness(
+  windows: WindowKind[],
+  windowTimes: { answerMs: number; outcomeMs: number } = PATIENT,
+) {
   const store = createInMemoryPersistenceStore()
   const state = createMinimalState('/repo', 'project-1', 'space-1')
   Object.assign(state.workspaces[0]!, {
@@ -55,28 +66,46 @@ async function createHarness(windows: WindowKind[]) {
   expect((await store.writeAppState(state)).ok).toBe(true)
   const published: SyncEventPayload[] = []
   const controlSurface = createControlSurface()
+  const ack = async (payload: Record<string, unknown>) => {
+    const result = await controlSurface.invoke(ctx, {
+      kind: 'command',
+      id: 'website.liveView.ack',
+      payload,
+    })
+    return (result.ok ? result.value : {}) as { recorded?: boolean; claimId?: string }
+  }
+  const answer = async (kind: WindowKind, requestId: string, clientId: string) => {
+    if (kind === 'none') {
+      await ack({ requestId, clientId, applied: false })
+    } else if (kind === 'legacy' || kind === 'repeat') {
+      for (let i = 0; i < (kind === 'repeat' ? 3 : 1); i += 1) {
+        // eslint-disable-next-line no-await-in-loop -- a window repeating its answer, in order
+        await ack({ requestId, clientId, applied: true })
+      }
+    } else if (kind !== 'silent') {
+      const claim = await ack({ requestId, clientId, applied: true, phase: 'received' })
+      if (kind !== 'slow' && claim.claimId) {
+        await ack({
+          requestId,
+          clientId,
+          applied: true,
+          phase: 'acted',
+          claimId: claim.claimId,
+          ...(kind === 'fail' ? { error: 'The page is gone.' } : {}),
+        })
+      }
+    }
+  }
   registerNodeControlHandlers(controlSurface, {
     topology: {} as WorkerTopologyStore,
     getPersistenceStore: async () => store,
+    websiteLiveViewWindows: windowTimes,
     publishSyncEvent: payload => {
       published.push(payload)
       if (payload.type === 'website.liveView') {
-        for (const kind of windows) {
-          if (kind === 'silent') {
-            continue
-          }
-          setTimeout(() => {
-            void controlSurface.invoke(ctx, {
-              kind: 'command',
-              id: 'website.liveView.ack',
-              payload: {
-                requestId: payload.requestId,
-                applied: kind !== 'none',
-                ...(kind === 'fail' ? { error: 'The page is gone.' } : {}),
-              },
-            })
-          }, 1)
-        }
+        windows.forEach((kind, index) => {
+          queueMicrotask(() => void answer(kind, payload.requestId, `window-${index}`))
+        })
       }
       return windows.length
     },
@@ -158,7 +187,7 @@ describe('website live view operations', () => {
   it.each([[[] as WindowKind[]], [['none', 'silent'] as WindowKind[]]])(
     'navigates with no live page (windows %j): the address loads when the node is next shown',
     async windows => {
-      const harness = await createHarness(windows)
+      const harness = await createHarness(windows, BRIEF)
       const result = await harness.invoke('website.navigate', {
         nodeId: 'website-1',
         url: 'example.com/docs',
@@ -200,10 +229,14 @@ describe('website live view operations', () => {
     expect(await harness.store.readAppStateRevision()).toBe(before)
   })
 
-  it.each([[[] as WindowKind[]], [['none'] as WindowKind[]], [['silent'] as WindowKind[]]])(
-    'refuses reload when no window shows the page (windows %j), without a next command',
-    async windows => {
-      const harness = await createHarness(windows)
+  it.each([
+    [[] as WindowKind[], false],
+    [['none'] as WindowKind[], true],
+    [['silent'] as WindowKind[], true],
+  ])(
+    'refuses reload when no window shows the page (windows %j); next focuses it when a window is connected: %s',
+    async (windows, focusable) => {
+      const harness = await createHarness(windows, BRIEF)
       const result = await harness.invoke('website.control', {
         nodeId: 'website-1',
         action: 'reload',
@@ -212,11 +245,52 @@ describe('website live view operations', () => {
         code: 'website.no_live_view',
         details: { reason: 'no_live_view' },
       })
-      expect(result.error?.details).not.toHaveProperty('next')
-      expect(result.error?.debugMessage).toContain('Nothing was changed.')
-      expect(result.error?.debugMessage).toContain('next shown in an OpenCove window')
+      expect(result.error?.debugMessage).toBe(
+        'No OpenCove window is showing website node "website-1", so there is no page to reload. Nothing was changed. It loads fresh the next time it is shown.',
+      )
+      if (focusable) {
+        expect(result.error?.details).toMatchObject({
+          next: ['opencove canvas focus node --node website-1'],
+        })
+      } else {
+        expect(result.error?.details).not.toHaveProperty('next')
+      }
     },
   )
+
+  it('never says nothing changed when a window took the request but reported late', async () => {
+    const harness = await createHarness(['slow'], { answerMs: 60_000, outcomeMs: 20 })
+    const reload = await harness.invoke('website.control', {
+      nodeId: 'website-1',
+      action: 'reload',
+    })
+    expect(reload.value).toEqual({
+      changed: false,
+      revision: expect.any(Number),
+      node: { id: 'website-1', title: 'Preview', url: 'http://127.0.0.1:4000/a' },
+      applied: 0,
+      warnings: ['live_view_outcome_unknown'],
+      notes: [
+        'An OpenCove window showing this page took the request but did not report in time; the page may already have acted.',
+      ],
+    })
+    const navigate = await harness.invoke('website.navigate', {
+      nodeId: 'website-1',
+      url: 'http://127.0.0.1:4000/b',
+    })
+    expect(navigate.value).toMatchObject({ applied: 0, warnings: ['live_view_outcome_unknown'] })
+    expect(navigate.value?.warnings).not.toContain('no_live_view')
+  })
+
+  it('counts each answering window once, however often it repeats its answer', async () => {
+    const harness = await createHarness(['repeat', 'legacy', 'live'])
+    const result = await harness.invoke('website.control', { nodeId: 'website-1', action: 'stop' })
+    expect(result.value).toMatchObject({ applied: 3, warnings: [] })
+    const once = await createHarness(['repeat'])
+    expect(
+      (await once.invoke('website.control', { nodeId: 'website-1', action: 'stop' })).value,
+    ).toMatchObject({ applied: 1 })
+  })
 
   it('reports a window that could not act on its live page', async () => {
     const harness = await createHarness(['fail'])

@@ -30,6 +30,7 @@ import {
   guardCreatedNodeLayout,
 } from './nodeCreateCommit'
 import { assertTaskCanTakeAgent } from './nodeTaskLink'
+import { uncreatedRuntimeError } from './nodeCreateRuntimeFailure'
 import {
   listSpacesForNodeControl,
   resolveSpaceLocatorForNodeControl,
@@ -42,8 +43,16 @@ import {
   toCanvasNodeSummary,
 } from './nodeDtos'
 import {
+  assertNoFolderTitle,
+  resolveFilesystemCreateData,
+  type StatFilesystemEntry,
+} from './nodeCreateFilesystem'
+import type { NodeWorkerBinding } from '../../../../shared/types/nodeWorkerBinding'
+import {
+  isFilesystemCreateData,
   makeNode,
   normalizeCreateNodeData,
+  pinsGivenTitle,
   resolveCreateFrame,
   resolveNodeTitle,
   type AgentNodeRuntimeData,
@@ -56,6 +65,8 @@ export interface NodeControlRuntimeDeps {
   withSpawnPermit?: <T>(permit: AgentSpawnPermit, execute: () => Promise<T>) => Promise<T>
   assertActive?: () => void
   validateTarget?: (target: ResolvedNodeCreationTarget) => Promise<void>
+  /** Documents and folders: `filesystem.stat` (or `statInMount`) with the caller's authority. */
+  statFilesystemEntry?: StatFilesystemEntry
   launchAgent: (
     resolved: ResolvedNodeCreationTarget & { canvasNodeId?: string },
     data: Extract<NodeControlCreateData, { kind: 'agent' }>,
@@ -175,9 +186,20 @@ export async function createNodeForNodeControl(options: {
   authority?: GrantCreationAuthority
   admission?: AgentSpawnAdmissionOwner
 }): Promise<CreateNodeResult> {
+  assertNoFolderTitle(options.input.kind, options.input.title)
   const state = requireNodeControlState(await options.store.readAppState())
   const resolved = await resolveNodeCreationTarget(state, options.locatorDeps, options.input)
-  const createData = normalizeCreateNodeData(options.input.kind, options.input.data)
+  let createData = normalizeCreateNodeData(options.input.kind, options.input.data)
+  let filesystemBinding: NodeWorkerBinding | null = null
+  if (isFilesystemCreateData(createData)) {
+    const checked = await resolveFilesystemCreateData({
+      target: resolved,
+      data: createData,
+      stat: options.runtime.statFilesystemEntry,
+    })
+    createData = checked.data
+    filesystemBinding = checked.workerBinding
+  }
   const taskNodeId = createData.kind === 'agent' ? createData.taskNodeId : undefined
   if (taskNodeId !== undefined) {
     assertTaskCanTakeAgent({
@@ -282,9 +304,8 @@ export async function createNodeForNodeControl(options: {
       }
       node = makeNode({
         id: canvasNodeId,
-        titlePinnedByUser:
-          (options.input.kind === 'agent' || options.input.kind === 'terminal') &&
-          Boolean(options.input.title?.trim()),
+        // A caller-named agent, terminal or note keeps its name, as a GUI rename pins it.
+        titlePinnedByUser: pinsGivenTitle(options.input.kind, options.input.title),
         kind: options.input.kind,
         title: resolveNodeTitle({
           kind: options.input.kind,
@@ -302,10 +323,11 @@ export async function createNodeForNodeControl(options: {
         now: options.now.toISOString(),
         agentRuntime,
         terminalRuntime,
+        workerBinding: filesystemBinding,
       })
     } catch (error) {
       await options.runtime.cleanupUncommittedSpawn?.(canvasNodeId)
-      throw error
+      throw uncreatedRuntimeError(error)
     }
     try {
       return await commitCreatedNode({

@@ -43,14 +43,15 @@ const noteTexts = new Map([
 
 it('matches titles, note text, requirements, tags, urls, commands and Space names, titles first', () => {
   const result = searchCanvas({ query: 'token', spaces, nodes, noteTexts })
+  // Content matches with the same score are ordered by title.
   expect(result.matches.map(m => [m.id, m.field])).toEqual([
     ['note-2', 'title'],
-    ['note-1', 'text'],
-    ['task-1', 'requirement'],
     ['web-1', 'url'],
+    ['task-1', 'requirement'],
+    ['note-1', 'text'],
     ['term-1', 'command'],
   ])
-  expect(result.matches[1]).toMatchObject({
+  expect(result.matches[3]).toMatchObject({
     type: 'node',
     kind: 'note',
     title: 'Progress',
@@ -58,7 +59,7 @@ it('matches titles, note text, requirements, tags, urls, commands and Space name
     spaceName: 'Review',
     snippet: 'Line one The review found a TOKEN leak in the logs',
   })
-  expect(result.matches[3]).toMatchObject({ spaceId: null, spaceName: null })
+  expect(result.matches[1]).toMatchObject({ spaceId: null, spaceName: null })
   expect(searchCanvas({ query: 'AUTH', spaces, nodes, noteTexts }).matches).toEqual([
     expect.objectContaining({ id: 'task-1', field: 'tags', snippet: 'auth' }),
   ])
@@ -136,7 +137,8 @@ it('searches the caller project by default and states the scope', async () => {
   const result = JSON.parse(f.out())
   expect(result).toMatchObject({
     query: 'token',
-    scope: { projectId: who.projectId, projectName: 'Project', spaceId: null },
+    scope: { project: { id: who.projectId, name: 'Project' }, space: null },
+    matchedAll: 5,
     total: 5,
     truncated: false,
   })
@@ -172,8 +174,41 @@ it('searches the caller project by default and states the scope', async () => {
 it('returns an empty match list as success and skips note reads when notes are excluded', async () => {
   const f = searchFixture()
   expect(await run(['search', 'zzz-nothing', '--kind', 'task'], f.io)).toBe(0)
-  expect(JSON.parse(f.out())).toMatchObject({ matches: [], total: 0, truncated: false })
+  expect(JSON.parse(f.out())).toEqual({
+    query: 'zzz-nothing',
+    scope: { project: { id: who.projectId, name: 'Project' }, space: null },
+    matchedAll: 0,
+    matches: [],
+    total: 0,
+    truncated: false,
+    searched: {
+      fields: ['title', 'text', 'requirement', 'tags', 'url', 'command', 'path', 'name'],
+      terms: ['zzz-nothing'],
+    },
+  })
   expect(f.requests.some(r => r.id === 'node.get')).toBe(false)
+})
+
+it('offers the same search over the whole project when a Space scope found nothing', async () => {
+  const f = searchFixture()
+  expect(await run(['search', 'login flow', '--kind', 'note', '--space', 'space-c'], f.io)).toBe(0)
+  expect(JSON.parse(f.out())).toMatchObject({
+    scope: { project: { id: who.projectId }, space: { id: 'space-c', name: 'Deep' } },
+    matches: [],
+    searched: { terms: ['login', 'flow'] },
+    next: ["opencove search 'login flow' --kind note"],
+  })
+})
+
+it('reads the query as words and names the terms a partial match has', async () => {
+  const f = searchFixture()
+  expect(await run(['search', 'where is the token leak?'], f.io)).toBe(0)
+  const result = JSON.parse(f.out())
+  expect(result.matchedAll).toBe(1)
+  expect(result.matches[0]).toMatchObject({ id: 'note-1', field: 'text' })
+  expect(result.matches[0]).not.toHaveProperty('terms')
+  expect(result.matches[1]).toMatchObject({ id: 'note-2', field: 'title', terms: ['token'] })
+  expect(result).not.toHaveProperty('searched')
 })
 
 it('limits matches with --limit and renders a compact table', async () => {
@@ -183,8 +218,25 @@ it('limits matches with --limit and renders a compact table', async () => {
   expect(JSON.parse(f.out()).matches).toHaveLength(2)
   const t = searchFixture()
   expect(await run(['search', 'token', '-o', 'table'], t.io)).toBe(0)
-  expect(t.out()).toMatch(/^TYPE\s+ID\s+KIND\s+TITLE\s+SPACE\s+FIELD\s+SNIPPET/m)
-  expect(t.out()).toContain('note-1')
+  expect(t.out()).toMatch(/^KIND\s+TITLE\s+SPACE\s+FIELD\s+SNIPPET$/m)
+  expect(t.out()).toContain('Progress')
+  expect(t.out().trimEnd().split('\n').at(-1)).toBe('5 matches (5 contain every word)')
+  const p = searchFixture()
+  expect(await run(['search', 'token leak', '-o', 'table'], p.io)).toBe(0)
+  expect(p.out()).toMatch(/^KIND\s+TITLE\s+SPACE\s+FIELD\s+SNIPPET\s+TERMS$/m)
+  expect(p.out()).toMatch(/^task\s+Fix login\s+Build\s+requirement\s+.*\["token"\]$/m)
+  expect(p.out().trimEnd().split('\n').at(-1)).toBe('5 matches (1 contain every word)')
+  const s = searchFixture()
+  expect(await run(['search', 'review', '-o', 'table'], s.io)).toBe(0)
+  expect(s.out()).toMatch(/^space\s+Review\s+name/m)
+})
+
+it('projects match fields with --fields', async () => {
+  const f = searchFixture()
+  expect(await run(['search', 'token', '--fields', 'matches.id,title', '--limit', '1'], f.io)).toBe(
+    0,
+  )
+  expect(JSON.parse(f.out())).toMatchObject({ matches: [{ id: 'note-2', title: 'Token notes' }] })
 })
 
 it('refuses a blank query and an unknown kind before connecting', async () => {

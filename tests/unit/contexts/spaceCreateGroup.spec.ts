@@ -8,6 +8,7 @@ import {
 import type { NodeControlAppState } from '../../../src/contexts/workspace/application/nodeControl/nodeControlState'
 import { computeSpaceRectFromNodes } from '../../../src/contexts/workspace/domain/workspaceSpaceLayout'
 import { isRectInsideRect } from '../../../src/contexts/space/application/spaceContainment'
+import { rectsOverlap } from '../../../src/contexts/space/application/spaceSiblingOverlap'
 import type { MountDto } from '../../../src/shared/contracts/dto'
 import { concurrentNote } from './nodeControlNear.helpers'
 
@@ -115,16 +116,50 @@ describe('space.create with nodeIds on the root canvas', () => {
     expect(w.nodes.find(node => node.id === 'a')!.position).toEqual({ x: 0, y: 0 })
   })
 
-  it('refuses a wrap that would overlap a sibling Space unless allowOverlap', async () => {
+  it('pushes a sibling Space the wrap would cover out of the way, members with it', async () => {
     const f = fixture()
     f.workspace().nodes.push(note('d', 1900, 300))
-    await expect(f.create({ nodeIds: ['b', 'd'] })).rejects.toMatchObject({
-      code: 'layout.would_overlap',
-      details: { next: expect.arrayContaining([expect.stringContaining('--allow-overlap')]) },
+    const result = await f.create({ nodeIds: ['b', 'd'] })
+    const w = f.workspace()
+    const space = w.spaces.find(candidate => candidate.id === 'group')!
+    const review = w.spaces.find(candidate => candidate.id === 'review')!
+    expect(review.rect!.x).toBe(space.rect!.x + space.rect!.width)
+    const dx = review.rect!.x - 2000
+    expect(w.nodes.find(node => node.id === 'c')!.position).toEqual({ x: 2040 + dx, y: 40 })
+    expect(result.warnings).toEqual([])
+    expect(result.pushed).toEqual([
+      {
+        id: 'review',
+        kind: 'space',
+        title: 'Review',
+        from: { x: 2000, y: 0 },
+        to: { x: 2000 + dx, y: 0 },
+      },
+    ])
+  })
+
+  it('pushes a root node the wrap covers but does not select, and never makes it a member', async () => {
+    const f = fixture()
+    const w0 = f.workspace()
+    // A row A, C, B on the root canvas; group A and B only.
+    w0.nodes = [note('a', 0, 0), note('mid', 400, 0), note('b', 800, 0), ...w0.nodes.slice(2)]
+    w0.nodes[1].title = 'Middle'
+    const result = await f.create({ nodeIds: ['a', 'b'] })
+    const w = f.workspace()
+    const space = w.spaces.find(candidate => candidate.id === 'group')!
+    expect(space.nodeIds).toEqual(['a', 'b'])
+    const mid = w.nodes.find(node => node.id === 'mid')!
+    // The shared Create Space planner takes the shortest way out (here: above the new Space).
+    expect(rectsOverlap(frameOf(mid), space.rect!)).toBe(false)
+    expect(mid.position).not.toEqual({ x: 400, y: 0 })
+    expect(result.pushed).toContainEqual({
+      id: 'mid',
+      kind: 'node',
+      title: 'Middle',
+      from: { x: 400, y: 0 },
+      to: mid.position,
     })
-    expect(f.writeAppState).not.toHaveBeenCalled()
-    const allowed = await f.create({ nodeIds: ['b', 'd'], allowOverlap: true })
-    expect(allowed.warnings).toEqual(['space_overlap'])
+    expect(w.spaces.some(candidate => candidate.nodeIds.includes('mid'))).toBe(false)
   })
 
   it('reports a dry run with the rectangle and membership changes and writes nothing', async () => {

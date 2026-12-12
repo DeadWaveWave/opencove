@@ -36,7 +36,6 @@
     "src/contexts/settings/presentation/renderer/settingsPanel/TerminalProfileSection.tsx": 1,
     "src/contexts/settings/presentation/renderer/terminalDisplayMeasurement.ts": 1,
     "src/contexts/space/application/spaceTree.ts": 1,
-    "src/contexts/workspace/application/nodeControl/nodeDtos.ts": 1,
     "src/contexts/workspace/domain/workspaceArrange/workspaceArrange.ordering.ts": 2,
     "src/contexts/workspace/domain/workspaceArrange/workspaceArrange.semantic.ts": 2,
     "src/contexts/workspace/presentation/renderer/components/DocumentNode.media.ts": 1,

@@ -123,6 +123,11 @@ describe('canvas.arrange', () => {
     // A preview reports what WOULD change; nothing is written.
     expect(dry.value).toMatchObject({ changed: true, dryRun: true, revision: before })
     expect(dry.value?.nodes.length).toBeGreaterThan(0)
+    // Counts let a caller report without reading every row; a dry run reports them too.
+    expect(dry.value?.moved).toEqual({
+      nodes: dry.value?.nodes.length,
+      spaces: dry.value?.spaces.length,
+    })
     for (const node of dry.value?.nodes ?? []) {
       expect(node).toMatchObject({
         changed: true,
@@ -138,6 +143,7 @@ describe('canvas.arrange', () => {
       dryRun: false,
       projectId: 'project-1',
       spaceId: null,
+      moved: dry.value?.moved,
       nodes: dry.value?.nodes,
       spaces: dry.value?.spaces,
       warnings: [],
@@ -156,6 +162,7 @@ describe('canvas.arrange', () => {
     const second = await arrange({ projectId: 'project-1' })
     expect(second.value).toMatchObject({
       changed: false,
+      moved: { nodes: 0, spaces: 0 },
       nodes: [],
       spaces: [],
       revision: before + 1,

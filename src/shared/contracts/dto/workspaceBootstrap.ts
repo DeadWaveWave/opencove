@@ -38,5 +38,16 @@ export interface CreateTopLevelSpaceResult extends CreateSpaceResult {
   wrappedNodeIds: string[]
   /** Nodes moved in from other Spaces (placed automatically inside the new Space). */
   movedNodeIds: string[]
+  /** Spaces and loose nodes pushed out of the new Space's way, as Create Space does. */
+  pushed: PushedBystander[]
   warnings: string[]
+}
+
+/** A Space or loose node moved aside by a new Space (its members travel with a Space). */
+export interface PushedBystander {
+  id: string
+  kind: 'space' | 'node'
+  title: string
+  from: { x: number; y: number }
+  to: { x: number; y: number }
 }

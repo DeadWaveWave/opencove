@@ -1,6 +1,18 @@
 import type { ServerResponse } from 'node:http'
 import { writeSseEvent, type SyncEventPayload } from './syncSse'
 
+/**
+ * Event streams whose client cannot answer a window intent (website.liveView.ack and
+ * agent.reload.claim are internal, so a session grant's stream never answers). They still
+ * receive every event but are not counted as delivered: a request that waits for answers must
+ * not wait for them.
+ */
+const clientsThatCannotAnswer = new WeakSet<ServerResponse>()
+
+export function markSyncClientCannotAnswer(client: ServerResponse): void {
+  clientsThatCannotAnswer.add(client)
+}
+
 export function publishSyncEvent(options: {
   syncClients: Set<ServerResponse>
   syncEventBuffer: SyncEventPayload[]
@@ -16,6 +28,7 @@ export function publishSyncEvent(options: {
   return publishLiveSyncEvent(options)
 }
 
+/** Returns how many clients that can answer a window intent received the event. */
 export function publishLiveSyncEvent(options: {
   syncClients: Set<ServerResponse>
   payload: SyncEventPayload
@@ -31,7 +44,9 @@ export function publishLiveSyncEvent(options: {
   for (const client of options.syncClients) {
     try {
       writeSseEvent(client, options.payload)
-      deliveredCount += 1
+      if (!clientsThatCannotAnswer.has(client)) {
+        deliveredCount += 1
+      }
     } catch {
       try {
         client.end()

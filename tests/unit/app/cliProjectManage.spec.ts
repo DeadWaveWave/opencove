@@ -101,7 +101,6 @@ it('composes project get from existing reads', async () => {
     id: second.id,
     name: 'Other',
     path: '/other',
-    active: false,
     activeSpaceId: null,
     spaces: 2,
     nodes: { total: 3, byKind: { terminal: 1, note: 2 }, rootCanvas: 1 },

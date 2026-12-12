@@ -198,13 +198,16 @@ it('shows Worker-suggested next commands for a refused layout', async () => {
   })
 })
 
-it('says where a node outside the selected Space is and how to move it', async () => {
+it('says where a node outside the selected Space is and offers the command there', async () => {
   const f = fixture()
   expect(await run(['node', 'get', '--node', node.id, '--space', other.id], f.io)).toBe(1)
   expect(f.error()).toMatchObject({
     code: 'node.not_found',
-    message: expect.stringContaining(`is in space "${space.id}"`),
-    next: [`opencove node move --node ${node.id} --to ${other.id}`],
+    message: expect.stringContaining(`It is in Space "${space.name}"`),
+    next: [
+      `opencove node get --node ${node.id} --space ${space.id}`,
+      `opencove node list --space ${other.id}`,
+    ],
   })
   expect(f.error().hint).not.toContain('opencove ')
 })

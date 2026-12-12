@@ -12,7 +12,7 @@ const documented: Record<string, [string[], string[]]> = {
   'node.get': [['nodeId'], ['nodeId']],
   'node.list': [['space', 'projectId', 'kind', 'spawnedByNodeId'], []],
   'node.update': [
-    ['kind', 'nodeId', 'title', 'frame', 'data', 'allowOverlap', 'labelColorOverride'],
+    ['kind', 'nodeId', 'title', 'frame', 'data', 'allowOverlap', 'labelColorOverride', 'dryRun'],
     ['kind', 'nodeId'],
   ],
   'project.list': [[], []],
@@ -23,12 +23,14 @@ const documented: Record<string, [string[], string[]]> = {
   ],
   'space.get': [['spaceId'], ['spaceId']],
   'space.list': [['projectId'], []],
+  'space.listArchived': [['projectId'], ['projectId']],
   'worktree.archive': [['spaceId', 'force', 'deleteBranch'], ['spaceId']],
   'worktree.create': [['spaceId', 'name', 'base', 'branch'], ['spaceId']],
   'worktree.list': [['projectId'], []],
 }
 interface JsonSchema {
   type?: string | string[]
+  const?: unknown
   properties?: Record<string, JsonSchema>
   required?: string[]
   anyOf?: JsonSchema[]
@@ -49,11 +51,17 @@ function exported(id: string): JsonSchema {
 for (const [id, [properties, required]] of Object.entries(documented)) {
   it(`${id} exports documented properties and required fields`, () => {
     const shapes = objectShapes(exported(id))
-    expect(shapes).toHaveLength(id === 'node.update' ? 5 : 1)
+    expect(shapes).toHaveLength(id === 'node.update' ? 7 : 1)
     if (id === 'node.update') {
-      // Agent and terminal updates rename or move only; they never accept kind data.
+      // Agent, terminal, document and folder updates rename or move only; they never accept
+      // kind data.
       const titleOnly = shapes.filter(shape => !('data' in (shape.properties ?? {})))
-      expect(titleOnly).toHaveLength(2)
+      expect(titleOnly.map(shape => shape.properties?.kind?.const).sort()).toEqual([
+        'agent',
+        'document',
+        'folder',
+        'terminal',
+      ])
     }
     const primary = shapes.find(shape => 'data' in (shape.properties ?? {})) ?? shapes[0]
     expect(Object.keys(primary.properties ?? {}).sort()).toEqual([...properties].sort())

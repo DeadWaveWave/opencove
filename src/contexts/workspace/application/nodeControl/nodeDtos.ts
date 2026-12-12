@@ -7,37 +7,27 @@ import type {
   NodeTaskPriority,
   NodeTaskStatus,
 } from '../../../../shared/contracts/dto'
+import { isManagedCanvasNodeKind } from '../../../../shared/contracts/dto/nodeControl'
 import { resolveTerminalRun } from '../../../terminal/domain'
 import { toTaskAgentSessions } from './nodeTaskSessions'
+import {
+  filesystemNodePath,
+  isFilesystemNodeKind,
+  type FilesystemNodeKind,
+} from '../../domain/filesystemCanvasNode'
+import { assertNever } from '../../../../shared/utils/assertNever'
 import type {
   NodeControlNode,
   NodeControlTerminalRunObserver,
   NodeControlWorkspace,
 } from './nodeControlState'
 
-export const MANAGED_NODE_KINDS: ManagedCanvasNodeKind[] = [
-  'note',
-  'task',
-  'website',
-  'agent',
-  'terminal',
-]
-
 export function isManagedNodeKind(value: unknown): value is ManagedCanvasNodeKind {
-  return (
-    value === 'note' ||
-    value === 'task' ||
-    value === 'website' ||
-    value === 'agent' ||
-    value === 'terminal'
-  )
+  return isManagedCanvasNodeKind(value)
 }
 
 export function isReadableNodeKind(value: unknown): value is ReadableCanvasNodeKind {
-  return (
-    isManagedNodeKind(value) ||
-    ['plugin', 'document', 'folder', 'image', 'role'].includes(String(value))
-  )
+  return isManagedNodeKind(value) || ['plugin', 'image', 'role'].includes(String(value))
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -89,6 +79,12 @@ type CompactNodeData = {
   linkedAgentNodeId?: string | null
   preview?: string
   chars?: number
+  path?: string
+}
+
+function filesystemCompactData(data: Record<string, unknown>): { path?: string } {
+  const located = filesystemNodePath(data)
+  return located ? { path: located.path } : {}
 }
 
 /** Per-kind list summaries; kinds without an entry carry only their kind. */
@@ -111,6 +107,8 @@ const compactDataByKind: Partial<
     const text = normalizeString(data.text)
     return { preview: notePreview(text), chars: text.length }
   },
+  document: filesystemCompactData,
+  folder: filesystemCompactData,
 }
 
 export function toCompactNodeData(node: { kind: unknown; task?: unknown }): CompactNodeData {
@@ -195,15 +193,31 @@ function toWebsiteData(task: unknown): Extract<CanvasNodeDetailDataDto, { kind: 
   }
 }
 
+/** A document or folder window: the path agents can read, never the raw payload. */
+function toFilesystemNodeData(kind: FilesystemNodeKind, payload: unknown): CanvasNodeDetailDataDto {
+  const located = filesystemNodePath(payload)
+  const window = { kind, path: located?.path ?? null, uri: located?.uri ?? null }
+  switch (kind) {
+    case 'document':
+      return window
+    case 'folder':
+      return {
+        ...window,
+        rootPath: isRecord(payload)
+          ? (filesystemNodePath({ uri: payload.rootUri })?.path ?? null)
+          : null,
+      }
+    default:
+      return assertNever(kind)
+  }
+}
+
 function toNodeData(node: NodeControlNode): CanvasNodeDetailDataDto {
-  if (
-    node.kind === 'plugin' ||
-    node.kind === 'document' ||
-    node.kind === 'folder' ||
-    node.kind === 'image' ||
-    node.kind === 'role'
-  ) {
+  if (node.kind === 'plugin' || node.kind === 'image' || node.kind === 'role') {
     return { kind: node.kind, content: node.task }
+  }
+  if (isFilesystemNodeKind(node.kind)) {
+    return toFilesystemNodeData(node.kind, node.task)
   }
   if (node.kind === 'note') {
     const note = isRecord(node.task) ? node.task : {}

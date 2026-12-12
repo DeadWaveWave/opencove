@@ -29,8 +29,8 @@ function spaceInput({ options: o }: CommandArgs) {
       ...(o['dry-run'] ? { dryRun: true } : {}),
     }
   }
-  if (o['allow-overlap'] || o['dry-run']) {
-    usage('--allow-overlap and --dry-run apply to a top-level space; omit --in')
+  if (o['allow-overlap']) {
+    usage('--allow-overlap applies to a top-level space; omit --in')
   }
   if (o.directory !== undefined) {
     usage('--directory cannot be used with --in; child spaces inherit their parent directory')
@@ -55,6 +55,7 @@ function spaceInput({ options: o }: CommandArgs) {
     name: o.name,
     rect: o.frame,
     initialNodeIds: o.move ? [...new Set(o.move as string[])] : undefined,
+    ...(o['dry-run'] ? { dryRun: true } : {}),
   }
 }
 
@@ -115,12 +116,15 @@ async function resolveParent(ctx: CommandContext) {
   })
 }
 
-/** Root-canvas grouping: --move selects nodes anywhere in the project (no parent to scope it). */
-async function resolveMembers(ctx: CommandContext): Promise<string[]> {
+/**
+ * Root-canvas grouping: --move selects nodes anywhere in the project the Space is created in
+ * (no parent to scope it), so a name or ID from another project is not found there.
+ */
+async function resolveMembers(ctx: CommandContext, project: unknown): Promise<string[]> {
   const args: CommandArgs = {
     positionals: [],
-    options: { node: ctx.options.move, project: ctx.options.project },
-    explicitOptions: new Set(['node', ...(ctx.explicitOptions?.has('project') ? ['project'] : [])]),
+    options: { node: ctx.options.move, project },
+    explicitOptions: new Set(['node', 'project']),
   }
   await resolveSelectors(childTargets, args, ctx.io, ctx.invoke)
   return [...new Set(args.options.node as string[])]
@@ -150,9 +154,9 @@ export const spaceCreateCommand = defineCommand({
   path: ['space', 'create'],
   summary: 'Create a top-level or child space',
   usage:
-    '--name <name> [--project <selector>] [--directory <path>] [--move <selector>]... [--allow-overlap] [--dry-run] | --name <name> --in <selector> [--frame <json>] [--move <selector>]...',
+    '--name <name> [--project <selector>] [--directory <path>] [--move <selector>]... [--allow-overlap] [--dry-run] | --name <name> --in <selector> [--frame <json>] [--move <selector>]... [--dry-run]',
   description:
-    'Top-level spaces use your terminal node’s current project unless --project is given; outside OpenCove, supply --project. Placement is automatic. With --move, the new space groups those nodes like Create Space in OpenCove: root-canvas nodes are wrapped where they are, nodes in other spaces are moved in (reported in movedNodeIds); a wrap that would overlap a sibling space is refused (layout.would_overlap) unless --allow-overlap. --directory must be an existing absolute local directory within the project’s default mount; symlinks cannot escape that mount. Omit it to use the mount root.\n\nWith --in, create a child space in the selected parent and inherit its directory. --move selects direct members of that parent. Without --frame, the boundary encloses the moved nodes, or defaults to 420×300 at the parent’s center. The server fits the boundary inside the parent, preserves room for moved nodes, and grows ancestors when needed. The result reports rect as {x,y,width,height} in canvas coordinates.',
+    'Top-level spaces use your terminal node’s current project unless --project is given; outside OpenCove, supply --project. Placement is automatic. With --move, the new space groups those nodes like Create Space in OpenCove: root-canvas nodes are wrapped where they are, nodes in other spaces are moved in (movedNodeIds); spaces and nodes in the way are pushed aside (pushed). A dry run reports the same without an id. --directory must be an existing absolute local directory within the project’s default mount; symlinks cannot escape that mount. Omit it to use the mount root.\n\nWith --in, create a child space in the selected parent and inherit its directory. --move selects direct members of that parent. Without --frame, the boundary encloses the moved nodes, or defaults to 420×300 at the parent’s center. The server fits the boundary inside the parent, preserves room for moved nodes, and grows ancestors when needed. The result reports rect as {x,y,width,height} in canvas coordinates.',
   connect: true,
   operation: 'space.create',
   quietIdPath: 'id',
@@ -215,6 +219,7 @@ export const spaceCreateCommand = defineCommand({
       'directoryPath',
       'movedNodeIds',
       'wrappedNodeIds',
+      'pushed',
       'dryRun',
       'warnings',
     ],
@@ -240,22 +245,26 @@ export const spaceCreateCommand = defineCommand({
   buildInput: spaceInput,
   async execute(ctx) {
     if (ctx.options.in === undefined) {
+      const projectId = ctx.options.project ?? (await currentProject(ctx))
       const input = {
         ...(ctx.input as object),
-        ...(ctx.options.move ? { nodeIds: await resolveMembers(ctx) } : {}),
-        projectId: ctx.options.project ?? (await currentProject(ctx)),
+        ...(ctx.options.move ? { nodeIds: await resolveMembers(ctx, projectId) } : {}),
+        projectId,
       }
       const result = (await ctx.invoke('space.create', input)) as CreateSpaceResult &
         Partial<CreateTopLevelSpaceResult>
       if (!ctx.options.move && !ctx.options['dry-run']) {
-        return spaceOutput(result.projectId, result.space, [])
+        return {
+          ...spaceOutput(result.projectId, result.space, []),
+          warnings: result.warnings ?? [],
+        }
       }
-      return {
+      return dryRunOutput(!!result.dryRun, {
         ...spaceOutput(result.projectId, result.space, result.movedNodeIds ?? []),
         wrappedNodeIds: result.wrappedNodeIds ?? [],
-        ...(result.dryRun ? { dryRun: true } : {}),
+        pushed: result.pushed ?? [],
         warnings: result.warnings ?? [],
-      }
+      })
     }
     const input = await resolveParent(ctx)
     let result: CreateChildSpaceResult
@@ -286,9 +295,19 @@ export const spaceCreateCommand = defineCommand({
         `Notice: space frame adjusted; applied rect: ${JSON.stringify(result.childSpace.rect)}.\n`,
       )
     }
-    return spaceOutput(result.projectId, result.childSpace, result.movedNodeIds)
+    const output = spaceOutput(result.projectId, result.childSpace, result.movedNodeIds)
+    return ctx.options['dry-run'] ? dryRunOutput(true, { ...output, warnings: [] }) : output
   },
 })
+
+/** A dry run creates nothing, so its result carries no ID (and -q prints nothing). */
+function dryRunOutput<T extends { id: string }>(dryRun: boolean, output: T) {
+  if (!dryRun) {
+    return output
+  }
+  const { id: _id, ...rest } = output
+  return { ...rest, dryRun: true }
+}
 
 function spaceOutput(projectId: string, space: CreateSpaceResult['space'], movedNodeIds: string[]) {
   if (!space) {

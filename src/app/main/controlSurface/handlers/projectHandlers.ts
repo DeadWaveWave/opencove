@@ -77,8 +77,8 @@ export function registerProjectHandlers(
       const normalized = normalizePersistedAppState(await store.readAppState())
       const workspaces = normalized?.workspaces ?? []
 
+      // activeWorkspaceId is a placeholder (each window keeps its own selection): not reported.
       return {
-        activeProjectId: normalized?.activeWorkspaceId ?? null,
         projects: workspaces.map(workspace => ({
           id: workspace.id,
           name: workspace.name,

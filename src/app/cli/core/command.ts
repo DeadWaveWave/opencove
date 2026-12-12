@@ -5,6 +5,8 @@ import type { CallerIdentity } from './identity'
 export type OperationId = (typeof CONTROL_SURFACE_OPERATIONS)[number]['id']
 export interface OptionSpec {
   selector?: 'node' | 'space' | 'project'
+  /** Node kinds a node selector resolves among; derived by defineCommand (see nodeSelectorKinds). */
+  nodeKinds?: readonly string[]
   /** A full UUID that no node has any more is passed through: the Worker still keeps its replies. */
   acceptClosedNodeIds?: true
   defaultSelf?: boolean
@@ -47,9 +49,13 @@ export interface RenderSpec {
   fieldDescriptions?: Record<string, string>
   examples?: string[]
   tableFields?: Record<string, string[]>
+  /** A computed -o table cell; undefined falls back to tableFields / the field itself. */
+  tableCell?(column: string, row: unknown): string | undefined
   listKey?: string
   envelopeFields?: Record<string, string>
   columns?: string[]
+  /** Table columns chosen from the result (e.g. a column only some results need); else columns. */
+  tableColumns?(value: unknown): string[]
   /** One line printed under -o table rows, e.g. the list scope; rowCount is before --limit. */
   tableFooter?(value: unknown, rowCount: number): string | undefined
 }
@@ -61,6 +67,8 @@ export interface CommandArgs {
 export type CommandResult = unknown
 export interface CommandContext extends CommandArgs {
   selfSelected?: boolean
+  /** The caller's own words after `opencove`, for a `next` command built from them. */
+  argv?: readonly string[]
   connection?: Connection
   io: CliIo
   input: unknown
@@ -94,6 +102,8 @@ export interface Command {
   positionals?: PositionalSpec[]
   /** Use the caller node's current container for implicit node create/list targets. */
   currentContainer?: boolean
+  /** A list in the caller's Space unless --project/--space/--root-canvas; returns scope + elsewhere. */
+  scopedList?: true
   targetSpace?: 'required' | 'optional'
   /** Stable identifier to print for --quiet, relative to the command's output. */
   quietIdPath?: string
@@ -131,6 +141,22 @@ export interface Command {
   selectRender?(args: CommandArgs): RenderSpec
   render?: RenderSpec
 }
+/**
+ * A node selector that must name one kind resolves names among that kind only: --task a task,
+ * --agent an agent window (or a terminal that hosts one), and --node of the agent, terminal and
+ * website nouns and of note append a node of that noun.
+ */
+function nodeSelectorKinds(path: readonly string[], key: string): readonly string[] | undefined {
+  const noun = key === 'node' ? (path.join(' ') === 'note append' ? 'note' : path[0]) : key
+  return noun === 'task' && key === 'task'
+    ? ['task']
+    : noun === 'agent'
+      ? ['agent', 'terminal']
+      : noun === 'terminal' || noun === 'website' || noun === 'note'
+        ? [noun]
+        : undefined
+}
+
 export function defineCommand(command: Command): Command {
   const options = { ...command.options }
   if (command.quietIdPath) {
@@ -160,6 +186,12 @@ export function defineCommand(command: Command): Command {
         selector: kind,
         defaultSelf: options[kind].defaultSelf ?? kind !== 'node',
       }
+    }
+  }
+  for (const [key, spec] of Object.entries(options)) {
+    const kinds = spec.selector === 'node' ? nodeSelectorKinds(command.path, key) : undefined
+    if (kinds && !spec.nodeKinds) {
+      options[key] = { ...spec, nodeKinds: kinds }
     }
   }
   if ((options.node || options.space) && !options.project) {

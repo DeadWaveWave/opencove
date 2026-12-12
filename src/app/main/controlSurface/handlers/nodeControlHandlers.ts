@@ -98,11 +98,20 @@ function createLocatorDeps(
   }
 }
 
-function noteTerminalCommand(
-  runs: TerminalRunRegistry | undefined,
-  input: { kind: string; data?: unknown },
-  created: { node: { id: string; kind: string; sessionId?: string | null } },
-): void {
+/**
+ * Records the command a terminal was created with and returns the created result carrying it:
+ * the DTO was built before the record existed, so its observation still says `command: null`.
+ */
+function noteTerminalCommand<
+  T extends {
+    node: {
+      id: string
+      kind: string
+      sessionId?: string | null
+      terminal?: { command: string | null }
+    }
+  },
+>(runs: TerminalRunRegistry | undefined, input: { kind: string; data?: unknown }, created: T): T {
   const command =
     input.data && typeof input.data === 'object' && 'command' in input.data
       ? input.data.command
@@ -114,9 +123,13 @@ function noteTerminalCommand(
     typeof command !== 'string' ||
     !command.trim()
   ) {
-    return
+    return created
   }
   runs.noteCommand(created.node.id, created.node.sessionId, command.trim())
+  const { terminal } = created.node
+  return terminal
+    ? { ...created, node: { ...created.node, terminal: { ...terminal, command: command.trim() } } }
+    : created
 }
 
 function queued<T>(queueRef: { current: Promise<void> }, task: () => Promise<T>): Promise<T> {
@@ -139,6 +152,7 @@ export function registerNodeControlHandlers(
     closePluginNode?: (nodeId: string) => Promise<void> | void
     closeWebsiteNode?: (nodeId: string) => Promise<void> | void
     terminalRuns?: TerminalRunRegistry
+    websiteLiveViewWindows?: { answerMs: number; outcomeMs: number }
   },
 ): void {
   // Node reads and writes that return node DTOs carry the terminal run record.
@@ -283,8 +297,7 @@ export function registerNodeControlHandlers(
           callerNodeId:
             ctx.requestAuth?.kind === 'session-grant' ? ctx.requestAuth.grant.nodeId : null,
         })
-        noteTerminalCommand(deps.terminalRuns, input, created)
-        return created
+        return noteTerminalCommand(deps.terminalRuns, input, created)
       }),
   })
   registerOperation(controlSurface, nodeUpdateOperation, {

@@ -13,7 +13,8 @@ test('"Where did I write about the token leak?" finds the note by its text in on
       expect(found.status, found.stderr).toBe(0)
       expect(found.json()).toMatchObject({
         query: 'TOKEN LEAK',
-        scope: { spaceId: null },
+        scope: { space: null },
+        matchedAll: 1,
         total: 1,
         truncated: false,
         matches: [
@@ -38,7 +39,11 @@ test('"Where did I write about the token leak?" finds the note by its text in on
 
       const none = await cli.run(['search', 'leak', '--space', 'Main'])
       expect(none.status, none.stderr).toBe(0)
-      expect(none.json()).toMatchObject({ matches: [], total: 0, scope: { spaceId: MAIN } })
+      expect(none.json()).toMatchObject({
+        matches: [],
+        total: 0,
+        scope: { space: { id: MAIN, name: 'Main' } },
+      })
     },
   )
 })

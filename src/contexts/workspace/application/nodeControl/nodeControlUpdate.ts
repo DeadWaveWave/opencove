@@ -1,3 +1,4 @@
+import { isFilesystemNodeKind } from '../../domain/filesystemCanvasNode'
 import type {
   ManagedCanvasNodeKind,
   UpdateNodeInput,
@@ -14,10 +15,11 @@ import {
   type NodeControlWorkspace,
 } from './nodeControlState'
 import { findNodeForNodeControl, toCanvasNodeDetail } from './nodeDtos'
-import { clampFrameSize, normalizeUpdateNodeData } from './nodeDataFactory'
+import { clampFrameSize, normalizeUpdateNodeData, pinsGivenTitle } from './nodeDataFactory'
 import { growNodeCreationSpaces } from './nodeCreateSpaceGrowth'
 import { nodeNearSpaceRects } from './nodeNearSpaceRects'
 import { guardNodeLayout } from './nodeLayoutGuard'
+import { assertNoFolderTitle } from './nodeCreateFilesystem'
 import { collectAncestorSpaces } from '../../../space/application'
 
 export async function updateNodeForNodeControl(options: {
@@ -38,6 +40,7 @@ export async function updateNodeForNodeControl(options: {
         debugMessage: 'node.update kind does not match target node.',
       })
     }
+    assertNoFolderTitle(options.input.kind, options.input.title)
 
     const data = normalizeUpdateNodeData(options.input.kind, options.input.data) as Record<
       string,
@@ -74,7 +77,13 @@ export async function updateNodeForNodeControl(options: {
           allowOverlap: options.input.allowOverlap,
           placed: { nodeIds: [nextNode.id], destinationId: matched.spaceId },
           next: spaceIds =>
-            updateOverlapNext(matched.workspace, nextNode, matched.spaceId, spaceIds),
+            updateOverlapNext(
+              matched.workspace,
+              nextNode,
+              options.input.frame,
+              matched.spaceId,
+              spaceIds,
+            ),
         })
       : []
     const detail = () =>
@@ -86,7 +95,22 @@ export async function updateNodeForNodeControl(options: {
       })
     // A write that changes nothing writes nothing.
     if (sameStoredNode(matched.node, nextNode)) {
-      return { changed: false, revision: expectedRevision, node: detail() }
+      return {
+        changed: false,
+        ...(options.input.dryRun ? { dryRun: true as const } : {}),
+        revision: expectedRevision,
+        node: detail(),
+      }
+    }
+    if (options.input.dryRun) {
+      // The guard above already refused a layout the write would refuse.
+      return {
+        changed: true,
+        dryRun: true,
+        revision: expectedRevision,
+        node: detail(),
+        ...(warnings.length ? { warnings } : {}),
+      }
     }
     options.assertActive?.()
     const result = await options.store.writeAppState(
@@ -162,7 +186,8 @@ function updateNode(
   return {
     ...node,
     title,
-    ...((input.kind === 'agent' || input.kind === 'terminal') && input.title?.trim()
+    // A renamed agent, terminal or note keeps its name (node convert keeps a note's name).
+    ...(pinsGivenTitle(input.kind, input.title)
       ? { titlePinnedByUser: true, titleIsLiteral: true }
       : {}),
     position: nextFrame?.position ?? node.position,
@@ -177,19 +202,25 @@ function updateNode(
 function updateOverlapNext(
   workspace: NodeControlWorkspace,
   node: NodeControlNode,
+  given: UpdateNodeInput['frame'],
   spaceId: string | null,
   spaceIds: string[],
 ): string[] {
   const own = new Set(
     spaceId ? [spaceId, ...collectAncestorSpaces(workspace.spaces, spaceId).map(s => s.id)] : [],
   )
-  const frame = JSON.stringify({ x: node.position.x, y: node.position.y })
+  // The geometry the caller gave, as written values (sizes after clamping), in option form.
+  const written = { ...node.position, width: node.width, height: node.height }
+  const frame = (['x', 'y', 'width', 'height'] as const)
+    .filter(key => given?.[key] !== undefined && given[key] !== null)
+    .map(key => ` --${key} ${written[key]}`)
+    .join('')
   return [
     ...spaceIds
       .filter(id => !own.has(id))
       .slice(0, 1)
       .map(id => `opencove node move --node ${node.id} --to ${id}`),
-    `opencove node update --node ${node.id} --frame '${frame}' --allow-overlap`,
+    `opencove node update --node ${node.id}${frame} --allow-overlap`,
   ]
 }
 
@@ -198,7 +229,7 @@ function updateKindData(
   kind: UpdateNodeInput['kind'],
   data: Record<string, unknown>,
 ): unknown | null {
-  if (kind === 'agent' || kind === 'terminal') {
+  if (kind === 'agent' || kind === 'terminal' || isFilesystemNodeKind(kind)) {
     return node.task
   }
   const current =

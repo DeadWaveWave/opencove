@@ -87,6 +87,7 @@ it('reads bare words as the primary target on every command that has one', async
 it('never takes a positional target beside the option, or more words than it accepts', async () => {
   const both = fixture()
   expect(await run(['node', 'get', '--node', 'a', '--pretty', 'b'], both.io)).toBe(2)
+  // A word right after a flag may be that flag's mistaken value: not read as a second target.
   expect(both.error().message).toContain('Invalid positional arguments')
   // Right after the option's value, the word more likely belongs to an unquoted title.
   const unquoted = fixture()
@@ -94,7 +95,7 @@ it('never takes a positional target beside the option, or more words than it acc
   expect(unquoted.error().next).toEqual(["opencove node get --node 'My Note'"])
   const two = fixture()
   expect(await run(['node', 'get', 'a', 'b'], two.io)).toBe(2)
-  expect(two.error().message).toContain('Invalid positional arguments')
+  expect(two.error().next).toEqual(['opencove node get --node a', 'opencove node get --node b'])
 })
 
 it('reads "node move A B" as source and destination, but never runs it', async () => {
@@ -111,7 +112,10 @@ it('reads "node move A B" as source and destination, but never runs it', async (
   const three = fixture()
   expect(await run(['node', 'move', 'a', 'b', '--to', 'Review'], three.io)).toBe(2)
   expect(three.io.fetch).not.toHaveBeenCalled()
-  expect(three.error().message).toContain('Invalid positional arguments')
+  expect(three.error()).toMatchObject({
+    message: 'node move takes one target; got 2: a, b. Nothing was changed.',
+    next: ['opencove node move --node a --node b --to Review --dry-run'],
+  })
 })
 
 it('reads the first free word as the target on a command with positional slots', async () => {
@@ -124,7 +128,8 @@ it('reads the first free word as the target on a command with positional slots',
   expect(await outcome(words, {})).toMatchObject({ positionals: ['http://localhost:5173/'] })
   const extra = fixture()
   expect(await run(['website', 'navigate', 'a', 'b', 'c'], extra.io)).toBe(2)
-  expect(extra.error().next).toBeUndefined()
+  // The help command moved out of the hint into next.
+  expect(extra.error().next).toEqual(['opencove website navigate --help'])
 })
 
 it('names unquoted words after a value and offers the quoted command', async () => {
@@ -150,4 +155,50 @@ it('names unquoted words after a value and offers the quoted command', async () 
     "opencove terminal send --text 'hi there'",
     'opencove terminal send --node there --text hi',
   ])
+})
+
+it.each([
+  {
+    argv: ['node', 'get', 'Progress', 'Reviewer'],
+    message: 'node get takes one target; got 2: Progress, Reviewer.',
+    next: ['opencove node get --node Progress', 'opencove node get --node Reviewer'],
+  },
+  {
+    argv: ['node', 'get', 'A', 'B', 'C', 'D'],
+    message: 'node get takes one target; got 4: A, B, C, D.',
+    next: [
+      'opencove node get --node A',
+      'opencove node get --node B',
+      'opencove node get --node C',
+    ],
+  },
+  {
+    argv: ['space', 'get', 'Main', 'Side', '--pretty'],
+    message: 'space get takes one target; got 2: Main, Side.',
+    next: ['opencove space get --space Main --pretty', 'opencove space get --space Side --pretty'],
+  },
+  {
+    // A write that takes one target: the first one alone, never one per word.
+    argv: ['space', 'archive', 'Main', 'Side'],
+    message: 'space archive takes one target; got 2: Main, Side. Nothing was changed.',
+    next: ['opencove space archive --space Main'],
+  },
+  {
+    argv: ['node', 'get', 'note-x', '--node', 'note-y'],
+    message: 'node get takes one target; got 2: note-y, note-x.',
+    next: ['opencove node get --node note-y', 'opencove node get --node note-x'],
+  },
+])('names each target of a one-target command: $argv', async ({ argv, message, next }) => {
+  const f = fixture()
+  expect(await run(argv, f.io)).toBe(2)
+  expect(f.io.fetch).not.toHaveBeenCalled()
+  expect(f.error().message).toBe(message)
+  expect(f.error().hint).not.toMatch(/opencove/)
+  expect(f.error().next).toEqual(next)
+})
+
+it('runs a command that names the same target twice', async () => {
+  expect(await outcome(['node', 'get', 'note-x', '--node', 'note-x'], {})).toEqual(
+    await outcome(['node', 'get', '--node', 'note-x'], {}),
+  )
 })

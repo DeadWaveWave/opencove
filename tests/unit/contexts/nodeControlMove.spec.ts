@@ -97,19 +97,25 @@ describe('node.move', () => {
     ],
     ['inside a child Space', { kind: 'space', spaceId: 'other' }, 1500, 60, 'inside_other_space'],
     ['inside a Space for root', { kind: 'root' }, 1500, 500, 'inside_other_space'],
-  ] as const)('refuses coordinates %s', async (_name, to, x, y, reason) => {
-    const f = moveFixture(),
-      before = structuredClone(f.state())
-    await expect(f.move({ to, placement: { kind: 'at', x, y } })).rejects.toMatchObject({
-      code: 'common.invalid_input',
-      details: {
-        reason,
-        next: expect.arrayContaining([expect.stringContaining('opencove node move --node n1')]),
-      },
-    })
-    expect(f.writeAppState).not.toHaveBeenCalled()
-    expect(f.state()).toEqual(before)
-  })
+  ] as const)(
+    'refuses coordinates %s, with or without allow-overlap',
+    async (_name, to, x, y, reason) => {
+      const f = moveFixture(),
+        before = structuredClone(f.state())
+      await expect(
+        f.move({ to, placement: { kind: 'at', x, y }, allowOverlap: true }),
+      ).rejects.toMatchObject({ code: 'common.invalid_input', details: { reason } })
+      await expect(f.move({ to, placement: { kind: 'at', x, y } })).rejects.toMatchObject({
+        code: 'common.invalid_input',
+        details: {
+          reason,
+          next: expect.arrayContaining([expect.stringContaining('opencove node move --node n1')]),
+        },
+      })
+      expect(f.writeAppState).not.toHaveBeenCalled()
+      expect(f.state()).toEqual(before)
+    },
+  )
 
   it('keeps relative offsets of a group placed near a reference in its container', async () => {
     const f = moveFixture()
@@ -218,18 +224,31 @@ describe('layout guard on node.update and node.create', () => {
   it('refuses coordinates inside another Space instead of growing over it', async () => {
     const f = moveFixture(),
       before = structuredClone(f.state())
+    // Membership is the answer even though the growth would also overlap the sibling Space: the
+    // caller is never sent to --allow-overlap for a write that would still be refused with it.
     await expect(f.update({ frame: { x: 1500, y: 400 } })).rejects.toMatchObject({
-      code: 'layout.would_overlap',
+      code: 'common.invalid_input',
       details: {
-        reason: 'sibling_space_overlap',
+        reason: 'inside_other_space',
+        spaceId: 'other',
         next: expect.arrayContaining(['opencove node move --node n1 --to other']),
       },
     })
     expect(f.writeAppState).not.toHaveBeenCalled()
     expect(f.state()).toEqual(before)
-    const allowed = await f.update({ frame: { x: 1500, y: 400 }, allowOverlap: true })
-    expect(allowed.warnings).toEqual(['space_overlap'])
-    expect(allowed.node.spaceId).toBe('space')
+    // --allow-overlap is for sibling Spaces only: the node would still sit inside "other".
+    await expect(
+      f.update({ frame: { x: 1500, y: 400 }, allowOverlap: true }),
+    ).rejects.toMatchObject({ details: { reason: 'inside_other_space', spaceId: 'other' } })
+    expect(f.state()).toEqual(before)
+  })
+
+  it('offers --allow-overlap in next only when it would make the write pass', async () => {
+    const f = moveFixture()
+    const error = await f.update({ frame: { x: 1500, y: 400 } }).catch(caught => caught)
+    expect(error.details.next.some((command: string) => command.includes('--allow-overlap'))).toBe(
+      false,
+    )
   })
 
   it('keeps the existing update result shape when nothing overlaps', async () => {

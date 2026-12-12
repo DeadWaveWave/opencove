@@ -26,8 +26,11 @@ import {
   type NodeControlWorkspace,
 } from './nodeControlState'
 
-type ArrangePlan = Omit<CanvasArrangeResult, 'changed' | 'revision' | 'dryRun' | 'nodes'> & {
-  moved: Array<Omit<CanvasArrangeResult['nodes'][number], 'changed'>>
+type ArrangePlan = Omit<
+  CanvasArrangeResult,
+  'changed' | 'revision' | 'dryRun' | 'nodes' | 'moved'
+> & {
+  movedNodes: Array<Omit<CanvasArrangeResult['nodes'][number], 'changed'>>
   workspace: NodeControlWorkspace
 }
 
@@ -138,7 +141,7 @@ function planCanvasArrange(state: NodeControlAppState, input: CanvasArrangeInput
         })
 
   const arrangedById = new Map(layout.nodes.map(node => [node.id, node]))
-  const moved: ArrangePlan['moved'] = []
+  const movedNodes: ArrangePlan['movedNodes'] = []
   const nextNodes = workspace.nodes.map(node => {
     const arranged = arrangedById.get(node.id)
     if (!arranged || !layout.didChange) {
@@ -149,7 +152,7 @@ function planCanvasArrange(state: NodeControlAppState, input: CanvasArrangeInput
     if (sameFrame(from, to)) {
       return node
     }
-    moved.push({ id: node.id, kind: node.kind, title: node.title, from, to })
+    movedNodes.push({ id: node.id, kind: node.kind, title: node.title, from, to })
     return { ...node, position: { x: to.x, y: to.y }, width: to.width, height: to.height }
   })
 
@@ -170,14 +173,14 @@ function planCanvasArrange(state: NodeControlAppState, input: CanvasArrangeInput
     },
     projectId: workspace.id,
     spaceId: input.spaceId ?? null,
-    moved,
+    movedNodes,
     spaces,
     warnings: [...new Set(layout.warnings.map(warning => warning.kind))],
   }
 }
 
 function hasChanges(plan: ArrangePlan): boolean {
-  return plan.moved.length > 0 || plan.spaces.length > 0
+  return plan.movedNodes.length > 0 || plan.spaces.length > 0
 }
 
 function toResult(
@@ -191,7 +194,8 @@ function toResult(
     ...outcome,
     projectId: plan.projectId,
     spaceId: plan.spaceId,
-    nodes: plan.moved.map(move => ({ ...move, changed: true })),
+    nodes: plan.movedNodes.map(move => ({ ...move, changed: true })),
+    moved: { nodes: plan.movedNodes.length, spaces: plan.spaces.length },
     spaces: plan.spaces,
     warnings: plan.warnings,
   }

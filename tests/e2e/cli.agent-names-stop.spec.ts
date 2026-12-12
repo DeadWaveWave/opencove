@@ -194,10 +194,12 @@ test('CLI names survive session titles, rename by name and close it with agent s
     ).toHaveText('Auto lead')
     // agent stop is Close: the output says so, and the window leaves the canvas.
     expect(await cli('opencove agent stop --node "codex · Lead"', 'STOP_AGENT')).toEqual({
+      changed: true,
       nodeId: named.id,
       sessionId: named.sessionId,
       closed: true,
       runtimeCleanup: { attempted: true, ok: true },
+      task: null,
     })
     await expect(page.locator(`[data-id="${named.id}"]`)).toHaveCount(0)
     const again = await terminalCommand(

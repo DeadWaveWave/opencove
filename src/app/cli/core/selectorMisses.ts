@@ -23,6 +23,10 @@ export interface Retarget {
   selector: string
   ids: readonly string[]
   scope?: Readonly<Record<string, string | null>>
+  /** Boolean flags the rebuilt command carries, such as --dry-run for a guessed write target. */
+  flags?: readonly string[]
+  /** Commands placed before the rebuilt ones (the read command of a guessed target). */
+  lead?: readonly string[]
 }
 
 const retargets = new WeakMap<CliError, Retarget>()
@@ -69,7 +73,17 @@ export function nearMatches<T extends { id: string; title?: string; name?: strin
     .map(item => item.candidate)
 }
 
-function setOption(words: string[], option: string, value: string | null): void {
+/**
+ * Rebuild argv in place: set `--option value` (replacing every spelling of it, inline or not),
+ * or drop it with null. Words after `--` are never touched. isFlag: a boolean option, written
+ * alone or followed by true|false.
+ */
+export function setOption(
+  words: string[],
+  option: string,
+  value: string | null,
+  isFlag = false,
+): void {
   const flag = `--${option}`
   let placed = false
   for (let index = 0; index < words.length; index += 1) {
@@ -81,7 +95,7 @@ function setOption(words: string[], option: string, value: string | null): void 
     if (word !== flag && !inline) {
       continue
     }
-    const width = inline ? 1 : 2
+    const width = inline || (isFlag && !['true', 'false'].includes(words[index + 1] ?? '')) ? 1 : 2
     if (value === null || placed) {
       words.splice(index, width)
       index -= 1
@@ -102,7 +116,7 @@ function setOption(words: string[], option: string, value: string | null): void 
  */
 export function retargetedCommand(
   argv: readonly string[],
-  retarget: Omit<Retarget, 'ids'>,
+  retarget: Omit<Retarget, 'ids' | 'lead'>,
   id: string,
 ): string | undefined {
   const words = [...argv]
@@ -119,10 +133,19 @@ export function retargetedCommand(
   for (const [option, value] of Object.entries(retarget.scope ?? {})) {
     setOption(words, option, value)
   }
+  for (const extra of retarget.flags ?? []) {
+    if (!words.includes(extra)) {
+      const end = words.indexOf('--')
+      words.splice(end === -1 ? words.length : end, 0, extra)
+    }
+  }
   return ['opencove', ...words.map(shellWord)].join(' ')
 }
 
-/** Put the caller's own command, once per candidate ID (at most 3), first in `next`. */
+/**
+ * Put the caller's own command, once per candidate ID (at most 3), first in `next`, after any
+ * lead commands.
+ */
 export function withSelectorNext(error: CliError, argv: readonly string[]): CliError {
   const retarget = retargets.get(error)
   if (!retarget) {
@@ -132,9 +155,9 @@ export function withSelectorNext(error: CliError, argv: readonly string[]): CliE
     .slice(0, 3)
     .map(id => retargetedCommand(argv, retarget, id))
     .filter((command): command is string => command !== undefined)
-  if (!commands.length) {
+  if (!commands.length && !retarget.lead?.length) {
     return error
   }
-  error.next = [...new Set([...commands, ...(error.next ?? [])])]
+  error.next = [...new Set([...(retarget.lead ?? []), ...commands, ...(error.next ?? [])])]
   return error
 }

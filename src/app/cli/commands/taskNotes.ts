@@ -1,5 +1,6 @@
 import { defineCommand, type CommandContext, type OptionSpec } from '../core/command'
 import { taskRunCommand } from './taskRun'
+import { kindGetCommand, kindUpdateCommand } from './kindVerbs'
 import { nodeKindOutput } from './outputContracts'
 import { declaredOutput } from './declaredOutput'
 import { nodeCommands } from './nodes'
@@ -116,6 +117,40 @@ function kindList(kind: 'task' | 'note') {
 export const taskNoteCommands = [
   kindList('task'),
   kindList('note'),
+  kindGetCommand('task', {
+    summary: 'Read one task with its requirement and status',
+    description: 'Same as node get, for tasks only.',
+    examples: ['opencove task get Review', 'opencove task get node-123 --fields node.data.status'],
+  }),
+  kindGetCommand('note', {
+    summary: "Read one note's full text",
+    description: 'Same as node get, for notes only; the text is node.data.text.',
+    examples: ['opencove note get Progress', 'opencove note get node-123 --fields node.data.text'],
+  }),
+  kindUpdateCommand('task', {
+    summary: "Change a task's title, requirement, status, priority or tags",
+    description: 'Same as node update, for one task.',
+    examples: [
+      'opencove task update Review --status doing --priority high',
+      'opencove task update node-123 --requirement-file ./spec.md',
+    ],
+  }),
+  kindUpdateCommand('task', {
+    path: ['task', 'done'],
+    fixed: { status: 'done' },
+    summary: 'Mark a task done, as its status steps in the app do',
+    description:
+      'Same as task update --status done: sets the status only; a linked agent keeps running.',
+    examples: ['opencove task done Review', 'opencove task done node-123 --dry-run'],
+  }),
+  kindUpdateCommand('note', {
+    summary: "Replace a note's text or title",
+    description: 'Same as node update, for one note; note append adds text instead.',
+    examples: [
+      'opencove note update Progress --text "Build green"',
+      'opencove note update node-123 --text-file ./notes.md',
+    ],
+  }),
   taskRunCommand,
   defineCommand({
     path: ['task', 'claim'],

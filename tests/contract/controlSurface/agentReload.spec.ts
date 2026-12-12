@@ -150,11 +150,50 @@ describe('agent.reload single execution', () => {
     const t = setup({ delivered: 1 })
     const reload = t.invoke('agent.reload', { nodeId: 'child', timeoutMs: 1_000 })
     const event = await t.requested()
-    await t.invoke('agent.reload.claim', { requestId: event.requestId })
-    expect(await reload).toMatchObject({
-      ok: true,
-      value: { accepted: true, completed: false, ok: false },
+    vi.useFakeTimers()
+    try {
+      await t.invoke('agent.reload.claim', { requestId: event.requestId })
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(await reload).toMatchObject({
+        ok: true,
+        value: { accepted: true, completed: false, ok: false },
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('joins concurrent restarts of one agent: the window reloads it once', async () => {
+    const t = setup({ delivered: 1 })
+    const reloads = Array.from({ length: 5 }, () => t.invoke('agent.reload', { nodeId: 'child' }))
+    const event = await t.requested()
+    const claim = await t.invoke('agent.reload.claim', { requestId: event.requestId })
+    const { claimId } = (claim as { value: { claimId: string } }).value
+    await t.invoke('agent.reload.complete', { requestId: event.requestId, claimId, ok: true })
+    for (const result of await Promise.all(reloads)) {
+      expect(result).toMatchObject({
+        ok: true,
+        value: { requestId: event.requestId, accepted: true, completed: true, ok: true },
+      })
+    }
+    expect(t.publishSyncEvent).toHaveBeenCalledTimes(1)
+    // Once settled, a new restart is a new request.
+    const again = t.invoke('agent.reload', { nodeId: 'child' })
+    await vi.waitFor(() => expect(t.events).toHaveLength(2))
+    await t.invoke('agent.reload.claim', {
+      requestId: (t.events[1] as { requestId: string }).requestId,
+      decline: true,
     })
+    expect(await again).toMatchObject({ ok: true, value: { accepted: false } })
+  })
+
+  it('waits for the window at most 60 seconds', async () => {
+    const t = setup({ delivered: 1 })
+    expect(await t.invoke('agent.reload', { nodeId: 'child', timeoutMs: 60_001 })).toMatchObject({
+      ok: false,
+      error: { code: 'common.invalid_input' },
+    })
+    expect(t.publishSyncEvent).not.toHaveBeenCalled()
   })
 
   it('answers at once when every window declines (none shows the agent)', async () => {

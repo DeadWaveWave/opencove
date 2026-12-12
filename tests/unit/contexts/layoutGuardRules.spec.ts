@@ -1,0 +1,282 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest'
+import {
+  guardNodeLayout,
+  nodeMoveCommands,
+} from '../../../src/contexts/workspace/application/nodeControl/nodeLayoutGuard'
+import { planSpaceMove } from '../../../src/contexts/workspace/application/nodeControl/spaceMoveLayout'
+import { planSpaceUpdate } from '../../../src/contexts/workspace/application/nodeControl/spaceUpdateLayout'
+import { moveFixture, note } from './nodeControlMove.helpers'
+
+/**
+ * moveFixture: Space "Main" (0,0,1000,800) holds n1; Space "Review" (1400,0,1000,800) holds n2
+ * and a child Space; root node r1 ("Progress") sits at (0,1200), 300x200, below "Main".
+ */
+function fixture() {
+  const f = moveFixture()
+  f.workspace().nodes[2].title = 'Progress'
+  return f
+}
+
+describe('intrusion is judged relative to where the node already was', () => {
+  /** "Review" grew over r1's corner: r1 already shares 100x100 with it. */
+  function grownOver() {
+    const f = fixture()
+    f.workspace().nodes[2].position = { x: 2300, y: 700 }
+    return f
+  }
+
+  it('lets a node that already sits partly inside a foreign Space be resized', async () => {
+    const f = grownOver()
+    const result = await f.update({ nodeId: 'r1', frame: { width: 250 } })
+    expect(result.node.frame).toMatchObject({ x: 2300, width: 250 })
+    expect(result.node.spaceId).toBeNull()
+  })
+
+  it('lets it move out, or less deep', async () => {
+    const f = grownOver()
+    await expect(f.update({ nodeId: 'r1', frame: { x: 2350 } })).resolves.toMatchObject({
+      changed: true,
+    })
+    await expect(
+      f.move({ nodeIds: ['r1'], to: { kind: 'root' }, placement: { kind: 'at', x: 2400, y: 900 } }),
+    ).resolves.toMatchObject({ changed: true })
+  })
+
+  it('refuses a nudge that takes it deeper, with or without allow-overlap', async () => {
+    const f = grownOver(),
+      before = structuredClone(f.state())
+    for (const allowOverlap of [undefined, true]) {
+      await expect(
+        f.update({ nodeId: 'r1', frame: { x: 2200 }, allowOverlap }),
+      ).rejects.toMatchObject({
+        code: 'common.invalid_input',
+        details: { reason: 'inside_other_space', spaceId: 'other', nodeId: 'r1' },
+      })
+    }
+    expect(f.state()).toEqual(before)
+  })
+})
+
+describe('a Space frame write never covers a node that is not its member', () => {
+  it.each([undefined, true])('space update --height (allowOverlap=%s)', allowOverlap => {
+    const f = fixture()
+    let error: unknown
+    try {
+      planSpaceUpdate(f.workspace(), { spaceId: 'space', frame: { height: 1500 }, allowOverlap })
+    } catch (caught) {
+      error = caught
+    }
+    expect(error).toMatchObject({
+      code: 'layout.would_overlap',
+      details: {
+        reason: 'covers_node',
+        spaceId: 'space',
+        nodeIds: ['r1'],
+        next: [
+          'opencove node move --node r1 --to space',
+          'opencove space move --space space --near r1',
+        ],
+      },
+    })
+    expect((error as { debugMessage: string }).debugMessage).toContain('"Progress"')
+    expect((error as { debugMessage: string }).debugMessage).toContain('Nothing was changed.')
+  })
+
+  it('space move --x/--y', () => {
+    const f = fixture()
+    expect(() =>
+      planSpaceMove(f.workspace(), { spaceId: 'space', position: { x: 0, y: 600 } }),
+    ).toThrow(
+      expect.objectContaining({ details: expect.objectContaining({ reason: 'covers_node' }) }),
+    )
+  })
+
+  it('a frame that leaves loose nodes alone passes', () => {
+    const f = fixture()
+    const plan = planSpaceUpdate(f.workspace(), { spaceId: 'space', frame: { width: 1200 } })
+    expect(plan.space.rect).toMatchObject({ width: 1200 })
+    expect(plan.warnings).toEqual([])
+  })
+})
+
+describe('space update --grow grows each side as far as it can', () => {
+  it('stops short of a sibling Space and a loose node, keeping the gap', () => {
+    const f = fixture()
+    const plan = planSpaceUpdate(f.workspace(), { spaceId: 'space', grow: 500 })
+    expect(plan.space.rect).toEqual({ x: -500, y: -500, width: 1876, height: 1676 })
+    expect(plan.grown).toEqual({ left: 500, top: 500, right: 376, bottom: 376 })
+    expect(plan.growLimitedBy).toEqual([
+      { side: 'right', kind: 'space', id: 'other', name: 'Review' },
+      { side: 'bottom', kind: 'node', id: 'r1', name: 'Progress' },
+    ])
+    expect(plan.warnings).toEqual(['grow_limited'])
+  })
+
+  it('grows uniformly with no obstacle and reports nothing extra', () => {
+    const plan = planSpaceUpdate(fixture().workspace(), { spaceId: 'space', grow: 100 })
+    expect(plan.space.rect).toEqual({ x: -100, y: -100, width: 1200, height: 1000 })
+    expect(plan.grown).toBeUndefined()
+    expect(plan.warnings).toEqual([])
+  })
+
+  it('with allow-overlap grows over sibling Spaces only, never over nodes', () => {
+    const plan = planSpaceUpdate(fixture().workspace(), {
+      spaceId: 'space',
+      grow: 500,
+      allowOverlap: true,
+    })
+    expect(plan.grown).toEqual({ left: 500, top: 500, right: 500, bottom: 376 })
+    expect(plan.warnings).toEqual(['space_overlap', 'grow_limited'])
+  })
+
+  it('refuses when no side can grow, leading with a move that works as written', () => {
+    const f = fixture()
+    const w = f.workspace()
+    w.nodes.push(note('left', -310, 0), note('top', 0, -210), note('right', 1010, 0))
+    w.nodes[2].position = { x: 0, y: 810 }
+    let error: { code: string; details: { reason: string; next: string[] } } | undefined
+    try {
+      planSpaceUpdate(w, { spaceId: 'space', grow: 100 })
+    } catch (caught) {
+      error = caught as typeof error
+    }
+    expect(error).toMatchObject({
+      code: 'layout.would_overlap',
+      details: { reason: 'grow_blocked' },
+    })
+    const next = error!.details.next
+    expect(next).toEqual([
+      'opencove space move --space space --x 2524 --y 0',
+      'opencove space update --space space --grow 100',
+    ])
+    // The suggested move is free, and the same grow then succeeds on every side.
+    const moved = planSpaceMove(w, { spaceId: 'space', position: { x: 2524, y: 0 } })
+    const grown = planSpaceUpdate(moved.workspace, { spaceId: 'space', grow: 100 })
+    expect(grown.space.rect).toEqual({ x: 2424, y: -100, width: 1200, height: 1000 })
+  })
+
+  it('puts --allow-overlap last, and only when a sibling Space blocks', () => {
+    const f = fixture()
+    const w = f.workspace()
+    w.nodes.push(note('left', -310, 0), note('top', 0, -210))
+    w.nodes[2].position = { x: 0, y: 810 }
+    w.spaces[1].rect = { x: 1010, y: 0, width: 1000, height: 800 }
+    w.nodes[1].position = { x: 1100, y: 100 }
+    w.spaces[2].rect = { x: 1450, y: 50, width: 400, height: 300 }
+    let next: string[] = []
+    try {
+      planSpaceUpdate(w, { spaceId: 'space', grow: 100 })
+    } catch (caught) {
+      next = (caught as { details: { next: string[] } }).details.next
+    }
+    expect(next.at(-1)).toBe('opencove space update --space space --grow 100 --allow-overlap')
+    expect(next[0]).toMatch(/^opencove space move --space space --x/)
+  })
+})
+
+describe('automatic placement only warns when a Space ends up covering a non-member', () => {
+  it('reports space_covers_node for a newly covered node, never refuses', () => {
+    const before = fixture().workspace()
+    const after = structuredClone(before)
+    // Automatic growth of "Main" down over the root node r1.
+    after.spaces[0].rect = { x: 0, y: 0, width: 1000, height: 1500 }
+    expect(guardNodeLayout({ before, after, explicit: false })).toEqual(['space_covers_node'])
+  })
+
+  it('stays silent for a cover that already existed and did not grow', () => {
+    const before = fixture().workspace()
+    before.spaces[0].rect = { x: 0, y: 0, width: 1000, height: 1500 }
+    const after = structuredClone(before)
+    after.nodes[0].position = { x: 120, y: 100 }
+    expect(guardNodeLayout({ before, after, explicit: false })).toEqual([])
+  })
+
+  it('reports both codes when growth hits a sibling and a node', () => {
+    const before = fixture().workspace()
+    const after = structuredClone(before)
+    after.spaces[0].rect = { x: 0, y: 0, width: 1500, height: 1500 }
+    expect(guardNodeLayout({ before, after, explicit: false })).toEqual([
+      'space_overlap',
+      'space_covers_node',
+    ])
+  })
+})
+
+/** Refusals name Spaces and nodes by name; IDs stay in details and in next. */
+describe('layout refusals name things the way the canvas does', () => {
+  const caught = async (promise: Promise<unknown>) =>
+    promise.then(
+      () => undefined,
+      (error: { code: string; debugMessage: string; details: Record<string, unknown> }) => error,
+    )
+  const throws = (action: () => unknown) => caught(Promise.resolve().then(action))
+
+  it('covers_node: names only, and each next command resolves it', async () => {
+    const f = fixture()
+    const error = (await throws(() =>
+      planSpaceUpdate(f.workspace(), { spaceId: 'space', frame: { height: 1500 } }),
+    ))!
+    expect(error.debugMessage).toBe(
+      'This would draw Space "Main" over node "Progress", which is not its member. Coordinates never change membership; --allow-overlap does not apply. Nothing was changed.',
+    )
+    expect(error.details).toMatchObject({ spaceId: 'space', nodeIds: ['r1'] })
+    // space move --near places the Space automatically: it is never refused for covering.
+    const moved = planSpaceMove(f.workspace(), {
+      spaceId: 'space',
+      reference: { kind: 'node', nodeId: 'r1' },
+    })
+    expect(moved.warnings).not.toContain('space_covers_node')
+  })
+
+  it('inside_other_space: names only; the destination ID is in details', async () => {
+    const f = fixture()
+    const error = (await caught(f.update({ nodeId: 'r1', frame: { x: 1500, y: 100 } })))!
+    expect(error.debugMessage).toBe(
+      'The requested position puts node "Progress" inside Space "Review", but it belongs to the root canvas. Coordinates never change membership; --allow-overlap does not apply. Nothing was changed.',
+    )
+    expect(error.details).toMatchObject({ spaceId: 'other', nodeId: 'r1', destinationId: null })
+    expect(error.details.next).toEqual([
+      'opencove node move --node r1 --to other',
+      'opencove node move --node r1 --root-canvas',
+    ])
+  })
+
+  it('outside_destination: names the Space only', async () => {
+    const f = fixture()
+    const error = (await caught(
+      f.move({
+        nodeIds: ['r1'],
+        to: { kind: 'space', spaceId: 'space' },
+        placement: { kind: 'at', x: -2000, y: 0 },
+      }),
+    ))!
+    expect(error.debugMessage).toMatch(/^The requested position lies outside Space "Main" \(x /)
+    expect(error.details).toMatchObject({ reason: 'outside_destination', destinationId: 'space' })
+  })
+
+  it('node update overlap: next repeats the given geometry as --x/--y/--width/--height', async () => {
+    const f = fixture()
+    const frame = { x: 1050, width: 340 }
+    const error = (await caught(f.update({ nodeId: 'n1', frame })))!
+    expect(error.code).toBe('layout.would_overlap')
+    expect(error.debugMessage).toBe(
+      'These coordinates would make Space "Review" overlap its sibling Space "Main". Coordinates never change which Space a node belongs to. Nothing was changed.',
+    )
+    expect(error.details.next).toEqual([
+      'opencove node move --node n1 --to other',
+      'opencove node update --node n1 --x 1050 --width 340 --allow-overlap',
+    ])
+    await expect(f.update({ nodeId: 'n1', frame, allowOverlap: true })).resolves.toMatchObject({
+      changed: true,
+      warnings: ['space_overlap'],
+    })
+  })
+})
+
+it('never builds a node move without a node', () => {
+  expect(nodeMoveCommands([], '--to space')).toEqual([])
+  expect(nodeMoveCommands(['a', 'b'], '--root-canvas')).toEqual([
+    'opencove node move --node a --node b --root-canvas',
+  ])
+})

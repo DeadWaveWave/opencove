@@ -47,8 +47,8 @@ waitingFor?, message?, warnings}`. `running` means enabled and ready; when a per
 the plugin, `waitingFor: "person"` and `message` say where. The manifest is in `plugin get <id>`.
 
 Installing the same directory again with identical code returns `changed: false`. The same id
-from another source or with changed code is refused (exit 1, `next: ["opencove plugin reload
-<id>"]`); for an agent and an enabled plugin, `next` starts with `plugin disable`, because only a
+from another source (a directory or a Git repository) or with changed code is refused (exit 1,
+`details.reason: "plugin_already_installed"`, `next: ["opencove plugin reload <id>"]`); for an agent and an enabled plugin, `next` starts with `plugin disable`, because only a
 person applies code to an enabled plugin.
 
 ## Results and failures
@@ -72,7 +72,13 @@ When a command fails because of the plugin's state, the error says which:
   `next: ["opencove plugin logs <id>"]`.
 
 `--build` runs the repository's build script once on the Worker's machine, as a command in a
-terminal would run. The plugin's own code still starts only when a person enables the plugin.
+terminal would run, and only for a person: a build script is new code starting. An agent's
+`install`, `update`, `reload` or `apply` of a Git source with a build step is refused before
+anything is cloned (exit 4, "This plugin needs a build step (npm run build); OpenCove runs build
+scripts only for a person. … Nothing was installed."), with `next` holding the clone, the frozen
+install and the build to run in its own terminal, then `opencove plugin install <dir>/<output>`.
+A Git source without a build step installs for an agent as above, disabled until a person
+enables it.
 
 ## Commands and preferences
 

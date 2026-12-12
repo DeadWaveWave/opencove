@@ -147,6 +147,23 @@ it('exports strict wire schemas and trims in normalize', () => {
   expect(() => projectRenameOperation.normalize({ projectId: 'p', name: '  ' })).toThrow()
 })
 
+it('lists projects without the placeholder active project, which no window owns', async () => {
+  const { store } = await setup()
+  const surface = createControlSurface()
+  registerProjectHandlers(surface, async () => store)
+  const listed = await surface.invoke({ now: () => new Date() } as ControlSurfaceContext, {
+    kind: 'query',
+    id: 'project.list',
+    payload: null,
+  })
+  expect(listed.ok).toBe(true)
+  expect(listed.ok && listed.value).not.toHaveProperty('activeProjectId')
+  expect(listed.ok && (listed.value as { projects: { id: string }[] }).projects).toMatchObject([
+    { id: 'alpha' },
+    { id: 'beta' },
+  ])
+})
+
 it('renames with one write, reports a same name as unchanged and rejects blank or unknown', async () => {
   const { invoke, store, projects } = await setup()
   const before = await store.readAppStateRevision()

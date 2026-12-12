@@ -172,15 +172,17 @@ describe('node.update and node.create with explicit coordinates', () => {
     expect(f.state()).toEqual(before)
   })
 
-  it('refuses to put a root-canvas node over a child Space, and passes with allow-overlap', async () => {
+  it('refuses to put a root-canvas node over a child Space, with or without allow-overlap', async () => {
     const f = moveFixture()
-    await expect(f.update({ nodeId: 'r1', frame: { x: 1500, y: 60 } })).rejects.toMatchObject({
-      code: 'common.invalid_input',
-      details: { reason: 'inside_other_space' },
-    })
-    const allowed = await f.update({ nodeId: 'r1', frame: { x: 1500, y: 60 }, allowOverlap: true })
-    expect(allowed.warnings).toEqual(['space_overlap'])
-    expect(allowed.node.spaceId).toBeNull()
+    for (const allowOverlap of [undefined, true]) {
+      await expect(
+        f.update({ nodeId: 'r1', frame: { x: 1500, y: 60 }, allowOverlap }),
+      ).rejects.toMatchObject({
+        code: 'common.invalid_input',
+        details: { reason: 'inside_other_space' },
+      })
+    }
+    expect(f.writeAppState).not.toHaveBeenCalled()
   })
 
   it('still lets a root-canvas node move on the open canvas', async () => {

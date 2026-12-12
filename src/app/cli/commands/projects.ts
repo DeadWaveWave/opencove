@@ -226,7 +226,6 @@ export const projectGetCommand = defineCommand({
       'name',
       'path',
       'worktreesRoot',
-      'active',
       'activeSpaceId',
       'spaces',
       'nodes',
@@ -274,7 +273,6 @@ export const projectGetCommand = defineCommand({
       name: project.name,
       path: project.path,
       worktreesRoot: project.worktreesRoot,
-      active: listed.activeProjectId === project.id,
       activeSpaceId: project.activeSpaceId,
       spaces: spaces.spaces.length,
       nodes: {

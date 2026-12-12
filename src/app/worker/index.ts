@@ -208,9 +208,22 @@ async function main(): Promise<void> {
         (await claudeHookChannel.resolveResidentPrimer?.(residentContext)) ?? null,
     }),
   )
+  const processEngine = createWorkerTerminalProcessEngine({ userDataPath })
+  const failingSpawnCwd =
+    process.env.NODE_ENV === 'test' ? process.env.OPENCOVE_TEST_PTY_SPAWN_FAILURE_CWD : undefined
+  if (failingSpawnCwd) {
+    // Contract tests: a spawn in this folder fails the way an exhausted host does (nothing starts).
+    const spawn = processEngine.spawn.bind(processEngine)
+    processEngine.spawn = async input => {
+      if (input.cwd === failingSpawnCwd) {
+        throw new Error('Test PTY spawn failure.')
+      }
+      return await spawn(input)
+    }
+  }
   const ptyRuntime = createHeadlessPtyRuntime({
     sessionDiscovery: codexSessionDiscovery,
-    processEngine: createWorkerTerminalProcessEngine({ userDataPath }),
+    processEngine,
   })
 
   const serverOptions = {

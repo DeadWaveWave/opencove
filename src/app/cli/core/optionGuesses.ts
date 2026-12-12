@@ -1,5 +1,6 @@
 import type { Command } from './command'
 import { usage } from './errors'
+import { projectWideCommand } from '../commands/listScope'
 import { primaryTarget } from './positionalTarget'
 import { shellWord } from './shellWord'
 import { editDistance } from './suggestions'
@@ -61,16 +62,24 @@ export function unknownOptionError(
   command?: Command,
 ): never {
   const context = `"opencove${path.length ? ' ' + path.join(' ') : ''}"`
-  const hint = `Run "opencove${path.length ? ' ' + path.join(' ') : ''} --help" to see its options.`
+  const hint = 'The next command lists its options.'
+  const help = [`opencove${path.length ? ' ' + path.join(' ') : ''} --help`]
   const name = flag.replace(/^--?/, '')
+  if (flag === '--all' && command?.scopedList) {
+    usage('Lists take no --all: they show every match in scope.', undefined, [
+      projectWideCommand(argv, ['all']),
+    ])
+  }
   if (path.length && confirmations.has(name)) {
     const next = corrected(argv, flag)
     usage(
       `Unknown option ${flag} for ${context}: there is no confirmation prompt, so there is nothing to skip.`,
       declared.includes('dry-run')
         ? 'Run it without the flag; add --dry-run first to preview what it would change.'
-        : `Run it without the flag. ${hint}`,
-      next ? [next] : undefined,
+        : next
+          ? 'Run it without the flag.'
+          : `Run it without the flag. ${hint}`,
+      next ? [next] : help,
     )
   }
   const candidates = flag.startsWith('--') ? declaredFor(name, declared, command) : []
@@ -78,8 +87,8 @@ export function unknownOptionError(
     const next = path.length ? corrected(argv, flag, `--${candidates[0]}`) : undefined
     usage(
       `Unknown option ${flag} for ${context}: use --${candidates[0]}.`,
-      hint,
-      next ? [next] : undefined,
+      next ? 'The next command uses it.' : hint,
+      next ? [next] : help,
     )
   }
   usage(
@@ -87,5 +96,6 @@ export function unknownOptionError(
     candidates.length
       ? `Did you mean ${candidates.map(c => `--${c}`).join(' or ')}? ${hint}`
       : hint,
+    help,
   )
 }

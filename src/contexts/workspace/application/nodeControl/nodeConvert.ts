@@ -21,6 +21,7 @@ import {
 import { growNodeCreationSpaces } from './nodeCreateSpaceGrowth'
 import { nodeNearSpaceRects } from './nodeNearSpaceRects'
 import { guardNodeLayout } from './nodeLayoutGuard'
+import { shellWord } from '../../../../shared/utils/shellWord'
 
 const TITLE_CHARS = 24
 
@@ -33,6 +34,8 @@ function convertedTaskTitle(requirement: string): string {
 /**
  * A note becomes a task exactly as the GUI converts it: same id and position, the trimmed note
  * text as the requirement, a title from that text, the default task size, and no note text left.
+ * Two deliberate differences: the caller may name the task (`title`), and a note someone named
+ * (its title is pinned) keeps that name instead of the first 24 characters of its text.
  */
 export function noteToTaskNode(
   node: NodeControlNode,
@@ -41,6 +44,7 @@ export function noteToTaskNode(
     size: { width: number; height: number }
     priority?: NodeTaskPriority
     status?: NodeTaskStatus
+    title?: string
   },
 ): NodeControlNode {
   const text = nodePayload(node.task).text
@@ -51,10 +55,13 @@ export function noteToTaskNode(
         'This note is empty; a task needs a requirement. Add text to the note first. Nothing was changed.',
     })
   }
+  const named = options.title?.trim()
+  const pinned = node.titlePinnedByUser === true && node.title.trim() ? node.title : null
   return {
     ...node,
     kind: 'task',
-    title: convertedTaskTitle(requirement),
+    title: named || pinned || convertedTaskTitle(requirement),
+    ...(named ? { titlePinnedByUser: true } : {}),
     width: options.size.width,
     height: options.size.height,
     task: {
@@ -72,6 +79,36 @@ export function noteToTaskNode(
   }
 }
 
+/**
+ * Already a task: converting again is a no-op only when nothing else was asked for. A priority,
+ * status or title that differs is an update, refused with the update command instead of ignored.
+ */
+function assertNothingElseRequested(node: NodeControlNode, input: ConvertNodeInput): void {
+  const task = nodePayload(node.task)
+  const title = input.title?.trim()
+  const changes = [
+    ...(input.priority !== undefined && input.priority !== task.priority
+      ? ['--priority', input.priority]
+      : []),
+    ...(input.status !== undefined && input.status !== task.status
+      ? ['--status', input.status]
+      : []),
+    ...(title && title !== node.title ? ['--title', shellWord(title)] : []),
+  ]
+  if (changes.length > 0) {
+    throw createAppError('common.invalid_input', {
+      debugMessage: `This node is already a task; convert does not change it. Use node update to change its ${changes
+        .filter(word => word.startsWith('--'))
+        .map(word => word.slice(2))
+        .join(', ')}. Nothing was changed.`,
+      details: {
+        reason: 'already_converted',
+        next: [`opencove node update --node ${shellWord(node.id)} ${changes.join(' ')}`],
+      },
+    })
+  }
+}
+
 export async function convertNodeForNodeControl(options: {
   store: NodeControlAppStateStore
   input: ConvertNodeInput
@@ -80,25 +117,11 @@ export async function convertNodeForNodeControl(options: {
   assertActive?: () => void
 }): Promise<ConvertNodeResult> {
   const { input, store } = options
-  let unchanged = false
   const plan = await commitNodeMutation<Omit<ConvertNodeResult, 'revision'>>({
-    store: {
-      readAppState: () => store.readAppState(),
-      readAppStateRevision: () => store.readAppStateRevision(),
-      // A dry run or a node that is already a task plans against the snapshot and never writes.
-      writeAppState: async (state, writeOptions) =>
-        input.dryRun || unchanged
-          ? {
-              ok: true as const,
-              level: 'full' as const,
-              bytes: 0,
-              revision: await store.readAppStateRevision(),
-            }
-          : store.writeAppState(state, writeOptions),
-    },
+    store,
     assertActive: options.assertActive,
+    // A dry run or a node that is already a task plans against the snapshot and never writes.
     plan: state => {
-      unchanged = false
       const target = findNodeForNodeControl(state.workspaces, input.nodeId)
       if (!target) {
         throw createAppError('node.not_found')
@@ -112,9 +135,10 @@ export async function convertNodeForNodeControl(options: {
           observeTerminalRun: store.observeTerminalRun,
         })
       if (target.node.kind === input.to) {
-        unchanged = true
+        assertNothingElseRequested(target.node, input)
         return {
           state,
+          unchanged: true,
           value: {
             changed: false,
             from: target.node.kind,
@@ -134,6 +158,7 @@ export async function convertNodeForNodeControl(options: {
         size: resolveCanonicalNodeSize({ kind: 'task', bucket }),
         priority: input.priority,
         status: input.status,
+        title: input.title,
       })
       const workspace = {
         ...target.workspace,
@@ -157,6 +182,7 @@ export async function convertNodeForNodeControl(options: {
       })
       return {
         state: replaceNodeControlWorkspace(state, workspace),
+        unchanged: input.dryRun === true,
         value: {
           changed: true,
           from: target.node.kind,

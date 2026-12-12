@@ -277,9 +277,12 @@ export function registerSpaceHandlers(
         ),
       }
 
-      const writeResult = await store.writeAppState(nextState, { expectedRevision })
-      if (!writeResult.ok) {
-        throw createAppError(writeResult.error)
+      // A dry run reports the same child Space and writes nothing.
+      if (payload.dryRun !== true) {
+        const writeResult = await store.writeAppState(nextState, { expectedRevision })
+        if (!writeResult.ok) {
+          throw createAppError(writeResult.error)
+        }
       }
 
       const nodeById = new Map(nextNodes.map(node => [node.id, node]))
@@ -292,6 +295,7 @@ export function registerSpaceHandlers(
           rect: result.childSpace.rect,
         },
         movedNodeIds: result.movedNodeIds,
+        ...(payload.dryRun === true ? { dryRun: true } : {}),
       }
     },
     defaultErrorCode: 'common.unexpected',

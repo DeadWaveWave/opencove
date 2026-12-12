@@ -176,6 +176,7 @@ export const OPERATION_CLASSES = {
   'space.createChild': 'canvas',
   'space.get': 'read',
   'space.list': 'read',
+  'space.listArchived': 'read',
   'space.move': 'canvas',
   'space.update': 'canvas',
   'sync.readAgentNodePlaceholderScrollback': 'read',

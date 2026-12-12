@@ -5,7 +5,7 @@ import { sessionGrantRule } from '../../../src/app/main/controlSurface/http/sess
 import { normalizePersistedAppState } from '../../../src/platform/persistence/sqlite/normalize'
 import { getControlSurfaceOperation } from '../../../src/shared/contracts/controlSurface/operations'
 import { spaceArchiveOperation } from '../../../src/shared/contracts/controlSurface/operations/domains/space'
-import { fakeGit, lifecycleSurface, seedState } from './spaceLifecycle.testUtils'
+import { fakeGit, lifecycleSurface, projectId, seedState } from './spaceLifecycle.testUtils'
 
 const frame = (x: number) => ({ position: { x, y: 40 }, width: 300, height: 200 })
 const nodes = [
@@ -278,4 +278,36 @@ it('a preview and the real archive report the same changed value and sessions, m
     ok: false,
     error: { code: 'space.not_found' },
   })
+})
+
+it('lists the saved archive records newest first, as the archive window shows them', async () => {
+  const git = fakeGit({ listWorktrees: vi.fn(async () => worktrees) })
+  const { surface, invoke } = await lifecycleSurface(seedState({ nodes, spaces }), { git })
+  const list = (payload: unknown) =>
+    surface.invoke({ now: () => new Date() } as never, {
+      kind: 'query',
+      id: 'space.listArchived',
+      payload,
+    })
+  expect(await list({ projectId })).toMatchObject({ ok: true, value: { projectId, records: [] } })
+  const first = await invoke('space.archive', { spaceId: 'review' })
+  const second = await invoke('space.archive', { spaceId: 'other' })
+  expect(first.ok && second.ok).toBe(true)
+  const listed = await list({ projectId })
+  expect(listed).toMatchObject({
+    ok: true,
+    value: {
+      projectId,
+      records: [
+        { spaceId: 'other', name: 'Other', nodes: 1, branch: 'main', pullRequest: null },
+        { spaceId: 'review', name: 'Review', nodes: 2, branch: 'review', pullRequest: null },
+      ],
+    },
+  })
+  expect(sessionGrantRule('space.listArchived')).toEqual({ access: 'allow' })
+  expect(await list({ projectId: 'missing' })).toMatchObject({
+    ok: false,
+    error: { code: 'project.not_found' },
+  })
+  expect(await list({ projectId, extra: 1 })).toMatchObject({ ok: false })
 })

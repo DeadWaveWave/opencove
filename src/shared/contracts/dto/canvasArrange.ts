@@ -35,6 +35,8 @@ export interface CanvasArrangeResult {
     to: CanvasArrangeFrame
     changed: boolean
   }>
+  /** How many windows and Spaces change (or would change): the lengths of `nodes` and `spaces`. */
+  moved: { nodes: number; spaces: number }
   /** Spaces whose boundary the arrange changes, with the new boundary. */
   spaces: Array<{ spaceId: string; rect: CanvasArrangeFrame }>
   /** `space_no_room` or `space_missing_rect` when a Space could not be arranged. */

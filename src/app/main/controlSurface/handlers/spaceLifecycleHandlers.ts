@@ -14,8 +14,13 @@ import {
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
 import {
   spaceArchiveOperation,
+  spaceListArchivedOperation,
   spaceMoveOperation,
 } from '../../../../shared/contracts/controlSurface/operations/domains/space'
+import type { ListSpaceArchivesResult } from '../../../../shared/contracts/dto'
+import { createAppError } from '../../../../shared/errors/appError'
+import { normalizePersistedAppState } from '../../../../platform/persistence/sqlite/normalize'
+import { isPersistedSpaceArchiveRecord } from '../../../../shared/sync/persistedArchiveValidation'
 import type { ControlSurface } from '../controlSurface'
 import { registerOperation } from '../registerOperation'
 import { createRuntimeDeps } from './nodeControlRuntime'
@@ -30,6 +35,34 @@ function createDefaultGitPort(approvedWorkspaces: ApprovedWorkspaceStore): Space
     isBranchMerged: (repoPath, branch) => isGitBranchMergedIntoDefault({ repoPath, branch }),
     removeWorktree: input => removeGitWorktree(input),
   }
+}
+
+/** space.listArchived: the records space.archive saved, as the app's archive window lists them. */
+async function listSpaceArchives(
+  store: PersistenceStore,
+  projectId: string,
+): Promise<ListSpaceArchivesResult> {
+  const state = normalizePersistedAppState(await store.readAppState())
+  const workspace = state?.workspaces.find(candidate => candidate.id === projectId)
+  if (!workspace) {
+    throw createAppError('project.not_found', {
+      debugMessage: `space.listArchived: unknown project id: ${projectId}`,
+    })
+  }
+  // Stored records are opaque to the persistence layer; skip one the archive window could not show.
+  const records = workspace.spaceArchiveRecords
+    .filter(isPersistedSpaceArchiveRecord)
+    .map(record => ({
+      id: record.id,
+      spaceId: record.space.id,
+      name: record.space.name,
+      archivedAt: record.archivedAt,
+      nodes: record.nodes?.length ?? 0,
+      branch: record.git?.branch ?? null,
+      pullRequest: record.git?.pullRequest?.number ?? null,
+    }))
+  records.sort((a, b) => (a.archivedAt < b.archivedAt ? 1 : a.archivedAt > b.archivedAt ? -1 : 0))
+  return { projectId, records }
 }
 
 /** space.move and space.archive: canvas writes owned by the Worker document (CAS). */
@@ -56,6 +89,12 @@ export function registerSpaceLifecycleHandlers(
           (await git.isPathApproved(repoPath)) ? await git.listWorktrees(repoPath) : [],
         assertActive: ctx.assertActive,
       }),
+  })
+
+  registerOperation(controlSurface, spaceListArchivedOperation, {
+    defaultErrorCode: 'common.unexpected',
+    handle: async (_ctx, input) =>
+      await listSpaceArchives(await deps.getPersistenceStore(), input.projectId),
   })
 
   registerOperation(controlSurface, spaceArchiveOperation, {

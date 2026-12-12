@@ -20,8 +20,11 @@ import { toNodeControlStateStore } from './nodeControlStateStore'
 
 /** How long a connected window has to claim a request before it expires unexecuted. */
 const CLAIM_WINDOW_MS = 3_000
-/** How long the claiming window has to report the reload's outcome, unless the caller says. */
-const OUTCOME_WINDOW_MS = 20_000
+/**
+ * How long the claiming window has to report the reload's outcome, unless the caller says. Equal
+ * to `opencove agent restart`'s default, which therefore sends no timeoutMs.
+ */
+const OUTCOME_WINDOW_MS = 30_000
 
 async function assertGrantMayReload(
   ctx: ControlSurfaceContext,
@@ -99,6 +102,7 @@ export function registerAgentReloadHandlers(
         previousSessionId: found.node.sessionId ?? null,
       }
       const revision = await store.readAppStateRevision()
+      // A restart already pending for this agent is joined: the window reloads it once.
       const request = requests.open(found.node.id, 'one')
       try {
         ctx.assertActive?.()
@@ -106,16 +110,18 @@ export function registerAgentReloadHandlers(
         request.expire()
         throw error
       }
-      const notified =
-        deps.publishSyncEvent?.({
-          type: 'agent.reload_requested',
-          revision,
-          requestId: request.requestId,
-          projectId: result.projectId,
-          nodeId: result.nodeId,
-          createdAt: ctx.now().toISOString(),
-        }) ?? 0
-      request.notified(notified)
+      if (!request.joined) {
+        const notified =
+          deps.publishSyncEvent?.({
+            type: 'agent.reload_requested',
+            revision,
+            requestId: request.requestId,
+            projectId: result.projectId,
+            nodeId: result.nodeId,
+            createdAt: ctx.now().toISOString(),
+          }) ?? 0
+        request.notified(notified)
+      }
       const report = await request.settle({
         claimWindowMs: deps.claimWindowMs ?? CLAIM_WINDOW_MS,
         outcomeWindowMs: input.timeoutMs ?? OUTCOME_WINDOW_MS,

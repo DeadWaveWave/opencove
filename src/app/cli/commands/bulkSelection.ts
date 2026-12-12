@@ -8,13 +8,20 @@ import { CliError, usage } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
 import { spawnedByOption } from '../core/nodeLineage'
 import { shellWord } from '../core/shellWord'
+import { setOption } from '../core/selectorMisses'
 import {
   filterByState,
   NODE_STATES_BY_KIND,
   stateOptionDescription,
   validateStateFilter,
 } from './nodeState'
-import { filterByTitle, nodeListScope, titleFilterOption, type ScopedEnvelope } from './listScope'
+import {
+  filterByTitle,
+  nodeListScope,
+  projectSelector,
+  titleFilterOption,
+  type ScopedEnvelope,
+} from './listScope'
 
 /**
  * One way to name a set of nodes on every bulk verb: repeated --node, or a filter (--kind,
@@ -70,19 +77,23 @@ export function usesFilter(o: Record<string, unknown>, { title = true } = {}): b
   return o.kind !== undefined || (title && o.title !== undefined) || o['spawned-by'] !== undefined
 }
 
-/** The filter words the caller gave, re-spelled for a `next` command. */
+/** Where the caller said to look, in their own words: kept in every `next` command. */
+const SCOPE_KEYS = ['space', 'space-name', 'project', 'root-canvas']
+
+/** The filter and scope words the caller gave, re-spelled for a `next` command. */
 function filterWords(o: Record<string, unknown>, impliedKind?: string): string[] {
   return [
-    o.kind !== undefined && !impliedKind ? `--kind ${String(o.kind)}` : '',
-    o.state !== undefined ? `--state ${String(o.state)}` : '',
-    ...[o.title ?? []].flat().map(title => `--title ${JSON.stringify(String(title))}`),
+    o.kind !== undefined && !impliedKind ? `--kind ${shellWord(String(o.kind))}` : '',
+    o.state !== undefined ? `--state ${shellWord(String(o.state))}` : '',
+    ...[o.title ?? []].flat().map(title => `--title ${shellWord(String(title))}`),
     o['spawned-by'] !== undefined ? `--spawned-by ${String(o['spawned-by'])}` : '',
+    ...optionWords(o, SCOPE_KEYS),
   ].filter(Boolean)
 }
 
 /**
  * Before connecting: a filter needs a valid state and --all; without --all the answer is the
- * same command as a dry run. `rest` re-spells the caller's other options for that command.
+ * same command, in the same scope, as a dry run. `rest` re-spells the caller's other options.
  */
 export function validateBulkFilter(
   o: Record<string, unknown>,
@@ -235,20 +246,133 @@ export interface BulkResult extends Partial<ScopedEnvelope> {
   revision?: number
   results: BulkRow[]
   warnings: string[]
+  /** The same command over the whole project, when matches were left out. */
+  next?: string[]
 }
 
-/** A per-target refusal becomes a failed row; losing the Worker still fails the command. */
-export function rowError(error: unknown): { code: string; message: string } {
-  if (error instanceof CliError && [1, 2, 6].includes(error.exitCode)) {
-    return { code: error.code, message: error.message }
+type RowError = NonNullable<BulkRow['error']>
+
+/** Each failed row's exit code, kept beside its error object and out of the JSON. */
+const ROW_EXIT_CODES = new WeakMap<object, number>()
+
+/** Exit codes of a refusal that concerns one target: the rest of the set still goes ahead. */
+const PER_TARGET_EXIT_CODES = [1, 2, 6]
+
+function rowErrorOf(error: unknown): RowError {
+  const row =
+    error instanceof CliError
+      ? { code: error.code, message: error.message }
+      : {
+          code: 'common.unexpected',
+          message: error instanceof Error ? error.message : String(error),
+        }
+  ROW_EXIT_CODES.set(row, error instanceof CliError ? error.exitCode : 1)
+  return row
+}
+
+/**
+ * The progress of a bulk verb's writes, so committed rows are never lost. A refusal of one target
+ * (exit 1, 2, 6) is a failed row and the run goes on. Anything else (unreachable, unauthorized,
+ * timed out) stops the run: before any write committed the command fails and nothing changed;
+ * after one, that target is a failed row and every later target a not-sent row.
+ */
+export class BulkProgress {
+  #committed = false
+  #halted: RowError | undefined
+
+  /** `notSent` words the error of a target never sent because `cause` stopped the run. */
+  public constructor(private readonly notSentError: (cause: RowError) => RowError) {}
+
+  public get halted(): boolean {
+    return this.#halted !== undefined
   }
-  throw error
+
+  /** A write went through: from now on every failure is reported as rows. */
+  public commit(): void {
+    this.#committed = true
+  }
+
+  /** The row error for a failed target; `whole` = the request covered several targets. */
+  public fail(error: unknown, { whole = false } = {}): RowError {
+    const row = rowErrorOf(error)
+    const perTarget =
+      !whole && error instanceof CliError && PER_TARGET_EXIT_CODES.includes(error.exitCode)
+    if (!perTarget) {
+      if (!this.#committed) {
+        throw error
+      }
+      this.#halted = row
+    }
+    return row
+  }
+
+  public notSent(target: string, node?: BulkRow['node']): BulkRow {
+    const error = this.notSentError(this.#halted ?? { code: 'common.unexpected', message: '' })
+    ROW_EXIT_CODES.set(error, ROW_EXIT_CODES.get(this.#halted ?? {}) ?? 1)
+    return { target, ok: false, changed: false, ...(node ? { node } : {}), error }
+  }
 }
 
-/** Rows plus the envelope every bulk verb returns; exit 1 when any target failed. */
+/** The usual not-sent row error: the node was not changed. */
+export const notChanged =
+  (code: string) =>
+  (cause: RowError): RowError => ({
+    code,
+    message: `Not sent because an earlier target failed (${cause.code}). This node was not changed.`,
+  })
+
+/** The caller's command over the whole project, as a dry run: its scope words swapped. */
+function wholeProjectCommand(argv: readonly string[], project: string): string {
+  const words = [...argv]
+  setOption(words, 'space', null)
+  setOption(words, 'space-name', null)
+  setOption(words, 'project', null)
+  for (let index = 0; index < words.length; index += 1) {
+    if (words[index] === '--') {
+      break
+    }
+    if (words[index] === '--root-canvas' || words[index].startsWith('--root-canvas=')) {
+      const width = ['true', 'false'].includes(words[index + 1] ?? '') ? 2 : 1
+      words.splice(index, words[index] === '--root-canvas' ? width : 1)
+      index -= 1
+    }
+  }
+  const tail = words.includes('--dry-run') ? [] : ['--dry-run']
+  return ['opencove', ...words.map(shellWord), '--project', project, ...tail].join(' ')
+}
+
+/**
+ * Matches the filter left out because they are elsewhere in the project: the caller's command for
+ * the whole project as `next`, and one stderr line when nothing matched here at all.
+ */
+export function elsewhereNext(
+  ctx: Pick<CommandContext, 'io' | 'argv'>,
+  selection: Pick<ScopedEnvelope, 'scope' | 'elsewhere'> & { ids: string[] },
+): { next?: string[] } {
+  const { scope, elsewhere } = selection
+  if (!(elsewhere > 0) || !scope.project || !ctx.argv) {
+    return {}
+  }
+  if (!selection.ids.length) {
+    const here = scope.space ? `in Space ${JSON.stringify(scope.space.name)}` : 'on the root canvas'
+    ctx.io.stderr.write(`Nothing matched ${here}; ${elsewhere} match elsewhere in this project.\n`)
+  }
+  const project = projectSelector(ctx.io.env, scope.project.id)
+  return {
+    next: [wholeProjectCommand(ctx.argv, project === '@self' ? project : shellWord(project))],
+  }
+}
+
+/** Rows plus the envelope every bulk verb returns; the exit code is the first failed row's. */
 export function bulkResult(
   rows: BulkRow[],
-  options: { dryRun: boolean; revision?: number; warnings?: string[]; selection?: BulkSelection },
+  options: {
+    dryRun: boolean
+    revision?: number
+    warnings?: string[]
+    selection?: BulkSelection
+    ctx?: Pick<CommandContext, 'io' | 'argv'>
+  },
 ): BulkResult {
   const { selection } = options
   const revision = options.revision ?? selection?.revision
@@ -260,11 +384,19 @@ export function bulkResult(
     ...(selection ? { scope: selection.scope, elsewhere: selection.elsewhere } : {}),
     results: rows,
     warnings: [...new Set(options.warnings ?? [])],
+    ...(selection && options.ctx ? elsewhereNext(options.ctx, selection) : {}),
   }
 }
 
-export const bulkExitCode = (result: unknown): number =>
-  ((result as Partial<BulkResult> | null)?.failed ?? 0) > 0 ? 1 : 0
+/** 0, or the exit code of the first failed row (1 when a Worker row carries none). */
+export const bulkExitCode = (result: unknown): number => {
+  const value = result as Partial<BulkResult> | null
+  if (!((value?.failed ?? 0) > 0)) {
+    return 0
+  }
+  const first = value?.results?.find(row => !row.ok)
+  return (first?.error && ROW_EXIT_CODES.get(first.error)) || 1
+}
 
 export function bulkOutput(extraRowFields: string[] = []) {
   return declaredOutput(
@@ -287,6 +419,7 @@ export function bulkOutput(extraRowFields: string[] = []) {
       'results.node.kind',
       'results.node.title',
       'results.error',
+      'next',
       ...extraRowFields.map(field => `results.${field}`),
       'warnings',
     ],

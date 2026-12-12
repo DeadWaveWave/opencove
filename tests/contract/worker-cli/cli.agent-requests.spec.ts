@@ -54,9 +54,12 @@ test('"Move that note into the Review space" takes one command and coordinates c
         '--y',
         String(review.y + 20),
       ])
-      expect(trick.status).toBe(1)
-      expect(trick.error().code).toBe('layout.would_overlap')
-      expect(JSON.stringify(trick.error())).toContain('node move')
+      expect(trick.status).toBe(2)
+      expect(trick.error()).toMatchObject({
+        code: 'common.invalid_input',
+        details: { reason: 'inside_other_space', spaceId: REVIEW },
+      })
+      expect(trick.error().next).toContain(`opencove node move --node note-progress --to ${REVIEW}`)
       expect(await listSpaces(worker)).toEqual(before)
 
       const moved = await cli.run(['node', 'move', '--node', 'Progress', '--to', 'Review'])

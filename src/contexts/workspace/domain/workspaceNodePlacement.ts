@@ -30,6 +30,7 @@ export function resolveWorkspaceNodesPlacement({
   preferredDirection,
   avoidRects,
   overflowDirections,
+  acceptGrowth,
 }: {
   anchor: Point
   /** Explicit creation anchors, ordered by reference-edge distance; growth may beat distant interior slots. */
@@ -42,6 +43,13 @@ export function resolveWorkspaceNodesPlacement({
   /** Try full containment, then exhaust each direction in order; omit for pointer placement. */
   overflowDirections?: NodePlacementDirection[]
   avoidRects?: Array<{ x: number; y: number; width: number; height: number }>
+  /**
+   * Whether placing the node at this rectangle grows the target Space (and its ancestors)
+   * safely. Slots outside the target's content area are tried with it first, then, only when no
+   * free slot passes, without it (best effort; the caller reports the overlap). Slots inside the
+   * target never grow it and are not checked.
+   */
+  acceptGrowth?: (rect: { x: number; y: number; width: number; height: number }) => boolean
 }): { placement: Point; canPlace: boolean } {
   const spaceObstacles = (spaceRects ?? []).map(rect =>
     inflateRect(toRectBounds(rect), SPACE_NODE_PADDING),
@@ -106,43 +114,44 @@ export function resolveWorkspaceNodesPlacement({
       return { placement: boundedPlacement, canPlace: true }
     }
 
-    const scopedPlacement = overflowDirections
-      ? null
-      : findNearestFreeAnchorWithinBounds(
-          anchor,
-          size,
-          targetAnchorBounds,
-          nodes,
-          undefined,
-          combinedObstaclesExceptTarget,
-        )
-    if (scopedPlacement) {
-      return { placement: scopedPlacement, canPlace: true }
-    }
-
-    // Ownership is retained by the caller, which grows the target and its ancestors.
-    // A child's current frame is a preferred region, not a hard creation boundary.
-    const directionGroups = overflowDirections
-      ? overflowDirections.map(direction => [direction])
-      : [resolvePreferredDirections({ anchor, size, targetSpaceRect, preferredDirection })]
-    let aroundSpacePlacement: Point | null = null
-    for (const directions of directionGroups) {
-      aroundSpacePlacement = findNearestFreePositionAroundBounds({
-        desired: anchor,
-        size,
-        bounds: targetBounds,
-        allNodes: nodes,
-        directions,
-        gap: SPACE_NODE_PADDING,
-        obstacles: combinedObstaclesExceptTarget,
-      })
-      if (aroundSpacePlacement) {
-        break
+    // Growth stages: first only slots whose growth is safe, then any free slot.
+    const safe = acceptGrowth ? (point: Point) => acceptGrowth({ ...point, ...size }) : undefined
+    for (const accept of safe ? [safe, undefined] : [undefined]) {
+      const scopedPlacement = overflowDirections
+        ? null
+        : findNearestFreeAnchorWithinBounds(
+            anchor,
+            size,
+            targetAnchorBounds,
+            nodes,
+            undefined,
+            combinedObstaclesExceptTarget,
+            accept,
+          )
+      if (scopedPlacement) {
+        return { placement: scopedPlacement, canPlace: true }
       }
-    }
 
-    if (aroundSpacePlacement) {
-      return { placement: aroundSpacePlacement, canPlace: true }
+      // Ownership is retained by the caller, which grows the target and its ancestors.
+      // A child's current frame is a preferred region, not a hard creation boundary.
+      const directionGroups = overflowDirections
+        ? overflowDirections.map(direction => [direction])
+        : [resolvePreferredDirections({ anchor, size, targetSpaceRect, preferredDirection })]
+      for (const directions of directionGroups) {
+        const aroundSpacePlacement = findNearestFreePositionAroundBounds({
+          desired: anchor,
+          size,
+          bounds: targetBounds,
+          allNodes: nodes,
+          directions,
+          gap: SPACE_NODE_PADDING,
+          obstacles: combinedObstaclesExceptTarget,
+          accept,
+        })
+        if (aroundSpacePlacement) {
+          return { placement: aroundSpacePlacement, canPlace: true }
+        }
+      }
     }
     const overflow = {
       x:
