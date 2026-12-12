@@ -3,6 +3,7 @@ import { agentDeliveryLookupSchema } from '../../../shared/contracts/dto/agentDe
 import { defineCommand, type CommandContext } from '../core/command'
 import { CliError, usage } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
+import { durationText } from '../core/waitBudget'
 
 export const agentDeliveryCommand = defineCommand({
   path: ['agent', 'delivery'],
@@ -60,17 +61,16 @@ export const agentDeliveryCommand = defineCommand({
 
 /** Shared confirmation observer; never sends input or retries a prompt. */
 export async function waitForDelivery(ctx: CommandContext) {
-  const deadline = ctx.io.now() + Number(ctx.options.timeout ?? 20000)
+  const budgetMs = Number(ctx.options.timeout ?? 20000)
+  const deadline = ctx.io.now() + budgetMs
+  const expiredMessage = `Delivery evidence wait deadline expired after ${durationText(budgetMs)}. Never resend.`
   const controller = new AbortController()
   let expired = false
   let lastKnown: unknown
-  const timeout = setTimeout(
-    () => {
-      expired = true
-      controller.abort()
-    },
-    Number(ctx.options.timeout ?? 20000),
-  )
+  const timeout = setTimeout(() => {
+    expired = true
+    controller.abort()
+  }, budgetMs)
   const interrupt = () => controller.abort()
   ctx.io.signal?.addEventListener('abort', interrupt, { once: true })
   if (ctx.io.signal?.aborted) {
@@ -102,13 +102,7 @@ export async function waitForDelivery(ctx: CommandContext) {
         return result
       }
       if (ctx.io.now() >= deadline) {
-        throw new CliError(
-          'cli.timeout',
-          124,
-          'Delivery evidence wait deadline expired. Never resend.',
-          undefined,
-          { lastKnown: result },
-        )
+        throw new CliError('cli.timeout', 124, expiredMessage, undefined, { lastKnown: result })
       }
       await delay(Math.min(250, Math.max(1, deadline - ctx.io.now())), undefined, {
         signal: controller.signal,
@@ -116,13 +110,7 @@ export async function waitForDelivery(ctx: CommandContext) {
     }
   } catch (error) {
     if (expired) {
-      throw new CliError(
-        'cli.timeout',
-        124,
-        'Delivery evidence wait deadline expired. Never resend.',
-        undefined,
-        { lastKnown },
-      )
+      throw new CliError('cli.timeout', 124, expiredMessage, undefined, { lastKnown })
     }
     if (ctx.io.signal?.aborted) {
       throw new CliError('cli.interrupted', 130, 'Interrupted. Never resend.')
