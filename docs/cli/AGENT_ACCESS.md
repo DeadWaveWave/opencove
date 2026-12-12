@@ -40,8 +40,8 @@ How the Collaborator rules apply:
   `persistence.unavailable` and changes nothing; it is never let through unchecked.
 
 A Collaborator's terminal types only into plain terminals its own creation tree started:
-`terminal send` into a terminal a person opened is refused ("…only the user types into it, in
-OpenCove. Nothing was changed."). At the Operator level `terminal send` types into any plain
+`terminal send` into a terminal a person opened is refused ("…at the Collaborator level an agent
+types only into those. … Nothing was changed."). At the Operator level `terminal send` types into any plain
 terminal, as a person's own CLI does. At every level agents are messaged with `agent prompt`.
 
 A person's own shell (a canvas terminal the person opened, known to run no agent) is not

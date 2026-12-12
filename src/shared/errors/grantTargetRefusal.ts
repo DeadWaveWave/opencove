@@ -47,7 +47,13 @@ export const GRANT_TARGET_REFUSALS = {
   type_terminal: {
     reason: 'not_created_by_caller',
     message: (operationId: string) =>
-      `${operationId} would type into a terminal that neither you nor an agent you started began; only the user types into it, in OpenCove. Nothing was changed.`,
+      `${operationId} would type into a terminal that neither you nor an agent you started began; at the Collaborator level an agent types only into those. ${operatorLevel}; a person can also type into it in OpenCove. Nothing was changed.`,
+    hint: 'Terminals you start accept your input.',
+  },
+  type_terminal_not_started: {
+    reason: 'not_created_by_caller',
+    message: (operationId: string) =>
+      `${operationId} would type into a terminal this terminal did not start; a terminal types only into terminals it started. A person can type into it in OpenCove. Nothing was changed.`,
     hint: 'Terminals you start accept your input.',
   },
   other_project: {

@@ -144,7 +144,7 @@ const LEVEL_CLASSES: Record<AgentControlLevel, ReadonlySet<OperationClass>> = {
   operator: new Set(['read', 'canvas', 'runtime', 'coordinate', 'configure', 'human']),
 }
 
-const settingsReason = `only the user can change settings; agent permissions are in ${SESSION_GRANT_FULL_ACCESS_PATH}`
+const settingsReason = `OpenCove's windows write this state; settings change through the settings operations, and agent permissions are in ${SESSION_GRANT_FULL_ACCESS_PATH}`
 const pluginViewReason =
   'plugin code runs with plugin authority; only an open plugin view calls this'
 /** Why OpenCove keeps each internal operation to itself. */
