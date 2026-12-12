@@ -134,7 +134,7 @@ More: opencove help selectors | placement | output | dry-run | errors | options
 
 exports[`help golden node update 1`] = `
 "Usage: opencove node update [options]
-Change any node: title, content, geometry or color
+Change a node: title, content, geometry or color
 
 Examples:
   opencove node update node-123 --title Review
@@ -171,7 +171,7 @@ Options:
   --space <selector>        Only match in this Space
   --project <selector>      Look up in this project
 
-Kinds: note --text; task --requirement --priority --status --tag --clear-tags; website --url --pinned --session-mode --profile. Several nodes: only --color, --width, --height, --pinned. Coordinates never change membership.
+Kinds: note --text; task --requirement --priority --status --tag --clear-tags; website --url --pinned --session-mode --profile. Several nodes: only --color, --width, --height, --pinned. Coordinates never change membership. Not for image, role or plugin nodes.
 
 Result: {node{id, kind, title, spawnedBy, lineageDepth, lineageStatus, …, data{kind, content, text, requirement, status, priority, tags, linkedAgentNodeId, …}}}
 

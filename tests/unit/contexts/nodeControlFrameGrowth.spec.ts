@@ -472,7 +472,9 @@ it('preserves explicit creation coordinates while rebasing after a CAS conflict'
   expect(f.writeAppState).toHaveBeenCalledTimes(2)
 })
 
-it('records that non-near explicit creation does not seed a missing rect from existing members', async () => {
+// A rect-less Space grows from its shown bounds, never from the new node alone: its existing
+// members stay inside it.
+it('non-near explicit creation seeds a missing rect from existing members', async () => {
   const f = fixture(),
     oldNode = structuredClone(f.state().workspaces[0].nodes[0])
   f.state().workspaces[0].spaces[0].rect = null
@@ -485,5 +487,5 @@ it('records that non-near explicit creation does not seed a missing rect from ex
   expect(isRectInsideRect(padded(result.node.frame), rect)).toBe(true)
   expect(
     isRectInsideRect({ ...oldNode.position, width: oldNode.width, height: oldNode.height }, rect),
-  ).toBe(false)
+  ).toBe(true)
 })

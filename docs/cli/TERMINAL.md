@@ -16,6 +16,11 @@ their output and types into them. A terminal stays on the canvas after its comma
 | `terminal stop --node <selector>` | Ends the session and keeps the window, its saved output and run record (`stopped: true`, `exitCode: null`). An exited or unobservable terminal returns `changed: false`. Several terminals: repeat `--node` or filter with `--all`, with `--dry-run`. Your own terminal needs `--including-self`. To remove the window, use `node delete`. |
 | `terminal restart --node <selector>` | Refused (exit 1, nothing changed): the OpenCove window binds the session. `next` holds `terminal stop` (if running) and `terminal run '<recorded command>' --near <it>`. |
 
+The command is one argument: quote it (`terminal run 'npm test' --space Main`), or put it after
+`--`, which ends the options, so every word after it is the command, quoted for the shell as typed
+(`terminal run --wait -- npm test --watch`, `terminal run -- sh -c 'echo hi'`). Several unquoted words
+before `--` are refused (exit 2, nothing changed) with a `next` that quotes them.
+
 Without `--title`, `run` names the window after its command (first line, at most 40 characters); the name is then fixed like any `--title`.
 
 Single-terminal results share one shape:

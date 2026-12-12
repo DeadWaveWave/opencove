@@ -9,10 +9,13 @@ import type {
 import { fixture } from './nodeControlNear.helpers'
 import {
   boxNote,
+  comparablePushed,
   expectCleanPlacement,
   filling,
   GAP,
   gridSpace,
+  oracleBranch,
+  oracleExpectedPushed,
 } from './nodePlacementPushAway.helpers'
 
 /** Small deterministic PRNG (mulberry32) so a failing seed can be replayed. */
@@ -86,6 +89,7 @@ async function placeOnGrid(seed: number, steps = 4) {
     const spaceId = pick(before.spaces.map(space => space.id))
     let placed: string
     let warnings: string[] | undefined
+    let pushed: Parameters<typeof comparablePushed>[0]
     if (step === 3) {
       placed = pick(
         before.nodes
@@ -97,6 +101,7 @@ async function placeOnGrid(seed: number, steps = 4) {
         input: { nodeIds: [placed], to: { kind: 'space', spaceId } },
       })
       warnings = moved.warnings.length ? moved.warnings : undefined
+      pushed = moved.pushed
     } else {
       const result = await f.run({
         near: undefined,
@@ -107,7 +112,13 @@ async function placeOnGrid(seed: number, steps = 4) {
       })
       placed = result.node.id
       warnings = result.warnings
+      pushed = result.pushed ?? []
     }
+    // Independent of the planner: `pushed` is the before/after diff of the bystanders.
+    const after = f.state().workspaces[0]
+    expect(comparablePushed(pushed)).toEqual(
+      oracleExpectedPushed(before, after, oracleBranch(after, spaceId), new Set([placed])),
+    )
     if (warnings) {
       return { step, warnings, before, after: f.state().workspaces[0], placed, spaceId }
     }

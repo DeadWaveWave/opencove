@@ -31,8 +31,8 @@ export interface GrantRuntimeFacts {
   readonly nodeKind: string | null
   /** Run state of an agent the Worker observes in the grant's session, or null when none. */
   readonly agentState: AgentRunState | null
-  /** Whether the session has an agent activity entry; absent when it was not read. */
-  readonly agentActivity?: boolean
+  /** Whether the session has an agent activity entry; absent or undefined when not observable. */
+  readonly agentActivity?: boolean | undefined
   /** True only when the Worker read the creation records and the grant's node has none. */
   readonly lineageRoot?: boolean
 }
@@ -137,8 +137,11 @@ export function isPersonShell(grant: GrantScope, facts: GrantRuntimeFacts): bool
 export interface GrantControlReaders {
   readAppState(): Promise<unknown>
   readAgentState(sessionId: string): AgentRunState | null
-  /** Whether the session has an agent activity entry; absent means unknown (never "no agent"). */
-  readAgentActivity?(sessionId: string): boolean
+  /**
+   * Whether the session has an agent activity entry; undefined (or an absent reader) means the
+   * Worker cannot observe it: unknown, never "no agent".
+   */
+  readAgentActivity?(sessionId: string): boolean | undefined
   /** True when the node has no creation record; absent or throwing counts as having one. */
   readLineageRoot?(nodeId: string): Promise<boolean>
 }

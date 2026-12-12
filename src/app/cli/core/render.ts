@@ -135,12 +135,13 @@ export function render(value: unknown, options: Record<string, unknown>, spec: R
     }
     keys = resolved
   }
+  // Node rows answer a field they lack with their own data.<field> (a task's status), in JSON and
+  // in a table alike.
+  const declared = !spec.rawPaths && ['node', 'nodes'].includes(itemKey ?? '') ? spec.fields : []
   if (keys) {
     const envelopeFields = new Set(spec.projectedEnvelopeFields ?? [])
     const envelopeKeys = keys.filter(key => envelopeFields.has(key))
     const itemKeys = keys.filter(key => !envelopeFields.has(key))
-    // Node rows answer a field they lack with their own data.<field> (a task's status).
-    const declared = !spec.rawPaths && ['node', 'nodes'].includes(itemKey ?? '') ? spec.fields : []
     const projected = rows.map(row =>
       project(
         row,
@@ -176,7 +177,7 @@ export function render(value: unknown, options: Record<string, unknown>, spec: R
           if (computed !== undefined) {
             return computed
           }
-          const paths = ownValue(spec.tableFields, key) ?? [key]
+          const paths = ownValue(spec.tableFields, key) ?? [rowFieldPath(row, key, declared ?? [])]
           const v = paths
             .map(path => get(row, path))
             .find(item => item !== undefined && item !== null)

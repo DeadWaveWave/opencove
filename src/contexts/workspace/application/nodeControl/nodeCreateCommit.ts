@@ -104,7 +104,6 @@ export async function commitCreatedNode(options: {
       current.workspace,
       node,
       spaceId,
-      Boolean(options.input.near),
       !hasExplicitPosition(options.input),
     )
     const warnings = guardCreatedNodeLayout(current.workspace, inserted, options.input, node)

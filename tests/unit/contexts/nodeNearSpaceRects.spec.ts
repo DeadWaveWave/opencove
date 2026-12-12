@@ -27,7 +27,7 @@ it('derives null bounds bottom-up from descendants and siblings regardless of re
   expect(isRectInsideRect(rects.get('grandchild')!, rects.get('sibling')!)).toBe(true)
   expect(isRectInsideRect(rects.get('sibling')!, rects.get('parent')!)).toBe(true)
   const inserted = { ...concurrentNote('new'), position: { x: 3350, y: 2000 } }
-  const next = workspaceWithNode(w, inserted, 'space', true)
+  const next = workspaceWithNode(w, inserted, 'space')
   expect(isRectInsideRect(rects.get('parent')!, next.spaces[0].rect!)).toBe(true)
   expect(isRectInsideRect(rects.get('space')!, next.spaces[1].rect!)).toBe(true)
   expect(next.spaces.slice(2).map(s => s.rect)).toEqual([null, null, null])

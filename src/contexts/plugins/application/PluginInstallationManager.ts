@@ -439,10 +439,18 @@ export class PluginInstallationManager {
     )
   }
 
-  /** The canvas node an open view belongs to; null for an unknown or closed view. */
-  viewNodeId(viewId: string): string | null {
-    const nodeId = this.views.get(viewId)?.context.nodeId
-    return typeof nodeId === 'string' && nodeId.length > 0 ? nodeId : null
+  /**
+   * What an open view belongs to: its canvas node (null for a sidebar or preview view) and its
+   * project (null when it has none); null for an unknown or closed view.
+   */
+  viewTarget(viewId: string): { nodeId: string | null; projectId: string | null } | null {
+    const context = this.views.get(viewId)?.context
+    if (!context) {
+      return null
+    }
+    const nonEmpty = (value: unknown) =>
+      typeof value === 'string' && value.length > 0 ? value : null
+    return { nodeId: nonEmpty(context.nodeId), projectId: nonEmpty(context.workspaceId) }
   }
 
   setViewTitle(viewId: string, title: string): void {

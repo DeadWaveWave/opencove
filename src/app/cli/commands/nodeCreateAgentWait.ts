@@ -50,7 +50,9 @@ export async function waitForCreatedAgent(
       { nodeId: ids.nodeId, sessionId: ids.sessionId },
       deadline,
     )
-    ctx.io.stderr.write(turnWaitProgress({ nodeId: ids.nodeId, turnId: ids.turnId }))
+    ctx.io.stderr.write(
+      turnWaitProgress({ nodeId: ids.nodeId, turnId: ids.turnId }, ctx.io.env ?? {}),
+    )
     return {
       ...created,
       ...(await waitAndReadTurn(

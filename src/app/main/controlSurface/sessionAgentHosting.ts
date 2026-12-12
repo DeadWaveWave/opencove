@@ -44,3 +44,19 @@ export function observeSessionAgent(
       .entries.some(entry => entry.sessionId === sessionId),
   }
 }
+
+/**
+ * What the grant rules read as a terminal's agent activity: true with an activity entry; false
+ * ("no agent", positive knowledge) only for a session whose activity this Worker observes (an
+ * interactive bash or zsh it spawned with the shim); undefined (unknown) for every other session.
+ */
+export function observeTerminalAgentActivity(
+  hub: Pick<PtyStreamHub, 'observeAgentState' | 'listTerminalAgentActivityMetadata'>,
+  observation: { observedShell(sessionId: string): string | null } | undefined,
+  sessionId: string,
+): boolean | undefined {
+  if (observeSessionAgent(hub, sessionId).activity === true) {
+    return true
+  }
+  return observation?.observedShell(sessionId) ? false : undefined
+}

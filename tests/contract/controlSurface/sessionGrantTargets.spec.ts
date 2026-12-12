@@ -80,6 +80,43 @@ const FOREIGN: Record<string, Record<string, unknown>> = {
   'agent.reload': { nodeId: 'f-agent' },
   'canvas.arrange': { projectId: 'foreign' },
   'canvas.focus': { target: { kind: 'node', nodeId: 'f-note' } },
+  'filesystem.copyEntryInMount': {
+    mountId: 'f-mount',
+    sourceUri: 'file:///review/a.md',
+    targetUri: 'file:///review/b.md',
+  },
+  'filesystem.createDirectoryInMount': { mountId: 'f-mount', uri: 'file:///review/docs' },
+  'filesystem.deleteEntryInMount': { mountId: 'f-mount', uri: 'file:///review/a.md' },
+  'filesystem.moveEntryInMount': {
+    mountId: 'f-mount',
+    sourceUri: 'file:///review/a.md',
+    targetUri: 'file:///review/b.md',
+  },
+  'filesystem.renameEntryInMount': {
+    mountId: 'f-mount',
+    sourceUri: 'file:///review/a.md',
+    targetUri: 'file:///review/b.md',
+  },
+  'filesystem.writeFileTextInMount': {
+    mountId: 'f-mount',
+    uri: 'file:///review/a.md',
+    content: 'Review',
+  },
+  'gitWorktree.createInMount': {
+    mountId: 'f-mount',
+    worktreesRootUri: 'file:///review/worktrees',
+    branchMode: { kind: 'new', name: 'review', startPoint: 'main' },
+  },
+  'gitWorktree.removeInMount': {
+    mountId: 'f-mount',
+    worktreeUri: 'file:///review/worktrees/review',
+  },
+  'gitWorktree.renameBranchInMount': {
+    mountId: 'f-mount',
+    worktreeUri: 'file:///review/worktrees/review',
+    currentName: 'review',
+    nextName: 'progress',
+  },
   'node.convert': { nodeId: 'f-note', to: 'task' },
   'node.create': { kind: 'note', projectId: 'foreign' },
   'node.delete': { nodeIds: ['f-note'] },
@@ -116,10 +153,14 @@ const NO_PROJECT_TARGET = writeOperations.filter(id => {
   return targets !== null && 'none' in targets
 })
 
+/** Each project's mount (a remote mount is listed by `mount.list`, a read). */
+const MOUNT_PROJECTS: Record<string, string> = { 'o-mount': 'own', 'f-mount': 'foreign' }
+
 function setup() {
   const surface = createControlSurface()
   installGrantTargetGuard(surface, async () => ({
     readAppState: async () => structuredClone(state),
+    resolveMountProject: async (mountId: string) => MOUNT_PROJECTS[mountId] ?? null,
     nodeLineage: { readMany: async () => new Map() },
     // Every session has ended, so only the project rule decides here (a session the runtime
     // cannot show ended counts as live for the creation-tree rule: sessionGrantEndSession.spec).
@@ -318,3 +359,67 @@ it('answers persistence.unavailable when app state is missing, instead of passin
   ).toMatchObject({ ok: false, error: { code: 'persistence.unavailable' } })
   expect(reached).toBe(false)
 })
+
+describe('a mount write below the Operator level', () => {
+  const write = (mountId: string) => ({ mountId, uri: 'file:///review/a.md', content: 'Review' })
+
+  it('passes a mount the Worker does not know to its handler, which answers it as for anyone', async () => {
+    expect(
+      await setup()('filesystem.writeFileTextInMount', write('nowhere-mount'), 'collaborator'),
+    ).toMatchObject({ ok: true, value: 'reached' })
+  })
+
+  it('is refused when the mount cannot be resolved to a project', async () => {
+    const surface = createControlSurface()
+    installGrantTargetGuard(surface, async () => ({
+      readAppState: async () => structuredClone(state),
+      nodeLineage: { readMany: async () => new Map() },
+    }))
+    registerOperation(
+      surface,
+      getControlSurfaceOperation('filesystem.writeFileTextInMount') as SchemaOperation<
+        string,
+        'command',
+        never,
+        unknown
+      >,
+      { handle: async () => 'reached', defaultErrorCode: 'common.unexpected' },
+    )
+    const { grant } = new SessionGrantRegistry(() => true).issue(
+      { projectId: 'own', spaceId: 'o-space', nodeId: 'o-agent', sessionId: 'o-agent-session' },
+      new Date('2026-12-01T00:00:00.000Z'),
+    )
+    expect(
+      await surface.invoke(
+        {
+          ...createControlSurfaceHttpServerContext({
+            enableWebShell: false,
+            ptyProtocolVersion: 1,
+            replayWindowMaxBytes: 10,
+          }),
+          requestAuth: {
+            kind: 'session-grant',
+            grant,
+            control: { level: 'collaborator', setting: 'collaborator', hostsAgent: true },
+          },
+        },
+        { kind: 'command', id: 'filesystem.writeFileTextInMount', payload: write('o-mount') },
+      ),
+    ).toMatchObject({ ok: false, error: { details: { reason: 'project_mismatch' } } })
+  })
+})
+
+it.each(['agent.prompt', 'session.kill'])(
+  '%s by a node id that no saved agent or terminal window owns is refused below Operator',
+  async id => {
+    const payload =
+      id === 'agent.prompt' ? { nodeId: 'node-123', text: 'Review' } : { nodeId: 'node-123' }
+    // The same reasons as an unowned session id: a kill is an end-session refusal.
+    const reason = id === 'session.kill' ? 'not_created_by_caller' : 'project_mismatch'
+    expect(await setup()(id, payload, 'collaborator')).toMatchObject({
+      ok: false,
+      error: { code: 'common.forbidden', details: { reason, operationId: id } },
+    })
+    expect(await setup()(id, payload, 'operator')).toMatchObject({ ok: true, value: 'reached' })
+  },
+)

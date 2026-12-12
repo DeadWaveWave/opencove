@@ -177,6 +177,36 @@ describe('a Git plugin source never outlives its use', { timeout: 60_000 }, () =
     await expectOnlyReferencedSources(files)
   })
 
+  it('a candidate a refusal called retained survives the next failures of the same plugin', async () => {
+    const { service, sources, files } = runtime()
+    await service.install({ repository })
+    const inspect = sources.inspect.bind(sources)
+    const headChanges = () =>
+      vi
+        .spyOn(sources, 'inspect')
+        .mockImplementationOnce(inspect)
+        .mockImplementationOnce(async source => ({
+          ...(await inspect(source)),
+          headCommit: 'f'.repeat(40),
+        }))
+    headChanges()
+    const first = (await service.rebuild(pkg.id).catch((error: Error) => error)) as Error
+    const firstDirectory = /candidate retained at (.+)\.$/.exec(first.message)![1]
+    headChanges()
+    const second = (await service.rebuild(pkg.id).catch((error: Error) => error)) as Error
+    const secondDirectory = /candidate retained at (.+)\.$/.exec(second.message)![1]
+    expect(secondDirectory).not.toBe(firstDirectory)
+    // An ordinary failed update afterwards prunes only ordinary failures.
+    vi.restoreAllMocks()
+    await writeFile(join(repository, 'opencove.plugin.json'), '{bad')
+    await commit(repository)
+    expect(await service.update(pkg.id)).toMatchObject({ status: 'failed' })
+    const directories = await sourceDirectories()
+    expect(directories).toContain(basename(firstDirectory))
+    expect(directories).toContain(basename(secondDirectory))
+    await expectOnlyReferencedSources(files)
+  })
+
   it('successful rebuilds keep the sources their code history needs and delete the rest, artifacts too', async () => {
     const { service, files, manager } = runtime()
     const installed = await service.install({ repository })

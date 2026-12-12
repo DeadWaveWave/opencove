@@ -1,6 +1,6 @@
-import type { CommandArgs, CommandContext, OptionSpec, RenderSpec } from '../core/command'
-import { usage } from '../core/errors'
+import type { CommandContext, OptionSpec, RenderSpec } from '../core/command'
 import { requireWorkerOperation } from '../core/operationDiscovery'
+import { projectForRead } from './tree'
 
 /** `space list --archived`: the records `space archive` saved, as the app's archive window lists. */
 export const archivedOption: OptionSpec = {
@@ -18,17 +18,11 @@ export const archivedRender: RenderSpec = {
   ],
 }
 
-export function archivedInput(o: CommandArgs['options']) {
-  if (o.project === undefined) {
-    usage('space list --archived needs a project: add --project <selector>.', undefined, [
-      'opencove project list',
-    ])
-  }
-  return { projectId: o.project }
-}
-
 export async function listArchived(ctx: CommandContext) {
   // An older Worker has no archive read: exit 5 before asking it.
   await requireWorkerOperation(ctx.invoke, 'space.listArchived')
-  return ctx.invoke('space.listArchived', archivedInput(ctx.options))
+  // The project as `space list` reads it: --project, the caller's, or the only one.
+  return ctx.invoke('space.listArchived', {
+    projectId: await projectForRead(ctx, 'space list --archived'),
+  })
 }

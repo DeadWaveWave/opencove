@@ -133,6 +133,65 @@ it('builds next commands that parse against the real registry', async () => {
   }
 })
 
+it.each([
+  {
+    argv: ['agent', 'tell', 'Helper', 'hello', 'there'],
+    next: "opencove agent prompt --node Helper --text 'hello there'",
+  },
+  {
+    argv: ['terminal', 'write', 'Shell', 'hello', 'world'],
+    next: "opencove terminal send --node Shell --text 'hello world'",
+  },
+  {
+    argv: ['node', 'rename', 'Progress', 'New', 'Title'],
+    next: "opencove node update --node Progress --title 'New Title'",
+  },
+  {
+    // A word beside the text option would compete with it: the target's help instead.
+    argv: ['agent', 'tell', 'Helper', '--text', 'hi', 'there'],
+    next: 'opencove agent prompt --help',
+  },
+])('joins the free text of a redirect into its option: $argv', async ({ argv, next }) => {
+  const f = fixture()
+  expect(await run(argv, f.io)).toBe(2)
+  expect(f.error().next).toEqual([next])
+})
+
+it('builds a next that parses for every redirect given multi-word free text', async () => {
+  for (const redirect of commandRedirects) {
+    const indexes = redirect.targets.flatMap(target =>
+      Object.values(target.from ?? {}).flatMap(sources =>
+        sources.filter((source): source is number => typeof source === 'number'),
+      ),
+    )
+    if (!indexes.length) {
+      continue
+    }
+    for (const guess of redirect.paths) {
+      // The word at the last index the redirect reads, then one more: "… hello there".
+      const words = Array.from({ length: Math.max(...indexes) }, (_, i) => `Word${i}`)
+      const argv = [...guess, ...words, 'hello', 'there']
+      const f = fixture()
+      expect(await run(argv, f.io), argv.join(' ')).toBe(2)
+      for (const line of f.error().next ?? []) {
+        if (line.endsWith('--help')) {
+          continue
+        }
+        const parsed = shellSplit(line).slice(1)
+        const command = resolveCommandPath(commands, parsed)
+        expect(command, line).toBeDefined()
+        const result = await parseCommand(parsed, command!, fixture({ OPENCOVE_ENV: '1' }).io)
+        // The free text stays one value, never split between an option and a slot.
+        const values = [...Object.values(result.options), ...result.positionals].flat()
+        expect(
+          values.some(value => String(value).endsWith('hello there')),
+          line,
+        ).toBe(true)
+      }
+    }
+  }
+})
+
 it('builds the redirect from positionals and falls back to help when a value is missing', async () => {
   const positional = fixture()
   expect(await run(['node', 'rename', 'Example', 'New name'], positional.io)).toBe(2)
@@ -529,6 +588,13 @@ it('opens a URL as a website, a directory as a folder and anything else as a doc
   expect((await guessError(['open', '--url', 'example.com'])).next).toEqual([
     'opencove node create website --url example.com',
   ])
+  // A UNC or device path is never stat'ed (on Windows that contacts the host): both answers.
+  for (const path of ['\\\\host\\share', '\\\\?\\C:\\src', '//host/share']) {
+    const next = (await guessError(['open', path])).next ?? []
+    expect(next, path).toHaveLength(2)
+    expect(next[0], path).toMatch(/^opencove node create folder /)
+    expect(next[1], path).toMatch(/^opencove node create document /)
+  }
 })
 
 it('suggests a near name only when it is plausible', async () => {
@@ -652,6 +718,11 @@ it('names which noun each answer of a bare verb is for', async () => {
   expect((await guessError(['read', 'Tests'])).message).toBe(
     '"opencove read" is not a command. Commands are "opencove <noun> <verb>": nodes: "opencove node get"; agents: "opencove agent read"; terminals: "opencove terminal read". Nothing was changed.',
   )
+  // Each answer is labelled by the noun of the command it names, not the redirect it came from.
+  expect((await guessError(['restart', 'Helper'])).message).toContain(
+    'agents: "opencove agent restart"',
+  )
+  expect((await guessError(['restart', 'Helper'])).message).not.toContain('nodes:')
 })
 
 it('keeps the nearest-name suggestion for a typo of a real root command', async () => {

@@ -27,7 +27,7 @@ Arrange the canvas
 
 Run things
   terminal run "<command>" --wait    Run in a visible terminal; returns the exit code
-  terminal list|get|read|wait|send|stop      worktree list|create|rename-branch|archive
+  terminal list|get|read|wait|send|stop|restart   worktree list|create|rename-branch|archive
   website list|get|update|navigate|reload|back|forward|stop
 
 Work with agents

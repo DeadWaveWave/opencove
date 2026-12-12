@@ -1,4 +1,4 @@
-import { BARE_WORD, DOUBLE_QUOTE_SPECIAL } from './shellWord'
+import { DOUBLE_QUOTE_SPECIAL, shellWord } from './shellWord'
 
 /** The shells a `next` command is rendered for. */
 export type ShellFlavour = 'posix' | 'powershell'
@@ -26,38 +26,62 @@ export function decodeShellWords(command: string): string[] | null {
   return words
 }
 
+/**
+ * One word as sh reads it (bare characters, '…', "…" and backslash escapes), accepted only when it
+ * is exactly how `shellWord` writes the value it decodes to.
+ */
 function readWord(command: string, start: number): { value: string; end: number } | null {
-  const first = command[start]
-  if (first === '"') {
-    const close = command.indexOf('"', start + 1)
-    const value = close < 0 ? '' : command.slice(start + 1, close)
-    const canonical =
-      value === '@self' || (value.includes("'") && !DOUBLE_QUOTE_SPECIAL.test(value))
-    return close < 0 || !canonical ? null : { value, end: close + 1 }
-  }
-  if (first === "'") {
-    // 'a' then any number of \'  'b' pieces: the POSIX form of a value with apostrophes.
-    const parts: string[] = []
-    let at = start
-    for (;;) {
+  let value = ''
+  let at = start
+  while (at < command.length && command[at] !== ' ') {
+    const char = command[at]
+    if (char === "'") {
       const close = command.indexOf("'", at + 1)
       if (close < 0) {
         return null
       }
-      parts.push(command.slice(at + 1, close))
+      value += command.slice(at + 1, close)
       at = close + 1
-      if (!command.startsWith("\\''", at)) {
-        return { value: parts.join("'"), end: at }
+    } else if (char === '"') {
+      const piece = doubleQuoted(command, at + 1)
+      if (!piece) {
+        return null
       }
+      value += piece.value
+      at = piece.end
+    } else if (char === '\\') {
+      if (at + 1 >= command.length) {
+        return null
+      }
+      value += command[at + 1]
       at += 2
+    } else {
+      value += char
+      at += 1
     }
   }
-  let end = start
-  while (end < command.length && command[end] !== ' ') {
-    end += 1
+  return shellWord(value) === command.slice(start, at) ? { value, end: at } : null
+}
+
+/** The inside of a double-quoted piece from `start` to its closing quote. */
+function doubleQuoted(command: string, start: number): { value: string; end: number } | null {
+  let value = ''
+  for (let at = start; at < command.length; at += 1) {
+    const char = command[at]
+    if (char === '"') {
+      return { value, end: at + 1 }
+    }
+    if (char === '$' || char === '`') {
+      return null
+    }
+    if (char === '\\' && '\\"$`'.includes(command[at + 1] ?? '')) {
+      at += 1
+      value += command[at]
+      continue
+    }
+    value += char
   }
-  const value = command.slice(start, end)
-  return BARE_WORD.test(value) ? { value, end } : null
+  return null
 }
 
 /** PowerShell reads U+2018-U+201B as apostrophes too. */

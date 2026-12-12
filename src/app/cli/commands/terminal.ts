@@ -120,14 +120,14 @@ const runCommand = defineCommand({
   path: ['terminal', 'run'],
   summary: 'Run a command in a new terminal window, optionally waiting for it',
   description:
-    'The command runs in your shell (-lc) and the window stays after it ends. Returns once started; --wait adds outputTail, --until "output:<regex>" adds matched (null if it ended first). Exit 0 when it exited 0 or matched, 1 otherwise; after a timeout (124) it keeps running.',
+    'Runs in your shell (-lc); the window stays after it ends. After -- every word is the command. Returns once started; --wait adds outputTail, --until "output:<regex>" adds matched (null if it ended). Exit 0 when it exited 0 or matched, else 1; after a timeout (124) it keeps running.',
   connect: true,
   mutation: true,
   operation: 'node.create',
   targetSpace: 'required',
   currentContainer: true,
   quietIdPath: 'node.id',
-  positionals: [{ name: 'command', required: true }],
+  positionals: [{ name: 'command', required: true, freeText: true }],
   options: {
     ...locatorOptions,
     space: { ...locatorOptions.space, defaultSelfUnless: ['root-canvas'] },

@@ -14,7 +14,7 @@ export const agentPromptCommand = defineCommand({
   operation: 'agent.prompt',
   usage:
     '--node <target> [--wait [--read]] (<text> | --text <text> | --text-file <path|->) [options]',
-  positionals: [{ name: 'text' }],
+  positionals: [{ name: 'text', freeText: true }],
   summary: 'Send a prompt to an agent window OpenCove launched',
   description: [
     'Waiting, unknown and unsupported sessions refuse; a working agent is steered unless --if-busy refuse. A draft typed in the window may be sent with it: check agent read --screen first. Prompt rules: opencove help access.',

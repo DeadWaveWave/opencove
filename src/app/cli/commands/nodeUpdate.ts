@@ -128,9 +128,9 @@ function assertOptionsApply(kind: string, given: Record<string, unknown>, nodeId
 
 export const nodeUpdateCommand = defineCommand({
   path: ['node', 'update'],
-  summary: 'Change any node: title, content, geometry or color',
+  summary: 'Change a node: title, content, geometry or color',
   description:
-    'Kinds: note --text; task --requirement --priority --status --tag --clear-tags; website --url --pinned --session-mode --profile. Several nodes: only --color, --width, --height, --pinned. Coordinates never change membership.',
+    'Kinds: note --text; task --requirement --priority --status --tag --clear-tags; website --url --pinned --session-mode --profile. Several nodes: only --color, --width, --height, --pinned. Coordinates never change membership. Not for image, role or plugin nodes.',
   examples: [
     'opencove node update node-123 --title Review',
     'opencove node update Review --status doing --priority high',

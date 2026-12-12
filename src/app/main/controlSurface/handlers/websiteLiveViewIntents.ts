@@ -77,13 +77,20 @@ export function registerWebsiteLiveViewIntents(
   return {
     dispatch: async (intent, caller) => {
       const request = requests.open(intent.nodeId, 'every', caller)
-      request.notified(
-        deps.publishSyncEvent?.({
-          type: 'website.liveView',
-          requestId: request.requestId,
-          ...intent,
-        }) ?? 0,
-      )
+      let notified: number
+      try {
+        notified =
+          deps.publishSyncEvent?.({
+            type: 'website.liveView',
+            requestId: request.requestId,
+            ...intent,
+          }) ?? 0
+      } catch (error) {
+        // A request that was never broadcast never settles: release the caller's slot.
+        request.expire()
+        throw error
+      }
+      request.notified(notified)
       return await request.settle({
         claimWindowMs: deps.websiteLiveViewWindows?.answerMs ?? ANSWER_WINDOW_MS,
         outcomeWindowMs: deps.websiteLiveViewWindows?.outcomeMs ?? OUTCOME_WINDOW_MS,

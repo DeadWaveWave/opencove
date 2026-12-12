@@ -125,7 +125,10 @@ export const eventsCommand = defineCommand({
       usage('--until-each-turn requires at least one explicit --node.')
     }
     if (nodes.length > 1 && !o['until-each-turn']) {
-      usage('Repeated --node requires --until-each-turn.')
+      // The nodes may be bare words ("opencove events Helper Reviewer"): never "repeated".
+      usage(
+        `"opencove events" got ${nodes.length} targets: ${nodes.join(', ')}; several need --until-each-turn.`,
+      )
     }
     if (o['until-each-turn'] && o.type && !(o.type as string[]).includes('agent.turn_completed')) {
       usage('--until-each-turn requires agent.turn_completed in --type.')

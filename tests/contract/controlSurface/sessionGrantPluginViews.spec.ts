@@ -23,16 +23,20 @@ const state = {
   settings: {},
   workspaces: [project('own', 'own-plugin'), project('foreign', 'foreign-plugin')],
 }
-const VIEW_NODES: Record<string, string> = {
-  'own-view': 'own-plugin',
-  'foreign-view': 'foreign-plugin',
+/** Open views: canvas views belong to a node; sidebar and preview views only to a project. */
+const VIEWS: Record<string, { nodeId: string | null; projectId: string | null }> = {
+  'own-view': { nodeId: 'own-plugin', projectId: 'own' },
+  'foreign-view': { nodeId: 'foreign-plugin', projectId: 'foreign' },
+  'own-sidebar': { nodeId: null, projectId: 'own' },
+  'foreign-sidebar': { nodeId: null, projectId: 'foreign' },
+  'loose-sidebar': { nodeId: null, projectId: null },
 }
 
 function setup() {
   const closeView = vi.fn(async () => {})
   const setViewTitle = vi.fn()
   const manager = {
-    viewNodeId: (viewId: string) => VIEW_NODES[viewId] ?? null,
+    viewTarget: (viewId: string) => VIEWS[viewId] ?? null,
     closeView,
     setViewTitle,
   } as unknown as PluginInstallationManager
@@ -96,6 +100,35 @@ it.each(OPERATIONS)(
       ['collaborator', 'own-view'],
       ['operator', 'foreign-view'],
       ['person', 'foreign-view'],
+    ] as const) {
+      const t = setup()
+      expect(await t.call(level, id, { ...payload, viewId }), `${level} ${viewId}`).toMatchObject({
+        ok: true,
+      })
+    }
+  },
+)
+
+it.each(OPERATIONS)(
+  '%s resolves a view without a node to its project: another project or none is refused below Operator',
+  async (id, payload) => {
+    for (const viewId of ['foreign-sidebar', 'loose-sidebar']) {
+      const t = setup()
+      expect(await t.call('collaborator', id, { ...payload, viewId }), viewId).toMatchObject({
+        ok: false,
+        error: {
+          code: 'common.forbidden',
+          details: { reason: 'project_mismatch', operationId: id },
+        },
+      })
+      expect(t.closeView).not.toHaveBeenCalled()
+      expect(t.setViewTitle).not.toHaveBeenCalled()
+    }
+    for (const [level, viewId] of [
+      ['collaborator', 'own-sidebar'],
+      ['operator', 'foreign-sidebar'],
+      ['operator', 'loose-sidebar'],
+      ['person', 'loose-sidebar'],
     ] as const) {
       const t = setup()
       expect(await t.call(level, id, { ...payload, viewId }), `${level} ${viewId}`).toMatchObject({

@@ -4,6 +4,7 @@ import { shellWord } from '../../../../shared/utils/shellWord'
 import { planCreateSpacePushAway } from '../../domain/spaceCreatePushAway'
 import { computeSpaceRectFromNodes } from '../../domain/workspaceSpaceLayout'
 import { planNodeMove } from './nodeControlMove'
+import { pushedBystanders } from './nodePlacementPushAway'
 import {
   replaceNodeControlWorkspace,
   type NodeControlAppState,
@@ -81,8 +82,11 @@ export function planSpaceGroup(options: {
   const grouped = state.workspaces.find(candidate => candidate.id === workspace.id)!
   // Like Create Space in OpenCove: the new Space stays where it was drawn and pushes every
   // non-member node and every other Space out of its way, to the right.
-  const { workspace: after, pushed } = pushAwayFromNewSpace(grouped, space.id)
+  const after = pushAwayFromNewSpace(grouped, space.id)
   state = replaceNodeControlWorkspace(state, after)
+  // One diff for the whole command: the move step may already have pushed something, and what
+  // was pushed twice reports where it was before the command, not an intermediate position.
+  const pushed = pushedBystanders(workspace, after, space.id, new Set(nodeIds))
   const command = [
     `opencove space create --name ${shellWord(space.name)}`,
     ...nodeIds.map(id => `--move ${id}`),
@@ -117,7 +121,7 @@ export function planSpaceGroup(options: {
 function pushAwayFromNewSpace(
   workspace: NodeControlWorkspace,
   spaceId: string,
-): { workspace: NodeControlWorkspace; pushed: PushedBystander[] } {
+): NodeControlWorkspace {
   const plan = planCreateSpacePushAway({
     spaces: workspace.spaces,
     nodes: workspace.nodes.map(node => ({
@@ -126,37 +130,19 @@ function pushAwayFromNewSpace(
     })),
     newSpaceId: spaceId,
   })
-  const pushed: PushedBystander[] = []
   const spaces = workspace.spaces.map(space => {
     const rect = plan.spaceRects.get(space.id)
     if (!rect || !space.rect || (rect.x === space.rect.x && rect.y === space.rect.y)) {
       return space
     }
-    pushed.push({
-      id: space.id,
-      kind: 'space',
-      title: space.name,
-      from: { x: space.rect.x, y: space.rect.y },
-      to: { x: rect.x, y: rect.y },
-    })
     return { ...space, rect }
   })
-  const owned = new Set(workspace.spaces.flatMap(space => space.nodeIds))
   const nodes = workspace.nodes.map(node => {
     const position = plan.nodePositions.get(node.id)
     if (!position || (position.x === node.position.x && position.y === node.position.y)) {
       return node
     }
-    if (!owned.has(node.id)) {
-      pushed.push({
-        id: node.id,
-        kind: 'node',
-        title: node.title,
-        from: { ...node.position },
-        to: position,
-      })
-    }
     return { ...node, position }
   })
-  return { workspace: { ...workspace, spaces, nodes }, pushed }
+  return { ...workspace, spaces, nodes }
 }

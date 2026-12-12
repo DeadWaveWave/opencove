@@ -53,6 +53,7 @@ import type { TerminalAgentActivityEnvironmentService } from '../../../contexts/
 import { createStateRootApprover } from '../../../platform/persistence/sqlite/stateRootApproval'
 import { installGrantTargetGuard } from './grantTargetGuard'
 import { toNodeControlStateStore } from './handlers/nodeControlStateStore'
+import { killSessionConfirmed } from './handlers/sessionStop'
 
 export function registerControlSurfaceHandlers(
   controlSurface: ControlSurface,
@@ -221,11 +222,13 @@ export function registerControlSurfaceHandlers(
   installGrantTargetGuard(controlSurface, async () => ({
     ...toNodeControlStateStore(await deps.getPersistenceStore()),
     observeTerminalRun: terminalRuns.observe,
+    resolveMountProject: async mountId =>
+      (await deps.topology.resolveMountTarget({ mountId }))?.projectId ?? null,
   }))
   registerNodeControlHandlers(controlSurface, {
     terminalRuns,
     cleanupManagedSession: deps.cleanupUnreferencedSession,
-    killExactSession: id => deps.ptyRuntime.kill(id),
+    killExactSession: id => killSessionConfirmed(deps.ptyRuntime, id),
     agentSpawnRuntime: deps.agentSpawnRuntime
       ? { ...deps.agentSpawnRuntime, isSessionActive: id => deps.ptyStreamHub.isSessionActive(id) }
       : undefined,
@@ -239,7 +242,7 @@ export function registerControlSurfaceHandlers(
     terminalRuns,
     getPersistenceStore: deps.getPersistenceStore,
     approvedWorkspaces: deps.approvedWorkspaces,
-    killExactSession: id => deps.ptyRuntime.kill(id),
+    killExactSession: id => killSessionConfirmed(deps.ptyRuntime, id),
     closeWebsiteNode: deps.closeWebsiteNode,
     closePluginNode: nodeId => deps.plugins.closeNodeViews(nodeId),
   })

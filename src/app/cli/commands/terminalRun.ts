@@ -8,6 +8,8 @@ import type { GetSessionPresentationSnapshotResult } from '../../../shared/contr
 import type { CommandContext } from '../core/command'
 import { CliError } from '../core/errors'
 import { replayOutput } from '../core/screenReplay'
+import { renderShellCommand } from '../../../shared/utils/shellCommand'
+import { shellFlavour } from '../core/shellFlavour'
 
 export type TerminalNode = CanvasNodeDetailDto & { terminal: TerminalRunDto }
 
@@ -179,6 +181,9 @@ const WHOLE_OUTPUT: OutputBaseline = { count: 0, last: undefined }
 /**
  * The lines printed after the baseline was taken. The history is capped, so once it is full the
  * baseline's last line is found again by content; a rewritten last line counts as new output.
+ * When a full history no longer holds that line, which lines are new is unknown: none answers
+ * (never an earlier run's output). The wait moves its baseline on after every read, so this
+ * needs more than a whole history of output between two reads.
  */
 function linesAfter(lines: string[], baseline: OutputBaseline, full: boolean): string[] {
   const { count, last } = baseline
@@ -191,8 +196,12 @@ function linesAfter(lines: string[], baseline: OutputBaseline, full: boolean): s
   if (!full) {
     return lines.slice(count - 1)
   }
-  return lines.slice(lines.lastIndexOf(last as string) + 1)
+  const at = lines.lastIndexOf(last as string)
+  return at < 0 ? [] : lines.slice(at + 1)
 }
+
+/** @internal */
+export const linesAfterForTests = linesAfter
 
 /**
  * Waits for a terminal by bounded polling of its run record (node.get), not the event stream.
@@ -219,11 +228,13 @@ export async function waitForTerminal(
 ) {
   const deadline = Date.now() + options.timeoutMs
   const heldSessionId = start.terminal.sessionId
+  // Prose on stderr names the command as the caller's shell reads it, like `next` does.
+  const resume = renderShellCommand(options.resumeCommand, shellFlavour(ctx.io.env ?? {}))
   if (options.announce && start.terminal.state === 'running') {
     // Printed before the wait, so a caller whose own time limit ends it still knows how to go on
     // without running the command a second time.
     ctx.io.stderr.write(
-      `Waiting for terminal ${start.id}. If interrupted, continue with: ${options.resumeCommand} (the command keeps running; do not run it again).\n`,
+      `Waiting for terminal ${start.id}. If interrupted, continue with: ${resume} (the command keeps running; do not run it again).\n`,
     )
   }
   let node = start
@@ -291,6 +302,8 @@ export async function waitForTerminal(
             outputTail: lines.slice(-OUTPUT_TAIL_LINES),
           }
         }
+        // These lines are read: the next read looks only at what comes after them.
+        baseline = { count: lines.length, last: lines.at(-1) }
       }
     } else if (node.terminal.state === 'exited') {
       return { ...terminalResult(node), outputTail: await outputTail(ctx, node) }
@@ -303,7 +316,7 @@ export async function waitForTerminal(
         'terminal.wait_timeout',
         124,
         'Timed out waiting for the terminal. It is still running and nothing was sent to it.',
-        `Keep waiting: ${options.resumeCommand}`,
+        `Keep waiting: ${resume}`,
         { reason: 'wait_timeout', next: [options.resumeCommand], lastKnown: terminalResult(node) },
       )
     }
@@ -316,7 +329,7 @@ export async function waitForTerminal(
         'cli.interrupted',
         130,
         'Terminal wait interrupted. The terminal keeps running.',
-        `Resume: ${options.resumeCommand}`,
+        `Resume: ${resume}`,
       )
     }
     interval = Math.min(POLL_MAX_MS, Math.round(interval * 1.5))

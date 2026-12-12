@@ -45,7 +45,44 @@ const HOSTILE = [
   "''",
   '"',
   'a+b',
+  "\\'; touch x #",
+  'ends in \\',
+  'a\\\\b',
+  "it's \\$x",
 ]
+
+/** Random strings over the characters that break shell quoting. */
+function hostileSamples(count: number): string[] {
+  const alphabet = ["'", '\\', '"', '$', '`', ' ', ';', '#', '\n', 'a', 'b']
+  let seed = 7
+  const random = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648
+    return seed / 2147483648
+  }
+  return Array.from({ length: count }, () =>
+    Array.from(
+      { length: Math.floor(random() * 9) },
+      () => alphabet[Math.floor(random() * alphabet.length)],
+    ).join(''),
+  )
+}
+
+/** The single-quoted pieces of a canonical word (outside them, \' is an escaped apostrophe). */
+function singleQuotedPieces(word: string): string[] {
+  const pieces: string[] = []
+  for (let index = 0; index < word.length; index += 1) {
+    if (word[index] === '\\') {
+      index += 1
+    } else if (word[index] === '"') {
+      index = word.indexOf('"', index + 1)
+    } else if (word[index] === "'") {
+      const close = word.indexOf("'", index + 1)
+      pieces.push(word.slice(index + 1, close))
+      index = close
+    }
+  }
+  return pieces
+}
 
 /** PowerShell's quoting rules, as its tokenizer applies them to one argument. */
 const PS_SINGLE = /['\u2018\u2019\u201a\u201b]/
@@ -117,6 +154,47 @@ describe('the canonical word', () => {
   })
 })
 
+describe('the canonical word over hostile strings', () => {
+  const samples = [...HOSTILE, ...hostileSamples(300)]
+
+  it("never puts a backslash inside single quotes (fish reads \\' and \\\\ there)", () => {
+    for (const value of samples) {
+      for (const piece of singleQuotedPieces(shellWord(value))) {
+        expect(piece, `${JSON.stringify(value)} → ${shellWord(value)}`).not.toContain('\\')
+      }
+    }
+  })
+
+  it('decodes back to the value', () => {
+    for (const value of samples) {
+      expect(decodeShellWords(`opencove x ${shellWord(value)}`)).toEqual(['opencove', 'x', value])
+    }
+  })
+
+  it.runIf(process.platform !== 'win32')('means the value in a real sh', () => {
+    for (const value of samples) {
+      expect(
+        execFileSync('sh', ['-c', `printf %s ${shellWord(value)}`], { encoding: 'utf8' }),
+      ).toBe(value)
+    }
+  })
+
+  const fish = spawnSync('fish', ['-c', 'exit 0']).status === 0
+  it.runIf(fish)('means the value in a real fish', () => {
+    for (const value of samples) {
+      expect(
+        execFileSync('fish', ['-c', `printf %s ${shellWord(value)}`], { encoding: 'utf8' }),
+      ).toBe(value)
+    }
+  })
+
+  it('renders a backslash run as a double-quoted piece', () => {
+    expect(shellWord('C:\\Users\\Review')).toBe('C:"\\\\"Users"\\\\"Review')
+    expect(shellWord("\\'; touch x #")).toBe(`"\\\\""'; touch x #"`)
+    expect(shellWord('ends in \\')).toBe(`'ends in '"\\\\"`)
+  })
+})
+
 describe('the strict decoder', () => {
   it.each([
     'opencove node get --node x; id',
@@ -172,19 +250,23 @@ describe('the PowerShell rendering', () => {
   })
 
   const pwsh = spawnSync('pwsh', ['-NoProfile', '-Command', 'exit 0']).status === 0
-  it.runIf(pwsh)('means the value in a real pwsh', () => {
-    for (const value of HOSTILE.filter(Boolean)) {
-      const out = execFileSync(
-        'pwsh',
-        [
-          '-NoProfile',
-          '-Command',
-          // A native command, as `opencove` is: PowerShell passes the word as one argument.
-          `& node -e 'process.stdout.write(process.argv[1])' ${powerShellWord(value)}`,
-        ],
-        { encoding: 'utf8' },
-      )
-      expect(out).toBe(value)
-    }
-  })
+  it.runIf(pwsh)(
+    'means the value in a real pwsh',
+    () => {
+      const values = HOSTILE.filter(Boolean)
+      // A native command, as `opencove` is: PowerShell passes the word as one argument. The word
+      // before it keeps node from reading a value such as -rf as its own option. One pwsh process
+      // for every value: starting pwsh takes most of a second.
+      const echo = `& node -e 'process.stdout.write(JSON.stringify(process.argv[2])+String.fromCharCode(10))' x`
+      const script = values.map(value => `${echo} ${powerShellWord(value)}`).join('\n')
+      const out = execFileSync('pwsh', ['-NoProfile', '-Command', script], { encoding: 'utf8' })
+      expect(
+        out
+          .trim()
+          .split('\n')
+          .map(line => JSON.parse(line)),
+      ).toEqual(values)
+    },
+    60_000,
+  )
 })

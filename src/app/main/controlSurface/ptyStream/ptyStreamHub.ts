@@ -264,6 +264,11 @@ export class PtyStreamHub {
     }
   }
 
+  /** A requested stop whose kill did not happen: the session's exit is its own again. */
+  public clearStopRequested(sessionId: string): void {
+    this.stopRequested.delete(sessionId)
+  }
+
   public forgetSession(sessionId: string): void {
     this.stopRequested.delete(sessionId)
     this.agentRuns.forget(sessionId)

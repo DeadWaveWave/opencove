@@ -47,6 +47,14 @@ function opensAsWebsite(args: LooseArgs): boolean {
   )
 }
 
+/**
+ * A UNC or device path (`\\host\share`, `\\?\C:\x`, `//host/share`): never stat'ed, since on
+ * Windows that contacts the host (and may authenticate or block); both answers are offered.
+ */
+function remotePath(path: string | undefined): boolean {
+  return path !== undefined && /^[\\/]{2}/.test(path)
+}
+
 function isDirectory(path: string | undefined): boolean {
   try {
     return path !== undefined && statSync(path).isDirectory()
@@ -388,11 +396,15 @@ const commandRedirects: readonly CommandRedirect[] = [
       },
       {
         path: ['node', 'create', 'folder'],
-        when: args => !opensAsWebsite(args) && isDirectory(args.positionals[0]),
+        when: args =>
+          !opensAsWebsite(args) &&
+          (remotePath(args.positionals[0]) || isDirectory(args.positionals[0])),
       },
       {
         path: ['node', 'create', 'document'],
-        when: args => !opensAsWebsite(args) && !isDirectory(args.positionals[0]),
+        when: args =>
+          !opensAsWebsite(args) &&
+          (remotePath(args.positionals[0]) || !isDirectory(args.positionals[0])),
       },
     ],
   },

@@ -5,7 +5,7 @@ import type { Command, OptionSpec } from './command'
 import type { CliIo } from './io'
 import { choiceMessage, CliError, usage } from './errors'
 import { applySelfDefaults, spaceLocatorGiven } from './selectors'
-import { takePositionalTarget, targetAliases } from './positionalTarget'
+import { extraWords, takePositionalTarget, targetAliases } from './positionalTarget'
 import { shellWord } from './shellWord'
 import { unknownOptionError } from './optionGuesses'
 export const globals: Record<string, OptionSpec> = {
@@ -177,18 +177,17 @@ export function parse(
       allowPositionals: true,
       tokens: true,
     })
-    const twice = oneTargetTwice(result, origin, aliases, path)
+    const multiple = new Set(Object.keys(specs).filter(key => specs[key].multiple))
+    const twice = oneTargetTwice(result, origin, aliases, path, multiple)
     const seen = new Set<string>()
     for (const token of result.tokens) {
       if (token.kind !== 'option') {
         continue
       }
       if (seen.has(token.name) && !specs[token.name]?.multiple && !twice.has(token.name)) {
-        usage(
-          `Option --${token.name} may only be specified once.`,
-          HELP_HINT,
-          commandHelpNext(path),
-        )
+        // Named as the caller spelled it ("--task" on "task done").
+        const spelled = /^--([^=]+)/.exec(origin[token.index]?.[0] ?? '')?.[1] ?? token.name
+        usage(`Option --${spelled} may only be specified once.`, HELP_HINT, commandHelpNext(path))
       }
       seen.add(token.name)
     }
@@ -237,6 +236,7 @@ function oneTargetTwice(
   origin: readonly (readonly string[])[],
   aliases: ReadonlyMap<string, string>,
   path: readonly string[],
+  multiple: ReadonlySet<string>,
 ): Set<string> {
   const twice = new Set<string>()
   for (const target of new Set(aliases.values())) {
@@ -250,22 +250,34 @@ function oneTargetTwice(
         bySpelling.set(spelled, entry)
       }
     }
+    const distinct = new Set([...bySpelling.values()].flatMap(entry => entry.values))
+    const sets = [...bySpelling.values()].map(entry => [...new Set(entry.values)].sort().join('\0'))
+    const same = distinct.size === 1 || (multiple.has(target) && sets.every(set => set === sets[0]))
     if (bySpelling.size < 2) {
+      // One spelling: a repeat is the ordinary "only once" check (or a multiple option's list).
       continue
     }
-    const sets = [...bySpelling.values()].map(entry => [...new Set(entry.values)].sort().join('\0'))
-    if (sets.some(set => set !== sets[0])) {
+    if (!same) {
       const names = [...bySpelling.keys()].map(name => `--${name}`)
-      const given = [...bySpelling.values()].flatMap(entry => entry.values)
       const next = [...bySpelling.keys()].map(keep => {
+        // Keep one spelling, each of its values once.
+        const seenValues = new Set<string>()
         const drop = new Set(
-          [...bySpelling].filter(([name]) => name !== keep).flatMap(([, entry]) => entry.at),
+          [...bySpelling].flatMap(([name, entry]) =>
+            entry.at.filter((_, i) => {
+              if (name !== keep || seenValues.has(entry.values[i])) {
+                return true
+              }
+              seenValues.add(entry.values[i])
+              return false
+            }),
+          ),
         )
         const words = callerWords(origin.filter((_, index) => !drop.has(index)).flat())
         return ['opencove', ...words.map(shellWord)].join(' ')
       })
       usage(
-        `${names.join(' and ')} both name the target of "opencove ${path.join(' ')}" but differ: ${[...new Set(given)].join(', ')}. Nothing was changed.`,
+        `${names.join(' and ')} both name the target of "opencove ${path.join(' ')}" but differ: ${[...distinct].join(', ')}. Nothing was changed.`,
         'Name the target once; each next command keeps one of them.',
         next,
       )
@@ -336,7 +348,12 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
   }
   // "node get Progress" is "node get --node Progress"; the word counts as an explicit option.
   const taken = values.help ? undefined : takePositionalTarget(command, parsed, values)
-  const positionals = parsed.positionals.slice(command.path.length + (taken?.words ?? 0))
+  const positionals =
+    taken?.slots ?? parsed.positionals.slice(command.path.length + (taken?.words ?? 0))
+  if (!values.help && !taken?.slots && positionals.length > (command.positionals?.length ?? 0)) {
+    // Words nothing reads are named, never dropped silently, before any other complaint.
+    extraWords(command, parsed, taken?.words ?? 0)
+  }
   if (!values.help) {
     applySelfDefaults(values, command, io.env)
   }

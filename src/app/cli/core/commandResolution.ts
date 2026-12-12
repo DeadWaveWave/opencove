@@ -144,12 +144,28 @@ export function targetCommand(
   }
   const usedOptions = new Set<string>()
   const usedWords = new Set<number>()
+  // The last word the redirect reads into a free-text option takes the words after it too:
+  // "agent tell Helper hello there" is --text 'hello there'.
+  const lastWord = Math.max(
+    -1,
+    ...Object.values(target.from ?? {}).flatMap(sources =>
+      sources.filter((source): source is number => typeof source === 'number'),
+    ),
+  )
   const valuesOf = (name: string): readonly (string | true)[] | false | undefined => {
     for (const source of target.from?.[name] ?? [name]) {
       if (typeof source === 'number') {
         if (args.positionals[source] !== undefined) {
-          usedWords.add(source)
-          return [args.positionals[source]]
+          const spec = command.options?.[name]
+          const text =
+            source === lastWord &&
+            spec?.type === 'string' &&
+            !spec.multiple &&
+            !spec.selector &&
+            !spec.choices
+          const words = text ? args.positionals.slice(source) : [args.positionals[source]]
+          words.forEach((_, i) => usedWords.add(source + i))
+          return [words.join(' ')]
         }
       } else if (args.negated.has(source)) {
         usedOptions.add(source)
@@ -214,7 +230,13 @@ export function targetCommand(
   const slots = command.positionals ?? []
   if (
     free.length > slots.length ||
-    slots.some((slot, i) => slot.required && free[i] === undefined)
+    slots.some((slot, i) => slot.required && free[i] === undefined) ||
+    // A slot filled beside its own option ("--text hi there") would compete with it.
+    slots.some(
+      (slot, i) =>
+        free[i] !== undefined &&
+        (flags.includes(`--${slot.name}`) || flags.includes(`--${slot.name}-file`)),
+    )
   ) {
     return undefined
   }
@@ -531,10 +553,11 @@ export function unknownCommandError(
       distinct.length === 1
         ? distinct[0].message
         : `${distinct
-            .map(
-              answer =>
-                `${pluralOf(answer.noun) ?? answer.noun}: "${commandLine(answer.targets[0].path)}"`,
-            )
+            .map(answer => {
+              // "restart": the node verb's answer is "agent restart", labelled agents.
+              const noun = answer.targets[0].path[0] ?? answer.noun
+              return `${pluralOf(noun) ?? noun}: "${commandLine(answer.targets[0].path)}"`
+            })
             .join('; ')}.`
     return usageRedirect(
       words.slice(0, 1),

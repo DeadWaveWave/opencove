@@ -10,19 +10,23 @@ export type GrantWriteOperationId = {
 /**
  * Where an operation's targets are in its (validated) payload. A path is dot-separated; an array
  * on the way contributes each element. `node`, `space` and `session` ids are resolved to the
- * project that holds them; `project` ids are projects.
+ * project that holds them; `project` ids are projects; `mount` ids are resolved to the project the
+ * mount belongs to (a remote mount is reachable through no approved folder of the caller's own).
  */
 export type GrantTargetFields = {
   readonly node?: readonly string[]
   readonly space?: readonly string[]
   readonly project?: readonly string[]
   readonly session?: readonly string[]
+  readonly mount?: readonly string[]
 }
 
 /** Not a canvas target; the reason says what governs the operation instead. */
 export type GrantNoProjectTarget = { readonly none: string }
 
 const FILES = 'its target is a file or folder, governed by the approved folders, not a project'
+/** A file write in a mount: the mount's project is the target, the approved folders still apply. */
+const MOUNT = { mount: ['mountId'] } as const
 const SPAWN = 'runtime creation is admitted only through node.create, which is checked'
 const VIEW = 'its target is an open plugin view handle, not a canvas node'
 
@@ -41,23 +45,23 @@ export const GRANT_WRITE_TARGETS = {
     project: ['target.locator.projectId'],
   },
   'filesystem.copyEntry': { none: FILES },
-  'filesystem.copyEntryInMount': { none: FILES },
+  'filesystem.copyEntryInMount': MOUNT,
   'filesystem.createDirectory': { none: FILES },
-  'filesystem.createDirectoryInMount': { none: FILES },
+  'filesystem.createDirectoryInMount': MOUNT,
   'filesystem.deleteEntry': { none: FILES },
-  'filesystem.deleteEntryInMount': { none: FILES },
+  'filesystem.deleteEntryInMount': MOUNT,
   'filesystem.moveEntry': { none: FILES },
-  'filesystem.moveEntryInMount': { none: FILES },
+  'filesystem.moveEntryInMount': MOUNT,
   'filesystem.renameEntry': { none: FILES },
-  'filesystem.renameEntryInMount': { none: FILES },
+  'filesystem.renameEntryInMount': MOUNT,
   'filesystem.writeFileText': { none: FILES },
-  'filesystem.writeFileTextInMount': { none: FILES },
+  'filesystem.writeFileTextInMount': MOUNT,
   'gitWorktree.create': { none: FILES },
-  'gitWorktree.createInMount': { none: FILES },
+  'gitWorktree.createInMount': MOUNT,
   'gitWorktree.remove': { none: FILES },
-  'gitWorktree.removeInMount': { none: FILES },
+  'gitWorktree.removeInMount': MOUNT,
   'gitWorktree.renameBranch': { none: FILES },
-  'gitWorktree.renameBranchInMount': { none: FILES },
+  'gitWorktree.renameBranchInMount': MOUNT,
   'node.convert': { node: ['nodeId'] },
   'node.create': {
     project: ['projectId', 'space.projectId'],
@@ -124,6 +128,7 @@ export type GrantTargetIds = {
   space: string[]
   project: string[]
   session: string[]
+  mount: string[]
 }
 
 /** The ids a payload targets, by kind; empty for an operation without a project target. */
@@ -132,12 +137,13 @@ export function grantTargetIds(id: string, payload: unknown): GrantTargetIds {
   const read = (paths: readonly string[] | undefined) =>
     (paths ?? []).flatMap(path => valuesAt(payload, path.split('.')))
   if (!fields || 'none' in fields) {
-    return { node: [], space: [], project: [], session: [] }
+    return { node: [], space: [], project: [], session: [], mount: [] }
   }
   return {
     node: read(fields.node),
     space: read(fields.space),
     project: read(fields.project),
     session: read(fields.session),
+    mount: read(fields.mount),
   }
 }

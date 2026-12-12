@@ -24,10 +24,14 @@ How the Collaborator rules apply:
 - **Own project, however a Space is named.** A Space named without a project (`--space Review`,
   `--space-name`, `--worker --branch`, `--worker --path`) is looked up in the caller's own
   project first; a Space found only in another project is refused (`project_mismatch`). Plugin
-  window operations (`plugin.view.close`, `plugin.view.setTitle`) follow the same rule.
+  window operations (`plugin.view.close`, `plugin.view.setTitle`) follow the same rule; a view
+  with no canvas node (a sidebar or preview) is checked by its project. File and Git worktree
+  writes in a mount (the `*InMount` operations) follow it too: the mount must belong to the
+  caller's own project.
 - **Sessions no window owns.** `session kill`, and an `agent.prompt` call addressed by session
   id (`api call`), on a session that no canvas window owns are refused, because its project and creator cannot be known. The
-  caller's own session is always its own.
+  same holds for a node id that no saved agent or terminal window owns. The caller's own
+  session is always its own.
 - **A session counts as live** unless the runtime shows it ended, so the end-session rule also
   covers sessions OpenCove cannot observe. `space archive --dry-run` answers that rule exactly as
   the real run does. When the app state cannot be read, the call fails with
@@ -42,7 +46,10 @@ bound by the creation-tree rule: it ends and restarts any session in its own pro
 acts at Collaborator (writes only in its own project) and types only into terminals it started.
 "Hosts an agent" has one meaning for every rule: an agent window, or a terminal whose agent run
 state is anything but exited (unknown included); when OpenCove cannot tell, the terminal counts
-as hosting an agent and gets no exemption. New installs start at Operator; existing installs stay at Collaborator until the
+as hosting an agent and gets no exemption. A terminal whose agent activity OpenCove cannot
+observe (a WSL terminal, a shell other than an interactive bash or zsh, a terminal whose
+activity setup failed, or one the Worker did not start itself) is treated as possibly hosting
+an agent. New installs start at Operator; existing installs stay at Collaborator until the
 user changes it.
 
 The level applies to a terminal that hosts an agent: an agent window, or a plain terminal
@@ -70,14 +77,16 @@ person does it. It never suggests another credential. `details.reason` says why:
 
 A stop that a remote Worker did not confirm is reported, never assumed: `session kill` fails
 with `terminal.kill_failed` (the session may still run), and `node delete` / `agent stop` rows
-say `session: "stop_failed"`.
+say `session: "stop_failed"` (the window is still closed). Stopping a session that already
+ended changes nothing and succeeds.
 
 ## Resume ids stay with the person
 
 An agent never reads a provider's resume id. Where a person sees `resumeSessionId`, an agent's
 result says `resumable: true|false`: `agent read`, `session get`, `session final`, the task's
 recorded agent sessions and `agent.listSessions` rows. Agents cannot launch with a resume id
-either.
+either. The guarantee covers these structured fields; terminal text a provider prints (an exit
+banner in the screen or scrollback) is not rewritten.
 
 ## What each class of operation covers
 

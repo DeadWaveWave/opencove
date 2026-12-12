@@ -94,7 +94,10 @@ bare word is the content where the command requires exactly one:
 `opencove agent prompt Reviewer "Check the diff"`, `opencove note append Progress "Done"`,
 `opencove website navigate Docs https://example.com/`. Elsewhere a second word is never
 guessed: the usage error's `next` holds your command with the word under each option it
-fits (`note update Progress "…"` offers `--text` and `--title`). On
+fits (`note update Progress "…"` offers `--text` and `--title`). Order does not matter
+(`note append --node Progress "Done"` runs too); more bare words than the command reads are
+never dropped: the refusal's `next` keeps every word, the text joined and quoted, or names the
+word it leaves out. On
 `task`, `note`, `website`, `terminal` and `agent`, `--<noun>` and `--node` are the same
 option (`task get --task Docs` is `task get --node Docs`); giving both with different
 values is a usage error (exit 2). Values with spaces need quotes. Several matches exit 6

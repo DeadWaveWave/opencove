@@ -61,7 +61,7 @@ function create(w: NodeControlWorkspace, spaceId: string, kind: ManagedCanvasNod
   const target = w.spaces.find(item => item.id === spaceId)!
   const placed = resolvePlacement({ workspace: w, space: target, kind, bucket: 'regular' })
   const created = node(id, { ...placed.placement, ...placed.size }, kind)
-  const next = workspaceWithNode(w, created, spaceId, false, true)
+  const next = workspaceWithNode(w, created, spaceId, true)
   // I1: no new overlap, no newly covered node, members inside their Space.
   expect(findShownSiblingOverlaps(w, next)).toEqual([])
   expect(findNewlyCoveredNodes(w, next)).toEqual([])

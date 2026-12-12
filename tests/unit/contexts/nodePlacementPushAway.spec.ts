@@ -4,15 +4,19 @@ import { convertNodeForNodeControl } from '../../../src/contexts/workspace/appli
 import { moveNodesForNodeControl } from '../../../src/contexts/workspace/application/nodeControl/nodeControlMove'
 import type { NodeControlWorkspace } from '../../../src/contexts/workspace/application/nodeControl/nodeControlState'
 import type { MoveNodesInput } from '../../../src/shared/contracts/dto'
+import { pushedBystanders } from '../../../src/contexts/workspace/application/nodeControl/nodePlacementPushAway'
 import { fixture } from './nodeControlNear.helpers'
 import {
   boxNote,
   cell,
+  comparablePushed,
   expectBesideSpace,
   expectCleanPlacement,
   filling,
   fullGrid,
   gridSpace,
+  oracleBranch,
+  oracleExpectedPushed,
 } from './nodePlacementPushAway.helpers'
 
 function gridFixture(rows = 3, cols = 3) {
@@ -208,5 +212,48 @@ describe('explicit coordinates are unchanged', () => {
       }),
     ).rejects.toMatchObject({ details: { reason: 'inside_other_space', spaceId: 'r1c2' } })
     expect(f.workspace()).toEqual(before)
+  })
+})
+
+describe('pushed lists bystanders only', () => {
+  it('a rect-less source Space that lost its leftmost member is not pushed; the pushed neighbour is', async () => {
+    const f = gridFixture()
+    const w = f.workspace()
+    // r0c0 has no stored rectangle and two members side by side; the left one moves out.
+    const source = w.spaces.find(space => space.id === 'r0c0')!
+    source.rect = null
+    w.nodes = w.nodes.filter(node => node.id !== 'r0c0-note')
+    w.nodes.push(boxNote('left', { x: 24, y: 24, width: 200, height: 150 }))
+    w.nodes.push(boxNote('right', { x: 300, y: 24, width: 200, height: 150 }))
+    source.nodeIds = ['left', 'right']
+    const before = f.snapshot()
+    const result = await f.move({ nodeIds: ['left'], to: { kind: 'space', spaceId: 'r1c1' } })
+    const after = f.workspace()
+    expect(result.pushed.map(item => item.id)).not.toContain('r0c0')
+    expect(result.pushed.length).toBeGreaterThan(0)
+    expect(comparablePushed(result.pushed)).toEqual(
+      oracleExpectedPushed(before, after, oracleBranch(after, 'r1c1'), new Set(['left'])),
+    )
+  })
+
+  it('pushedBystanders compares a rect-less Space over the members it keeps', () => {
+    const f = gridFixture(1, 2)
+    const before = f.snapshot()
+    const source = before.spaces.find(space => space.id === 'r0c0')!
+    source.rect = null
+    before.nodes = before.nodes.filter(node => node.id !== 'r0c0-note')
+    before.nodes.push(boxNote('left', { x: 24, y: 24, width: 200, height: 150 }))
+    before.nodes.push(boxNote('right', { x: 300, y: 24, width: 200, height: 150 }))
+    source.nodeIds = ['left', 'right']
+    // After: "left" joined r0c1 (the destination), which pushed nothing but a loose note.
+    before.nodes.push(boxNote('loose', { x: 0, y: 1000, width: 100, height: 100 }))
+    const after = structuredClone(before)
+    after.spaces.find(space => space.id === 'r0c0')!.nodeIds = ['right']
+    after.spaces.find(space => space.id === 'r0c1')!.nodeIds.push('left')
+    after.nodes.find(node => node.id === 'left')!.position = { x: 700, y: 300 }
+    after.nodes.find(node => node.id === 'loose')!.position = { x: 0, y: 1200 }
+    expect(pushedBystanders(before, after, 'r0c1', new Set(['left']))).toEqual([
+      { id: 'loose', kind: 'node', title: 'loose', from: { x: 0, y: 1000 }, to: { x: 0, y: 1200 } },
+    ])
   })
 })

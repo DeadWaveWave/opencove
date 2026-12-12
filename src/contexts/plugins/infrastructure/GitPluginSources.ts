@@ -188,6 +188,7 @@ export class GitPluginSources implements PluginDistributionPort {
       ) {
         // The refusal says the checkout is kept, so a stored record keeps naming it.
         candidate.status = 'failed'
+        candidate.retained = true
         candidate.error = `Source HEAD changed while preparing update; candidate retained at ${candidate.directory}.`
         await this.save(candidate)
         throw new RetainedCandidateError(candidate.error)
@@ -262,7 +263,12 @@ export class GitPluginSources implements PluginDistributionPort {
         }
       }
       const newestFailed = new Map<string, { candidate: PluginGitCandidate; time: number }>()
-      for (const item of stored.filter(entry => entry.candidate.status === 'failed')) {
+      // A candidate a refusal promised to keep is never pruned and never displaces the newest
+      // ordinary failure.
+      const failed = stored.filter(
+        entry => entry.candidate.status === 'failed' && !entry.candidate.retained,
+      )
+      for (const item of failed) {
         const key = `${item.candidate.source.repository}\0${item.candidate.source.packageDirectory}`
         const current = newestFailed.get(key)
         if (
@@ -278,7 +284,7 @@ export class GitPluginSources implements PluginDistributionPort {
         const obsolete =
           candidate.status === 'published'
             ? !keep.has(candidate.id)
-            : candidate.status === 'failed' && !kept.has(candidate.id)
+            : candidate.status === 'failed' && !candidate.retained && !kept.has(candidate.id)
         if (obsolete) {
           await rm(join(this.root, 'candidates', `${candidate.id}.json`), { force: true })
         } else {

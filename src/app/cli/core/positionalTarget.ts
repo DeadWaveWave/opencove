@@ -1,5 +1,5 @@
 import { callerWords } from './callerWords'
-import type { Command, OptionSpec } from './command'
+import type { Command, OptionSpec, PositionalSpec } from './command'
 import { usage } from './errors'
 import { shellWord } from './shellWord'
 import { commandWrites } from './commandWrites'
@@ -67,8 +67,24 @@ export function primaryTarget(command: Command): string | undefined {
   return command.positionals?.length ? undefined : targetOption(command)
 }
 
+/**
+ * The caller's line with some of its words replaced (origin index → words). Options never land
+ * after `--`: a replaced word that sat after it moves before it, and a `--` with nothing left
+ * after it is dropped.
+ */
 function line(parsed: ParsedTokens, replace: Map<number, string[]>) {
-  const words = callerWords(parsed.origin.flatMap((tokens, index) => replace.get(index) ?? tokens))
+  const end = parsed.tokens.find(token => token.kind === 'option-terminator')?.index
+  const before: string[] = []
+  const after: string[] = []
+  parsed.origin.forEach((tokens, index) => {
+    const words = replace.get(index) ?? tokens
+    if (end === undefined || index < end) {
+      before.push(...words)
+    } else if (index > end) {
+      ;(replace.has(index) ? before : after).push(...words)
+    }
+  })
+  const words = callerWords(after.length ? [...before, '--', ...after] : before)
   return ['opencove', ...words.map(shellWord)].join(' ')
 }
 
@@ -98,45 +114,118 @@ function freeWords(command: Command, parsed: ParsedTokens): Positional[] {
     .slice(command.path.length)
 }
 
+/** Words a caller puts after a stream command out of habit ("events watch"). */
+const STREAM_VERBS: ReadonlySet<string> = new Set(['watch', 'tail', 'follow', 'stream'])
+
+/** What the free words after the command path still have to fill. */
+interface WordNeeds {
+  /** The target option a bare word names, when the caller did not write it. */
+  target?: string
+  /** The one free-text option the command still requires ("note append" its --text). */
+  value?: string
+  /** The command's own slots that no option filled. */
+  slots: PositionalSpec[]
+  /** How many words that reads. */
+  count: number
+}
+
+function wordNeeds(command: Command, parsed: ParsedTokens): WordNeeds {
+  const key = primaryTarget(command)
+  if (key !== undefined) {
+    const target = key in parsed.values ? undefined : key
+    const value = requiredValue(command, parsed)
+    return { target, value, slots: [], count: (target ? 1 : 0) + (value ? 1 : 0) }
+  }
+  const selectors = Object.entries(command.options ?? {}).filter(
+    ([, spec]) => spec.required && spec.selector,
+  )
+  const target =
+    selectors.length === 1 && !(selectors[0][0] in parsed.values) ? selectors[0][0] : undefined
+  const slots = (command.positionals ?? []).filter(slot => !given(parsed, slot.name))
+  return { target, slots, count: slots.length + (target ? 1 : 0) }
+}
+
+/** The words of a free-text value, joined as the caller would have quoted them. */
+function joined(words: readonly Positional[]): string {
+  return words.map(word => word.value).join(' ')
+}
+
+/** "its target and its text": what each bare word is read as. */
+function readings(needs: WordNeeds): string[] {
+  return [
+    ...(needs.target ? ['its target'] : []),
+    ...(needs.value ? [`its ${needs.value}`] : []),
+    ...needs.slots.map(slot => `its ${slot.name}`),
+  ]
+}
+
+function countWords(count: number): string {
+  return count === 1 ? 'one bare word' : count === 2 ? 'two bare words' : `${count} bare words`
+}
+
 /**
  * Words that directly follow the value of a free-text or name option ("--title README reader")
- * where the command has no slot for them: refused with the quoted command, never guessed. A
- * value from a fixed list, an ID or a number cannot have lost a word.
+ * where the command reads fewer words than it got: refused with the quoted command, never
+ * guessed. A value from a fixed list, an ID or a number cannot have lost a word, and a selector
+ * value takes no word while the command still needs one for its text.
  */
-function unquotedValue(command: Command, parsed: ParsedTokens, target: string | undefined) {
+function unquotedValue(command: Command, parsed: ParsedTokens, needs: WordNeeds) {
   const words = freeWords(command, parsed)
-  const stray = target ? words : words.slice(command.positionals?.length ?? 0)
-  if (!stray.length) {
-    return
+  const extra = words.length - needs.count
+  for (const [i, token] of parsed.tokens.entries()) {
+    const spec = token.kind === 'option' ? command.options?.[token.name] : undefined
+    if (token.kind !== 'option' || token.value === undefined || !spec) {
+      continue
+    }
+    const glues = isFreeText(token.name, spec) || (spec.selector && !spec.multiple && !needs.value)
+    const run: Positional[] = []
+    for (let at = i + 1; parsed.tokens[at]?.kind === 'positional'; at += 1) {
+      run.push(parsed.tokens[at] as Positional)
+    }
+    const following = run.filter(word => words.includes(word))
+    // More words follow than are extra: the first ones continue the value, the rest still fill
+    // what the command reads, unless an open text slot takes them ("terminal run").
+    const stray =
+      following.length > extra && extra > 0 && !needs.slots.some(slot => slot.freeText)
+        ? following.slice(0, extra)
+        : following
+    // One word after the text, and no target: the word may be either.
+    const either =
+      extra === 0 && stray.length === 1 && words.length === 1 && needs.target !== undefined
+    // The quoted reading leaves the target out: offered only where the command can run without it.
+    const quotedRuns =
+      !either ||
+      !command.options![needs.target!].required ||
+      command.options![needs.target!].defaultSelf
+    if (!glues || !stray.length || (stray.length !== extra && !either)) {
+      continue
+    }
+    const value = [token.value, ...stray.map(word => word.value)].join(' ')
+    // The words after the joined ones move before the option, so they stay bare words.
+    const rest = following.slice(stray.length)
+    const drop = new Map(following.map(word => [word.index, []]))
+    const option = spelling(parsed, token.index, token.name)
+    const quotedLine = [...rest.map(word => word.value), option, value]
+    const next = quotedRuns ? [line(parsed, new Map([...drop, [token.index, quotedLine]]))] : []
+    if (either) {
+      const replace = new Map<number, string[]>(drop)
+      const path = parsed.tokens.filter(t => t.kind === 'positional')[command.path.length - 1]
+      replace.set(path.index, [...parsed.origin[path.index], `--${needs.target}`, stray[0].value])
+      next.push(line(parsed, replace))
+    }
+    const quoted = stray.map(word => word.value).join(' ')
+    usage(
+      `Unexpected word${stray.length > 1 ? 's' : ''} ${JSON.stringify(quoted)} after ${option} ${token.value} for "opencove ${command.path.join(' ')}": values with spaces need quotes. Nothing was changed.`,
+      `Quote the whole value, for example ${option} ${shellWord(value)}.`,
+      next,
+    )
   }
-  const at = parsed.tokens.indexOf(stray[0])
-  const option = parsed.tokens[at - 1]
-  const spec = option?.kind === 'option' ? command.options?.[option.name] : undefined
-  if (
-    option?.kind !== 'option' ||
-    option.value === undefined ||
-    !spec ||
-    !(isFreeText(option.name, spec) || (spec.selector && !spec.multiple)) ||
-    stray.some((word, i) => parsed.tokens[at + i] !== word)
-  ) {
-    return
-  }
-  const name = `opencove ${command.path.join(' ')}`
-  const joined = [option.value, ...stray.map(word => word.value)].join(' ')
-  const drop = new Map(stray.map(word => [word.index, []]))
-  const next = [line(parsed, new Map([...drop, [option.index, [`--${option.name}`, joined]]]))]
-  if (target && stray.length === 1) {
-    const replace = new Map<number, string[]>(drop)
-    const path = parsed.tokens.filter(t => t.kind === 'positional')[command.path.length - 1]
-    replace.set(path.index, [...parsed.origin[path.index], `--${target}`, stray[0].value])
-    next.push(line(parsed, replace))
-  }
-  const quoted = stray.map(word => word.value).join(' ')
-  usage(
-    `Unexpected word${stray.length > 1 ? 's' : ''} ${JSON.stringify(quoted)} after --${option.name} ${option.value} for "${name}": values with spaces need quotes. Nothing was changed.`,
-    `Quote the whole value, for example --${option.name} ${shellWord(joined)}.`,
-    next,
-  )
+}
+
+/** The option as the caller spelled it ("--note" for --node on "note append"). */
+function spelling(parsed: ParsedTokens, index: number, name: string): string {
+  const spelled = /^--([^=]+)$/.exec(parsed.origin[index]?.[0] ?? '')?.[1]
+  return `--${spelled ?? name}`
 }
 
 /** What the bare words became. */
@@ -145,59 +234,67 @@ export interface TakenWords {
   options: string[]
   /** How many leading free words that used; the rest fill the command's own slots. */
   words: number
+  /** The command's slot values, when words were joined into one. */
+  slots?: string[]
 }
 
 /**
- * Applies the bare-word shorthand to parsed values: the first word is the target, and a second
- * one is the content where the command leaves no doubt what it is ("agent prompt Helper <text>",
- * "note append Progress <text>"). Returns what the words became; without it the caller reports
- * the words as before.
+ * Applies the bare-word rule to parsed values. Order does not matter: the words fill what the
+ * command still needs (its target, then its required text, or its own slots). More words than
+ * that are unquoted text: refused, with a `next` that keeps every word. Returns what the words
+ * became; without it the caller reports the words as before.
  */
 export function takePositionalTarget(
   command: Command,
   parsed: ParsedTokens,
   values: Record<string, unknown>,
 ): TakenWords | undefined {
-  const key = primaryTarget(command)
   const words = freeWords(command, parsed)
-  const target =
-    key === undefined ? targetFirst(command, parsed, words) : key in parsed.values ? undefined : key
-  unquotedValue(command, parsed, target)
-  if (key === undefined) {
-    if (target === undefined) {
-      return undefined
-    }
-    if (!command.positionals?.length) {
-      // "mount list Sample": the word may be the Space or project, or a name; never guessed.
-      const replace = new Map<number, string[]>([[words[0].index, []]])
-      const path = parsed.tokens.filter(t => t.kind === 'positional')[command.path.length - 1]
-      replace.set(path.index, [...parsed.origin[path.index], `--${target}`, words[0].value])
-      usage(
-        `"opencove ${command.path.join(' ')}" takes its ${command.options![target].selector} as --${target}, not as a positional argument. Nothing was changed.`,
-        REWRITE_HINT,
-        [line(parsed, replace)],
-      )
-    }
-    values[target] = words[0].value
-    return { options: [target], words: 1 }
-  }
-  const afterOption = words.length
-    ? parsed.tokens[parsed.tokens.indexOf(words[0]) - 1]?.kind === 'option'
-    : false
-  if (!target && words.length === 1 && !afterOption && !command.options?.to) {
-    // "node get note-x --node note-x": the target twice. The same value runs; two differ.
-    const stated = [parsed.values[key]].flat().map(String)
-    if (stated.length === 1 && stated[0] === words[0].value) {
-      return { options: [key], words: 1 }
-    }
-    if (stated.length === 1 && !command.options![key].multiple) {
-      oneTarget(command, parsed, key, [...stated, words[0].value], words)
-    }
-  }
-  if (!target || !words.length) {
+  if (!words.length) {
     return undefined
   }
-  const spec = command.options![target]
+  const needs = wordNeeds(command, parsed)
+  unquotedValue(command, parsed, needs)
+  const key = primaryTarget(command)
+  if (key === undefined) {
+    return slotWords(command, parsed, values, needs, words)
+  }
+  const spec = command.options![key]
+  if (needs.value !== undefined && (!spec.multiple || !needs.target)) {
+    if (words.length === needs.count) {
+      if (needs.target) {
+        values[needs.target] = words[0].value
+      }
+      values[needs.value] = words.at(-1)!.value
+      return { options: [...(needs.target ? [needs.target] : []), needs.value], words: needs.count }
+    }
+    if (words.length > needs.count) {
+      unquotedText(command, parsed, needs, words)
+    }
+  }
+  if (!needs.target) {
+    const afterOption = parsed.tokens[parsed.tokens.indexOf(words[0]) - 1]?.kind === 'option'
+    if (words.length === 1 && !afterOption && !command.options?.to) {
+      // "node get note-x --node note-x": the target twice. The same value runs; two differ.
+      const stated = [parsed.values[key]].flat().map(String)
+      if (stated.length === 1 && stated[0] === words[0].value) {
+        return { options: [key], words: 1 }
+      }
+      if (stated.length === 1 && !spec.multiple) {
+        oneTarget(command, parsed, key, [...stated, words[0].value], words)
+      }
+    }
+    return undefined
+  }
+  const target = needs.target
+  if (command.stream && spec.multiple && STREAM_VERBS.has(words[0].value)) {
+    // "events watch Helper": the stream is the watch; "--node watch" still names a node "watch".
+    usage(
+      `"opencove ${command.path.join(' ')}" is the stream itself; ${JSON.stringify(words[0].value)} is not one of its verbs.`,
+      'The next command is yours without that word.',
+      [line(parsed, new Map([[words[0].index, []]]))],
+    )
+  }
   const destination = command.options?.to
   if (destination && words.length === 2 && !('to' in parsed.values)) {
     // "node move Progress Review" (the mv habit): read it, but never move on a guess.
@@ -211,13 +308,7 @@ export function takePositionalTarget(
       [line(parsed, replace)],
     )
   }
-  if (words.length === 2 && !spec.multiple && !destination) {
-    const value = requiredValue(command, parsed)
-    if (value !== undefined) {
-      values[target] = words[0].value
-      values[value] = words[1].value
-      return { options: [target, value], words: 2 }
-    }
+  if (words.length >= 2 && !spec.multiple && !destination) {
     secondWord(command, parsed, target, words)
   }
   if (words.length > 1 && (!spec.multiple || destination)) {
@@ -234,26 +325,116 @@ export function takePositionalTarget(
 }
 
 /**
- * A command without a bare-word target of its own and with one required selector, where the
- * caller wrote one word more than the slots take: the first free word is the target. With
- * slots ("agent prompt Helper <text>", "website navigate Preview <url>") it runs so, the rest
- * filling the slots in order; a slot whose value came as its option ("--text") takes no word.
- * Any other count is left to the generic positional error.
+ * More words than the command reads while it still needs its text: the first word is the
+ * target when that is missing too, and the rest is the text, joined. Refused, never guessed.
  */
-function targetFirst(
+function unquotedText(
   command: Command,
   parsed: ParsedTokens,
+  needs: WordNeeds,
   words: readonly Positional[],
-): string | undefined {
-  const selectors = Object.entries(command.options ?? {}).filter(
-    ([, spec]) => spec.required && spec.selector,
+  text: readonly Positional[] = needs.target ? words.slice(1) : words,
+): never {
+  const option = needs.value ?? needs.slots.find(slot => slot.freeText)!.name
+  const replace = new Map<number, string[]>(text.map(word => [word.index, []]))
+  const slotOption = needs.value !== undefined || command.options?.[option] !== undefined
+  const quoted = slotOption ? [`--${option}`, joined(text)] : [joined(text)]
+  if (needs.target) {
+    // The target as its option, the text right after it when it is an option too.
+    replace.set(words[0].index, [
+      `--${needs.target}`,
+      words[0].value,
+      ...(slotOption ? quoted : []),
+    ])
+  }
+  if (!needs.target || !slotOption) {
+    replace.set(text[0].index, quoted)
+  }
+  const read = readings(needs)
+  usage(
+    `"opencove ${command.path.join(' ')}" reads ${countWords(needs.count)}, ${read.join(' and ')}; got ${words.length}. Text with spaces needs quotes.${commandWrites(command) ? ' Nothing was changed.' : ''}`,
+    'The next command keeps every word, the text quoted.',
+    [line(parsed, replace)],
   )
-  const open = (command.positionals ?? []).filter(slot => !given(parsed, slot.name))
-  return selectors.length === 1 &&
-    !(selectors[0][0] in parsed.values) &&
-    words.length === open.length + 1
-    ? selectors[0][0]
-    : undefined
+}
+
+/**
+ * A command with positional slots of its own ("agent prompt Helper <text>", "website navigate
+ * Preview <url>"), or with neither slots nor a bare-word target ("node create note"): one word
+ * more than the slots take is the target, run so; the words after `--` are the command of
+ * "terminal run"; several search words are the query; any other extra word is refused, naming it.
+ */
+function slotWords(
+  command: Command,
+  parsed: ParsedTokens,
+  values: Record<string, unknown>,
+  needs: WordNeeds,
+  words: readonly Positional[],
+): TakenWords | undefined {
+  if (needs.target && words.length === needs.count) {
+    if (!command.positionals?.length) {
+      // "mount list Sample": the word may be the Space or project, or a name; never guessed.
+      const replace = new Map<number, string[]>([[words[0].index, []]])
+      const path = parsed.tokens.filter(t => t.kind === 'positional')[command.path.length - 1]
+      replace.set(path.index, [...parsed.origin[path.index], `--${needs.target}`, words[0].value])
+      usage(
+        `"opencove ${command.path.join(' ')}" takes its ${command.options![needs.target].selector} as --${needs.target}, not as positional arguments. Nothing was changed.`,
+        REWRITE_HINT,
+        [line(parsed, replace)],
+      )
+    }
+    values[needs.target] = words[0].value
+    return { options: [needs.target], words: 1 }
+  }
+  if (words.length <= needs.count) {
+    return undefined
+  }
+  const offset = needs.target ? 1 : 0
+  const last = needs.slots.at(-1)
+  if (last?.freeText) {
+    const text = words.slice(offset + needs.slots.length - 1)
+    const leading = words.slice(0, offset + needs.slots.length - 1).map(word => word.value)
+    const fills = (value: string): TakenWords => {
+      if (needs.target) {
+        values[needs.target] = words[0].value
+      }
+      return {
+        options: needs.target ? [needs.target] : [],
+        words: words.length,
+        slots: [...leading.slice(offset), value],
+      }
+    }
+    const terminator = parsed.tokens.findIndex(token => token.kind === 'option-terminator')
+    if (last.name === 'command' && terminator >= 0 && parsed.tokens.indexOf(text[0]) > terminator) {
+      // "terminal run -- npm test --watch": after --, every word is the command's.
+      return fills(text.map(word => shellWord(word.value)).join(' '))
+    }
+    if (!commandWrites(command) && needs.slots.length === 1 && last.name === 'text') {
+      // "search dark mode": every word is a search term anyway; a word with spaces stays a phrase.
+      return fills(
+        text
+          .map(word =>
+            /\s/.test(word.value) && !word.value.includes('"') ? `"${word.value}"` : word.value,
+          )
+          .join(' '),
+      )
+    }
+    unquotedText(command, parsed, needs, words, text)
+  }
+  if (command.positionals?.length && needs.count && words.length === needs.count + 1) {
+    // "website navigate Docs https://example.org extra": nothing here is free text.
+    const extra = words.at(-1)!
+    usage(
+      `"opencove ${command.path.join(' ')}" reads ${needs.count} bare word${needs.count === 1 ? '' : 's'}, ${readings(needs).join(' and ')}; ${JSON.stringify(extra.value)} is one too many.${commandWrites(command) ? ' Nothing was changed.' : ''}`,
+      'The next command is yours without the extra word.',
+      [line(parsed, new Map([[extra.index, []]]))],
+    )
+  }
+  if (!needs.count && !command.positionals?.length) {
+    // "node create note Hello world": the words are a value, and which one is never guessed.
+    textOptions(command, parsed, words, [], words[0])
+  }
+  return undefined
 }
 
 /**
@@ -268,10 +449,10 @@ function requiredValue(command: Command, parsed: ParsedTokens): string | undefin
 }
 
 /**
- * Two words on a write that takes one target and requires nothing more ("note update Progress
- * <text>"): the second may be a value, and which one is never guessed. Each next command keeps
- * it under one option it fits: the option whose fixed list has the word, else each free-text
- * option. With the text already given as an option, the words are two targets.
+ * Two or more words on a write that takes one target and requires nothing more ("note update
+ * Progress <text>"): the rest may be a value, and which one is never guessed. Each next command
+ * keeps the words, joined, under one option they fit: the option whose fixed list has the word,
+ * else each free-text option. With the text already given as an option, the words are targets.
  */
 function secondWord(
   command: Command,
@@ -279,16 +460,27 @@ function secondWord(
   target: string,
   words: readonly Positional[],
 ) {
-  if (!commandWrites(command)) {
+  textOptions(command, parsed, words.slice(1), [`--${target}`, words[0].value], words[0])
+}
+
+function textOptions(
+  command: Command,
+  parsed: ParsedTokens,
+  rest: readonly Positional[],
+  lead: string[],
+  anchor: Positional,
+) {
+  if (!commandWrites(command) || !rest.length) {
     return
   }
+  const value = joined(rest)
   const options = Object.entries(command.options ?? {})
   const listed = options.filter(
     ([key, spec]) =>
       !spec.selector &&
       !given(parsed, key) &&
       Array.isArray(spec.choices) &&
-      spec.choices.includes(words[1].value),
+      spec.choices.includes(value),
   )
   const texts = options.filter(([key, spec]) => isFreeText(key, spec))
   if (!listed.length && texts.some(([key]) => given(parsed, key))) {
@@ -300,24 +492,22 @@ function secondWord(
   if (!fits.length) {
     return
   }
-  const next = fits.slice(0, 3).map(([key]) =>
-    line(
-      parsed,
-      new Map([
-        [words[0].index, [`--${target}`, words[0].value, `--${key}`, words[1].value]],
-        [words[1].index, []],
-      ]),
-    ),
-  )
+  const next = fits.slice(0, 3).map(([key]) => {
+    const replace = new Map<number, string[]>(rest.map(word => [word.index, []]))
+    replace.set(anchor.index, [...lead, `--${key}`, value])
+    return line(parsed, replace)
+  })
+  const name = `"opencove ${command.path.join(' ')}"`
   usage(
-    `"opencove ${command.path.join(' ')}" reads one bare word, its target; ${JSON.stringify(words[1].value)} needs its option. Nothing was changed.`,
+    rest.length === 1
+      ? `${name} reads ${lead.length ? 'one bare word, its target' : 'no bare word'}; ${JSON.stringify(value)} needs its option. Nothing was changed.`
+      : `${name} reads ${lead.length ? 'one bare word, its target' : 'no bare word'}; got ${rest.length + (lead.length ? 1 : 0)}. Text with spaces needs quotes and its option. Nothing was changed.`,
     next.length === 1
-      ? 'The next command is yours with both written as options.'
-      : 'Each next command gives the word to one option; run the one you meant.',
+      ? 'The next command is yours with the words written as options.'
+      : 'Each next command gives the words to one option; run the one you meant.',
     next,
   )
 }
-
 /**
  * Several targets on a command that takes one ("node get Progress Reviewer"): say so. A read
  * gets one command per target (at most 3). A write gets the first target alone, or, when it
@@ -356,5 +546,30 @@ function oneTarget(
       ? `Several targets are given as repeated --${key}.`
       : 'Run one command per target.',
     next,
+  )
+}
+
+/**
+ * Words left over that nothing reads and that are no one value's text ("node get --node A --pretty
+ * B"): named, and `next` is the caller's line without them. Called before the generic error.
+ */
+export function extraWords(command: Command, parsed: ParsedTokens, used: number): void {
+  const needs = wordNeeds(command, parsed)
+  // The leading words fill what the command reads; the rest are extra.
+  const extra = freeWords(command, parsed).slice(used ? used + needs.slots.length : needs.count)
+  if (!extra.length) {
+    return
+  }
+  const quoted = extra.map(word => JSON.stringify(word.value)).join(', ')
+  const replace = new Map<number, string[]>(extra.map(word => [word.index, []]))
+  const first = freeWords(command, parsed)[0]
+  if (!used && needs.target && !command.positionals?.length && first !== extra[0]) {
+    // "worktree create Review x": a command without slots takes its target as the option.
+    replace.set(first.index, [`--${needs.target}`, first.value])
+  }
+  usage(
+    `"opencove ${command.path.join(' ')}" reads no more bare words; ${quoted} ${extra.length === 1 ? 'is' : 'are'} extra.${commandWrites(command) ? ' Nothing was changed.' : ''}`,
+    'The next command is yours without the extra words; a value with spaces needs quotes.',
+    [line(parsed, replace)],
   )
 }
