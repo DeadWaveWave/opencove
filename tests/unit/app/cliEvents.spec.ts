@@ -77,6 +77,7 @@ it('covers setup with the overall deadline even when fetch never returns', async
     const result = run(['events', '--timeout', '250ms'], f.io)
     await vi.advanceTimersByTimeAsync(251)
     expect(await result).toBe(124)
+    expect(JSON.parse(f.err()).error.message).toBe('Event stream deadline expired after 250ms.')
   } finally {
     vi.useRealTimers()
   }
