@@ -5,7 +5,10 @@ import {
   sessionGrantAccess,
   sessionGrantDeniedError,
 } from '../../../src/app/main/controlSurface/http/sessionGrantAuthorization'
-import { operationClass } from '../../../src/app/main/controlSurface/http/operationClasses'
+import {
+  operationClass,
+  servedToAppOnly,
+} from '../../../src/app/main/controlSurface/http/operationClasses'
 import { sessionGrantRule } from '../../../src/app/main/controlSurface/http/sessionGrantPolicy'
 import { SESSION_GRANT_CONTROL_LEVEL_PATH } from '../../../src/app/main/controlSurface/http/sessionGrantLaunchPolicy'
 
@@ -30,13 +33,28 @@ describe.each(levels)('session-grant refusal text at the $level level', control 
     expect(message).not.toMatch(/\btoken\b|bearer|(wider|another|different|new) credential/i)
   })
 
-  it('refuses no human operation at the operator level', () => {
+  it('refuses no human operation at the operator level but the Worker runtime', () => {
     const humanDenied = denied.filter(id => operationClass(id) === 'human')
-    expect(humanDenied).toEqual(control.level === 'operator' ? [] : expect.any(Array))
+    expect(humanDenied.filter(id => !servedToAppOnly(id))).toEqual(
+      control.level === 'operator' ? [] : expect.any(Array),
+    )
+    expect(humanDenied.filter(servedToAppOnly).length).toBeGreaterThan(0)
   })
+
+  it.each(denied.filter(id => operationClass(id) !== 'internal' && servedToAppOnly(id)))(
+    '%s (Worker runtime) names where a person manages it and never the level setting',
+    id => {
+      const message = deniedMessage(id, control)
+      expect(message).toContain('stays outside every agent control level')
+      expect(message).toContain('a person manages it in Settings → Worker')
+      expect(message).not.toContain(SESSION_GRANT_CONTROL_LEVEL_PATH)
+    },
+  )
 })
 
-it.each(ids.filter(id => ['configure', 'human'].includes(operationClass(id))))(
+it.each(
+  ids.filter(id => ['configure', 'human'].includes(operationClass(id)) && !servedToAppOnly(id)),
+)(
   '%s (configure or human) at collaborator names the Operator level and its GUI place to an agent',
   id => {
     const message = deniedMessage(id, levels[0])

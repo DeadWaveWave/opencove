@@ -7,7 +7,12 @@ import {
   SESSION_GRANT_FULL_ACCESS_PATH,
   SESSION_GRANT_LAUNCH_REJECTED_FIELDS,
 } from './sessionGrantLaunchPolicy'
-import { OPERATION_CLASSES, type OperationClass, type OperationId } from './operationClasses'
+import {
+  OPERATION_CLASSES,
+  servedToAppOnly,
+  type OperationClass,
+  type OperationId,
+} from './operationClasses'
 import type { SessionGrant } from './sessionGrantRegistry'
 export type { OperationId } from './operationClasses'
 export type GrantCheckDeps = {
@@ -137,7 +142,7 @@ const SESSION_GRANT_CONSTRAINTS = {
 
 /**
  * The classes each level may call. The Operator level has every class a person has; `internal`
- * is never available to a grant.
+ * and the Worker's own runtime are never available to a grant.
  */
 const LEVEL_CLASSES: Record<AgentControlLevel, ReadonlySet<OperationClass>> = {
   collaborator: new Set(['read', 'canvas', 'runtime', 'coordinate']),
@@ -186,8 +191,22 @@ function classDenial(id: OperationId, operationClass: OperationClass): GrantRule
   }
 }
 
+/**
+ * The Worker's own runtime is refused at every level. Raising the level would not help, so the
+ * refusal names where a person manages it instead of the level.
+ */
+const WORKER_RUNTIME_DENIAL: GrantRule = {
+  access: 'deny',
+  requires: 'person',
+  reason:
+    "the Worker's own runtime (its configuration, shutdown, Browser Access and web session tickets) stays outside every agent control level; a person manages it in Settings → Worker",
+}
+
 function deriveRule(id: OperationId, level: AgentControlLevel): GrantRule {
   const operationClass = OPERATION_CLASSES[id]
+  if (operationClass !== 'internal' && servedToAppOnly(id)) {
+    return WORKER_RUNTIME_DENIAL
+  }
   if (!LEVEL_CLASSES[level].has(operationClass)) {
     return classDenial(id, operationClass)
   }

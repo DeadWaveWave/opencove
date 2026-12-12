@@ -79,6 +79,30 @@ test('"Add this folder as a project" works at Operator and is refused for a coll
   )
 })
 
+test('"Shut the Worker down" is refused at every level, in discovery and on the call', async () => {
+  const refusedAt = (settings: Record<string, unknown>) =>
+    withAgentRequest({ settings }, async ({ cli }) => {
+      // Discovery says what the call will say: the Worker serves this to the app alone.
+      const schema = await cli.run(['api', 'schema', 'worker.shutdown'])
+      expect(schema.status, schema.stderr).toBe(0)
+      expect(schema.json()).toMatchObject({
+        access: 'denied',
+        reason: expect.stringContaining('Settings → Worker'),
+      })
+      const refused = await cli.run(['api', 'call', 'worker.shutdown', '--input', '{}'])
+      expect(refused.status).toBe(4)
+      const message = String(refused.error().message)
+      expect(message).toContain('stays outside every agent control level')
+      expect(message).toContain('Settings → Worker')
+      expect(message).toContain('Nothing was changed.')
+      // The Worker still answers.
+      const alive = await cli.run(['ping'])
+      expect(alive.status, alive.stderr).toBe(0)
+    })
+  await refusedAt({})
+  await refusedAt({ agentControlLevel: 'collaborator' })
+})
+
 test('a collaborator agent cannot raise its own control level', async () => {
   await withAgentRequest(
     { settings: { agentControlLevel: 'collaborator' } },

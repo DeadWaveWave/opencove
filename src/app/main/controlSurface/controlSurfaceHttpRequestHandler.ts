@@ -5,6 +5,7 @@ import type { AgentRunStateRegistry } from '../../../contexts/agent/application/
 import { isAgentRuntimeStream, serveAgentRuntimeEvents } from './http/agentRuntimeSse'
 import type { SessionGrant, SessionGrantRegistry } from './http/sessionGrantRegistry'
 import { grantControlMatters, type GrantControl } from './http/sessionGrantControlLevel'
+import { requiresPrivateBearer } from './http/operationClasses'
 import {
   grantActivityEntry,
   type GrantActivityLog,
@@ -77,10 +78,6 @@ function listenerAllowsAuth(
 
 function listenerServesWeb(role: ControlSurfaceHttpListenerOptions['role']): boolean {
   return role === 'combined' || role === 'web'
-}
-
-function requiresPrivateBearer(operationId: string): boolean {
-  return operationId.startsWith('worker.')
 }
 
 function recordGrantActivity(
