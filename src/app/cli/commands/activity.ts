@@ -17,6 +17,36 @@ const ACTIVITY_FIELDS = [
   'target',
 ]
 const SERVER_MAX = 500
+const NAME_KEYS = ['title', 'name', 'names'] as const
+const ID_KEYS = ['nodeId', 'nodeIds', 'spaceId', 'pluginId', 'projectId', 'sessionId'] as const
+const SOURCE_KEYS = ['key', 'keys', 'repository', 'directory'] as const
+
+/** The TARGET cell: what was touched by name (node title, Space name), else a short id. */
+function activityTargetLabel(target: unknown): string {
+  if (!target || typeof target !== 'object') {
+    return ''
+  }
+  const record = target as Record<string, unknown>
+  const text = (value: unknown, shorten: boolean) => {
+    const items = (Array.isArray(value) ? value : [value]).filter(
+      (item): item is string => typeof item === 'string' && item !== '',
+    )
+    return items.map(item => (shorten ? item.slice(0, 8) : item)).join(', ')
+  }
+  for (const [keys, shorten] of [
+    [NAME_KEYS, false],
+    [ID_KEYS, true],
+    [SOURCE_KEYS, false],
+  ] as const) {
+    for (const key of keys) {
+      const label = text(record[key], shorten)
+      if (label) {
+        return label
+      }
+    }
+  }
+  return ''
+}
 const UNIT_MS: Record<string, number> = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }
 
 /** `--since 90m`, `2h`, `1d` (before now) or an ISO time, as the ISO time the Worker filters on. */
@@ -42,7 +72,7 @@ export const activityListCommand = defineCommand({
   operation: 'activity.list',
   summary: 'List what agent terminals changed or were refused on this Worker',
   description:
-    'Lists, newest first, the calls OpenCove terminals made that changed something and every refused call: operation, class, decision, caller node and session, and the ids it named. A call made with --dry-run is recorded with dryRun: true (marked preview in the table): nothing was written. Setting keys, plugin sources and the names of what a write touched are recorded; reads, prompt text, file contents and setting values never are. An agent terminal sees only calls made from its own project. About 2 MB is kept, oldest first out. A visibility aid that any program running as your user could edit, not a tamper-proof audit log.',
+    'Lists, newest first, the calls OpenCove terminals made that changed something and every refused call: operation, class, decision, caller node and session, and what it named (TARGET: a node title or Space name as it was then, else an ID). A --dry-run call is recorded with dryRun: true. Setting keys and plugin sources are recorded; reads, prompt text, file contents and setting values never are. An agent terminal sees only its own project. About 2 MB is kept, oldest first out. A visibility aid that any program running as your user could edit, not a tamper-proof audit log.',
   options: {
     node: {
       type: 'string',
@@ -98,8 +128,12 @@ export const activityListCommand = defineCommand({
       { listKey: 'entries' },
     ),
     defaultLimit: 50,
-    columns: ['at', 'operationId', 'class', 'decision', 'preview', 'nodeId'],
+    columns: ['at', 'operationId', 'class', 'decision', 'preview', 'nodeId', 'target'],
     tableFields: { preview: ['dryRun'] },
+    tableCell: (column, row) =>
+      column === 'target'
+        ? activityTargetLabel((row as { target?: unknown } | null)?.target)
+        : undefined,
   },
   examples: [
     'opencove activity list -o table',

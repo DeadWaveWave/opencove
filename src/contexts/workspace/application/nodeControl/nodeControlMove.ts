@@ -16,7 +16,7 @@ import {
 } from './nodeControlState'
 import { growNodeCreationSpaces } from './nodeCreateSpaceGrowth'
 import { resolvePlacement } from './nodeCreatePlacement'
-import { guardNodeLayout } from './nodeLayoutGuard'
+import { guardNodeLayout, nodeMoveCommands } from './nodeLayoutGuard'
 import { nodeNearSpaceRects } from './nodeNearSpaceRects'
 import {
   assertTaskCanChangeSpace,
@@ -39,10 +39,6 @@ function boundingBox(rects: RectLike[]): RectLike {
   const right = Math.max(...rects.map(rect => rect.x + rect.width))
   const bottom = Math.max(...rects.map(rect => rect.y + rect.height))
   return { x: left, y: top, width: right - left, height: bottom - top }
-}
-
-function moveCommand(nodeIds: string[], suffix: string) {
-  return `opencove node move ${nodeIds.map(id => `--node ${id}`).join(' ')} ${suffix}`
 }
 
 type DirectoryExpectation = (
@@ -191,15 +187,13 @@ export function planNodeMove(
             ...spaceIds
               .filter(id => id !== destinationId)
               .slice(0, 1)
-              .map(id => moveCommand(movingIds, `--to ${id}`)),
-            moveCommand(movingIds, where),
+              .flatMap(id => nodeMoveCommands(movingIds, `--to ${id}`)),
+            ...nodeMoveCommands(movingIds, where),
             ...(placement?.kind === 'at'
-              ? [
-                  moveCommand(
-                    movingIds,
-                    `${where} --x ${placement.x} --y ${placement.y} --allow-overlap`,
-                  ),
-                ]
+              ? nodeMoveCommands(
+                  movingIds,
+                  `${where} --x ${placement.x} --y ${placement.y} --allow-overlap`,
+                )
               : []),
           ]
         },

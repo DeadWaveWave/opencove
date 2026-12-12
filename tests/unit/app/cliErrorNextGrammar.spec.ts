@@ -10,7 +10,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript6'
-import { expect, it } from 'vitest'
+import { beforeAll, expect, it } from 'vitest'
 
 type Site = { at: string; kind: 'hint' | 'next'; text: string }
 
@@ -38,11 +38,18 @@ function literalText(node: ts.Node): string {
   return parts.join('…')
 }
 
-function errorSites(): Site[] {
+/** A file with none of these words (in any case, also inside a name) has no error site. */
+const SITE_WORDS = /hint|next|CliError|usage|withMessage/i
+
+function scanErrorSites(): Site[] {
   const sites: Site[] = []
   // Worker-side errors reach the caller through the same presenter (details.hint/next).
   for (const file of ['src/app/cli', 'src/contexts', 'src/app/main'].flatMap(files)) {
-    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest)
+    const text = readFileSync(file, 'utf8')
+    if (!SITE_WORDS.test(text)) {
+      continue
+    }
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest)
     const add = (kind: Site['kind'], node: ts.Node | undefined) => {
       if (node) {
         const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1
@@ -69,6 +76,13 @@ function errorSites(): Site[] {
         if (name === 'hint' || name === 'next') {
           add(name, node.initializer)
         }
+      } else if (
+        (ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node)) &&
+        node.name &&
+        /hint$/i.test(node.name.getText(source))
+      ) {
+        // A helper named …Hint (or a `hint` variable) builds hint text wherever it is passed.
+        add('hint', ts.isFunctionDeclaration(node) ? node.body : node.initializer)
       }
       ts.forEachChild(node, visit)
     }
@@ -77,17 +91,33 @@ function errorSites(): Site[] {
   return sites
 }
 
+let scanned: Site[] = []
+// One scan for every test; it parses a few thousand files, so it gets its own time budget.
+beforeAll(() => {
+  scanned = scanErrorSites()
+}, 120_000)
+const errorSites = (): Site[] => scanned
+
 /** Files allowed to keep a command in hint prose, each with its reason. Empty: keep it so. */
 const hintCommandExceptions: Record<string, string> = {}
 
 it('keeps runnable commands out of hint prose', () => {
   const offenders = errorSites()
-    .filter(site => site.kind === 'hint' && /opencove [a-z]/.test(site.text))
+    // "opencove …" is a template with the command path filled in: still a command.
+    .filter(site => site.kind === 'hint' && /opencove(?: ?…| [a-z])/.test(site.text))
     .map(site => site.at.replace(/:\d+$/, ''))
   const unexpected = [...new Set(offenders)].filter(file => !hintCommandExceptions[file])
   expect(unexpected).toEqual([])
   const stale = Object.keys(hintCommandExceptions).filter(file => !offenders.includes(file))
   expect(stale).toEqual([])
+})
+
+it('never puts a next entry with an empty value or a doubled space', () => {
+  // A template such as `--node ${id} --to ${space}` with an empty id prints "--node  --to".
+  const offenders = errorSites().filter(
+    site => site.kind === 'next' && /opencove.*(?: {2}|--[a-z-]+ (?:''|"")(?: |$))/.test(site.text),
+  )
+  expect(offenders).toEqual([])
 })
 
 it('never puts a <placeholder> in next', () => {

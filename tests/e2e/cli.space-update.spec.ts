@@ -69,7 +69,8 @@ test('a granted terminal renames and adjusts a Space boundary while its members 
               name: 'Main',
               directoryPath: workspace,
               nodeIds: [],
-              rect: { x: 0, y: 0, width: 1800, height: 1000 },
+              // Room on the left for the organizer terminal, clear of every frame "Draft" takes.
+              rect: { x: -900, y: 0, width: 2700, height: 1000 },
             },
             {
               id: targetId,
@@ -92,7 +93,14 @@ test('a granted terminal renames and adjusts a Space boundary while its members 
       ],
     })
     // Shared harness creates the real terminal grant and waits for its shell.
-    const binding = await createTerminalInSpace(page, parentId)
+    // Left of the child Space "Draft", which later grows right and down: a Space is never drawn
+    // over a node that is not its member.
+    const binding = await createTerminalInSpace(page, parentId, {
+      x: -860,
+      y: 120,
+      width: 760,
+      height: 540,
+    })
     const readSpace = async (id: string, label: string) =>
       jsonOutput(
         await terminalCommand(

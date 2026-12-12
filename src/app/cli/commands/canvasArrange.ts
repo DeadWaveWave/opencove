@@ -29,8 +29,25 @@ export const canvasArrangeCommand = defineCommand({
     },
   },
   render: declaredOutput(
-    ['changed', 'revision', 'projectId', 'spaceId', 'dryRun', 'nodes', 'spaces', 'warnings'],
-    { changed: true, revision: 42, projectId: 'project-123', spaceId: null, nodes: [] },
+    [
+      'changed',
+      'revision',
+      'projectId',
+      'spaceId',
+      'dryRun',
+      'moved',
+      'nodes',
+      'spaces',
+      'warnings',
+    ],
+    {
+      changed: true,
+      revision: 42,
+      projectId: 'project-123',
+      spaceId: null,
+      moved: { nodes: 0, spaces: 0 },
+      nodes: [],
+    },
   ),
   examples: [
     'opencove canvas arrange',

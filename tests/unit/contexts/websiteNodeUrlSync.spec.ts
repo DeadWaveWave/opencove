@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { resolveWebsiteUrlSync } from '@contexts/workspace/presentation/renderer/components/WebsiteNode.urlSync'
+import { stepWebsiteLiveSync } from '@contexts/workspace/presentation/renderer/components/WebsiteNode.liveSync'
 import {
   noteLiveNavigation,
   observeLiveNavigationLoad,
+  settleLiveNavigation,
   readLiveNavigationUrl,
   resetLiveNavigationsForTests,
   wasLiveNavigationJustRequested,
@@ -128,15 +130,18 @@ describe('resolveWebsiteUrlSync', () => {
 })
 
 describe('live navigation tracking', () => {
-  it('reports a requested navigation as finished once, after it loaded', () => {
+  it('reports a requested navigation as finished after it loaded, until it is settled', () => {
     resetLiveNavigationsForTests()
     noteLiveNavigation('node-1', B, 'view', 0)
     expect(readLiveNavigationUrl('node-1', 1)).toBe(B)
     expect(observeLiveNavigationLoad('node-1', false, 1)).toBe(false)
     expect(observeLiveNavigationLoad('node-1', true, 2)).toBe(false)
     expect(observeLiveNavigationLoad('node-1', false, 3)).toBe(true)
-    expect(observeLiveNavigationLoad('node-1', false, 4)).toBe(false)
-    expect(readLiveNavigationUrl('node-1', 5)).toBeNull()
+    expect(observeLiveNavigationLoad('node-1', false, 4)).toBe(true)
+    expect(readLiveNavigationUrl('node-1', 5)).toBe(B)
+    settleLiveNavigation('node-1')
+    expect(observeLiveNavigationLoad('node-1', false, 6)).toBe(false)
+    expect(readLiveNavigationUrl('node-1', 7)).toBeNull()
   })
 
   it('treats only a recent request for the same address as already sent', () => {
@@ -153,5 +158,53 @@ describe('live navigation tracking', () => {
     resetLiveNavigationsForTests()
     noteLiveNavigation('node-1', B, 'view', 0)
     expect(readLiveNavigationUrl('node-1', 15_001)).toBeNull()
+  })
+})
+
+describe('one website navigate request loads the live page once', () => {
+  const REDIRECT = 'http://127.0.0.1/redirect'
+
+  /** Replays the node view's observations; returns every load it asks the live page for. */
+  function replay(steps: { documentUrl: string; liveUrl: string; isLoading: boolean }[]) {
+    let previous: { documentUrl: string; liveUrl: string } | null = null
+    const actions = steps.map(({ isLoading, ...current }) => {
+      const action = stepWebsiteLiveSync('node-1', previous, current, isLoading)
+      previous = current
+      if (action.kind === 'navigate-view') {
+        noteLiveNavigation('node-1', action.url)
+      }
+      return action
+    })
+    return actions
+  }
+
+  it('when the intent load (a redirect back to the shown page) ends before the document change arrives', () => {
+    resetLiveNavigationsForTests()
+    const actions = replay([{ documentUrl: B, liveUrl: B, isLoading: false }])
+    // The Worker's live-view intent loads the address (websiteWindowApi), noting it.
+    noteLiveNavigation('node-1', REDIRECT, 'intent')
+    const after = replay([
+      { documentUrl: B, liveUrl: B, isLoading: true },
+      { documentUrl: B, liveUrl: B, isLoading: false },
+      // Only now does the document written by the same request reach this window.
+      { documentUrl: REDIRECT, liveUrl: B, isLoading: false },
+      { documentUrl: B, liveUrl: B, isLoading: false },
+    ])
+    expect([...actions, ...after].filter(action => action.kind === 'navigate-view')).toEqual([])
+    expect(after[2]).toEqual({ kind: 'commit-document', url: B })
+    expect(readLiveNavigationUrl('node-1')).toBeNull()
+  })
+
+  it('when the document change arrives first and the intent finds it already requested', () => {
+    resetLiveNavigationsForTests()
+    replay([{ documentUrl: B, liveUrl: B, isLoading: false }])
+    const first = replay([{ documentUrl: REDIRECT, liveUrl: B, isLoading: false }])
+    expect(first).toEqual([{ kind: 'navigate-view', url: REDIRECT }])
+    expect(wasLiveNavigationJustRequested('node-1', REDIRECT)).toBe(true)
+    const rest = replay([
+      { documentUrl: REDIRECT, liveUrl: B, isLoading: true },
+      { documentUrl: REDIRECT, liveUrl: B, isLoading: false },
+    ])
+    expect(rest).toEqual([{ kind: 'none' }, { kind: 'commit-document', url: B }])
   })
 })

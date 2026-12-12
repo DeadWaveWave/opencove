@@ -10,9 +10,12 @@ import { createAppError } from '../../../../shared/errors/appError'
 import type { NodeControlWorkspace } from './nodeControlState'
 import { nodeNearSpaceRects } from './nodeNearSpaceRects'
 
-export const SPACE_OVERLAP_WARNING = 'space_overlap'
+export const SPACE_OVERLAP_WARNING = 'space_overlap' as const
 
-export type NodeLayoutWarning = typeof SPACE_OVERLAP_WARNING
+/** Automatic placement or growth left a Space newly covering a node it does not own. */
+export const SPACE_COVERS_NODE_WARNING = 'space_covers_node' as const
+
+export type NodeLayoutWarning = typeof SPACE_OVERLAP_WARNING | typeof SPACE_COVERS_NODE_WARNING
 
 /** Nodes whose rectangles the caller wrote, and the container they belong to after the write. */
 export interface PlacedNodes {
@@ -36,67 +39,192 @@ export function findShownSiblingOverlaps(
   return findNewSiblingSpaceOverlaps(shownSpaces(before), shownSpaces(after))
 }
 
-function moveCommand(nodeIds: string[], suffix: string) {
-  return `opencove node move ${nodeIds.map(id => `--node ${id}`).join(' ')} ${suffix}`
+/** `opencove node move --node a --node b <suffix>`; none for no node (never an empty --node). */
+export function nodeMoveCommands(nodeIds: string[], suffix: string): string[] {
+  return nodeIds.length
+    ? [['opencove node move', ...nodeIds.map(id => `--node ${id}`), suffix].join(' ')]
+    : []
 }
 
-/** An explicit rectangle must be visibly inside its destination and inside no other Space. */
+type Rect = RectLike
+
+function rectOf(node: NodeControlWorkspace['nodes'][number]): Rect {
+  return { ...node.position, width: node.width, height: node.height }
+}
+
+/** Area two rectangles share; 0 when they only touch. */
+function intersectionArea(a: Rect, b: Rect): number {
+  if (!rectsOverlap(a, b)) {
+    return 0
+  }
+  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)
+  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
+  return width > 0 && height > 0 ? width * height : 0
+}
+
+/** A write creates or enlarges an intrusion; leaving it or reducing it passes. */
+const EPSILON = 0.5
+const grows = (before: number, after: number) => after > before + EPSILON
+
+/** Names as the canvas shows them; the IDs go in `details` and `next`. */
+function spaceLabel(workspace: NodeControlWorkspace, spaceId: string | null) {
+  const space = workspace.spaces.find(candidate => candidate.id === spaceId)
+  return space ? `Space ${JSON.stringify(space.name || space.id)}` : 'the root canvas'
+}
+
+function nodeLabel(node: NodeControlWorkspace['nodes'][number]) {
+  return JSON.stringify(node.title || node.id)
+}
+
+/**
+ * An explicit rectangle must be visibly inside its destination, and must not newly enter (or
+ * enter further) a Space it does not belong to. A node that already sat inside a foreign Space
+ * may stay or move out; it may not go deeper. Never waivable: coordinates never change membership.
+ */
 function assertExplicitRectangles(
   before: NodeControlWorkspace,
   after: NodeControlWorkspace,
   placed: PlacedNodes,
 ) {
   const { destinationId, nodeIds } = placed
-  const rects: RectLike[] = after.nodes
-    .filter(node => nodeIds.includes(node.id))
-    .map(node => ({ ...node.position, width: node.width, height: node.height }))
-  const derived = nodeNearSpaceRects(before)
+  const placedNodes = after.nodes.filter(node => nodeIds.includes(node.id))
+  const beforeById = new Map(before.nodes.map(node => [node.id, node]))
+  const derivedBefore = nodeNearSpaceRects(before)
+  const derivedAfter = nodeNearSpaceRects(after)
   const allowed = new Set(
     destinationId
-      ? [destinationId, ...collectAncestorSpaces(before.spaces, destinationId).map(s => s.id)]
+      ? [destinationId, ...collectAncestorSpaces(after.spaces, destinationId).map(s => s.id)]
       : [],
   )
-  const destinationRect = destinationId ? derived.get(destinationId) : null
+  const destinationRect = destinationId
+    ? (derivedBefore.get(destinationId) ?? derivedAfter.get(destinationId))
+    : null
   if (
     placed.insideDestination &&
     destinationRect &&
-    rects.some(rect => !isRectInsideRect(rect, destinationRect))
+    placedNodes.some(node => !isRectInsideRect(rectOf(node), destinationRect))
   ) {
     throw createAppError('common.invalid_input', {
-      debugMessage: `The requested position lies outside Space ${JSON.stringify(destinationId)} (x ${destinationRect.x}, y ${destinationRect.y}, width ${destinationRect.width}, height ${destinationRect.height}). Coordinates must place the nodes inside their destination. Nothing was changed.`,
+      debugMessage: `The requested position lies outside ${spaceLabel(after, destinationId)} (x ${destinationRect.x}, y ${destinationRect.y}, width ${destinationRect.width}, height ${destinationRect.height}). Coordinates must place the nodes inside their destination. Nothing was changed.`,
       details: {
         reason: 'outside_destination',
+        destinationId,
         destinationRect,
-        next: [moveCommand(nodeIds, `--to ${destinationId}`)],
+        next: nodeMoveCommands(nodeIds, `--to ${destinationId}`),
       },
     })
   }
-  for (const space of before.spaces) {
-    const rect = derived.get(space.id)
-    if (allowed.has(space.id) || !rect || !rects.some(item => rectsOverlap(item, rect))) {
+  for (const space of after.spaces) {
+    const rectAfter = derivedAfter.get(space.id)
+    if (allowed.has(space.id) || !rectAfter) {
+      continue
+    }
+    const rectBefore = derivedBefore.get(space.id)
+    const node = placedNodes.find(candidate => {
+      const previous = beforeById.get(candidate.id)
+      const was = previous && rectBefore ? intersectionArea(rectOf(previous), rectBefore) : 0
+      return grows(was, intersectionArea(rectOf(candidate), rectAfter))
+    })
+    if (!node) {
       continue
     }
     throw createAppError('common.invalid_input', {
-      debugMessage: `The requested position lies inside Space ${JSON.stringify(space.name)} (${space.id}), not ${destinationId ? `only in Space ${JSON.stringify(destinationId)}` : 'on the open root canvas'}. Coordinates never change membership. Nothing was changed.`,
+      debugMessage: `The requested position puts node ${nodeLabel(node)} inside ${spaceLabel(after, space.id)}, but it belongs to ${spaceLabel(after, destinationId)}. Coordinates never change membership; --allow-overlap does not apply. Nothing was changed.`,
       details: {
         reason: 'inside_other_space',
         spaceId: space.id,
+        nodeId: node.id,
+        destinationId,
         next: [
-          moveCommand(nodeIds, `--to ${space.id}`),
-          moveCommand(nodeIds, destinationId ? `--to ${destinationId}` : '--root-canvas'),
+          ...nodeMoveCommands(nodeIds, `--to ${space.id}`),
+          ...nodeMoveCommands(nodeIds, destinationId ? `--to ${destinationId}` : '--root-canvas'),
         ],
       },
     })
   }
 }
 
+/** The Space a node belongs to, or null on the root canvas. */
+function containerOf(workspace: NodeControlWorkspace, nodeId: string): string | null {
+  return workspace.spaces.find(space => space.nodeIds.includes(nodeId))?.id ?? null
+}
+
+export interface CoveredNode {
+  spaceId: string
+  nodeId: string
+}
+
+/**
+ * Nodes that a Space newly covers (or covers further) without being their member: loose nodes
+ * at the Space's own level, on the root canvas or directly in one of its ancestors. Nodes in other
+ * Spaces are the sibling-overlap rule's concern.
+ */
+export function findNewlyCoveredNodes(
+  before: NodeControlWorkspace,
+  after: NodeControlWorkspace,
+  ignoreNodeIds: ReadonlySet<string> = new Set(),
+): CoveredNode[] {
+  const derivedBefore = nodeNearSpaceRects(before)
+  const derivedAfter = nodeNearSpaceRects(after)
+  const beforeById = new Map(before.nodes.map(node => [node.id, node]))
+  const covered: CoveredNode[] = []
+  for (const space of after.spaces) {
+    const rectAfter = derivedAfter.get(space.id)
+    if (!rectAfter) {
+      continue
+    }
+    const rectBefore = derivedBefore.get(space.id) ?? null
+    const levels = new Set<string | null>([
+      null,
+      ...collectAncestorSpaces(after.spaces, space.id).map(ancestor => ancestor.id),
+    ])
+    for (const node of after.nodes) {
+      if (ignoreNodeIds.has(node.id) || !levels.has(containerOf(after, node.id))) {
+        continue
+      }
+      const previous = beforeById.get(node.id)
+      const was = previous && rectBefore ? intersectionArea(rectOf(previous), rectBefore) : 0
+      if (grows(was, intersectionArea(rectOf(node), rectAfter))) {
+        covered.push({ spaceId: space.id, nodeId: node.id })
+      }
+    }
+  }
+  return covered
+}
+
+function coverError(
+  after: NodeControlWorkspace,
+  covered: CoveredNode[],
+  next?: (covered: CoveredNode[]) => string[],
+) {
+  const first = covered[0]
+  const node = after.nodes.find(candidate => candidate.id === first.nodeId)!
+  const nodeIds = [...new Set(covered.map(item => item.nodeId))]
+  return createAppError('layout.would_overlap', {
+    debugMessage:
+      `This would draw ${spaceLabel(after, first.spaceId)} over node ${nodeLabel(node)}` +
+      `${nodeIds.length > 1 ? ` (and ${nodeIds.length - 1} more node${nodeIds.length > 2 ? 's' : ''})` : ''}, which is not its member. ` +
+      'Coordinates never change membership; --allow-overlap does not apply. Nothing was changed.',
+    details: {
+      reason: 'covers_node',
+      spaceId: first.spaceId,
+      nodeIds,
+      next: next?.(covered) ?? [
+        `opencove node move --node ${first.nodeId} --to ${first.spaceId}`,
+        `opencove space move --space ${first.spaceId} --near ${first.nodeId}`,
+      ],
+    },
+  })
+}
+
 /**
  * The one canvas layout guard for every CLI write (node move/update/create, space
  * move/update/create). Rectangles compared are the ones the canvas shows, before and after.
- * Explicit geometry is refused when it makes sibling Spaces newly overlap, or when it puts
- * `placed` nodes inside a Space they do not belong to (coordinates never change membership);
- * allowOverlap accepts either with a warning. Automatic placement never refuses: its solver
- * already preferred free slots, so a remaining overlap is only a warning.
+ * Explicit geometry is refused when it makes sibling Spaces newly overlap (allowOverlap accepts
+ * that with a warning), when it puts `placed` nodes further inside a Space they do not belong
+ * to, or when a Space newly covers a loose node that is not its member. The last two are about
+ * membership and are never waivable. Automatic placement never refuses: its solver already
+ * preferred free slots, so a remaining overlap is only a warning.
  */
 export function guardNodeLayout(options: {
   before: NodeControlWorkspace
@@ -105,24 +233,38 @@ export function guardNodeLayout(options: {
   allowOverlap?: boolean
   placed?: PlacedNodes
   next?: (spaceIds: string[]) => string[]
+  /** Commands for a covered non-member node; defaults to making it a member or moving away. */
+  coverNext?: (covered: CoveredNode[]) => string[]
 }): NodeLayoutWarning[] {
-  const refuse = options.explicit && !options.allowOverlap
   const overlaps = findShownSiblingOverlaps(options.before, options.after)
-  if (overlaps.length && refuse) {
-    throw overlapError(options.after, overlaps, options.next)
+  if (!options.explicit) {
+    // Automatic placement never fails for layout reasons: what it could not avoid is a warning.
+    const covered = findNewlyCoveredNodes(options.before, options.after)
+    return [
+      ...(overlaps.length ? [SPACE_OVERLAP_WARNING] : []),
+      ...(covered.length ? [SPACE_COVERS_NODE_WARNING] : []),
+    ]
   }
-  let intrudes = false
-  if (options.explicit && options.placed?.nodeIds.length) {
-    try {
+  const assertMembership = () => {
+    if (options.placed?.nodeIds.length) {
       assertExplicitRectangles(options.before, options.after, options.placed)
-    } catch (error) {
-      if (refuse) {
-        throw error
-      }
-      intrudes = true
+    }
+    const covered = findNewlyCoveredNodes(
+      options.before,
+      options.after,
+      new Set(options.placed?.nodeIds ?? []),
+    )
+    if (covered.length) {
+      throw coverError(options.after, covered, options.coverNext)
     }
   }
-  return overlaps.length || intrudes ? [SPACE_OVERLAP_WARNING] : []
+  // The membership refusals come first: they are never waivable, so a caller is never sent to
+  // --allow-overlap for a write that would still be refused with it.
+  assertMembership()
+  if (overlaps.length && !options.allowOverlap) {
+    throw overlapError(options.after, overlaps, options.next)
+  }
+  return overlaps.length ? [SPACE_OVERLAP_WARNING] : []
 }
 
 function overlapError(
@@ -130,12 +272,10 @@ function overlapError(
   overlaps: SpaceOverlapPair[],
   next?: (spaceIds: string[]) => string[],
 ) {
-  const names = new Map(after.spaces.map(space => [space.id, space.name]))
-  const label = (id: string) => `${JSON.stringify(names.get(id) ?? id)} (${id})`
   const first = overlaps[0]
   return createAppError('layout.would_overlap', {
     debugMessage:
-      `These coordinates would make Space ${label(first.spaceId)} overlap its sibling Space ${label(first.otherSpaceId)}` +
+      `These coordinates would make ${spaceLabel(after, first.spaceId)} overlap its sibling ${spaceLabel(after, first.otherSpaceId)}` +
       `${overlaps.length > 1 ? ` (and ${overlaps.length - 1} more pair${overlaps.length > 2 ? 's' : ''})` : ''}. ` +
       'Coordinates never change which Space a node belongs to. Nothing was changed.',
     details: {

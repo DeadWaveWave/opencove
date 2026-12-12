@@ -11,6 +11,8 @@ interface PendingLiveNavigation {
   requestedAt: number
   source: LiveNavigationSource
   sawLoading: boolean
+  /** The load ended; kept until the document followed it. */
+  finished: boolean
 }
 
 /** A navigation that never reports a load is forgotten after this long. */
@@ -33,10 +35,16 @@ export function noteLiveNavigation(
   source: LiveNavigationSource = 'view',
   now = Date.now(),
 ): void {
-  pendingByNodeId.set(nodeId, { url: url.trim(), requestedAt: now, source, sawLoading: false })
+  pendingByNodeId.set(nodeId, {
+    url: url.trim(),
+    requestedAt: now,
+    source,
+    sawLoading: false,
+    finished: false,
+  })
 }
 
-/** The address this window last asked the live page to load and that has not finished yet. */
+/** The address this window last asked the live page to load, until the document followed it. */
 export function readLiveNavigationUrl(nodeId: string, now = Date.now()): string | null {
   return readPending(nodeId, now)?.url ?? null
 }
@@ -62,8 +70,10 @@ export function wasLiveNavigationJustRequested(
 }
 
 /**
- * Feeds the live page's loading flag. Returns true once, when a pending navigation started
- * loading and then stopped: the page has settled wherever the load (or redirect) ended.
+ * Feeds the live page's loading flag. Returns true once a pending navigation started loading and
+ * then stopped (the page has settled wherever the load, or a redirect, ended), and keeps returning
+ * true until settleLiveNavigation: the document change the same request caused can arrive after
+ * the load finished, and it must still be recognised as already loaded, never loaded again.
  */
 export function observeLiveNavigationLoad(
   nodeId: string,
@@ -74,6 +84,9 @@ export function observeLiveNavigationLoad(
   if (!pending) {
     return false
   }
+  if (pending.finished) {
+    return true
+  }
   if (isLoading) {
     pending.sawLoading = true
     return false
@@ -81,8 +94,15 @@ export function observeLiveNavigationLoad(
   if (!pending.sawLoading) {
     return false
   }
-  pendingByNodeId.delete(nodeId)
+  pending.finished = true
   return true
+}
+
+/** Forgets a finished navigation once the document has followed it. */
+export function settleLiveNavigation(nodeId: string): void {
+  if (pendingByNodeId.get(nodeId)?.finished) {
+    pendingByNodeId.delete(nodeId)
+  }
 }
 
 /** @internal */

@@ -320,7 +320,19 @@ export function createControlSurfaceHttpRuntime(
     })
   }
   registerPluginDistributionHandlers(controlSurface, pluginDistribution)
-  const grantActivity = new GrantActivityLog(options.userDataPath)
+  const grantActivity = new GrantActivityLog(options.userDataPath, {
+    nodeTitles: async nodeIds => {
+      const wanted = new Set(nodeIds)
+      const state = await toNodeControlStateStore(await getPersistenceStore()).readAppState()
+      return new Map(
+        (state?.workspaces ?? []).flatMap(workspace =>
+          workspace.nodes
+            .filter(node => wanted.has(node.id) && node.title)
+            .map(node => [node.id, node.title] as const),
+        ),
+      )
+    },
+  })
   registerControlSurfaceHandlers(controlSurface, {
     grantActivity,
     agentSpawnRuntime: spawnRuntime.port,

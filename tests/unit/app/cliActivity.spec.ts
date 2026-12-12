@@ -85,3 +85,32 @@ it('refuses an unreadable --since before connecting', async () => {
   expect(await run(['activity', 'list', '--since', 'yesterday', '-o', 'json'], f.io)).toBe(2)
   expect(f.requests).toEqual([])
 })
+
+it('shows what each call touched in the TARGET column: a title or name, else a short id', async () => {
+  const f = identityFixture()
+  f.values['activity.list'] = {
+    entries: [
+      {
+        ...entry,
+        operationId: 'node.update',
+        target: { nodeId: 'node-abcdef123', title: 'Progress' },
+      },
+      { ...entry, operationId: 'space.archive', target: { spaceId: 'space-1', name: 'Review' } },
+      {
+        ...entry,
+        operationId: 'node.delete',
+        target: { nodeIds: ['n1', 'n2'], names: ['A', 'B'] },
+      },
+      { ...entry, operationId: 'node.move', target: { nodeId: 'node-abcdef123' } },
+    ],
+  }
+  expect(await run(['activity', 'list', '-o', 'table'], f.io)).toBe(0)
+  const [header, ...rows] = f.out().trimEnd().split('\n')
+  expect(header).toMatch(/NODEID\s+TARGET$/)
+  expect(rows.map(row => row.split(/\s{2,}/).at(-1))).toEqual([
+    'Progress',
+    'Review',
+    'A, B',
+    'node-abc',
+  ])
+})

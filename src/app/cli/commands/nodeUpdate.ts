@@ -32,8 +32,12 @@ const kindKeys: Record<ManagedCanvasNodeKind, string[]> = {
   website: ['url', 'pinned', 'session-mode', 'profile'],
   agent: [],
   terminal: [],
+  document: [],
+  folder: [],
 }
 const updatableKinds = Object.keys(kindKeys) as ManagedCanvasNodeKind[]
+/** The options that change one node's content: its title and its kind's own options. */
+export const nodeUpdateKeys = (kind: ManagedCanvasNodeKind) => ['title', ...kindKeys[kind]]
 
 const bulkFilterKeys = [...FILTER_KEYS_WITHOUT_TITLE, 'dry-run']
 
@@ -89,9 +93,8 @@ const options: Record<string, OptionSpec> = {
   'dry-run': { type: 'boolean', description: 'Report what would change without writing' },
 }
 
-/** Several targets, a filter or a dry run take the bulk form and its per-target rows. */
-const bulkForm = (o: Record<string, unknown>) =>
-  isBulk(o, { title: false }) || o.node === undefined || o['dry-run'] === true
+/** Several targets or a filter take the bulk form and its per-target rows; --dry-run never decides. */
+const bulkForm = (o: Record<string, unknown>) => isBulk(o, { title: false })
 
 const bulkRender = bulkOutput()
 
@@ -128,7 +131,7 @@ export const nodeUpdateCommand = defineCommand({
   path: ['node', 'update'],
   summary: 'Update any canvas node; its kind is read from the node',
   description:
-    'Reads the node, then updates it with the options that apply to its kind; options of other kinds are refused before anything is written. Geometry never changes membership: coordinates whose Space growth would overlap a sibling Space are refused unless --allow-overlap; use "opencove node move" to change Space. Several nodes (repeat --node, or a filter with --all) share --color, --width, --height, --pinned and --dry-run, and report one row per node (exit 1 if any failed).',
+    'Reads the node, then updates it with the options that apply to its kind; options of other kinds are refused before anything is written. Geometry never changes membership: coordinates whose Space growth would overlap a sibling Space are refused unless --allow-overlap; use "opencove node move" to change Space. --dry-run reports the result and writes nothing. Several nodes (repeat --node, or a filter with --all) share --color, --width, --height and --pinned, one row per node.',
   examples: [
     'opencove node update --node node-123 --title "Review"',
     'opencove node update --node node-123 --x 200 --y 120 --width 360',
@@ -148,6 +151,12 @@ export const nodeUpdateCommand = defineCommand({
       validateBulkUpdate(o)
       return
     }
+    if (o.node === undefined) {
+      usage(
+        'Missing --node. Choose what to update: --node <selector> (repeatable), or --kind <kind> --all.',
+        'Preview a filtered update with --dry-run.',
+      )
+    }
     requestedFrame(o)
   },
   async execute(ctx) {
@@ -166,6 +175,7 @@ export const nodeUpdateCommand = defineCommand({
       title: o.title,
       frame,
       ...(o['allow-overlap'] ? { allowOverlap: true } : {}),
+      ...(o['dry-run'] === true ? { dryRun: true } : {}),
       ...labelColorInput(o),
       ...(kindKeys[kind].length ? { data: data(kind, o, false) } : {}),
     }

@@ -32,6 +32,9 @@ function shellSplit(line: string): string[] {
 }
 
 const commandRedirects = allRedirects(commands)
+/** Declared, not listed: a removal can preview itself and could close the caller's own node. */
+const removes = (command: (typeof commands)[number]) =>
+  Boolean(command.options?.['dry-run'] && command.options['including-self'])
 const find = (path: readonly string[]) => commands.find(c => c.path.join(' ') === path.join(' '))
 
 it('points every redirect at a real command and never shadows one', () => {
@@ -84,7 +87,10 @@ it('builds next commands that parse against the real registry', async () => {
       const { message, next } = f.error()
       expect(message).toContain(`"opencove ${guess.join(' ')}" is not a command.`)
       expect(message).toContain('Nothing was changed.')
-      expect(next ?? []).toHaveLength(redirect.targets.length)
+      // A removal target is offered twice: its --dry-run preview first, then the command.
+      expect(next ?? []).toHaveLength(
+        redirect.targets.reduce((n, t) => n + (removes(find(t.path)!) ? 2 : 1), 0),
+      )
       for (const line of next ?? []) {
         expect(line, line).not.toMatch(/--help$/)
         const [program, ...words] = shellSplit(line)
@@ -113,18 +119,41 @@ it('builds the redirect from positionals and falls back to help when a value is 
     retryable: false,
     message:
       '"opencove agent kill" is not a command. "opencove agent stop" closes an agent window and ends its process, like Close in the app. Nothing was changed.',
-    hint: 'Run "opencove agent stop --help" to see its options.',
+    hint: 'The next command shows its options.',
     next: ['opencove agent stop --help'],
   })
   const kill = fixture()
   expect(await run(['agent', 'kill', '--node', 'Reviewer'], kill.io)).toBe(2)
-  expect(kill.error().next).toEqual(['opencove agent stop --node Reviewer'])
+  expect(kill.error().next).toEqual([
+    'opencove agent stop --node Reviewer --dry-run',
+    'opencove agent stop --node Reviewer',
+  ])
 })
 
 it.each([
-  [['space', 'delete', '--space', 'Review'], ['opencove space archive --space Review --dry-run']],
-  [['space', 'rm', 'Review'], ['opencove space archive --space Review --dry-run']],
-  [['project', 'rm', '--project', 'Demo'], ['opencove project remove --project Demo --dry-run']],
+  [
+    ['space', 'delete', '--space', 'Review'],
+    ['opencove space archive --space Review --dry-run', 'opencove space archive --space Review'],
+  ],
+  [
+    ['space', 'rm', 'Review'],
+    ['opencove space archive --space Review --dry-run', 'opencove space archive --space Review'],
+  ],
+  [
+    ['project', 'rm', '--project', 'Demo'],
+    ['opencove project remove --project Demo --dry-run', 'opencove project remove --project Demo'],
+  ],
+  [
+    ['node', 'rm', '--node', 'Progress'],
+    ['opencove node delete --node Progress --dry-run', 'opencove node delete --node Progress'],
+  ],
+  [
+    ['terminal', 'kill', '--node', 'Shell T'],
+    [
+      "opencove terminal stop --node 'Shell T' --dry-run",
+      "opencove terminal stop --node 'Shell T'",
+    ],
+  ],
   [
     ['node', 'resize', '--node', 'node-123', '--width', '400', '--height', '300'],
     ['opencove node update --node node-123 --width 400 --height 300'],
@@ -221,7 +250,10 @@ it.each([
   const f = fixture()
   expect(await run(argv, f.io)).toBe(2)
   expect(f.io.fetch).not.toHaveBeenCalled()
-  expect(f.error().next).toEqual([next])
+  // A removal comes back as its --dry-run preview first, then the command checked here.
+  expect(f.error().next).toEqual(
+    / (delete|stop) /.test(next) ? [`${next} --dry-run`, next] : [next],
+  )
   if (parsed) {
     const words = shellSplit(next).slice(1)
     const command = resolveCommandPath(commands, words)!
@@ -247,4 +279,29 @@ it.each([
 
 it('keeps "status" a real command', () => {
   expect(resolveCommandPath(commands, ['status'])?.path).toEqual(['status'])
+})
+
+it('offers every removal redirect as a --dry-run preview first, then the command', async () => {
+  let checked = 0
+  for (const redirect of commandRedirects) {
+    for (const [index, target] of redirect.targets.entries()) {
+      const command = find(target.path)!
+      if (!removes(command)) {
+        continue
+      }
+      const selector = Object.entries(command.options ?? {}).find(([, spec]) => spec.selector)
+      const argv = [...redirect.paths[0], ...(selector ? [`--${selector[0]}`, 'Progress'] : [])]
+      const f = fixture()
+      expect(await run(argv, f.io), argv.join(' ')).toBe(2)
+      const next = f.error().next ?? []
+      const offset = redirect.targets
+        .slice(0, index)
+        .reduce((n, t) => n + (removes(find(t.path)!) ? 2 : 1), 0)
+      const [preview, plain] = next.slice(offset, offset + 2)
+      expect(preview, argv.join(' ')).toMatch(/ --dry-run$/)
+      expect(plain, argv.join(' ')).toBe(preview.replace(/ --dry-run$/, ''))
+      checked += 1
+    }
+  }
+  expect(checked).toBeGreaterThanOrEqual(5)
 })

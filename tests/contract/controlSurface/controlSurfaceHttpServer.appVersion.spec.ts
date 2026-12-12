@@ -80,6 +80,8 @@ describe('Control Surface HTTP server app version metadata', () => {
             agentExitObservationV1: true,
             agentHistoryAfterCloseV1: true,
             terminalGeometryObservationV1: true,
+            // The CLI sends input fields added since the last release only when this is true.
+            controlSurfaceInputsV2: true,
           },
         },
       })

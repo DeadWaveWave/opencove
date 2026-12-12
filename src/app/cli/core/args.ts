@@ -51,8 +51,10 @@ export const globals: Record<string, OptionSpec> = {
   help: { type: 'boolean', description: 'Show help for this command or group' },
   version: { type: 'boolean', description: 'Print the CLI version' },
 }
-export function commandHelpHint(path: string[]) {
-  return `Run "opencove${path.length ? ' ' + path.join(' ') : ''} --help" to see its options.`
+/** Usage errors name the command's help as a `next` command, never inside the hint. */
+const HELP_HINT = 'The next command lists its options.'
+function commandHelpNext(path: readonly string[]): string[] {
+  return [`opencove${path.length ? ' ' + path.join(' ') : ''} --help`]
 }
 /** A negative number is a value, never a flag ("plugin prefs set p k -5"). */
 const negativeNumber = /^-\d+(?:\.\d+)?$/
@@ -171,7 +173,11 @@ export function parse(
         continue
       }
       if (seen.has(token.name) && !specs[token.name]?.multiple) {
-        usage(`Option --${token.name} may only be specified once.`, commandHelpHint(path))
+        usage(
+          `Option --${token.name} may only be specified once.`,
+          HELP_HINT,
+          commandHelpNext(path),
+        )
       }
       seen.add(token.name)
     }
@@ -191,7 +197,8 @@ export function parse(
     }
     const message = error instanceof Error ? error.message : String(error)
     const flag = /(--[\w-]+|-[a-zA-Z])/.exec(message)?.[1] ?? '--option'
-    const hint = commandHelpHint(path)
+    const hint = HELP_HINT
+    const helpNext = commandHelpNext(path)
     const context = `"opencove${path.length ? ' ' + path.join(' ') : ''}"`
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION') {
@@ -201,9 +208,10 @@ export function parse(
       usage(
         `Option ${flag} needs an explicit value for ${context}.`,
         `Use ${flag}=-value${options[`${flag.slice(2)}-file`] ? ` or ${flag}-file <path|->` : ''}. ${hint}`,
+        helpNext,
       )
     }
-    usage(`Invalid or missing value for option ${flag} for ${context}.`, hint)
+    usage(`Invalid or missing value for option ${flag} for ${context}.`, hint, helpNext)
   }
 }
 function isBooleanWord(value: string | undefined): boolean {
@@ -254,7 +262,7 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
   if (!command.options?.json && values.json !== undefined) {
     // Global --json is -o json, unless the command declares a --json of its own.
     if (values.json && values.output !== undefined && values.output !== 'json') {
-      usage('Use --json or -o table, not both.', commandHelpHint(command.path))
+      usage('Use --json or -o table, not both.', HELP_HINT, commandHelpNext(command.path))
     }
     // -q prints only the ID, which is what the caller wants beside --json.
     if (values.json && !values.quiet) {
@@ -279,7 +287,11 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
         if (command.operation === 'agent.prompt' && key === 'text') {
           usage('Use either --text or --text-file, not both.', 'Remove one of the two options.')
         }
-        usage(`Cannot use --${key} and --${key}-file together`, commandHelpHint(command.path))
+        usage(
+          `Cannot use --${key} and --${key}-file together`,
+          HELP_HINT,
+          commandHelpNext(command.path),
+        )
       }
       try {
         // File variants are consumed in order; stdin is a single stream.
@@ -302,7 +314,8 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
       if (spec.required && !values.help) {
         usage(
           `Missing required option --${key} for "opencove ${command.path.join(' ')}".`,
-          commandHelpHint(command.path),
+          HELP_HINT,
+          commandHelpNext(command.path),
         )
       }
       continue
@@ -310,7 +323,11 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
     if (!values.help) {
       for (const other of spec.conflicts ?? []) {
         if (values[other] !== undefined) {
-          usage(`Cannot use --${key} and --${other} together`, commandHelpHint(command.path))
+          usage(
+            `Cannot use --${key} and --${other} together`,
+            HELP_HINT,
+            commandHelpNext(command.path),
+          )
         }
       }
     }
@@ -327,7 +344,11 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
             })
           : spec.choices
       if (choices && !choices.includes(String(value))) {
-        usage(choiceMessage(`--${key}`, received, choices), commandHelpHint(command.path))
+        usage(
+          choiceMessage(`--${key}`, received, choices),
+          HELP_HINT,
+          commandHelpNext(command.path),
+        )
       }
       if (spec.type === 'number') {
         const duration = durationKeys.has(key)
@@ -358,7 +379,8 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
           const location = /line (\d+) column (\d+)/.exec(reason)
           usage(
             `Invalid JSON for --${key} at line ${location?.[1] ?? before.length}, column ${location?.[2] ?? before.at(-1)!.length + 1}: ${reason.replace(/(?: in JSON)? at position \d+(?: \(line \d+ column \d+\))?$| \(line \d+ column \d+\)$/, '')}`,
-            commandHelpHint(command.path),
+            HELP_HINT,
+            commandHelpNext(command.path),
           )
         }
       }
@@ -422,7 +444,8 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
       `Missing required option --space (or another target space option) for "opencove ${command.path.join(' ')}".`,
       command.operation === 'node.create'
         ? 'Choose a Space, or add --root-canvas to create outside every Space.'
-        : commandHelpHint(command.path),
+        : HELP_HINT,
+      command.operation === 'node.create' ? undefined : commandHelpNext(command.path),
     )
   }
   if (
@@ -432,7 +455,8 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
   ) {
     usage(
       `Invalid positional arguments for "opencove ${command.path.join(' ')}".`,
-      commandHelpHint(command.path),
+      HELP_HINT,
+      commandHelpNext(command.path),
     )
   }
   return {

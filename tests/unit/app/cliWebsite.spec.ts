@@ -89,6 +89,43 @@ it('gets a website node and refuses another kind', async () => {
   expect(await run(['website', 'get', '--node', website.id], other.io)).toBe(1)
   expect(other.error()).toMatchObject({
     code: 'node.unsupported_operation',
-    next: ['opencove website list'],
+    message: `${JSON.stringify(website.title)} is a note, not a website.`,
+    next: [
+      `opencove website list --project ${project.id}`,
+      `opencove node get --node ${website.id}`,
+    ],
+  })
+})
+
+it('passes on the next command that brings a website no window shows into view', async () => {
+  const f = fixture()
+  const message = `No OpenCove window is showing website node "${website.id}", so there is no page to reload. Nothing was changed. It loads fresh the next time it is shown.`
+  const original = f.io.fetch
+  f.io.fetch = async (url, init) => {
+    const request = init?.body ? JSON.parse(String(init.body)) : null
+    if (request?.id === 'website.control') {
+      f.requests.push(request)
+      return new Response(
+        JSON.stringify({
+          __opencoveControlEnvelope: true,
+          ok: false,
+          error: {
+            code: 'website.no_live_view',
+            debugMessage: message,
+            details: {
+              reason: 'no_live_view',
+              next: [`opencove canvas focus node --node ${website.id}`],
+            },
+          },
+        }),
+      )
+    }
+    return original(url, init)
+  }
+  expect(await run(['website', 'reload', '--node', website.id, '-o', 'json'], f.io)).toBe(1)
+  expect(f.error()).toMatchObject({
+    code: 'website.no_live_view',
+    message,
+    next: [`opencove canvas focus node --node ${website.id}`],
   })
 })

@@ -247,18 +247,20 @@ export function findNearestFreeAnchorWithinBounds(
   allNodes: WorkspacePlacementNode[],
   ignoreNodeId?: string,
   obstacles?: Rect[],
+  /** An extra condition a free slot must meet (e.g. growth safety); omit to take any free slot. */
+  accept?: (position: Point) => boolean,
 ): Point | null {
-  if (
-    isPointWithinBounds(desired, bounds) &&
-    isPositionAvailable(desired, size, allNodes, ignoreNodeId, obstacles)
-  ) {
+  const usable = (position: Point) =>
+    isPositionAvailable(position, size, allNodes, ignoreNodeId, obstacles) &&
+    (!accept || accept(position))
+  if (isPointWithinBounds(desired, bounds) && usable(desired)) {
     return desired
   }
 
   const clampedDesired = clampPointWithinBounds(desired, bounds)
   if (
     (clampedDesired.x !== desired.x || clampedDesired.y !== desired.y) &&
-    isPositionAvailable(clampedDesired, size, allNodes, ignoreNodeId, obstacles)
+    usable(clampedDesired)
   ) {
     return clampedDesired
   }
@@ -277,7 +279,7 @@ export function findNearestFreeAnchorWithinBounds(
         continue
       }
 
-      if (!isPositionAvailable(candidate, size, allNodes, ignoreNodeId, obstacles)) {
+      if (!usable(candidate)) {
         continue
       }
 
@@ -315,6 +317,7 @@ export function findNearestFreePositionAroundBounds({
   gap = GRID_STEP,
   ignoreNodeId,
   obstacles,
+  accept,
 }: {
   desired: Point
   size: Size
@@ -324,14 +327,19 @@ export function findNearestFreePositionAroundBounds({
   gap?: number
   ignoreNodeId?: string
   obstacles?: Rect[]
+  /** An extra condition a free slot must meet (e.g. growth safety); omit to take any free slot. */
+  accept?: (position: Point) => boolean
 }): Point | null {
+  const usable = (candidate: Point) =>
+    isPositionAvailable(candidate, size, allNodes, ignoreNodeId, obstacles) &&
+    (!accept || accept(candidate))
   for (let layer = 0; layer <= MAX_SCAN_RADIUS; layer += 1) {
     for (const direction of directions) {
       if (direction === 'right') {
         const x = bounds.right + gap + layer * GRID_STEP
         for (const y of resolveAxisCandidates(desired.y, layer)) {
           const candidate = { x, y }
-          if (isPositionAvailable(candidate, size, allNodes, ignoreNodeId, obstacles)) {
+          if (usable(candidate)) {
             return candidate
           }
         }
@@ -342,7 +350,7 @@ export function findNearestFreePositionAroundBounds({
         const x = bounds.left - size.width - gap - layer * GRID_STEP
         for (const y of resolveAxisCandidates(desired.y, layer)) {
           const candidate = { x, y }
-          if (isPositionAvailable(candidate, size, allNodes, ignoreNodeId, obstacles)) {
+          if (usable(candidate)) {
             return candidate
           }
         }
@@ -353,7 +361,7 @@ export function findNearestFreePositionAroundBounds({
         const y = bounds.bottom + gap + layer * GRID_STEP
         for (const x of resolveAxisCandidates(desired.x, layer)) {
           const candidate = { x, y }
-          if (isPositionAvailable(candidate, size, allNodes, ignoreNodeId, obstacles)) {
+          if (usable(candidate)) {
             return candidate
           }
         }
@@ -363,7 +371,7 @@ export function findNearestFreePositionAroundBounds({
       const y = bounds.top - size.height - gap - layer * GRID_STEP
       for (const x of resolveAxisCandidates(desired.x, layer)) {
         const candidate = { x, y }
-        if (isPositionAvailable(candidate, size, allNodes, ignoreNodeId, obstacles)) {
+        if (usable(candidate)) {
           return candidate
         }
       }

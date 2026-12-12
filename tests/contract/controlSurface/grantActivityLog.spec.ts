@@ -255,6 +255,49 @@ it('records the names of what a canvas or project write touched, from its result
   expect(removed?.target).toEqual({ nodeIds: ['n1'], names: ['Notes'] })
 })
 
+it('records a node title as it was when the call was made, never note text or prompts', async () => {
+  const log = new GrantActivityLog(await tempDir(), {
+    nodeTitles: async ids =>
+      new Map(ids.filter(id => id !== 'gone').map(id => [id, `Title of ${id}`] as const)),
+  })
+  // A single-node write whose result does not name the node (it may no longer exist).
+  const titles = await log.titlesBefore('node.update', { nodeId: 'n1', text: 'secret note' })
+  const updated = grantActivityEntry({
+    auth: { grant },
+    operationId: 'node.update',
+    payload: { nodeId: 'n1', text: 'secret note' },
+    result: { ok: true, value: { changed: true } },
+    now,
+    titles,
+  })
+  expect(updated?.target).toEqual({ nodeId: 'n1', title: 'Title of n1' })
+  expect(JSON.stringify(updated)).not.toContain('secret note')
+
+  const bulk = await log.titlesBefore('node.delete', { nodeIds: ['n1', 'gone'] })
+  expect(
+    grantActivityEntry({
+      auth: { grant },
+      operationId: 'node.delete',
+      payload: { nodeIds: ['n1', 'gone'] },
+      result: { ok: false, error: { code: 'node.not_found' } },
+      now,
+      titles: bulk,
+    })?.target,
+  ).toEqual({ nodeIds: ['n1', 'gone'], names: ['Title of n1'] })
+
+  // A created node is named by its result; reads are never looked up.
+  expect(
+    grantActivityEntry({
+      auth: { grant },
+      operationId: 'node.create',
+      payload: { kind: 'agent', data: { prompt: 'secret prompt' } },
+      result: { ok: true, value: { node: { id: 'n2', title: 'Review' } } },
+      now,
+    })?.target,
+  ).toEqual({ title: 'Review' })
+  expect(await log.titlesBefore('node.get', { nodeId: 'n1' })).toBeUndefined()
+})
+
 it('filters by time and by the caller project', async () => {
   const log = new GrantActivityLog(await tempDir())
   await log.record(entry('node.create', { at: '2026-01-01T00:00:00.000Z' }))

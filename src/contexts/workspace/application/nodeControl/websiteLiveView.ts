@@ -13,8 +13,11 @@ import { updateNodeForNodeControl } from './nodeControlUpdate'
 
 const NO_LIVE_VIEW_WARNING = 'no_live_view'
 const LIVE_VIEW_FAILED_WARNING = 'live_view_failed'
+const OUTCOME_UNKNOWN_WARNING = 'live_view_outcome_unknown'
 const SAVED_ADDRESS_NOTE =
   'No OpenCove window shows this page now; the saved address loads when the node is next shown in an OpenCove window.'
+const OUTCOME_UNKNOWN_NOTE =
+  'An OpenCove window showing this page took the request but did not report in time; the page may already have acted.'
 
 /** A live-view intent for the connected windows; the Worker adds the request id. */
 export interface WebsiteLiveViewIntent {
@@ -39,10 +42,16 @@ interface WebsiteLiveViewDeps {
 function summarize(report: WindowIntentReport): {
   applied: number
   failures: string[]
+  /** Windows that claimed the request but did not report an outcome in time. */
+  unknown: number
+  /** Connected windows were asked: one of them can bring the node into view. */
+  windowsConnected: boolean
 } {
   return {
     applied: report.outcomes.filter(outcome => outcome.ok).length,
     failures: report.outcomes.flatMap(outcome => (outcome.ok ? [] : [outcome.message])),
+    unknown: report.claimed - report.outcomes.length,
+    windowsConnected: report.notified > 0,
   }
 }
 
@@ -97,7 +106,7 @@ export async function navigateWebsiteForNodeControl(
       ).revision
     : before.revision
   deps.assertActive?.()
-  const { applied, failures } = summarize(
+  const { applied, failures, unknown } = summarize(
     await deps.dispatch({
       revision,
       nodeId: before.id,
@@ -106,16 +115,19 @@ export async function navigateWebsiteForNodeControl(
       createdAt: deps.now.toISOString(),
     }),
   )
+  const noLiveView = applied === 0 && unknown === 0
   return {
     changed,
     revision,
     node: { id: before.id, title: before.title, url },
     applied,
     warnings: [
-      ...(applied === 0 ? [NO_LIVE_VIEW_WARNING] : []),
+      ...(noLiveView ? [NO_LIVE_VIEW_WARNING] : []),
+      ...(unknown > 0 ? [OUTCOME_UNKNOWN_WARNING] : []),
       ...(failures.length > 0 ? [LIVE_VIEW_FAILED_WARNING] : []),
     ],
-    ...(applied === 0 ? { notes: [SAVED_ADDRESS_NOTE] } : {}),
+    ...(noLiveView ? { notes: [SAVED_ADDRESS_NOTE] } : {}),
+    ...(unknown > 0 && applied === 0 ? { notes: [OUTCOME_UNKNOWN_NOTE] } : {}),
   }
 }
 
@@ -125,7 +137,7 @@ export async function controlWebsiteForNodeControl(
 ): Promise<WebsiteLiveViewResult> {
   const node = await readWebsiteNode(deps.store, deps.input.nodeId)
   deps.assertActive?.()
-  const { applied, failures } = summarize(
+  const { applied, failures, unknown, windowsConnected } = summarize(
     await deps.dispatch({
       revision: node.revision,
       nodeId: node.id,
@@ -134,17 +146,24 @@ export async function controlWebsiteForNodeControl(
       createdAt: deps.now.toISOString(),
     }),
   )
-  if (applied === 0) {
+  if (applied === 0 && unknown === 0) {
     const verb =
       deps.input.action === 'back' || deps.input.action === 'forward'
         ? `go ${deps.input.action}`
         : deps.input.action
+    if (failures.length > 0) {
+      throw createAppError('website.no_live_view', {
+        debugMessage: `The OpenCove window showing website node "${node.id}" could not ${verb}: ${failures[0]} Nothing was changed.`,
+        details: { reason: 'live_view_failed' },
+      })
+    }
+    // canvas focus needs a connected window; with none, no command can bring the page up.
     throw createAppError('website.no_live_view', {
-      debugMessage:
-        failures.length > 0
-          ? `The OpenCove window showing website node "${node.id}" could not ${verb}: ${failures[0]} Nothing was changed.`
-          : `No OpenCove window shows website node "${node.id}" now, so there is no page to ${verb}. Nothing was changed. The saved address loads when the node is next shown in an OpenCove window.`,
-      details: { reason: failures.length > 0 ? 'live_view_failed' : 'no_live_view' },
+      debugMessage: `No OpenCove window is showing website node "${node.id}", so there is no page to ${verb}. Nothing was changed. It loads fresh the next time it is shown.`,
+      details: {
+        reason: 'no_live_view',
+        ...(windowsConnected ? { next: [`opencove canvas focus node --node ${node.id}`] } : {}),
+      },
     })
   }
   return {
@@ -152,6 +171,10 @@ export async function controlWebsiteForNodeControl(
     revision: node.revision,
     node: { id: node.id, title: node.title, url: node.url },
     applied,
-    warnings: failures.length > 0 ? [LIVE_VIEW_FAILED_WARNING] : [],
+    warnings: [
+      ...(unknown > 0 ? [OUTCOME_UNKNOWN_WARNING] : []),
+      ...(failures.length > 0 ? [LIVE_VIEW_FAILED_WARNING] : []),
+    ],
+    ...(unknown > 0 && applied === 0 ? { notes: [OUTCOME_UNKNOWN_NOTE] } : {}),
   }
 }

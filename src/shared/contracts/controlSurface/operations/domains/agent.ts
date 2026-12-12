@@ -168,7 +168,12 @@ export const agentReloadOperation = defineOperation({
   scope: 'interact',
   availability: 'always',
   summary: 'Ask the window showing an agent to reload its session (Reload session)',
-  errors: ['node.not_found', 'node.unsupported_operation', 'persistence.unavailable'],
+  errors: [
+    'node.not_found',
+    'node.unsupported_operation',
+    'persistence.unavailable',
+    'common.unavailable',
+  ],
   input: z.strictObject({
     nodeId: id.describe('Canvas agent node ID'),
     includingSelf: z
@@ -179,9 +184,9 @@ export const agentReloadOperation = defineOperation({
       .number()
       .int()
       .min(1000)
-      .max(600000)
+      .max(60000)
       .optional()
-      .describe("How long to wait for the window's reload outcome (default 20000)"),
+      .describe("How long to wait for the window's reload outcome (default 30000, at most 60000)"),
   }),
 })
 export const agentReloadClaimOperation = defineOperation({

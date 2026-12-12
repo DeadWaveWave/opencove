@@ -95,7 +95,8 @@ test('real Worker refuses overlapping explicit coordinates and moves membership 
     const before = await layout(worker)
     expectDisjoint(before)
 
-    // Scenario 1: coordinates inside another Space used to grow "Main" over "Review".
+    // Scenario 1: coordinates inside another Space used to grow "Main" over "Review". They never
+    // change membership, so no flag waives the refusal and "next" is the move itself.
     const update = await cli(worker, [
       'node',
       'update',
@@ -105,12 +106,16 @@ test('real Worker refuses overlapping explicit coordinates and moves membership 
       '--frame',
       '{"x":-860,"y":-360}',
     ])
-    expect(update.status, update.stderr).toBe(1)
+    expect(update.status, update.stderr).toBe(2)
     expect(update.stdout).toBe('')
     const updateError = JSON.parse(update.stderr).error
-    expect(updateError).toMatchObject({ code: 'layout.would_overlap' })
+    expect(updateError).toMatchObject({
+      code: 'common.invalid_input',
+      details: { reason: 'inside_other_space', spaceId: 'space-review' },
+    })
     expect(updateError.message).toContain('Nothing was changed.')
     expect(updateError.next).toContain('opencove node move --node note-main --to space-review')
+    expect(JSON.stringify(updateError.next)).not.toContain('--allow-overlap')
     const afterUpdate = await layout(worker)
     expect(afterUpdate.rect('Main')).toEqual(before.rect('Main'))
     expect(afterUpdate.members('Main')).toEqual(['note-main'])
@@ -180,7 +185,8 @@ test('real Worker refuses overlapping explicit coordinates and moves membership 
     const again = await cli(worker, ['node', 'move', '--node', 'note-main', '--to', 'Review'])
     expect(JSON.parse(again.stdout)).toMatchObject({ changed: false })
 
-    // A node selected with the wrong --space says where it is.
+    // A node selected with the wrong --space says where it is, and the first next command is
+    // the caller's own with that Space.
     const scoped = await cli(worker, [
       'node',
       'get',
@@ -190,8 +196,9 @@ test('real Worker refuses overlapping explicit coordinates and moves membership 
       'space-main',
     ])
     expect(scoped.status).toBe(1)
-    expect(JSON.parse(scoped.stderr).error.next).toContain(
-      'opencove node move --node note-main --to space-main',
-    )
+    const next = JSON.parse(scoped.stderr).error.next as string[]
+    expect(next[0]).toBe('opencove node get --node note-main --space space-review')
+    const there = await cli(worker, next[0].split(' ').slice(1))
+    expect(there.status, there.stderr).toBe(0)
   })
 })

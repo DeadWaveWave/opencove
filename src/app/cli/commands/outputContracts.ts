@@ -4,6 +4,7 @@ import { agentMetadataFields } from '../core/agentMetadata'
 import { declaredOutput, noResultOutput } from './declaredOutput'
 import { nodeScopeFooter } from './listScope'
 import type { RenderSpec } from '../core/command'
+import { gitTableLine, type SpaceGitSummary } from './spaceGit'
 const nodeFields = [
   'id',
   'kind',
@@ -58,6 +59,9 @@ const dataFields = [
   'expectedDirectory',
   'taskId',
   'runtimeKind',
+  'path',
+  'uri',
+  'rootPath',
 ]
 const summaryDataFields = [
   'kind',
@@ -71,6 +75,7 @@ const summaryDataFields = [
   'linkedAgentNodeId',
   'preview',
   'chars',
+  'path',
 ]
 const terminalRunFields = [
   'terminal',
@@ -129,6 +134,8 @@ const kindDataFields: Record<string, string[]> = {
     'taskId',
   ],
   terminal: ['profileId', 'runtimeKind', 'executionDirectory', 'expectedDirectory'],
+  document: ['path', 'uri'],
+  folder: ['path', 'uri', 'rootPath'],
 }
 export function nodeKindOutput(kind: string, create: boolean): RenderSpec {
   return {
@@ -156,7 +163,7 @@ export const projectListOutput: RenderSpec = {
   listKey: 'projects',
   examples: [
     'opencove project list --fields id,name',
-    '{"activeProjectId":"p","projects":[{"id":"p","name":"Project"}]}',
+    '{"projects":[{"id":"p","name":"Project"}]}',
   ],
   fields: ['id', 'name', 'path', 'worktreesRoot', 'activeSpaceId'],
   columns: ['id', 'name'],
@@ -171,9 +178,17 @@ export const spaceListOutput: RenderSpec = {
   columns: ['id', 'name', 'projectId'],
   envelopeFields: { projectId: 'projectId' },
 }
+const spaceGetColumns = ['id', 'name', 'directoryPath', 'nodeCount']
 export const spaceGetOutput: RenderSpec = {
   itemKey: 'space',
-  fields: [...spaceFields, 'projectId', 'nodeCount', ...spaceNodeFields],
+  fields: [...spaceFields, 'projectId', 'nodeCount', ...spaceNodeFields, 'git', 'git.branch'],
+  columns: spaceGetColumns,
+  tableColumns: value =>
+    (value as { space?: { git?: unknown } }).space?.git === undefined
+      ? spaceGetColumns
+      : [...spaceGetColumns, 'git'],
+  tableCell: (column, row) =>
+    column === 'git' ? gitTableLine((row as { git?: SpaceGitSummary | null }).git) : undefined,
   examples: [
     'opencove space get --space s --fields id,nodes',
     '{"projectId":"p","activeSpaceId":"s","space":{"id":"s","nodes":[]}}',

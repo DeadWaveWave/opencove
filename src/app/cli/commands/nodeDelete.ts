@@ -4,11 +4,14 @@ import type {
 } from '../../../shared/contracts/dto/nodeControl'
 import { NODE_DELETE_MAX_TARGETS } from '../../../shared/contracts/controlSurface/operations/domains/nodeDelete'
 import { defineCommand } from '../core/command'
-import { CliError, usage } from '../core/errors'
+import { usage } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
 import {
+  BulkProgress,
+  bulkExitCode,
   bulkFilterOptions,
   createdByCaller,
+  elsewhereNext,
   FILTER_KEYS,
   selectFiltered,
   usesFilter,
@@ -57,6 +60,7 @@ export const nodeDeleteOutput = declaredOutput(
     'scope.rootCanvas',
     'elsewhere',
     'warnings',
+    'next',
     'nodeId',
     'projectId',
     'spaceId',
@@ -88,8 +92,15 @@ type DeleteOutput = Omit<DeleteNodeResult, 'revision' | 'results'> & {
 
 type Part = Omit<DeleteNodeResult, 'revision'> & { revision?: number }
 
-function failedRows(nodeIds: string[], error: { code: string; message: string }) {
-  return nodeIds.map(target => ({ target, ok: false, changed: false, error }))
+function failedPart(results: DeleteNodeTargetResult[]): Part {
+  return {
+    changed: 0,
+    failed: results.length,
+    dryRun: false,
+    requiresIncludingSelf: false,
+    results,
+    warnings: [],
+  }
 }
 
 function merge(parts: Part[], dryRun: boolean): DeleteOutput {
@@ -108,42 +119,46 @@ function merge(parts: Part[], dryRun: boolean): DeleteOutput {
 }
 
 /**
- * Send batches in order. A failing batch does not hide the batches already committed: its
- * targets and those never sent become failed rows, and the merged result is returned.
+ * Send batches in order; each batch is one atomic write, the set is not. A failing batch does
+ * not hide the batches already committed: its targets are failed rows, those never sent are
+ * not-sent rows, and the merged result is returned (BulkProgress, shared with every bulk verb).
+ * Before any batch committed, the failure fails the command: nothing was deleted.
  */
 async function sendBatches(
   batches: string[][],
   send: (nodeIds: string[]) => Promise<DeleteNodeResult>,
 ): Promise<Part[]> {
+  const progress = new BulkProgress(cause => ({
+    code: 'node.delete_not_sent',
+    message: `Not sent because an earlier batch failed (${cause.code}). This node was not deleted.`,
+  }))
   const parts: Part[] = []
-  for (const [index, batch] of batches.entries()) {
+  for (const batch of batches) {
+    if (progress.halted) {
+      parts.push(
+        failedPart(
+          batch.map(target => ({
+            target,
+            ok: false,
+            changed: false,
+            error: progress.notSent(target).error,
+          })),
+        ),
+      )
+      continue
+    }
     try {
       // eslint-disable-next-line no-await-in-loop -- Batches commit in order, one write each.
-      parts.push(await send(batch))
-    } catch (error) {
-      if (index === 0) {
-        throw error
+      const part = await send(batch)
+      parts.push(part)
+      if (!part.dryRun) {
+        progress.commit()
       }
-      const reason =
-        error instanceof CliError
-          ? { code: error.code, message: error.message }
-          : { code: 'common.unexpected', message: String(error) }
-      const unsent = batches.slice(index + 1).flat()
-      parts.push({
-        changed: 0,
-        failed: batch.length + unsent.length,
-        dryRun: false,
-        requiresIncludingSelf: false,
-        results: [
-          ...failedRows(batch, reason),
-          ...failedRows(unsent, {
-            code: 'node.delete_not_sent',
-            message: `Not sent because an earlier batch failed (${reason.code}). This node was not deleted.`,
-          }),
-        ],
-        warnings: [],
-      })
-      break
+    } catch (error) {
+      const reason = progress.fail(error, { whole: true })
+      parts.push(
+        failedPart(batch.map(target => ({ target, ok: false, changed: false, error: reason }))),
+      )
     }
   }
   return parts
@@ -155,7 +170,7 @@ export const sendBatchesForTests = sendBatches
 export const nodeDeleteCommand = defineCommand({
   path: ['node', 'delete'],
   summary: 'Delete canvas nodes, one by one or every match of a filter',
-  description: `Removes nodes as Close does: agents and terminals stop; a linked task keeps the agent session. Repeat --node, or filter (--kind, --state, --title, --spawned-by) with --all. ${SCOPE_RULE_HELP} --dry-run writes nothing and reports the real run's rows, plus createdByYou. Your own node needs --including-self. Batches of 50: if one fails, earlier ones stay deleted and the rest are failed rows (exit 1).`,
+  description: `Removes nodes as Close does: agents and terminals stop; a linked task keeps the agent session. Repeat --node, or filter (--kind, --state, --title, --spawned-by) with --all. ${SCOPE_RULE_HELP} --dry-run writes nothing and reports the real run's rows, plus createdByYou. Your own node needs --including-self. Batches of 50, each atomic: if one fails, earlier ones stay deleted, its rows fail and later ones are not sent.`,
   examples: [
     'opencove node delete --node node-123 --node node-456',
     'opencove node delete --kind terminal --state exited --all --dry-run',
@@ -194,7 +209,7 @@ export const nodeDeleteCommand = defineCommand({
     }
     validateBulkFilter(o, 'node delete')
   },
-  exitCode: result => (((result as Partial<DeleteOutput>).failed ?? 0) > 0 ? 1 : 0),
+  exitCode: bulkExitCode,
   async execute(ctx) {
     const o = ctx.options
     const dryRun = o['dry-run'] === true
@@ -243,6 +258,12 @@ export const nodeDeleteCommand = defineCommand({
     }
     const { scope, elsewhere, revision } = selection
     // An empty selection writes nothing and still reports the revision it was read at.
-    return { ...merged, revision: merged.revision ?? revision, scope, elsewhere }
+    return {
+      ...merged,
+      revision: merged.revision ?? revision,
+      scope,
+      elsewhere,
+      ...elsewhereNext(ctx, selection),
+    }
   },
 })

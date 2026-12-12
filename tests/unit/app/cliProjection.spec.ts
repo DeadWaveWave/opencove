@@ -116,7 +116,7 @@ it('renders not-found sentences while preserving recovery data', async () => {
 it('suggests a misspelled nested command', async () => {
   const f = fixture()
   expect(await run(['node', 'creat'], f.io)).toBe(2)
-  expect(f.error().hint).toContain('Did you mean "opencove node create"?')
+  expect(f.error().hint).toContain('Did you mean "node create"?')
   expect(f.error().next).toEqual(['opencove node create --help'])
 })
 it('reports JSON line, column and parser reason', async () => {

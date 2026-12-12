@@ -172,6 +172,7 @@ async function createSpaceMutation(
     revision: nextRevision,
     wrappedNodeIds: plan.wrappedNodeIds,
     movedNodeIds: plan.movedNodeIds,
+    pushed: plan.pushed,
     warnings: plan.warnings,
   }
 }

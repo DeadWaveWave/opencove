@@ -168,6 +168,26 @@ describe('control surface space handlers', () => {
     const controlSurface = createControlSurface()
     registerSpaceHandlers(controlSurface, async () => store)
 
+    // A dry run reports the same child Space and writes nothing.
+    const dry = await controlSurface.invoke(ctx, {
+      kind: 'command',
+      id: 'space.createChild',
+      payload: {
+        parentSpaceId: 'parent-space',
+        initialNodeIds: ['agent-1', 'terminal-1'],
+        dryRun: true,
+      },
+    })
+    expect(dry).toMatchObject({
+      ok: true,
+      value: {
+        dryRun: true,
+        movedNodeIds: ['agent-1', 'terminal-1'],
+        childSpace: { parentSpaceId: 'parent-space', nodeIds: ['agent-1', 'terminal-1'] },
+      },
+    })
+    expect(store.readWrittenState()).toBe(appState)
+
     const created = await controlSurface.invoke(ctx, {
       kind: 'command',
       id: 'space.createChild',

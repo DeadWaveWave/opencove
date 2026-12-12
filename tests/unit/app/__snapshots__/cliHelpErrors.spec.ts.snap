@@ -109,7 +109,7 @@ More: opencove help output | errors | options
 `;
 
 exports[`documents named-window commands offline: "space" 1`] = `
-"Usage: opencove space create --name <name> [--project <selector>] [--directory <path>] [--move <selector>]... [--allow-overlap] [--dry-run] | --name <name> --in <selector> [--frame <json>] [--move <selector>]...
+"Usage: opencove space create --name <name> [--project <selector>] [--directory <path>] [--move <selector>]... [--allow-overlap] [--dry-run] | --name <name> --in <selector> [--frame <json>] [--move <selector>]... [--dry-run]
 Create a top-level or child space
 
 Examples:
@@ -129,11 +129,11 @@ Options:
   --dry-run             Report the rectangle and membership changes without saving
   -q, --quiet           Print only the new ID
 
-Top-level spaces use your terminal node’s current project unless --project is given; outside OpenCove, supply --project. Placement is automatic. With --move, the new space groups those nodes like Create Space in OpenCove: root-canvas nodes are wrapped where they are, nodes in other spaces are moved in (reported in movedNodeIds); a wrap that would overlap a sibling space is refused (layout.would_overlap) unless --allow-overlap. --directory must be an existing absolute local directory within the project’s default mount; symlinks cannot escape that mount. Omit it to use the mount root.
+Top-level spaces use your terminal node’s current project unless --project is given; outside OpenCove, supply --project. Placement is automatic. With --move, the new space groups those nodes like Create Space in OpenCove: root-canvas nodes are wrapped where they are, nodes in other spaces are moved in (movedNodeIds); spaces and nodes in the way are pushed aside (pushed). A dry run reports the same without an id. --directory must be an existing absolute local directory within the project’s default mount; symlinks cannot escape that mount. Omit it to use the mount root.
 
 With --in, create a child space in the selected parent and inherit its directory. --move selects direct members of that parent. Without --frame, the boundary encloses the moved nodes, or defaults to 420×300 at the parent’s center. The server fits the boundary inside the parent, preserves room for moved nodes, and grows ancestors when needed. The result reports rect as {x,y,width,height} in canvas coordinates.
 
-Result: {id, name, projectId, parentSpaceId, rect, directoryPath, movedNodeIds, wrappedNodeIds, dryRun, warnings}
+Result: {id, name, projectId, parentSpaceId, rect, directoryPath, movedNodeIds, wrappedNodeIds, pushed, dryRun, warnings}
 
 More: opencove help selectors | output | dry-run | errors | options
 "
@@ -157,12 +157,12 @@ Options:
   --width <n>           Set the width in canvas units
   --height <n>          Set the height in canvas units
   --frame <json>        Set x, y, width and height as one JSON object; prefer --x, --y, --width, --height
-  --grow <n>            Move every side out by n; a space also grows by itself as nodes are added
+  --grow <n>            Move each side out by up to n
   --allow-overlap       Accept explicit coordinates that make two sibling Spaces overlap
   --dry-run             Report without saving
   --project <selector>  Narrow target lookup to a project
 
-Changes the boundary without moving any member node or child space: requested x and y may also be adjusted to keep contents inside; ancestors grow. A new overlap with a sibling space is refused (layout.would_overlap) unless --allow-overlap. from/to: the frame before and after. To move a space together with its contents, use opencove space move.
+Changes the boundary without moving any member node or child space: requested x and y may also be adjusted to keep contents inside; ancestors grow. A new sibling overlap is refused (layout.would_overlap) unless --allow-overlap; covering a non-member node always is. --grow stops each side short of both (grow_limited, grown); a space also grows by itself as nodes are added. To move a space together with its contents, use opencove space move.
 
 Result: {id, name, projectId, parentSpaceId, rect, directoryPath, movedNodeIds, labelColor, frameAdjusted, appliedFrame, changed, dryRun, revision, from, to, …}
 
@@ -176,9 +176,9 @@ exports[`error golden texts (TTY=false) 1`] = `
 ",
   "not running": "{"error":{"code":"context.unreachable","retryable":false,"message":"OpenCove is not running for profile /tmp/opencove-test/profile-a.","hint":"Start the OpenCove app, or start a Worker with the next command. Use --user-data <dir> to target another profile.","next":["opencove worker start"],"details":{"profiles":["/tmp/opencove-test/profile-a"],"running":[]}}}
 ",
-  "unknown command": "{"error":{"code":"cli.usage","retryable":false,"message":"Unknown command \\"nodes\\".","hint":"Did you mean \\"opencove node list\\"?","next":["opencove node list --help"]}}
+  "unknown command": "{"error":{"code":"cli.usage","retryable":false,"message":"Unknown command \\"nodes\\".","hint":"Did you mean \\"node list\\"? The next command shows it.","next":["opencove node list --help"]}}
 ",
-  "unknown option": "{"error":{"code":"cli.usage","retryable":false,"message":"Unknown option --frobnicate for \\"opencove node list\\".","hint":"Run \\"opencove node list --help\\" to see its options."}}
+  "unknown option": "{"error":{"code":"cli.usage","retryable":false,"message":"Unknown option --frobnicate for \\"opencove node list\\".","hint":"The next command lists its options.","next":["opencove node list --help"]}}
 ",
 }
 `;
@@ -194,11 +194,12 @@ exports[`error golden texts (TTY=true) 1`] = `
   next: opencove worker start
 ",
   "unknown command": "error[cli.usage]: Unknown command "nodes".
-  hint: Did you mean "opencove node list"?
+  hint: Did you mean "node list"? The next command shows it.
   next: opencove node list --help
 ",
   "unknown option": "error[cli.usage]: Unknown option --frobnicate for "opencove node list".
-  hint: Run "opencove node list --help" to see its options.
+  hint: The next command lists its options.
+  next: opencove node list --help
 ",
 }
 `;
@@ -294,7 +295,7 @@ exports[`lists real node subcommands offline 1`] = `
 Commands:
   list                      List canvas nodes; for everyday use: task list, note list, terminal list, website list
   get                       Get a canvas node
-  create <note|task|website|agent|terminal>  Create a node of one kind
+  create <note|task|website|agent|terminal|document|folder>  Create a node of one kind
   update                    Update any canvas node; its kind is read from the node
   update <note|task|website|agent|terminal>  Update kind-specific fields of one node
   move                      Move nodes into another Space or onto the root canvas
@@ -461,9 +462,10 @@ exports[`lists real worktree subcommands offline 1`] = `
 "Usage: opencove worktree <command> [options]
 
 Commands:
-  list     List Git worktrees
-  create   Create a worktree for a space
-  archive  Remove a space’s Git worktree and point the space back at the project folder
+  list           List Git worktrees
+  create         Create a worktree for a space
+  archive        Remove a space’s Git worktree and point the space back at the project folder
+  rename-branch  Rename the branch of a Space’s worktree
 
 Shared options:
   --project <selector>  Select the project (default: @self)
@@ -472,8 +474,9 @@ Examples:
   opencove worktree list
   opencove worktree create --space "Review" --base main
   opencove worktree archive --space space-123
+  opencove worktree rename-branch --space "Review" feature/review
 
-Leaf help: opencove worktree <command> --help. More: opencove help selectors | output | errors | options
+Leaf help: opencove worktree <command> --help. More: opencove help selectors | output | errors | dry-run | options
 "
 `;
 
@@ -487,11 +490,12 @@ Examples:
 
 Options:
   --space <selector>    Select a space by its ID (required outside OpenCove)
+  --git                 Add git: branch, changed files and pull request (extra reads)
   --project <selector>  Narrow target lookup to a project
 
 Includes rect: {x,y,width,height} in canvas coordinates, or null when no geometry is saved. boundary describes the Space’s access scope.
 
-Result: {projectId, activeSpaceId, space{id, name, directoryPath, targetMountId, parentSpaceId, boundary, rect, sortOrder, nodeIds, nodes, projectId, nodeCount}}
+Result: {projectId, activeSpaceId, space{id, name, directoryPath, targetMountId, parentSpaceId, boundary, rect, sortOrder, nodeIds, nodes, projectId, nodeCount, git}}; -o table
 
 More: opencove help selectors | output | errors | options
 "

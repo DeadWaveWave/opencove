@@ -4,7 +4,7 @@ import {
   githubRepository,
 } from './GithubPluginRepository'
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, readdir, stat } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import type { PluginDistributionPort } from '../application/PluginDistributionPort'
 import type {
@@ -207,6 +207,17 @@ export class GitPluginSources implements PluginDistributionPort {
   }
   async save(candidate: PluginGitCandidate) {
     await writePluginJson(join(this.root, 'candidates', `${candidate.id}.json`), candidate)
+  }
+  async discard(candidate: PluginGitCandidate): Promise<void> {
+    if (!/^[a-f0-9-]{36}$/.test(candidate.id)) {
+      return
+    }
+    await rm(join(this.root, 'sources', candidate.id), { recursive: true, force: true }).catch(
+      () => undefined,
+    )
+    await rm(join(this.root, 'candidates', `${candidate.id}.json`), { force: true }).catch(
+      () => undefined,
+    )
   }
   async candidate(id: string): Promise<PluginGitCandidate> {
     if (!/^[a-f0-9-]{36}$/.test(id)) {

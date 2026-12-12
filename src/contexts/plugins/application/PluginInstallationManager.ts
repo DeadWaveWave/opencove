@@ -105,6 +105,10 @@ export class PluginInstallationManager {
       commit: runtime => this.runtimes.set(runtime.record.package.id, runtime),
       startBackend: runtime => this.startBackend(runtime),
     })
+    if (!this.initializationError) {
+      // Artifacts left by earlier versions (no-op or refused installs, code history beyond 20).
+      await this.options.files.prune()
+    }
   }
 
   private assertOpen(): void {
@@ -185,23 +189,40 @@ export class PluginInstallationManager {
   ): Promise<PluginManifest & { changed: boolean }> {
     return await this.transact(async () => {
       const snapshot = await this.options.files.snapshot(directory)
-      if (this.options.reservedIds.includes(snapshot.package.id)) {
-        throw new Error('A built-in plugin already uses this id.')
-      }
-      const previous = this.runtimes.get(snapshot.package.id)
-      if (previous) {
-        if (
-          !previous.record.distribution &&
-          previous.record.sourceDirectory === snapshot.sourceDirectory &&
-          previous.snapshot &&
-          (await this.options.files.sameContent(previous.snapshot, snapshot))
-        ) {
-          return { ...this.manifest(previous), changed: false }
+      // All or nothing: an install that publishes nothing leaves no artifact behind.
+      return await this.publishingOrDiscarding(snapshot, async () => {
+        if (this.options.reservedIds.includes(snapshot.package.id)) {
+          throw new Error('A built-in plugin already uses this id.')
         }
-        throw new PluginAlreadyInstalledError(snapshot.package.id)
-      }
-      return { ...(await this.activate(snapshot, authority.mayStartCode)), changed: true }
+        const previous = this.runtimes.get(snapshot.package.id)
+        if (previous) {
+          if (
+            !previous.record.distribution &&
+            previous.record.sourceDirectory === snapshot.sourceDirectory &&
+            previous.snapshot &&
+            (await this.options.files.sameContent(previous.snapshot, snapshot))
+          ) {
+            await this.options.files.discard(snapshot)
+            return { ...this.manifest(previous), changed: false }
+          }
+          throw new PluginAlreadyInstalledError(snapshot.package.id, previous.record.enabled)
+        }
+        return { ...(await this.activate(snapshot, authority.mayStartCode)), changed: true }
+      })
     })
+  }
+
+  /** Runs a publication of `snapshot`; when it throws, the unpublished artifact is removed. */
+  private async publishingOrDiscarding<T>(
+    snapshot: PluginSnapshot,
+    publish: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await publish()
+    } catch (error) {
+      await this.options.files.discard(snapshot)
+      throw error
+    }
   }
 
   async reload(
@@ -217,13 +238,15 @@ export class PluginInstallationManager {
         )
       }
       const snapshot = await this.options.files.snapshot(previous.record.sourceDirectory)
-      if (snapshot.package.id !== pluginId) {
-        throw new Error('Reload cannot change the plugin id.')
-      }
-      return await this.activate(
-        { ...snapshot, distribution: previous.record.distribution },
-        previous.record.enabled,
-      )
+      return await this.publishingOrDiscarding(snapshot, async () => {
+        if (snapshot.package.id !== pluginId) {
+          throw new Error('Reload cannot change the plugin id.')
+        }
+        return await this.activate(
+          { ...snapshot, distribution: previous.record.distribution },
+          previous.record.enabled,
+        )
+      })
     })
   }
 

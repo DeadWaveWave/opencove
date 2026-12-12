@@ -130,6 +130,18 @@ it('nests and un-nests spaces, refusing a move into its own subtree', async () =
       position: { x: 400, y: 300 },
       allowOverlap: true,
     }),
+    // Drawn over "Brief", a node of its new parent that is not its member: never waivable.
+  ).toMatchObject({
+    ok: false,
+    error: { code: 'layout.would_overlap', details: { reason: 'covers_node' } },
+  })
+  expect(
+    await invoke('space.move', {
+      spaceId: 'b',
+      to: { kind: 'space', spaceId: 'a' },
+      position: { x: 700, y: 300 },
+      allowOverlap: true,
+    }),
   ).toMatchObject({ ok: true, value: { parentSpaceId: 'a', resizedSpaceIds: ['a'] } })
   expect(
     await invoke('space.move', { spaceId: 'a', to: { kind: 'space', spaceId: 'b' } }),

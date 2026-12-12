@@ -42,6 +42,7 @@ export const spaceCreateChildOperation = defineOperation({
         .or(z.array(z.unknown()))
         .nullish()
         .describe('Child anchor position'),
+      dryRun: z.boolean().nullish().describe('Validate and report without saving'),
     }),
     z.array(z.unknown()),
   ]),
@@ -50,6 +51,7 @@ export const spaceCreateChildOperation = defineOperation({
   legacyNormalize: normalizeCreateChildPayload,
   errors: [
     'space.not_found',
+    'common.invalid_input',
     'persistence.invalid_state',
     'persistence.unavailable',
     'persistence.io_failed',
@@ -130,6 +132,7 @@ export const spaceCreateOperation = defineOperation({
     ...(dryRun ? { dryRun: true } : {}),
   }),
   errors: [
+    'common.invalid_input',
     'node.not_found',
     'layout.would_overlap',
     'persistence.invalid_state',
@@ -198,6 +201,19 @@ export const spaceArchiveOperation = defineOperation({
   ],
 })
 
+export const spaceListArchivedOperation = defineOperation({
+  id: 'space.listArchived',
+  kind: 'query',
+  scope: 'read',
+  availability: 'always',
+  summary: "List a project's space archive records, newest first",
+  input: z.strictObject({
+    projectId: z.string().trim().min(1).describe('Project whose archive records to list'),
+  }),
+  normalize: input => input,
+  errors: ['project.not_found', 'persistence.unavailable'],
+})
+
 export const spaceOperations = [
   spaceUpdateOperation,
   spaceMoveOperation,
@@ -206,4 +222,5 @@ export const spaceOperations = [
   spaceCreateChildOperation,
   spaceGetOperation,
   spaceListOperation,
+  spaceListArchivedOperation,
 ] as const

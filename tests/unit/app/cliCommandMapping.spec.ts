@@ -292,5 +292,6 @@ it.each(
   expect(await run(command.path, f.io)).toBe(2)
   expect(f.out()).toBe('')
   expect(f.fetch).not.toHaveBeenCalled()
-  expect(JSON.parse(f.err()).error.hint).toContain('--help')
+  // The help command is a next command, never hint prose.
+  expect(JSON.parse(f.err()).error.next).toContain(`opencove ${command.path.join(' ')} --help`)
 })

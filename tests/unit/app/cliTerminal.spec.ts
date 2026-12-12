@@ -171,9 +171,80 @@ describe('terminal run', () => {
     expect(f.calls('node.create')).toBe(0)
   })
 
-  it('rejects a blank command and --timeout without --wait', async () => {
+  it('rejects a blank command, --timeout without --wait or --until, and an invalid --until', async () => {
     expect(await run(['terminal', 'run', ' '], fixture({}).io)).toBe(2)
     expect(await run(['terminal', 'run', 'ls', '--timeout', '5s'], fixture({}).io)).toBe(2)
+    expect(await run(['terminal', 'run', 'ls', '--until', 'output:('], fixture({}).io)).toBe(2)
+    expect(await run(['terminal', 'run', 'ls', '--until', 'idle'], fixture({}).io)).toBe(2)
+  })
+
+  it('--until output returns the first matching line since the command started', async () => {
+    const f = fixture({
+      handlers: {
+        'node.create': () => ({ revision: 7, node: running }),
+        // The line is already on screen at the first read: the command just printed it.
+        'session.presentationSnapshot': () => snapshot('$ npm run dev\r\nListening on 3000\r\n'),
+      },
+      nodeGets: [{ ...running, id: who.nodeId, kind: 'agent' }, running],
+    })
+    expect(
+      await run(['terminal', 'run', 'npm run dev', '--until', 'output:Listening on'], f.io),
+    ).toBe(0)
+    expect(JSON.parse(f.out())).toEqual({
+      changed: true,
+      revision: 7,
+      node: { id: ID, title: 'Tests', projectId: who.projectId, spaceId: who.spaceId },
+      sessionId: 'session-1',
+      state: 'running',
+      exitCode: null,
+      startedAt: STARTED,
+      endedAt: null,
+      command: 'npm test',
+      matched: 'Listening on 3000',
+      warnings: [],
+    })
+    expect(f.calls('session.stopNode') + f.calls('terminal.send')).toBe(0)
+  })
+
+  it('--until output reports matched: null and exits 1 when the command ends first', async () => {
+    const f = fixture({
+      handlers: {
+        'node.create': () => ({ revision: 7, node: running }),
+        'session.presentationSnapshot': () => snapshot('$ npm run dev\r\nError: port in use\r\n'),
+      },
+      nodeGets: [{ ...running, id: who.nodeId, kind: 'agent' }, exited(1)],
+    })
+    expect(await run(['terminal', 'run', 'npm run dev', '--until', 'output:Listening'], f.io)).toBe(
+      1,
+    )
+    expect(JSON.parse(f.out())).toMatchObject({
+      state: 'exited',
+      exitCode: 1,
+      matched: null,
+      outputTail: ['$ npm run dev', 'Error: port in use'],
+    })
+  })
+
+  it('--until output times out with exit 124 and the resume command, the terminal left running', async () => {
+    const f = fixture({
+      handlers: {
+        'node.create': () => ({ revision: 7, node: running }),
+        'session.presentationSnapshot': () => snapshot('$ npm run dev\r\n'),
+      },
+      nodeGets: [{ ...running, id: who.nodeId, kind: 'agent' }, running],
+    })
+    expect(
+      await run(
+        ['terminal', 'run', 'npm run dev', '--until', 'output:ready', '--timeout', '300ms'],
+        f.io,
+      ),
+    ).toBe(124)
+    expect(f.out()).toBe('')
+    expect(f.error()).toMatchObject({
+      code: 'terminal.wait_timeout',
+      next: [`opencove terminal wait --node ${ID} --until output:ready`],
+    })
+    expect(f.calls('session.stopNode')).toBe(0)
   })
 })
 
@@ -224,6 +295,31 @@ describe('terminal wait', () => {
       await run(['terminal', 'wait', '--node', ID, '--until', 'output:Listening on \\d+'], f.io),
     ).toBe(0)
     expect(JSON.parse(f.out())).toMatchObject({ state: 'running', matched: 'Listening on 3000' })
+  })
+
+  it('searches the whole output of a terminal that had already exited when the wait started', async () => {
+    const f = fixture({
+      nodeGets: [exited(0)],
+      handlers: {
+        'session.presentationSnapshot': () => snapshot('$ build\r\nready\r\ndone\r\n'),
+      },
+    })
+    expect(await run(['terminal', 'wait', '--node', ID, '--until', 'output:ready'], f.io)).toBe(0)
+    expect(JSON.parse(f.out())).toMatchObject({ state: 'exited', exitCode: 0, matched: 'ready' })
+
+    const missing = fixture({
+      nodeGets: [exited(0)],
+      handlers: { 'session.presentationSnapshot': () => snapshot('$ build\r\ndone\r\n') },
+    })
+    expect(
+      await run(['terminal', 'wait', '--node', ID, '--until', 'output:ready'], missing.io),
+    ).toBe(1)
+    expect(JSON.parse(missing.out())).toMatchObject({
+      state: 'exited',
+      exitCode: 0,
+      matched: null,
+      outputTail: ['$ build', 'done'],
+    })
   })
 
   it('rejects an invalid --until', async () => {
@@ -401,5 +497,31 @@ describe('terminal stop', () => {
     })
     expect(JSON.parse(f.out())).toMatchObject({ changed: true, state: 'exited', exitCode: 129 })
     expect(f.calls('node.delete')).toBe(0)
+  })
+})
+
+describe('terminal restart', () => {
+  it('changes nothing and answers with stop, then run of the recorded command next to it', async () => {
+    const f = fixture({ nodeGets: [terminalNode({ command: 'npm run dev' })] })
+    expect(await run(['terminal', 'restart', '--node', ID, '-o', 'json'], f.io)).toBe(1)
+    expect(f.out()).toBe('')
+    expect(f.error()).toMatchObject({
+      code: 'terminal.restart_unavailable',
+      message: expect.stringContaining('Nothing was changed.'),
+      next: [
+        `opencove terminal stop --node ${ID}`,
+        `opencove terminal run 'npm run dev' --near ${ID}`,
+      ],
+    })
+    expect(f.calls('session.stopNode') + f.calls('node.create') + f.calls('terminal.send')).toBe(0)
+  })
+
+  it('offers a new shell next to an exited terminal with no recorded command', async () => {
+    const f = fixture({ nodeGets: [terminalNode({ state: 'exited', exitCode: 0, command: null })] })
+    expect(await run(['terminal', 'restart', ID, '-o', 'json'], f.io)).toBe(1)
+    expect(f.error()).toMatchObject({
+      code: 'terminal.restart_unavailable',
+      next: [`opencove node create terminal --near ${ID}`],
+    })
   })
 })

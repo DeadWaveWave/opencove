@@ -1,4 +1,4 @@
-import type { WorkspaceSpaceRect } from '../types'
+import type { WorkspaceSpaceRect } from './workspaceSpaceLayout'
 
 export type LayoutDirection = 'x+' | 'x-' | 'y+' | 'y-'
 

@@ -69,20 +69,25 @@ it('uses --prompt and the root canvas for a root task', async () => {
 
 it.each([
   ['running', 'already has a running agent'],
-  ['exited', 'still linked to the agent window'],
+  ['exited', 'whose session ended (exited)'],
 ])('refuses a task whose linked agent is %s, before any create', async (status, message) => {
   const f = fixture({ data: { ...task.data, linkedAgentNodeId: 'agent-888888' } }, status)
   expect(await run(['task', 'run', '--task', task.id], f.io)).toBe(1)
   expect(f.error()).toMatchObject({ code: 'task.already_claimed' })
   expect(f.error().message).toContain(message)
+  expect(f.error().message).toContain('Nothing was started.')
   expect(f.error().next).toEqual(
     status === 'running'
-      ? ['opencove agent get --node agent-888888', 'opencove agent read --node agent-888888']
-      : ['opencove agent stop --node agent-888888', `opencove task release --task ${task.id}`],
+      ? [
+          'opencove agent read --node agent-888888',
+          "opencove agent prompt --node agent-888888 --text 'Review the release notes'",
+        ]
+      : [
+          `opencove task release --task ${task.id}`,
+          `opencove task run --task ${task.id}`,
+          'opencove agent restart --node agent-888888',
+        ],
   )
-  if (status === 'running') {
-    expect(f.error().hint).toContain('agent prompt')
-  }
   expect(f.sent('node.create')).toEqual([])
 })
 

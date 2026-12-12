@@ -229,7 +229,6 @@ it.each([
   ['agent', 'wait', '--node', 'x', '--until', 'idle', '--any', '--all'],
   ['agent', 'wait', '--node', 'x', '--until', 'idle', '--timeout', '0.5ms'],
   ['agent', 'wait', '--until', 'idle'],
-  ['agent', 'wait', '--node', 'x'],
   ['agent', 'wait', '--node', 'x', '--turn', 'a', '--until', 'idle'],
   ['agent', 'wait', '--node', 'x', '--turn', 'a', '--any'],
   ['agent', 'wait', '--node', 'x', '--node', 'y', '--turn', 'a'],
@@ -257,6 +256,14 @@ it('prints final wait snapshots with a projectable ended outcome', async () => {
   f.values['agent.list'] = { epoch: 'e', seq: 5, agents: [f.values['agent.get']] }
   expect(await run(['agent', 'wait', '--node', 'Shell', '--until', 'idle'], f.io)).toBe(0)
   expect(f.out()).toMatchSnapshot()
+})
+
+it('waits for idle when neither --turn nor --until is given', async () => {
+  const f = fixture()
+  f.values['agent.get'] = { ...snapshot, state: 'idle', turn: null }
+  f.values['agent.list'] = { epoch: 'e', seq: 5, agents: [f.values['agent.get']] }
+  expect(await run(['agent', 'wait', '--node', 'Shell'], f.io)).toBe(0)
+  expect(JSON.parse(f.out())).toMatchObject({ until: 'idle', agents: [{ state: 'idle' }] })
 })
 
 it('re-baselines through uncached CLI queries and closes the SSE body on resync', async () => {

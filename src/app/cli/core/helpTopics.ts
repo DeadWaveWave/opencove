@@ -96,7 +96,7 @@ const placementTopic = [
   '- An explicit position that would make two sibling Spaces overlap is refused with',
   '  layout.would_overlap (exit 1, nothing changed) unless --allow-overlap.',
   '- Automatic placement is best effort; an unavoidable overlap adds',
-  '  warnings: ["space_overlap"].',
+  '  warnings: ["space_overlap"], or "space_covers_node" over a non-member.',
   '',
   'Examples:',
   '  opencove node create note --near @self --text "Review"',

@@ -30,16 +30,21 @@ export const note = (id: string, title: string, x: number, y: number, text = '')
   task: { text },
 })
 
-/** Wraps the shared agent stub so it first records the session grant its provider process holds. */
+/**
+ * Wraps the shared agent stub so it first records the session grant its provider process holds.
+ * The record is renamed into place, so a reader that sees the file sees all of it.
+ */
 export async function prepareRequestWorker(root: string) {
   const script = join(root, 'request-provider.mjs')
   await writeFile(
     script,
-    `import { writeFile } from 'node:fs/promises'
+    `import { rename, writeFile } from 'node:fs/promises'
 const names = ['OPENCOVE_CONTROL_URL', 'OPENCOVE_CONTROL_TOKEN', 'OPENCOVE_NODE_ID',
   'OPENCOVE_SESSION_ID', 'OPENCOVE_PROJECT_ID', 'OPENCOVE_SPACE_ID', 'OPENCOVE_ENV']
 const grant = Object.fromEntries(names.filter(name => process.env[name]).map(name => [name, process.env[name]]))
-await writeFile(${JSON.stringify(root)} + '/' + process.env.OPENCOVE_NODE_ID + '.grant.json', JSON.stringify(grant), { mode: 0o600 })
+const file = ${JSON.stringify(root)} + '/' + process.env.OPENCOVE_NODE_ID + '.grant.json'
+await writeFile(file + '.tmp', JSON.stringify(grant), { mode: 0o600 })
+await rename(file + '.tmp', file)
 await import(${JSON.stringify(pathToFileURL(resolve('tests/support/agentRequestStub.mjs')).href)})
 `,
   )

@@ -110,3 +110,32 @@ it('has no space delete command', async () => {
   expect(await run(['space', 'delete', '--space', 'Main'], f.io)).not.toBe(0)
   expect(f.requests.some(request => request.id === 'space.archive')).toBe(false)
 })
+
+it('lists archive records with space list --archived, in the caller project by default', async () => {
+  const f = fixture()
+  const record = {
+    id: 'record-1',
+    spaceId: 'space-old',
+    name: 'Review',
+    archivedAt: '2026-01-01T10:00:00.000Z',
+    nodes: 3,
+    branch: 'review',
+    pullRequest: null,
+  }
+  f.values['space.listArchived'] = { projectId: project.id, records: [record] }
+  expect(await run(['space', 'list', '--archived'], f.io)).toBe(0)
+  expect(payload(f, 'space.listArchived')).toEqual({ projectId: project.id })
+  expect(JSON.parse(f.out())).toEqual({ projectId: project.id, records: [record] })
+  const table = fixture()
+  table.values['space.listArchived'] = { projectId: project.id, records: [record] }
+  expect(await run(['space', 'list', '--archived', '-o', 'table'], table.io)).toBe(0)
+  expect(table.out()).toMatch(/ID\s+NAME\s+ARCHIVEDAT\s+NODES\s+BRANCH/)
+  expect(table.out()).toContain('record-1')
+})
+
+it('refuses space list --archived without a project outside OpenCove, before connecting', async () => {
+  const f = identityFixture(false)
+  expect(await run(['space', 'list', '--archived'], f.io)).toBe(2)
+  expect(f.error().next).toEqual(['opencove project list'])
+  expect(f.fetch).not.toHaveBeenCalled()
+})

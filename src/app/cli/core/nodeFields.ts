@@ -1,5 +1,6 @@
 import type { RenderSpec } from './command'
 import { get } from './render'
+import { rowFieldsAdvice } from './fieldAdvice'
 
 /** Missing kind-specific content must not look like a successfully read empty note. */
 export function nodeFieldNotice(
@@ -15,6 +16,7 @@ export function nodeFieldNotice(
     .split(',')
     .map(field => field.trim())
   const missing = new Set<string>()
+  const names = new Set<string>()
   const envelope = value as { node?: unknown; nodes?: unknown[] } | null
   const nodes = envelope?.nodes ?? (envelope?.node ? [envelope.node] : [])
   for (const node of nodes) {
@@ -32,10 +34,11 @@ export function nodeFieldNotice(
       }
       if (get(node, relative) === undefined) {
         missing.add(`${relative} (${kind})`)
+        names.add(relative)
       }
     }
   }
   return missing.size
-    ? `Notice: requested fields are absent on returned node kinds: ${[...missing].join(', ')}. Note content is data.text; use node get for full content.`
+    ? `Notice: requested fields are absent on returned node kinds: ${[...missing].join(', ')}. Note content is data.text; use node get for full content. ${rowFieldsAdvice(nodes, [...names], spec)}`
     : undefined
 }

@@ -3,6 +3,7 @@ import { requireWorkerOperation } from './operationDiscovery'
 import { unknownOperation } from './operationErrors'
 import { validateUriInputs } from './uriInputs'
 import { nodeFieldNotice } from './nodeFields'
+import { listFieldNotice } from './fieldAdvice'
 import { listLimitNotice, cappedListNotice } from './listOutput'
 import { promptValidationPresentation } from '../../../shared/errors/agentPromptError'
 import { commands } from '../commands'
@@ -29,6 +30,9 @@ import { requireBoundedAgentSpawningForRequest } from './boundedAgentSpawning'
 import { sessionIdentity, selfUnavailable } from './identity'
 import { withIncludingSelfNext } from './includingSelf'
 import { withSelectorNext } from './selectorMisses'
+import { withScopeNext } from '../commands/listScope'
+import { wireFeatureGate } from './wireFeatures'
+import { withRefusedCreateNext } from './createRefusal'
 import type { ZodType } from 'zod'
 
 /**
@@ -47,6 +51,11 @@ type CliOperation =
       legacyNormalize?(payload: unknown): unknown
     }
 
+/** -q prints the new ID alone; a result without one (a dry run creates nothing) prints nothing. */
+function quietId(id: unknown): string {
+  return id === undefined || id === null ? '' : `${String(id)}\n`
+}
+
 function commandForOperation(id: string) {
   return commands.find(c => c.operation === id || c.operationAliases?.includes(id as OperationId))
 }
@@ -55,7 +64,8 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
   let json = false,
     promptCommand = false,
     invokeStarted = false,
-    mutationStarted = false
+    mutationStarted = false,
+    creates = false
   let scope: { dispose(): void } | undefined
   try {
     const specs = { ...globals, ...Object.assign({}, ...commands.map(c => c.options)) }
@@ -122,6 +132,7 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
         ? args.positionals[0]
         : (command.selectOperation?.(args) ?? command.operation)
     const operation = (id ? getControlSurfaceOperation(id) : undefined) as CliOperation | undefined
+    creates = id === 'node.create'
     if (id && !operation) {
       unknownOperation(id)
     }
@@ -253,6 +264,7 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
         if (!connection) {
           throw new CliError('context.unreachable', 3, 'No connection')
         }
+        await requireWireFeatures(operationId, payload)
         await requireNodeNearPlacement(operationId, payload, call)
         await requireBoundedAgentSpawningForRequest(operationId, payload, identity, call)
         if (commandForOperation(operationId)?.requireOperationDiscovery) {
@@ -294,6 +306,12 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
         }
         return pending
       }
+      // A field an older Worker would refuse or silently drop fails here, before it is sent.
+      const requireWireFeatures = wireFeatureGate(call, {
+        commandPath: command.path.join(' ') === 'api call' ? undefined : command.path.join(' '),
+        options: command.options,
+        args,
+      })
       const selfSelected = Object.values(args.options).flat().includes('@self')
       const identity = sessionIdentity(io.env, call)
       if (id) {
@@ -313,6 +331,7 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
             invoke: call,
             connection,
             selfSelected,
+            argv,
             whoami: identity.whoami,
             self: identity.self,
           })
@@ -329,14 +348,15 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
     if (command.stream) {
       return Number(result)
     }
-    const value = command.outputValue ? command.outputValue(result) : result
+    const outputValue = command.outputValue ? command.outputValue(result) : result
+    const value = command.scopedList ? withScopeNext(outputValue, argv, io.env) : outputValue
     // Apply display defaults only after execution: selectors and internal reads stay complete.
     if (args.options.limit === undefined && renderSpec?.defaultLimit && !args.options.full) {
       args.options.limit = renderSpec.defaultLimit
     }
     const output =
       args.options.quiet && command.quietIdPath
-        ? String(get(value, command.quietIdPath)) + '\n'
+        ? quietId(get(value, command.quietIdPath))
         : command.textOutput && !args.options.output && args.options.fields === undefined
           ? (command.textOutput(value, {
               io,
@@ -344,7 +364,9 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
               render: () => render(value, args.options, renderSpec),
             }) ?? render(value, args.options, renderSpec))
           : render(value, args.options, renderSpec)
-    const notice = nodeFieldNotice(value, args.options, renderSpec)
+    const notice =
+      nodeFieldNotice(value, args.options, renderSpec) ??
+      listFieldNotice(value, args.options, renderSpec)
     if (notice) {
       io.stderr.write(notice + '\n')
     }
@@ -390,6 +412,9 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
       )
     }
     cliError = withIncludingSelfNext(withSelectorNext(cliError, argv), argv)
+    if (creates) {
+      cliError = withRefusedCreateNext(cliError, argv)
+    }
     printError(io, cliError, json, !mutationStarted)
     return cliError.exitCode
   } finally {

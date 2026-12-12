@@ -8,9 +8,10 @@ import { stringOption } from './nodes'
 import {
   bulkExitCode,
   bulkOutput,
+  BulkProgress,
   bulkResult,
   kindFilterOptions,
-  rowError,
+  notChanged,
   selectTargets,
   usesKindFilter,
   validateBulkFilter,
@@ -50,6 +51,8 @@ async function executeBulkStop(ctx: CommandContext) {
   const dryRun = ctx.options['dry-run'] === true
   const { ids, selection } = await selectTargets(ctx, 'stop', { kind: 'agent' })
   const rows = new Map<string, BulkRow>()
+  // Reads only before the one close: a lost Worker fails the command with nothing changed.
+  const progress = new BulkProgress(notChanged('agent.stop_not_sent'))
   const agents: string[] = []
   for (const id of ids) {
     if (selection) {
@@ -75,7 +78,7 @@ async function executeBulkStop(ctx: CommandContext) {
         ok: false,
         changed: false,
         ...(summary ? { node: summary } : {}),
-        error: rowError(error),
+        error: progress.fail(error),
       })
     }
   }
@@ -115,7 +118,7 @@ async function executeBulkStop(ctx: CommandContext) {
   }
   const ordered = ids.flatMap(id => rows.get(id) ?? [])
   return {
-    ...bulkResult(ordered, { dryRun, revision, warnings, selection }),
+    ...bulkResult(ordered, { dryRun, revision, warnings, selection, ctx }),
     ...(dryRun ? { requiresIncludingSelf } : {}),
   }
 }

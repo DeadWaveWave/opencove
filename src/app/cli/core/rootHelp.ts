@@ -15,7 +15,8 @@ Usage: opencove <noun> <verb> [options]        First command: opencove tree
 See
   tree                          Everything on the canvas: project, Spaces, nodes and their states
   context, whoami               Where you are; who you are and your access level
-  node|space|project list|get   One kind of thing in detail; also task list, note list
+  node|space|project list|get   One kind of thing in detail
+  task|note list|get|update     Tasks and notes; task done marks a task done
   search "<text>"               Find nodes and Spaces by remembered words
   terminal read, agent read     What a terminal shows; an agent's last reply or screen
   activity list                 What agents changed or were refused
@@ -27,7 +28,7 @@ Arrange the canvas
 Run things
   terminal run "<command>" --wait    Run in a visible terminal; returns the exit code
   terminal list|get|read|wait|send|stop      worktree list|create|archive
-  website list|get|navigate|reload|back|forward|stop
+  website list|get|update|navigate|reload|back|forward|stop
 
 Work with agents
   node create agent --prompt "…" --wait --read

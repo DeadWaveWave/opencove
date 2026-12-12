@@ -3,6 +3,7 @@ import { AGENT_PROVIDER_IDS } from '../../../shared/contracts/dto'
 import { validateTurnWaitOptions } from '../core/agentTurnComposition'
 import { defineCommand, type CommandContext } from '../core/command'
 import { CliError, usage } from '../core/errors'
+import { shellWord } from '../core/shellWord'
 import { mutateNode } from './nodeMutation'
 import { createdAgentWaitOutput, nodeKindOutput } from './outputContracts'
 
@@ -22,7 +23,13 @@ async function readNode(
   }
 }
 
-/** Refuse before launch when the task still holds an agent window; the Worker would too. */
+/**
+ * Refuse before launch when the task still holds an agent window; the Worker would too. Run in
+ * the app reuses that window and starts a new session in it, which only a renderer can do, so
+ * the refusal names what the CLI can do instead: talk to a live agent, or for an ended one
+ * resume it in its window (agent restart, needs an open OpenCove window) or release the task
+ * and run it in a new window.
+ */
 async function assertTaskHasNoAgent(ctx: CommandContext, task: GetNodeResult['node']) {
   const linked = 'linkedAgentNodeId' in task.data ? task.data.linkedAgentNodeId : null
   const agent = linked ? await readNode(ctx, linked) : null
@@ -30,20 +37,29 @@ async function assertTaskHasNoAgent(ctx: CommandContext, task: GetNodeResult['no
     return
   }
   const live = LIVE_AGENT_STATUSES.has(agent.status ?? '')
+  const requirement = 'requirement' in task.data ? task.data.requirement.trim() : ''
+  const id = shellWord(agent.id)
   throw new CliError(
     'task.already_claimed',
     1,
     live
-      ? `Task ${JSON.stringify(task.title)} already has a running agent (${agent.id}). Nothing was started.`
-      : `Task ${JSON.stringify(task.title)} is still linked to the agent window ${agent.id} (${agent.status ?? 'ended'}). Nothing was started.`,
-    live
-      ? 'Send that agent a message with agent prompt --node <id> --text "…", or close it first if the task should start over.'
-      : 'Close that window or release the task, then run it again.',
+      ? `Task ${JSON.stringify(task.title)} already has a running agent (${agent.id}): read its reply or send it the next instruction. Nothing was started.`
+      : `Task ${JSON.stringify(task.title)} is still linked to the agent window ${agent.id}, whose session ended (${agent.status ?? 'ended'}). Run in the app starts a new session in that window; the CLI cannot. Release the task and run it again for a new agent window, or resume the old session with agent restart (an OpenCove window must show the project). Nothing was started.`,
+    undefined,
     { taskNodeId: task.id, agentNodeId: agent.id },
     undefined,
     live
-      ? [`opencove agent get --node ${agent.id}`, `opencove agent read --node ${agent.id}`]
-      : [`opencove agent stop --node ${agent.id}`, `opencove task release --task ${task.id}`],
+      ? [
+          `opencove agent read --node ${id}`,
+          ...(requirement
+            ? [`opencove agent prompt --node ${id} --text ${shellWord(requirement)}`]
+            : []),
+        ]
+      : [
+          `opencove task release --task ${shellWord(task.id)}`,
+          `opencove task run --task ${shellWord(task.id)}`,
+          `opencove agent restart --node ${id}`,
+        ],
   )
 }
 

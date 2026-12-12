@@ -3,22 +3,23 @@ import { expect, it, vi } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
 import { identityFixture, node } from './cliIdentity.helpers'
 
+// The fixture's one node is a terminal: by name, --task and note --node would not select it.
 const cases = [
   {
     id: 'task.claim',
-    args: ['task', 'claim', '--task', 'Shell', '--agent', 'Shell'],
+    args: ['task', 'claim', '--task', node.id, '--agent', node.id],
     payload: { taskNodeId: node.id, agentNodeId: node.id },
     value: { revision: 2, changed: true, node: { ...node, kind: 'task' } },
   },
   {
     id: 'task.release',
-    args: ['task', 'release', '--task', 'Shell', '--status', 'ai_done'],
+    args: ['task', 'release', '--task', node.id, '--status', 'ai_done'],
     payload: { taskNodeId: node.id, status: 'ai_done' },
     value: { revision: 2, changed: true, node: { ...node, kind: 'task' } },
   },
   {
     id: 'note.append',
-    args: ['note', 'append', '--node', 'Shell', '--text', 'result'],
+    args: ['note', 'append', '--node', node.id, '--text', 'result'],
     payload: { nodeId: node.id, text: 'result' },
     value: { revision: 2, nodeId: node.id, appendedBytes: 6, totalBytes: 6 },
   },

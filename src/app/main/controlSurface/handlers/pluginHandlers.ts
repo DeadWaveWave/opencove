@@ -21,7 +21,9 @@ import { registerPluginPreferenceHandlers } from './pluginPreferenceHandlers'
 import type { PluginDistributionService } from '@contexts/plugins/application/PluginDistributionService'
 import type { ControlSurface } from '../controlSurface'
 import type { ControlSurfaceHandler } from '../types'
-import { createAppError, OpenCoveAppError } from '../../../../shared/errors/appError'
+import { createAppError } from '../../../../shared/errors/appError'
+import { alreadyInstalledRefusal, pluginAlreadyInstalled } from './pluginAlreadyInstalled'
+import { pluginBuildRefusal, pluginBuildRefused } from './pluginBuildRefusal'
 import type { PluginInstallationManager } from '@contexts/plugins/application/PluginInstallationManager'
 import {
   pluginCodeAuthority,
@@ -43,6 +45,10 @@ export function registerPluginHandlers(
     const refused = pluginCodeStartRefused(error)
     if (refused) {
       throw pluginCodeStartRefusal(operationId, refused)
+    }
+    const build = pluginBuildRefused(error)
+    if (build) {
+      throw pluginBuildRefusal(operationId, build)
     }
     const reason = (error instanceof Error ? error.message : String(error)).slice(0, 2000)
     throw createAppError('plugin.operation_failed', { params: { reason }, debugMessage: reason })
@@ -79,18 +85,16 @@ export function registerPluginHandlers(
       try {
         return await manager.install(input.directory, authority)
       } catch (error) {
-        // Matches the plugins context's `PluginAlreadyInstalledError` without importing its internals.
-        if (
-          !(error instanceof Error) ||
-          error.name !== 'PluginAlreadyInstalledError' ||
-          typeof (error as { pluginId?: unknown }).pluginId !== 'string'
-        ) {
+        const installed = pluginAlreadyInstalled(error)
+        if (!installed) {
           throw error
         }
-        const { pluginId } = error as unknown as { pluginId: string }
-        const enabled = (await manager.list().catch(() => [])).some(
-          plugin => plugin.id === pluginId && plugin.enabled,
-        )
+        const { pluginId } = installed
+        const enabled =
+          installed.enabled ??
+          (await manager.list().catch(() => [])).some(
+            plugin => plugin.id === pluginId && plugin.enabled,
+          )
         const refusal = alreadyInstalledRefusal(pluginId, enabled && !authority.mayStartCode)
         refusals.add(refusal)
         throw refusal
@@ -151,23 +155,5 @@ export function registerPluginHandlers(
       return { ok: true }
     },
     defaultErrorCode: 'common.invalid_input',
-  })
-}
-
-/** Same id, different source or code: reload applies source changes; nothing was installed. */
-function alreadyInstalledRefusal(pluginId: string, personMustReload: boolean): OpenCoveAppError {
-  const reason = personMustReload
-    ? `Plugin ${pluginId} is already installed with different code or from another source. Reload applies source changes, and because the plugin is enabled only a person can reload it, in OpenCove under Settings → Plugins; or disable it first. Nothing was changed.`
-    : `Plugin ${pluginId} is already installed with different code or from another source. Reload applies source changes. Nothing was changed.`
-  return createAppError('plugin.operation_failed', {
-    params: { reason },
-    debugMessage: reason,
-    details: {
-      reason: 'plugin_already_installed',
-      pluginId,
-      next: personMustReload
-        ? [`opencove plugin disable ${pluginId}`, `opencove plugin reload ${pluginId}`]
-        : [`opencove plugin reload ${pluginId}`],
-    },
   })
 }

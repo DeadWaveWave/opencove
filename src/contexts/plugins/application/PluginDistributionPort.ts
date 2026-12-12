@@ -23,6 +23,8 @@ export interface PluginDistributionPort {
   }>
   inspect(source: PluginGitSource): Promise<{ dirty: boolean; headCommit: string }>
   save(candidate: PluginGitCandidate): Promise<void>
+  /** Removes a candidate that can never be published (its checkout and record); never throws. */
+  discard(candidate: PluginGitCandidate): Promise<void>
   candidate(id: string): Promise<PluginGitCandidate>
   candidates(pluginId: string): Promise<PluginGitCandidate[]>
   discover(query: string): Promise<{

@@ -36,6 +36,7 @@ export function identityFixture(inside = true) {
         boundedAgentSpawningV1: true,
         eventStreamV1: true,
         nodeNearPlacementV1: true,
+        controlSurfaceInputsV2: true,
       },
     },
     'system.whoami': inside ? who : { kind: 'bearer', scopeTier: 'admin' },

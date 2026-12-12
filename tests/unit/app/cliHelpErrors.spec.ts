@@ -98,9 +98,10 @@ it.each([
     expect(error.next).toHaveLength(1)
   } else {
     expect(error.hint).not.toContain('Did you mean')
-    expect(error.next).toBeUndefined()
+    // The help command is a next command, never hint prose.
+    expect(error.next).toEqual(['opencove node list --help'])
   }
-  expect(error.hint).toContain('Run "opencove node list --help" to see its options.')
+  expect(error.hint).not.toContain('opencove')
 })
 it('does not suggest unrelated commands', async () => {
   const f = fixture()

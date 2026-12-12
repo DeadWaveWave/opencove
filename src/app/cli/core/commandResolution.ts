@@ -246,6 +246,14 @@ function nearestCommand(
 }
 
 /**
+ * Whether a command removes, stops, archives or closes something and can preview it: such a
+ * command declares --dry-run and --including-self (it could close the caller's own node).
+ */
+function removesWithPreview(command: Command): boolean {
+  return Boolean(command.options?.['dry-run'] && command.options['including-self'])
+}
+
+/**
  * The error for words that name no command: a curated redirect when the intent exists under
  * another name, the missing verb of a known group, or the unknown word with its siblings.
  */
@@ -259,22 +267,26 @@ export function unknownCommandError(
   const match = redirectFor(commands, words)
   if (match) {
     const loose = args(match.guess.length)
-    const next = match.redirect.targets.map(target => {
+    const next = match.redirect.targets.flatMap(target => {
       const command = find(target.path)
-      return (
-        (command && targetCommand(command, loose, target)) ?? `${commandLine(target.path)} --help`
-      )
+      const help = `${commandLine(target.path)} --help`
+      if (!command) {
+        return [help]
+      }
+      if (!removesWithPreview(command)) {
+        return [targetCommand(command, loose, target) ?? help]
+      }
+      // A guessed verb never hands back a removal first: the preview, then the command itself.
+      const fixed = (target.fixed ?? []).filter(word => word !== '--dry-run')
+      const preview = targetCommand(command, loose, { ...target, fixed: [...fixed, '--dry-run'] })
+      const plain = targetCommand(command, loose, { ...target, fixed })
+      return preview && plain ? [preview, plain] : [help]
     })
-    const first = match.redirect.targets[0]
     return new CliError(
       'cli.usage',
       2,
       `"opencove ${match.guess.join(' ')}" is not a command. ${match.redirect.message} Nothing was changed.`,
-      first && next[0] && !next[0].endsWith(' --help')
-        ? undefined
-        : first
-          ? `Run "${commandLine(first.path)} --help" to see its options.`
-          : undefined,
+      next[0]?.endsWith(' --help') ? 'The next command shows its options.' : undefined,
       undefined,
       undefined,
       [...new Set(next)],
@@ -306,7 +318,7 @@ export function unknownCommandError(
       'cli.usage',
       2,
       `"${groupLine}" needs a command: ${[...children].sort().join(', ')}.`,
-      `Run "${groupLine} --help" to see what each one does.`,
+      'The last next command says what each one does.',
       undefined,
       undefined,
       [...complete, `${groupLine} --help`],
@@ -319,8 +331,8 @@ export function unknownCommandError(
     2,
     `Unknown command "${unknown}".${depth ? ` "${groupLine}" has: ${[...children].sort().join(', ')}.` : ''}`,
     nearest
-      ? `Did you mean "opencove ${nearest}"?`
-      : `Run "${groupLine} --help" to see its commands.`,
+      ? `Did you mean ${JSON.stringify(nearest)}? The next command shows it.`
+      : 'The next command lists its commands.',
     undefined,
     undefined,
     [nearest ? `${commandLine(nearest.split(' '))} --help` : `${groupLine} --help`],

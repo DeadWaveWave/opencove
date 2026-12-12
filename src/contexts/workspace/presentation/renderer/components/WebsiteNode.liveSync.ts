@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { WebsiteWindowSessionMode } from '@shared/contracts/dto'
-import { resolveWebsiteUrlSync, type WebsiteUrlObservation } from './WebsiteNode.urlSync'
+import {
+  resolveWebsiteUrlSync,
+  type WebsiteUrlObservation,
+  type WebsiteUrlSyncAction,
+} from './WebsiteNode.urlSync'
 import {
   noteLiveNavigation,
   observeLiveNavigationLoad,
   readLiveNavigationUrl,
+  settleLiveNavigation,
 } from '../utils/websiteLiveNavigation'
 import {
   navigateWebsiteWindow,
@@ -14,6 +19,35 @@ import {
 
 function sessionKey(sessionMode: WebsiteWindowSessionMode, profileId: string | null): string {
   return sessionMode === 'profile' ? `profile:${profileId ?? ''}` : sessionMode
+}
+
+/**
+ * One observation of the document and the live page: what to do, with the pending-navigation
+ * bookkeeping. A finished request stays known until the document followed it (this window
+ * commits where the load ended, or the document already names the requested address); forgetting
+ * it earlier made the document change of the same request look like a new one, a second load.
+ */
+export function stepWebsiteLiveSync(
+  nodeId: string,
+  previous: WebsiteUrlObservation | null,
+  current: WebsiteUrlObservation,
+  isLoading: boolean,
+): WebsiteUrlSyncAction {
+  const requestedUrl = readLiveNavigationUrl(nodeId)
+  const finished = observeLiveNavigationLoad(nodeId, isLoading)
+  const action = resolveWebsiteUrlSync({
+    previous,
+    current,
+    requestedUrl,
+    pendingNavigationFinished: finished,
+  })
+  if (
+    finished &&
+    (action.kind === 'commit-document' || current.documentUrl.trim() === requestedUrl?.trim())
+  ) {
+    settleLiveNavigation(nodeId)
+  }
+  return action
 }
 
 /**
@@ -49,15 +83,8 @@ export function useWebsiteNodeLiveSync({
   const observationRef = useRef<WebsiteUrlObservation | null>(null)
 
   useEffect(() => {
-    const previous = observationRef.current
     const current = { documentUrl: url, liveUrl: liveUrl ?? '' }
-    const requestedUrl = readLiveNavigationUrl(nodeId)
-    const action = resolveWebsiteUrlSync({
-      previous,
-      current,
-      requestedUrl,
-      pendingNavigationFinished: observeLiveNavigationLoad(nodeId, isLoading),
-    })
+    const action = stepWebsiteLiveSync(nodeId, observationRef.current, current, isLoading)
     observationRef.current = current
 
     if (action.kind === 'commit-document') {

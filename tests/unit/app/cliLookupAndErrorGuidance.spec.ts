@@ -62,14 +62,19 @@ it('gives actionable URI errors before IO', async () => {
 it('suggests close names only and reports the search scope', async () => {
   const f = identityFixture()
   expect(await run(['node', 'delete', '--node', 'shell'], f.io)).toBe(1)
-  // The scope is named, not shown as an ID; the one close name is offered as a command, never guessed.
+  // The scope is named, not shown as an ID; the one close name is read first and the delete is
+  // offered only as a dry run, never guessed.
   expect(f.error().message).toBe(
     `No node titled "shell" in project "${project.name}". Nothing was changed.`,
   )
   expect(f.error().candidates).toEqual([
     { id: node.id, kind: 'terminal', title: 'Shell', space: space.name },
   ])
-  expect(f.error().next).toEqual([`opencove node delete --node ${node.id}`, 'opencove tree'])
+  expect(f.error().next).toEqual([
+    `opencove node get --node ${node.id}`,
+    `opencove node delete --node ${node.id} --dry-run`,
+    'opencove tree',
+  ])
   expect(f.requests.some(r => r.id === 'node.delete')).toBe(false)
 })
 

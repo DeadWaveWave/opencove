@@ -17,6 +17,8 @@ import { bulkExitCode } from './bulkSelection'
 import {
   executeBulkTerminalStop,
   isBulkTerminalStop,
+  stopAndSettle,
+  stopFacts,
   terminalStopBulkOptions,
   terminalStopBulkRender,
   validateBulkTerminalStop,
@@ -33,6 +35,7 @@ import {
   workerLacksTerminalRuns,
   type TerminalNode,
 } from './terminalRun'
+import { terminalRestartCommand } from './terminalRestart'
 
 const STATES: readonly TerminalRunState[] = ['running', 'exited', 'unknown']
 const KEYS: Record<string, string> = {
@@ -88,6 +91,7 @@ const resultFields = [
   'sessionId',
   'state',
   'exitCode',
+  'stopped',
   'startedAt',
   'endedAt',
   'command',
@@ -116,7 +120,7 @@ const runCommand = defineCommand({
   summary: 'Run a command in a new visible terminal',
   description: [
     'Create a terminal window running the command, the same as node create terminal --command: the window shows it and stays on the canvas after the command ends. The command runs in your shell with -lc (cmd /c or -Command on Windows shells); --shell picks another shell.',
-    'Without --wait it returns as soon as the terminal started. With --wait it blocks until the command exits and adds outputTail (the last rendered lines). Exit status: 0 when the command exited 0, 1 for any other exit code or an unknown outcome (stdout still has the JSON), 124 on timeout with the terminal left running. ' +
+    'Returns once started, unless --wait (= --until exit: adds outputTail, the last lines) or --until "output:<regex>" (adds matched, the first matching line; null if it ended first). Exit 0 when it exited 0 or matched, 1 otherwise (JSON still on stdout), 124 on timeout (terminal left running). ' +
       stateHelp,
   ].join('\n\n'),
   connect: true,
@@ -148,20 +152,28 @@ const runCommand = defineCommand({
     shell: { type: 'string', valueName: 'path', description: 'Run the command with this shell' },
     profile: { type: 'string', valueName: 'id', description: 'Use this terminal profile' },
     wait: { type: 'boolean', description: 'Wait for the command to exit' },
-    timeout: { ...timeoutOption, description: 'With --wait: how long to wait (default 10m)' },
+    until: {
+      type: 'string',
+      valueName: 'condition',
+      description: 'Wait for exit or output:<regex> (a matching line)',
+    },
+    timeout: { ...timeoutOption, description: 'With --wait/--until: how long (default 10m)' },
   },
   examples: [
     'opencove terminal run "npm test" --wait',
-    'opencove terminal run "npm run dev" --near @self --title "Dev server"',
+    'opencove terminal run "npm run dev" --until "output:Listening on" --timeout 2m',
     'opencove terminal run "make build" --wait --timeout 20m -q',
   ],
-  render: declaredOutput(['changed', 'revision', ...resultFields, 'outputTail', 'warnings'], {
-    changed: true,
-    revision: 12,
-    ...resultExample,
-    outputTail: ['ok'],
-    warnings: [],
-  }),
+  render: declaredOutput(
+    ['changed', 'revision', ...resultFields, 'outputTail', 'matched', 'warnings'],
+    {
+      changed: true,
+      revision: 12,
+      ...resultExample,
+      outputTail: ['ok'],
+      warnings: [],
+    },
+  ),
   buildInput: ({ options: o, positionals }) => {
     const command = positionals[0] ?? ''
     if (!command.trim()) {
@@ -170,8 +182,11 @@ const runCommand = defineCommand({
         'Pass the command as one argument, for example: terminal run "npm test"',
       )
     }
-    if (o.timeout !== undefined && !o.wait) {
-      usage('--timeout requires --wait.')
+    if (o.until !== undefined) {
+      parseTerminalUntil(o.until)
+    }
+    if (o.timeout !== undefined && !o.wait && o.until === undefined) {
+      usage('--timeout requires --wait or --until.')
     }
     const targetSpace = locator(o)
     return {
@@ -191,8 +206,10 @@ const runCommand = defineCommand({
     }
   },
   exitCode: result => {
-    const value = result as { outputTail?: unknown }
-    return value.outputTail === undefined ? 0 : terminalWaitExitCode(result)
+    const value = result as { outputTail?: unknown; matched?: unknown }
+    return value.outputTail === undefined && value.matched === undefined
+      ? 0
+      : terminalWaitExitCode(result)
   },
   async execute(ctx) {
     // The run record ships with terminal.send: an older Worker fails here, before any mutation.
@@ -202,14 +219,21 @@ const runCommand = defineCommand({
     })) as CreateNodeResult
     const node = asTerminalNode(created.node)
     const base = { changed: true, revision: created.revision }
-    if (!ctx.options.wait) {
+    const untilText = ctx.options.until as string | undefined
+    if (!ctx.options.wait && untilText === undefined) {
       return { ...base, ...terminalResult(node), warnings: [] }
     }
+    // One waiting implementation with terminal wait; output counts from the command's start.
+    const until = parseTerminalUntil(untilText)
     const waited = await waitForTerminal(ctx, node, {
-      until: { kind: 'exit' },
+      until,
       timeoutMs: timeoutMs(ctx),
-      resumeCommand: waitCommand(node.id),
+      resumeCommand: waitCommand(node.id, untilText),
+      wholeOutput: true,
     })
+    if (until.kind === 'output') {
+      return { ...base, ...waited, warnings: [] }
+    }
     return {
       ...base,
       ...waited,
@@ -229,6 +253,7 @@ const listCommand = defineCommand({
   connect: true,
   operation: 'node.list',
   currentContainer: true,
+  scopedList: true,
   options: {
     space: {
       type: 'string',
@@ -396,7 +421,7 @@ const waitTerminalCommand = defineCommand({
       type: 'string',
       valueName: 'condition',
       description:
-        'exit (default), or output:<regex> to wait for a matching line printed after the wait starts',
+        'exit (default), or output:<regex>: a line printed after the wait starts (any line if it already ended)',
     },
     timeout: timeoutOption,
   },
@@ -534,11 +559,11 @@ const sendCommand = defineCommand({
   },
 })
 
-const STOP_SETTLE_MS = 3_000
-
 const singleStopRender = declaredOutput(['changed', ...resultFields, 'warnings'], {
   changed: true,
+  stopped: true,
   ...resultExample,
+  exitCode: null,
   warnings: [],
 })
 
@@ -576,7 +601,7 @@ const stopCommand = defineCommand({
     if (isBulkTerminalStop(ctx.options)) {
       return executeBulkTerminalStop(ctx)
     }
-    let node: TerminalNode = await readTerminalNode(ctx, String([ctx.options.node].flat()[0]))
+    const node: TerminalNode = await readTerminalNode(ctx, String([ctx.options.node].flat()[0]))
     const sessionId = node.terminal.sessionId
     if (node.terminal.state !== 'running' || !sessionId) {
       return {
@@ -585,14 +610,9 @@ const stopCommand = defineCommand({
         warnings: node.terminal.state === 'unknown' ? ['session_not_observed'] : [],
       }
     }
-    await ctx.invoke('session.stopNode', { nodeId: node.id, sessionId }, { timeoutMs: 20_000 })
-    // Report the recorded end when it lands promptly; the stop itself is already done.
-    const settleBy = Date.now() + STOP_SETTLE_MS
-    while (node.terminal.state === 'running' && Date.now() < settleBy) {
-      await new Promise(resolve => setTimeout(resolve, 100))
-      node = await readTerminalNode(ctx, node.id)
-    }
-    return { changed: true, ...terminalResult(node), warnings: [] }
+    // The Worker refuses your own terminal unless --including-self (exit 2, nothing stopped).
+    const stopped = await stopAndSettle(ctx, node, ctx.options['including-self'] === true)
+    return { changed: true, ...terminalResult(stopped), ...stopFacts(stopped), warnings: [] }
   },
 })
 
@@ -604,4 +624,5 @@ export const terminalCommands = [
   waitTerminalCommand,
   sendCommand,
   stopCommand,
+  terminalRestartCommand,
 ]

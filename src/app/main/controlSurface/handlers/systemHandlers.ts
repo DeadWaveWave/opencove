@@ -113,6 +113,9 @@ export function registerSystemHandlers(
             (await deps.hasBoundedAgentSpawning?.()) && (await deps.hasNodeLineage?.()),
           ),
           operationRegistry: true,
+          // Accepts every input field added to existing operations since the last release (the
+          // CLI's GATED_INPUT_FIELDS); an older Worker refuses or silently drops them.
+          controlSurfaceInputsV2: true,
           eventStreamV1: deps.hasEventStream === true,
           // The Worker records agent exits; a renderer must not write exit fields beside it.
           agentExitObservationV1: true,

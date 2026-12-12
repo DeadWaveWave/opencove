@@ -1,5 +1,9 @@
 import type { WorkspaceSpaceRect } from '../types'
-export { pushAwayLayout, type LayoutDirection, type LayoutItem } from './spaceLayout.pushAway'
+export {
+  pushAwayLayout,
+  type LayoutDirection,
+  type LayoutItem,
+} from '@contexts/workspace/domain/spaceLayoutPushAway'
 export {
   computeSpaceRectFromNodes,
   SPACE_MIN_SIZE,

@@ -759,6 +759,11 @@
     "delegated": "denied",
     "read": "allowed"
   },
+  "space.listArchived": {
+    "local": "allowed",
+    "delegated": "denied",
+    "read": "allowed"
+  },
   "space.move": {
     "local": "allowed",
     "delegated": "denied",

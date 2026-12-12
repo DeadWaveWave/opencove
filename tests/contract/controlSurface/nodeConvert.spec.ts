@@ -150,3 +150,59 @@ it('declares a strict wire schema and the canvas grant policy of node.update', (
   expect(nodeConvertOperation).toMatchObject({ kind: 'command', scope: 'interact' })
   expect(sessionGrantRule('node.convert')).toEqual(sessionGrantRule('node.update'))
 })
+
+it('names the task with --title, keeps a named note title, and otherwise uses the text', async () => {
+  const titled = await setup()
+  expect(
+    await titled.invoke({ nodeId: 'note-node', to: 'task', title: 'Login review' }),
+  ).toMatchObject({ ok: true, value: { changed: true, node: { title: 'Login review' } } })
+
+  // A note someone named (its title is pinned) keeps that name.
+  const pinned = await setup('- dark mode\n- search across projects')
+  const state = (await pinned.store.readAppState()) as NodeControlAppState
+  state.workspaces[0].nodes[0] = { ...state.workspaces[0].nodes[0], titlePinnedByUser: true }
+  await pinned.store.writeAppState(state)
+  expect(await pinned.invoke({ nodeId: 'note-node', to: 'task' })).toMatchObject({
+    ok: true,
+    value: { node: { title: 'Idea' } },
+  })
+
+  // An unnamed note gets the canvas's title: the first 24 characters of its text.
+  const unnamed = await setup('- dark mode\n- search across projects')
+  expect(await unnamed.invoke({ nodeId: 'note-node', to: 'task' })).toMatchObject({
+    ok: true,
+    value: { node: { title: '- dark mode - search acr...' } },
+  })
+})
+
+it('an existing task: the same request is a no-op, a different priority is refused with node update', async () => {
+  const { store, invoke } = await setup()
+  await invoke({ nodeId: 'note-node', to: 'task', priority: 'high' })
+  const revision = await store.readAppStateRevision()
+  const writes = vi.spyOn(store, 'writeAppState')
+
+  expect(await invoke({ nodeId: 'note-node', to: 'task', priority: 'high' })).toMatchObject({
+    ok: true,
+    value: { changed: false, revision },
+  })
+  expect(
+    await invoke({ nodeId: 'note-node', to: 'task', priority: 'urgent', status: 'doing' }),
+  ).toMatchObject({
+    ok: false,
+    error: {
+      code: 'common.invalid_input',
+      debugMessage:
+        'This node is already a task; convert does not change it. Use node update to change its priority, status. Nothing was changed.',
+      details: {
+        reason: 'already_converted',
+        next: ['opencove node update --node note-node --priority urgent --status doing'],
+      },
+    },
+  })
+  // A dry run of an existing task reports the revision it judged and writes nothing.
+  expect(await invoke({ nodeId: 'note-node', to: 'task', dryRun: true })).toMatchObject({
+    ok: true,
+    value: { changed: false, dryRun: true, revision },
+  })
+  expect(writes).not.toHaveBeenCalled()
+})

@@ -163,6 +163,7 @@ export const OPERATION_REACH = {
   'space.createChild': 'canvas',
   'space.get': 'canvas',
   'space.list': 'canvas',
+  'space.listArchived': 'canvas',
   'space.update': 'canvas',
   'space.move': 'canvas',
   'space.archive': 'canvas',

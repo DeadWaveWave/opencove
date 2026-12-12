@@ -1,6 +1,7 @@
 import type { Command } from './command'
 import { usage } from './errors'
 import { shellWord } from './shellWord'
+import { commandWrites } from './commandWrites'
 
 /** What the parser hands over: parseArgs tokens indexed into the caller's own words. */
 interface ParsedTokens {
@@ -14,9 +15,7 @@ interface ParsedTokens {
 }
 type Positional = Extract<ParsedTokens['tokens'][number], { kind: 'positional' }>
 
-function helpHint(command: Command) {
-  return `Run "opencove ${command.path.join(' ')} --help" to see its options.`
-}
+const REWRITE_HINT = 'The next command is yours with the target written as an option.'
 
 /**
  * The selector option a bare word names on this command, as in "opencove node get Progress":
@@ -103,6 +102,19 @@ export function takePositionalTarget(
   const target = key !== undefined && !(key in parsed.values) ? key : undefined
   unquotedValue(command, parsed, target)
   const words = freeWords(command, parsed)
+  const afterOption = words.length
+    ? parsed.tokens[parsed.tokens.indexOf(words[0]) - 1]?.kind === 'option'
+    : false
+  if (key !== undefined && !target && words.length === 1 && !afterOption && !command.options?.to) {
+    // "node get note-x --node note-x": the target twice. The same value runs; two differ.
+    const given = [parsed.values[key]].flat().map(String)
+    if (given.length === 1 && given[0] === words[0].value) {
+      return true
+    }
+    if (given.length === 1 && !command.options![key].multiple) {
+      oneTarget(command, parsed, key, [...given, words[0].value], words)
+    }
+  }
   if (!target) {
     strayTarget(command, parsed, words)
     return false
@@ -120,14 +132,17 @@ export function takePositionalTarget(
     ])
     usage(
       `"opencove ${command.path.join(' ')}" takes the ${spec.selector} to move as --${target} and the destination as --to, not as positional arguments. Nothing was changed.`,
-      helpHint(command),
+      REWRITE_HINT,
       [line(parsed, replace)],
     )
   }
   if (words.length > 1 && (!spec.multiple || destination)) {
-    usage(
-      `Invalid positional arguments for "opencove ${command.path.join(' ')}".`,
-      helpHint(command),
+    oneTarget(
+      command,
+      parsed,
+      target,
+      words.map(word => word.value),
+      words,
     )
   }
   values[target] = spec.multiple ? words.map(word => word.value) : words[0].value
@@ -156,7 +171,48 @@ function strayTarget(command: Command, parsed: ParsedTokens, words: Positional[]
   replace.set(path.index, [...parsed.origin[path.index], `--${key}`, words[0].value])
   usage(
     `"opencove ${command.path.join(' ')}" takes its ${spec.selector} as --${key}, not as a positional argument. Nothing was changed.`,
-    helpHint(command),
+    REWRITE_HINT,
     [line(parsed, replace)],
+  )
+}
+
+/**
+ * Several targets on a command that takes one ("node get Progress Reviewer"): say so. A read
+ * gets one command per target (at most 3). A write gets the first target alone, or, when it
+ * takes several --<target>, the repeated form, previewed with --dry-run when it has one.
+ */
+function oneTarget(
+  command: Command,
+  parsed: ParsedTokens,
+  key: string,
+  targets: readonly string[],
+  words: readonly Positional[],
+): never {
+  const name = command.path.join(' ')
+  const writes = commandWrites(command)
+  const drop = new Map<number, string[]>(words.map(word => [word.index, []]))
+  const option = parsed.tokens.find(t => t.kind === 'option' && t.name === key)
+  const withTargets = (values: readonly string[]) => {
+    const replace = new Map(drop)
+    const at = option?.index ?? words[0].index
+    replace.set(
+      at,
+      values.flatMap(value => [`--${key}`, value]),
+    )
+    return line(parsed, replace)
+  }
+  const spec = command.options![key]
+  const dryRun = command.options?.['dry-run'] && !('dry-run' in parsed.values) ? ' --dry-run' : ''
+  const next = !writes
+    ? [...new Set(targets)].slice(0, 3).map(value => withTargets([value]))
+    : spec.multiple
+      ? [withTargets(targets) + dryRun]
+      : [withTargets(targets.slice(0, 1))]
+  usage(
+    `${name} takes one target; got ${targets.length}: ${targets.join(', ')}.${writes ? ' Nothing was changed.' : ''}`,
+    writes && spec.multiple
+      ? `Several targets are given as repeated --${key}.`
+      : 'Run one command per target.',
+    next,
   )
 }

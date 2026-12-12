@@ -2,7 +2,7 @@ export const commandExamples: Record<string, string[]> = {
   ping: ['opencove ping', 'opencove --user-data ./profile ping'],
   status: ['opencove status', 'opencove status --pretty'],
   'project list': ['opencove project list', 'opencove project list --fields id,name'],
-  'space list': ['opencove space list', 'opencove space list --project project-123'],
+  'space list': ['opencove space list', 'opencove space list --archived -o table'],
   'space get': [
     'opencove space get --space space-123',
     'opencove space get --space space-123 --pretty',
@@ -80,6 +80,7 @@ export const groupExamples: Record<string, string[]> = {
   task: [
     'opencove task list',
     'opencove task run --task Progress',
+    'opencove task done Progress',
     'opencove node create task --title Review --requirement "Check the release notes"',
   ],
   settings: [

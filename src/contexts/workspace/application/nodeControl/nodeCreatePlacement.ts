@@ -7,9 +7,10 @@ import {
   type WorkspaceCanonicalSizeBucket,
 } from '../../domain/workspaceNodeSizing'
 import { computeSpaceRectFromNodes, SPACE_NODE_PADDING } from '../../domain/workspaceSpaceLayout'
-import { growNodeCreationSpaces, nearGrowthRanker } from './nodeCreateSpaceGrowth'
+import { growNodeCreationSpaces, spaceGrowthRanker } from './nodeCreateSpaceGrowth'
 import { nodeNearSpaceRects } from './nodeNearSpaceRects'
 import { resolveWorkspaceNodesPlacement } from '../../domain/workspaceNodePlacement'
+import { isDirectoryWindowKind } from '../../domain/filesystemCanvasNode'
 
 export function workspaceWithNode(
   workspace: NodeControlWorkspace,
@@ -44,6 +45,9 @@ export function workspaceWithNode(
     ...workspace,
     nodes: [...workspace.nodes, node],
     spaces: nextSpaces,
+    ...(isDirectoryWindowKind(node.kind)
+      ? { collapsedNodeIds: [...(workspace.collapsedNodeIds ?? []), node.id] }
+      : {}),
   }
 }
 
@@ -211,6 +215,17 @@ export function resolvePlacement(options: {
   const obstacles = options.excludeNodeIds
     ? options.workspace.nodes.filter(node => !options.excludeNodeIds!.has(node.id))
     : options.workspace.nodes
+  // Invariant: automatic placement in a Space never grows it (or an ancestor) into a Space
+  // outside its branch or over a root-canvas node while a slot without that exists; only then
+  // does it fall back to the nearest free slot, and the layout guard reports `space_overlap`.
+  const growthTier = options.space
+    ? spaceGrowthRanker(
+        options.workspace,
+        options.space.id,
+        effectiveRects ?? nodeNearSpaceRects(options.workspace),
+        options.excludeNodeIds,
+      )
+    : () => 0
   const placementInput: Parameters<typeof resolveWorkspaceNodesPlacement>[0] = {
     anchor,
     size,
@@ -222,11 +237,8 @@ export function resolvePlacement(options: {
     spaceRects,
     targetSpaceRect,
     overflowDirections: targetSpaceRect ? ['right', 'down', 'left', 'up'] : undefined,
+    acceptGrowth: options.space ? rect => growthTier(rect) < 2 : undefined,
   }
-  const growthTier =
-    options.reference && options.space
-      ? nearGrowthRanker(options.workspace, options.space.id, effectiveRects!)
-      : () => 0
   let resolved = resolveWorkspaceNodesPlacement({
     ...placementInput,
     preferredAnchors:

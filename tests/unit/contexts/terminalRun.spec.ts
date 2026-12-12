@@ -50,6 +50,24 @@ describe('resolveTerminalRun', () => {
     })
   })
 
+  it('never reports a stopped session’s 0 as a clean exit; a code of its own stays', () => {
+    const stopped = { status: 'exited' as const, exitCode: 0, stopped: true }
+    expect(resolveTerminalRun({ ...node, endedAt: ENDED_AT, exitCode: 0 }, stopped)).toMatchObject({
+      state: 'exited',
+      stopped: true,
+      exitCode: null,
+      endedAt: ENDED_AT,
+    })
+    expect(resolveTerminalRun(node, stopped)).toMatchObject({
+      state: 'exited',
+      stopped: true,
+      exitCode: null,
+    })
+    expect(
+      resolveTerminalRun({ ...node, endedAt: ENDED_AT, exitCode: 130 }, stopped),
+    ).toMatchObject({ stopped: true, exitCode: 130 })
+  })
+
   it('reports running only for a session this Worker observes running', () => {
     expect(resolveTerminalRun(node, { status: 'running', exitCode: null }).state).toBe('running')
   })

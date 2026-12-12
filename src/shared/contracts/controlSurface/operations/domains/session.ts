@@ -307,6 +307,10 @@ export const sessionStopNodeOperation = defineOperation({
     z.looseObject({
       nodeId: z.string().describe('Canvas node that owns the session'),
       sessionId: z.string().describe('Terminal or agent session identifier'),
+      includingSelf: z
+        .boolean()
+        .optional()
+        .describe("Allow stopping the calling session grant's own node"),
     }),
     z.array(z.unknown()),
   ]),

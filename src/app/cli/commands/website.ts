@@ -1,11 +1,11 @@
 import { defineCommand, type OptionSpec } from '../core/command'
-import { CliError } from '../core/errors'
+import { kindGetCommand, kindUpdateCommand } from './kindVerbs'
 import { declaredOutput } from './declaredOutput'
 import { nodeCommands } from './nodes'
-import { nodeKindOutput, nodeListOutput } from './outputContracts'
+import { nodeListOutput } from './outputContracts'
 import { scopeFooter } from './listScope'
 import { FULL_ROWS_HELP, compactList, wantsFullRows, withSpaceNames } from './kindListRows'
-import type { GetNodeResult, ListNodesResult } from '../../../shared/contracts/dto/nodeControl'
+import type { ListNodesResult } from '../../../shared/contracts/dto/nodeControl'
 import type { WebsiteControlInput } from '../../../shared/contracts/dto/websiteWindow'
 
 const nodeOption = (description: string): OptionSpec => ({
@@ -18,7 +18,6 @@ const nodeOption = (description: string): OptionSpec => ({
 const findNodeCommand = (path: string) =>
   nodeCommands.find(command => command.path.join(' ') === path)!
 const nodeList = findNodeCommand('node list')
-const nodeGet = findNodeCommand('node get')
 
 const liveViewOutput = declaredOutput(
   [
@@ -85,32 +84,22 @@ export const websiteCommands = [
     },
     examples: ['opencove website list', 'opencove website list --project @self -o table'],
   }),
-  defineCommand({
-    ...nodeGet,
-    path: ['website', 'get'],
+  kindGetCommand('website', {
     summary: 'Get a website node with its address and session',
     description:
-      'Reads one website node: data.url, data.pinned, data.sessionMode and data.profileId. The address is the one saved on the node; a page that is still loading may show another.',
-    options: { node: nodeOption('Select the website node') },
-    render: nodeKindOutput('website', false),
-    async execute(ctx) {
-      const result = (await ctx.invoke('node.get', ctx.input)) as GetNodeResult
-      if (result.node.kind !== 'website') {
-        throw new CliError(
-          'node.unsupported_operation',
-          1,
-          `Node "${result.node.id}" is ${result.node.kind}, not a website.`,
-          'List the website nodes to pick one.',
-          undefined,
-          undefined,
-          ['opencove website list'],
-        )
-      }
-      return result
-    },
+      'Same as node get, for websites only: data.url, data.pinned, data.sessionMode and data.profileId. The address is the one saved on the node; a page that is still loading may show another.',
     examples: [
-      'opencove website get --node "Preview"',
-      'opencove website get --node node-123 --fields data.url',
+      'opencove website get Preview',
+      'opencove website get node-123 --fields node.data.url',
+    ],
+  }),
+  kindUpdateCommand('website', {
+    summary: "Change a website node's title, address or pin",
+    description:
+      'Same as node update, for one website; website navigate also loads the address in open windows.',
+    examples: [
+      'opencove website update Preview --url http://localhost:5173/',
+      'opencove website update node-123 --no-pinned',
     ],
   }),
   defineCommand({
@@ -135,7 +124,7 @@ export const websiteCommands = [
     defineCommand({
       path: ['website', action],
       summary: controlSummaries[action],
-      description: `Every OpenCove window showing the page applies it; applied counts them. The saved address does not change. Fails with website.no_live_view (exit 1, nothing changed) when no window shows the page.`,
+      description: `Every OpenCove window showing the page applies it; applied counts them. The saved address does not change. Fails with website.no_live_view (exit 1, nothing changed) when no window shows the page. Warning live_view_outcome_unknown: a window took it but did not report.`,
       connect: true,
       operation: 'website.control',
       requireOperationDiscovery: true,

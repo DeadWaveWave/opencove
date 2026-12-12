@@ -180,6 +180,55 @@ describe('who may start plugin code', { timeout: 30_000 }, () => {
     expect(started).toEqual(expectEnabled ? ['version-one'] : [])
   })
 
+  it('refuses a Git build step for an operator before cloning, with the commands to do it by hand', async () => {
+    const { call, enabled } = harness()
+    const build = { kind: 'npm', script: 'build', outputDirectory: 'dist' }
+    const result = await call('operator', 'plugin.git.install', {
+      repository,
+      ref: 'main',
+      directory: 'plugins/clock',
+      build,
+    })
+    expect(result).toEqual({
+      __opencoveControlEnvelope: true,
+      ok: false,
+      error: {
+        code: 'common.forbidden',
+        debugMessage: expect.any(String),
+        details: {
+          reason: 'operation_denied',
+          operationId: 'plugin.git.install',
+          operationClass: 'human',
+          requires: 'person',
+          message:
+            'This plugin needs a build step (npm run build); OpenCove runs build scripts only for a person. Build it in your own terminal and install the built directory, or ask the user to install it in Settings → Plugins. Nothing was installed.',
+          next: [
+            `git clone ${repository} remote`,
+            'git -C remote checkout main',
+            'npm --prefix remote/plugins/clock ci --ignore-scripts',
+            'npm --prefix remote/plugins/clock run build',
+            'opencove plugin install remote/plugins/clock/dist',
+          ],
+        },
+      },
+    })
+    expect(await enabled()).toBeUndefined()
+    // Refused before anything was cloned.
+    await expect(readFile(join(root, 'profile', 'plugins', 'git'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    })
+
+    // A person's install reaches the build itself (here it stops at the missing lockfile).
+    const person = await call('bearer', 'plugin.git.install', { repository, ref: 'main', build })
+    expect(person).toMatchObject({
+      ok: true,
+      value: {
+        status: 'failed',
+        error: 'A frozen dependency lockfile is required for source builds.',
+      },
+    })
+  })
+
   it.each(['plugin.install', 'plugin.git.install'] as const)(
     'refuses %s at the collaborator level',
     async id => {

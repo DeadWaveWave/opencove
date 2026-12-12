@@ -18,6 +18,8 @@ function nodeMutationPolicy(kind: ManagedCanvasNodeKind) {
     case 'note':
     case 'terminal':
     case 'website':
+    case 'document':
+    case 'folder':
       return { initialTurn: false, defaultCreateFrame: false }
     default:
       return assertNever(kind)

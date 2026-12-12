@@ -10,22 +10,12 @@ import type {
   UpdatableCanvasNodeKind,
 } from '../../dto'
 import { normalizeSpaceLocator } from './spaceLocator'
+import { isManagedCanvasNodeKind } from '../../dto/nodeControl'
 import { isLabelColor } from '../../../types/labelColor'
-function isManagedNodeKind(value: unknown): value is ManagedCanvasNodeKind {
-  return (
-    value === 'note' ||
-    value === 'task' ||
-    value === 'website' ||
-    value === 'agent' ||
-    value === 'terminal'
-  )
-}
+const isManagedNodeKind = isManagedCanvasNodeKind
 
 function isReadableNodeKind(value: unknown): value is ReadableCanvasNodeKind {
-  return (
-    isManagedNodeKind(value) ||
-    ['plugin', 'document', 'folder', 'image', 'role'].includes(String(value))
-  )
+  return isManagedNodeKind(value) || ['plugin', 'image', 'role'].includes(String(value))
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -49,13 +39,7 @@ function requiredString(value: unknown, debugName: string): string {
 }
 
 function managedKind(value: unknown): ManagedCanvasNodeKind {
-  if (
-    value === 'note' ||
-    value === 'task' ||
-    value === 'website' ||
-    value === 'agent' ||
-    value === 'terminal'
-  ) {
+  if (isManagedNodeKind(value)) {
     return value
   }
   throw createAppError('common.invalid_input', { debugMessage: 'Invalid node kind.' })
@@ -136,6 +120,7 @@ export function normalizeUpdatePayload(payload: unknown): UpdateNodeInput {
       ? { labelColorOverride: normalizeLabelColorOverride(payload.labelColorOverride) }
       : {}),
     ...(payload.allowOverlap === true ? { allowOverlap: true } : {}),
+    ...(payload.dryRun === true ? { dryRun: true } : {}),
   }
 }
 
