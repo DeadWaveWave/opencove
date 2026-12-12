@@ -8,14 +8,20 @@ import { isWorkspaceNodeKind } from '../../../../shared/sync/persistedStateValid
 import { normalizeAgentSettings } from '../../../settings/domain'
 import { arrangeWorkspaceCanvas } from '../../domain/workspaceArrange/workspaceArrange.canvas'
 import { arrangeWorkspaceInSpace } from '../../domain/workspaceArrange/workspaceArrange.inSpace'
+import {
+  findArrangeContainmentViolations,
+  type ArrangeContainmentViolation,
+} from '../../domain/workspaceArrange/workspaceArrange.nesting'
 import type {
   WorkspaceArrangeNode,
   WorkspaceArrangeNodeData,
+  WorkspaceArrangeSpace,
 } from '../../domain/workspaceArrange/workspaceArrange.shared'
 import {
   resolveArrangeWrapWidth,
   WORKSPACE_ARRANGE_DEFAULT_VIEWPORT,
 } from '../../domain/workspaceArrange/workspaceArrange.viewport'
+import { findArrangeOverlaps } from './nodeControlArrangeOverlaps'
 import { commitNodeMutation, nodePayload } from './nodeMutationCommit'
 import {
   replaceNodeControlWorkspace,
@@ -28,8 +34,9 @@ import {
 
 type ArrangePlan = Omit<
   CanvasArrangeResult,
-  'changed' | 'revision' | 'dryRun' | 'nodes' | 'moved'
+  'changed' | 'revision' | 'dryRun' | 'nodes' | 'moved' | 'overlaps'
 > & {
+  overlaps: NonNullable<CanvasArrangeResult['overlaps']>
   movedNodes: Array<Omit<CanvasArrangeResult['nodes'][number], 'changed'>>
   workspace: NodeControlWorkspace
 }
@@ -114,6 +121,39 @@ function resolveTargetWorkspace(
   return workspace
 }
 
+interface ArrangeLayoutSnapshot {
+  nodes: WorkspaceArrangeNode[]
+  spaces: WorkspaceArrangeSpace[]
+}
+
+function violationKey(violation: ArrangeContainmentViolation): string {
+  return violation.kind === 'space_outside_parent'
+    ? `${violation.kind}:${violation.spaceId}:${violation.containerId}`
+    : `${violation.kind}:${violation.nodeId}:${violation.containerId}`
+}
+
+/**
+ * I4: an arrange never leaves a child Space outside its parent or a member outside its Space.
+ * Containment the canvas already lacked before the arrange is not the arrange's doing.
+ */
+export function assertArrangeKeepsSpaceContainment(
+  before: ArrangeLayoutSnapshot,
+  after: ArrangeLayoutSnapshot,
+): void {
+  const existing = new Set(
+    findArrangeContainmentViolations({ ...before, padding: 0 }).map(violationKey),
+  )
+  const violations = findArrangeContainmentViolations({ ...after, padding: 0 }).filter(
+    violation => !existing.has(violationKey(violation)),
+  )
+  if (violations.length > 0) {
+    throw createAppError('common.unexpected', {
+      debugMessage: 'Arrange produced a layout that breaks Space containment; nothing was changed.',
+      details: { reason: 'arrange_breaks_containment', violations },
+    })
+  }
+}
+
 /** Runs the GUI's Arrange for a project's root canvas or one Space, as the GUI's default does. */
 function planCanvasArrange(state: NodeControlAppState, input: CanvasArrangeInput): ArrangePlan {
   const workspace = resolveTargetWorkspace(state, input)
@@ -165,17 +205,26 @@ function planCanvasArrange(state: NodeControlAppState, input: CanvasArrangeInput
     }
   }
 
+  const nextWorkspace = {
+    ...workspace,
+    nodes: nextNodes,
+    spaces: layout.didChange ? layout.spaces : workspace.spaces,
+  }
+  assertArrangeKeepsSpaceContainment(
+    { nodes, spaces: workspace.spaces },
+    { nodes: toArrangeNodes(nextWorkspace), spaces: nextWorkspace.spaces },
+  )
+  // Growing over a neighbour is allowed, as in the app; the result says so.
+  const grown = findArrangeOverlaps(workspace, nextWorkspace)
+
   return {
-    workspace: {
-      ...workspace,
-      nodes: nextNodes,
-      spaces: layout.didChange ? layout.spaces : workspace.spaces,
-    },
+    workspace: nextWorkspace,
     projectId: workspace.id,
     spaceId: input.spaceId ?? null,
     movedNodes,
     spaces,
-    warnings: [...new Set(layout.warnings.map(warning => warning.kind))],
+    warnings: [...new Set([...layout.warnings.map(warning => warning.kind), ...grown.warnings])],
+    overlaps: grown.overlaps,
   }
 }
 
@@ -198,6 +247,7 @@ function toResult(
     moved: { nodes: plan.movedNodes.length, spaces: plan.spaces.length },
     spaces: plan.spaces,
     warnings: plan.warnings,
+    ...(plan.overlaps.length > 0 ? { overlaps: plan.overlaps } : {}),
   }
 }
 

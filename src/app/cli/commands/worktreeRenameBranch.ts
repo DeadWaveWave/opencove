@@ -1,4 +1,4 @@
-import { branchNameProblem, type BranchNameProblem } from '../../../shared/utils/gitBranchName'
+import { branchNameRefusal } from '../../../shared/utils/gitBranchName'
 import type { GetSpaceResult, ListGitBranchesResult } from '../../../shared/contracts/dto'
 import { defineCommand, type CommandContext } from '../core/command'
 import { CliError, usage, withMessage } from '../core/errors'
@@ -8,21 +8,6 @@ import { stringOption } from './nodes'
 import { comparablePath, locateSpaceGit, workerFileUri, type SpaceGitPlace } from './spaceGit'
 
 const NOTHING_CHANGED = 'Nothing was changed.'
-
-/** The app's wording for each rule (en.worktree.ts, worktree.branchValidation). */
-const PROBLEM_MESSAGES: Record<BranchNameProblem, string> = {
-  empty: 'Branch name cannot be empty.',
-  atSymbol: 'Branch name cannot be "@".',
-  doubleDot: 'Branch name cannot contain "..".',
-  atBrace: 'Branch name cannot contain "@{".',
-  unsupportedCharacters: 'Branch name contains unsupported characters.',
-  slashBoundary: 'Branch name cannot start or end with "/".',
-  consecutiveSlash: 'Branch name cannot contain consecutive "/".',
-  trailingDot: 'Branch name cannot end with ".".',
-  emptySegment: 'Branch name cannot contain empty path segments.',
-  leadingDotSegment: 'Branch name segments cannot start with ".".',
-  trailingLock: 'Branch name segments cannot end with ".lock".',
-}
 
 function refused(message: string, next?: string[]): CliError {
   return new CliError(
@@ -99,9 +84,9 @@ export const worktreeRenameBranchCommand = defineCommand({
     'opencove worktree rename-branch fix-login --dry-run',
   ],
   validateBeforeConnect({ positionals }) {
-    const problem = branchNameProblem(positionals[0] ?? '')
-    if (problem) {
-      usage(`${PROBLEM_MESSAGES[problem]} ${NOTHING_CHANGED}`)
+    const refusal = branchNameRefusal(positionals[0] ?? '')
+    if (refusal) {
+      usage(`${refusal} ${NOTHING_CHANGED}`)
     }
   },
   async execute(ctx) {
@@ -134,10 +119,10 @@ export const worktreeRenameBranchCommand = defineCommand({
         `Space "${space.name}" has no branch checked out (detached at ${place.worktree.head?.slice(0, 7) ?? 'an unknown commit'}).`,
       )
     }
-    const outcome = (changed: boolean) => ({
+    const outcome = (changed: boolean, after = space) => ({
       changed,
       ...(dryRun ? { dryRun: true } : {}),
-      space,
+      space: after,
       from,
       to,
       warnings: [],
@@ -152,6 +137,11 @@ export const worktreeRenameBranchCommand = defineCommand({
       return outcome(true)
     }
     await rename(ctx, place, from, to)
-    return outcome(true)
+    // Like the app, a rename keeps the Space's title; the result is the Space read after it (the
+    // rename is done, so a failed read reports the Space as read before rather than failing).
+    const now = (await ctx
+      .invoke('space.get', { spaceId: space.id }, { fresh: true })
+      .catch(() => result)) as GetSpaceResult
+    return outcome(true, { id: now.space.id, name: now.space.name })
   },
 })

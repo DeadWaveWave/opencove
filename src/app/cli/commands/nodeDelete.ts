@@ -48,9 +48,12 @@ export const nodeDeleteOutput = declaredOutput(
     'results.node.kind',
     'results.node.title',
     'results.node.spaceId',
+    'results.node.frame',
+    'results.node.labelColor',
     'results.node.runningSession',
     'results.node.linkedTaskId',
     'results.node.linkedAgentNodeId',
+    'results.node.data',
     'results.runtimeCleanup',
     'results.session',
     'results.error',
@@ -196,7 +199,7 @@ export const nodeDeleteCommand = defineCommand({
   path: ['node', 'delete'],
   summary: 'Delete canvas nodes, one by one or every match of a filter',
   description:
-    'Deletes at once, as Close does; --dry-run previews the same rows plus createdByYou. Agents and terminals stop; a linked task keeps its agent session. Batches of 50, each atomic: after a failed batch the earlier ones stay deleted and later ones are not sent.',
+    'Deletes at once, as Close does; --dry-run previews the same rows plus createdByYou. Agents and terminals stop; a linked task keeps its agent session. Batches of 50, each atomic: a failed batch keeps the earlier ones deleted and sends no later one.',
   examples: [
     'opencove node delete node-123 --dry-run',
     'opencove node delete --node node-123 --node node-456',

@@ -6,8 +6,19 @@ import { declaredOutput } from './declaredOutput'
 import { nodeCommands } from './nodes'
 import { nodeListOutput } from './outputContracts'
 import { scopeFooter } from './listScope'
-import { FULL_ROWS_HELP, compactList, wantsFullRows, withSpaceNames } from './kindListRows'
+import {
+  FULL_ROWS_HELP,
+  NOTE_ROWS_HELP,
+  compactList,
+  notePreviewFooter,
+  wantsFullRows,
+  withSpaceNames,
+} from './kindListRows'
 import type { GetNodeResult, ListNodesResult } from '../../../shared/contracts/dto/nodeControl'
+import type { TaskMutationResult } from '../../../shared/contracts/dto/taskMutation'
+import { CliError } from '../core/errors'
+import { shellWord } from '../core/shellWord'
+import { wrongKindError } from '../core/wrongKind'
 
 const selector = (description: string): OptionSpec => ({
   type: 'string',
@@ -19,6 +30,16 @@ const taskOutput = {
   ...nodeKindOutput('task', false),
   fields: [...nodeKindOutput('task', false).fields!, 'revision', 'changed'],
   projectedEnvelopeFields: ['revision', 'changed'],
+}
+/**
+ * claim and release also say how the status changed; a claim for another agent, that it was not
+ * told. `status` alone stays the task's own status (node fields answer a task's data.status).
+ */
+const CLAIM_FIELDS = ['status.from', 'status.to', 'notified', 'agent.id', 'agent.title']
+const claimOutput = {
+  ...taskOutput,
+  fields: [...taskOutput.fields, ...CLAIM_FIELDS],
+  projectedEnvelopeFields: [...taskOutput.projectedEnvelopeFields, ...CLAIM_FIELDS],
 }
 const SESSION_READ_CONCURRENCY = 8
 /** --full: each task's recorded agent sessions, which only node.get carries. */
@@ -56,8 +77,8 @@ function kindList(kind: 'task' | 'note') {
     description: `One row per ${kind}: id, title, space, ${
       isTask
         ? 'status, priority, tags, agent (the linked agent). --full also adds data.agentSessions.'
-        : 'preview (first line, at most 80 characters), chars; note get reads the text.'
-    } ${FULL_ROWS_HELP}`,
+        : `preview (first line, at most 80 characters), chars. ${NOTE_ROWS_HELP}`
+    }${isTask ? ` ${FULL_ROWS_HELP}` : ''}`,
     options: {
       ...options,
       ...(isTask
@@ -78,7 +99,10 @@ function kindList(kind: 'task' | 'note') {
       columns: isTask
         ? ['id', 'title', 'space', 'status', 'priority', 'tags', 'agent']
         : ['id', 'title', 'space', 'preview', 'chars'],
-      tableFooter: (value: unknown, count: number) => scopeFooter(value, count, kind),
+      tableFooter: (value: unknown, count: number) =>
+        [scopeFooter(value, count, kind), isTask ? undefined : notePreviewFooter(value)]
+          .filter(Boolean)
+          .join('\n') || undefined,
       tableFields: {
         status: ['data.status'],
         priority: ['data.priority'],
@@ -120,6 +144,54 @@ function kindList(kind: 'task' | 'note') {
         ],
   })
 }
+type Placed = { id?: unknown; title?: unknown; space?: { id?: unknown } | null }
+const line = (words: readonly string[]) => ['opencove', ...words.map(shellWord)].join(' ')
+
+/**
+ * A claim the Worker refused with facts only (nodeTaskMutations.ts): the CLI, which knows the
+ * caller's words, adds what makes the claim possible. Task and agent in different Spaces: move the
+ * task to the agent's Space (or the root canvas), then the same claim. A holder of another kind:
+ * the one wrong-kind answer.
+ */
+function withClaimRefusalNext(error: unknown, argv: readonly string[] | undefined): unknown {
+  if (!(error instanceof CliError)) {
+    return error
+  }
+  const details = (error.details ?? {}) as {
+    reason?: unknown
+    task?: Placed
+    agent?: Placed
+    node?: { id?: unknown; title?: unknown; kind?: unknown }
+    projectId?: unknown
+  }
+  if (details.reason === 'not_an_agent' && typeof details.node?.id === 'string') {
+    const { id, title, kind } = details.node
+    return wrongKindError({
+      name: typeof title === 'string' && title ? title : id,
+      wanted: 'agent',
+      nodes: [{ id, ...(typeof kind === 'string' ? { kind } : {}) }],
+      ...(typeof details.projectId === 'string' ? { projectId: details.projectId } : {}),
+      writes: true,
+    })
+  }
+  const taskId = details.task?.id
+  if (details.reason !== 'different_space' || typeof taskId !== 'string' || !argv) {
+    return error
+  }
+  const spaceId = details.agent?.space?.id
+  const move = ['node', 'move', '--node', taskId]
+  const destination = typeof spaceId === 'string' ? ['--to', spaceId] : ['--root-canvas']
+  return new CliError(
+    error.code,
+    error.exitCode,
+    error.message,
+    error.hint,
+    error.details,
+    error.debugMessage,
+    [line([...move, ...destination]), line(argv)],
+  )
+}
+
 export const taskNoteCommands = [
   kindList('task'),
   kindList('note'),
@@ -162,21 +234,35 @@ export const taskNoteCommands = [
   taskRunCommand,
   defineCommand({
     path: ['task', 'claim'],
-    summary: 'Claim a task for an existing agent; starts nothing',
+    summary: 'Link a task to an agent and set it to doing; starts nothing',
     description:
-      'The agent is yours unless --agent names one your tree started (a person must pass --agent). Task and agent share a Space. A held task must be released first.',
+      'Default: your agent; a person passes --agent. Another agent is not told (agent prompt tells it); below Operator, one your tree started. Same Space; release a held task first.',
     connect: true,
     operation: 'task.claim',
     requireOperationDiscovery: true,
     options: {
       task: { ...selector('Task to claim'), required: true },
-      agent: selector('Agent that takes the task (default: yours)'),
+      agent: { ...selector('Agent that takes the task (default: yours)'), nodeKinds: ['agent'] },
     },
     buildInput: ({ options: o }) => ({
       taskNodeId: o.task,
       ...(o.agent !== undefined ? { agentNodeId: o.agent } : {}),
     }),
-    render: taskOutput,
+    async execute(ctx) {
+      let claimed: TaskMutationResult
+      try {
+        claimed = (await ctx.invoke('task.claim', ctx.input)) as TaskMutationResult
+      } catch (error) {
+        throw withClaimRefusalNext(error, ctx.argv)
+      }
+      if (claimed.notified === false) {
+        // A fact, not a command: the CLI cannot write the caller's prompt to that agent.
+        const name = claimed.agent?.title || claimed.agent?.id || 'The agent'
+        ctx.io.stderr.write(`${JSON.stringify(name)} was not told.\n`)
+      }
+      return claimed
+    },
+    render: claimOutput,
     examples: [
       'opencove task claim --task "Fix login"',
       'opencove task claim --task node-123 --agent Reviewer',
@@ -186,7 +272,7 @@ export const taskNoteCommands = [
     path: ['task', 'release'],
     summary: 'Release a task without stopping its agent',
     description:
-      'The holder, an agent that started it, or a person may release it. Use ai_done when the work is ready for review, done when finished.',
+      'The holder, an agent that started it, an Operator-level agent or a person releases it. ai_done: ready for review.',
     connect: true,
     operation: 'task.release',
     requireOperationDiscovery: true,
@@ -203,7 +289,7 @@ export const taskNoteCommands = [
       taskNodeId: o.task,
       ...(o.status !== undefined ? { status: o.status } : {}),
     }),
-    render: taskOutput,
+    render: claimOutput,
     examples: ['opencove task release --task "Fix login" --status ai_done'],
   }),
   defineCommand({

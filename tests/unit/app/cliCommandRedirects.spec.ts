@@ -4,13 +4,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
-import { parseCommand } from '../../../src/app/cli/core/args'
+import { commandWords, globals, parseCommand } from '../../../src/app/cli/core/args'
 import { allRedirects, pluralOf, redirectFor } from '../../../src/app/cli/core/commandRedirects'
 import {
+  guessedCommand,
   knownGroupDepth,
   looseArgs,
   resolveCommandPath,
 } from '../../../src/app/cli/core/commandResolution'
+import { shellWord } from '../../../src/app/cli/core/shellWord'
 import { plausibleNames } from '../../../src/app/cli/core/suggestions'
 import { commands } from '../../../src/app/cli/commands'
 import type { CliIo } from '../../../src/app/cli/core/io'
@@ -53,6 +55,30 @@ const find = (path: readonly string[]) => commands.find(c => c.path.join(' ') ==
 /** A redirect target: a command, or the root (path []) with a global flag such as --version. */
 const targetOf = (path: readonly string[]): Command | undefined =>
   path.length ? find(path) : { path: [], summary: '', connect: false }
+
+const specs = { ...globals, ...Object.assign({}, ...commands.map(c => c.options)) }
+/**
+ * How the CLI answers a guess: a guess that names one command that only reads runs it (the line
+ * it ran is the single next), anything else is refused before connecting with its next commands.
+ */
+async function guessAnswer(argv: string[]) {
+  const words = commandWords(argv, specs)
+  const ran = resolveCommandPath(commands, words)
+    ? undefined
+    : guessedCommand(commands, words, n => looseArgs(argv, specs, n), new Set(Object.keys(globals)))
+  if (ran) {
+    return {
+      ran: true,
+      message: undefined,
+      hint: undefined,
+      next: [['opencove', ...ran.argv.map(shellWord)].join(' ')],
+    }
+  }
+  const f = fixture()
+  expect(await run(argv, f.io), argv.join(' ')).toBe(2)
+  expect(f.io.fetch).not.toHaveBeenCalled()
+  return { ran: false, ...f.error() }
+}
 
 it('points every redirect at a real command and never shadows one', () => {
   for (const redirect of commandRedirects) {
@@ -99,12 +125,13 @@ it('builds next commands that parse against the real registry', async () => {
         ...Array.from({ length: positionals }, () => 'Sample word'),
         ...[...given].flatMap(([name, value]) => [`--${name}`, value]),
       ]
-      const f = fixture()
-      expect(await run(argv, f.io), argv.join(' ')).toBe(2)
-      expect(f.io.fetch).not.toHaveBeenCalled()
-      const { message, next } = f.error()
-      expect(message).toContain(`"opencove ${guess.join(' ')}" is not a command.`)
-      expect(message).toContain('Nothing was changed.')
+      // A read with one target runs: the line it ran is checked like a next command.
+      const answer = await guessAnswer(argv)
+      const { message, next } = answer
+      if (!answer.ran) {
+        expect(message).toContain(`"opencove ${guess.join(' ')}" is not a command.`)
+        expect(message).toContain('Nothing was changed.')
+      }
       // A removal target is offered twice: its --dry-run preview first, then the command. A
       // target with a condition (open: a URL, a folder or a file) is offered when it applies.
       const loose = looseArgs(argv, {}, guess.length)
@@ -261,9 +288,8 @@ it.each([
   [['node', 'describe', 'node-123'], ['opencove node get --node node-123']],
   [['space', 'new', '--name', 'Review'], ['opencove space create --name Review']],
 ])('carries the caller’s options into the redirect: %j', async (argv, next) => {
-  const f = fixture()
-  expect(await run(argv, f.io)).toBe(2)
-  expect(f.error().next).toEqual(next)
+  // A read (settings show, space ls, node describe) runs as that line; a write is offered it.
+  expect((await guessAnswer(argv)).next).toEqual(next)
 })
 
 it.each([
@@ -357,10 +383,10 @@ it.each([
   [['config'], ['opencove settings list']],
   [['config', 'get', 'uiFontSize'], ['opencove settings get uiFontSize']],
 ])('redirects the root-level guess %j to a runnable command', async (argv, next) => {
-  const f = fixture()
-  expect(await run(argv, f.io)).toBe(2)
-  expect(f.io.fetch).not.toHaveBeenCalled()
-  expect(f.error().next).toEqual(next)
+  // One read target (ls → tree, config → settings list) runs; several targets or a write answer.
+  const answer = await guessAnswer(argv)
+  expect(answer.next).toEqual(next)
+  expect(answer.ran).toBe(['ls', 'list', 'config'].includes(argv[0]))
 })
 
 it('keeps "status" a real command', () => {
@@ -392,12 +418,30 @@ it('offers every removal redirect as a --dry-run preview first, then the command
   expect(checked).toBeGreaterThanOrEqual(5)
 })
 
-/** Run a guess and return its error; the guess must answer before connecting. */
+it.each([
+  [['undo'], 'There is no undo command.'],
+  [['restore'], 'A deleted node is not kept.'],
+  [['undelete', 'Progress'], 'A deleted node is not kept.'],
+  [['node', 'restore', 'Progress'], 'printed its data, frame and Space'],
+  [['node', 'undelete', '--node', 'node-123'], 'shows what was deleted when'],
+  [['logs'], 'a terminal\'s output is "opencove terminal read"'],
+  [['history'], 'an agent\'s replies are "opencove agent read"'],
+])(
+  'answers %j with its explanation instead of running the command it names',
+  async (argv, said) => {
+    const f = fixture()
+    expect(await run(argv, f.io)).toBe(2)
+    expect(f.io.fetch).not.toHaveBeenCalled()
+    expect(f.error().message).toContain(said)
+    expect(f.error().next).toEqual(['opencove activity list'])
+  },
+)
+
+/** Run a guess that must be refused before connecting and return its error. */
 async function guessError(argv: string[]) {
-  const f = fixture()
-  expect(await run(argv, f.io), argv.join(' ')).toBe(2)
-  expect(f.io.fetch).not.toHaveBeenCalled()
-  return f.error()
+  const answer = await guessAnswer(argv)
+  expect(answer.ran, `${argv.join(' ')} ran ${answer.next[0]}`).toBe(false)
+  return answer
 }
 
 /** The command path the first next line names, a runnable command or that command's help. */
@@ -417,11 +461,13 @@ it('answers every "<verb> <noun>" of the registry with "<noun> <verb>", singular
       continue
     }
     for (const spelled of [noun, pluralOf(noun)].filter(w => w !== undefined)) {
-      const error = await guessError([verb, spelled, ...rest])
-      expect(error.message, `${verb} ${spelled}`).toContain(
-        `"opencove ${[verb, spelled, ...rest].join(' ')}" is not a command. Commands are "opencove <noun> <verb>":`,
-      )
-      expect(error.message).toContain('Nothing was changed.')
+      const error = await guessAnswer([verb, spelled, ...rest])
+      if (!error.ran) {
+        expect(error.message, `${verb} ${spelled}`).toContain(
+          `"opencove ${[verb, spelled, ...rest].join(' ')}" is not a command. Commands are "opencove <noun> <verb>":`,
+        )
+        expect(error.message).toContain('Nothing was changed.')
+      }
       expect(firstPath(error.next), `${verb} ${spelled}: ${error.next?.[0]}`).toEqual(command.path)
       checked += 1
     }
@@ -448,9 +494,14 @@ it.each([
   [['nodes', 'list', '--kind', 'note'], ['opencove node list --kind note']],
   [['tasks', 'get', 'Review'], ['opencove task get --node Review']],
 ])('reorders the guess %j into "<noun> <verb>"', async (argv, next) => {
-  const error = await guessError(argv)
-  expect(error.next).toEqual(next)
-  expect(error.message).toMatch(/Commands are "opencove <noun> <verb>":|Nouns are singular:/)
+  const answer = await guessAnswer(argv)
+  expect(answer.next).toEqual(next)
+  // A read runs as the reordered line; a write is refused with the rule.
+  if (answer.ran) {
+    expect(next).toHaveLength(1)
+  } else {
+    expect(answer.message).toMatch(/Commands are "opencove <noun> <verb>":|Nouns are singular:/)
+  }
 })
 
 it('answers a plural noun with its list, keeping the options the list takes', async () => {
@@ -460,10 +511,15 @@ it('answers a plural noun with its list, keeping the options the list takes', as
     if (!plural || !find([noun, 'list'])) {
       continue
     }
-    expect((await guessError([plural])).next).toEqual([`opencove ${noun} list`])
-    expect((await guessError([plural, '--limit', '5', '--bogus', 'x'])).next).toEqual([
-      `opencove ${noun} list --limit 5`,
-    ])
+    // A list only reads: the plural runs it.
+    expect(await guessAnswer([plural])).toMatchObject({
+      ran: true,
+      next: [`opencove ${noun} list`],
+    })
+    expect(await guessAnswer([plural, '--limit', '5', '--bogus', 'x'])).toMatchObject({
+      ran: true,
+      next: [`opencove ${noun} list --limit 5`],
+    })
     checked += 1
   }
   expect(checked).toBeGreaterThanOrEqual(10)
@@ -551,6 +607,7 @@ it.each([
   ],
   [['logs'], ['opencove activity list']],
   [['undo'], ['opencove activity list']],
+  [['node', 'restore', 'Progress'], ['opencove activity list']],
   [['version'], ['opencove --version']],
   [['cat', 'X'], ['opencove node get --node X']],
   [['open', 'https://example.com'], ['opencove node create website --url https://example.com']],
@@ -564,12 +621,89 @@ it.each([
   [['terminal', 'start', 'npm test'], ["opencove terminal run 'npm test'"]],
   [['space', 'resize', 'X', '--width', '800'], ['opencove space update --space X --width 800']],
   [['note', 'set', 'X', 'hello'], ['opencove note update --node X --text hello']],
-  [['node', 'clone', 'X'], ['opencove node get --node X']],
-  [['note', 'duplicate', 'X'], ['opencove node get --node X']],
+  [['node', 'clone', 'X'], ['opencove node copy --node X']],
+  [['note', 'duplicate', 'X'], ['opencove node copy --node X']],
+  // "cat" on something that prints is its output, not its state.
+  [['terminal', 'cat', 'Shell'], ['opencove terminal read --node Shell']],
+  [['terminal', 'logs', 'Shell'], ['opencove terminal read --node Shell']],
+  [['agent', 'cat', 'Helper'], ['opencove agent read --node Helper']],
+  [['fs', 'cat', './README.md'], ['opencove fs read ./README.md']],
+  [['note', 'cat', 'Progress'], ['opencove note get --node Progress']],
 ])('lands the guess %j on the real command', async (argv, next) => {
-  const error = await guessError(argv)
-  expect(error.next).toEqual(next)
-  expect(error.message).toMatch(/is not a command\. .* Nothing was changed\.$/)
+  const answer = await guessAnswer(argv)
+  expect(answer.next).toEqual(next)
+  if (!answer.ran) {
+    expect(answer.message).toMatch(/is not a command\. .* Nothing was changed\.$/)
+  }
+})
+
+it.each([
+  [
+    ['node', 'create', 'file', 'README.md', '--near', 'Progress'],
+    ['opencove node create document README.md --near Progress'],
+  ],
+  [['node', 'create', 'markdown', 'README.md'], ['opencove node create document README.md']],
+  [['node', 'create', 'image', 'diagram.png'], ['opencove node create document diagram.png']],
+  [['node', 'create', 'screenshot', 'shot.png'], ['opencove node create document shot.png']],
+  [['node', 'create', 'dir', 'src'], ['opencove node create folder src']],
+  [['node', 'create', 'directory', 'src'], ['opencove node create folder src']],
+  [
+    ['node', 'create', 'browser', 'https://example.com'],
+    ['opencove node create website --url https://example.com'],
+  ],
+  [
+    ['node', 'create', 'web', 'example.com/docs'],
+    ['opencove node create website --url example.com/docs'],
+  ],
+  [
+    ['node', 'create', 'site', '--url', 'https://example.com', '--title', 'Docs'],
+    ['opencove node create website --url https://example.com --title Docs'],
+  ],
+  [['node', 'create', 'shell'], ['opencove node create terminal']],
+  [['node', 'create', 'console', '--title', 'Dev'], ['opencove node create terminal --title Dev']],
+  [['node', 'create', 'run', 'pnpm', 'test'], ["opencove terminal run 'pnpm test'"]],
+  [['node', 'create', 'cmd'], ['opencove node create terminal']],
+  [
+    ['node', 'create', 'todo', 'Fix login'],
+    ["opencove node create task --requirement 'Fix login'"],
+  ],
+  [
+    ['node', 'create', 'ticket', '--requirement', 'Fix login', '--title', 'Login'],
+    ["opencove node create task --requirement 'Fix login' --title Login"],
+  ],
+  [['node', 'create', 'sticky', '--text', 'hi'], ['opencove node create note --text hi']],
+  [['node', 'create', 'memo', 'Build green'], ["opencove node create note --text 'Build green'"]],
+  [['node', 'create', 'space', '--name', 'Review'], ['opencove space create --name Review']],
+  [['node', 'create', 'group', 'Review'], ['opencove space create --name Review']],
+])(
+  'answers the kind synonym %j with the real create command, never running it',
+  async (argv, next) => {
+    const answer = await guessError(argv)
+    expect(answer.next).toEqual(next)
+    expect(answer.message).toMatch(
+      /^"opencove node create \w+" is not a command\. .* Nothing was changed\.$/,
+    )
+    for (const line of next) {
+      const words = shellSplit(line).slice(1)
+      const command = resolveCommandPath(commands, words)
+      expect(command, line).toBeDefined()
+      await expect(
+        parseCommand(words, command!, fixture({ OPENCOVE_ENV: '1' }).io),
+        line,
+      ).resolves.toBeDefined()
+    }
+  },
+)
+
+it('says a document window shows image files for image-like words only', async () => {
+  expect((await guessError(['node', 'create', 'photo', 'a.png'])).message).toContain(
+    'image files too',
+  )
+  expect((await guessError(['node', 'create', 'file', 'a.md'])).message).not.toContain('image')
+  // A word outside the table keeps the plain answer.
+  expect((await guessError(['node', 'create', 'widget'])).next).toEqual([
+    'opencove node create --help',
+  ])
 })
 
 it('opens a URL as a website, a directory as a folder and anything else as a document', async () => {
@@ -751,7 +885,7 @@ it.each([
   [['goto', 'X'], ['opencove canvas focus node --node X']],
   [['go', 'X'], ['opencove canvas focus node --node X']],
 ])('reads the verb synonym %j as the noun’s own verb', async (argv, next) => {
-  expect((await guessError(argv)).next).toEqual(next)
+  expect((await guessAnswer(argv)).next).toEqual(next)
 })
 
 it.each([
@@ -769,28 +903,18 @@ it.each([
   expect(viaPlural.out()).not.toBe('')
 })
 
-it('reads the word after a group of target kinds as the target, once per kind', async () => {
+it('reads the word after canvas focus as a name; the group alone and other groups keep answers', async () => {
   const f = fixture()
-  expect(await run(['canvas', 'focus', 'Docs', '--pretty'], f.io)).toBe(2)
-  expect(f.io.fetch).not.toHaveBeenCalled()
-  expect(f.error().message).toBe(
-    '"opencove canvas focus" takes the kind of target next: node or space. Nothing was changed.',
-  )
-  expect(f.error().next).toEqual([
-    'opencove canvas focus node --node Docs --pretty',
-    'opencove canvas focus space --space Docs --pretty',
+  // "canvas focus Docs" is the by-name command (cliCanvasFocus.spec.ts): no kind word needed.
+  expect(resolveCommandPath(commands, ['canvas', 'focus', 'Docs'])?.path).toEqual([
+    'canvas',
+    'focus',
   ])
-  for (const line of f.error().next!) {
-    const words = shellSplit(line).slice(1)
-    await parseCommand(words, resolveCommandPath(commands, words)!, fixture().io)
-  }
-  // The group alone, a typo of a kind and other groups keep their answers.
+  expect(f.io.fetch).not.toHaveBeenCalled()
+  // The group alone and other groups keep their answers.
   const alone = fixture()
   expect(await run(['canvas', 'focus'], alone.io)).toBe(2)
   expect(alone.error().message).toBe('"opencove canvas focus" needs a command: node, space.')
-  const typo = fixture()
-  expect(await run(['canvas', 'focus', 'nod', 'Docs'], typo.io)).toBe(2)
-  expect(typo.error().hint).toContain('"canvas focus node"')
   const other = fixture()
   expect(await run(['agent', 'history', 'Helper'], other.io)).toBe(2)
   expect(other.error().next).toEqual(['opencove agent history --help'])

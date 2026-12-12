@@ -71,6 +71,15 @@ describe('agent creation task link', () => {
     expect(result.node.title).toBe('Document the login flow in README.md')
   })
 
+  it('titles an agent started with a long prompt after its first line, cut at a word', async () => {
+    const f = fixture()
+    const result = await f.run({
+      prompt:
+        'Read the release notes of every dependency and update the lockfile. Then run the tests.\nReport what broke.',
+    })
+    expect(result.node.title).toBe('Read the release notes of every dependency and update the…')
+  })
+
   it('leaves the task untouched and agent.taskId null when omitted', async () => {
     const f = fixture(),
       before = structuredClone(f.state().workspaces[0].nodes[0])

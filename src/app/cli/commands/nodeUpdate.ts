@@ -14,6 +14,7 @@ import {
 } from './nodeGeometry'
 import { reportNodeFrame } from './nodeFrame'
 import { nodeGetOutput } from './outputContracts'
+import type { RenderSpec } from '../core/command'
 import { data, stringOption } from './nodes'
 import {
   bulkExitCode,
@@ -95,7 +96,28 @@ const options: Record<string, OptionSpec> = {
 /** Several targets or a filter take the bulk form and its per-target rows; --dry-run never decides. */
 const bulkForm = (o: Record<string, unknown>) => isBulk(o, { title: false })
 
-const bulkRender = bulkOutput()
+/** What the write replaced (only the changed fields, before the write), beside the node. */
+const previousFields = [
+  'previous',
+  'previous.title',
+  'previous.frame',
+  'previous.labelColor',
+  'previous.data',
+  ...['text', 'requirement', 'status', 'priority', 'tags', 'url', 'pinned'].map(
+    field => `previous.data.${field}`,
+  ),
+]
+const nodeUpdateOutput: RenderSpec = {
+  ...nodeGetOutput,
+  fields: [...nodeGetOutput.fields!, ...previousFields],
+  projectedEnvelopeFields: previousFields,
+  examples: [
+    '--fields previous',
+    '{"previous":{"title":"Draft"},"node":{"id":"n","title":"Review"}}',
+  ],
+}
+
+const bulkRender = bulkOutput(['previous'])
 
 function optionList(keys: string[]) {
   return keys.map(key => `--${key}`).join(', ')
@@ -141,8 +163,8 @@ export const nodeUpdateCommand = defineCommand({
   operation: 'node.update',
   serverValidation: true,
   options,
-  render: nodeGetOutput,
-  selectRender: ({ options: o }) => (bulkForm(o) ? bulkRender : nodeGetOutput),
+  render: nodeUpdateOutput,
+  selectRender: ({ options: o }) => (bulkForm(o) ? bulkRender : nodeUpdateOutput),
   exitCode: bulkExitCode,
   // Frame combinations need no Worker: a bad one is a usage error (exit 2), not unreachable.
   // Options of another kind are refused in execute, once the node's kind is read.

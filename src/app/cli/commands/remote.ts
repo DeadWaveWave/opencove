@@ -3,7 +3,8 @@ import { readFinalMessage } from '../core/finalMessage'
 import { defineCommand, type Command, type OptionSpec, type OperationId } from '../core/command'
 import { usage } from '../core/errors'
 import { AGENT_PROVIDER_IDS } from '../../../shared/contracts/dto'
-import { projectForRead } from './tree'
+import { listWorktrees } from './worktreeList'
+import { branchNameRefusal } from '../../../shared/utils/gitBranchName'
 
 export function option(
   description: string,
@@ -82,20 +83,20 @@ export const remoteCommands: Command[] = [
       true,
     ),
     // One project, as space list reads it: never the Worker's "active" project.
-    execute: async ctx =>
-      ctx.invoke('worktree.list', { projectId: await projectForRead(ctx, 'worktree list') }),
+    execute: listWorktrees,
   },
-  mapped('worktree create', 'worktree.create', 'Create a worktree for a space', {
+  mapped('worktree create', 'worktree.create', 'Give a Space its own Git worktree and branch', {
     space: ['spaceId', id('space')],
-    name: ['name', option('Name of the new branch', 'branch')],
-    base: ['base', option('Branch, tag or commit to start from (default: HEAD)', 'ref')],
+    name: ['name', option('New branch name, kept as written', 'branch')],
+    base: ['base', option('Start point (default: HEAD)', 'ref')],
     branch: [
       'branch',
       {
-        ...option('Check out this existing branch instead', 'branch'),
+        ...option('Use this existing branch', 'branch'),
         conflicts: ['name', 'base'],
       },
     ],
+    'keep-name': ['keepSpaceName', option('Keep the Space’s name', '', false, 'boolean')],
   }),
   {
     ...mapped(
@@ -112,7 +113,7 @@ export const remoteCommands: Command[] = [
       },
     ),
     description:
-      'Not Archive in the app: the Space, its nodes and sessions stay and no record is written. Uncommitted changes refuse it unless --force. To archive the Space itself: space archive --dry-run.',
+      'Not Archive in the app: the Space, its nodes and sessions stay, no record is written. Uncommitted changes refuse it unless --force. space archive removes the Space too.',
     examples: [
       'opencove worktree archive --space Review',
       'opencove worktree archive --space Review --delete-branch',
@@ -205,11 +206,11 @@ for (const command of remoteCommands.filter(c =>
 
 const worktreeCreate = remoteCommands.find(c => c.path.join(' ') === 'worktree create')!
 worktreeCreate.description =
-  'Gives a Space its own Git worktree and binds the Space to it. A missing ref, or a branch another worktree has checked out, changes nothing.'
+  'The Space takes the branch’s name unless --keep-name. A missing ref or a branch checked out elsewhere changes nothing.'
 worktreeCreate.examples = [
   'opencove worktree create --base main',
   'opencove worktree create --space Review --branch feature/login',
-  'opencove worktree create --space Review --name fix-login',
+  'opencove worktree create --space Review --name fix/login',
 ]
 const worktreeCreateInput = worktreeCreate.buildInput!
 worktreeCreate.buildInput = args => {
@@ -219,5 +220,35 @@ worktreeCreate.buildInput = args => {
       usage(`--${flag} must not be blank`)
     }
   }
+  // The branch is created as written, so a name Git would refuse is refused here, before any write.
+  const refusal =
+    args.options.name === undefined ? null : branchNameRefusal(String(args.options.name))
+  if (refusal) {
+    usage(`${refusal} Nothing was changed.`)
+  }
   return worktreeCreateInput(args)
+}
+// An older Worker slugs --name ("fix/login" → "fix-login"): nothing is refused, the result says so.
+worktreeCreate.execute = async ctx => {
+  const result = (await ctx.invoke('worktree.create', ctx.input)) as Record<string, unknown>
+  const asked = typeof ctx.options.name === 'string' ? ctx.options.name.trim() : null
+  const branch = (result?.worktree as { branch?: string | null } | undefined)?.branch ?? null
+  if (!asked || !branch || branch === asked) {
+    return result
+  }
+  ctx.io.stderr.write(
+    `Created branch "${branch}", not "${asked}": this Worker rewrites branch names.\n`,
+  )
+  return { ...result, warnings: ['branch_renamed'] }
+}
+
+// activeSpaceId is the project's default Space, not one the command touched or any window shows.
+for (const command of remoteCommands.filter(c => c.path[0] === 'worktree')) {
+  command.outputValue = result => {
+    if (!result || typeof result !== 'object' || !('activeSpaceId' in result)) {
+      return result
+    }
+    const { activeSpaceId: _projectDefault, ...rest } = result as Record<string, unknown>
+    return rest
+  }
 }

@@ -180,14 +180,69 @@ it('a dry run words its notices as what would happen', async () => {
     dryRun: true,
     appliedFrame: value.rect,
     frameAdjusted: true,
-    grown: { left: 76 },
-    growLimitedBy: [{ side: 'left', kind: 'space', name: 'Main' }],
+    grown: { left: 76, top: 40, right: 40, bottom: 40 },
+    limitedBy: [
+      {
+        side: 'left',
+        wanted: 100,
+        got: 76,
+        by: { kind: 'space', id: 'space-main', name: 'Main', distance: 100 },
+      },
+    ],
   }
   expect(
     await run(['space', 'update', '--space', '@self', '--width', '1', '--dry-run'], f.io),
   ).toBe(0)
   expect(errors.join('')).toBe(
     `Notice: dry run; the space frame would be adjusted to ${JSON.stringify(value.rect)}. Nothing was changed.\n` +
-      'Notice: dry run; --grow would be limited and would grow left 76 (space "Main"). Nothing was changed.\n',
+      'Notice: dry run; would grow top 40, right 40, bottom 40; left 76 of 100 (Space "Main" is 100 away). Nothing was changed.\n',
+  )
+})
+
+it('words a grow by what happened on each side, and says nothing for a full grow', async () => {
+  const notices = async (result: object) => {
+    const f = fixture()
+    const errors: string[] = []
+    f.io.stderr.write = text => {
+      errors.push(text)
+    }
+    f.values['space.update'] = { ...value, changed: true, dryRun: false, ...result }
+    expect(await run(['space', 'update', '--space', '@self', '--grow', '300'], f.io)).toBe(0)
+    return errors.join('')
+  }
+  const full = { left: 300, top: 300, right: 300, bottom: 300 }
+  expect(await notices({ grown: full, limitedBy: [] })).toBe('')
+  const main = { kind: 'space', id: 'space-main', name: 'Main', distance: 12 }
+  expect(
+    await notices({
+      grown: { left: 0, top: 120, right: 300, bottom: 300 },
+      limitedBy: [
+        { side: 'left', wanted: 300, got: 0, by: main },
+        {
+          side: 'top',
+          wanted: 300,
+          got: 120,
+          by: { kind: 'parent', id: 'space-p', name: 'Research', by: { ...main, distance: 144 } },
+        },
+      ],
+    }),
+  ).toBe(
+    'Notice: grew right 300, bottom 300; left 0 of 300 (Space "Main" is 12 away), ' +
+      'top 120 of 300 (parent "Research" cannot grow: Space "Main" is 144 away).\n',
+  )
+  expect(
+    await notices({
+      changed: false,
+      grown: { left: 0, top: 0, right: 0, bottom: 0 },
+      limitedBy: (['left', 'top', 'right', 'bottom'] as const).map(side => ({
+        side,
+        wanted: 300,
+        got: 0,
+        by: { kind: 'node', id: 'node-1', name: 'Ideas', distance: 10 },
+      })),
+    }),
+  ).toBe(
+    'Notice: --grow found no room: left 0 of 300 (node "Ideas" is 10 away), top 0 of 300 (node "Ideas" is 10 away), ' +
+      'right 0 of 300 (node "Ideas" is 10 away), bottom 0 of 300 (node "Ideas" is 10 away). Nothing was changed.\n',
   )
 })

@@ -119,6 +119,7 @@ it('lists archive records with space list --archived, in the caller project by d
     name: 'Review',
     archivedAt: '2026-01-01T10:00:00.000Z',
     nodes: 3,
+    closed: 1,
     branch: 'review',
     pullRequest: null,
   }
@@ -129,7 +130,8 @@ it('lists archive records with space list --archived, in the caller project by d
   const table = fixture()
   table.values['space.listArchived'] = { projectId: project.id, records: [record] }
   expect(await run(['space', 'list', '--archived', '-o', 'table'], table.io)).toBe(0)
-  expect(table.out()).toMatch(/ID\s+NAME\s+ARCHIVEDAT\s+NODES\s+BRANCH/)
+  // Saved nodes and the windows the archive closed without saving: together, what it listed.
+  expect(table.out()).toMatch(/ID\s+NAME\s+ARCHIVEDAT\s+NODES\s+CLOSED\s+BRANCH/)
   expect(table.out()).toContain('record-1')
 })
 

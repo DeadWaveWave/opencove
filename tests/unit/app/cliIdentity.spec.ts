@@ -4,6 +4,7 @@ import { run } from '../../../src/app/cli/core/run'
 import { commands } from '../../../src/app/cli/commands'
 import { primaryTarget } from '../../../src/app/cli/core/positionalTarget'
 import type { Command } from '../../../src/app/cli/core/command'
+import { ACCESS_LEVEL_RULES } from '../../../src/app/cli/core/identity'
 import { identityFixture, who, project, space, node } from './cliIdentity.helpers'
 
 it.each([true, false])('shows safe whoami fields inside=%s', async inside => {
@@ -27,6 +28,11 @@ it.each([true, false])('shows safe whoami fields inside=%s', async inside => {
           spaceId: null,
           nodeId: null,
           sessionId: null,
+          access: {
+            level: null,
+            allows: ACCESS_LEVEL_RULES.person,
+            guide: 'opencove skill access',
+          },
         },
   )
   expect(f.requests).toMatchObject([{ id: 'system.whoami', payload: {} }])
@@ -483,6 +489,10 @@ function prepared(command: Command, flag: string, kind: string, form: string) {
       ],
     }
   }
+  if (name === 'canvas focus') {
+    // The bare word is looked up among the project's nodes and Spaces.
+    f.values['node.list'] = { nodes: [{ ...node, title: 'sample' }] }
+  }
   if (command.path.join(' ') === 'space move') {
     // It needs a placement or a destination; none is required alone.
     args.push('--by', '1,1')
@@ -531,6 +541,10 @@ it.each(targets)(
       // It only answers with the commands that restart the terminal; the target still resolves.
       expect(code, JSON.stringify(f.requests)).toBe(1)
       expect(f.error()).toMatchObject({ code: 'terminal.restart_unavailable' })
+    } else if (name === 'node copy') {
+      // The fixture node is a terminal, which is not copied; the target still resolves.
+      expect(code, JSON.stringify(f.requests)).toBe(2)
+      expect(f.error()).toMatchObject({ code: 'node.unsupported_operation' })
     } else {
       expect(code, JSON.stringify(f.requests)).toBe(0)
     }

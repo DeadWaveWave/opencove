@@ -90,8 +90,8 @@ it.each([
   expect(result.changed).toBe(true)
   expect(Object.keys(result)).toEqual(
     _direction === 'right'
-      ? ['changed', 'revision', 'node', 'warnings']
-      : ['changed', 'revision', 'node'],
+      ? ['changed', 'revision', 'node', 'previous', 'warnings']
+      : ['changed', 'revision', 'node', 'previous'],
   )
 })
 

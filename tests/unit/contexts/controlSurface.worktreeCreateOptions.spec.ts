@@ -96,6 +96,47 @@ describe('worktree.create base and existing branch', () => {
     expect(writes()).toBe(0)
   })
 
+  it('creates an explicit --name as written, slash included, and says the Space was renamed', async () => {
+    const { create, created } = setup()
+    const result = await create({ spaceId: 's1', name: ' fix/empty-title ', base: 'main' })
+    expect(created.map(input => input.branchMode)).toEqual([
+      { kind: 'new', name: 'fix/empty-title', startPoint: 'main' },
+    ])
+    expect(result).toMatchObject({
+      ok: true,
+      value: { spaceName: 'fix/empty-title', spaceRenamed: true, previousSpaceName: 'Review' },
+    })
+  })
+
+  it('derives a branch from the Space name when no --name is given', async () => {
+    const { create, created } = setup()
+    expect(await create({ spaceId: 's1' })).toMatchObject({
+      ok: true,
+      value: { spaceName: 'review', spaceRenamed: true, previousSpaceName: 'Review' },
+    })
+    expect(created[0].branchMode).toMatchObject({ kind: 'new', name: 'review' })
+  })
+
+  it('reports spaceRenamed false when the Space already has the branch name', async () => {
+    const { create } = setup()
+    expect(await create({ spaceId: 's1', name: 'Review' })).toMatchObject({
+      ok: true,
+      value: { spaceName: 'Review', spaceRenamed: false, previousSpaceName: 'Review' },
+    })
+  })
+
+  it.each(['fix..title', 'fix title', 'fix/', '-fix'])(
+    'refuses the branch name %j before anything changes',
+    async name => {
+      const { create, created, writes } = setup()
+      const result = await create({ spaceId: 's1', name })
+      expect(result).toMatchObject({ ok: false, error: { code: 'common.invalid_input' } })
+      expect(JSON.stringify(result)).toContain('Nothing was changed.')
+      expect(created).toEqual([])
+      expect(writes()).toBe(0)
+    },
+  )
+
   it.each([
     { branch: 'topic', base: 'main' },
     { branch: 'topic', name: 'fix' },

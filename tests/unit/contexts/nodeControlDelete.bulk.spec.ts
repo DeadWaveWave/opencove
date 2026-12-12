@@ -147,12 +147,33 @@ describe('node.delete with several targets', () => {
         title: 'Terminal a',
         projectId: 'project',
         spaceId: 'space',
+        frame: { x: 0, y: 0, width: 400, height: 300 },
         runningSession: false,
         linkedTaskId: null,
+        linkedTaskStatus: null,
         linkedAgentNodeId: null,
       },
       expect.objectContaining({ id: 'agent', runningSession: true, linkedTaskId: 'task' }),
     ])
+  })
+
+  it("reports an agent's linked task status before the removal, in a dry run and a real one", async () => {
+    for (const dryRun of [true, false]) {
+      const f = fixture([
+        node('agent', { kind: 'agent', status: 'running', agent: { taskId: 'task' } }),
+        node('task', {
+          kind: 'task',
+          sessionId: null,
+          task: { status: 'doing', linkedAgentNodeId: 'agent' },
+        }),
+      ])
+      // eslint-disable-next-line no-await-in-loop -- The dry run, then the real run, on the same state.
+      const result = await f.delete({ nodeIds: ['agent'], ...(dryRun ? { dryRun: true } : {}) })
+      expect(result.results[0].node).toMatchObject({
+        linkedTaskId: 'task',
+        linkedTaskStatus: 'doing',
+      })
+    }
   })
 
   it("refuses a set that contains the caller's own node unless includingSelf", async () => {

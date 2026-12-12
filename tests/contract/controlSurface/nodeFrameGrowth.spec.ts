@@ -55,7 +55,7 @@ it.each([false, true])(
       throw new Error(JSON.stringify(updated.error))
     }
     const result = updated.value as UpdateNodeResult
-    expect(Object.keys(result)).toEqual(['changed', 'revision', 'node'])
+    expect(Object.keys(result)).toEqual(['changed', 'revision', 'node', 'previous'])
     expect(result).toMatchObject({
       revision: 2,
       node: {

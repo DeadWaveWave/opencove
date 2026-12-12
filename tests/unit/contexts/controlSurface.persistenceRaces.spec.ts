@@ -217,41 +217,65 @@ describe('control surface full-state mutation races', () => {
     },
   )
 
-  it.each(['worktree.create', 'worktree.archive'])(
-    'does not replay %s or overwrite a concurrent node after Git completes',
-    async id => {
-      const f = fixture()
-      if (id === 'worktree.archive') {
-        f.state().workspaces[0].spaces[0].directoryPath = '/worktrees/feature'
-      }
-      const createWorktree = vi.fn(async () => {
-        f.advance()
-        return { path: '/worktrees/feature', branch: 'feature', head: null }
-      })
-      const removeWorktree = vi.fn(async () => {
-        f.advance()
-        return { deletedBranchName: null, branchDeleteError: null, directoryCleanupError: null }
-      })
-      const port = { createWorktree, removeWorktree } as unknown as GitWorktreePort
-      const control = createControlSurface()
-      registerWorktreeHandlers(control, {
-        getPersistenceStore: async () => f.persistence,
-        approvedWorkspaces: {
-          isPathApproved: async () => true,
-          registerRoot: async () => undefined,
-        },
-        topology: { listMounts: async () => ({ projectId: 'ws', mounts: [] }) },
-        gitWorktreePort: port,
-      })
-      const result = await control.invoke(ctx, {
-        kind: 'command',
-        id,
-        payload: { spaceId: 'space' },
-      })
-      expect(result).toMatchObject({ ok: false, error: { code: 'persistence.invalid_state' } })
-      expect(createWorktree).toHaveBeenCalledTimes(id === 'worktree.create' ? 1 : 0)
-      expect(removeWorktree).toHaveBeenCalledTimes(id === 'worktree.archive' ? 1 : 0)
-      expectPreserved(f)
-    },
-  )
+  // Git cannot be undone by a failed write: the Space follows by CAS onto the concurrent write.
+  it('rebases worktree.archive onto a concurrent node after Git completes, Git once', async () => {
+    const f = fixture()
+    f.state().workspaces[0].spaces[0].directoryPath = '/worktrees/feature'
+    const removeWorktree = vi.fn(async () => {
+      f.advance()
+      return { deletedBranchName: null, branchDeleteError: null, directoryCleanupError: null }
+    })
+    const control = createControlSurface()
+    registerWorktreeHandlers(control, {
+      getPersistenceStore: async () => f.persistence,
+      approvedWorkspaces: { isPathApproved: async () => true, registerRoot: async () => undefined },
+      topology: { listMounts: async () => ({ projectId: 'ws', mounts: [] }) },
+      gitWorktreePort: { removeWorktree } as unknown as GitWorktreePort,
+    })
+    const result = await control.invoke(ctx, {
+      kind: 'command',
+      id: 'worktree.archive',
+      payload: { spaceId: 'space' },
+    })
+    expect(result).toMatchObject({ ok: true, value: { spaceDirectoryPath: '/repo' } })
+    expect(removeWorktree).toHaveBeenCalledTimes(1)
+    expect(f.state().workspaces[0].nodes.map(item => item.id)).toEqual([
+      'original',
+      'concurrent-plugin',
+    ])
+    expect(f.state().workspaces[0].spaces[0].directoryPath).toBe('/repo')
+    expect(f.store.writeAppState).toHaveBeenCalledTimes(1)
+    expect(f.store.writeAppState.mock.calls[0]?.[1]).toEqual({ expectedRevision: 2 })
+  })
+
+  // Git cannot be undone by a failed write: the Space update is rebased onto the concurrent
+  // write (one Git call, a second CAS write) instead of leaving a half-made worktree.
+  it('rebases worktree.create onto a concurrent node after Git completes, Git once', async () => {
+    const f = fixture()
+    const createWorktree = vi.fn(async () => {
+      f.advance()
+      return { path: '/worktrees/feature', branch: 'feature', head: null }
+    })
+    const control = createControlSurface()
+    registerWorktreeHandlers(control, {
+      getPersistenceStore: async () => f.persistence,
+      approvedWorkspaces: { isPathApproved: async () => true, registerRoot: async () => undefined },
+      topology: { listMounts: async () => ({ projectId: 'ws', mounts: [] }) },
+      gitWorktreePort: { createWorktree } as unknown as GitWorktreePort,
+    })
+    const result = await control.invoke(ctx, {
+      kind: 'command',
+      id: 'worktree.create',
+      payload: { spaceId: 'space' },
+    })
+    expect(result).toMatchObject({ ok: true, value: { spaceDirectoryPath: '/worktrees/feature' } })
+    expect(createWorktree).toHaveBeenCalledTimes(1)
+    expect(f.state().workspaces[0].nodes.map(item => item.id)).toEqual([
+      'original',
+      'concurrent-plugin',
+    ])
+    expect(f.state().workspaces[0].spaces[0].directoryPath).toBe('/worktrees/feature')
+    expect(f.store.writeAppState).toHaveBeenCalledTimes(1)
+    expect(f.store.writeAppState.mock.calls[0]?.[1]).toEqual({ expectedRevision: 2 })
+  })
 })

@@ -63,12 +63,22 @@ export const GRANT_TARGET_REFUSALS = {
   claim_for_other_agent: {
     reason: 'agent_identity_mismatch',
     message: (operationId: string) =>
-      `${operationId} would act for an agent that is neither you nor an agent you started; agents claim and release tasks only for those. The user can assign the task in OpenCove. Nothing was changed.`,
+      `${operationId} would claim a task for an agent that is neither you nor an agent you started; at the Collaborator level an agent claims tasks only for those. ${operatorLevel}; that agent can also claim it itself, and a person can assign the task in OpenCove. Nothing was changed.`,
+  },
+  claim_for_other_agent_not_started: {
+    reason: 'agent_identity_mismatch',
+    message: (operationId: string) =>
+      `${operationId} would claim a task for an agent this terminal did not start; a terminal claims tasks only for agents it started. That agent can also claim it itself, and a person can assign the task in OpenCove. Nothing was changed.`,
   },
   release_other_holder: {
     reason: 'not_current_holder',
     message: (operationId: string) =>
-      `${operationId} would release a task held by an agent that is neither you nor an agent you started; agents release only their own tasks. The user can release it in OpenCove. Nothing was changed.`,
+      `${operationId} would release a task held by an agent that is neither you nor an agent you started; at the Collaborator level an agent releases only those. ${operatorLevel}; the holder can also release it itself, and a person can release it in OpenCove. Nothing was changed.`,
+  },
+  release_other_holder_not_started: {
+    reason: 'not_current_holder',
+    message: (operationId: string) =>
+      `${operationId} would release a task held by an agent this terminal did not start; a terminal releases only tasks of agents it started. The holder can also release it itself, and a person can release it in OpenCove. Nothing was changed.`,
   },
 } as const satisfies Record<
   string,
@@ -85,6 +95,18 @@ export function otherProjectRefusalKind(
   hostsAgent: boolean | undefined,
 ): 'other_project' | 'other_project_not_agent' {
   return hostsAgent === true ? 'other_project' : 'other_project_not_agent'
+}
+
+/**
+ * A task claimed or released for an agent outside the caller's tree, worded for its caller as
+ * `otherProjectRefusalKind` does: only a caller known to host an agent hears about Operator.
+ */
+export function taskHolderRefusalKind(
+  operation: 'claim' | 'release',
+  hostsAgent: boolean | undefined,
+): GrantTargetRefusalKind {
+  const kind = operation === 'claim' ? 'claim_for_other_agent' : 'release_other_holder'
+  return hostsAgent === true ? kind : `${kind}_not_started`
 }
 
 /**
@@ -109,13 +131,18 @@ export function grantTargetRefusalDetails(
   kind: GrantTargetRefusalKind,
   operationId: string,
   extra: Record<string, unknown> = {},
+  /** One more sentence of fact, placed before the closing "Nothing was changed.". */
+  fact?: string,
 ) {
   const refusal = GRANT_TARGET_REFUSALS[kind]
+  const message = refusal.message(operationId)
   return {
     ...extra,
     reason: refusal.reason,
     operationId,
-    message: refusal.message(operationId),
+    message: fact
+      ? message.replace(/ Nothing was changed\.$/, ` ${fact} Nothing was changed.`)
+      : message,
     ...('hint' in refusal ? { hint: refusal.hint } : {}),
     // Whose target it is does not change by trying again.
     retryable: false,
@@ -126,7 +153,8 @@ export function grantTargetRefusal(
   kind: GrantTargetRefusalKind,
   operationId: string,
   extra: Record<string, unknown> = {},
+  fact?: string,
 ) {
-  const details = grantTargetRefusalDetails(kind, operationId, extra)
+  const details = grantTargetRefusalDetails(kind, operationId, extra, fact)
   return createAppError('common.forbidden', { debugMessage: details.message, details })
 }

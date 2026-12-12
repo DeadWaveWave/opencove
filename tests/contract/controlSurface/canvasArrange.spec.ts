@@ -36,7 +36,7 @@ function note(id: string, x: number, y: number) {
   }
 }
 
-async function createHarness() {
+async function createHarness(options: { nested?: boolean } = {}) {
   const store = createInMemoryPersistenceStore()
   const state = createMinimalState('/repo', 'project-1', 'space-1')
   const workspace = state.workspaces[0]!
@@ -47,6 +47,22 @@ async function createHarness() {
     nodeIds: ['node-3'],
     rect: { x: 560, y: 860, width: 400, height: 300 },
   })
+  if (options.nested) {
+    // "Research" holds two notes and a child Space "Later" with a note of its own.
+    workspace.nodes.push(note('node-4', 1200, 1400), note('node-5', 1324, 1924))
+    Object.assign(workspace.spaces[0]!, {
+      nodeIds: ['node-3', 'node-4'],
+      rect: { x: 560, y: 860, width: 1400, height: 1400 },
+    })
+    workspace.spaces.push({
+      ...workspace.spaces[0]!,
+      id: 'space-2',
+      name: 'Later',
+      parentSpaceId: 'space-1',
+      nodeIds: ['node-5'],
+      rect: { x: 1300, y: 1900, width: 420, height: 300 },
+    })
+  }
   const written = await store.writeAppState(state)
   expect(written.ok).toBe(true)
   const controlSurface = createControlSurface()
@@ -181,5 +197,42 @@ describe('canvas.arrange', () => {
     expect((await arrange({ projectId: 'project-missing' })).error?.code).toBe(
       'common.invalid_input',
     )
+  })
+
+  it('moves a child Space and its members with the arranged parent, inside it', async () => {
+    const { store, arrange } = await createHarness({ nested: true })
+
+    const dry = await arrange({ spaceId: 'space-1', dryRun: true })
+    const first = await arrange({ spaceId: 'space-1' })
+    expect(first.value).toMatchObject({
+      changed: true,
+      nodes: dry.value?.nodes,
+      spaces: dry.value?.spaces,
+      warnings: [],
+    })
+    const child = first.value?.spaces.find(space => space.spaceId === 'space-2')
+    const member = first.value?.nodes.find(node => node.id === 'node-5')
+    expect(child?.rect).toMatchObject({ width: 420, height: 300 })
+    expect(member && child && member.to.x - member.from.x).toBe((child?.rect.x ?? 0) - 1300)
+    expect(first.value?.moved).toEqual({
+      nodes: first.value?.nodes.length,
+      spaces: first.value?.spaces.length,
+    })
+
+    const stored = await store.readAppState()
+    const spaces = stored!.workspaces[0]!.spaces
+    const parentRect = spaces.find(space => space.id === 'space-1')!.rect!
+    const childRect = spaces.find(space => space.id === 'space-2')!.rect!
+    expect(childRect.x).toBeGreaterThanOrEqual(parentRect.x)
+    expect(childRect.y).toBeGreaterThanOrEqual(parentRect.y)
+    expect(childRect.x + childRect.width).toBeLessThanOrEqual(parentRect.x + parentRect.width)
+    expect(childRect.y + childRect.height).toBeLessThanOrEqual(parentRect.y + parentRect.height)
+    expect(spaces.find(space => space.id === 'space-2')).toMatchObject({
+      parentSpaceId: 'space-1',
+      nodeIds: ['node-5'],
+    })
+
+    expect((await arrange({ spaceId: 'space-1' })).value).toMatchObject({ changed: false })
+    expect((await arrange({ projectId: 'project-1' })).value?.warnings).toEqual([])
   })
 })

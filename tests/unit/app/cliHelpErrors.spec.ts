@@ -71,7 +71,8 @@ it.each([false, true])('error golden texts (TTY=%s)', async tty => {
     ['unknown option', ['node', 'list', '--frobnicate']],
     ['missing required option', ['node', 'create', 'note']],
     ['not running', ['project', 'list']],
-    ['unknown command', ['nodes', 'list']],
+    // A guessed read ("nodes list") runs now; a guessed write keeps the redirect answer.
+    ['unknown command', ['nodes', 'rm', 'Progress']],
   ] as const) {
     const f = fixture(tty)
     // Each fixture must finish before checking the next captured error.

@@ -31,7 +31,7 @@ export interface SearchResult {
   truncated: boolean
   /** Only when nothing matched: what was searched, and how the query was read. */
   searched?: { fields: readonly string[]; terms: string[] }
-  /** Only when nothing matched inside --space: the same search over the whole project. */
+  /** Only when nothing matched: the wider reads (whole project, every kind, then tree). */
   next?: string[]
 }
 
@@ -68,8 +68,35 @@ function projectWideSearch(ctx: CommandContext, query: string, kinds: string[], 
   ].join(' ')
 }
 
+/**
+ * The wider reads after a search found nothing: the whole project when --space narrowed it, else
+ * every kind when --kind narrowed it, then tree for the whole project.
+ */
+function widerReads(ctx: CommandContext, query: string, kinds: string[], projectId: string) {
+  if (ctx.options.space !== undefined) {
+    return [projectWideSearch(ctx, query, kinds, projectId)]
+  }
+  const project = projectSelector(ctx.io.env, projectId)
+  return [
+    ...(kinds.length ? [projectWideSearch(ctx, query, [], projectId)] : []),
+    ['opencove tree', ...(project === '@self' ? [] : ['--project', shellWord(project)])].join(' '),
+  ]
+}
+
+/** The table footer: the match count, or what an empty search read. */
+function searchFooter(value: SearchResult, count: number): string {
+  if (count || !value.searched) {
+    return `${count} match${count === 1 ? '' : 'es'} (${value.fullMatches} contain every word)`
+  }
+  const where = value.scope.space
+    ? `Space ${JSON.stringify(value.scope.space.name)} and its child Spaces`
+    : `project ${JSON.stringify(value.scope.project?.name ?? '')}`
+  return `No match in ${where} (${value.searched.fields.join(', ')}).`
+}
+
 export const searchCommand = defineCommand({
   path: ['search'],
+  readOnly: true,
   summary: 'Find nodes and Spaces by the words you remember',
   description:
     'Matches any word (a "quoted phrase" is one word) in titles, note text, task requirements and tags, URLs, commands, file paths and Space names; best matches first, a partial match lists its "terms". No match is success and names what was searched.',
@@ -116,8 +143,7 @@ export const searchCommand = defineCommand({
         ? [...TABLE_COLUMNS, 'terms']
         : TABLE_COLUMNS,
     tableFields: { kind: ['kind', 'type'], space: ['spaceName'], terms: ['terms'] },
-    tableFooter: (value, count) =>
-      `${count} match${count === 1 ? '' : 'es'} (${(value as SearchResult).fullMatches} contain every word)`,
+    tableFooter: (value, count) => searchFooter(value as SearchResult, count),
     examples: [
       '--fields id,title',
       '{"query":"review","scope":{},"fullMatches":1,"total":1,"truncated":false,"matches":[{"id":"node-123","title":"Review"}]}',
@@ -170,7 +196,7 @@ export const searchCommand = defineCommand({
       matches: found.matches,
       truncated: found.truncated,
       ...(empty ? { searched: { fields: SEARCHED_FIELDS, terms } } : {}),
-      ...(empty && spaceId ? { next: [projectWideSearch(ctx, query, kinds, project.id)] } : {}),
+      ...(empty ? { next: widerReads(ctx, query, kinds, project.id) } : {}),
     }
   },
 })

@@ -78,3 +78,41 @@ it('fails with exit 5 before any mutation when the Worker lacks canvas.arrange',
   expect(await run(['canvas', 'arrange'], f.io)).toBe(5)
   expect(f.requests.some(r => r.id === 'canvas.arrange')).toBe(false)
 })
+
+function overlapFixture(overlaps: unknown[], dryRun = false) {
+  const f = fixture()
+  f.values['canvas.arrange'] = { ...value, dryRun, warnings: ['space_covers_node'], overlaps }
+  const err: string[] = []
+  f.io.stderr = { write: s => void err.push(s) }
+  return { f, err }
+}
+
+it('says on stderr what a grown Space now overlaps and which arrange separates them', async () => {
+  const { f, err } = overlapFixture([
+    {
+      spaceId: 'space-later',
+      spaceName: 'Later',
+      parentSpaceId: null,
+      with: { kind: 'node', id: 'node-1', name: 'Sources', nodeKind: 'note' },
+    },
+  ])
+  expect(await run(['canvas', 'arrange'], f.io)).toBe(0)
+  expect(err.join('')).toBe(
+    'Space "Later" now overlaps note "Sources"; "opencove canvas arrange" (the whole canvas) separates them.\n',
+  )
+  expect(JSON.parse(f.out())).not.toHaveProperty('next')
+})
+
+it('names the parent Space arrange for an overlap inside it, and counts the rest', async () => {
+  const pair = {
+    spaceId: 'space-later',
+    spaceName: 'Later',
+    parentSpaceId: 'space-research',
+    with: { kind: 'space', id: 'space-other', name: 'Other' },
+  }
+  const { f, err } = overlapFixture([pair, pair], true)
+  expect(await run(['canvas', 'arrange', '--dry-run'], f.io)).toBe(0)
+  expect(err.join('')).toBe(
+    'Space "Later" would overlap Space "Other" (and 1 more); "opencove canvas arrange --space space-research" separates them.\n',
+  )
+})

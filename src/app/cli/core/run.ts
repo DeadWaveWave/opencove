@@ -15,6 +15,7 @@ import {
   looseArgs,
   resolveCommandPath,
   singularFirstNoun,
+  guessedCommand,
   unknownCommandError,
 } from './commandResolution'
 import { CliError, inputErrorMessage, printError, usage, validationError } from './errors'
@@ -113,6 +114,18 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
         io.stdout.write(help(commands, words))
         return 0
       }
+      const guessed = guessedCommand(
+        commands,
+        words,
+        pathLength => looseArgs(argv, specs, pathLength),
+        new Set(Object.keys(globals)),
+      )
+      if (guessed) {
+        io.stderr.write(
+          `Ran "opencove ${guessed.path.join(' ')}" (there is no "${guessed.typed.join(' ')}").\n`,
+        )
+        return await run(guessed.argv, io)
+      }
       throw unknownCommandError(
         commands,
         words,
@@ -169,7 +182,7 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
     const renderSpec =
       command.selectRender?.(args) ??
       (command.rawQueryFields ? rawRenderSpec(commandForOperation(id!)?.render) : command.render)
-    validateRenderOptions(args.options, renderSpec)
+    validateRenderOptions(args.options, renderSpec, nextWords)
     if (operation?.contract === 'schema' && !command.serverValidation) {
       try {
         const validation = operation.input.safeParse(input)

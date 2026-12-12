@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { expect, it } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
+import { ACCESS_LEVEL_RULES } from '../../../src/app/cli/core/identity'
 import { identityFixture, who } from './cliIdentity.helpers'
 const rows = [
   {
@@ -105,6 +106,8 @@ it('keeps the existing empty identity path outside a canvas grant', async () => 
     sessionId: null,
     projectId: null,
     spaceId: null,
+    // A caller without a grant says so in the place a grant states its level.
+    access: { level: null, allows: ACCESS_LEVEL_RULES.person, guide: 'opencove skill access' },
   })
   expect(f.requests.some(r => r.id === 'agent.list')).toBe(false)
 })

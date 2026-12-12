@@ -86,10 +86,12 @@ it('names the missing verb of a group and completes it from the options given', 
     next: ['opencove canvas focus --help'],
   })
   expect(bare.error().hint).not.toContain('Did you mean')
+  // The option names the kind, so "canvas focus --node Review" runs canvas focus node
+  // (cliGuessedReads.spec.ts); a non-kind option still completes the command in next.
   const given = fixture()
-  expect(await run(['canvas', 'focus', '--node', 'Review'], given.io)).toBe(2)
+  expect(await run(['canvas', 'focus', '--worker', 'Home'], given.io)).toBe(2)
   expect(given.error().next).toEqual([
-    'opencove canvas focus node --node Review',
+    'opencove canvas focus space --worker Home',
     'opencove canvas focus --help',
   ])
 })

@@ -27,7 +27,7 @@ import {
   type NodeControlWorkspace,
 } from './nodeControlState'
 import type { NodeControlRuntimeDeps } from './nodeControlUseCases'
-import { buildWorkerSpaceArchiveRecord } from './spaceArchiveRecord'
+import { buildWorkerSpaceArchiveRecord, isSavedInSpaceArchiveRecord } from './spaceArchiveRecord'
 import {
   applySpaceArchive,
   resolveWorkerSpaceArchiveScope,
@@ -225,6 +225,7 @@ export async function archiveSpace(options: {
       kind: node.kind,
       title: node.title,
       spaceId: scope.spaces.find(space => space.nodeIds.includes(node.id))!.id,
+      saved: isSavedInSpaceArchiveRecord(node),
     })),
     // Read before the write, as node delete does: ownership is gone once the node is.
     sessions: sessionSummaries(
@@ -341,6 +342,7 @@ export async function archiveSpace(options: {
       kind: node.kind,
       title: node.title,
       spaceId: committed.spaces.find(space => space.nodeIds.includes(node.id))!.id,
+      saved: isSavedInSpaceArchiveRecord(node),
     })),
     sessions: sessionSummaries(committed.removed, new Set(committed.managedNodeIds)).map(row => {
       const cleanup = cleanupById.get(row.nodeId)
@@ -355,7 +357,10 @@ export async function archiveSpace(options: {
   }
 }
 
-/** Sessions in scope; a managed Claude session is kept running and marked `kept`. */
+/**
+ * Sessions in scope; a session OpenCove manages for a Claude agent is not stopped by the archive:
+ * it is marked `kept` with `keptReason: 'managed_claude_session'`.
+ */
 function sessionSummaries(nodes: WorkerSpaceArchiveScope['nodes'], managed: ReadonlySet<string>) {
   return nodes
     .filter(node => node.sessionId)
@@ -363,7 +368,9 @@ function sessionSummaries(nodes: WorkerSpaceArchiveScope['nodes'], managed: Read
       nodeId: node.id,
       sessionId: node.sessionId!,
       kind: node.kind,
-      ...(managed.has(node.id) ? { kept: true } : {}),
+      ...(managed.has(node.id)
+        ? { kept: true, keptReason: 'managed_claude_session' as const }
+        : {}),
     }))
 }
 

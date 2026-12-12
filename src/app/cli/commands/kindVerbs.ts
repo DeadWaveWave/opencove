@@ -65,7 +65,7 @@ export function kindGetCommand(kind: ContentKind, text: KindVerbHelp): Command {
     path: [kind, 'get'],
     ...text,
     options: {
-      node: { ...options.node, description: `Target ${kind} (or give it as the first word)` },
+      node: { ...options.node, description: `Target ${kind} (or the first word)` },
       ...scopeOptions(options),
     },
     async execute(ctx) {
@@ -106,7 +106,7 @@ export function kindUpdateCommand(
         multiple: undefined,
         conflicts: undefined,
         required: true,
-        description: `Target ${kind} (or give it as the first word)`,
+        description: `Target ${kind} (or the first word)`,
       },
       ...pick(source, keys),
       'dry-run': source['dry-run'],

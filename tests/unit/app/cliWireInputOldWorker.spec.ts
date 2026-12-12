@@ -257,3 +257,10 @@ it('node delete of a real set on a released Worker names the repeated or filter 
   expect(f.error().message).toContain('does not support several --node or a filter on node delete')
   expect(f.received.some(r => r.id === 'node.delete')).toBe(false)
 })
+
+it('refuses worktree create --keep-name with exit 5 instead of renaming the Space', async () => {
+  const f = oldWorker()
+  expect(await run(['worktree', 'create', '--space', 'Main', '--keep-name'], f.io)).toBe(5)
+  expect(f.requests.map(r => r.id)).not.toContain('worktree.create')
+  expect(f.error().message).toContain('--keep-name on worktree create')
+})

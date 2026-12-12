@@ -2,6 +2,7 @@ import { SCOPE_RULE_HELP } from '../commands/listScope'
 import { NODE_STATES_HELP } from '../commands/nodeState'
 import { INITIAL_PROMPT_RULES_TEXT } from '../../../shared/errors/initialPromptRules'
 import { globals } from './args'
+import { ACCESS_LEVEL_RULES } from './identity'
 import type { Command, OptionSpec } from './command'
 
 /** The one exit-code table: root help, "help options" and "help errors" all print it. */
@@ -45,14 +46,14 @@ function optionsTopic() {
       ]),
     ),
     '',
-    'Booleans: --flag / --no-flag (--flag true|false also parses).',
-    'Free text: --text also has --text-file <path|->; - reads stdin.',
-    'next commands are quoted for your shell: OPENCOVE_SHELL=posix|powershell (Windows default: powershell, posix in Git Bash).',
+    'Booleans: --flag / --no-flag (or --flag true|false). Text: --text-file <path|-> (- is stdin).',
+    'Dry run: commands that remove, close, move or bulk-change take --dry-run.',
+    'next is quoted for OPENCOVE_SHELL=posix|powershell (Windows: powershell; Git Bash: posix).',
     '',
     'Exit codes:',
     ...exitTable,
     '',
-    'Discover operations: opencove api ops --domains, then opencove api ops --prefix node --fields id,cliCommand.',
+    'Operations: opencove api ops --domains; opencove api ops --prefix node --fields id,cliCommand.',
     'AI agents: run `opencove skill` for a usage guide.',
   ]
 }
@@ -74,8 +75,8 @@ const selectorsTopic = [
   '',
   'Several nodes (node update, node move, node delete, agent stop, terminal stop): repeat',
   '--node, or filter with --kind, --state, --title, --spawned-by and confirm with --all.',
-  'A filter covers your current Space unless --space, --project or --root-canvas is given;',
-  'add --dry-run to see the matches first.',
+  'A filter covers your Space unless --space, --project or --root-canvas (nodes in no',
+  'Space) is given; --dry-run lists matches.',
   `States: ${NODE_STATES_HELP}.`,
   '',
   'Examples:',
@@ -172,6 +173,20 @@ function waitingTopic() {
   ]
 }
 
+/** One access level: its name, then its rule wrapped under a 16-column indent. */
+function levelLines(name: string, rule: string): string[] {
+  const lines: string[] = []
+  let line = `  ${name.padEnd(14)}`
+  for (const word of rule.split(' ')) {
+    if (line.length + word.length > 88 && line.trim() !== name) {
+      lines.push(line.trimEnd())
+      line = ' '.repeat(16)
+    }
+    line += `${word} `
+  }
+  return [...lines, line.trimEnd()]
+}
+
 function errorsTopic() {
   return [
     'Errors: stderr is one JSON line',
@@ -183,10 +198,9 @@ function errorsTopic() {
     'names the place in OpenCove where the person can do it.',
     '',
     'Access levels (a person picks one in Settings → Agent → Permissions → Agent control):',
-    '  Collaborator  writes only in its own project; ends or restarts only sessions it',
-    '                or an agent it started began (a terminal the user opened may close',
-    '                sessions in its own project)',
-    '  Operator      also plugins, settings and any agent; never a human-only action',
+    ...levelLines('Collaborator', ACCESS_LEVEL_RULES.collaborator),
+    ...levelLines('Operator', ACCESS_LEVEL_RULES.operator),
+    '  A terminal the user opened may close sessions in its own project.',
     '',
     ...INITIAL_PROMPT_RULES_TEXT.split('\n'),
     '',
@@ -208,6 +222,8 @@ function dryRunTopic(commands: readonly Command[]) {
     'Dry run: --dry-run validates and reports, and writes nothing. The result has',
     'dryRun: true and "changed" = what the real run would change. It is authorised',
     'like the real run: a refused dry run is the refusal the real run would get.',
+    'A write that replaces or removes content returns it, dry run or not: updates in',
+    '"previous" (the changed fields, as they were), node delete in results.node.data.',
     `Commands: ${withDryRun.join(', ')}.`,
     '',
     'Self-protection: closing or deleting your own node, or the Space or project that',

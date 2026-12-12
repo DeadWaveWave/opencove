@@ -168,3 +168,12 @@ it('explains node frame growth and unchanged membership in the canvas guide', as
     "`node update` geometry grows the node's Space and its ancestors in the same write; Spaces never shrink, other nodes stay where they are and membership stays unchanged.",
   )
 })
+
+it.each(['note', 'task'])(
+  'help %s names the node verbs that move, copy and delete one',
+  async noun => {
+    const f = identityFixture(false)
+    expect(await run(['help', noun], f.io)).toBe(0)
+    expect(f.out()).toContain('Move, copy, delete: opencove node move|copy|delete')
+  },
+)

@@ -1,6 +1,29 @@
 import { declaredOutput } from './declaredOutput'
-import { defineCommand } from '../core/command'
+import { defineCommand, type CommandArgs } from '../core/command'
+import { usage } from '../core/errors'
+import { locationUri } from '../core/uriInputs'
 import { option } from './remote'
+
+/**
+ * The location as a URI: given once, as <path> or --uri. A path resolves on this machine, so it
+ * is never resolved inside a mount (a remote): there the URI goes on as given and is validated.
+ */
+function location(name: string, { options: o, positionals }: CommandArgs): string {
+  const given = [positionals[0], o.uri as string | undefined].filter(
+    (value): value is string => value !== undefined,
+  )
+  if (given.length !== 1) {
+    usage(
+      given.length
+        ? 'Give the location once: as <path> or as --uri.'
+        : `Missing the path or file:// URI of what to ${name === 'ls' ? 'list' : name}.`,
+      undefined,
+      [`opencove fs ${name} --help`],
+    )
+  }
+  return o.mount === undefined ? locationUri(given[0], process.cwd()) : given[0].trim()
+}
+
 export const filesystemCommands = (
   [
     ['read', 'filesystem.readFileText', 'filesystem.readFileTextInMount', 'Read a text file'],
@@ -12,41 +35,33 @@ export const filesystemCommands = (
   defineCommand({
     path: ['fs', name],
     summary,
-    description: 'Only inside approved roots; mount list shows their URIs.',
+    description: 'A path is relative to your working directory. Only inside approved roots.',
     connect: true,
     render:
       name === 'ls'
         ? {
             listKey: 'entries',
             fields: ['name', 'uri', 'kind'],
-            examples: [
-              'opencove fs ls --uri file:///repo --fields name',
-              '{"entries":[{"name":"README.md"}]}',
-            ],
+            examples: ['opencove fs ls src --fields name', '{"entries":[{"name":"README.md"}]}'],
           }
         : name === 'read'
           ? {
               fields: ['content'],
-              examples: [
-                'opencove fs read --uri file:///repo/README.md --fields content',
-                '{"content":"Hello"}',
-              ],
+              examples: ['opencove fs read README.md --fields content', '{"content":"Hello"}'],
             }
           : name === 'stat'
             ? {
                 fields: ['uri', 'kind', 'sizeBytes', 'mtimeMs'],
-                examples: [
-                  'opencove fs stat --uri file:///repo --fields kind',
-                  '{"kind":"directory"}',
-                ],
+                examples: ['opencove fs stat src --fields kind', '{"kind":"directory"}'],
               }
             : declaredOutput(['uri', 'bytes'], { uri: 'file:///repo/notes.txt' }),
     operation,
     operationAliases: [mountedOperation],
     selectOperation: ({ options }) => (options.mount === undefined ? operation : mountedOperation),
+    positionals: [{ name: 'path' }],
     options: {
-      uri: option('Absolute file:// URI', 'uri', true),
-      mount: option('Resolve the URI within this mount', 'id'),
+      uri: option('A file:// URI or path, as [path]', 'uri'),
+      mount: option('Inside this mount; give its URI (mount list)', 'id'),
       ...(name === 'write'
         ? {
             content: {
@@ -56,10 +71,10 @@ export const filesystemCommands = (
           }
         : {}),
     },
-    buildInput: ({ options: o }) => ({
-      uri: o.uri,
-      ...(o.mount !== undefined ? { mountId: o.mount } : {}),
-      ...(name === 'write' ? { content: o.content } : {}),
+    buildInput: args => ({
+      uri: location(name, args),
+      ...(args.options.mount !== undefined ? { mountId: args.options.mount } : {}),
+      ...(name === 'write' ? { content: args.options.content } : {}),
     }),
     ...(name === 'write'
       ? {
@@ -69,14 +84,14 @@ export const filesystemCommands = (
               ctx.input,
             )
             return {
-              uri: String(ctx.options.uri).trim(),
+              uri: (ctx.input as { uri: string }).uri,
               bytes: Buffer.byteLength(String(ctx.options.content), 'utf8'),
             }
           },
         }
       : {}),
     examples: [
-      `opencove fs ${name} --uri file:///workspace/${name === 'ls' ? '' : 'notes.txt'}${name === 'write' ? ' --content-file ./notes.txt' : ''}`,
+      `opencove fs ${name} ${name === 'ls' ? 'src' : 'notes.txt'}${name === 'write' ? ' --content-file ./draft.txt' : ''}`,
     ],
   }),
 )

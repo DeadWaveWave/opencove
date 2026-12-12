@@ -55,7 +55,8 @@ user changes it.
 The level applies to a terminal that hosts an agent: an agent window, or a plain terminal
 in which an agent program is running. Other session callers, such as a terminal on a
 remote Worker or a standalone `session run-agent`, act at Collaborator. An agent can see
-its level with `opencove whoami` (`controlLevel`) and what it may call with
+its level with `opencove whoami` (`controlLevel`, and `access` with one sentence on what
+the level allows and the guide `opencove skill access`) and what it may call with
 `opencove api ops --fields id,access`. No agent can change the level.
 
 ## Refusals
@@ -110,7 +111,9 @@ Within an allowed class some operations carry extra limits, for example:
 - Agents create other agents at most three generations deep and with at most six live
   descendants (`opencove whoami --tree`).
 - `note append` reaches only notes in the caller's project; `task claim` and `task release`
-  act only for the caller's own agents or agents it started.
+  act only for the caller's own agents or agents it started. At the Operator level an agent
+  claims and releases tasks for any agent, as a person can; one task per agent and the same
+  Space still apply.
 - An agent cannot launch another agent with a different environment, executable or
   resumed conversation; the user's configured ones always apply. `--full-access` may be
   chosen for one launched agent and never changes Settings.

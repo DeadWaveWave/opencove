@@ -148,6 +148,27 @@ describe('retargetedCommand', () => {
   ])('%j', (argv, expected) => {
     expect(retargetedCommand(argv, target, 'n1')).toBe(expected)
   })
+  it('drops the words after the selector that complete the matched title', () => {
+    const guess = { ...target, selector: 'Write', label: 'Write docs' }
+    // "node delete Write docs": the title was written without quotes.
+    expect(retargetedCommand(['node', 'delete', 'Write', 'docs', '--dry-run'], guess, 'n1')).toBe(
+      'opencove node delete n1 --dry-run',
+    )
+    expect(
+      retargetedCommand(
+        ['node', 'get', '--node', 'write', 'DOCS'],
+        { ...guess, selector: 'write' },
+        'n1',
+      ),
+    ).toBe('opencove node get --node n1')
+    // Words that do not complete the title are the caller's: they stay.
+    expect(retargetedCommand(['node', 'delete', 'Write', 'now'], guess, 'n1')).toBe(
+      'opencove node delete n1 now',
+    )
+    expect(retargetedCommand(['node', 'delete', 'Write', '--', 'docs'], guess, 'n1')).toBe(
+      'opencove node delete n1 -- docs',
+    )
+  })
   it('sets, replaces and drops scope options', () => {
     expect(
       retargetedCommand(

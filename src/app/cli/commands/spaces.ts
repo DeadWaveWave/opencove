@@ -6,7 +6,9 @@ import type {
 } from '../../../shared/contracts/dto/workspaceBootstrap'
 import { defineCommand, type Command, type CommandArgs, type CommandContext } from '../core/command'
 import { resolveCurrentContainer } from '../core/currentContainer'
-import { CliError, usage } from '../core/errors'
+import { CliError, usage, withMessage } from '../core/errors'
+import { setOption } from '../core/selectorMisses'
+import { resolveNear } from './spaceLifecycle'
 import { resolveSelectors } from '../core/selectors'
 import { declaredOutput } from './declaredOutput'
 import { frameNotice } from './nodeFrame'
@@ -27,8 +29,13 @@ function spaceInput({ options: o }: CommandArgs) {
       directoryPath: o.directory,
       ...(o.move ? { nodeIds: [...new Set(o.move as string[])] } : {}),
       ...(o['allow-overlap'] ? { allowOverlap: true } : {}),
+      // Resolved in execute (a Space or a node); until then the selector only has to be given.
+      ...(o.near !== undefined ? { near: { kind: 'space', spaceId: String(o.near) } } : {}),
       ...(o['dry-run'] ? { dryRun: true } : {}),
     }
+  }
+  if (o.near !== undefined) {
+    usage('--near is not available with --in yet')
   }
   if (o['allow-overlap']) {
     usage('--allow-overlap applies to a top-level space; omit --in')
@@ -155,9 +162,9 @@ export const spaceCreateCommand = defineCommand({
   path: ['space', 'create'],
   summary: 'Create a Space, optionally around existing nodes or inside another Space',
   usage:
-    '--name <name> [--project <selector>] [--directory <path>] [--move <selector>]... [--allow-overlap] [--dry-run] | --name <name> --in <selector> [--frame <json>] [--move <selector>]... [--dry-run]',
+    '--name <name> [--project <selector>] [--directory <path>] [--near <selector>] [--move <selector>]... [--allow-overlap] [--dry-run] | --name <name> --in <selector> [--frame <json>] [--move <selector>]... [--dry-run]',
   description:
-    'Placement is automatic. With --move it works like Create Space in the app: root-canvas nodes are wrapped where they are, nodes in other Spaces are moved in, and what is in the way is pushed aside (pushed). --directory must be an existing absolute directory inside the project folder (default: the folder itself). With --in the child inherits the parent directory, fits inside the parent (which grows as needed) and --move takes only members of that parent.',
+    '--move works like Create Space in the app: root-canvas nodes are wrapped in place, others moved in, and what is in the way pushed aside (pushed); with --near all are moved in beside it. --directory must be in the project folder (default: the folder); worktree create gives a Space its own branch. With --in the child inherits the parent directory, fits in the parent (which grows) and --move takes only its members.',
   connect: true,
   operation: 'space.create',
   quietIdPath: 'id',
@@ -189,10 +196,15 @@ export const spaceCreateCommand = defineCommand({
       valueName: 'selector',
       description: 'Create inside this Space',
     },
+    near: {
+      type: 'string',
+      valueName: 'selector',
+      description: 'Place it beside this Space or node',
+    },
     frame: {
       type: 'json',
       valueName: 'json',
-      description: 'Child boundary {"x","y","width","height"} (default: fits --move); with --in',
+      description: 'With --in: child boundary {"x","y","width","height"}',
     },
     move: {
       type: 'string',
@@ -225,6 +237,9 @@ export const spaceCreateCommand = defineCommand({
       'movedNodeIds',
       'wrappedNodeIds',
       'pushed',
+      'grown',
+      'placement',
+      'placement.side',
       'dryRun',
       'warnings',
     ],
@@ -232,7 +247,7 @@ export const spaceCreateCommand = defineCommand({
   ),
   examples: [
     'opencove space create --name Review',
-    'opencove space create --name Review --move node-123 --move node-456 --dry-run',
+    'opencove space create --name Triage --near Review --move node-123 --dry-run',
     'opencove space create --name Notes --in @self --move Progress',
     'opencove space create --name Migration --directory /workspace/app/migration -q',
   ],
@@ -254,11 +269,14 @@ export const spaceCreateCommand = defineCommand({
       const input = {
         ...(ctx.input as object),
         ...(ctx.options.move ? { nodeIds: await resolveMembers(ctx, projectId) } : {}),
+        ...(ctx.options.near !== undefined
+          ? { near: await resolveNear(ctx, String(ctx.options.near), projectId) }
+          : {}),
         projectId,
       }
-      const result = (await ctx.invoke('space.create', input)) as CreateSpaceResult &
-        Partial<CreateTopLevelSpaceResult>
-      if (!ctx.options.move && !ctx.options['dry-run']) {
+      const result = await invokeTopLevel(ctx, input)
+      const placement = result.placement ? { placement: result.placement } : {}
+      if (!ctx.options.move && !ctx.options['dry-run'] && !result.placement) {
         return {
           changed: true,
           ...spaceOutput(result.projectId, result.space, []),
@@ -269,6 +287,7 @@ export const spaceCreateCommand = defineCommand({
         ...spaceOutput(result.projectId, result.space, result.movedNodeIds ?? []),
         wrappedNodeIds: result.wrappedNodeIds ?? [],
         pushed: result.pushed ?? [],
+        ...placement,
         warnings: result.warnings ?? [],
       })
     }
@@ -301,12 +320,37 @@ export const spaceCreateCommand = defineCommand({
         frameNotice('space', result.childSpace.rect, ctx.options['dry-run'] === true, 'rect'),
       )
     }
-    const output = spaceOutput(result.projectId, result.childSpace, result.movedNodeIds)
+    const output = {
+      ...spaceOutput(result.projectId, result.childSpace, result.movedNodeIds),
+      pushed: result.pushed ?? [],
+      grown: result.grown ?? [],
+    }
     return ctx.options['dry-run']
       ? dryRunOutput(true, { ...output, warnings: [] })
       : { changed: true, ...output }
   },
 })
+
+/**
+ * An anchor on another level or in another project: the Worker sends facts, the CLI offers the
+ * caller's own command without --near (automatic placement always finds a slot).
+ */
+async function invokeTopLevel(ctx: CommandContext, input: object) {
+  try {
+    return (await ctx.invoke('space.create', input)) as CreateSpaceResult &
+      Partial<CreateTopLevelSpaceResult>
+  } catch (error) {
+    const reason = (error as CliError).details as { reason?: unknown } | undefined
+    if (!(error instanceof CliError) || reason?.reason !== 'near_wrong_level' || !ctx.argv) {
+      throw error
+    }
+    const words = [...ctx.argv]
+    setOption(words, 'near', null)
+    throw withMessage(error, error.message, undefined, [
+      ['opencove', ...words.map(shellWord)].join(' '),
+    ])
+  }
+}
 
 /**
  * A create changes the canvas (a dry run reports that it would, with dryRun: true). A dry run

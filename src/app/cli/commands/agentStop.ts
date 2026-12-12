@@ -5,6 +5,7 @@ import { defineCommand, type CommandContext } from '../core/command'
 import { CliError, usage } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
 import { stringOption } from './nodes'
+import { taskStatusAfterAgentRemoval } from '../../../shared/contracts/taskAgentRelease'
 import {
   bulkExitCode,
   bulkOutput,
@@ -116,7 +117,7 @@ async function executeBulkStop(ctx: CommandContext) {
         ...(result.error ? { error: result.error } : {}),
         ...(result.session ? { session: result.session } : {}),
         // eslint-disable-next-line no-await-in-loop -- One read per closed agent's task.
-        task: result.ok ? await linkedTaskAfterClose(ctx, deleted, index) : null,
+        task: result.ok ? await linkedTaskAfterClose(ctx, deleted, index, dryRun) : null,
       })
     }
   }
@@ -137,21 +138,33 @@ async function workerKeepsRepliesAfterClose(ctx: CommandContext): Promise<boolea
   }
 }
 
-type StoppedTask = { id: string; title: string; status: string | null }
+type StoppedTask = {
+  id: string
+  title: string
+  /** The status before the close (the Worker's fact) and after it; null where it is not known. */
+  status: { from: string | null; to: string | null }
+}
 
 /**
- * Closing an agent puts a linked task that was in progress back to todo: report the task as it is
- * after the close. A failed read is not a failed close, so it reports the id with status null.
+ * Closing an agent puts a linked task that was in progress back to todo. Both runs report the
+ * task's status change: the real run reads the task after the close, the dry run applies the same
+ * rule the close applies to the status before, so a dry run and the real run on the same state
+ * report the same values. A failed read is not a failed close: it reports the id with what is
+ * known.
  */
 async function linkedTaskAfterClose(
   ctx: CommandContext,
   result: DeleteNodeResult,
   index = 0,
+  dryRun = false,
 ): Promise<StoppedTask | null> {
-  const taskId = result.results?.[index]?.node?.linkedTaskId
+  const described = result.results?.[index]?.node
+  const taskId = described?.linkedTaskId
   if (!taskId) {
     return null
   }
+  const reported = described.linkedTaskStatus
+  let read: { title: string; status: string | null } | undefined
   try {
     const { node } = (await ctx.invoke(
       'node.get',
@@ -159,11 +172,30 @@ async function linkedTaskAfterClose(
       { fresh: true },
     )) as GetNodeResult
     const data = node.data as { status?: unknown } | undefined
-    const status = typeof data?.status === 'string' ? data.status : null
-    return { id: node.id, title: node.title, status }
+    read = { title: node.title, status: typeof data?.status === 'string' ? data.status : null }
   } catch {
-    return { id: taskId, title: '', status: null }
+    read = undefined
   }
+  // An older Worker does not report the status before: in a dry run nothing changed yet.
+  const from = reported !== undefined ? reported : dryRun ? (read?.status ?? null) : null
+  const to = dryRun
+    ? from === null
+      ? null
+      : taskStatusAfterAgentRemoval(from)
+    : (read?.status ?? null)
+  return { id: taskId, title: read?.title ?? '', status: { from, to } }
+}
+
+/** One stderr sentence for a single-target dry run: what the real run would do. */
+function dryRunSentence(agentTitle: string, task: StoppedTask | null): string {
+  const close = `Dry run: would close agent ${JSON.stringify(agentTitle)}`
+  if (!task?.status.to) {
+    return `${close}.\n`
+  }
+  const name = JSON.stringify(task.title || task.id)
+  return task.status.from === task.status.to
+    ? `${close}; task ${name} stays ${task.status.to}.\n`
+    : `${close}; task ${name} would go back to ${task.status.to}.\n`
 }
 
 const singleStopRender = declaredOutput(
@@ -186,11 +218,19 @@ const singleStopRender = declaredOutput(
     sessionId: 'session-123',
     closed: true,
     runtimeCleanup: { attempted: true, ok: true },
-    task: { id: 'node-456', title: 'Review', status: 'todo' },
+    task: { id: 'node-456', title: 'Review', status: { from: 'doing', to: 'todo' } },
   },
 )
 
-const bulkStopRender = bulkOutput(['session', 'task', 'task.id', 'task.title', 'task.status'])
+const bulkStopRender = bulkOutput([
+  'session',
+  'task',
+  'task.id',
+  'task.title',
+  'task.status',
+  'task.status.from',
+  'task.status.to',
+])
 
 export const agentStopCommand = defineCommand({
   path: ['agent', 'stop'],
@@ -198,7 +238,7 @@ export const agentStopCommand = defineCommand({
   mutation: true,
   summary: 'Close agent windows; their sessions end and are not resumed',
   description:
-    'Closes the window, the same as Close in the app; an exited agent is closed too. Terminals are refused: terminal stop ends one. A linked task in progress goes back to todo (task in the result). Replies stay readable by full node ID for 30 days. Close only agents you started or were asked to.',
+    'Closes the window, the same as Close in the app (exited agents too). Terminals are refused (terminal stop). A linked task in progress goes back to todo: run task done first if it is finished. Replies stay readable by full ID for 30 days. Close only agents you started or were asked to.',
   options: {
     node: {
       ...stringOption('Node ID'),
@@ -249,15 +289,17 @@ export const agentStopCommand = defineCommand({
       ...(ctx.options['including-self'] ? { includingSelf: true } : {}),
     })) as DeleteNodeResult
     if (dryRun) {
-      // The single result, nothing closed: changed and requiresIncludingSelf are the Worker's.
+      // Every field is what the real run would return; dryRun says nothing was closed yet.
+      const task = await linkedTaskAfterClose(ctx, deleted, 0, true)
+      ctx.io.stderr.write(dryRunSentence(node.title || nodeId, task))
       return {
         changed: deleted.results?.[0]?.changed ?? true,
         dryRun: true,
         nodeId,
         sessionId: node.sessionId ?? null,
-        closed: false,
+        closed: true,
         requiresIncludingSelf: deleted.requiresIncludingSelf === true,
-        task: await linkedTaskAfterClose(ctx, deleted),
+        task,
         warnings: deleted.warnings ?? [],
       }
     }

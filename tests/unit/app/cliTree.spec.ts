@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { expect, it } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
+import { displayWidth } from '../../../src/app/cli/core/displayWidth'
 import { identityFixture, who, project } from './cliIdentity.helpers'
 
 const frame = (x: number, y: number) => ({ x, y, width: 200, height: 100 })
@@ -95,7 +96,7 @@ it('renders nesting, reading order, states, the caller and the root canvas', asy
       '│     └─ (empty)',
       '└─ Review  80f54d',
       '   └─ (empty)',
-      'root canvas',
+      '(not in a Space)',
       '└─ note  Scratch  8c25b3',
       '',
     ].join('\n'),
@@ -142,12 +143,38 @@ it('prints untrusted titles on one line and truncates them at 48 characters', as
   expect(out).not.toContain('x'.repeat(48))
 })
 
+it('aligns columns by display width when titles mix English and Chinese', async () => {
+  const f = labFixture()
+  f.values['node.list'] = {
+    nodes: [
+      nd('aaaaaa11', '979e4a11-0000', 'note', '设计评审', 0, 0),
+      nd('bbbbbb11', '979e4a11-0000', 'task', 'Review 设计', 0, 10),
+      nd('cccccc11', '979e4a11-0000', 'note', 'Progress', 0, 20),
+      nd('dddddd11', '979e4a11-0000', 'note', '中'.repeat(30), 0, 30),
+    ],
+  }
+  expect(await run(['tree'], f.io)).toBe(0)
+  const rows = f
+    .out()
+    .split('\n')
+    .filter(line => /(aaaaaa|bbbbbb|cccccc|dddddd)$/u.test(line))
+  // The title column is 47 columns wide: 23 wide characters and the ellipsis.
+  expect(rows).toEqual([
+    `│  ├─ note  设计评审${' '.repeat(39)}  aaaaaa`,
+    `│  ├─ task  Review 设计${' '.repeat(36)}  bbbbbb`,
+    `│  ├─ note  Progress${' '.repeat(39)}  cccccc`,
+    `│  ├─ note  ${'中'.repeat(23)}…  dddddd`,
+  ])
+  const starts = rows.map(row => displayWidth(row.slice(0, row.search(/[a-d]{6}/u))))
+  expect(new Set(starts).size).toBe(1)
+})
+
 it('limits the tree to one Space subtree with --space', async () => {
   const f = labFixture()
   expect(await run(['tree', '--space', '979e4a'], f.io)).toBe(0)
   expect(f.out()).toContain('└─ Space 1')
   expect(f.out()).not.toContain('Review  80f54d')
-  expect(f.out()).not.toContain('root canvas')
+  expect(f.out()).not.toContain('(not in a Space)')
 })
 
 it('--depth 1 lists Spaces with node counts only', async () => {
@@ -158,7 +185,7 @@ it('--depth 1 lists Spaces with node counts only', async () => {
       'Lab  project cd1662',
       '├─ Space 1  979e4a  /work/lab  (3 nodes, 1 space)',
       '└─ Review  80f54d  (0 nodes)',
-      'root canvas  (1 node)',
+      '(not in a Space)  (1 node)',
       '',
     ].join('\n'),
   )
@@ -191,6 +218,46 @@ it('supports --fields with -o json', async () => {
     project: { name: 'Lab' },
     spaces: [{ shortId: '979e4a' }, { shortId: '80f54d' }],
   })
+})
+
+it('names the other projects and how to see one, in text and JSON', async () => {
+  const twoProjects = () => {
+    const f = labFixture()
+    f.values['project.list'] = {
+      projects: [
+        { ...project, id: 'cd1662aa-0000', name: 'Lab', path: '/work' },
+        { ...project, id: 'ee0001aa-0000', name: 'Docs', path: '/docs' },
+      ],
+    }
+    return f
+  }
+  const text = twoProjects()
+  expect(await run(['tree'], text.io)).toBe(0)
+  expect(text.out().endsWith('\nOther projects: Docs (opencove tree --project Docs)\n')).toBe(true)
+  const json = twoProjects()
+  expect(await run(['tree', '-o', 'json'], json.io)).toBe(0)
+  expect(JSON.parse(json.out()).otherProjects).toEqual([{ id: 'ee0001aa-0000', name: 'Docs' }])
+})
+
+it('names at most three other projects, then the list command', async () => {
+  const f = labFixture()
+  const names = ['Docs', 'Release notes', 'Ideas', 'Archive', 'Drafts']
+  f.values['project.list'] = {
+    projects: [
+      { ...project, id: 'cd1662aa-0000', name: 'Lab', path: '/work' },
+      ...names.map((name, i) => ({ ...project, id: `ee000${i}aa-0000`, name, path: `/p${i}` })),
+    ],
+  }
+  expect(await run(['tree', '--depth', '1'], f.io)).toBe(0)
+  expect(f.out()).toContain(
+    "\nOther projects: Docs (opencove tree --project Docs), Release notes (opencove tree --project 'Release notes'), Ideas (opencove tree --project Ideas); +2 more: opencove project list\n",
+  )
+})
+
+it('adds nothing about other projects when there is one project', async () => {
+  const f = labFixture()
+  expect(await run(['tree', '-o', 'json'], f.io)).toBe(0)
+  expect(JSON.parse(f.out())).not.toHaveProperty('otherProjects')
 })
 
 it('outside OpenCove asks for --project when several projects exist', async () => {
@@ -270,10 +337,18 @@ it('shows terminal run state, exit codes and the command behind a default title'
       terminal('dddddd11', 'Terminal', 30, { command: 'x'.repeat(60), state: 'unknown' }),
       terminal('eeeeee11', 'Dev server', 40, { command: 'npm run dev', state: 'running' }),
       nd('ffffff11', '979e4a11-0000', 'terminal', 'Shell', 0, 50),
+      terminal('abcdef11', 'Terminal', 60, {
+        command: 'npm start',
+        state: 'exited',
+        exitCode: null,
+        stopped: true,
+      }),
     ],
   }
   expect(await run(['tree'], f.io)).toBe(0)
   const out = f.out()
+  // Ended by terminal stop: never read as a crash with an empty exit code.
+  expect(out).toContain('abcdef  stopped   npm start\n')
   expect(out).toContain('terminal  Terminal    aaaaaa  running   npm run dev\n')
   expect(out).toContain('bbbbbb  exited 3  make test\n')
   expect(out).toContain('cccccc  exited 0  true\n')
@@ -285,6 +360,8 @@ it('shows terminal run state, exit codes and the command behind a default title'
   expect(await run(['tree', '-o', 'json'], json.io)).toBe(0)
   const nodes = JSON.parse(json.out()).spaces[0].nodes
   expect(nodes[1]).toMatchObject({ state: 'exited', exitCode: 3, command: 'make test' })
+  expect(nodes[1]).not.toHaveProperty('stopped')
+  expect(nodes.at(-1)).toMatchObject({ state: 'exited', exitCode: null, stopped: true })
 })
 
 it('names the way to pick a project when none is in context, and when the name is unknown', async () => {
@@ -331,7 +408,7 @@ it('prints one count line per Space above 60 rows unless --full', async () => {
       '├─ Space 1  979e4a  /work/lab  (40 nodes)',
       '│  └─ Review notes  b71c20  (0 nodes)',
       '└─ Review  80f54d  (30 nodes)',
-      'root canvas  (1 node)',
+      '(not in a Space)  (1 node)',
       '74 rows: showing counts only. Add --full for every node, or --space <selector> for one Space.',
       '',
     ].join('\n'),

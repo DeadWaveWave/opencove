@@ -1,7 +1,7 @@
 import { toCompactNodeData } from '../../../../contexts/workspace/application/nodeControl/nodeDtos'
 import { updateSpace } from '../../../../contexts/workspace/application/nodeControl/spaceUpdate'
 import { randomUUID } from 'node:crypto'
-import { createChildSpace } from '../../../../contexts/space/application/createChildSpace'
+import { planChildSpaceCreate } from '../../../../contexts/workspace/application/nodeControl/childSpaceCreate'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
 import type {
   NormalizedPersistedNode,
@@ -235,30 +235,27 @@ export function registerSpaceHandlers(
         })
       }
 
-      const result = createChildSpace({
-        spaces: workspace.spaces,
-        workspacePath: workspace.path,
-        nodeFrames: workspace.nodes.map(node => ({
-          id: node.id,
-          x: node.position.x,
-          y: node.position.y,
-          width: node.width,
-          height: node.height,
-        })),
+      // The app's Create Child Space recipe, plus what Create Space does on the root canvas: what
+      // is in the way is pushed aside and the parent grows, and a plan that would still draw the
+      // child over a non-member is refused before anything is written.
+      const planned = planChildSpaceCreate({
+        workspace,
         input: payload,
         createId: () => randomUUID(),
         defaultName: count => `Space ${count}`,
       })
 
-      if (!result.ok) {
-        const code = result.code === 'parent_not_found' ? 'space.not_found' : 'common.invalid_input'
+      if (!planned.ok) {
+        const code =
+          planned.code === 'parent_not_found' ? 'space.not_found' : 'common.invalid_input'
         throw createAppError(code, {
-          debugMessage: `space.createChild failed: ${result.code}`,
+          debugMessage: `space.createChild failed: ${planned.code}`,
         })
       }
+      const result = planned.created
 
       const nextNodes = applyChildDirectoryExpectationToMovedNodes({
-        nodes: workspace.nodes,
+        nodes: planned.workspace.nodes,
         movedNodeIds: result.movedNodeIds,
         nextDirectoryPath: result.childSpace.directoryPath,
         workspacePath: workspace.path,
@@ -271,7 +268,7 @@ export function registerSpaceHandlers(
             ? {
                 ...candidate,
                 nodes: nextNodes,
-                spaces: result.nextSpaces,
+                spaces: planned.workspace.spaces,
               }
             : candidate,
         ),
@@ -295,6 +292,8 @@ export function registerSpaceHandlers(
           rect: result.childSpace.rect,
         },
         movedNodeIds: result.movedNodeIds,
+        pushed: planned.pushed,
+        grown: planned.grown,
         ...(payload.dryRun === true ? { dryRun: true } : {}),
       }
     },

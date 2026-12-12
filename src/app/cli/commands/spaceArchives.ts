@@ -10,11 +10,11 @@ export const archivedOption: OptionSpec = {
 
 export const archivedRender: RenderSpec = {
   listKey: 'records',
-  fields: ['id', 'spaceId', 'name', 'archivedAt', 'nodes', 'branch', 'pullRequest'],
-  columns: ['id', 'name', 'archivedAt', 'nodes', 'branch'],
+  fields: ['id', 'spaceId', 'name', 'archivedAt', 'nodes', 'closed', 'branch', 'pullRequest'],
+  columns: ['id', 'name', 'archivedAt', 'nodes', 'closed', 'branch'],
   examples: [
     'opencove space list --archived --fields name,archivedAt',
-    '{"projectId":"p","records":[{"id":"r","name":"Review","archivedAt":"2026-01-01T10:00:00.000Z","nodes":3}]}',
+    '{"projectId":"p","records":[{"id":"r","name":"Review","archivedAt":"2026-01-01T10:00:00.000Z","nodes":3,"closed":1}]}',
   ],
 }
 

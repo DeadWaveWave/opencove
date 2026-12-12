@@ -47,9 +47,11 @@ export function bulkFilterOptions(
   return {
     kind: {
       type: 'string',
+      multiple: true,
       valueName: 'kind',
-      choices: kinds,
-      description: `${verb[0].toUpperCase()}${verb.slice(1)} only this kind (a filter; needs --all)`,
+      // "terminal,agent" is two kinds; each must be one this verb takes.
+      normalize: value => kindList([value], kinds).join(','),
+      description: `${verb[0].toUpperCase()}${verb.slice(1)} only these kinds (a,b; needs --all)`,
     },
     state: { type: 'string', valueName: 'state', description: stateOptionDescription },
     ...(title ? { title: titleFilterOption } : {}),
@@ -73,6 +75,29 @@ export function bulkFilterOptions(
   }
 }
 
+/** The kinds a --kind filter names, repeated or comma-separated, each one of `allowed`. */
+function kindList(values: readonly unknown[], allowed?: readonly string[]): string[] {
+  const kinds = [
+    ...new Set(values.flatMap(value => String(value).split(',')).map(kind => kind.trim())),
+  ].filter(Boolean)
+  // An empty value (an unset shell variable, a lone comma) names no kind: never "every kind".
+  if (!kinds.length) {
+    usage(
+      `--kind needs a kind${allowed ? `: ${allowed.join(', ')}` : ''}; it was empty. Nothing was changed.`,
+    )
+  }
+  const unknown = allowed ? kinds.filter(kind => !allowed.includes(kind)) : []
+  if (unknown.length) {
+    usage(`--kind ${unknown.join(', ')} is not a kind this command takes: ${allowed!.join(', ')}.`)
+  }
+  return kinds
+}
+
+/** The kinds a filter's --kind selects; empty without --kind. */
+function filterKinds(o: Record<string, unknown>): string[] {
+  return o.kind === undefined ? [] : kindList([o.kind].flat())
+}
+
 export function usesFilter(o: Record<string, unknown>, { title = true } = {}): boolean {
   return o.kind !== undefined || (title && o.title !== undefined) || o['spawned-by'] !== undefined
 }
@@ -83,7 +108,7 @@ const SCOPE_KEYS = ['space', 'space-name', 'project', 'root-canvas']
 /** The filter and scope words the caller gave, re-spelled for a `next` command. */
 function filterWords(o: Record<string, unknown>, impliedKind?: string): string[] {
   return [
-    o.kind !== undefined && !impliedKind ? `--kind ${shellWord(String(o.kind))}` : '',
+    ...(impliedKind ? [] : filterKinds(o).map(kind => `--kind ${shellWord(kind)}`)),
     o.state !== undefined ? `--state ${shellWord(String(o.state))}` : '',
     ...[o.title ?? []].flat().map(title => `--title ${shellWord(String(title))}`),
     o['spawned-by'] !== undefined ? `--spawned-by ${String(o['spawned-by'])}` : '',
@@ -101,7 +126,11 @@ export function validateBulkFilter(
   rest: string[] = [],
   impliedKind?: string,
 ): void {
-  validateStateFilter(impliedKind ?? o.kind, o.state)
+  const kinds = filterKinds(o)
+  if (!impliedKind && kinds.length > 1 && o.state !== undefined) {
+    usage('--state needs one --kind: the same word means different things for different kinds.')
+  }
+  validateStateFilter(impliedKind ?? kinds[0], o.state)
   if (!o.all) {
     usage(
       `${o.kind !== undefined && !impliedKind ? '--kind' : 'A filter'} selects every matching node: add --all to confirm.`,
@@ -192,8 +221,10 @@ export async function selectFiltered(
 ): Promise<BulkSelection> {
   const o = ctx.options
   const rootCanvas = rootCanvasScope && o['root-canvas'] === true
+  // Several kinds: one read of every kind, kept to the kinds named.
+  const kinds = kind ? [kind] : filterKinds(o)
   const query = {
-    kind: kind ?? o.kind,
+    kind: kinds.length === 1 ? kinds[0] : undefined,
     ...(o['spawned-by'] !== undefined ? { spawnedByNodeId: o['spawned-by'] } : {}),
   }
   const listed = (await ctx.invoke('node.list', {
@@ -201,7 +232,9 @@ export async function selectFiltered(
     ...(await filterTarget(ctx, verbNoun, rootCanvas)),
   })) as ListNodesResult
   const keep = (nodes: CanvasNodeSummaryDto[]) =>
-    filterByTitle(filterByState(nodes, o.state), o.title)
+    filterByTitle(filterByState(nodes, o.state), o.title).filter(
+      node => kinds.length < 2 || kinds.includes(node.kind),
+    )
   const nodes = keep(rootCanvas ? listed.nodes.filter(node => node.spaceId === null) : listed.nodes)
   const scoped = await nodeListScope(ctx, listed, nodes, { ...query, rootCanvas }, keep)
   return {
@@ -213,14 +246,20 @@ export async function selectFiltered(
 }
 
 /** Nodes the caller's creation tree created, walking recorded parents up to the caller. */
-export async function createdByCaller(ctx: CommandContext, projectId: string | null) {
+export async function createdByCaller(
+  ctx: CommandContext,
+  projectId: string | null,
+  read?: ListNodesResult,
+) {
   const me = ctx.io.env.OPENCOVE_ENV === '1' ? await ctx.self('node') : (await ctx.whoami()).nodeId
   if (!me) {
     return () => false
   }
-  const listed = (await ctx.invoke('node.list', {
-    ...(projectId ? { projectId } : {}),
-  })) as ListNodesResult
+  const listed =
+    read ??
+    ((await ctx.invoke('node.list', {
+      ...(projectId ? { projectId } : {}),
+    })) as ListNodesResult)
   const parent = new Map(listed.nodes.map(node => [node.id, node.spawnedBy ?? null]))
   return (id: string) => {
     const seen = new Set<string>()

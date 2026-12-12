@@ -254,7 +254,28 @@ export interface UpdateNodeResult {
   dryRun?: true
   revision: number
   node: CanvasNodeDetailDto
+  /**
+   * What the write replaced: only the fields it changed, with their values before the write
+   * (absent when nothing changed, and from older Workers). It states what was replaced, not a
+   * guaranteed restore: see `titleWasAutomatic`, and an empty title cannot be written back.
+   */
+  previous?: UpdateNodePreviousDto
   warnings?: NodeLayoutWarningDto[]
+}
+
+/** The changed fields of a node before an update, in the node's own (node get) vocabulary. */
+export interface UpdateNodePreviousDto {
+  title?: string
+  /**
+   * The replaced title was automatic (not pinned) and this write pinned the new one; writing the
+   * old title back pins it too, so automatic titles do not come back.
+   */
+  titleWasAutomatic?: true
+  frame?: CanvasNodeFrameDto
+  /** `null`: the node followed its Space's color. */
+  labelColor?: LabelColor | 'none' | null
+  /** The changed `data` fields of the kind (never `kind` itself). */
+  data?: Record<string, unknown>
 }
 
 export type MoveNodesDestination = { kind: 'space'; spaceId: string } | { kind: 'root' }
@@ -321,11 +342,22 @@ export interface DeleteNodeTargetDto {
   title: string
   projectId: string
   spaceId: string | null
+  /** Where the node stood (older Workers omit it). */
+  frame?: CanvasNodeFrameDto
+  /** Present only when the node overrode its Space's label color, as node get shows it. */
+  labelColor?: LabelColor | 'none'
   /** The node hosts a live agent or terminal session. */
   runningSession: boolean
   /** The task an agent is linked to, or the agent a task is linked to. */
   linkedTaskId: string | null
+  /** The linked task's status before the removal (older Workers omit it). */
+  linkedTaskStatus?: NodeTaskStatus | null
   linkedAgentNodeId: string | null
+  /**
+   * The removed content, as node get shows it, for kinds whose content lives in the node (note,
+   * task, website, document, folder); absent for sessions and from older Workers.
+   */
+  data?: CanvasNodeDetailDataDto
 }
 
 export interface DeleteNodeTargetResult {

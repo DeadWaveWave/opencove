@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest'
-import { branchNameProblem } from '../../../src/shared/utils/gitBranchName'
+import { branchNameProblem, branchNameRefusal } from '../../../src/shared/utils/gitBranchName'
 
 it.each([
   ['', 'empty'],
@@ -23,4 +23,15 @@ it.each([
 
 it.each(['main', 'feature/login', 'fix-123', '  review  '])('accepts %j', name => {
   expect(branchNameProblem(name)).toBeNull()
+})
+
+it.each([
+  ['feature..login', 'Branch name cannot contain "..".'],
+  ['-fix', 'Branch name cannot start with "-".'],
+])('words the refusal of %j for a caller who typed it', (name, message) => {
+  expect(branchNameRefusal(name)).toBe(message)
+})
+
+it.each(['feature/login', 'feature/-fix', 'fix-123'])('has no refusal for %j', name => {
+  expect(branchNameRefusal(name)).toBeNull()
 })

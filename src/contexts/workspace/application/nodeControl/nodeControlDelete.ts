@@ -19,7 +19,7 @@ import {
   createTaskAgentSessionRecord,
   type TaskAgentSessionRecordTarget,
 } from '../../domain/taskAgentSessionRecord'
-import { findNodeForNodeControl, toCanvasNodeSummary } from './nodeDtos'
+import { findNodeForNodeControl, toCanvasNodeDetail, toCanvasNodeSummary } from './nodeDtos'
 import { planNodeRemoval, type NodeRemovalShape } from '../../domain/nodeRemovalPlan'
 import type { NodeControlRuntimeDeps } from './nodeControlUseCases'
 import { isNodeSessionLive, sessionMayBeLive } from './nodeSessionLive'
@@ -227,16 +227,27 @@ function describeTargets(
   })
 }
 
+/** Kinds whose whole content lives in the node: a delete returns it so it can be created again. */
+const CONTENT_KINDS: ReadonlySet<string> = new Set([
+  'note',
+  'task',
+  'website',
+  'document',
+  'folder',
+])
+
 function describeNode(
   found: NonNullable<ReturnType<typeof findNodeForNodeControl>>,
   store: NodeControlAppStateStore,
 ): DeleteNodeTargetDto {
-  const summary = toCanvasNodeSummary({
+  const dto = {
     node: found.node,
     workspace: found.workspace,
     spaceId: found.spaceId,
     observeTerminalRun: store.observeTerminalRun,
-  })
+  }
+  const summary = toCanvasNodeSummary(dto)
+  const labelColor = found.node.labelColorOverride
   // The same truth the real run's session report reads (authority uses sessionMayBeLive, which
   // also counts a session the runtime cannot show ended).
   const runningSession = isNodeSessionLive(found.node, store.observeTerminalRun)
@@ -246,10 +257,29 @@ function describeNode(
     title: found.node.title,
     projectId: found.workspace.id,
     spaceId: found.spaceId,
+    // Where it stood and how it was marked: node create --frame/--color puts it back by hand.
+    frame: summary.frame,
+    ...(labelColor ? { labelColor } : {}),
     runningSession,
     linkedTaskId: agentTaskId(found.node),
+    linkedTaskStatus: linkedTaskStatus(found),
     linkedAgentNodeId: linkedAgentNodeId(found.node),
+    // What node get shows in node.data, read from the snapshot the delete writes from.
+    ...(CONTENT_KINDS.has(summary.kind) ? { data: toCanvasNodeDetail(dto).data } : {}),
   }
+}
+
+/** The status before the removal; the removal itself applies taskStatusAfterAgentRemoval. */
+function linkedTaskStatus(found: NonNullable<ReturnType<typeof findNodeForNodeControl>>) {
+  const taskId = agentTaskId(found.node)
+  const task = taskId ? found.workspace.nodes.find(node => node.id === taskId) : undefined
+  if (task?.kind !== 'task') {
+    return null
+  }
+  const status = (task.task as Record<string, unknown> | null | undefined)?.status
+  return status === 'todo' || status === 'doing' || status === 'ai_done' || status === 'done'
+    ? status
+    : null
 }
 
 function selfDeleteError(callerNodeId: string) {

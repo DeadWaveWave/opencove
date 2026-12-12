@@ -109,6 +109,8 @@ it('space get without --git sends no Git request and adds no git field', async (
   const result = JSON.parse(f.out())
   expect(result.space.git).toBeUndefined()
   expect(result.warnings).toBeUndefined()
+  // The project's default Space is not the Space read, nor one any window shows.
+  expect(result).not.toHaveProperty('activeSpaceId')
 })
 
 it('a Space on a mount is read through the mount operations only', async () => {
@@ -296,6 +298,24 @@ it('renames the branch of the Space’s worktree the way the app does', async ()
   })
   // The app writes nothing else after a rename: no Space update.
   expect(f.requests.some(request => request.id === 'space.update')).toBe(false)
+})
+
+it('reports the Space as it is after the rename, read again from the Worker', async () => {
+  const f = fixture()
+  const original = f.io.fetch!
+  f.io.fetch = async (url, init) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as { id?: string }
+    if (body.id === 'gitWorktree.renameBranch') {
+      f.values['space.get'] = {
+        projectId: project.id,
+        activeSpaceId: space.id,
+        space: { ...review, name: 'Renamed elsewhere' },
+      }
+    }
+    return original(url, init)
+  }
+  expect(await run(['worktree', 'rename-branch', '--space', 'Review', 'next'], f.io)).toBe(0)
+  expect(JSON.parse(f.out()).space).toEqual({ id: review.id, name: 'Renamed elsewhere' })
 })
 
 it('renames on a mount through gitWorktree.renameBranchInMount', async () => {

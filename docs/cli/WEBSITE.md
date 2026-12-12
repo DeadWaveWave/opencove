@@ -7,7 +7,7 @@ The `website` noun opens, reloads and inspects the page a website node shows.
 | `website list [--space\|--project] [-o table]` | `node.list` (kind `website`) | read |
 | `website get --node <selector>` | `node.get` | read |
 | `website update --node <selector> [--url <url>] [--title <text>] [--dry-run]` | `node.update` | canvas |
-| `website navigate --node <selector> <url>` | `website.navigate` | canvas |
+| `website navigate --node <selector> (<url> \| --url <url>)` | `website.navigate` | canvas |
 | `website reload\|back\|forward\|stop --node <selector>` | `website.control` | runtime |
 
 ```bash

@@ -64,6 +64,7 @@ export const groupExamples: Record<string, string[]> = {
     'opencove space create --name Review',
     'opencove space move --space Review --by 400,0',
     'opencove space archive --space Review --dry-run',
+    'opencove worktree create --space Review --base main',
   ],
   agent: [
     'opencove agent list',

@@ -121,9 +121,10 @@ async function agentSnapshots(ctx: CommandContext, projectId: string) {
 
 export const treeCommand = defineCommand({
   path: ['tree'],
+  readOnly: true,
   summary: 'Show every Space and node of a project as one tree',
   description:
-    'The cheapest way to orient yourself: Spaces (nested ones indented) with their nodes in reading order, then the root canvas; "← you" marks your node and the ID prefixes work as selectors. Over 60 rows a Space shows one count line instead (--full lists every node). -o json has full IDs and frames.',
+    'Spaces (nested ones indented) with their nodes in reading order, then the root canvas and the other projects; "← you" marks your node and the ID prefixes work as selectors. Over 60 rows a Space shows one count line (--full lists every node). -o json has full IDs and frames.',
   connect: true,
   options: {
     project: {
@@ -166,6 +167,7 @@ export const treeCommand = defineCommand({
       'project.id',
       'project.name',
       'rootNodeCount',
+      'otherProjects',
       'rootNodes',
       ...nodeFields.map(field => `rootNodes.${field}`),
       'spaces',
@@ -193,6 +195,9 @@ export const treeCommand = defineCommand({
     const input: TreeInput = {
       project: { id: project.id, name: project.name, path: project.path },
       projectIds: projects.map(candidate => candidate.id),
+      otherProjects: projects
+        .filter(candidate => candidate.id !== project.id)
+        .map(({ id, name }) => ({ id, name })),
       spaces: spaces.spaces,
       nodes: nodes.nodes,
       agents,

@@ -4,7 +4,7 @@ import type { PersistedAppStateContract } from '../../../src/shared/contracts/pe
 import type { GetSpaceResult } from '../../../src/shared/contracts/dto'
 import type { CreateNodeResult, GetNodeResult } from '../../../src/shared/contracts/dto/nodeControl'
 import { withWorker, type Binding, type WorkerFixture } from './fixture'
-import { alive } from './processes'
+import { alive, settledNewProcesses } from './processes'
 import { jsonOutput, terminalCommand } from './terminal'
 
 const projectId = 'space-lifecycle-project'
@@ -95,7 +95,7 @@ test('space move and space archive keep the canvas consistent from a real termin
       data: { shell: '/bin/sh' },
     })
     const victim = { nodeId: created.node.id, sessionId: created.node.sessionId! }
-    const victimPids = (await worker.liveProcesses()).filter(pid => !before.has(pid))
+    const victimPids = await settledNewProcesses(() => worker.liveProcesses(), before)
     expect(victimPids.length, 'the terminal in scope owns a process').toBeGreaterThan(0)
     const victimFrame = await position(worker, victim.nodeId)
 

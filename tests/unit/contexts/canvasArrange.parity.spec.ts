@@ -14,6 +14,7 @@ import type {
   NodeControlAppStateStore,
 } from '../../../src/contexts/workspace/application/nodeControl/nodeControlState'
 import type { CanvasArrangeInput } from '../../../src/shared/contracts/dto/canvasArrange'
+import { findArrangeContainmentViolations } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.nesting'
 
 const PROJECT_ID = 'project-1'
 
@@ -155,6 +156,25 @@ function createRawState(settings: Record<string, unknown>): unknown {
     ],
     settings,
   }
+}
+
+/** The messy canvas plus a child Space "Later" inside "Review", holding a note of its own. */
+function createNestedRawState(settings: Record<string, unknown>): unknown {
+  const raw = createRawState(settings) as {
+    workspaces: Array<{ spaces: unknown[]; nodes: unknown[] }>
+  }
+  const workspace = raw.workspaces[0]!
+  workspace.spaces.push({
+    id: 'space-later',
+    name: 'Later',
+    directoryPath: '/repo',
+    labelColor: null,
+    parentSpaceId: 'space-a',
+    nodeIds: ['later-note'],
+    rect: { x: 2700, y: 450, width: 420, height: 300 },
+  })
+  workspace.nodes.push(node('later-note', 'note', { x: 2724, y: 474, width: 300, height: 200 }))
+  return raw
 }
 
 function createStore(state: NodeControlAppState) {
@@ -314,4 +334,49 @@ describe('canvas.arrange runs the GUI Arrange', () => {
       }),
     ).rejects.toMatchObject({ code: 'space.not_found' })
   })
+
+  it.each([
+    { scope: {}, settings: {}, align: true },
+    { scope: {}, settings: { preserveWindowSizesOnArrange: true }, align: false },
+    { scope: { spaceId: 'space-a' }, settings: {}, align: true },
+    {
+      scope: { spaceId: 'space-a' },
+      settings: { preserveWindowSizesOnArrange: true },
+      align: false,
+    },
+  ])(
+    'keeps a child Space inside its parent as the GUI does ($scope, align $align)',
+    async ({ scope, settings, align }) => {
+      const raw = createNestedRawState(settings)
+      const gui = arrangeInRenderer(raw, scope, align)
+      const worker = await arrangeOnWorker(raw, scope)
+
+      expect(worker.result.changed).toBe(true)
+      expect(worker.frames).toEqual(gui.frames)
+      expect(worker.rects).toEqual(gui.rects)
+      const written = worker.writes.at(-1)!.workspaces[0]!
+      expect(
+        findArrangeContainmentViolations({
+          spaces: written.spaces,
+          nodes: written.nodes.map(item => ({
+            id: item.id,
+            position: item.position,
+            data: { kind: 'note', width: item.width, height: item.height },
+          })),
+          padding: 0,
+        }),
+      ).toEqual([])
+      // The child and its note moved by one delta, and both are listed.
+      const later = worker.result.spaces.find(item => item.spaceId === 'space-later')
+      expect(later).toBeDefined()
+      const note = worker.result.nodes.find(item => item.id === 'later-note')!
+      expect(note.to.x - note.from.x).toBe(later!.rect.x - 2700)
+      expect(note.to.y - note.from.y).toBe(later!.rect.y - 450)
+      expect(later!.rect).toMatchObject({ width: 420, height: 300 })
+
+      const arranged = { ...(raw as object), workspaces: worker.writes[0]!.workspaces }
+      const again = await arrangeOnWorker(arranged, scope)
+      expect(again.result).toMatchObject({ changed: false, nodes: [], spaces: [] })
+    },
+  )
 })

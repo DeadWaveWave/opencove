@@ -412,15 +412,13 @@ it('keeps generic mutation projection unavailable before IO', async () => {
 })
 
 it.each(['data.text', 'nodes.data.text', 'data.prompt'])(
-  'directs omitted content to node get: %s',
+  'selects content only node get carries, read per listed node: %s',
   async field => {
+    // Was refused with a hint to node get; an explicit --fields now reads it per node.
     const f = fixture()
-    expect(await run(['node', 'list', '--fields', field], f.io)).toBe(2)
-    expect(f.error().hint).toContain(
-      `opencove node get --node <id> --fields ${field.replace(/^nodes\./, '')}`,
-    )
-    expect(f.fetch).not.toHaveBeenCalled()
-    expect(f.out()).toBe('')
+    await run(['node', 'list', '--fields', field], f.io)
+    expect(f.err()).not.toContain('Unknown fields')
+    expect(f.fetch).toHaveBeenCalled()
   },
 )
 

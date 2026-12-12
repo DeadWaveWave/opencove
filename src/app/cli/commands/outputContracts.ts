@@ -93,19 +93,16 @@ const nodeSummaryMetadataFields = [
   ...summaryDataFields.map(field => `data.${field}`),
 ]
 const spaceNodeFields = [...nodeFields, ...nodeSummaryMetadataFields].map(field => `nodes.${field}`)
+/** Fields node get shows that node.list rows lack; a list reads them per node when selected. */
+export const nodeDetailFields = [
+  'labelColor',
+  ...dataFields.filter(field => !summaryDataFields.includes(field)).map(field => `data.${field}`),
+]
 export const nodeListOutput: RenderSpec = {
   defaultLimit: 50,
   listKey: 'nodes',
-  fields: [...nodeFields, ...lineageFields, ...nodeSummaryMetadataFields],
+  fields: [...nodeFields, ...lineageFields, ...nodeSummaryMetadataFields, ...nodeDetailFields],
   fieldDescriptions: lineageFieldDescriptions,
-  fieldHints: Object.fromEntries(
-    dataFields
-      .filter(field => !summaryDataFields.includes(field))
-      .map(field => [
-        `data.${field}`,
-        `Read full node content with "opencove node get --node <id> --fields data.${field}".`,
-      ]),
-  ),
   columns: ['id', 'kind', 'title', 'state'],
   tableFields: { state: ['data.status', 'status'] },
   tableFooter: nodeScopeFooter,
@@ -116,7 +113,13 @@ export const nodeListOutput: RenderSpec = {
 }
 export const nodeGetOutput: RenderSpec = {
   itemKey: 'node',
-  fields: [...nodeFields, ...lineageFields, 'data', ...dataFields.map(f => `data.${f}`)],
+  fields: [
+    ...nodeFields,
+    ...lineageFields,
+    'labelColor',
+    'data',
+    ...dataFields.map(f => `data.${f}`),
+  ],
   fieldDescriptions: lineageFieldDescriptions,
   examples: ['--fields id,title', '{"node":{"id":"n","title":"Note"}}'],
 }
@@ -208,7 +211,7 @@ export const spaceGetOutput: RenderSpec = {
     column === 'git' ? gitTableLine((row as { git?: SpaceGitSummary | null }).git) : undefined,
   examples: [
     'opencove space get --space s --fields id,nodes',
-    '{"projectId":"p","activeSpaceId":"s","space":{"id":"s","nodes":[]}}',
+    '{"projectId":"p","space":{"id":"s","nodes":[]}}',
   ],
 }
 
@@ -254,10 +257,10 @@ export const remoteOutputs: Record<string, RenderSpec> = {
     ['path', 'head', 'branch'],
     {
       projectId: 'p',
-      activeSpaceId: 's',
       spaceId: 's',
       spaceDirectoryPath: '/repo',
       spaceName: 'Main',
+      spaceRenamed: true,
       worktree: { path: '/repo' },
     },
     { itemKey: 'worktree' },
@@ -266,7 +269,6 @@ export const remoteOutputs: Record<string, RenderSpec> = {
     ['deletedBranchName', 'branchDeleteError', 'directoryCleanupError'],
     {
       projectId: 'p',
-      activeSpaceId: 's',
       spaceId: 's',
       spaceDirectoryPath: '/repo',
       removed: { deletedBranchName: 'branch' },
@@ -309,7 +311,22 @@ export const remoteOutputs: Record<string, RenderSpec> = {
   },
   'worktree.list': {
     listKey: 'worktrees',
-    fields: ['path', 'head', 'branch'],
+    fields: ['path', 'head', 'branch', 'spaces', 'spaces.id', 'spaces.name'],
+    columns: ['branch', 'space', 'path', 'head'],
+    tableCell: (column, row) => {
+      const worktree = row as { head?: string | null; branch?: string | null; spaces?: unknown }
+      const names = Array.isArray(worktree.spaces)
+        ? worktree.spaces.map(space => (space as { name: string }).name)
+        : []
+      return column === 'space'
+        ? names.join(', ') || '-'
+        : column === 'head'
+          ? (worktree.head?.slice(0, 7) ?? '-')
+          : column === 'branch'
+            ? (worktree.branch ?? '-')
+            : undefined
+    },
+    tableFooter: (_value, count) => `${count} worktree${count === 1 ? '' : 's'}`,
     examples: [
       'opencove worktree list --fields path',
       '{"projectId":"p","repoPath":"/repo","worktreesRoot":"/trees","worktrees":[{"path":"/repo"}]}',
@@ -349,7 +366,7 @@ export const remoteOutputs: Record<string, RenderSpec> = {
 export const canvasFocusOutput = (kind: 'node' | 'space') =>
   declaredOutput(
     ['kind', 'nodeId', 'spaceId'],
-    { projectId: 'p', target: { kind }, delivered: true, deliveredClientCount: 1 },
+    { projectId: 'p', target: { kind }, delivered: true, deliveredClientCount: 1, warnings: [] },
     { itemKey: 'target' },
   )
 

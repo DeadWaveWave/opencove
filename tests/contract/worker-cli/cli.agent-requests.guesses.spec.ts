@@ -36,23 +36,29 @@ async function snapshot(worker: WorkerFixture) {
 
 type Guess = {
   args: string[]
-  /** What `next[0]` is expected to do when run as printed. */
+  /**
+   * A guessed spelling of a read runs that read (`ran` names it) and says so; every other guess is
+   * refused, and `then` is what its `next[0]` is expected to do when run as printed.
+   */
   then: 'reads' | 'dry-run' | 'renames' | 'needs-window'
+  ran?: string
 }
 
 const guesses: Guess[] = [
-  { args: ['node', 'ls'], then: 'reads' },
-  { args: ['space', 'ls'], then: 'reads' },
+  { args: ['node', 'ls'], then: 'reads', ran: 'node list' },
+  { args: ['space', 'ls'], then: 'reads', ran: 'space list' },
   { args: ['space', 'delete', '--space', 'Review'], then: 'dry-run' },
   { args: ['node', 'rename', '--node', 'Progress', '--title', 'New name'], then: 'renames' },
-  { args: ['node', 'show', '--node', 'Progress'], then: 'reads' },
+  { args: ['node', 'show', '--node', 'Progress'], then: 'reads', ran: 'node get' },
   { args: ['agent', 'reload', '--node', 'Reviewer'], then: 'needs-window' },
   { args: ['project', 'delete'], then: 'reads' },
-  { args: ['settings', 'show'], then: 'reads' },
-  { args: ['plugin', 'ls'], then: 'reads' },
+  { args: ['settings', 'show'], then: 'reads', ran: 'settings list' },
+  { args: ['plugin', 'ls'], then: 'reads', ran: 'plugin list' },
+  // "api call" sends any operation: a guess never runs it, whatever it would send.
+  { args: ['call', 'api', 'node.list'], then: 'reads' },
 ]
 
-test('guessed verbs answer with a next command that runs as written', async () => {
+test('a guessed read runs and says so; every other guess answers with a next command that runs as written', async () => {
   await withAgentRequest(
     { nodes: [note('note-progress', 'Progress', 800, 40, 'Done')], mainNodeIds: ['note-progress'] },
     async ({ worker, cli }) => {
@@ -66,6 +72,15 @@ test('guessed verbs answer with a next command that runs as written', async () =
         // eslint-disable-next-line no-await-in-loop -- Each guess is checked against the state before it.
         const answer = await cli.run(guess.args)
         const label = guess.args.join(' ')
+        if (guess.ran) {
+          expect(answer.status, `${label}: ${answer.stderr}`).toBe(0)
+          expect(answer.stderr).toContain(`Ran "opencove ${guess.ran}`)
+          expect(answer.stderr).toContain(`there is no "${guess.args.slice(0, 2).join(' ')}"`)
+          expect(answer.json(), label).toEqual(expect.any(Object))
+          // eslint-disable-next-line no-await-in-loop
+          expect(await snapshot(worker), `${label} must not change anything`).toEqual(before)
+          continue
+        }
         expect(answer.status, `${label}: ${answer.stderr}`).toBe(2)
         expect(answer.error().next, label).toEqual(expect.arrayContaining([expect.any(String)]))
         // eslint-disable-next-line no-await-in-loop

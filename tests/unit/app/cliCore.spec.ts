@@ -59,7 +59,8 @@ describe('TypeScript CLI core', () => {
     expect(f.fetch).not.toHaveBeenCalled()
   })
   it.each([
-    ['nodes', 'list'],
+    // A guessed read runs (see cliGuessedReads.spec.ts); a guessed write is still refused.
+    ['nodes', 'rm', 'Progress'],
     ['ping', '--unknown'],
     ['node', 'get'],
     ['node', 'create', 'note', '--space', 's', '--text'],
@@ -203,7 +204,7 @@ describe('TypeScript CLI core', () => {
   it('explicit JSON overrides TTY', async () => {
     const f = fixture()
     f.io.stderr.isTTY = true
-    await run(['nodes', 'list', '-o', 'json'], f.io)
+    await run(['nodes', 'rm', 'Progress', '-o', 'json'], f.io)
     expect(JSON.parse(f.err()).error.code).toBe('cli.usage')
   })
   it.each([['--text=-value'], ['--text-file', '-']])('preserves text %j', async (...args) => {

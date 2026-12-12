@@ -3,6 +3,9 @@ import type { ListNodesResult } from '../../../src/shared/contracts/dto/nodeCont
 import { jsonOutput, terminalCommand } from './terminal'
 import { createOutputTerminal, projectId, spaceId } from './cli.output.helpers'
 import { withWorker } from './fixture'
+import { listNodes, listSpaces, withAgentRequest } from './agent-requests.helpers'
+import { rectsOverlap } from '../../../src/contexts/space/application/spaceSiblingOverlap'
+import { findArrangeContainmentViolations } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.nesting'
 
 function note(id: string, x: number, y: number) {
   return {
@@ -74,5 +77,58 @@ test('an agent arranges its own project canvas from a terminal inside OpenCove',
     )
     expect(again).toEqual({ changed: false, nodes: [] })
     expect(await frames()).toEqual(after)
+  })
+})
+
+test('arranging a Space keeps its child Space and the child note inside it', async () => {
+  test.setTimeout(120_000)
+  await withAgentRequest({}, async ({ worker, cli }) => {
+    const run = async (argv: string[]) => {
+      const result = await cli.run(argv)
+      expect(result.status, `${argv.join(' ')}: ${result.stderr}`).toBe(0)
+      return result.json()
+    }
+    await run(['space', 'create', '--name', 'Research'])
+    for (const title of ['Sources', 'Summary', 'Questions']) {
+      await run(['node', 'create', 'note', '--space', 'Research', '--title', title])
+    }
+    await run(['space', 'create', '--name', 'Later', '--in', 'Research', '--move', 'Questions'])
+
+    const argv = ['canvas', 'arrange', '--space', 'Research']
+    const dry = await run([...argv, '--dry-run'])
+    const arranged = await run(argv)
+    expect(arranged).toMatchObject({ changed: true, warnings: [] })
+    expect(dry).toMatchObject({ dryRun: true, nodes: arranged.nodes, spaces: arranged.spaces })
+
+    // I1 on the stored layout: Later inside Research, every note inside its own Space.
+    const spaces = await listSpaces(worker)
+    const nodes = await listNodes(worker)
+    const later = spaces.find(space => space.name === 'Later')!
+    const research = spaces.find(space => space.name === 'Research')!
+    expect(later.parentSpaceId).toBe(research.id)
+    expect(
+      findArrangeContainmentViolations({
+        spaces: spaces.map(space => ({
+          id: space.id,
+          parentSpaceId: space.parentSpaceId,
+          rect: space.rect ?? null,
+          nodeIds: nodes.filter(node => node.spaceId === space.id).map(node => node.id),
+        })),
+        nodes: nodes.map(node => ({
+          id: node.id,
+          position: { x: node.frame.x, y: node.frame.y },
+          data: { kind: 'note' as const, width: node.frame.width, height: node.frame.height },
+        })),
+        padding: 0,
+      }),
+    ).toEqual([])
+    expect(nodes.find(node => node.title === 'Questions')?.spaceId).toBe(later.id)
+    // The child is a block of its own: Research's notes are packed beside it, not over it.
+    for (const title of ['Sources', 'Summary']) {
+      const frame = nodes.find(node => node.title === title)!.frame
+      expect(rectsOverlap(frame, later.rect!), `${title} overlaps Later`).toBe(false)
+    }
+
+    expect(await run(argv)).toMatchObject({ changed: false, nodes: [], spaces: [] })
   })
 })

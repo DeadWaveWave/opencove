@@ -16,18 +16,25 @@ choice. Commands quoted inside prose (`hint`, `message`) stay POSIX. Exit codes 
 errors and candidate rows are readable text; `-o json` forces JSON. TTY candidate fields escape control characters (including
 line breaks); JSON preserves their original values.
 
+`retryable: true` means running the same command again is safe and can succeed.
 Retryability defaults to false. The closed allowlist in
 `src/app/cli/core/errorPresentation.ts` requires an exact code **and** structured
 reason. A bare code, an absent/unknown reason, and all unlisted combinations are
 false, including errors from older Workers without an audited reason.
 
-| Code                   | Required details.reason | Why the unchanged command can succeed later                                             |
-| ---------------------- | ----------------------- | --------------------------------------------------------------------------------------- |
-| `context.unreachable`  | `connection_refused`    | A read connection was refused (structured ECONNREFUSED); the Worker can start listening |
-| `worker.unavailable`   | `connection_refused`    | A resolved endpoint's read-only ping was refused; its Worker can start listening        |
-| `transport.timeout`    | `read_timeout`          | A query exceeded its request budget; the next read can complete within that budget      |
-| `agent.wait_timeout`   | `wait_timeout`          | A read-only observation budget expired; the target can meet the condition later         |
-| All other combinations | Any, missing or unknown | Not established as safely retryable                                                     |
+| Code                    | Required details.reason | Why the unchanged command can succeed later                                             |
+| ----------------------- | ----------------------- | --------------------------------------------------------------------------------------- |
+| `context.unreachable`   | `connection_refused`    | A read connection was refused (structured ECONNREFUSED); the Worker can start listening |
+| `worker.unavailable`    | `connection_refused`    | A resolved endpoint's read-only ping was refused; its Worker can start listening        |
+| `transport.timeout`     | `read_timeout`          | A query exceeded its request budget; the next read can complete within that budget      |
+| `agent.wait_timeout`    | `wait_timeout`          | A read-only observation budget expired; the target can meet the condition later         |
+| `terminal.wait_timeout` | `wait_timeout`          | A read-only observation budget expired; the terminal can print or exit later            |
+| All other combinations  | Any, missing or unknown | Not established as safely retryable                                                     |
+
+A wait timeout is retryable only when the command only waited: `terminal wait` and `agent wait`
+time out with `retryable: true`; `terminal send --until` and `terminal run --wait|--until` time out
+with `retryable: false`, since running them again types or starts again. Their `next` is the
+`terminal wait …` that continues the wait.
 
 An unregistered Worker selector returns `worker.unavailable` with
 `reason: "worker_not_found"`; a missing endpoint ID returns it with
@@ -106,7 +113,7 @@ Tables cap rows the same way. Nested node data is not truncated.
 parentSpaceId, boundary, rect (`{x, y, width, height}` or null), sortOrder, nodeIds, projectId
 and nodeCount. `space get` includes nodes; `space list` omits them unless asked with
 `--fields nodes` or `--fields id,name,nodes.id`. `space list --archived` lists archive records
-`{projectId, records: [{id, spaceId, name, archivedAt, nodes, branch, pullRequest}]}`.
+`{projectId, records: [{id, spaceId, name, archivedAt, nodes, closed, branch, pullRequest}]}`.
 Node content paths are `data.text` (notes), `data.requirement`, `data.status`,
 `data.priority`, `data.tags` (tasks) and `data.url` (websites). A declared field that a returned
 node kind lacks writes one stderr notice and leaves stdout as projected JSON.
@@ -167,9 +174,10 @@ a session must exit or be stopped. Human launches, task Run and recovery are exe
 
 ## Task and note mutations
 
-`task claim` and `task release` return `{revision, node, changed}`. `--fields`
-projects task detail fields under `node` and accepts `revision,changed` as envelope
-fields. `note append` returns `{revision, changed, nodeId, appendedBytes, totalBytes}`;
+`task claim` and `task release` return `{revision, node, changed, status: {from, to}}`; a claim
+for another agent adds `notified: false` and `agent: {id, title}`. `--fields` projects task detail
+fields under `node` and accepts `revision`, `changed`, `status.from`, `status.to`, `notified`,
+`agent.id` and `agent.title` as envelope fields (`status` alone is the task's own status). `note append` returns `{revision, changed, nodeId, appendedBytes, totalBytes}`;
 `appendedBytes` includes the two-newline separator when the note was nonempty.
 All three support `--pretty`, emit newline-terminated JSON and leave stdout empty
 on failure. See [task workflows](TASK_WORKFLOWS.md) for limits and recovery rules.

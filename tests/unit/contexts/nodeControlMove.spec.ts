@@ -256,7 +256,7 @@ describe('layout guard on node.update and node.create', () => {
   it('keeps the existing update result shape when nothing overlaps', async () => {
     const f = moveFixture()
     const result = await f.update({ frame: { x: 200, y: 200 } })
-    expect(Object.keys(result)).toEqual(['changed', 'revision', 'node'])
+    expect(Object.keys(result)).toEqual(['changed', 'revision', 'node', 'previous'])
   })
 
   it('refuses an explicit create frame before launching a runtime', async () => {

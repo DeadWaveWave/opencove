@@ -176,3 +176,42 @@ it('answers the self refusal with the same command plus --including-self', async
     next: ['opencove node delete --node node-aaaaaa1 --node Lint --including-self'],
   })
 })
+
+it.each([[['--kind', 'terminal', '--kind', 'agent']], [['--kind', 'terminal,agent']]])(
+  'a filter takes several kinds: %j',
+  async kinds => {
+    const f = fixture()
+    f.values['node.list'] = {
+      projectId: project.id,
+      spaceId: null,
+      nodes: [
+        ...terminals,
+        { ...node, id: 'node-agent01', kind: 'agent', title: 'Reviewer' },
+        { ...node, id: 'node-task001', kind: 'task', title: 'Fix login' },
+      ],
+    }
+    expect(
+      await run(['node', 'delete', ...kinds, '--space', space.id, '--all', '--dry-run'], f.io),
+    ).toBe(0)
+    // One read of every kind, filtered to the kinds named.
+    expect(f.sent('node.list').at(-1)).toEqual({ space: { kind: 'spaceId', spaceId: space.id } })
+    expect(f.sent('node.delete')[0].nodeIds).toEqual([
+      'node-aaaaaa1',
+      'node-bbbbbb2',
+      'node-cccccc3',
+      'node-agent01',
+    ])
+  },
+)
+
+it.each([
+  [['--kind', 'terminal,bogus', '--all'], 'bogus'],
+  [['--kind', 'terminal', '--kind', 'agent', '--state', 'exited', '--all'], 'one --kind'],
+  [['--kind', 'terminal,agent'], '--all'],
+])('refuses the several-kind filter %j before deleting', async (args, message) => {
+  const f = fixture()
+  expect(await run(['node', 'delete', ...args, '--space', space.id], f.io)).toBe(2)
+  const error = f.error()
+  expect(`${error.message} ${error.hint ?? ''} ${(error.next ?? []).join(' ')}`).toContain(message)
+  expect(f.sent('node.delete')).toEqual([])
+})

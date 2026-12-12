@@ -79,6 +79,29 @@ it('renders a golden table with all required columns', async () => {
   expect(await run(['agent', 'list', '-o', 'table'], f.io)).toBe(0)
   expect(f.out()).toMatchSnapshot()
 })
+it('separates an agent that finished a turn from one that never ran in the table', async () => {
+  const f = fixture()
+  f.values['agent.list'] = {
+    epoch: 'e',
+    seq: 5,
+    agents: [
+      { ...snapshot, state: 'idle', turn: null },
+      {
+        ...snapshot,
+        nodeId: 'node-654321',
+        state: 'idle',
+        turn: null,
+        lastEndedTurn: { id: 'turn-1', outcome: 'completed', endedAt: 20 },
+      },
+    ],
+  }
+  expect(await run(['agent', 'list', '-o', 'table'], f.io)).toBe(0)
+  const [header, never, finished] = f.out().split('\n')
+  expect(header).toMatch(/\bLASTTURN\b/)
+  const column = header.indexOf('LASTTURN')
+  expect(never.slice(column).trim()).not.toMatch(/^completed/)
+  expect(finished.slice(column)).toMatch(/^completed/)
+})
 it('projects agent list fields and accepts explicit space selectors', async () => {
   const f = fixture()
   expect(

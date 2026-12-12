@@ -2,6 +2,7 @@ import type { StandardWindowSizeBucket } from '../../../settings/domain/agentSet
 import type { Size } from '../workspaceNodeSizing'
 import { arrangeWorkspaceCanvas } from './workspaceArrange.canvas'
 import { arrangeWorkspaceInSpace } from './workspaceArrange.inSpace'
+import { createArrangeSpaceTree } from './workspaceArrange.nesting'
 import {
   WORKSPACE_ARRANGE_GAP_PX,
   WORKSPACE_ARRANGE_GRID_PX,
@@ -42,7 +43,14 @@ export function arrangeWorkspaceAll<
   let didInnerChange = false
   const warnings: WorkspaceArrangeWarning[] = []
 
-  for (const space of spaces) {
+  // Children before parents (deepest first), so a parent packs child blocks at their final size.
+  const tree = createArrangeSpaceTree(spaces)
+  const depthOf = (space: S): number => tree.depthById.get(space.id) ?? 0
+  const innerOrder = tree.hasNesting
+    ? [...spaces].sort((left, right) => depthOf(right) - depthOf(left))
+    : spaces
+
+  for (const space of innerOrder) {
     const innerResult = arrangeWorkspaceInSpace({
       spaceId: space.id,
       nodes: nextNodes,

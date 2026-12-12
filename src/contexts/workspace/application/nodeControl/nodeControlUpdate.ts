@@ -15,6 +15,7 @@ import {
   type NodeControlWorkspace,
 } from './nodeControlState'
 import { findNodeForNodeControl, toCanvasNodeDetail } from './nodeDtos'
+import { previousNodeFields } from './nodeUpdatePrevious'
 import { clampFrameSize, normalizeUpdateNodeData, pinsGivenTitle } from './nodeDataFactory'
 import { growNodeCreationSpaces } from './nodeCreateSpaceGrowth'
 import { nodeNearSpaceRects } from './nodeNearSpaceRects'
@@ -102,6 +103,20 @@ export async function updateNodeForNodeControl(options: {
         node: detail(),
       }
     }
+    // What the write replaces, read from the state this attempt planned on (never a second read).
+    const previous = previousNodeFields(
+      toCanvasNodeDetail({
+        node: matched.node,
+        workspace: matched.workspace,
+        spaceId: matched.spaceId,
+        observeTerminalRun: options.store.observeTerminalRun,
+      }),
+      detail(),
+      {
+        before: matched.node.titlePinnedByUser === true,
+        after: nextNode.titlePinnedByUser === true,
+      },
+    )
     if (options.input.dryRun) {
       // The guard above already refused a layout the write would refuse.
       return {
@@ -109,6 +124,7 @@ export async function updateNodeForNodeControl(options: {
         dryRun: true,
         revision: expectedRevision,
         node: detail(),
+        previous,
         ...(warnings.length ? { warnings } : {}),
       }
     }
@@ -122,6 +138,7 @@ export async function updateNodeForNodeControl(options: {
         changed: true,
         revision: result.revision ?? (await options.store.readAppStateRevision()),
         node: detail(),
+        previous,
         ...(warnings.length ? { warnings } : {}),
       }
     }

@@ -92,6 +92,35 @@ describe('GitWorktreeService', () => {
   )
 
   it(
+    'keeps a slashed branch name, makes only the directory safe, and reports the head commit',
+    async () => {
+      repoDir = await createTempRepo()
+      const canonicalRepoDir = await realpath(repoDir)
+      const worktreesRoot = join(repoDir, '.opencove', 'worktrees')
+
+      const { createGitWorktree, listGitWorktrees } =
+        await import('../../../src/contexts/worktree/infrastructure/git/GitWorktreeService')
+
+      const created = await createGitWorktree({
+        repoPath: canonicalRepoDir,
+        worktreesRoot,
+        branchMode: { kind: 'new', name: 'fix/empty-title', startPoint: 'HEAD' },
+      })
+
+      const headCommit = (await runGit(['rev-parse', 'HEAD'], canonicalRepoDir)).stdout.trim()
+      expect(created.branch).toBe('fix/empty-title')
+      expect(created.head).toBe(headCommit)
+      expect(basename(created.path)).toMatch(/^fix-empty-title--[0-9a-f]{8}$/)
+      const listed = await listGitWorktrees({ repoPath: canonicalRepoDir })
+      expect(listed.worktrees.find(entry => entry.path === created.path)).toMatchObject({
+        branch: 'fix/empty-title',
+        head: headCommit,
+      })
+    },
+    GIT_WORKTREE_TEST_TIMEOUT_MS,
+  )
+
+  it(
     'refuses to create a worktree when the repo has no commits yet',
     async () => {
       repoDir = await createTempRepoWithoutCommit()

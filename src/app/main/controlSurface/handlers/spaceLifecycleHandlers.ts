@@ -39,6 +39,24 @@ function createDefaultGitPort(approvedWorkspaces: ApprovedWorkspaceStore): Space
   }
 }
 
+/**
+ * Members of the archived Spaces the record did not save (windows closed without a snapshot); null
+ * when it keeps no Space members. Records keep only members that were nodes when archived (the
+ * Worker's builder and the GUI's loaded state both drop dangling ids), so each one counted here
+ * was a window that space archive listed.
+ */
+function closedWithoutSnapshot(record: {
+  nodes?: { id: string }[]
+  spaces?: { nodeIds?: string[] }[]
+}): number | null {
+  if (!record.spaces?.length) {
+    return null
+  }
+  const saved = new Set((record.nodes ?? []).map(node => node.id))
+  const members = new Set(record.spaces.flatMap(space => space.nodeIds ?? []))
+  return [...members].filter(id => !saved.has(id)).length
+}
+
 /** space.listArchived: the records space.archive saved, as the app's archive window lists them. */
 async function listSpaceArchives(
   store: PersistenceStore,
@@ -60,6 +78,7 @@ async function listSpaceArchives(
       name: record.space.name,
       archivedAt: record.archivedAt,
       nodes: record.nodes?.length ?? 0,
+      closed: closedWithoutSnapshot(record),
       branch: record.git?.branch ?? null,
       pullRequest: record.git?.pullRequest?.number ?? null,
     }))

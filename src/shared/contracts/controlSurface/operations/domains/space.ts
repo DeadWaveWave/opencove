@@ -4,8 +4,10 @@ import { spaceUpdateInput, normalizeSpaceUpdateInput } from '../spaceUpdateInput
 import {
   normalizeSpaceArchiveInput,
   normalizeSpaceMoveInput,
+  normalizeSpaceNearReference,
   spaceArchiveInput,
   spaceMoveInput,
+  spaceNearReference,
 } from '../spaceLifecycleInput'
 import { normalizeBootstrapInput } from '../workspaceBootstrapNormalize'
 import { defineOperation } from '../defineOperation'
@@ -123,17 +125,22 @@ export const spaceCreateOperation = defineOperation({
       .boolean()
       .optional()
       .describe('Accept a wrapping rectangle that newly overlaps a sibling space'),
+    near: spaceNearReference
+      .optional()
+      .describe('Place beside this root space or root-canvas node; nodeIds are all moved in'),
     dryRun: z.boolean().optional().describe('Validate and report without saving'),
   }),
-  normalize: ({ nodeIds, allowOverlap, dryRun, ...strings }) => ({
+  normalize: ({ nodeIds, allowOverlap, near, dryRun, ...strings }) => ({
     ...normalizeBootstrapInput(strings),
     ...(nodeIds ? { nodeIds: normalizeNodeIds(nodeIds) } : {}),
     ...(allowOverlap ? { allowOverlap: true } : {}),
+    ...(near ? { near: normalizeSpaceNearReference(near) } : {}),
     ...(dryRun ? { dryRun: true } : {}),
   }),
   errors: [
     'common.invalid_input',
     'node.not_found',
+    'space.not_found',
     'layout.would_overlap',
     'persistence.invalid_state',
     'persistence.io_failed',

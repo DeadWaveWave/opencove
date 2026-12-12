@@ -21,7 +21,7 @@ Options:
   --space <selector>       Only match in this Space
   --project <selector>     Look up in this project
 
-Closes the window, the same as Close in the app; an exited agent is closed too. Terminals are refused: terminal stop ends one. A linked task in progress goes back to todo (task in the result). Replies stay readable by full node ID for 30 days. Close only agents you started or were asked to.
+Closes the window, the same as Close in the app (exited agents too). Terminals are refused (terminal stop). A linked task in progress goes back to todo: run task done first if it is finished. Replies stay readable by full ID for 30 days. Close only agents you started or were asked to.
 
 Result: {changed, nodeId, sessionId, closed, runtimeCleanup, session, task, dryRun, requiresIncludingSelf}
 
@@ -108,12 +108,12 @@ More: opencove help output | errors | options
 `;
 
 exports[`documents named-window commands offline: "space" 1`] = `
-"Usage: opencove space create --name <name> [--project <selector>] [--directory <path>] [--move <selector>]... [--allow-overlap] [--dry-run] | --name <name> --in <selector> [--frame <json>] [--move <selector>]... [--dry-run]
+"Usage: opencove space create --name <name> [--project <selector>] [--directory <path>] [--near <selector>] [--move <selector>]... [--allow-overlap] [--dry-run] | --name <name> --in <selector> [--frame <json>] [--move <selector>]... [--dry-run]
 Create a Space, optionally around existing nodes or inside another Space
 
 Examples:
   opencove space create --name Review
-  opencove space create --name Review --move node-123 --move node-456 --dry-run
+  opencove space create --name Triage --near Review --move node-123 --dry-run
   opencove space create --name Notes --in @self --move Progress
   opencove space create --name Migration --directory /workspace/app/migration -q
 
@@ -122,17 +122,18 @@ Options:
   --project <selector>  Target project (default: yours), or narrow the --in lookup
   --directory <path>    Working directory of a top-level Space
   --in <selector>       Create inside this Space
-  --frame <json>        Child boundary {"x","y","width","height"} (default: fits --move); with --in
+  --near <selector>     Place it beside this Space or node
+  --frame <json>        With --in: child boundary {"x","y","width","height"}
   --move <selector>     Node to put inside; repeat for several
   --allow-overlap       Allow wrapping that overlaps a sibling Space
   --dry-run             Report what would change without writing
   -q, --quiet           Print only the new ID
 
-Placement is automatic. With --move it works like Create Space in the app: root-canvas nodes are wrapped where they are, nodes in other Spaces are moved in, and what is in the way is pushed aside (pushed). --directory must be an existing absolute directory inside the project folder (default: the folder itself). With --in the child inherits the parent directory, fits inside the parent (which grows as needed) and --move takes only members of that parent.
+--move works like Create Space in the app: root-canvas nodes are wrapped in place, others moved in, and what is in the way pushed aside (pushed); with --near all are moved in beside it. --directory must be in the project folder (default: the folder); worktree create gives a Space its own branch. With --in the child inherits the parent directory, fits in the parent (which grows) and --move takes only its members.
 
-Result: {id, changed, name, projectId, parentSpaceId, rect, directoryPath, movedNodeIds, wrappedNodeIds, pushed, dryRun, warnings}
+Result: {id, changed, name, projectId, parentSpaceId, rect, directoryPath, movedNodeIds, wrappedNodeIds, pushed, grown, placement, dryRun, warnings}
 
-More: opencove help selectors | output | dry-run | errors | options
+More: opencove help selectors | placement | output | dry-run | errors | options
 "
 `;
 
@@ -173,7 +174,7 @@ exports[`error golden texts (TTY=false) 1`] = `
 ",
   "not running": "{"error":{"code":"context.unreachable","retryable":false,"message":"OpenCove is not running for profile /tmp/opencove-test/profile-a.","hint":"Start the OpenCove app, or start a Worker with the next command. Use --user-data <dir> to target another profile.","next":["opencove worker start"],"details":{"profiles":["/tmp/opencove-test/profile-a"],"running":[]}}}
 ",
-  "unknown command": "{"error":{"code":"cli.usage","retryable":false,"message":"\\"opencove nodes list\\" is not a command. Nouns are singular: the command is \\"opencove node list\\". Nothing was changed.","next":["opencove node list"]}}
+  "unknown command": "{"error":{"code":"cli.usage","retryable":false,"message":"\\"opencove nodes rm\\" is not a command. Nouns are singular: nodes are removed with \\"opencove node delete\\". Nothing was changed.","next":["opencove node delete --node Progress --dry-run","opencove node delete --node Progress"]}}
 ",
   "unknown option": "{"error":{"code":"cli.usage","retryable":false,"message":"Unknown option --frobnicate for \\"opencove node list\\".","hint":"The next command lists its options.","next":["opencove node list --help"]}}
 ",
@@ -190,8 +191,9 @@ exports[`error golden texts (TTY=true) 1`] = `
   hint: Start the OpenCove app, or start a Worker with the next command. Use --user-data <dir> to target another profile.
   next: opencove worker start
 ",
-  "unknown command": "error[cli.usage]: "opencove nodes list" is not a command. Nouns are singular: the command is "opencove node list". Nothing was changed.
-  next: opencove node list
+  "unknown command": "error[cli.usage]: "opencove nodes rm" is not a command. Nouns are singular: nodes are removed with "opencove node delete". Nothing was changed.
+  next: opencove node delete --node Progress --dry-run
+  next: opencove node delete --node Progress
 ",
   "unknown option": "error[cli.usage]: Unknown option --frobnicate for "opencove node list".
   hint: The next command lists its options.
@@ -253,14 +255,14 @@ Commands:
   ls     List a directory
 
 Shared options:
-  --uri <uri>   Absolute file:// URI (required)
-  --mount <id>  Resolve the URI within this mount
+  --uri <uri>   A file:// URI or path, as [path]
+  --mount <id>  Inside this mount; give its URI (mount list)
 
 Examples:
-  opencove fs read --uri file:///workspace/notes.txt
-  opencove fs write --uri file:///workspace/notes.txt --content-file ./notes.txt
-  opencove fs stat --uri file:///workspace/notes.txt
-  opencove fs ls --uri file:///workspace/
+  opencove fs read notes.txt
+  opencove fs write notes.txt --content-file ./draft.txt
+  opencove fs stat notes.txt
+  opencove fs ls src
 
 Leaf help: opencove fs <command> --help. More: opencove help output | errors | options
 "
@@ -297,6 +299,7 @@ Commands:
   move                      Move nodes into another Space or onto the root canvas
   delete                    Delete canvas nodes, one by one or every match of a filter
   convert                   Turn a note into a task, as the GUI does
+  copy                      Copy a note, task, website, document or folder
 
 Examples:
   opencove node list --kind task
@@ -422,7 +425,7 @@ Commands:
   move     Move a space with everything in it, or nest or un-nest it
   archive  Archive a Space and everything inside it, as Archive in the app does
   list     List the Spaces of a project
-  get      Read one Space with its rectangle, directory and members
+  get      Read one Space: rectangle, directory, members; --git adds branch and changes
 
 Shared options:
   --project <selector>  Target project (default: yours), or narrow the --in lookup
@@ -432,6 +435,7 @@ Examples:
   opencove space create --name Review
   opencove space move --space Review --by 400,0
   opencove space archive --space Review --dry-run
+  opencove worktree create --space Review --base main
 
 Leaf help: opencove space <command> --help. More: opencove help selectors | placement | output | errors | dry-run | options
 "
@@ -459,7 +463,7 @@ exports[`lists real worktree subcommands offline 1`] = `
 
 Commands:
   list           List Git worktrees
-  create         Create a worktree for a space
+  create         Give a Space its own Git worktree and branch
   archive        Remove a Space’s Git worktree; the Space stays and uses the project folder
   rename-branch  Rename the branch of a Space’s worktree
 
@@ -478,7 +482,7 @@ Leaf help: opencove worktree <command> --help. More: opencove help selectors | o
 
 exports[`shows required options and positional arguments in command usage 1`] = `
 "Usage: opencove space get [--space <selector>] [options]
-Read one Space with its rectangle, directory and members
+Read one Space: rectangle, directory, members; --git adds branch and changes
 
 Examples:
   opencove space get Review
@@ -486,12 +490,12 @@ Examples:
 
 Options:
   --space <selector>    Target Space (required outside OpenCove)
-  --git                 Add git: branch, changed files and pull request (extra reads)
+  --git                 Add branch, changes and pull request (Git reads)
   --project <selector>  Look up in this project
 
-rect is {x,y,width,height} in canvas coordinates, or null when no geometry is saved; boundary describes the Space’s access scope.
+rect is {x,y,width,height} in canvas coordinates, or null if never saved; boundary describes the Space’s access scope.
 
-Result: {projectId, activeSpaceId, space{id, name, directoryPath, targetMountId, parentSpaceId, boundary, rect, sortOrder, nodeIds, nodes, projectId, nodeCount, git}}; -o table
+Result: {projectId, space{id, name, directoryPath, targetMountId, parentSpaceId, boundary, rect, sortOrder, nodeIds, nodes, projectId, nodeCount, git}}; -o table
 
 More: opencove help selectors | output | errors | options
 "

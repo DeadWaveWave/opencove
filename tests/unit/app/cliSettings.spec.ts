@@ -189,3 +189,25 @@ it('keeps the Worker next commands and offers the best candidate for an unknown 
   })
   expect(f.requests.some(r => r.id === 'settings.set')).toBe(false)
 })
+
+it('a long settings table names the narrower reads; a short one and JSON add nothing', async () => {
+  const row = (i: number) => ({ key: `setting${i}`, value: i, access: 'write', title: `S ${i}` })
+  const long = settingsFixture()
+  long.values['settings.list'] = {
+    revision: 1,
+    total: 21,
+    settings: Array.from({ length: 21 }, (_, i) => row(i)),
+  }
+  expect(await run(['settings', 'list', '-o', 'table'], long.io)).toBe(0)
+  expect(long.out().trimEnd().split('\n').at(-1)).toBe(
+    '21 settings · narrower: opencove settings list agent, or --section canvas',
+  )
+  const short = settingsFixture()
+  short.values['settings.list'] = { revision: 1, total: 2, settings: [row(1), row(2)] }
+  expect(await run(['settings', 'list', 'font', '-o', 'table'], short.io)).toBe(0)
+  expect(short.out().trimEnd().split('\n').at(-1)).toMatch(/^setting2 /)
+  const json = settingsFixture()
+  json.values['settings.list'] = long.values['settings.list']
+  expect(await run(['settings', 'list'], json.io)).toBe(0)
+  expect(JSON.parse(json.out()).settings).toHaveLength(21)
+})

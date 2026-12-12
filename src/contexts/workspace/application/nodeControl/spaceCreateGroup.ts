@@ -2,7 +2,7 @@ import { createAppError } from '../../../../shared/errors/appError'
 import type { PushedBystander } from '../../../../shared/contracts/dto/workspaceBootstrap'
 import { shellWord } from '../../../../shared/utils/shellWord'
 import { planCreateSpacePushAway } from '../../domain/spaceCreatePushAway'
-import { computeSpaceRectFromNodes } from '../../domain/workspaceSpaceLayout'
+import { computeSpaceRectFromNodes, SPACE_NODE_PADDING } from '../../domain/workspaceSpaceLayout'
 import { planNodeMove } from './nodeControlMove'
 import { pushedBystanders } from './nodePlacementPushAway'
 import {
@@ -37,6 +37,12 @@ export function planSpaceGroup(options: {
   space: NodeControlSpace
   nodeIds: string[]
   allowOverlap?: boolean
+  /**
+   * The Space was placed beside an anchor (`near`) and sized for the nodes: every node is moved
+   * in, root-canvas ones too, keeping their layout. What is in the way is pushed aside first, so
+   * the nodes never land in a Space they do not belong to.
+   */
+  placedNear?: boolean
 }): SpaceGroupPlan {
   const { workspace, nodeIds } = options
   for (const nodeId of nodeIds) {
@@ -49,6 +55,9 @@ export function planSpaceGroup(options: {
   }
   const memberOf = (nodeId: string) =>
     workspace.spaces.some(space => space.nodeIds.includes(nodeId))
+  if (options.placedNear) {
+    return planNearGroup({ ...options, space: { ...options.space, nodeIds: [] } })
+  }
   const wrappedNodeIds = nodeIds.filter(nodeId => !memberOf(nodeId))
   const movedNodeIds = nodeIds.filter(memberOf)
   const wrapped = workspace.nodes.filter(node => wrappedNodeIds.includes(node.id))
@@ -118,16 +127,66 @@ export function planSpaceGroup(options: {
   }
 }
 
+/**
+ * `planSpaceGroup` for a Space placed beside an anchor: push bystanders out of the empty Space
+ * (the nodes to move in are not bystanders and stay put), then move every node in, keeping their
+ * layout, at the Space's padded top-left corner. Automatic placement: the guard only warns.
+ */
+function planNearGroup(options: {
+  state: NodeControlAppState
+  workspace: NodeControlWorkspace
+  space: NodeControlSpace
+  nodeIds: string[]
+}): SpaceGroupPlan {
+  const { workspace, nodeIds, space } = options
+  const moving = new Set(nodeIds)
+  const pushedAway = pushAwayFromNewSpace(
+    { ...workspace, spaces: [...workspace.spaces, space] },
+    space.id,
+    moving,
+  )
+  let state = replaceNodeControlWorkspace(options.state, pushedAway)
+  const rect = space.rect!
+  if (nodeIds.length) {
+    state = planNodeMove(state, {
+      nodeIds,
+      to: { kind: 'space', spaceId: space.id },
+      placement: {
+        kind: 'at',
+        x: rect.x + SPACE_NODE_PADDING,
+        y: rect.y + SPACE_NODE_PADDING,
+      },
+      allowOverlap: true,
+    }).state
+  }
+  const grouped = state.workspaces.find(candidate => candidate.id === workspace.id)!
+  const after = pushAwayFromNewSpace(grouped, space.id)
+  state = replaceNodeControlWorkspace(state, after)
+  const warnings = guardNodeLayout({ before: workspace, after, explicit: false })
+  return {
+    state,
+    space: after.spaces.find(candidate => candidate.id === space.id)!,
+    wrappedNodeIds: [],
+    movedNodeIds: [...nodeIds],
+    pushed: pushedBystanders(workspace, after, space.id, moving),
+    warnings,
+  }
+}
+
 function pushAwayFromNewSpace(
   workspace: NodeControlWorkspace,
   spaceId: string,
+  /** Nodes that are not in the way: they are about to move into the new Space. */
+  excludeNodeIds: ReadonlySet<string> = new Set(),
 ): NodeControlWorkspace {
   const plan = planCreateSpacePushAway({
     spaces: workspace.spaces,
-    nodes: workspace.nodes.map(node => ({
-      id: node.id,
-      rect: { ...node.position, width: node.width, height: node.height },
-    })),
+    nodes: workspace.nodes
+      .filter(node => !excludeNodeIds.has(node.id))
+      .map(node => ({
+        id: node.id,
+        rect: { ...node.position, width: node.width, height: node.height },
+      })),
     newSpaceId: spaceId,
   })
   const spaces = workspace.spaces.map(space => {

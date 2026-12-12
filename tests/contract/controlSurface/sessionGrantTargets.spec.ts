@@ -274,6 +274,29 @@ describe.each(Object.keys(FOREIGN))('%s', id => {
   })
 })
 
+it('refuses space.create in its own project beside an anchor in another project', async () => {
+  for (const near of [
+    { kind: 'space', spaceId: 'f-space' },
+    { kind: 'node', nodeId: 'f-note' },
+  ]) {
+    const payload = { projectId: 'own', name: 'Triage', near }
+    expect(
+      await setup()('space.create', payload, 'collaborator'),
+      JSON.stringify(near),
+    ).toMatchObject({
+      ok: false,
+      error: { code: 'common.forbidden', details: { reason: 'project_mismatch' } },
+    })
+    const ownNear =
+      near.kind === 'space'
+        ? { kind: 'space', spaceId: 'o-space' }
+        : { kind: 'node', nodeId: 'o-note' }
+    expect(
+      await setup()('space.create', { ...payload, near: ownNear }, 'collaborator'),
+    ).toMatchObject({ ok: true, value: 'reached' })
+  }
+})
+
 it('says what a person can do, not Operator, when it is unknown whether the caller hosts an agent', async () => {
   const surface = createControlSurface()
   installGrantTargetGuard(surface, async () => ({

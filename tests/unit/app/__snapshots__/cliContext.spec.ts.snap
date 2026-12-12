@@ -54,9 +54,9 @@ Examples:
 Options:
   --tree  Show who holds each agent slot, its work state and how to stop it
 
-In an OpenCove terminal caller is session-grant (scope interact); with a desktop token, bearer (admin). IDs are null without a session identity. controlLevel is collaborator or operator (opencove help errors). canvasReachable: false means this terminal runs on another Worker than its canvas: canvas and agent commands are refused there, files and Git work. lineageQuota is how many more agents your tree may start; idle agents count.
+In an OpenCove terminal caller is session-grant (scope interact); with a desktop token, bearer (admin). IDs are null without a session identity. access says what your level allows. canvasReachable: false means this terminal runs on another Worker than its canvas: canvas and agent commands are refused there, files and Git work. lineageQuota is how many more agents your tree may start; idle agents count.
 
-Result: {caller, scope, projectId, spaceId, nodeId, sessionId, lineageQuota, canvasReachable, controlLevel, controlLevelSetting, tree}
+Result: {caller, scope, projectId, spaceId, nodeId, sessionId, lineageQuota, canvasReachable, controlLevel, controlLevelSetting, access, tree}
 
 More: opencove help output | errors | options
 "

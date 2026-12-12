@@ -49,8 +49,8 @@ opencove node delete --node node-123
 ```
 
 Record the real `node.id` from the create result, change only nodes this run created, and clean
-up in reverse order. `canvas focus` with `delivered: false` means no window received it, not that
-the node operation failed. Do not start real agent sessions unless the task names the provider,
+up in reverse order. `canvas focus` with `delivered: false` means no window received it (warning `no_window`
+and a stderr notice), not that the node operation failed. Do not start real agent sessions unless the task names the provider,
 model and directory.
 
 ## Lifecycle and report

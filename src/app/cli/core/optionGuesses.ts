@@ -14,9 +14,22 @@ const crossNoun: Readonly<Record<string, readonly string[]>> = {
   prompt: ['text', 'message', 'requirement'],
   message: ['text', 'prompt'],
   requirement: ['text', 'prompt'],
+  content: ['text', 'requirement', 'prompt'],
+  body: ['text', 'requirement', 'prompt'],
+  description: ['requirement', 'text'],
+  msg: ['message', 'text', 'prompt'],
   dir: ['path', 'directory'],
   directory: ['path'],
   folder: ['path', 'directory'],
+  cwd: ['directory', 'path'],
+  // The filter is --state on nodes, agents and terminals and --status on tasks.
+  state: ['status'],
+  status: ['state'],
+  colour: ['color'],
+  cmd: ['command'],
+  dest: ['to'],
+  destination: ['to'],
+  into: ['to'],
   // A kind's own name for a node target, used on a command whose target is --node.
   task: ['node'],
   note: ['node'],
@@ -25,6 +38,10 @@ const crossNoun: Readonly<Record<string, readonly string[]>> = {
   website: ['node'],
 }
 const confirmations = new Set(['force', 'yes', 'y'])
+/** Options that mean another option with a value on one command (--mine: "made by me"). */
+const impliedOptions: Readonly<
+  Record<string, Readonly<Record<string, readonly [string, string]>>>
+> = { 'activity list': { mine: ['node', '@self'] } }
 
 function declaredFor(name: string, declared: readonly string[], command?: Command): string[] {
   const candidates =
@@ -40,21 +57,37 @@ function declaredFor(name: string, declared: readonly string[], command?: Comman
   return declared.filter(option => editDistance(name, option) <= (name.length > 4 ? 2 : 1))
 }
 
-/** The caller's command with one option token replaced (or removed), for "next". */
-function corrected(argv: readonly string[], flag: string, replacement?: string) {
+/**
+ * The caller's command with one option token replaced (or removed), for "next". A replacement
+ * with a value (`--node @self`) replaces a flag together with its true|false word.
+ */
+function corrected(argv: readonly string[], flag: string, replacement?: string, value?: string) {
   const at = argv.findIndex(arg => arg === flag || arg.startsWith(`${flag}=`))
   if (at === -1) {
     return undefined
   }
   const words = [...argv]
   const inline = words[at].slice(flag.length)
-  if (replacement) {
+  if (replacement && value === undefined) {
     words[at] = `${replacement}${inline}`
   } else {
     const valued = !inline && (words[at + 1] === 'true' || words[at + 1] === 'false')
-    words.splice(at, valued ? 2 : 1)
+    words.splice(at, valued ? 2 : 1, ...(replacement ? [replacement, value!] : []))
   }
   return ['opencove', ...words.map(shellWord)].join(' ')
+}
+
+/** The value written with an option: after `=`, or the next word when it is not an option. */
+function valueOf(argv: readonly string[], flag: string): string | undefined {
+  const at = argv.findIndex(arg => arg === flag || arg.startsWith(`${flag}=`))
+  if (at === -1) {
+    return undefined
+  }
+  if (argv[at] !== flag) {
+    return argv[at].slice(flag.length + 1)
+  }
+  const following = argv[at + 1]
+  return following === undefined || following.startsWith('-') ? undefined : following
 }
 
 /**
@@ -79,6 +112,14 @@ export function unknownOptionError(
       projectWideCommand(argv, ['all'], env.OPENCOVE_ENV === '1' ? '@self' : null),
     ])
   }
+  if (path.length && name === 'dry-run') {
+    // Agents assume a preview everywhere: say which commands have one, never send the rest.
+    usage(
+      `${context} has no dry run; commands that remove, close, move or bulk-change have one (opencove help options).`,
+      'The next command lists the commands that take --dry-run.',
+      ['opencove help dry-run'],
+    )
+  }
   if (path.length && confirmations.has(name)) {
     const next = corrected(argv, flag)
     usage(
@@ -91,11 +132,27 @@ export function unknownOptionError(
       next ? [next] : help,
     )
   }
-  const candidates = flag.startsWith('--') ? declaredFor(name, declared, command) : []
-  if (candidates.length === 1) {
-    const next = path.length ? corrected(argv, flag, `--${candidates[0]}`) : undefined
+  const implied = impliedOptions[path.join(' ')]?.[name]
+  if (implied && declared.includes(implied[0])) {
+    const next = corrected(argv, flag, `--${implied[0]}`, implied[1])
     usage(
-      `Unknown option ${flag} for ${context}: use --${candidates[0]}.`,
+      `Unknown option ${flag} for ${context}: use --${implied.join(' ')}.`,
+      next ? 'The next command uses it.' : hint,
+      next ? [next] : help,
+    )
+  }
+  const candidates = flag.startsWith('--') ? declaredFor(name, declared, command) : []
+  // Among several near options, a value from one's fixed list says which was meant.
+  const value = valueOf(argv, flag)
+  const holding = candidates.filter(candidate => {
+    const choices = command?.options?.[candidate]?.choices
+    return value !== undefined && Array.isArray(choices) && choices.includes(value)
+  })
+  const meant = candidates.length === 1 ? candidates : holding.length === 1 ? holding : []
+  if (meant.length) {
+    const next = path.length ? corrected(argv, flag, `--${meant[0]}`) : undefined
+    usage(
+      `Unknown option ${flag} for ${context}: use --${meant[0]}.`,
       next ? 'The next command uses it.' : hint,
       next ? [next] : help,
     )

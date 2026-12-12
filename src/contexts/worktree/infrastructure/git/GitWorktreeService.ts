@@ -357,9 +357,14 @@ export async function createGitWorktree(input: CreateGitWorktreeInput): Promise<
     throw new Error(normalizeOptionalText(result.stderr) ?? 'git worktree add failed')
   }
 
+  // The commit the new worktree is on, as `worktree list` reports it; null only if Git cannot say.
+  const head = await runGit(['rev-parse', 'HEAD'], comparableWorktreePath, {
+    intent: 'observation',
+  })
+
   return {
     path: comparableWorktreePath,
-    head: null,
+    head: head.exitCode === 0 ? normalizeOptionalText(head.stdout) : null,
     branch: branchName,
   }
 }

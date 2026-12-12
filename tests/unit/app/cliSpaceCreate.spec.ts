@@ -190,6 +190,8 @@ it.each(['Main', 'space-', '@self', space.id])(
       projectId: project.id,
       parentSpaceId: space.id,
       movedNodeIds: [node.id],
+      pushed: [],
+      grown: [],
     })
   },
 )
@@ -512,6 +514,8 @@ it('supports --dry-run for a child space with the same result shape', async () =
     parentSpaceId: space.id,
     projectId: project.id,
     movedNodeIds: [],
+    pushed: [],
+    grown: [],
     dryRun: true,
     warnings: [],
   })

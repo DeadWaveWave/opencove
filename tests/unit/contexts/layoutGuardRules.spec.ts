@@ -106,17 +106,28 @@ describe('space update --grow grows each side as far as it can', () => {
     const plan = planSpaceUpdate(f.workspace(), { spaceId: 'space', grow: 500 })
     expect(plan.space.rect).toEqual({ x: -500, y: -500, width: 1876, height: 1676 })
     expect(plan.grown).toEqual({ left: 500, top: 500, right: 376, bottom: 376 })
-    expect(plan.growLimitedBy).toEqual([
-      { side: 'right', kind: 'space', id: 'other', name: 'Review' },
-      { side: 'bottom', kind: 'node', id: 'r1', name: 'Progress' },
+    expect(plan.limitedBy).toEqual([
+      {
+        side: 'right',
+        wanted: 500,
+        got: 376,
+        by: { kind: 'space', id: 'other', name: 'Review', distance: 400 },
+      },
+      {
+        side: 'bottom',
+        wanted: 500,
+        got: 376,
+        by: { kind: 'node', id: 'r1', name: 'Progress', distance: 400 },
+      },
     ])
     expect(plan.warnings).toEqual(['grow_limited'])
   })
 
-  it('grows uniformly with no obstacle and reports nothing extra', () => {
+  it('grows uniformly with no obstacle and reports no limit', () => {
     const plan = planSpaceUpdate(fixture().workspace(), { spaceId: 'space', grow: 100 })
     expect(plan.space.rect).toEqual({ x: -100, y: -100, width: 1200, height: 1000 })
-    expect(plan.grown).toBeUndefined()
+    expect(plan.grown).toEqual({ left: 100, top: 100, right: 100, bottom: 100 })
+    expect(plan.limitedBy).toEqual([])
     expect(plan.warnings).toEqual([])
   })
 
@@ -130,30 +141,22 @@ describe('space update --grow grows each side as far as it can', () => {
     expect(plan.warnings).toEqual(['space_overlap', 'grow_limited'])
   })
 
-  it('refuses when no side can grow, leading with a move that works as written', () => {
+  it('changes nothing when no side can grow, and reports every limit', () => {
     const f = fixture()
     const w = f.workspace()
     w.nodes.push(note('left', -310, 0), note('top', 0, -210), note('right', 1010, 0))
     w.nodes[2].position = { x: 0, y: 810 }
-    let error: { code: string; details: { reason: string; next: string[] } } | undefined
-    try {
-      planSpaceUpdate(w, { spaceId: 'space', grow: 100 })
-    } catch (caught) {
-      error = caught as typeof error
-    }
-    expect(error).toMatchObject({
-      code: 'layout.would_overlap',
-      details: { reason: 'grow_blocked' },
-    })
-    const next = error!.details.next
-    expect(next).toEqual([
-      'opencove space move --space space --x 2524 --y 0',
-      'opencove space update --space space --grow 100',
+    const plan = planSpaceUpdate(w, { spaceId: 'space', grow: 100 })
+    expect(plan.grown).toEqual({ left: 0, top: 0, right: 0, bottom: 0 })
+    expect(plan.space.rect).toEqual(w.spaces[0].rect)
+    expect(plan.workspace.spaces).toEqual(w.spaces)
+    expect(plan.limitedBy.map(item => [item.side, item.by.id])).toEqual([
+      ['left', 'left'],
+      ['right', 'right'],
+      ['top', 'top'],
+      ['bottom', 'r1'],
     ])
-    // The suggested move is free, and the same grow then succeeds on every side.
-    const moved = planSpaceMove(w, { spaceId: 'space', position: { x: 2524, y: 0 } })
-    const grown = planSpaceUpdate(moved.workspace, { spaceId: 'space', grow: 100 })
-    expect(grown.space.rect).toEqual({ x: 2424, y: -100, width: 1200, height: 1000 })
+    expect(plan.warnings).toEqual(['grow_limited'])
   })
 
   /** Root Spaces P (0,0,1000,1000) and S (1030,0,500,500); child C fills P (12 padding). */
@@ -190,7 +193,19 @@ describe('space update --grow grows each side as far as it can', () => {
   it('grow a full child next to the parent’s sibling → grow_limited, P does not overlap S', () => {
     const plan = planSpaceUpdate(nested(), { spaceId: 'c', grow: 100 })
     expect(plan.grown).toEqual({ left: 100, top: 100, right: 6, bottom: 100 })
-    expect(plan.growLimitedBy).toEqual([{ side: 'right', kind: 'space', id: 's', name: 'S' }])
+    expect(plan.limitedBy).toEqual([
+      {
+        side: 'right',
+        wanted: 100,
+        got: 6,
+        by: {
+          kind: 'parent',
+          id: 'p',
+          name: 'P',
+          by: { kind: 'space', id: 's', name: 'S', distance: 30 },
+        },
+      },
+    ])
     expect(plan.warnings).toEqual(['grow_limited'])
     const p = plan.workspace.spaces.find(space => space.id === 'p')!.rect!
     expect(p.x + p.width).toBe(1006)
@@ -210,8 +225,18 @@ describe('space update --grow grows each side as far as it can', () => {
     const plan = planSpaceUpdate(w, { spaceId: 'g', grow: 100 })
     // P may reach 1050 - 24 = 1026; G's edge stays 2 * 12 inside it.
     expect(plan.grown!.right).toBe(26)
-    expect(plan.growLimitedBy).toEqual([
-      { side: 'right', kind: 'node', id: 'loose', name: 'Loose' },
+    expect(plan.limitedBy).toEqual([
+      {
+        side: 'right',
+        wanted: 100,
+        got: 26,
+        by: {
+          kind: 'parent',
+          id: 'p',
+          name: 'P',
+          by: { kind: 'node', id: 'loose', name: 'Loose', distance: 50 },
+        },
+      },
     ])
     expect(plan.warnings).toEqual(['grow_limited'])
   })
@@ -227,7 +252,7 @@ describe('space update --grow grows each side as far as it can', () => {
     expect(next).toEqual(['opencove space update --space c --width 1100 --allow-overlap'])
   })
 
-  it('puts --allow-overlap last, and only when a sibling Space blocks', () => {
+  it('with allow-overlap a sibling Space no longer limits; nodes still do', () => {
     const f = fixture()
     const w = f.workspace()
     w.nodes.push(note('left', -310, 0), note('top', 0, -210))
@@ -235,14 +260,15 @@ describe('space update --grow grows each side as far as it can', () => {
     w.spaces[1].rect = { x: 1010, y: 0, width: 1000, height: 800 }
     w.nodes[1].position = { x: 1100, y: 100 }
     w.spaces[2].rect = { x: 1450, y: 50, width: 400, height: 300 }
-    let next: string[] = []
-    try {
-      planSpaceUpdate(w, { spaceId: 'space', grow: 100 })
-    } catch (caught) {
-      next = (caught as { details: { next: string[] } }).details.next
-    }
-    expect(next.at(-1)).toBe('opencove space update --space space --grow 100 --allow-overlap')
-    expect(next[0]).toMatch(/^opencove space move --space space --x/)
+    const limited = planSpaceUpdate(w, { spaceId: 'space', grow: 100 })
+    expect(limited.grown).toEqual({ left: 0, top: 0, right: 0, bottom: 0 })
+    expect(limited.limitedBy.find(item => item.side === 'right')?.by).toMatchObject({
+      kind: 'space',
+      id: 'other',
+    })
+    const plan = planSpaceUpdate(w, { spaceId: 'space', grow: 100, allowOverlap: true })
+    expect(plan.grown).toEqual({ left: 0, top: 0, right: 100, bottom: 0 })
+    expect(plan.warnings).toEqual(['space_overlap', 'grow_limited'])
   })
 })
 

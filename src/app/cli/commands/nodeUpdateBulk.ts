@@ -132,7 +132,9 @@ async function updateOne(
     if (!dryRun) {
       progress.commit()
     }
-    return { row: { target: nodeId, ok: true, changed: result.changed, node: summary }, result }
+    const row = { target: nodeId, ok: true, changed: result.changed, node: summary }
+    // What this row replaced; older Workers do not send it.
+    return { row: result.previous ? { ...row, previous: result.previous } : row, result }
   } catch (error) {
     return failed(error, summary)
   }

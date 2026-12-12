@@ -121,6 +121,7 @@ async function undeclaredCommand(invoke: Invoke, input: unknown, error: unknown)
 const mappedCommands: Command[] = [
   defineCommand({
     path: ['plugin', 'guide'],
+    readOnly: true,
     render: pluginOutputs.guide,
     summary: 'Read the plugin development and usage guide',
     connect: false,
