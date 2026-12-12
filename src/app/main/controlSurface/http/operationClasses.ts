@@ -9,12 +9,12 @@ export type OperationId = (typeof CONTROL_SURFACE_OPERATIONS)[number]['id']
  * - `runtime`: processes, files and Git (sessions, terminals, agents, worktrees).
  * - `coordinate`: work between agents (prompts, task claims).
  * - `configure`: what a person can configure in the GUI (plugins, preferences).
- * - `human`: decisions only a person makes (approving folders, endpoints, mounts, Worker and
- *   web access, typing into another session).
+ * - `human`: decisions about the installation (approving folders, endpoints, mounts, Worker and
+ *   web access, typing into another session); the Operator level may make them.
  *
- * Making new plugin code run is human-only too, but whether a plugin call does that depends on its
- * input and the plugin's state (enable vs disable; publishing over an enabled vs a disabled
- * plugin), so those operations are `configure` with a constraint in `sessionGrantPolicy.ts`.
+ * Making new plugin code run needs the Operator level too, but whether a plugin call does that
+ * depends on its input and the plugin's state (enable vs disable; publishing over an enabled vs a
+ * disabled plugin), so those operations are `configure` with a constraint in `sessionGrantPolicy.ts`.
  * - `internal`: OpenCove's own plumbing (sync documents, maintenance, observation, debugging).
  *
  * The record is exhaustive over the operation registry: a new operation without a class fails

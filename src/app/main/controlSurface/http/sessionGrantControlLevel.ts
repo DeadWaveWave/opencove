@@ -209,8 +209,10 @@ const LEVEL_AWARE_OPERATIONS: ReadonlySet<string> = new Set([
  * (`grantTargetGuard.ts`, `node.delete`, `space.archive`).
  */
 export function grantControlMatters(operationId: string): boolean {
+  const requestClass = operationClass(operationId)
   return (
-    operationClass(operationId) === 'configure' ||
+    requestClass === 'configure' ||
+    requestClass === 'human' ||
     LEVEL_AWARE_OPERATIONS.has(operationId) ||
     grantWriteTargets(operationId) !== null
   )

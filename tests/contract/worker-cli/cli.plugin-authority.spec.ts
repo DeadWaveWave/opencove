@@ -29,7 +29,7 @@ function personCli(worker: WorkerFixture, args: string[]) {
   return { code: result.status, stdout: result.stdout, stderr: result.stderr }
 }
 
-test('an operator agent manages a plugin it cannot start; a person enables it', async () => {
+test('an operator agent installs, enables and applies plugins as a person does', async () => {
   test.setTimeout(180_000)
   const plugin = await createCommandPlugin('single')
   const manifestPath = join(plugin.directory, 'opencove.plugin.json')
@@ -64,44 +64,24 @@ test('an operator agent manages a plugin it cannot start; a person enables it', 
             status: string
           }
 
-        // Installed by an agent: present, but its code is not running.
+        // Installed by an operator-level agent: enabled and running at once.
         const installed = await asAgent('install', plugin.directory)
         expect(installed.code, installed.stderr).toBe(0)
         expect(installed.json()).toMatchObject({
           id: plugin.id,
-          enabled: false,
-          status: 'disabled',
-          running: false,
-          waitingFor: 'person',
-          message: expect.stringContaining('Settings → Plugins'),
+          enabled: true,
+          status: 'ready',
+          running: true,
         })
         // The facts to act on come first; the manifest stays in plugin get.
         expect(Object.keys(installed.json())[0]).toBe('changed')
         expect(installed.json()).toMatchObject({ changed: true })
         expect(installed.json()).not.toHaveProperty('commands')
-
-        const notRunning = await asAgent('run', plugin.id, 'inspect')
-        expect(notRunning.code).toBe(1)
-        expect(JSON.parse(notRunning.stderr).error).toMatchObject({
-          message: `Plugin ${plugin.id} is disabled; a person enables it in OpenCove under Settings → Plugins. Nothing was changed.`,
-          details: { reason: 'plugin_disabled', pluginId: plugin.id, requires: 'person' },
-        })
+        expect(await state()).toMatchObject({ enabled: true, status: 'ready' })
 
         const again = await asAgent('install', plugin.directory)
         expect(again.code, again.stderr).toBe(0)
-        expect(again.json()).toMatchObject({ changed: false, waitingFor: 'person' })
-
-        const enable = await asAgent('enable', plugin.id)
-        expect(enable.code).toBe(4)
-        expect(JSON.parse(enable.stderr).error.message).toContain(
-          'only a person can enable a plugin, in OpenCove under Settings → Plugins',
-        )
-        expect(await state()).toMatchObject({ enabled: false })
-
-        // The person enables it.
-        const enabled = personCli(worker, ['plugin', 'enable', plugin.id])
-        expect(enabled.code, enabled.stderr).toBe(0)
-        expect(await state()).toMatchObject({ enabled: true, status: 'ready' })
+        expect(again.json()).toMatchObject({ changed: false, running: true })
 
         const commands = await asAgent('commands', plugin.id)
         expect(commands.code, commands.stderr).toBe(0)
@@ -129,12 +109,9 @@ test('an operator agent manages a plugin it cannot start; a person enables it', 
         const read = await asAgent('prefs', 'get', plugin.id, 'interval')
         expect(read.json()).toMatchObject({ value: 30, type: 'number' })
 
-        // Code changes to an enabled plugin stay with the person.
         const reload = await asAgent('reload', plugin.id)
-        expect(reload.code).toBe(4)
-        expect(JSON.parse(reload.stderr).error.message).toContain(
-          `Disable it first with opencove plugin disable ${plugin.id}`,
-        )
+        expect(reload.code, reload.stderr).toBe(0)
+        expect(await state()).toMatchObject({ enabled: true, status: 'ready' })
 
         const disabled = await asAgent('disable', plugin.id)
         expect(disabled.code, disabled.stderr).toBe(0)
@@ -142,9 +119,21 @@ test('an operator agent manages a plugin it cannot start; a person enables it', 
         expect(await state()).toMatchObject({ enabled: false })
         const disabledAgain = await asAgent('disable', plugin.id)
         expect(disabledAgain.json()).toMatchObject({ changed: false, enabled: false })
+
+        const notRunning = await asAgent('run', plugin.id, 'inspect')
+        expect(notRunning.code).toBe(1)
+        expect(JSON.parse(notRunning.stderr).error).toMatchObject({
+          message: `Plugin ${plugin.id} is disabled; enable it first. Nothing was changed.`,
+          details: { reason: 'plugin_disabled', pluginId: plugin.id },
+          next: [`opencove plugin enable ${plugin.id}`],
+        })
+
         const reloaded = await asAgent('reload', plugin.id)
         expect(reloaded.code, reloaded.stderr).toBe(0)
         expect(await state()).toMatchObject({ enabled: false })
+        const enabled = await asAgent('enable', plugin.id)
+        expect(enabled.code, enabled.stderr).toBe(0)
+        expect(await state()).toMatchObject({ enabled: true, status: 'ready' })
 
         // At the Collaborator level the configure operations name the Operator level.
         const level = personCli(worker, ['settings', 'set', 'agentControlLevel', 'collaborator'])

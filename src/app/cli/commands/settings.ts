@@ -32,7 +32,6 @@ const settingsReasons = new Set([
   'setting_value_not_canonical',
   'missing_setting_value',
   'duplicate_setting',
-  'human_only_setting',
 ])
 
 /**
@@ -311,7 +310,7 @@ export const settingsCommands = [
     summary: 'Find settings by what they do, with their value and what you may do',
     usage: '[<words>...] [options]',
     description:
-      'Best match first for the words. access is about you: write, read (a notice says where a person can allow writes) or person (only a person may change it). settings get shows allowed values and when a change applies. Project and Worker settings are not listed.',
+      'Best match first for the words. access is about you: write, or read (a notice says where to allow writes). settings get shows allowed values and when a change applies. Project and Worker settings are not listed.',
     connect: true,
     operation: 'settings.list',
     requireOperationDiscovery: true,
@@ -440,8 +439,7 @@ export const settingsCommands = [
   defineCommand({
     path: ['settings', 'reset'],
     summary: 'Return one setting to its default',
-    description:
-      'Sets a setting, or one key.entry, back to its default. Human-only settings can only be reset by a person in Settings.',
+    description: 'Sets a setting, or one key.entry, back to its default.',
     connect: true,
     mutation: true,
     operation: 'settings.reset',

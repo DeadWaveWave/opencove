@@ -103,8 +103,8 @@ describe('Agent list and provider detail', () => {
   )
 
   it.each([
-    ['operator', /can also install and configure plugins/],
-    ['collaborator', /cannot change plugins or settings/],
+    ['operator', /can do everything you can do in OpenCove/],
+    ['collaborator', /cannot change plugins or settings, add projects or connections/],
   ] as const)('describes the %s level next to its control', (level, help) => {
     const props = createProps()
     props.settings = { ...props.settings, agentControlLevel: level }

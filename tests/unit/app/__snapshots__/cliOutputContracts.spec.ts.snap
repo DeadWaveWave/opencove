@@ -53,7 +53,7 @@ Reload a plugin from its source
 Examples:
   opencove plugin reload sample
 
-Result: {changed, id, version, enabled, status, running, waitingFor, message, warnings}
+Result: {changed, id, version, enabled, status, running, message, warnings}
 
 More: opencove help output | errors | options
 "

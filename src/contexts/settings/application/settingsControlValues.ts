@@ -12,8 +12,8 @@ export type SettingsCaller =
   | { kind: 'person' }
   | { kind: 'grant'; level: 'collaborator' | 'operator' }
 
-/** What the caller may do: change it, only read it, or ask a person (human-only keys). */
-export type SettingAgentAccess = 'write' | 'read' | 'person'
+/** What the caller may do with a key: change it, or only read it (a collaborator grant). */
+export type SettingAgentAccess = 'write' | 'read'
 
 /** A key, or one declared entry of a map/object key (`customModelByProvider.codex`). */
 export type SettingPath = { key: SettingKey; entry: string | null; descriptor: SettingDescriptor }
@@ -282,28 +282,13 @@ export function allowedSettingValues(path: SettingPath): string {
   }
 }
 
-export function settingAgentAccess(
-  descriptor: SettingDescriptor,
-  caller: SettingsCaller,
-): SettingAgentAccess {
-  if (caller.kind === 'person') {
-    return 'write'
-  }
-  if (descriptor.sensitivity === 'human') {
-    return 'person'
-  }
-  return caller.level === 'collaborator' ? 'read' : 'write'
+/** Every key has the same answer: a person and an operator grant write, a collaborator reads. */
+export function settingAgentAccess(caller: SettingsCaller): SettingAgentAccess {
+  return caller.kind === 'grant' && caller.level === 'collaborator' ? 'read' : 'write'
 }
 
 /** Why a session grant reads but cannot write settings, and where a person changes that. */
 export const COLLABORATOR_SETTINGS_NOTICE = `Agent control is collaborator: settings are read-only for agents. A person can switch it in ${SETTING_SECTION_PAGE.agent} → Permissions → Agent control.`
-
-/** Where a person changes a human-only key, as one sentence. */
-export function humanOnlyNotice(descriptor: SettingDescriptor): string {
-  return descriptor.section === 'internal'
-    ? `Only a person can change this, in the OpenCove app where "${descriptor.title}" is shown.`
-    : `Only a person can change this, in ${SETTING_SECTION_PAGE[descriptor.section]} → ${descriptor.title}.`
-}
 
 function isSet(value: unknown): boolean {
   if (value === null || value === undefined || value === '' || value === false) {
@@ -335,19 +320,4 @@ export function redactSettingValue(
     return { redacted: 'private' }
   }
   return value
-}
-
-export function humanOnlyRefusal(path: SettingPath): Error {
-  const page = SETTING_SECTION_PAGE[path.descriptor.section]
-  const text = settingPathText(path)
-  // Keys without a Settings control are edited where they are used (task editor, role editor).
-  const hint =
-    path.descriptor.section === 'internal'
-      ? `Ask the user to change "${path.descriptor.title}" in the OpenCove app.`
-      : `Ask the user to change "${path.descriptor.title}" in ${page}.`
-  const message = `Only a person can change ${text}. ${hint} Nothing was changed.`
-  return createAppError('common.forbidden', {
-    debugMessage: message,
-    details: { reason: 'human_only_setting', message, key: path.key, page, hint },
-  })
 }

@@ -155,31 +155,39 @@ describe('access is about the caller', () => {
     expect(list).not.toHaveProperty('notice')
   })
 
-  it('an operator writes normal keys and asks a person for human-only keys', async () => {
+  it('an operator writes every key, including keys with human sensitivity', async () => {
     const list = await listSettings(memoryStore(), operator, {})
+    expect(new Set(list.settings.map(row => row.access))).toEqual(new Set(['write']))
     const access = Object.fromEntries(list.settings.map(row => [row.key, row.access]))
-    expect(access).toMatchObject({ uiFontSize: 'write', agentFullAccess: 'person' })
+    expect(access).toMatchObject({
+      uiFontSize: 'write',
+      agentFullAccess: 'write',
+      agentControlLevel: 'write',
+    })
     expect(list).not.toHaveProperty('notice')
   })
 
-  it('a collaborator reads, with one notice naming the reason and the place', async () => {
+  it('a collaborator reads every key, with one notice naming the reason and the place', async () => {
     const list = await listSettings(memoryStore(), collaborator, {})
+    expect(new Set(list.settings.map(row => row.access))).toEqual(new Set(['read']))
     const access = Object.fromEntries(list.settings.map(row => [row.key, row.access]))
-    expect(access).toMatchObject({ uiFontSize: 'read', agentFullAccess: 'person' })
+    expect(access).toMatchObject({ uiFontSize: 'read', agentFullAccess: 'read' })
     expect(list.notice).toBe(
       'Agent control is collaborator: settings are read-only for agents. A person can switch it in Settings → Agent → Permissions → Agent control.',
     )
   })
 
-  it('get of a human-only key names the Settings page where a person changes it', async () => {
-    for (const caller of [operator, collaborator]) {
-      const row = await getSetting(memoryStore(), caller, 'agentFullAccess')
-      expect(row).toMatchObject({
-        access: 'person',
-        page: 'Settings → Agent',
-        notice: 'Only a person can change this, in Settings → Agent → Full Access Mode.',
-      })
-    }
+  it('get of a human-sensitivity key follows the caller, not the key', async () => {
+    const asOperator = await getSetting(memoryStore(), operator, 'agentFullAccess')
+    expect(asOperator).toMatchObject({ access: 'write' })
+    expect(asOperator).not.toHaveProperty('notice')
+    const asCollaborator = await getSetting(memoryStore(), collaborator, 'agentFullAccess')
+    expect(asCollaborator).toMatchObject({
+      access: 'read',
+      page: 'Settings → Agent',
+      notice:
+        'Agent control is collaborator: settings are read-only for agents. A person can switch it in Settings → Agent → Permissions → Agent control.',
+    })
   })
 })
 

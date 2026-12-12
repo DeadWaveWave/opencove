@@ -41,8 +41,8 @@ export type SettingValueType =
 /**
  * Who may read and change a key. `private`: content the person typed; readable by an
  * operator-level agent, never by a collaborator. `secret`: never returned to any session grant
- * (reads show `{set}`). `human`: only a person may change it; `humanRead` then says how reads are
- * redacted.
+ * (reads show `{set}`). `human`: a person or an Operator-level agent may change it, a
+ * collaborator may not; `humanRead` then says how reads are redacted.
  */
 export type SettingSensitivity = 'normal' | 'private' | 'secret' | 'human'
 export type SettingReadClass = Exclude<SettingSensitivity, 'human'>

@@ -122,7 +122,10 @@ export function registerTerminalHandlers(
         }
         return isSelfOrRecordedDescendant(store.nodeLineage, callerNodeId, node.id)
       }
-      const createdTarget = await createdByCaller()
+      // At the Operator level a grant types into any plain terminal, as a person's CLI does.
+      const operator =
+        ctx.requestAuth?.kind === 'session-grant' && ctx.requestAuth.control?.level === 'operator'
+      const createdTarget = operator || (await createdByCaller())
       const decision = decideTerminalSend({
         nodeKind: node.kind,
         sessionRunning: sessionId !== '' && hub.isSessionActive(sessionId),

@@ -55,7 +55,7 @@ function fixture(replies: Record<string, unknown>) {
   return { io, ids, out: () => JSON.parse(out), raw: () => out, err: () => JSON.parse(err).error }
 }
 
-it('leads an install result with what changed and who the plugin waits for, without the manifest', async () => {
+it('leads an install result with what changed and why the plugin is not running, without the manifest', async () => {
   const f = fixture({ 'plugin.install': { ...clock, changed: true } })
   expect(await run(['plugin', 'install', '/srv/plugins/sample-clock'], f.io)).toBe(0)
   const result = f.out()
@@ -67,10 +67,7 @@ it('leads an install result with what changed and who the plugin waits for, with
     enabled: false,
     status: 'disabled',
     running: false,
-    waitingFor: 'person',
-    message: expect.stringContaining(
-      'only a person can enable it, in OpenCove under Settings → Plugins',
-    ),
+    message: expect.stringContaining('opencove plugin enable sample-clock starts it'),
     warnings: [],
   })
 })
@@ -78,7 +75,7 @@ it('leads an install result with what changed and who the plugin waits for, with
 it('reports a repeated install of the same source as unchanged', async () => {
   const f = fixture({ 'plugin.install': { ...clock, changed: false } })
   expect(await run(['plugin', 'install', '/srv/plugins/sample-clock'], f.io)).toBe(0)
-  expect(f.out()).toMatchObject({ changed: false, id: 'sample-clock', waitingFor: 'person' })
+  expect(f.out()).toMatchObject({ changed: false, id: 'sample-clock', running: false })
 })
 
 it('passes the reload next command through when the source changed', async () => {
@@ -126,7 +123,7 @@ it('lists one short row per plugin', async () => {
 it.each([
   [['run', 'sample-clock', 'status'], 'plugin.command.run'],
   [['open', 'sample-clock'], 'plugin.window.open'],
-])('says a disabled plugin waits for a person: plugin %j', async (args, operation) => {
+])('says a disabled plugin must be enabled first: plugin %j', async (args, operation) => {
   const f = fixture({
     [operation]: fail('Plugin is disabled.'),
     'plugin.list': { plugins: [clock] },
@@ -134,9 +131,9 @@ it.each([
   expect(await run(['plugin', ...args], f.io)).toBe(1)
   expect(f.err()).toMatchObject({
     code: 'plugin.operation_failed',
-    message:
-      'Plugin sample-clock is disabled; a person enables it in OpenCove under Settings → Plugins. Nothing was changed.',
-    details: { reason: 'plugin_disabled', pluginId: 'sample-clock', requires: 'person' },
+    message: 'Plugin sample-clock is disabled; enable it first. Nothing was changed.',
+    details: { reason: 'plugin_disabled', pluginId: 'sample-clock' },
+    next: ['opencove plugin enable sample-clock'],
   })
 })
 

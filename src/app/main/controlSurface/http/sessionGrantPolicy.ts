@@ -9,7 +9,6 @@ import {
 } from './sessionGrantLaunchPolicy'
 import { OPERATION_CLASSES, type OperationClass, type OperationId } from './operationClasses'
 import type { SessionGrant } from './sessionGrantRegistry'
-import { checkPluginSetEnabled } from './sessionGrantPluginPolicy'
 export type { OperationId } from './operationClasses'
 export type GrantCheckDeps = {
   readonly grant: SessionGrant
@@ -42,22 +41,6 @@ const runtime = {
   access: 'constrained',
   reason:
     'runtime creation requires admitted local node.create; use opencove node create agent or opencove node create terminal',
-  rejectedFields: {},
-  check: () => {},
-} as const
-
-// New plugin code starts only by a person's decision. The handlers pass the caller's authority into
-// the installation transaction, which judges the plugin's state; these rows document the rule.
-const pluginStaysStopped = {
-  access: 'constrained',
-  reason: 'a plugin an agent installs stays disabled until a person enables it',
-  rejectedFields: {},
-  check: () => {},
-} as const
-const pluginDisabledOnly = {
-  access: 'constrained',
-  reason:
-    'agents may change the code of a disabled plugin only; applying code to an enabled plugin is for a person',
   rejectedFields: {},
   check: () => {},
 } as const
@@ -145,18 +128,6 @@ const SESSION_GRANT_CONSTRAINTS = {
     rejectedFields: {},
     check: () => {},
   },
-  'plugin.setEnabled': {
-    access: 'constrained',
-    reason: 'agents may disable a plugin; only a person enables one, because that starts its code',
-    rejectedFields: {},
-    check: checkPluginSetEnabled,
-  },
-  'plugin.install': pluginStaysStopped,
-  'plugin.git.install': pluginStaysStopped,
-  'plugin.git.update': pluginDisabledOnly,
-  'plugin.git.apply': pluginDisabledOnly,
-  'plugin.reload': pluginDisabledOnly,
-  'plugin.rollback': pluginDisabledOnly,
   'pty.spawn': runtime,
   'pty.spawnInMount': runtime,
   'session.launchAgent': launch,
@@ -164,35 +135,13 @@ const SESSION_GRANT_CONSTRAINTS = {
   'session.spawnTerminal': runtime,
 } as const satisfies Partial<Record<OperationId, ConstrainedRule>>
 
-/** The classes each level may call. `human` and `internal` are never available to a grant. */
+/**
+ * The classes each level may call. The Operator level has every class a person has; `internal`
+ * is never available to a grant.
+ */
 const LEVEL_CLASSES: Record<AgentControlLevel, ReadonlySet<OperationClass>> = {
   collaborator: new Set(['read', 'canvas', 'runtime', 'coordinate']),
-  operator: new Set(['read', 'canvas', 'runtime', 'coordinate', 'configure']),
-}
-
-const settingsPlace = (page: string) => `in OpenCove under Settings → ${page}`
-/** Where a person does each human-only action in the GUI. */
-const HUMAN_PLACES: Partial<Record<OperationId, string>> = {
-  'auth.issueWebSessionTicket': settingsPlace('Worker → Browser Access'),
-  'project.add': 'in OpenCove with Add Project in the Sidebar',
-  'session.writeNode':
-    'by typing in that window; agents send messages with opencove agent prompt, and only a person answers permission prompts and dialogs',
-  'worker.config.get': settingsPlace('Worker → Worker Runtime'),
-  'worker.config.set': settingsPlace('Worker → Worker Runtime'),
-  'worker.shutdown': settingsPlace('Worker → Worker Runtime'),
-  'worker.webAccess.setSecurity': settingsPlace('Worker → Browser Access'),
-  'worker.webAccess.setSettings': settingsPlace('Worker → Browser Access'),
-  'workspace.allocateProjectPlaceholder': 'in OpenCove with Add Project in the Sidebar',
-  'workspace.approveRoot': 'in OpenCove with Add Project in the Sidebar',
-}
-function humanPlace(id: OperationId): string {
-  if (id.startsWith('endpoint.') || id.startsWith('mount.')) {
-    return settingsPlace('Worker → Remote Connections')
-  }
-  if (id.startsWith('plugin.')) {
-    return settingsPlace('Plugins')
-  }
-  return HUMAN_PLACES[id] ?? 'in OpenCove'
+  operator: new Set(['read', 'canvas', 'runtime', 'coordinate', 'configure', 'human']),
 }
 
 const settingsReason = `only the user can change settings; agent permissions are in ${SESSION_GRANT_FULL_ACCESS_PATH}`
@@ -222,16 +171,11 @@ const INTERNAL_REASONS: Partial<Record<OperationId, string>> = {
 function classDenial(id: OperationId, operationClass: OperationClass): GrantRule {
   switch (operationClass) {
     case 'configure':
+    case 'human':
       return {
         access: 'deny',
         requires: 'operator_level',
         reason: `it needs the Operator agent control level; a person can turn it on in ${SESSION_GRANT_CONTROL_LEVEL_PATH}`,
-      }
-    case 'human':
-      return {
-        access: 'deny',
-        requires: 'person',
-        reason: `it requires a human decision: only a person can do this, ${humanPlace(id)}`,
       }
     default:
       return {

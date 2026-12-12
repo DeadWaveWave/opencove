@@ -17,8 +17,6 @@ import {
   COLLABORATOR_SETTINGS_NOTICE,
   allowedSettingValues,
   describeSettingType,
-  humanOnlyNotice,
-  humanOnlyRefusal,
   readSettingPath,
   redactSettingValue,
   resolveSettingPath,
@@ -156,7 +154,7 @@ function effectFields(effect: SettingEffect) {
   return effect === 'live' ? { effect } : { effect, effectNote: SETTING_EFFECT_NOTE[effect] }
 }
 
-/** One sentence when the caller cannot write: a collaborator grant, or a human-only key. */
+/** One sentence when the caller cannot write: a collaborator grant. */
 function callerNotice(caller: SettingsCaller): { notice?: string } {
   return caller.kind === 'grant' && caller.level === 'collaborator'
     ? { notice: COLLABORATOR_SETTINGS_NOTICE }
@@ -188,9 +186,8 @@ function view(
   caller: SettingsCaller,
 ): SettingView {
   const value = settings[descriptor.key as SettingKey]
-  const access = settingAgentAccess(descriptor, caller)
-  const notice =
-    access === 'person' ? { notice: humanOnlyNotice(descriptor) } : callerNotice(caller)
+  const access = settingAgentAccess(caller)
+  const notice = callerNotice(caller)
   return {
     key: descriptor.key,
     title: descriptor.title,
@@ -290,7 +287,6 @@ function refuseNormalizedValue(change: PlannedChange, stored: unknown): never {
 
 function planChanges(
   input: { changes: { key: string; value?: unknown }[] },
-  caller: SettingsCaller,
   reset: boolean,
 ): PlannedChange[] {
   const planned = input.changes.map(change => ({
@@ -300,10 +296,6 @@ function planChanges(
   }))
   const seen = new Set<string>()
   for (const { path } of planned) {
-    // Authority is decided before any read-modify-write.
-    if (caller.kind === 'grant' && path.descriptor.sensitivity === 'human') {
-      throw humanOnlyRefusal(path)
-    }
     const overlap = [...seen].find(
       other =>
         other === path.key ||
@@ -367,10 +359,6 @@ async function commitChanges(
     const adjusted = (Object.keys(SETTINGS_REGISTRY) as SettingKey[]).filter(
       key => !touched.has(key) && !areNormalizedSettingsValuesEqual(nextRecord[key], current[key]),
     )
-    const humanAdjusted = adjusted.find(key => SETTINGS_REGISTRY[key].sensitivity === 'human')
-    if (caller.kind === 'grant' && humanAdjusted) {
-      throw humanOnlyRefusal(resolveSettingPath(humanAdjusted))
-    }
     const alsoChanged = adjusted.map(key => ({
       key,
       value: redactSettingValue(SETTINGS_REGISTRY[key], caller, nextRecord[key]),
@@ -425,11 +413,11 @@ export async function setSettings(
 ): Promise<SettingsWriteResult | SettingsBatchResult> {
   const dryRun = input.dryRun === true
   if ('changes' in input) {
-    return commitChanges(store, caller, planChanges(input, caller, false), dryRun)
+    return commitChanges(store, caller, planChanges(input, false), dryRun)
   }
   const change = { key: input.key, value: input.value }
   return single(
-    await commitChanges(store, caller, planChanges({ changes: [change] }, caller, false), dryRun),
+    await commitChanges(store, caller, planChanges({ changes: [change] }, false), dryRun),
   )
 }
 
@@ -438,7 +426,5 @@ export async function resetSetting(
   caller: SettingsCaller,
   key: string,
 ): Promise<SettingsWriteResult> {
-  return single(
-    await commitChanges(store, caller, planChanges({ changes: [{ key }] }, caller, true)),
-  )
+  return single(await commitChanges(store, caller, planChanges({ changes: [{ key }] }, true)))
 }

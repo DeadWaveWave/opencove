@@ -115,4 +115,4 @@ Exit codes: 0 ok · 1 failed · 2 usage · 3 unreachable · 4 not allowed · 5 o
 - `opencove skill events` — stream agent observations with resumable cursors.
 - `opencove skill web` — website pages, documents and folders on the canvas.
 - `opencove skill configure` — settings and plugins.
-- `opencove skill access` — control levels, what only the user can do, launch rules.
+- `opencove skill access` — control levels, what the Operator level adds, launch rules.

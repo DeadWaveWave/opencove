@@ -78,9 +78,9 @@ for titles on your canvas; IDs such as `node-123` for real IDs.
 | See a Space's branch and changes | `opencove space get --space Review --git` |
 | Watch canvas events | `opencove events --type agent.turn_completed --count 1` |
 
-Done in the app by a person, never by an agent: adding a project, remote Workers and
-mounts, Browser Access, enabling plugins, and the human-only settings. [Agent access](AGENT_ACCESS.md#human-only)
-lists each one and where it is.
+Adding a project, remote Workers and mounts, Browser Access, enabling plugins and the
+sensitive settings need the Operator agent control level. [Agent access](AGENT_ACCESS.md#what-only-the-operator-level-adds)
+lists each one and where a person does it.
 
 ## Conventions
 
@@ -231,8 +231,8 @@ wait is the earlier spelling of `--request-timeout`. See `opencove help waiting`
 ## Who may call what
 
 Inside OpenCove every terminal has its own identity, and an agent's terminal acts at the
-**Agent control level** the user chose: Operator or Collaborator. Some actions are for a
-person only at every level. `opencove whoami` shows your level and
+**Agent control level** the user chose: Operator (the default; everything a person can do in
+the app) or Collaborator (its own project and the work it started). `opencove whoami` shows your level and
 `opencove api ops --fields id,access` what you may call. The rules, the refusals and what
 they do not protect against: [Agent access](AGENT_ACCESS.md).
 

@@ -313,7 +313,7 @@ Every registered operation has exactly one class in `http/operationClasses.ts`
 | `runtime` | Processes, files and Git | `session.launchAgent`, `session.kill`, `filesystem.writeFileText`, `gitWorktree.*`, `worktree.*` |
 | `coordinate` | Work between agents | `agent.prompt`, `task.claim`, `task.release` |
 | `configure` | What a person configures in the GUI | `plugin.install/uninstall`, `plugin.git.install/check`, `plugin.discover`, `plugin.repository.details`, `plugin.preferences.set`, `plugin.storage.set`, `plugin.command.run`, `plugin.window.open`; constrained (see below): `plugin.setEnabled`, `plugin.install`, `plugin.git.install/update/apply`, `plugin.reload`, `plugin.rollback` |
-| `human` | Decisions only a person makes | `project.add`, `workspace.approveRoot`, `workspace.allocateProjectPlaceholder`, `mount.*` writes, `endpoint.*` writes and `endpoint.readDirectory`, `worker.*` except maintenance, `auth.*`, `session.writeNode` |
+| `human` | Decisions about the installation | `project.add`, `workspace.approveRoot`, `workspace.allocateProjectPlaceholder`, `mount.*` writes, `endpoint.*` writes and `endpoint.readDirectory`, `worker.*` except maintenance, `auth.*`, `session.writeNode` |
 | `internal` | OpenCove's own plumbing | `sync.*` writes, `sync.state`, `sync.readWorkspaceStateRaw`, `worker.maintenance.*`, `pty.debugCrashHost`, `session.cleanupUnreferenced`, agent state watchers, `session.prepareOrRevive`, `workspace.ensureDirectory`, `plugin.invoke`, `plugin.host.request`, `plugin.sidebar.items`, `plugin.view.open` |
 
 The person chooses the **agent control level** in Settings → Agent → Permissions → Agent control
@@ -322,34 +322,34 @@ The person chooses the **agent control level** in Settings → Agent → Permiss
 - `collaborator`: `read`, `canvas`, `runtime` and `coordinate`. This is exactly the policy before
   levels existed (`s1d-v5`); every decision is pinned per operation in
   `tests/contract/controlSurface/__snapshots__/sessionGrantDecisions.collaborator.json`.
-- `operator`: also `configure`.
-- `human` and `internal` are never available to a session grant, at any level. No grant can change
-  `agentControlLevel`; only a person can.
+- `operator`: also `configure` and `human`: every operation a person can call.
+- `internal` is never available to a session grant, at any level.
 
-**Plugin code starts only by a person's decision.** A plugin backend runs unsandboxed and starts
-with the Worker, so making new plugin code run is human-only even though the plugin operations are
-`configure`. Whether a call does that depends on its input and the plugin's state, so it is a
-constraint (`SESSION_GRANT_CONSTRAINTS`, `http/sessionGrantPluginPolicy.ts`), not a class: a grant
-may disable but never enable (`plugin.setEnabled` with `enabled: true` is refused with
-`requires: person`); a grant-initiated `plugin.install`/`plugin.git.install` lands disabled; and
-`plugin.git.update/apply`, `plugin.reload` and `plugin.rollback` succeed only while the plugin is
-disabled. The handlers pass `PluginCodeAuthority` into the installation transaction, which judges
-the plugin's state there (`PluginCodeStartRefusedError`), so the state cannot change between check
-and publish. Bearer, Desktop and Web callers keep `mayStartCode: true`. Plugin host calls made by
+The operations whose decision depends on the level are the `configure` and `human` operations and
+the constrained ones below; an Operator-level grant may also write every setting, including
+`agentControlLevel`.
+
+**Plugin code starts only by a person or an Operator-level grant.** A plugin backend runs
+unsandboxed and starts with the Worker, so making new plugin code run needs `mayStartCode`. Whether
+a call does that depends on its input and the plugin's state, so it is a constraint
+(`SESSION_GRANT_CONSTRAINTS`, `http/sessionGrantPluginPolicy.ts`), not a class. The handlers pass
+`PluginCodeAuthority` into the installation transaction, which judges the plugin's state there
+(`PluginCodeStartRefusedError`), so the state cannot change between check and publish. Bearer,
+Desktop, Web and Operator-level callers have `mayStartCode: true`; any other grant has it false, and
+its refusal is `operationClass: configure`, `requires: operator_level`. Plugin host calls made by
 an enabled plugin are not re-checked against the grant that ran its command.
 
 A preview is the one way a disabled plugin's backend starts, so a preview view is refused in the
-same transaction for a caller that may not start code, and `plugin.view.open` is `internal`: only
+same transaction for a caller without `mayStartCode`, and `plugin.view.open` is `internal`: only
 an OpenCove window mounts a plugin view. An agent opens a plugin window with `plugin.window.open`,
 which needs the plugin enabled.
 
 Installing or updating from Git with a build step runs the repository's build script once in the
-Worker, as a command in a terminal the agent opens would run; that is build tooling, not the
-plugin's backend, which stays stopped until a person enables the plugin.
+Worker, as a command in a terminal would run; it needs `mayStartCode`, and a refusal comes before
+anything is cloned.
 
-New installs default to `operator`. A saved settings record that predates the key resolves to
-`collaborator` (compat `settings-agent-control-level-default`); an invalid value never widens
-authority and resolves to `collaborator`.
+Every install defaults to `operator` until a level is chosen in Settings, whether or not its saved
+settings predate the key; an invalid value never widens authority and resolves to `collaborator`.
 
 **Scoping.** The level reaches a grant only when its session hosts an agent at request time on the
 Worker that owns the canvas: the grant's node is an agent node, or a terminal node with a live
@@ -421,16 +421,14 @@ suggests a broader credential. Invalid or revoked credentials return 401. `detai
 | `reason` | `operation_denied` (the operation is not available to this grant), `field_denied` (a constrained launch or prompt field), `canvas_unreachable` (delegated session, see D7), `agent_identity_mismatch` (task mutation without a caller node); target refusals (whose target it is, `GRANT_TARGET_REFUSAL_REASONS` in `src/shared/errors/grantTargetRefusal.ts`): `not_created_by_caller`, `project_mismatch`, `agent_identity_mismatch`, `not_current_holder` |
 | `operationId` | The refused operation |
 | `operationClass` | Its class (on `operation_denied`) |
-| `requires` | Who can do it instead (on `operation_denied`): `operator_level` (a `configure` operation at `collaborator`), `person` (`human`), `opencove` (`internal` or unknown) |
+| `requires` | Who can do it instead (on `operation_denied`): `operator_level` (a `configure` or `human` operation at `collaborator`), `person` (an `admin` operation of neither class, or an unregistered one), `opencove` (`internal` or unknown) |
 | `field` | The refused field (on `field_denied`) |
 | `message` | `<id> is not available to agent terminals: <reason>. Nothing was changed.` |
 
-A `configure` refusal says the operation needs the Operator agent control level and that a person
-can turn it on in Settings → Agent → Permissions → Agent control. When the person already chose
+A `configure` or `human` refusal says the operation needs the Operator agent control level and that
+a person can turn it on in Settings → Agent → Permissions → Agent control. When the person already chose
 Operator but the caller is out of scope (plain terminal, delegated or standalone session), it says
-the level applies only to an agent running on a canvas this Worker owns. A `human` refusal says it
-requires a human decision, only a person can do it, and where in the GUI (for example Settings →
-Worker → Remote Connections, Settings → Plugins, Add Project in the Sidebar).
+the level applies only to an agent running on a canvas this Worker owns.
 
 `system.whoami` returns the actual tier and identity, never credentials. For grant callers it adds
 `controlLevel` (the effective level for this caller and request) and `controlLevelSetting` (the
@@ -465,8 +463,8 @@ These changes stay within the existing process and dependency boundaries: no exe
 
 Invariants:
 
-- **I1** A session grant never authorizes an unregistered, `human` or `internal` operation, and an
-  `admin` operation only as an Operator-level `configure` operation for an agent on this Worker's
+- **I1** A session grant never authorizes an unregistered or `internal` operation, and an
+  `admin` operation only as an Operator-level `configure` or `human` operation for an agent on this Worker's
   canvas.
 - **I2** A grant is valid only while its hosting session exists; kill/exit revokes it, including
   across hosting Worker restarts.

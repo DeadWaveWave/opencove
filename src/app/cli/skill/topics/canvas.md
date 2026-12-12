@@ -109,7 +109,7 @@ titles. Rename later with `node update <node> --title`.
 nodes, and saves a record (`space list --archived`); it cannot be undone from the CLI. Git
 worktrees stay unless `--delete-worktree`. `project remove` removes a project and stops its
 sessions; files stay on disk. Both need the user's request, a `--dry-run` first, and
-`--including-self` when they contain you. Agents cannot `project add`: the user adds projects.
+`--including-self` when they contain you. `project add` needs the Operator level.
 
 ## Give a delegated agent its own worktree
 

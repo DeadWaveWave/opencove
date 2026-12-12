@@ -85,7 +85,7 @@ it.each([
   expect(isGitPluginSource(source)).toBe(git)
 })
 
-it('installs a Git URL through plugin.git.install and reports a plugin waiting for a person', async () => {
+it('installs a Git URL through plugin.git.install and reports a disabled plugin', async () => {
   const f = fixture({
     'plugin.git.install': {
       status: 'installed',
@@ -109,8 +109,7 @@ it('installs a Git URL through plugin.git.install and reports a plugin waiting f
     id: 'sample-clock',
     status: 'disabled',
     running: false,
-    waitingFor: 'person',
-    message: expect.stringContaining('Settings → Plugins'),
+    message: expect.stringContaining('opencove plugin enable sample-clock starts it'),
   })
 })
 

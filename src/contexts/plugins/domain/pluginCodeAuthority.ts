@@ -2,12 +2,12 @@
  * Whether the caller may make new plugin code start running: enabling a plugin, publishing code
  * (install, update, apply, reload, rollback) over a plugin that is enabled, or opening a preview,
  * which starts the plugin's backend even while the plugin is disabled. A plugin backend runs
- * unsandboxed and restarts with the Worker, so only a person may start new code; an agent may still
- * install, update or roll back a plugin that stays disabled.
+ * unsandboxed and restarts with the Worker, so only a person or an Operator-level agent may start
+ * new code.
  */
 export type PluginCodeAuthority = { readonly mayStartCode: boolean }
 
-/** A person (Desktop, Web UI or the Worker bearer token). */
+/** A person (Desktop, Web UI or the Worker bearer token); an Operator-level grant has the same. */
 export const PERSON_PLUGIN_CODE_AUTHORITY: PluginCodeAuthority = { mayStartCode: true }
 
 /** What would have started the code: publishing over an enabled plugin, or a preview. */
@@ -21,8 +21,8 @@ export class PluginCodeStartRefusedError extends Error {
   ) {
     super(
       start === 'preview'
-        ? `A preview of plugin ${pluginId} starts its code; only a person can open one.`
-        : `Plugin ${pluginId} is enabled; only a person can start new code for it.`,
+        ? `A preview of plugin ${pluginId} starts its code; opening one needs the Operator level.`
+        : `Plugin ${pluginId} is enabled; starting new code for it needs the Operator level.`,
     )
     this.name = 'PluginCodeStartRefusedError'
   }
@@ -79,7 +79,7 @@ export interface PluginBuildRequest {
 export class PluginBuildRefusedError extends Error {
   constructor(readonly request: PluginBuildRequest) {
     super(
-      `This plugin needs a build step (${request.build.kind} run ${request.build.script}); only a person may run build scripts.`,
+      `This plugin needs a build step (${request.build.kind} run ${request.build.script}); running build scripts needs the Operator level.`,
     )
     this.name = 'PluginBuildRefusedError'
   }

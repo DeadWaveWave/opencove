@@ -8,7 +8,10 @@ import type { GetNodeResult } from '../../src/shared/contracts/dto/nodeControl'
 export const projectId = 'task-notes-project'
 export const taskId = 'task-notes-review'
 export const noteId = 'task-notes-results'
-export async function taskNotesApp(root: string) {
+export async function taskNotesApp(
+  root: string,
+  settings: { agentControlLevel?: 'operator' | 'collaborator' } = {},
+) {
   const workspace = join(root, 'project')
   await mkdir(workspace)
   const stub = await writeLineageAgentStub(root)
@@ -31,7 +34,7 @@ export async function taskNotesApp(root: string) {
   const launched = await launchApp(options)
   await seedWorkspaceState(launched.window, {
     activeWorkspaceId: projectId,
-    settings: { agentFullAccess: false, language: 'en' },
+    settings: { agentFullAccess: false, language: 'en', ...settings },
     workspaces: [
       {
         id: projectId,

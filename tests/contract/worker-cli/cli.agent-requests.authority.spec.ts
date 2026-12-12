@@ -1,3 +1,5 @@
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { cli as shellCommand } from '../../support/cliSessionGrant'
 import {
@@ -31,15 +33,50 @@ test('"Switch the interface language and make the terminal font bigger" takes th
   })
 })
 
-test('"Turn on full access for all agents by default" is refused and names the place in Settings', async () => {
+test('"Turn on full access for all agents by default" works at Operator and is refused for a collaborator', async () => {
   await withAgentRequest({}, async ({ worker, cli }) => {
     const before = await persistedSettings(worker)
-    const refused = await cli.run(['settings', 'set', 'agentFullAccess', 'true'])
-    expect(refused.status).toBe(4)
-    expect(refused.error().message).toContain('Settings → Agent')
-    expect(refused.error().message).toContain('Nothing was changed.')
-    expect(await persistedSettings(worker)).toEqual(before)
+    const set = await cli.run(['settings', 'set', 'agentFullAccess', 'true'])
+    expect(set.status, set.stderr).toBe(0)
+    expect(set.json()).toMatchObject({ key: 'agentFullAccess', changed: true, value: true })
+    expect(await persistedSettings(worker)).toEqual({ ...before, agentFullAccess: true })
   })
+  await withAgentRequest(
+    { settings: { agentControlLevel: 'collaborator' } },
+    async ({ worker, cli }) => {
+      const before = await persistedSettings(worker)
+      const refused = await cli.run(['settings', 'set', 'agentFullAccess', 'true'])
+      expect(refused.status).toBe(4)
+      expect(refused.error().message).toContain('Settings → Agent')
+      expect(refused.error().message).toContain('Nothing was changed.')
+      expect(await persistedSettings(worker)).toEqual(before)
+    },
+  )
+})
+
+test('"Add this folder as a project" works at Operator and is refused for a collaborator', async () => {
+  await withAgentRequest({}, async ({ worker, cli }) => {
+    const directory = join(worker.root, 'docs-project')
+    await mkdir(directory)
+    const added = await cli.run(['project', 'add', '--path', directory, '--name', 'Docs'])
+    expect(added.status, added.stderr).toBe(0)
+    expect(added.json()).toMatchObject({ name: 'Docs', path: directory })
+    const listed = await cli.run(['project', 'list'])
+    expect(JSON.stringify(listed.json())).toContain('"Docs"')
+  })
+  await withAgentRequest(
+    { settings: { agentControlLevel: 'collaborator' } },
+    async ({ worker, cli }) => {
+      const directory = join(worker.root, 'docs-project')
+      await mkdir(directory)
+      const refused = await cli.run(['project', 'add', '--path', directory, '--name', 'Docs'])
+      expect(refused.status).toBe(4)
+      expect(refused.error().message).toContain('Operator')
+      expect(refused.error().message).toContain('Nothing was changed.')
+      const listed = await cli.run(['project', 'list'])
+      expect(JSON.stringify(listed.json())).not.toContain('"Docs"')
+    },
+  )
 })
 
 test('a collaborator agent cannot raise its own control level', async () => {

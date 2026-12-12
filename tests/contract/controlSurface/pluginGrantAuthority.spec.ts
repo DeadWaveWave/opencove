@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { sessionGrantAccess } from '../../../src/app/main/controlSurface/http/sessionGrantAuthorization'
+import { pluginCodeAuthority } from '../../../src/app/main/controlSurface/http/sessionGrantPluginPolicy'
 import { createControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
 import { createControlSurfaceHttpServerContext } from '../../../src/app/main/controlSurface/controlSurfaceHttpServerContext'
 import { SessionGrantRegistry } from '../../../src/app/main/controlSurface/http/sessionGrantRegistry'
@@ -20,8 +21,26 @@ import { git } from '../../../src/contexts/plugins/infrastructure/pluginGitComma
 const operator = { level: 'operator', setting: 'operator' } as const
 const collaborator = { level: 'collaborator', setting: 'collaborator' } as const
 
+describe('pluginCodeAuthority', () => {
+  const grant = new SessionGrantRegistry(() => true).issue({
+    projectId: 'p',
+    spaceId: 's',
+    nodeId: 'n',
+    sessionId: 'session',
+  }).grant
+
+  it.each([
+    ['a person', { kind: 'bearer' }, true],
+    ['an operator grant', { kind: 'session-grant', grant, control: operator }, true],
+    ['a collaborator grant', { kind: 'session-grant', grant, control: collaborator }, false],
+    ['a grant without control', { kind: 'session-grant', grant }, false],
+  ] as const)('%s: mayStartCode=%s', (_name, auth, expected) => {
+    expect(pluginCodeAuthority(auth as RequestAuth)).toEqual({ mayStartCode: expected })
+  })
+})
+
 describe('plugin decisions by control level', () => {
-  // [operation, collaborator, operator]. Constrained rows are judged again by the handler.
+  // [operation, collaborator, operator]
   it.each([
     ['plugin.list', 'allowed', 'allowed'],
     ['plugin.details', 'allowed', 'allowed'],
@@ -36,13 +55,13 @@ describe('plugin decisions by control level', () => {
     ['plugin.command.run', 'denied', 'allowed'],
     ['plugin.window.open', 'denied', 'allowed'],
     ['plugin.preferences.set', 'denied', 'allowed'],
-    ['plugin.install', 'denied', 'constrained'],
-    ['plugin.git.install', 'denied', 'constrained'],
-    ['plugin.setEnabled', 'denied', 'constrained'],
-    ['plugin.git.update', 'denied', 'constrained'],
-    ['plugin.git.apply', 'denied', 'constrained'],
-    ['plugin.reload', 'denied', 'constrained'],
-    ['plugin.rollback', 'denied', 'constrained'],
+    ['plugin.install', 'denied', 'allowed'],
+    ['plugin.git.install', 'denied', 'allowed'],
+    ['plugin.setEnabled', 'denied', 'allowed'],
+    ['plugin.git.update', 'denied', 'allowed'],
+    ['plugin.git.apply', 'denied', 'allowed'],
+    ['plugin.reload', 'denied', 'allowed'],
+    ['plugin.rollback', 'denied', 'allowed'],
     ['plugin.host.request', 'denied', 'denied'],
     ['plugin.invoke', 'denied', 'denied'],
     // Only an OpenCove window mounts a plugin view; a preview view starts the plugin's backend.
@@ -129,17 +148,13 @@ function harness() {
   return { call, manager, service, enabled }
 }
 
-const personRefusal = {
-  ok: false,
-  error: {
-    code: 'common.forbidden',
-    details: {
-      reason: 'operation_denied',
-      requires: 'person',
-      message: expect.stringContaining('Settings → Plugins'),
-    },
-  },
-}
+const harnessGrant = () =>
+  new SessionGrantRegistry(() => true).issue({
+    projectId: 'p',
+    spaceId: 's',
+    nodeId: 'n',
+    sessionId: 'session',
+  }).grant
 const operatorRefusal = {
   ok: false,
   error: { code: 'common.forbidden', details: { requires: 'operator_level' } },
@@ -167,66 +182,53 @@ afterEach(async () => {
 describe('who may start plugin code', { timeout: 30_000 }, () => {
   it.each([
     ['bearer', 'plugin.install', true],
-    ['operator', 'plugin.install', false],
+    ['operator', 'plugin.install', true],
     ['bearer', 'plugin.git.install', true],
-    ['operator', 'plugin.git.install', false],
+    ['operator', 'plugin.git.install', true],
   ] as const)('%s %s: lands enabled=%s', async (caller, id, expectEnabled) => {
     const { call, enabled } = harness()
     const payload = id === 'plugin.install' ? { directory: local } : { repository, ref: 'main' }
     const result = await call(caller, id, payload)
     expect(result.ok).toBe(true)
     expect(await enabled()).toBe(expectEnabled)
-    // A grant-initiated install never starts plugin code.
     expect(started).toEqual(expectEnabled ? ['version-one'] : [])
   })
 
-  it('refuses a Git build step for an operator before cloning, with the commands to do it by hand', async () => {
-    const { call, enabled } = harness()
-    const build = { kind: 'npm', script: 'build', outputDirectory: 'dist' }
-    const result = await call('operator', 'plugin.git.install', {
-      repository,
-      ref: 'main',
-      directory: 'plugins/clock',
-      build,
-    })
-    expect(result).toEqual({
-      __opencoveControlEnvelope: true,
-      ok: false,
-      error: {
-        code: 'common.forbidden',
-        debugMessage: expect.any(String),
-        details: {
-          reason: 'operation_denied',
-          operationId: 'plugin.git.install',
-          operationClass: 'human',
-          requires: 'person',
-          message:
-            'This plugin needs a build step (npm run build); OpenCove runs build scripts only for a person. Build it in your own terminal and install the built directory, or ask the user to install it in Settings → Plugins. Nothing was installed.',
-          next: [
-            `git clone ${repository} remote`,
-            'git -C remote checkout main',
-            'npm --prefix remote/plugins/clock ci --ignore-scripts',
-            'npm --prefix remote/plugins/clock run build',
-            'opencove plugin install remote/plugins/clock/dist',
-          ],
-        },
-      },
-    })
+  it('refuses a Git build step for a grant without operator control before cloning, with the commands to do it by hand', async () => {
+    const { service, enabled } = harness()
+    const build = { kind: 'npm', script: 'build', outputDirectory: 'dist' } as const
+    await expect(
+      service.install(
+        { repository, ref: 'main', directory: 'plugins/clock', build },
+        pluginCodeAuthority({
+          kind: 'session-grant',
+          grant: harnessGrant(),
+          control: collaborator,
+        }),
+      ),
+    ).rejects.toMatchObject({ name: 'PluginBuildRefusedError' })
     expect(await enabled()).toBeUndefined()
     // Refused before anything was cloned.
     await expect(readFile(join(root, 'profile', 'plugins', 'git'))).rejects.toMatchObject({
       code: 'ENOENT',
     })
+  })
 
-    // A person's install reaches the build itself (here it stops at the missing lockfile).
-    const person = await call('bearer', 'plugin.git.install', { repository, ref: 'main', build })
-    expect(person).toMatchObject({
-      ok: true,
-      value: {
-        status: 'failed',
-        error: 'A frozen dependency lockfile is required for source builds.',
-      },
-    })
+  it('lets an operator and a person reach the Git build step', async () => {
+    const { call } = harness()
+    const build = { kind: 'npm', script: 'build', outputDirectory: 'dist' }
+    for (const caller of ['operator', 'bearer'] as const) {
+      // Here the build stops at the missing lockfile.
+      expect(
+        await call(caller, 'plugin.git.install', { repository, ref: 'main', build }),
+      ).toMatchObject({
+        ok: true,
+        value: {
+          status: 'failed',
+          error: 'A frozen dependency lockfile is required for source builds.',
+        },
+      })
+    }
   })
 
   it.each(['plugin.install', 'plugin.git.install'] as const)(
@@ -243,8 +245,8 @@ describe('who may start plugin code', { timeout: 30_000 }, () => {
     // [caller, initially enabled, requested, outcome]
     ['bearer', false, true, 'ok'],
     ['bearer', true, false, 'ok'],
-    ['operator', false, true, 'person'],
-    ['operator', true, true, 'person'],
+    ['operator', false, true, 'ok'],
+    ['operator', true, true, 'ok'],
     ['operator', true, false, 'ok'],
     ['operator', false, false, 'ok'],
     ['collaborator', true, false, 'operator_level'],
@@ -265,8 +267,9 @@ describe('who may start plugin code', { timeout: 30_000 }, () => {
       if (outcome === 'ok') {
         expect(result.ok).toBe(true)
         expect(await enabled()).toBe(requested)
+        expect(started).toEqual(requested && !initially ? ['version-one'] : [])
       } else {
-        expect(result).toMatchObject(outcome === 'person' ? personRefusal : operatorRefusal)
+        expect(result).toMatchObject(operatorRefusal)
         expect(await enabled()).toBe(initially)
         expect(started).toEqual([])
       }
@@ -275,7 +278,7 @@ describe('who may start plugin code', { timeout: 30_000 }, () => {
 
   it.each([
     ['bearer', true, 'ok'],
-    ['operator', true, 'person'],
+    ['operator', true, 'ok'],
     ['operator', false, 'ok'],
     ['collaborator', false, 'operator_level'],
   ] as const)('local plugin.reload as %s (enabled=%s): %s', async (caller, initially, outcome) => {
@@ -288,7 +291,7 @@ describe('who may start plugin code', { timeout: 30_000 }, () => {
       expect(result.ok).toBe(true)
       expect(started).toEqual(initially ? ['version-two'] : [])
     } else {
-      expect(result).toMatchObject(outcome === 'person' ? personRefusal : operatorRefusal)
+      expect(result).toMatchObject(operatorRefusal)
       expect(started).toEqual([])
     }
     expect(await enabled()).toBe(initially)
@@ -296,7 +299,7 @@ describe('who may start plugin code', { timeout: 30_000 }, () => {
 
   it.each([
     ['bearer', true, 'ok'],
-    ['operator', true, 'person'],
+    ['operator', true, 'ok'],
     ['operator', false, 'ok'],
     ['collaborator', false, 'operator_level'],
   ] as const)(
@@ -323,7 +326,7 @@ describe('who may start plugin code', { timeout: 30_000 }, () => {
         expect((await manager.list())[0].revision).toBe(installed.plugin!.revision)
         expect(started.length > 0).toBe(initially)
       } else {
-        const refusal = outcome === 'person' ? personRefusal : operatorRefusal
+        const refusal = operatorRefusal
         expect(update).toMatchObject(refusal)
         expect(reload).toMatchObject(refusal)
         expect(rollback).toMatchObject(refusal)
@@ -361,7 +364,7 @@ describe('who may start plugin code', { timeout: 30_000 }, () => {
     },
   )
 
-  it('applies a prepared candidate as an operator only while the plugin is disabled', async () => {
+  it('applies a prepared candidate to an enabled plugin as an operator', async () => {
     const { call, service, manager, enabled } = harness()
     await service.install({ repository })
     const source = (await service.inspect(pkg.id)).sourceDirectory
@@ -376,15 +379,29 @@ describe('who may start plugin code', { timeout: 30_000 }, () => {
     started = []
 
     expect(
-      await call('operator', 'plugin.git.apply', { candidateId: conflict.candidateId }),
-    ).toMatchObject(personRefusal)
+      await call('collaborator', 'plugin.git.apply', { candidateId: conflict.candidateId }),
+    ).toMatchObject(operatorRefusal)
     expect((await manager.list())[0].revision).toBe(before)
-    // The refused candidate is not marked failed: a person can still apply it.
-    expect((await service.inspect(pkg.id)).candidates).toMatchObject([
-      { id: conflict.candidateId, status: 'conflict' },
-    ])
-    expect(started).toEqual([])
+    expect(
+      await call('operator', 'plugin.git.apply', { candidateId: conflict.candidateId }),
+    ).toMatchObject({ ok: true })
+    expect((await manager.list())[0].revision).not.toBe(before)
     expect(await enabled()).toBe(true)
+  })
+
+  it('refuses a grant without operator control inside the installation transaction', async () => {
+    const { manager, enabled } = harness()
+    await manager.install(local)
+    const authority = pluginCodeAuthority({
+      kind: 'session-grant',
+      grant: harnessGrant(),
+      control: collaborator,
+    })
+    await manager.setEnabled(pkg.id, false)
+    await expect(manager.setEnabled(pkg.id, true, authority)).rejects.toMatchObject({
+      name: 'PluginCodeStartRefusedError',
+    })
+    expect(await enabled()).toBe(false)
   })
 
   it('lets an operator disable and uninstall a running plugin', async () => {

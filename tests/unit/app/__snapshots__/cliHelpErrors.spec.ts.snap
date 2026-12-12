@@ -89,7 +89,7 @@ More: opencove help selectors | placement | output | errors | options
 
 exports[`documents named-window commands offline: "project" 1`] = `
 "Usage: opencove project add --path <dir> [options]
-Add a local directory as a project (a person only)
+Add a local directory as a project
 
 Examples:
   opencove project add --path /workspace/app --name App
@@ -99,7 +99,7 @@ Options:
   --name <name>  Project name (default: the directory name)
   -q, --quiet    Print only the new ID
 
-The path must be an existing absolute directory on the Worker; a project at the same path is reused. Agents cannot add projects: ask the user to add it in OpenCove.
+The path must be an existing absolute directory on the Worker; a project at the same path is reused. Needs the Operator agent control level.
 
 Result: {id, name, path, defaultSpace}
 
@@ -319,16 +319,16 @@ Commands:
   guide                 Read the plugin development and usage guide
   list                  List installed plugins with their state
   details               Read a plugin's manifest, README and status
-  install               Install a plugin from a directory or Git; only a person can enable it
+  install               Install a plugin from a directory or Git
   reload                Reload a plugin from its source
   uninstall             Uninstall a plugin
-  enable                Enable a plugin: starts its code; only a person can, in Settings → Plugins
+  enable                Enable a plugin: starts its code
   disable               Disable a plugin and stop its code
-  install-git           Install a plugin from a Git repository (= install <git-url>; a person only)
+  install-git           Install a plugin from a Git repository (= install <git-url>)
   source                Show a plugin's source directory and Git history
   check                 Check a Git plugin for an update
   update                Prepare a plugin update for plugin apply
-  apply                 Apply a prepared update (to an enabled plugin: a person only)
+  apply                 Apply a prepared update
   rollback              Restore a previous plugin revision
   discover              Find plugins to install
   run                   Run a command an enabled plugin declares
@@ -348,7 +348,7 @@ exports[`lists real project subcommands offline 1`] = `
 "Usage: opencove project <command> [options]
 
 Commands:
-  add     Add a local directory as a project (a person only)
+  add     Add a local directory as a project
   get     Show one project: path, Space and node counts, mounts
   rename  Rename a project in OpenCove; the folder on disk keeps its name
   remove  Remove a project from OpenCove and stop its sessions, as Remove project does

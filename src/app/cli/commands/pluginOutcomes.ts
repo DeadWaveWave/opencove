@@ -3,9 +3,6 @@ import { CliError } from '../core/errors'
 import { editDistance } from '../core/suggestions'
 import { commandLine } from '../core/shellWord'
 
-/** Where a person enables plugins and applies their code in the GUI. */
-export const PLUGIN_SETTINGS_PLACE = 'in OpenCove under Settings → Plugins'
-
 type Invoke = (id: OperationId, payload: unknown) => Promise<unknown>
 type Manifest = {
   id?: unknown
@@ -29,7 +26,7 @@ function manifestOf(result: unknown): Manifest {
 
 /**
  * What a plugin mutation changed, then the state the caller acts on: whether the code runs and,
- * when it does not, who it waits for. The manifest stays in `plugin get <id>`.
+ * when it does not, why. The manifest stays in `plugin get <id>`.
  */
 export function pluginChange(result: unknown): Record<string, unknown> {
   const plugin = manifestOf(result)
@@ -46,8 +43,7 @@ export function pluginChange(result: unknown): Record<string, unknown> {
       ? {}
       : plugin.enabled === false
         ? {
-            waitingFor: 'person',
-            message: `Not running: plugin ${String(plugin.id)} is disabled; only a person can enable it, ${PLUGIN_SETTINGS_PLACE}.`,
+            message: `Not running: plugin ${String(plugin.id)} is disabled; ${commandLine('opencove', 'plugin', 'enable', String(plugin.id))} starts it.`,
           }
         : plugin.status !== undefined
           ? { message: `Not running: ${String(plugin.error ?? plugin.status)}.` }
@@ -133,10 +129,11 @@ export async function explainPluginFailure(
     return new CliError(
       'plugin.operation_failed',
       1,
-      `Plugin ${pluginId} is disabled; a person enables it ${PLUGIN_SETTINGS_PLACE}. Nothing was changed.`,
+      `Plugin ${pluginId} is disabled; enable it first. Nothing was changed.`,
       undefined,
-      { reason: 'plugin_disabled', pluginId, requires: 'person' },
+      { reason: 'plugin_disabled', pluginId },
       error.debugMessage,
+      [commandLine('opencove', 'plugin', 'enable', pluginId)],
     )
   }
   if (plugin.status !== 'ready') {

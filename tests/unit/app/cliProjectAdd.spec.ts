@@ -27,39 +27,45 @@ it.each([[], ['--name', 'New name']])(
   },
 )
 
-it.each([false, true])('presents policy refusal as a final human decision (TTY=%s)', async tty => {
-  const f = identityFixture()
-  f.io.stderr.isTTY = tty
-  let stderr = ''
-  f.io.stderr.write = s => {
-    stderr += s
-  }
-  f.fetch.mockImplementationOnce(
-    async () =>
-      new Response(
-        JSON.stringify({
-          ok: false,
-          error: {
-            code: 'common.forbidden',
-            details: {
-              reason: 'operation_denied',
-              operationId: 'project.add',
-              message:
-                'project.add is not available to agent terminals: this action requires a human decision in OpenCove.',
+it.each([false, true])(
+  "presents the policy refusal in the Worker's own words (TTY=%s)",
+  async tty => {
+    const f = identityFixture()
+    f.io.stderr.isTTY = tty
+    let stderr = ''
+    f.io.stderr.write = s => {
+      stderr += s
+    }
+    f.fetch.mockImplementationOnce(
+      async () =>
+        new Response(
+          JSON.stringify({
+            ok: false,
+            error: {
+              code: 'common.forbidden',
+              details: {
+                reason: 'operation_denied',
+                operationId: 'project.add',
+                operationClass: 'human',
+                requires: 'operator_level',
+                message:
+                  'project.add is not available to agent terminals: it needs the Operator agent control level; a person can turn it on in Settings → Agent → Permissions → Agent control. Nothing was changed.',
+              },
             },
-          },
-        }),
-        { status: 403 },
-      ),
-  )
-  expect(await run(['project', 'add', '--path', '/repo'], f.io)).toBe(4)
-  expect(f.out()).toBe('')
-  expect(stderr).toContain('requires a human decision in OpenCove')
-  expect(stderr).toContain('Ask the user to add the project in OpenCove')
-  // The envelope's retryable:false is fine; the message and hint must not suggest retrying.
-  expect(stderr.replace(/"retryable":false/g, '')).not.toMatch(/retry/i)
-  expect(f.fetch).toHaveBeenCalledTimes(1)
-})
+          }),
+          { status: 403 },
+        ),
+    )
+    expect(await run(['project', 'add', '--path', '/repo'], f.io)).toBe(4)
+    expect(f.out()).toBe('')
+    expect(stderr).toContain('it needs the Operator agent control level')
+    expect(stderr).toContain('Settings → Agent → Permissions → Agent control')
+    expect(stderr).toContain('Nothing was changed.')
+    // The envelope's retryable:false is fine; the message and hint must not suggest retrying.
+    expect(stderr.replace(/"retryable":false/g, '')).not.toMatch(/retry/i)
+    expect(f.fetch).toHaveBeenCalledTimes(1)
+  },
+)
 
 it('preserves unrelated authorization failures', async () => {
   const f = identityFixture(false)
@@ -75,7 +81,7 @@ it('preserves unrelated authorization failures', async () => {
   )
   expect(await run(['project', 'add', '--path', '/repo'], f.io)).toBe(4)
   expect(f.error().message).toBe('The control token is invalid or has been revoked.')
-  expect(f.error().message).not.toContain('human decision')
+  expect(f.error().message).not.toContain('Operator')
 })
 
 it.each([[], ['--path', '  '], ['--path', '/repo', '--name', ' ']])(

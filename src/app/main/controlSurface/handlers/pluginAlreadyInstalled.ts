@@ -21,10 +21,10 @@ export function pluginAlreadyInstalled(
  */
 export function alreadyInstalledRefusal(
   pluginId: string,
-  personMustReload: boolean,
+  needsOperator: boolean,
 ): OpenCoveAppError {
-  const reason = personMustReload
-    ? `Plugin ${pluginId} is already installed with different code or from another source. Reload applies source changes, and because the plugin is enabled only a person can reload it, in OpenCove under Settings → Plugins; or disable it first. Nothing was changed.`
+  const reason = needsOperator
+    ? `Plugin ${pluginId} is already installed with different code or from another source. Reload applies source changes, and because the plugin is enabled, reloading it needs the Operator agent control level. Nothing was changed.`
     : `Plugin ${pluginId} is already installed with different code or from another source. Reload applies source changes. Nothing was changed.`
   return createAppError('plugin.operation_failed', {
     params: { reason },
@@ -32,9 +32,7 @@ export function alreadyInstalledRefusal(
     details: {
       reason: 'plugin_already_installed',
       pluginId,
-      next: personMustReload
-        ? [`opencove plugin disable ${pluginId}`, `opencove plugin reload ${pluginId}`]
-        : [`opencove plugin reload ${pluginId}`],
+      next: [`opencove plugin reload ${pluginId}`],
     },
   })
 }

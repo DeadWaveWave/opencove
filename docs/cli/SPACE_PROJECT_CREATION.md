@@ -80,9 +80,9 @@ stdout empty and are never automatically retried. If an older Worker reports
 success without details, the CLI asks you to inspect the existing result rather
 than repeat the creation command.
 
-**Agents cannot add projects.** A terminal session grant receives exit 4 with a
-human-decision error. Ask the user to add the project in OpenCove. This refusal is
-final; do not retry with another credential.
+**Adding a project needs the Operator agent control level.** An agent at Collaborator, and
+any plain terminal's session grant, receives exit 4 (`details.requires: "operator_level"`) and
+nothing is changed. This refusal is final for that session; do not retry with another credential.
 
 ## Place nodes in Spaces
 
@@ -180,7 +180,7 @@ returns `{changed, revision, id, name, previousName, warnings}`. The same name s
 `changed: false` and writes nothing. The folder on disk is not renamed.
 
 `project remove` does what Remove project does in OpenCove. The project, its Spaces and nodes leave
-the canvas and its task templates and roles are dropped (the two per-project human-only settings
+the canvas and its task templates and roles are dropped (the two per-project settings
 maps; see [Agent access](AGENT_ACCESS.md)). Terminal and agent sessions are stopped, except an agent
 whose Claude session OpenCove manages, as in the app. Files on disk, project mounts and approved
 folders are never touched, so `scope.mounts` lists mounts that stay behind. Removing the last

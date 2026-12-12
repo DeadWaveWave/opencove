@@ -66,7 +66,7 @@ test('"Run the tests in Broken" when the terminal cannot start: nothing is creat
   )
 })
 
-test('"Install the clock plugin again from Git" is refused like a directory install and leaves no copy', async () => {
+test('"Install the clock plugin again from Git" is refused like a directory install and leaves no copy; a build step runs', async () => {
   await withAgentRequest({}, async ({ worker, cli }) => {
     const plugin = join(worker.root, 'clock')
     await mkdir(plugin)
@@ -117,20 +117,12 @@ test('"Install the clock plugin again from Git" is refused like a directory inst
     }
     expect(await artifacts()).toEqual(published)
 
-    // A build step runs repository scripts: only for a person, refused before any clone.
+    // A build step runs repository scripts at Operator: it starts, and fails here without a lockfile.
     const build = await cli.run(['plugin', 'install', repository, '--build', 'npm'])
-    expect(build.status, build.stderr).toBe(4)
+    expect(build.status, build.stderr).toBe(1)
     expect(build.error()).toMatchObject({
-      code: 'common.forbidden',
-      message: expect.stringMatching(
-        /^This plugin needs a build step \(npm run build\);.*Nothing was installed\.$/,
-      ),
-      next: [
-        expect.stringMatching(/^git clone .*clock\.git clock$/),
-        'npm --prefix clock ci --ignore-scripts',
-        'npm --prefix clock run build',
-        'opencove plugin install clock',
-      ],
+      code: 'plugin.failed',
+      details: { error: 'A frozen dependency lockfile is required for source builds.' },
     })
     expect(await artifacts()).toEqual(published)
   })

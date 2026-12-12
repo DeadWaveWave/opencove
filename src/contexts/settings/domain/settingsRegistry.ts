@@ -29,8 +29,9 @@ import type {
 } from './settingsRegistry.types'
 
 /**
- * Keys only a person may change. Listing a key that `AgentSettings` gains later (the agent
- * control level) makes its descriptor fail to compile unless it is classified `human`.
+ * Keys a collaborator may not change (a person or an Operator-level agent may). Listing a key
+ * that `AgentSettings` gains later (the agent control level) makes its descriptor fail to
+ * compile unless it is classified `human`.
  */
 type HumanOnlySettingKey = Extract<
   keyof AgentSettings,
