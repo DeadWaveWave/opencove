@@ -42,8 +42,7 @@ At Collaborator these are refused with exit 4, "Nothing was changed." and the pl
 user can raise the level. Tell the user and stop; a refusal is not a reason to try another
 route. At Operator they are allowed; act only as the user asked.
 
-- Adding projects and approving folders; remote connections, mounts, Worker runtime and browser
-  access (Settings → Worker).
+- Adding projects and approving folders; remote connections and mounts (Settings → Worker).
 - Enabling plugins, applying code to an enabled one, running a repository's build script.
 - Settings of every kind: the control level, Full Access Mode, provider environment and
   executables, quick commands, task templates, the guidance agents receive and others. Secret
@@ -51,6 +50,9 @@ route. At Operator they are allowed; act only as the user asked.
 - Typing into a terminal the user opened, and raw input to any window (`session.writeNode`
   through `api call`). Another agent's dialog is still the user's to answer unless the user
   told you to answer it.
+
+Refused at every level: the Worker's own runtime (its configuration, shutdown, Browser Access,
+web session tickets). The user manages it in Settings → Worker.
 
 ## Starting agents and terminals
 

@@ -78,9 +78,10 @@ for titles on your canvas; IDs such as `node-123` for real IDs.
 | See a Space's branch and changes | `opencove space get --space Review --git` |
 | Watch canvas events | `opencove events --type agent.turn_completed --count 1` |
 
-Adding a project, remote Workers and mounts, Browser Access, enabling plugins and the
-sensitive settings need the Operator agent control level. [Agent access](AGENT_ACCESS.md#what-only-the-operator-level-adds)
-lists each one and where a person does it.
+Adding a project, remote Workers and mounts, enabling plugins and the sensitive settings need
+the Operator agent control level. [Agent access](AGENT_ACCESS.md#what-only-the-operator-level-adds)
+lists each one and where a person does it. The Worker's own runtime (its configuration,
+shutdown and Browser Access) stays in Settings → Worker at every level.
 
 ## Conventions
 

@@ -3,11 +3,15 @@
  * nothing, and canvas edits that only add or change content. The list is explicit and static so the
  * main process does not load the CLI command registry; a unit test pins it against that registry.
  *
- * Nothing here deletes, archives, stops, restarts, converts or clears, starts a process, touches
+ * Nothing here deletes, archives, stops, restarts, converts or clears, starts a process, writes
  * files, or changes preferences, plugins or endpoints. Kinds that start a process or load a page
  * are listed one by one (`node create note`), never as a bare `node create`, because a rule also
  * covers every longer command line that starts with its words. `node copy` re-creates a window
  * from one already on the canvas; a copied website opens the address its source already shows.
+ *
+ * The file commands are not listed, but a rule covers a command's options too: a text option's
+ * file form (`--text-file <path>`, `--requirement-file <path>`) has the CLI read that file as the
+ * user, and `node create document` opens a file as a window.
  */
 export const CLAUDE_PREALLOWED_COMMAND_PATHS: readonly string[] = [
   // Queries

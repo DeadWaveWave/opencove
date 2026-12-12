@@ -12,14 +12,14 @@ desktop or Worker token) is not limited by anything on this page.
 You choose it in **Settings → Agent → Permissions → Agent control**.
 
 - **Operator** (the default) = an agent may do everything a person can do in the app, in any
-  project.
+  project, except manage [the Worker's own runtime](#what-only-the-operator-level-adds).
 - **Collaborator** = an agent:
   - ends or restarts only windows it started, or that an agent it started began (its own
     creation tree);
   - writes only in its own project;
   - has no `configure` operations (settings, plugins, `project rename|remove`) and no
     [`human`](#what-only-the-operator-level-adds) operations (adding projects, remote
-    connections, the Worker, Browser Access).
+    connections, mounts, typing into another session).
 
 How the Collaborator rules apply:
 
@@ -136,15 +136,18 @@ the same in the app:
 | --- | --- |
 | Add a project or approve a folder | Add Project in the Sidebar |
 | Remote Workers, endpoints and mounts | Settings → Worker → Remote Connections |
-| Worker configuration and shutdown | Settings → Worker → Worker Runtime |
-| Browser Access and web session tickets | Settings → Worker → Browser Access |
 | Enable a plugin, apply code to an enabled plugin | Settings → Plugins |
 | Type into a terminal a person opened | That window |
 | Agent control level | Settings → Agent → Permissions → Agent control |
 | Full Access Mode | Settings → Agent → Providers → Permissions → Full Access Mode |
 | Every other setting | Its Settings page; `opencove settings get <key>` names it |
 
-No action is reserved for a person. To keep agents out of everything in this table, choose
+One area stays outside every level: the Worker's own runtime (Worker configuration and
+shutdown, Browser Access and web session tickets). The Worker serves those operations to the
+OpenCove app and to a person's own CLI (the Worker token), never to an OpenCove terminal's
+credential or a browser session, so an agent at any level is refused and told where a person
+manages them (Settings → Worker).
+Nothing else is reserved for a person. To keep agents out of everything in this table, choose
 Collaborator; an agent at that level cannot raise it.
 
 Two things are the same at every level. Agents never read `secret` settings, and
@@ -169,9 +172,13 @@ Details: [Plugins](PLUGINS.md).
 
 Claude Code agents start with the CLI's read-only queries and non-destructive canvas edits
 pre-allowed (62 `Bash(opencove <command>:*)` rules), so they do not ask permission for them.
-Deletes, archives, stops, process starts, settings, plugins and file reads are not pre-allowed;
-they go through your own Claude Code permission mode. The list is in
-`src/contexts/agent/infrastructure/providers/claude-code/claudePreallowedCommands.ts`.
+Deletes, archives, stops, process starts, settings, plugins and the file commands
+(`opencove fs`) are not pre-allowed; they go through your own Claude Code permission mode. The
+list is in `src/contexts/agent/infrastructure/providers/claude-code/claudePreallowedCommands.ts`.
+
+A rule covers a command's options too. A text option's file form (`--text-file <path>`,
+`--requirement-file <path>`) has the CLI read that file as you, so a pre-allowed note or task
+edit can put the text of a file you can read on the canvas without a prompt.
 
 ## Protecting the agent's own work
 

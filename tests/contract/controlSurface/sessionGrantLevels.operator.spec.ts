@@ -9,6 +9,7 @@ import {
 import {
   OPERATION_CLASSES,
   operationClass,
+  servedToAppOnly,
 } from '../../../src/app/main/controlSurface/http/operationClasses'
 import { createControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
 import { createControlSurfaceHttpServerContext } from '../../../src/app/main/controlSurface/controlSurfaceHttpServerContext'
@@ -79,12 +80,12 @@ describe('operator level', () => {
     const cls = OPERATION_CLASSES[id]
     const local = sessionGrantAccess(id, { tier: 'interact' }, operator)
     const before = sessionGrantAccess(id, { tier: 'interact' }, collaborator)
-    if (cls === 'configure' || cls === 'human') {
-      expect(before.access).toBe('denied')
-      expect(local.access).not.toBe('denied')
-    } else if (cls === 'internal') {
+    if (cls === 'internal' || servedToAppOnly(id)) {
       expect(before.access).toBe('denied')
       expect(local.access).toBe('denied')
+    } else if (cls === 'configure' || cls === 'human') {
+      expect(before.access).toBe('denied')
+      expect(local.access).not.toBe('denied')
     } else {
       expect(local).toEqual(before)
     }
@@ -134,7 +135,10 @@ describe('operator level', () => {
     )
   })
 
-  const humanIds = ids.filter(id => OPERATION_CLASSES[id] === 'human')
+  const humanIds = ids.filter(id => OPERATION_CLASSES[id] === 'human' && !servedToAppOnly(id))
+  const workerRuntimeIds = ids.filter(
+    id => OPERATION_CLASSES[id] !== 'internal' && servedToAppOnly(id),
+  )
   const internalIds = ids.filter(id => OPERATION_CLASSES[id] === 'internal')
 
   it('has human-class operations to cover', () => {
@@ -161,6 +165,42 @@ describe('operator level', () => {
     },
   )
 
+  it('keeps the Worker runtime operations the transport serves to the app alone', () => {
+    expect([...workerRuntimeIds].sort()).toEqual([
+      'auth.issueWebSessionTicket',
+      'worker.config.get',
+      'worker.config.set',
+      'worker.shutdown',
+      'worker.webAccess.setSecurity',
+      'worker.webAccess.setSettings',
+    ])
+    // Every `worker.` operation is either one of these or internal: none is left to a level.
+    for (const id of ids.filter(candidate => candidate.startsWith('worker.'))) {
+      expect(sessionGrantAccess(id, { tier: 'interact' }, operator).access, id).toBe('denied')
+    }
+  })
+
+  it.each(workerRuntimeIds)(
+    'refuses the Worker runtime operation %s at every level and names where a person manages it',
+    id => {
+      for (const control of [operator, collaborator]) {
+        const error = sessionGrantDeniedError(id, { tier: 'interact' }, control)
+        expect(sessionGrantAllowsOperation(id, { tier: 'interact' }, control)).toBe(false)
+        expect(error).toMatchObject({
+          code: 'common.forbidden',
+          details: {
+            reason: 'operation_denied',
+            operationId: id,
+            requires: 'person',
+            message: `${id} is not available to agent terminals: the Worker's own runtime (its configuration, shutdown, Browser Access and web session tickets) stays outside every agent control level; a person manages it in Settings → Worker. Nothing was changed.`,
+          },
+        })
+        // Raising the level would not help, and no other way in is named.
+        expect(JSON.stringify(error)).not.toMatch(/Permissions|token|bearer|credential/i)
+      }
+    },
+  )
+
   it.each(internalIds)('refuses the internal operation %s at the operator level', id => {
     const error = sessionGrantDeniedError(id, { tier: 'interact' }, operator)
     expect(sessionGrantAccess(id, { tier: 'interact' }, operator).access).toBe('denied')
@@ -169,7 +209,7 @@ describe('operator level', () => {
 
   it('reaches an admin-scope human operation only at the operator level', () => {
     const admin = CONTROL_SURFACE_OPERATIONS.filter(
-      op => op.scope === 'admin' && OPERATION_CLASSES[op.id] === 'human',
+      op => op.scope === 'admin' && OPERATION_CLASSES[op.id] === 'human' && !servedToAppOnly(op.id),
     )
     expect(admin.length).toBeGreaterThan(0)
     for (const op of admin) {
