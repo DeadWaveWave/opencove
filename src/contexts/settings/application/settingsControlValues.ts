@@ -52,21 +52,81 @@ function editDistance(a: string, b: string): number {
   return row[b.length]
 }
 
-/** Diagnostics only: the nearest keys by spelling or a shared word, never used to resolve. */
-export function suggestSettingKeys(text: string): string[] {
-  const needle = text.toLowerCase()
-  const head = needle.split('.')[0]
-  return (Object.keys(SETTINGS_REGISTRY) as SettingKey[])
-    .map(key => {
-      const lower = key.toLowerCase()
-      const distance = editDistance(head, lower)
-      const related = head.length >= 3 && (lower.includes(head) || head.includes(lower))
-      return { key, rank: related ? Math.min(distance, 3) : distance }
-    })
-    .filter(({ key, rank }) => rank <= Math.max(3, Math.floor(key.length / 3)))
-    .sort((a, b) => a.rank - b.rank || a.key.localeCompare(b.key))
-    .slice(0, 5)
-    .map(({ key }) => key)
+/** The words of a key however it is written: camelCase, dots, dashes, underscores. */
+function keyWords(text: string): string[] {
+  return text
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map(word => word.toLowerCase())
+}
+
+function sharesWord(word: string, theirs: readonly string[]): boolean {
+  return theirs.some(
+    their =>
+      their === word ||
+      (word.length >= 3 && their.length >= 3 && (their.startsWith(word) || word.startsWith(their))),
+  )
+}
+
+type SettingKeyAdvice = {
+  /** The nearest keys by spelling or a shared word, best first. */
+  candidates: string[]
+  /**
+   * The one key the text spells: the same words written another way (`terminal.fontSize`,
+   * `terminal-font-size`) or a small typo of exactly one key. Absent when the text only
+   * resembles keys, so a caller never turns a resemblance into a write.
+   */
+  closest?: string
+}
+
+/** Diagnostics only: never used to resolve a key. */
+function adviseSettingKey(text: string): SettingKeyAdvice {
+  const words = keyWords(text)
+  const typed = words.join('')
+  if (!typed) {
+    return { candidates: [] }
+  }
+  const limit = Math.min(2, Math.max(1, Math.floor(typed.length / 4)))
+  const matches = (Object.keys(SETTINGS_REGISTRY) as SettingKey[]).map(key => {
+    const theirs = keyWords(key)
+    const name = theirs.join('')
+    return {
+      key,
+      name,
+      distance: editDistance(typed, name),
+      shared: words.filter(word => sharesWord(word, theirs)).length,
+    }
+  })
+  const same = matches.filter(match => match.name === typed)
+  if (same.length === 1) {
+    return { candidates: [same[0].key], closest: same[0].key }
+  }
+  const ranked = matches
+    .filter(
+      ({ name, distance, shared }) =>
+        shared > 0 ||
+        (typed.length >= 3 && (name.includes(typed) || typed.includes(name))) ||
+        distance <= Math.max(limit, Math.floor(name.length / 3)),
+    )
+    .sort(
+      (a, b) =>
+        Number(b.distance <= limit) - Number(a.distance <= limit) ||
+        b.shared - a.shared ||
+        a.distance - b.distance ||
+        a.key.localeCompare(b.key),
+    )
+  const [best, ...others] = ranked
+  // A typo of one key: nothing else is as near, and no other key holds every word typed (a text
+  // such as "fontSize" is short for two keys, however near one of them is).
+  const typo =
+    best !== undefined &&
+    best.distance <= limit &&
+    others.every(other => other.distance > best.distance && other.shared < words.length)
+  return {
+    candidates: ranked.slice(0, 5).map(match => match.key),
+    ...(typo ? { closest: best.key } : {}),
+  }
 }
 
 /** A value as one shell word of a command the caller can run as written. */
@@ -119,13 +179,14 @@ export function resolveSettingPath(text: string): SettingPath {
       },
     })
   }
-  const candidates = suggestSettingKeys(text)
+  const { candidates, closest } = adviseSettingKey(text)
   throw createAppError('common.invalid_input', {
     debugMessage: `Unknown setting "${text}".${candidates.length ? ` Did you mean: ${candidates.join(', ')}?` : ''} Nothing was changed.`,
     details: {
       reason: 'unknown_setting',
       key: text,
       candidates,
+      ...(closest ? { closest } : {}),
       next: [
         ...(candidates.length ? [`opencove settings get ${candidates[0]}`] : []),
         `opencove settings list ${commandWord(searchWord(text))}`,

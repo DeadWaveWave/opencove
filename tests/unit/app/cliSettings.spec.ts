@@ -155,39 +155,85 @@ it('names the allowed values and a valid command when a value does not parse', a
   })
 })
 
-/** A Worker that refuses `id` with this error, and answers other operations from f.values. */
-function refusing(f: ReturnType<typeof identityFixture>, id: string, error: unknown) {
+/** A Worker that refuses these operations with this error, and answers others from f.values. */
+function refusing(f: ReturnType<typeof identityFixture>, id: string | string[], error: unknown) {
+  const refused = new Set([id].flat())
   f.io.fetch = vi.fn(async (_url: unknown, init?: RequestInit) => {
     const request = JSON.parse(String(init?.body))
     f.requests.push(request)
-    return request.id === id
+    return refused.has(request.id)
       ? new Response(JSON.stringify({ ok: false, error }))
       : new Response(JSON.stringify({ ok: true, value: f.values[request.id] ?? {} }))
   })
 }
 
-it('keeps the Worker next commands and offers the best candidate for an unknown key', async () => {
-  const f = identityFixture()
-  refusing(f, 'settings.get', {
-    code: 'common.invalid_input',
-    debugMessage:
-      'Unknown setting "fontSize". Did you mean: uiFontSize, terminalFontSize? Nothing was changed.',
-    details: {
-      reason: 'unknown_setting',
-      candidates: ['uiFontSize', 'terminalFontSize'],
-      next: ['opencove settings get uiFontSize', 'opencove settings list font'],
-    },
-  })
-  expect(await run(['settings', 'set', 'fontSize', '20', '-o', 'json'], f.io)).toBe(2)
-  expect(f.error()).toMatchObject({
-    candidates: ['uiFontSize', 'terminalFontSize'],
-    next: [
-      'opencove settings set uiFontSize 20',
+const unknownKey = (key: string, candidates: string[], closest?: string) => ({
+  code: 'common.invalid_input',
+  debugMessage: `Unknown setting "${key}". Did you mean: ${candidates.join(', ')}? Nothing was changed.`,
+  details: {
+    reason: 'unknown_setting',
+    candidates,
+    ...(closest ? { closest } : {}),
+    next: [`opencove settings get ${candidates[0]}`, 'opencove settings list font'],
+  },
+})
+
+it("offers the caller's write with the key the Worker says the text spells", async () => {
+  const cases: Array<[string[], string, string]> = [
+    [
+      ['set', 'terminal.fontSize', '16'],
+      'settings.get',
+      'opencove settings set terminalFontSize 16',
+    ],
+    [
+      ['set', 'terminal.fontSize', '16', '--dry-run'],
+      'settings.get',
+      'opencove settings set terminalFontSize 16 --dry-run',
+    ],
+    [
+      ['set', 'terminal.fontSize', '--json', '16'],
+      'settings.set',
+      'opencove settings set terminalFontSize --json 16',
+    ],
+    [['reset', 'terminal.fontSize'], 'settings.reset', 'opencove settings reset terminalFontSize'],
+  ]
+  for (const [words, operation, corrected] of cases) {
+    const f = identityFixture()
+    refusing(
+      f,
+      operation,
+      unknownKey('terminal.fontSize', ['terminalFontSize'], 'terminalFontSize'),
+    )
+    expect(await run(['settings', ...words, '-o', 'json'], f.io), corrected).toBe(2)
+    expect(f.error(), corrected).toMatchObject({
+      candidates: ['terminalFontSize'],
+      next: [corrected, 'opencove settings get terminalFontSize', 'opencove settings list font'],
+    })
+    expect(f.requests.filter(r => r.id !== operation && r.id.startsWith('settings.'))).toEqual([])
+  }
+})
+
+it('a key that only resembles others gets reads, never a write to one of them', async () => {
+  for (const words of [
+    ['set', 'fontSize', '20'],
+    ['set', 'fontSize', '20', '--dry-run'],
+    ['set', 'fontSize', '--json', '20'],
+    ['reset', 'fontSize'],
+    ['get', 'fontSize'],
+  ]) {
+    const f = identityFixture()
+    refusing(
+      f,
+      ['settings.get', 'settings.set', 'settings.reset'],
+      unknownKey('fontSize', ['uiFontSize', 'terminalFontSize']),
+    )
+    expect(await run(['settings', ...words, '-o', 'json'], f.io), words.join(' ')).toBe(2)
+    expect(f.error().next, words.join(' ')).toEqual([
       'opencove settings get uiFontSize',
       'opencove settings list font',
-    ],
-  })
-  expect(f.requests.some(r => r.id === 'settings.set')).toBe(false)
+    ])
+    expect(f.error().candidates).toEqual(['uiFontSize', 'terminalFontSize'])
+  }
 })
 
 it('a long settings table names the narrower reads; a short one and JSON add nothing', async () => {

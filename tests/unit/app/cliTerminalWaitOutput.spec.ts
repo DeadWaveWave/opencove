@@ -460,10 +460,11 @@ describe('--until output on output another program controls', () => {
   })
 
   it('blames the pattern only when one line alone uses the clock', () => {
-    const lines = [...Array.from({ length: 15 }, (_, at) => `line ${at}`), 'ready']
-    // 15 lines of 20 ms use up a 200 ms clock between them; no single line does.
-    expect(outputMatcherForTests(busy(20), 200)(lines)).toBe(15)
-    expect(outputMatcherForTests(busy(20), 200)(lines.slice(0, 15))).toBe(-1)
+    const lines = [...Array.from({ length: 12 }, (_, at) => `line ${at}`), 'ready']
+    // 12 lines of 30 ms use up a 300 ms clock between them; no single line does, and the read's
+    // deadline (900 ms) leaves room for a slow machine.
+    expect(outputMatcherForTests(busy(30), 300)(lines)).toBe(12)
+    expect(outputMatcherForTests(busy(30), 300)(lines.slice(0, 12))).toBe(-1)
     // One line that never finishes is the pattern's fault, wherever it sits.
     expect(outputMatcherForTests(busy(1, 'line 7'), 100)(lines)).toBe('slow')
   })

@@ -463,7 +463,7 @@ export const terminalRestartCommand = defineCommand({
   path: ['terminal', 'restart'],
   summary: 'Run a terminal’s command again in a new terminal that takes its place',
   description:
-    'Stops it, then deletes it; same title, Space, frame, color, shell. Not your own terminal. Waits as terminal run.',
+    'Stops it, then deletes it: its ID is gone, node.id is the new one. Same title, Space, frame, color, shell. Not your own terminal. Waits as terminal run.',
   connect: true,
   mutation: true,
   operation: 'node.get',

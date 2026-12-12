@@ -61,10 +61,14 @@ descriptor per key; a new key without one fails to compile) and
 {"error":{"code":"common.invalid_input","message":"Invalid value for uiFontSize: 99. Allowed: a number from 14 to 24 in steps of 1. OpenCove would store 24 instead. Nothing was changed.","hint":"Run: opencove settings get uiFontSize","next":["opencove settings set uiFontSize 24","opencove settings get uiFontSize"]}}
 ```
 
-- An unknown key lists up to five nearest keys as `candidates` and a search to run, for example
-  `Unknown setting "uiFontSise". Did you mean: uiFontSize? Nothing was changed.` with hint
-  `Run: opencove settings list --search font`; `settings set` puts the same command with the best
-  candidate first in `next`.
+- An unknown key lists up to five nearest keys as `candidates`, and `next` reads the nearest and
+  searches (`opencove settings get uiFontSize`, `opencove settings list font`), for example
+  `Unknown setting "uiFontSise". Did you mean: uiFontSize? Nothing was changed.`. When the text
+  spells exactly one key (the same words written another way, such as `terminal.fontSize` or
+  `terminal-font-size` for `terminalFontSize`, or a small typo of one key), `settings set` and
+  `settings reset` put your command with that key first in `next`, keeping `--dry-run`. A text
+  that only resembles keys (`fontSize` is short for two of them) gets the reads alone: a
+  resemblance is never offered as a write.
 
 Several changes can be applied atomically with `opencove api call settings.set --input
 '{"changes":[{"key":"uiTheme","value":"dark"},{"key":"uiFontSize","value":16}]}'`.

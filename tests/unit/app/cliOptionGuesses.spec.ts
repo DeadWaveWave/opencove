@@ -54,6 +54,72 @@ it.each([
   expect(f.error().next).toEqual([next])
 })
 
+it.each([
+  // An output form written as a flag of its own is a value of -o.
+  [['note', 'get', 'Progress', '--text'], '--text', 'opencove note get Progress -o text'],
+  [['note', 'get', '--text', 'Progress'], '--text', 'opencove note get -o text Progress'],
+  [['note', 'get', '--plain', 'Progress'], '--plain', 'opencove note get -o text Progress'],
+  [['note', 'get', 'Progress', '--raw'], '--raw', 'opencove note get Progress -o text'],
+  // --table is two letters from --title and means neither.
+  [['node', 'list', '--table'], '--table', 'opencove node list -o table'],
+  [
+    ['node', 'list', '--kind', 'note', '--table', '--space', 'Main'],
+    '--table',
+    'opencove node list --kind note -o table --space Main',
+  ],
+])('answers %j with the -o form and the corrected command', async (argv, flag, next) => {
+  const f = fixture()
+  expect(await run(argv, f.io)).toBe(2)
+  expect(f.io.fetch).not.toHaveBeenCalled()
+  expect(f.error()).toEqual({
+    code: 'cli.usage',
+    retryable: false,
+    message: `Unknown option ${flag} for "opencove ${argv.slice(0, 2).join(' ')}": use -o ${flag === '--table' ? 'table' : 'text'}.`,
+    hint: 'The next command uses it.',
+    next: [next],
+  })
+  await expectNextParses(f.error().next!)
+})
+
+it('leaves an output form flag to the usual answer where it cannot be the -o form', async () => {
+  // The command has no such form, so nothing says -o would work.
+  const none = fixture()
+  expect(await run(['node', 'list', '--text'], none.io)).toBe(2)
+  expect(none.error()).toMatchObject({
+    message: 'Unknown option --text for "opencove node list".',
+    next: ['opencove node list --help'],
+  })
+  // Beside an -o of the caller's own, the form is named and the caller chooses.
+  const both = fixture()
+  expect(await run(['node', 'list', '-o', 'json', '--table'], both.io)).toBe(2)
+  expect(both.error()).toMatchObject({
+    message: 'Unknown option --table for "opencove node list": use -o table.',
+    next: ['opencove node list --help'],
+  })
+  // --text with a value, where an option for content is declared, is that content.
+  const command = {
+    path: ['sample', 'read'],
+    summary: 'Sample',
+    options: { prompt: { type: 'string', description: 'Prompt' } },
+    render: { text: () => '' },
+  } as unknown as Command
+  const answer = (argv: string[]) => {
+    try {
+      unknownOptionError('--text', argv, ['prompt'], command.path, command)
+    } catch (error) {
+      return error as CliError
+    }
+  }
+  expect(answer(['sample', 'read', '--text', 'Go on'])).toMatchObject({
+    message: 'Unknown option --text for "opencove sample read": use --prompt.',
+    next: ["opencove sample read --prompt 'Go on'"],
+  })
+  expect(answer(['sample', 'read', '--text'])).toMatchObject({
+    message: 'Unknown option --text for "opencove sample read": use -o text.',
+    next: ['opencove sample read -o text'],
+  })
+})
+
 it('picks, among several near options, the one whose fixed values hold the value given', () => {
   const command = {
     path: ['sample', 'list'],
