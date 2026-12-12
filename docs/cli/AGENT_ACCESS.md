@@ -179,10 +179,10 @@ target title, outcome and `changes`: the fields a write changed (`from`/`to` for
 status only; the table's CHANGES column, e.g. `status doing→done, frame`). A refused call
 carries `reason` (the table's REASON column, e.g. `operation_denied`, `not_created_by_caller`). A dry run writes
 nothing, so only a refused one is recorded (marked as a dry run). A focus or an agent restart
-that reached no window has outcome `not_delivered`; a restart the window reported as failed
-has `failed`. Setting keys, plugin sources and file paths are recorded;
-reads, prompt text, file contents and setting values never are. An agent sees only its own
-project's entries. About 2 MB is kept.
+that no window took has outcome `not_delivered`; a restart a window took is `ok`, or `failed`
+when the window reported that it failed. Setting keys, plugin sources and file paths are
+recorded; reads, prompt text, file contents and setting values never are. An agent sees only
+its own project's entries. About 2 MB is kept.
 
 ```sh
 opencove activity list -o table

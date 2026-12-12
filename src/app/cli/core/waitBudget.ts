@@ -33,6 +33,20 @@ export function waitBudgetGiven(path: readonly string[], options: Record<string,
   return options.timeout !== undefined && Boolean(WAIT_BUDGETS[path.join(' ')]?.(options))
 }
 
+/** Milliseconds of a duration as every command reads it: a number with ms, s or m, or bare. */
+export function durationMs(text: string): number {
+  const duration = /^(\d+(?:\.\d+)?)(ms|s|m)$/.exec(text)
+  return duration
+    ? Number(duration[1]) * { ms: 1, s: 1000, m: 60_000 }[duration[2] as 'ms' | 's' | 'm']
+    : Number(text)
+}
+
+/** The whole milliseconds a corrected duration may be: [least, most]. */
+export type DurationRange = readonly [number, number]
+export const WAIT_BUDGET_RANGE: DurationRange = [WAIT_BUDGET_MIN_MS, WAIT_BUDGET_MAX_MS]
+/** A request timeout is any positive number of milliseconds a timer can hold. */
+export const REQUEST_TIMEOUT_RANGE: DurationRange = [1, WAIT_BUDGET_MAX_MS]
+
 /** A budget in the unit a person reads: 300ms, 1.5s, 90s, 2m. */
 export function durationText(ms: number): string {
   if (ms < 1000) {
@@ -101,20 +115,26 @@ function canonicalDuration(text: string): string | undefined {
   return `${spelled[1]}${unit.startsWith('s') ? 's' : 'm'}`
 }
 
-/** A duration option whose value is no duration: name the forms that work, and offer one. */
+/**
+ * A duration option whose value is no duration: name the forms that work. A spelled unit is
+ * offered in its canonical form only where the range the command accepts is known here and the
+ * value is inside it, so the offered command is never one the command then refuses.
+ */
 export function notADuration(
   argv: readonly string[],
   key: string,
   received: string,
-  message = `--${key} ${shown(received)} is not a duration: use ${DURATION_FORMS}.`,
-  hint?: string,
+  range?: DurationRange,
 ): never {
+  const message = `--${key} ${shown(received)} is not a duration: use ${DURATION_FORMS}.`
   const meant = canonicalDuration(received)
-  const words = meant ? withChoice(callerWords(argv), key, received, meant) : undefined
+  const ms = meant ? durationMs(meant) : Number.NaN
+  const fits = range !== undefined && Number.isSafeInteger(ms) && ms >= range[0] && ms <= range[1]
+  const words = meant && fits ? withChoice(callerWords(argv), key, received, meant) : undefined
   if (meant && words) {
     correcting({ words, note: `${shown(received)} is ${meant}` }, () =>
-      usage(message, hint ?? 'The next command is yours with that value.', [opencoveLine(words)]),
+      usage(message, 'The next command is yours with that value.', [opencoveLine(words)]),
     )
   }
-  return usage(message, hint)
+  return usage(message)
 }

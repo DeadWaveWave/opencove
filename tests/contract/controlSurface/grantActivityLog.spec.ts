@@ -204,6 +204,17 @@ it('records a reload no window took as not delivered, and one a window reported 
   expect(reload({ accepted: true, completed: false, ok: false })).toBe('ok')
 })
 
+it('reads accepted, completed and ok as an outcome only in the result of a reload', () => {
+  const recorded = grantActivityEntry({
+    auth: { grant },
+    operationId: 'node.delete',
+    payload: { nodeId: 'node-2' },
+    result: { ok: true, value: { accepted: false, completed: true, ok: false } },
+    now,
+  })
+  expect(recorded?.outcome).toBe('ok')
+})
+
 it('keeps bulk node ids, capped in count and length', () => {
   const nodeIds = Array.from({ length: 60 }, (_, index) => `node-${index}`)
   const recorded = grantActivityEntry({

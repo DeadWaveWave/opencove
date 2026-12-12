@@ -7,7 +7,7 @@ export interface GrantActivityEntry {
   class: string
   decision: 'allowed' | 'denied'
   /** For an allowed call: whether the operation then succeeded. */
-  /** `not_delivered`: the call succeeded but reached no window (canvas.focus, agent.reload). */
+  /** `not_delivered`: the call succeeded but no window took it (canvas.focus, agent.reload). */
   outcome?: 'ok' | 'failed' | 'not_delivered'
   /** For a denial: details.reason of the refusal (operation_denied, field_denied, ...). */
   reason?: string
