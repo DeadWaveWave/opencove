@@ -47,7 +47,7 @@ test('space update --grow is limited only on the side that faces a neighbour', a
       }
       expect(dry.json()).toMatchObject({ changed: true, dryRun: true, ...expected })
       expect(dry.stderr).toContain(
-        'Notice: dry run; would grow top 50, right 50, bottom 50; left 0 of 50 (Space "Main" is 12 away). Nothing was changed.',
+        'Dry run: would grow top 50, right 50, bottom 50; left 0 of 50 (Space "Main" is 12 away). Nothing was changed.',
       )
       const grown = await cli.run(argv)
       expect(grown.status, grown.stderr).toBe(0)
@@ -92,7 +92,7 @@ test('space create --in --move pushes a sibling note aside instead of covering i
           kind: 'node',
           title: 'Ideas',
           from: { x: 420, y: 1500 },
-          to: { x: value.rect.x + value.rect.width, y: 1500 },
+          to: { x: value.rect.x + value.rect.width + 24, y: 1500 },
         },
       ])
       // Dry-run truth: the same rectangle, pushed and grown rows as the real run.
@@ -112,6 +112,33 @@ test('space create --in --move pushes a sibling note aside instead of covering i
         research.rect!.x + research.rect!.width,
       )
       expectDisjointSpaces((await listSpaces(worker)).filter(row => !row.parentSpaceId))
+    },
+  )
+})
+
+test('space update --grow on a child names the parent that grows along (review W2)', async () => {
+  await withAgentRequest(
+    { extraSpaces: [space('space-research', 'Research', rect(0, 1400, 900, 600))] },
+    async ({ worker, cli }) => {
+      const created = await cli.run(['space', 'create', '--name', 'Kid', '--in', 'Research'])
+      expect(created.status, created.stderr).toBe(0)
+      const argv = ['space', 'update', '--space', 'Kid', '--grow', '300']
+      const dry = await cli.run([...argv, '--dry-run'])
+      expect(dry.status, dry.stderr).toBe(0)
+      const grown = await cli.run(argv)
+      expect(grown.status, grown.stderr).toBe(0)
+      const research = (await listSpaces(worker)).find(row => row.id === 'space-research')!
+      const row = {
+        id: 'space-research',
+        name: 'Research',
+        from: { x: 0, y: 1400, width: 900, height: 600 },
+        to: research.rect,
+      }
+      expect(grown.json().ancestorsGrown).toEqual([row])
+      expect(dry.json().ancestorsGrown).toEqual([row])
+      expect(grown.stderr).toContain('Space "Research" grew along.')
+      expect(dry.stderr).toContain('Space "Research" would grow along.')
+      expectDisjointSpaces((await listSpaces(worker)).filter(item => !item.parentSpaceId))
     },
   )
 })

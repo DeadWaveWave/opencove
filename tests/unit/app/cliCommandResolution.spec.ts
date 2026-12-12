@@ -82,7 +82,7 @@ it('names the missing verb of a group and completes it from the options given', 
   const bare = fixture()
   expect(await run(['canvas', 'focus'], bare.io)).toBe(2)
   expect(bare.error()).toMatchObject({
-    message: '"opencove canvas focus" needs a command: node, space.',
+    message: '"opencove canvas focus" needs a node or Space name, or a command: node, space.',
     next: ['opencove canvas focus --help'],
   })
   expect(bare.error().hint).not.toContain('Did you mean')

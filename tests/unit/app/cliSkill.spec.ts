@@ -67,7 +67,9 @@ it.each(['', ...topics])(
       .filter(line => line.startsWith('opencove '))
     expect(lines.length).toBeGreaterThan(0)
     for (const line of lines) {
+      // A pipeline's first command is the opencove one ("terminal read … -o text | grep -n …").
       const argv = line
+        .split(' | ')[0]
         .match(/"[^"]*"|\S+/g)!
         .slice(1)
         .map(word => word.replace(/^"|"$/g, ''))

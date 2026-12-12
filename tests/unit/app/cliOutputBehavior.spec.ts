@@ -276,7 +276,7 @@ it('projects raw API output paths after reading', async () => {
 it('keeps generic API table requests consistent with its help', async () => {
   const f = fixture()
   expect(await run(['api', 'call', 'node.list', '-o', 'table'], f.io)).toBe(2)
-  expect(f.error().message).toContain('Table output is unavailable')
+  expect(f.error().message).toContain('has no table output; -o table works on: ')
   expect(f.fetch).not.toHaveBeenCalled()
 })
 it.each([

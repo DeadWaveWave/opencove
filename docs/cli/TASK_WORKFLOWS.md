@@ -47,6 +47,12 @@ after a move to another Space in the same project. It preserves history and
 receives exit 4 with `reason: not_current_holder` and current holder details; an Operator-level
 grant may release any holder's task.
 
+`opencove agent stop <agent>` is closing the agent's window: its process ends, and a linked task
+in `doing` goes back to `todo` (any other status stays). The result's `task` is
+`{id, title, status: {from, to}}`; `--dry-run` returns the same with `closed: true` and prints
+`Dry run: would close agent "X"; task "Y" would go back to todo.` Run `task release --status
+ai_done` (or `task done`) first when the work is finished.
+
 ## Run a task
 
 `opencove task run --task <selector> [--provider <id>] [--model <id>] [--prompt <text>|--prompt-file <path|->] [--wait] [--read] [--timeout <duration>]`

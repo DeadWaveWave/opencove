@@ -65,6 +65,7 @@ does not accept them. Missing IDs never justify resending.
 opencove agent read --node Reviewer --screen
 opencove agent read --node Reviewer --screen --lines 20 -o json
 opencove agent read --node Shell --scrollback --lines 500
+opencove agent read --node Shell --screen -o text | grep -n Error
 ```
 
 Screen reads replay the terminal at its size: cursor spacing and wide CJK/emoji cells are kept,

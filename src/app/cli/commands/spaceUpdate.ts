@@ -71,6 +71,7 @@ export const spaceUpdateCommand = defineCommand({
       'to',
       'grown',
       'limitedBy',
+      'ancestorsGrown',
       'warnings',
     ],
     { id: 'space-123' },
@@ -114,12 +115,16 @@ export const spaceUpdateCommand = defineCommand({
     if (result.frameAdjusted) {
       ctx.io.stderr.write(frameNotice('space', result.appliedFrame, dryRun))
     }
-    const notice = growNotice(result, dryRun)
-    if (notice) {
-      ctx.io.stderr.write(notice)
+    const grow = dryRun ? null : growClause(result, false)
+    if (grow) {
+      ctx.io.stderr.write(
+        `Notice: ${grow.text}.${grow.noRoom && !result.changed ? ' Nothing was changed.' : ''}\n`,
+      )
     }
     return result
   },
+  // A dry run's grow is said in its one "Dry run: …" sentence.
+  dryRunClause: value => growClause(value as UpdateSpaceResult, true)?.text,
 })
 
 const SIDES = ['left', 'top', 'right', 'bottom'] as const
@@ -133,12 +138,23 @@ function limitReason(by: SpaceGrowLimit['by']): string {
 }
 
 /**
- * One notice for a grow that got less than asked: the sides that grew fully first, then each
- * limited side with what stopped it. A full grow needs none (the result says it).
+ * What a grow did, as one clause: the sides that grew fully first, then each limited side with
+ * what stopped it, then the ancestors that grew along. Null when the result says it all: a full
+ * grow that moved no ancestor.
  */
-function growNotice(result: UpdateSpaceResult, dryRun: boolean): string | null {
+function growClause(
+  result: UpdateSpaceResult,
+  dryRun: boolean,
+): { text: string; noRoom: boolean } | null {
   const limits = result.limitedBy ?? []
-  if (!result.grown || limits.length === 0) {
+  const along = (result.ancestorsGrown ?? []).map(row => `Space ${JSON.stringify(row.name)}`)
+  const alongText = along.length
+    ? `${along.join(', ')} ${dryRun ? 'would grow' : 'grew'} along`
+    : ''
+  if (!result.grown) {
+    return alongText ? { text: alongText, noRoom: false } : null
+  }
+  if (limits.length === 0 && !alongText) {
     return null
   }
   const grown = result.grown
@@ -147,11 +163,9 @@ function growNotice(result: UpdateSpaceResult, dryRun: boolean): string | null {
   const short = limits.map(
     item => `${item.side} ${item.got} of ${item.wanted} (${limitReason(item.by)})`,
   )
-  const sides = [full.join(', '), short.join(', ')].filter(Boolean).join('; ')
-  if (SIDES.every(side => grown[side] === 0)) {
-    return `Notice: --grow found no room: ${sides}.${result.changed ? '' : ' Nothing was changed.'}\n`
-  }
-  return dryRun
-    ? `Notice: dry run; would grow ${sides}. Nothing was changed.\n`
-    : `Notice: grew ${sides}.\n`
+  const sides = [full.join(', '), short.join(', '), alongText].filter(Boolean).join('; ')
+  const noRoom = SIDES.every(side => grown[side] === 0)
+  return noRoom
+    ? { text: `--grow ${dryRun ? 'would find' : 'found'} no room: ${sides}`, noRoom }
+    : { text: `${dryRun ? 'would grow' : 'grew'} ${sides}`, noRoom }
 }

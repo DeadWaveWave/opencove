@@ -46,7 +46,7 @@ export function buildResidentPrimer(
     : 'canvas nodes and Spaces, terminals and agents, tasks and notes'
   const access = operator
     ? 'Your access level is operator: you can do most of what the user can do in OpenCove, including plugins and settings.'
-    : 'Your access level is collaborator: you can read and change the canvas, terminals, agents, tasks and notes, within limits the CLI reports.'
+    : 'Your access level is collaborator: you can read and change the canvas, terminals, agents, tasks and notes, within limits that `opencove skill access` lists.'
   return [
     RESIDENT_PRIMER_LEAD,
     `The \`opencove\` CLI is on your PATH. It lets you work on this canvas for the user: ${areas}.`,

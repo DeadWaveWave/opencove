@@ -60,9 +60,10 @@ it('reads a negative number as a positional value', async () => {
 it.each([
   [['space', 'create', '--title', 'Review'], '--name', ['opencove space create --name Review']],
   [
-    ['node', 'create', 'note', '--name', 'Progress', '--text', 'x'],
+    // With its required --space: a next with a missing option would not parse.
+    ['node', 'create', 'note', '--space', 'Main', '--name', 'Progress', '--text', 'x'],
     '--title',
-    ['opencove node create note --title Progress --text x'],
+    ['opencove node create note --space Main --title Progress --text x'],
   ],
   [
     ['agent', 'prompt', '--node', 'Reviewer', '--message', 'Check it'],

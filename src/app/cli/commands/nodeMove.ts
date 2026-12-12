@@ -1,5 +1,5 @@
 import { defineCommand } from '../core/command'
-import { shellWord } from '../core/shellWord'
+import { commandLine } from '../core/shellWord'
 import { usage } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
 import { allowOverlapOption } from './nodeGeometry'
@@ -131,7 +131,7 @@ export const nodeMoveCommand = defineCommand({
       usage(
         '--space only narrows where the node is looked up; to move it there use --to. Nothing was changed.',
         undefined,
-        [`opencove node move ${nodes.join(' ')} --to ${shellWord(String(scope))}`],
+        [commandLine('opencove', 'node', 'move', ...nodes, '--to', String(scope))],
       )
     }
     if (o.to === undefined && !o['root-canvas'] && o.near === undefined) {

@@ -10,6 +10,10 @@ import type { CanvasArrangeInput } from '../../../src/shared/contracts/dto/canva
 const PROJECT_ID = 'project-1'
 type Rect = { x: number; y: number; width: number; height: number }
 
+function rectsOverlap(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
+}
+
 function note(id: string, title: string, x: number, y: number) {
   return {
     id,
@@ -126,7 +130,7 @@ describe('canvas.arrange reports what a grown Space now overlaps', () => {
     })
   })
 
-  it('names the parent node a grown child Space now covers', async () => {
+  it('makes room in the parent when a grown child Space would cover its node (W1)', async () => {
     const initial = state(
       [
         space('parent', 'Research', { x: 0, y: 0, width: 2000, height: 2000 }, ['p']),
@@ -147,12 +151,24 @@ describe('canvas.arrange reports what a grown Space now overlaps', () => {
     )
     const result = await arrange(initial, { spaceId: 'child' })
 
-    expect(result.warnings).toContain('space_covers_node')
-    expect(result.overlaps).toContainEqual({
-      spaceId: 'child',
-      spaceName: 'Later',
-      parentSpaceId: 'parent',
-      with: { kind: 'node', id: 'p', name: 'Sources', nodeKind: 'note' },
+    const dry = await arrange(initial, { spaceId: 'child', dryRun: true })
+
+    // Like Create Child Space: the parent's node is pushed aside, nothing is drawn over it.
+    expect(result.warnings).toEqual([])
+    expect(result).not.toHaveProperty('overlaps')
+    const pushed = result.nodes.find(node => node.id === 'p')!
+    expect(pushed.to.x).toBeGreaterThan(pushed.from.x)
+    const child = result.spaces.find(row => row.spaceId === 'child')!.to
+    expect(rectsOverlap(child, pushed.to)).toBe(false)
+    // Every changed Space row says what it was and what it becomes.
+    expect(result.spaces.find(row => row.spaceId === 'child')).toMatchObject({
+      name: 'Later',
+      from: { x: 24, y: 24, width: 400, height: 300 },
+      rect: child,
+    })
+    expect({ nodes: dry.nodes, spaces: dry.spaces }).toEqual({
+      nodes: result.nodes,
+      spaces: result.spaces,
     })
   })
 
@@ -175,4 +191,36 @@ describe('canvas.arrange reports what a grown Space now overlaps', () => {
     expect(result.warnings).toEqual([])
     expect(result).not.toHaveProperty('overlaps')
   })
+})
+
+it('a dry run reports the revision of the snapshot it planned on (W5)', async () => {
+  // Another write lands between the revision read and the state read.
+  const older = crowdedRoot()
+  const newer = state(
+    [space('research', 'Research', { x: 0, y: 0, width: 400, height: 300 }, ['a'])],
+    [note('a', 'Alpha', 24, 24), note('late', 'Late', 900, 900)],
+  )
+  let current = older
+  let revision = 1
+  let reads = 0
+  const store: NodeControlAppStateStore = {
+    readAppState: async () => {
+      reads += 1
+      if (reads === 1) {
+        current = newer
+        revision = 2
+      }
+      return current
+    },
+    readAppStateRevision: async () => revision,
+    writeAppState: async () => {
+      throw new Error('a dry run writes nothing')
+    },
+  }
+  const result = await arrangeCanvasForNodeControl({
+    store,
+    input: { projectId: PROJECT_ID, dryRun: true },
+  })
+  expect(result.revision).toBe(2)
+  expect(result.nodes.map(node => node.id)).toContain('late')
 })

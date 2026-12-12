@@ -1,6 +1,7 @@
 import { appendFile, readFile, rename, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type {
+  GrantActivityChange,
   GrantActivityEntry,
   ListActivityInput,
 } from '../../../../shared/contracts/dto/grantActivity'
@@ -23,11 +24,74 @@ const TARGET_KEYS = [
   'endpointId',
   'viewId',
   'parentSpaceId',
+  'taskNodeId',
+  'agentNodeId',
+  'candidateId',
 ] as const
 const MAX_TARGET_VALUE = 128
 const MAX_TARGET_ITEMS = 50
-/** Short, non-secret fields: a setting key (never its value) and a plugin source. */
-const SOURCE_KEYS = ['key', 'directory', 'repository'] as const
+/**
+ * Short, non-secret fields: a setting key (never its value), a plugin source, the file or worktree
+ * a runtime write touched (its path, never its contents) and a branch name.
+ */
+const SOURCE_KEYS = [
+  'key',
+  'directory',
+  'repository',
+  'uri',
+  'sourceUri',
+  'targetUri',
+  'worktreePath',
+  'repoPath',
+  'nextName',
+] as const
+
+/** @internal Every payload field a recorded write can name its target by (the audit test reads this). */
+export const activityTargetFieldsForTests: ReadonlySet<string> = new Set([
+  ...TARGET_KEYS,
+  ...SOURCE_KEYS,
+  'nodeIds',
+  'changes',
+])
+
+/**
+ * @internal The operations whose target sits one level down in `payload.target` (and its
+ * `locator`). Reading it is a decision per operation, so a new one is not recorded by accident.
+ */
+export const nestedTargetOperationsForTests: ReadonlySet<string> = new Set(['canvas.focus'])
+
+/**
+ * A source value as the record keeps it: a URL without userinfo, query or fragment (they can hold
+ * credentials), a `data:`/`blob:` URI by its scheme only (the rest is content), a path as typed.
+ */
+function sourceValue(raw: string): string {
+  // The Worker trims what it parses, so the record reads the same value.
+  const value = raw.trim()
+  const inline = /^(data|blob):/i.exec(value)
+  if (inline) {
+    return `${inline[1].toLowerCase()}:…`
+  }
+  // A drive letter is a Windows path, not a one-letter scheme.
+  if (/^[a-z]:[\\/]/i.test(value)) {
+    return value
+  }
+  // A URL: "scheme://…", or a special scheme without "//" (WHATWG reads "https:u:p@h" as
+  // "https://u:p@h"). "u:pw@host/x" is not one: its "u:" is a user name, handled below.
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value) || /^(https?|wss?|ftp|file):/i.test(value)) {
+    try {
+      const url = new URL(value)
+      url.username = ''
+      url.password = ''
+      url.search = ''
+      url.hash = ''
+      return url.toString()
+    } catch {
+      return value.replace(/^([a-z][a-z0-9+.-]*:\/*)[^/@]*@/i, '$1').replace(/[?#].*$/, '')
+    }
+  }
+  // No scheme: "user:pw@host/x" and "git@host:path" lose their userinfo.
+  return value.replace(/^[^/@\s]+@/, '')
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
@@ -56,8 +120,12 @@ function resultNames(value: unknown): Record<string, string | string[]> {
     return {}
   }
   const names: Record<string, string | string[]> = {}
-  if (typeof value.name === 'string' && value.name.length > 0) {
-    names.name = value.name.slice(0, MAX_TARGET_VALUE)
+  // The written thing's own name: a project or Space result, or the Space a call created/changed.
+  const named = [value, value.childSpace, value.space, value.project].find(
+    item => isRecord(item) && typeof item.name === 'string' && item.name.length > 0,
+  ) as { name: string } | undefined
+  if (named) {
+    names.name = named.name.slice(0, MAX_TARGET_VALUE)
   }
   // A single created or changed node (node create, convert, update of one node).
   if (isRecord(value.node) && typeof value.node.title === 'string' && value.node.title) {
@@ -84,17 +152,33 @@ export function summarizeGrantTarget(
   payload: unknown,
   value?: unknown,
   titles?: GrantActivityTitles,
+  operationId?: string,
 ): Record<string, string | string[]> {
   if (!isRecord(payload)) {
     return {}
   }
-  const record = payload
+  // canvas.focus names its node or Space one level down: { target: { nodeId } | { locator } }.
+  const nested =
+    operationId && nestedTargetOperationsForTests.has(operationId) && isRecord(payload.target)
+      ? payload.target
+      : undefined
+  const locator = nested && isRecord(nested.locator) ? nested.locator : undefined
+  const record = { ...locator, ...nested, ...payload }
   const target: Record<string, string | string[]> = {}
-  for (const key of [...TARGET_KEYS, ...SOURCE_KEYS]) {
+  for (const key of TARGET_KEYS) {
     const item = record[key]
     if (typeof item === 'string' && item.length > 0) {
       target[key] = item.slice(0, MAX_TARGET_VALUE)
     }
+  }
+  for (const key of SOURCE_KEYS) {
+    const item = record[key]
+    if (typeof item === 'string' && item.length > 0) {
+      target[key] = sourceValue(item).slice(0, MAX_TARGET_VALUE)
+    }
+  }
+  if (typeof locator?.name === 'string' && locator.name) {
+    target.name = locator.name.slice(0, MAX_TARGET_VALUE)
   }
   if (Array.isArray(record.nodeIds)) {
     setList(target, 'nodeIds', record.nodeIds)
@@ -120,6 +204,49 @@ export function summarizeGrantTarget(
     )
   }
   return { ...target, ...before, ...resultNames(value) }
+}
+
+/** Fields whose values the record keeps (`from`/`to`): a node title and a task status. */
+const VALUED_FIELDS: ReadonlySet<string> = new Set(['title', 'status'])
+
+/**
+ * What a successful write changed, from its own result: node.update's `previous` (each replaced
+ * field by name), and the status change of task claim/release. Only a title and a status keep
+ * their values; text, prompts and every other value are named, never copied.
+ */
+export function activityChanges(value: unknown): GrantActivityChange[] {
+  if (!isRecord(value)) {
+    return []
+  }
+  const changes: GrantActivityChange[] = []
+  const short = (item: unknown) =>
+    typeof item === 'string' ? item.slice(0, MAX_TARGET_VALUE) : item === null ? null : undefined
+  const add = (field: string, from?: unknown, to?: unknown) => {
+    const valued = VALUED_FIELDS.has(field)
+    changes.push({
+      field,
+      ...(valued && short(from) !== undefined ? { from: short(from) } : {}),
+      ...(valued && short(to) !== undefined ? { to: short(to) } : {}),
+    })
+  }
+  const node = isRecord(value.node) ? value.node : {}
+  const data = isRecord(node.data) ? node.data : {}
+  if (isRecord(value.previous)) {
+    const previous = value.previous
+    for (const field of ['title', 'frame', 'labelColor']) {
+      if (field in previous) {
+        add(field, previous[field], node[field])
+      }
+    }
+    if (isRecord(previous.data)) {
+      for (const [field, before] of Object.entries(previous.data)) {
+        add(field, before, data[field])
+      }
+    }
+  } else if (isRecord(value.status) && value.changed === true) {
+    add('status', value.status.from, value.status.to)
+  }
+  return changes.slice(0, MAX_TARGET_ITEMS)
 }
 
 /** The node ids a request names (`nodeId`, bulk `nodeIds`), capped like the record. */
@@ -276,7 +403,8 @@ export function grantActivityEntry(input: {
   const { auth, operationId, result } = input
   const operationClass = classOf(operationId)
   const denied = !result.ok && result.error?.code === 'common.forbidden'
-  if (!denied && !RECORDED_ALLOWED_CLASSES.has(operationClass)) {
+  // An admitted dry run wrote nothing, so it is no part of "what changed"; a refused one is kept.
+  if (!denied && (!RECORDED_ALLOWED_CLASSES.has(operationClass) || isDryRun(input.payload))) {
     return null
   }
   const details = result.error?.details
@@ -292,12 +420,31 @@ export function grantActivityEntry(input: {
     operationId,
     class: operationClass,
     decision: denied ? 'denied' : 'allowed',
-    ...(denied ? { reason } : { outcome: result.ok ? ('ok' as const) : ('failed' as const) }),
+    ...(denied ? { reason } : { outcome: outcomeOf(result) }),
     ...(auth.control ? { level: auth.control.level } : {}),
     ...(isDryRun(input.payload) ? { dryRun: true as const } : {}),
     nodeId: auth.grant.nodeId,
     sessionId: auth.grant.sessionId,
     projectId: auth.grant.projectId || null,
-    target: summarizeGrantTarget(input.payload, result.ok ? result.value : undefined, input.titles),
+    target: summarizeGrantTarget(
+      input.payload,
+      result.ok ? result.value : undefined,
+      input.titles,
+      operationId,
+    ),
+    ...changesField(result.ok ? result.value : undefined),
   }
+}
+
+/** ok / failed; a call that succeeded but reached no window (`delivered: false`) says so. */
+function outcomeOf(result: { ok: boolean; value?: unknown }): 'ok' | 'failed' | 'not_delivered' {
+  if (!result.ok) {
+    return 'failed'
+  }
+  return isRecord(result.value) && result.value.delivered === false ? 'not_delivered' : 'ok'
+}
+
+function changesField(value: unknown): { changes?: GrantActivityChange[] } {
+  const changes = activityChanges(value)
+  return changes.length ? { changes } : {}
 }

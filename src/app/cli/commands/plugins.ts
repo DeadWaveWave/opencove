@@ -7,6 +7,7 @@ import { createPluginGuideResult } from '../pluginGuide.mjs'
 import { option } from './remote'
 import { gitInstallInput, gitInstallOptions, pluginInstallCommand } from './pluginInstall'
 import { declaredPluginCommands, pluginVerbCommands } from './pluginVerbs'
+import { commandLine } from '../core/shellWord'
 const operations = {
   list: 'plugin.list',
   details: 'plugin.details',
@@ -114,7 +115,7 @@ async function undeclaredCommand(invoke: Invoke, input: unknown, error: unknown)
       : 'This plugin declares no commands.',
     { candidates: commands.map(({ id, title, target }) => ({ id, title, target })) },
     undefined,
-    [`opencove plugin commands ${pluginId}`],
+    [commandLine('opencove', 'plugin', 'commands', pluginId)],
   )
 }
 

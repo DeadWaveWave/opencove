@@ -4,6 +4,9 @@ import { agentMetadataFields } from '../core/agentMetadata'
 import { declaredOutput, noResultOutput } from './declaredOutput'
 import { nodeScopeFooter } from './listScope'
 import type { RenderSpec } from '../core/command'
+import type { GetNodeResult } from '../../../shared/contracts/dto/nodeControl'
+import { usage } from '../core/errors'
+import { kindWithArticle } from '../core/kindWording'
 import { gitTableLine, type SpaceGitSummary } from './spaceGit'
 const nodeFields = [
   'id',
@@ -123,6 +126,23 @@ export const nodeGetOutput: RenderSpec = {
   fieldDescriptions: lineageFieldDescriptions,
   examples: ['--fields id,title', '{"node":{"id":"n","title":"Note"}}'],
 }
+/** The data field that is a node's text for -o text; a kind without one has no text. */
+export const nodeTextField: Readonly<Record<string, 'text' | 'requirement'>> = {
+  note: 'text',
+  task: 'requirement',
+}
+/** -o text of node get: a note's text, a task's requirement; any other kind has none. */
+export function nodeText(value: unknown): string {
+  const node = (value as GetNodeResult).node
+  const field = Object.hasOwn(nodeTextField, node.kind) ? nodeTextField[node.kind] : undefined
+  const text = field ? (node.data as Record<string, unknown> | null)?.[field] : undefined
+  if (typeof text !== 'string') {
+    usage(
+      `"${node.title || node.id}" is ${kindWithArticle(node.kind)}; -o text reads a note's text or a task's requirement.`,
+    )
+  }
+  return text
+}
 const kindDataFields: Record<string, string[]> = {
   note: ['text'],
   task: ['requirement', 'status', 'priority', 'tags', 'linkedAgentNodeId'],
@@ -151,6 +171,8 @@ const pushedFields = [
   'pushed.title',
   'pushed.from',
   'pushed.to',
+  'placement',
+  'placement.side',
   'warnings',
 ]
 export function nodeKindOutput(kind: string, create: boolean): RenderSpec {
@@ -201,7 +223,15 @@ export const spaceListOutput: RenderSpec = {
 const spaceGetColumns = ['id', 'name', 'directoryPath', 'nodeCount']
 export const spaceGetOutput: RenderSpec = {
   itemKey: 'space',
-  fields: [...spaceFields, 'projectId', 'nodeCount', ...spaceNodeFields, 'git', 'git.branch'],
+  fields: [
+    ...spaceFields,
+    'projectId',
+    'nodeCount',
+    'childSpaces',
+    ...spaceNodeFields,
+    'git',
+    'git.branch',
+  ],
   columns: spaceGetColumns,
   tableColumns: value =>
     (value as { space?: { git?: unknown } }).space?.git === undefined
@@ -360,6 +390,7 @@ export const remoteOutputs: Record<string, RenderSpec> = {
       'message',
     ],
     examples: ['opencove session final --session s --fields message', '{"message":"Done"}'],
+    text: value => (value as { message: string | null }).message ?? '',
   },
 }
 

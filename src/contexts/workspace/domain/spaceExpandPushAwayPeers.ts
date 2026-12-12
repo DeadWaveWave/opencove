@@ -13,6 +13,7 @@ export function pushExpandedSpacePeers({
   changedSpaceIds,
   directions,
   gap,
+  clearance = 0,
 }: {
   spaceId: string
   spaces: readonly SpaceTreeSpace[]
@@ -23,6 +24,8 @@ export function pushExpandedSpacePeers({
   changedSpaceIds: Set<string>
   directions: LayoutDirection[]
   gap: number
+  /** See `pushAwayLayout`: peers closer than this to the Space are pushed too. Default 0. */
+  clearance?: number
 }): void {
   const parentId = spaces.find(space => space.id === spaceId)?.parentSpaceId
   if (!parentId) {
@@ -45,6 +48,7 @@ export function pushExpandedSpacePeers({
     sourceGroupIds: [`space:${spaceId}`],
     directions,
     gap,
+    clearance,
   })
   const movedSpaceDeltas = new Map<string, { x: number; y: number }>()
   for (const item of pushed) {

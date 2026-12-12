@@ -237,7 +237,7 @@ export const spaceCreateCommand = defineCommand({
       'movedNodeIds',
       'wrappedNodeIds',
       'pushed',
-      'grown',
+      'ancestorsGrown',
       'placement',
       'placement.side',
       'dryRun',
@@ -323,7 +323,7 @@ export const spaceCreateCommand = defineCommand({
     const output = {
       ...spaceOutput(result.projectId, result.childSpace, result.movedNodeIds),
       pushed: result.pushed ?? [],
-      grown: result.grown ?? [],
+      ancestorsGrown: result.ancestorsGrown ?? [],
     }
     return ctx.options['dry-run']
       ? dryRunOutput(true, { ...output, warnings: [] })

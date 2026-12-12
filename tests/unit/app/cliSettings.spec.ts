@@ -211,3 +211,37 @@ it('a long settings table names the narrower reads; a short one and JSON add not
   expect(await run(['settings', 'list'], json.io)).toBe(0)
   expect(JSON.parse(json.out()).settings).toHaveLength(21)
 })
+
+it('a long unfiltered settings list leads with notice and total and says once how to narrow it', async () => {
+  const row = (i: number) => ({ key: `setting${i}`, value: i, access: 'read', title: `S ${i}` })
+  const f = settingsFixture()
+  f.values['settings.list'] = {
+    revision: 1,
+    total: 21,
+    settings: Array.from({ length: 21 }, (_, i) => row(i)),
+    notice: 'A person allows writes in Settings.',
+  }
+  expect(await run(['settings', 'list'], f.io)).toBe(0)
+  const result = JSON.parse(f.out())
+  expect(Object.keys(result)).toEqual(['notice', 'total', 'narrow', 'revision', 'settings'])
+  expect(result.narrow).toBe(
+    'Words search setting names and titles; --section reads one Settings page.',
+  )
+  expect(result.settings[0]).toEqual(row(0))
+  const words = settingsFixture()
+  words.values['settings.list'] = { ...f.values['settings.list'], notice: undefined }
+  expect(await run(['settings', 'list', 'font'], words.io)).toBe(0)
+  expect(Object.keys(JSON.parse(words.out()))).toEqual(['total', 'revision', 'settings'])
+})
+
+it('a set refused for the agent control level offers the read of that key', async () => {
+  const f = identityFixture()
+  const message = 'opencove settings set is not allowed: it needs the Operator agent control level.'
+  refusing(f, 'settings.set', {
+    code: 'common.forbidden',
+    debugMessage: message,
+    details: { reason: 'operation_denied', message },
+  })
+  expect(await run(['settings', 'set', 'terminalFontSize', '--json', '15'], f.io)).toBe(4)
+  expect(f.error()).toMatchObject({ message, next: ['opencove settings get terminalFontSize'] })
+})

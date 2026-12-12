@@ -3,11 +3,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { CliError } from '../../../src/app/cli/core/errors'
 import {
   cursorOfForTests,
+  outputMatcherForTests,
   parseOutputCursor,
+  parseTerminalUntil,
   readOutputBaseline,
   typedLines,
   waitForTerminal,
   type TerminalNode,
+  type TerminalWaitUntil,
 } from '../../../src/app/cli/commands/terminalRun'
 
 // The printed output is the snapshot text itself, one line per newline.
@@ -33,6 +36,10 @@ const node: TerminalNode = {
     command: null,
   },
 } as unknown as TerminalNode
+
+/** An output condition's matcher without the clock: the index of the first matching line. */
+const firstLine = (pattern: RegExp) => (lines: readonly string[]) =>
+  lines.findIndex(line => pattern.test(line))
 
 /** Each snapshot read returns the next screen (the last one repeats); null throws unreachable. */
 function fakeContext(screens: (string | null)[]) {
@@ -69,7 +76,7 @@ describe('terminal wait --until output', () => {
   it('matches a line printed before the wait began at the first read, and says so', async () => {
     const { ctx, reads, stderr } = fakeContext(['$ npm start\nListening on 3000\n$'])
     const result = await waitForTerminal(ctx, node, {
-      until: { kind: 'output', pattern: listening, source: 'Listening' },
+      until: { kind: 'output', firstMatch: firstLine(listening), source: 'Listening' },
       timeoutMs: 10_000,
       resumeCommand: 'opencove terminal wait --node node-123',
       reportAlreadyPrinted: true,
@@ -82,7 +89,7 @@ describe('terminal wait --until output', () => {
   it('carries no flag for a line printed during the wait', async () => {
     const { ctx, stderr } = fakeContext(['$ npm start', '$ npm start\nListening on 3000'])
     const result = await waitForTerminal(ctx, node, {
-      until: { kind: 'output', pattern: listening, source: 'Listening' },
+      until: { kind: 'output', firstMatch: firstLine(listening), source: 'Listening' },
       timeoutMs: 10_000,
       resumeCommand: 'opencove terminal wait --node node-123',
       reportAlreadyPrinted: true,
@@ -96,7 +103,7 @@ describe('terminal wait --until output', () => {
   it('times out with the output tail, the regex as written and a plain resume command', async () => {
     const { ctx } = fakeContext(['$ npm start\nbooting'])
     const error = (await waitForTerminal(ctx, node, {
-      until: { kind: 'output', pattern: /http:\/\/\S+/m, source: 'http://\\S+' },
+      until: { kind: 'output', firstMatch: firstLine(/http:\/\/\S+/m), source: 'http://\\S+' },
       timeoutMs: 300,
       resumeCommand: "opencove terminal wait --node node-123 --until 'output:http://\\S+'",
     }).catch((e: unknown) => e)) as CliError
@@ -116,7 +123,7 @@ describe('terminal wait --until output', () => {
     const before = '$ npm start\nListening on 3000\n^C\n$ npm start'
     const first = fakeContext([before])
     const error = (await waitForTerminal(first.ctx, node, {
-      until: { kind: 'output', pattern: listening, source: 'Listening' },
+      until: { kind: 'output', firstMatch: firstLine(listening), source: 'Listening' },
       timeoutMs: 300,
       resumeCommand: 'opencove terminal wait --node node-123 --until output:Listening',
       after: parseOutputCursor(cursorOfForTests(before.split('\n'))),
@@ -133,7 +140,7 @@ describe('terminal wait --until output', () => {
     const cursor = /--after (\S+)$/.exec(next)?.[1]
     const second = fakeContext([`${before}\nListening on 3001`])
     const result = await waitForTerminal(second.ctx, node, {
-      until: { kind: 'output', pattern: listening, source: 'Listening' },
+      until: { kind: 'output', firstMatch: firstLine(listening), source: 'Listening' },
       timeoutMs: 10_000,
       resumeCommand: 'opencove terminal wait --node node-123 --until output:Listening',
       after: parseOutputCursor(cursor),
@@ -170,7 +177,7 @@ describe('terminal wait --until output', () => {
   it('says how to continue before it waits, for a command that started the terminal', async () => {
     const { ctx, stderr } = fakeContext(['$ npm start', '$ npm start\nListening on 3000'])
     await waitForTerminal(ctx, node, {
-      until: { kind: 'output', pattern: listening, source: 'Listening' },
+      until: { kind: 'output', firstMatch: firstLine(listening), source: 'Listening' },
       timeoutMs: 10_000,
       resumeCommand: 'opencove terminal wait --node node-123',
       announce: true,
@@ -204,7 +211,7 @@ describe('terminal wait --until output', () => {
       [...filler.slice(4), 'Started', '$ npm start', 'Listening on 3002', '$'].join('\n'),
     ])
     const result = await waitForTerminal(ctx, node, {
-      until: { kind: 'output', pattern: listening, source: 'Listening' },
+      until: { kind: 'output', firstMatch: firstLine(listening), source: 'Listening' },
       timeoutMs: 10_000,
       resumeCommand: 'opencove terminal wait --node node-123',
     })
@@ -214,7 +221,7 @@ describe('terminal wait --until output', () => {
   it('keeps waiting through one transport error while reading output', async () => {
     const { ctx } = fakeContext(['$ npm start', null, '$ npm start\nListening on 3000'])
     const result = await waitForTerminal(ctx, node, {
-      until: { kind: 'output', pattern: listening, source: 'Listening' },
+      until: { kind: 'output', firstMatch: firstLine(listening), source: 'Listening' },
       timeoutMs: 10_000,
       resumeCommand: 'opencove terminal wait --node node-123',
     })
@@ -227,7 +234,7 @@ describe('terminal wait --until output', () => {
       'cleared\nListening on 3000\nListening on 3001',
     ])
     const result = await waitForTerminal(ctx, node, {
-      until: { kind: 'output', pattern: listening, source: 'Listening' },
+      until: { kind: 'output', firstMatch: firstLine(listening), source: 'Listening' },
       timeoutMs: 10_000,
       resumeCommand: 'opencove terminal wait --node node-123 --until output:Listening',
       after: parseOutputCursor(cursorOfForTests(['build', 'ready', '$'])),
@@ -243,45 +250,75 @@ describe('terminal wait --until output', () => {
 
 describe('terminal send --until output: the echo of the typed text is not output', () => {
   /** Reads the screen before typing (the first screen), then waits as terminal send does. */
-  async function sendAndWait(screens: string[], typed: string, source: string, timeoutMs = 10_000) {
+  async function sendAndWait(
+    screens: string[],
+    typed: string,
+    source: string,
+    timeoutMs = 10_000,
+    until: TerminalWaitUntil = {
+      kind: 'output',
+      firstMatch: firstLine(new RegExp(source, 'm')),
+      source,
+    },
+  ) {
     const fake = fakeContext(screens)
     const after = await readOutputBaseline(fake.ctx, node)
     const outcome = await waitForTerminal(fake.ctx, node, {
-      until: { kind: 'output', pattern: new RegExp(source, 'm'), source },
+      until,
       timeoutMs,
       resumeCommand: `opencove terminal wait --node node-123 --until output:${source}`,
       after,
       echo: typedLines(typed),
       typed: true,
+      announce: true,
     }).catch((error: unknown) => error)
-    return outcome as Record<string, unknown>
+    return Object.assign(outcome as Record<string, unknown>, { stderr: fake.stderr() })
   }
 
-  it('skips the prompt line the typed text rewrote', async () => {
+  it('skips the prompt line the typed text rewrote, and returns the lines printed up to the match', async () => {
     const result = await sendAndWait(
-      ['$ ', '$ grep -r TODO .', '$ grep -r TODO .\na.ts: // TODO later\n$ '],
+      ['$ ', '$ grep -r TODO .', '$ grep -r TODO .\nscanning\na.ts: // TODO later\n$ '],
       'grep -r TODO .',
       'TODO',
     )
-    expect(result).toMatchObject({ matched: 'a.ts: // TODO later' })
+    expect(result).toMatchObject({
+      matched: 'a.ts: // TODO later',
+      outputTail: ['scanning', 'a.ts: // TODO later'],
+    })
   })
 
   it('skips an echo on its own new line', async () => {
     const result = await sendAndWait(
-      ['PS> ', 'PS>\ngrep -r TODO .', 'PS>\ngrep -r TODO .\nb.ts: TODO'],
+      ['PS> ', 'PS> \ngrep -r TODO .', 'PS> \ngrep -r TODO .\nb.ts: TODO'],
       'grep -r TODO .',
       'TODO',
     )
     expect(result).toMatchObject({ matched: 'b.ts: TODO' })
   })
 
-  it('counts every line after the baseline when nothing echoes', async () => {
+  it('counts every line after the baseline when nothing echoes, even one holding the typed text', async () => {
+    // Echo off: the first line is not the echo, so a later line holding "secret" is output.
     const result = await sendAndWait(
       ['Password: ', 'Password: \nWelcome', 'Password: \nWelcome\nsecret accepted'],
       'secret',
-      'Welcome|accepted',
+      'accepted',
     )
-    expect(result).toMatchObject({ matched: 'Welcome' })
+    expect(result).toMatchObject({ matched: 'secret accepted' })
+  })
+
+  it('keeps output printed between the echoes of a pasted multi-line text', async () => {
+    const result = await sendAndWait(
+      ['$ ', '$ echo alpha\nalpha\n$ echo done\ndone\n$ '],
+      'echo alpha\necho done',
+      '^alpha$',
+    )
+    expect(result).toMatchObject({ matched: 'alpha' })
+    const done = await sendAndWait(
+      ['$ ', '$ echo alpha\nalpha\n$ echo done\ndone\n$ '],
+      'echo alpha\necho done',
+      'done',
+    )
+    expect(done).toMatchObject({ matched: 'done' })
   })
 
   it('times out with the output tail when only the echo matches', async () => {
@@ -310,5 +347,185 @@ describe('terminal send --until output: the echo of the typed text is not output
       'TODO',
     )
     expect(lines).toMatchObject({ matched: 'TODO one' })
+  })
+
+  it('announces a continuation only once the echo was read: running it never matches the echo', async () => {
+    const screens = ['$ ', '$ ', '$ echo done', '$ echo done', '$ echo done', '$ echo done\ndone']
+    const result = await sendAndWait(screens, 'echo done', 'done')
+    expect(result).toMatchObject({ matched: 'done' })
+    const cursor = /--after (\S+) \(/.exec(String(result.stderr))?.[1]
+    expect(cursor).toBe(cursorOfForTests(['$ echo done']))
+    // The continuation as printed, run against the screen with the echo and no output yet.
+    const resumed = fakeContext(['$ echo done', '$ echo done\ndone'])
+    const waited = await waitForTerminal(resumed.ctx, node, {
+      until: { kind: 'output', firstMatch: firstLine(/done/m), source: 'done' },
+      timeoutMs: 10_000,
+      resumeCommand: 'opencove terminal wait --node node-123 --until output:done',
+      after: parseOutputCursor(cursor),
+      reportAlreadyPrinted: true,
+    })
+    expect(waited).toMatchObject({ matched: 'done' })
+    expect(waited).not.toHaveProperty('alreadyPrinted')
+  })
+})
+
+describe('--until quiet:<duration>', () => {
+  it('parses a duration of at least one second and refuses a shorter one', () => {
+    expect(parseTerminalUntil('quiet:2s')).toEqual({ kind: 'quiet', ms: 2000, source: '2s' })
+    expect(parseTerminalUntil('quiet:1500ms')).toMatchObject({ ms: 1500 })
+    for (const bad of ['quiet:', 'quiet:500ms', 'quiet:5', 'quiet:abc']) {
+      expect(() => parseTerminalUntil(bad), bad).toThrow(
+        expect.objectContaining({ code: 'cli.usage', exitCode: 2 }),
+      )
+    }
+  })
+
+  it('returns once nothing new was printed for that long, with the lines printed after the echo', async () => {
+    const fake = fakeContext(['$ ', '$ make', '$ make\nbuilding', '$ make\nbuilding\ndone\n$ '])
+    const after = await readOutputBaseline(fake.ctx, node)
+    const started = Date.now()
+    const result = await waitForTerminal(fake.ctx, node, {
+      until: { kind: 'quiet', ms: 1000, source: '1s' },
+      timeoutMs: 10_000,
+      resumeCommand: 'opencove terminal wait --node node-123 --until quiet:1s',
+      after,
+      echo: typedLines('make'),
+      typed: true,
+    })
+    expect(result).toMatchObject({
+      matched: null,
+      quiet: true,
+      outputTail: ['building', 'done', '$ '],
+    })
+    expect(Date.now() - started).toBeGreaterThanOrEqual(1000)
+  })
+
+  it('times out while output keeps coming', async () => {
+    let n = 0
+    const fake = fakeContext(Array.from({ length: 50 }, () => `tick ${(n += 1)}`))
+    const error = (await waitForTerminal(fake.ctx, node, {
+      until: { kind: 'quiet', ms: 1000, source: '1s' },
+      timeoutMs: 1500,
+      resumeCommand: 'opencove terminal wait --node node-123 --until quiet:1s',
+    }).catch((e: unknown) => e)) as CliError
+    expect(error).toMatchObject({ code: 'terminal.wait_timeout', exitCode: 124 })
+    expect(error.message).toContain('The output did not stay quiet for 1s.')
+  })
+})
+
+const MATCH_CHARS = 4096
+
+/** A pattern stand-in whose test of `slowOn` never ends and of any other line takes `ms`. */
+const busy = (ms: number, slowOn?: string) =>
+  ({
+    test(line: string) {
+      const end = line === slowOn ? Infinity : Date.now() + ms
+      while (Date.now() < end) {
+        // The clock, not the pattern, ends this.
+      }
+      return line === 'ready'
+    },
+  }) as unknown as RegExp
+
+describe('--until output on output another program controls', () => {
+  it('refuses no valid pattern for its shape', () => {
+    for (const source of [
+      '(\\d+\\.)+\\d+',
+      '(?:\\d+\\.)+$',
+      '((ab)+)+',
+      '(x+){2,}',
+      '^(a+)+$',
+      '(ready|listening) on .+',
+      'Listening on',
+      '[(+]+ done',
+      'Tests .*(passed|failed)',
+    ]) {
+      expect(parseTerminalUntil(`output:${source}`), source).toMatchObject({ kind: 'output' })
+    }
+    const version = parseTerminalUntil('output:(\\d+\\.)+\\d+ ready$')
+    expect(version.kind === 'output' && version.firstMatch(['starting', 'v1.20.3 ready'])).toBe(1)
+  })
+
+  it('stops a pattern whose backtracking explodes on a line, within its clock', () => {
+    const until = parseTerminalUntil('output:^(a+)+$')
+    if (until.kind !== 'output') {
+      throw new Error('expected an output condition')
+    }
+    const began = Date.now()
+    // Without the clock this line takes minutes.
+    expect(until.firstMatch([`${'a'.repeat(40)}b`])).toBe('slow')
+    expect(Date.now() - began).toBeLessThan(5_000)
+    // The same pattern still works on lines it handles.
+    expect(until.firstMatch(['b', 'aaa'])).toBe(1)
+  })
+
+  it('blames the pattern only when one line alone uses the clock', () => {
+    const lines = [...Array.from({ length: 15 }, (_, at) => `line ${at}`), 'ready']
+    // 15 lines of 20 ms use up a 200 ms clock between them; no single line does.
+    expect(outputMatcherForTests(busy(20), 200)(lines)).toBe(15)
+    expect(outputMatcherForTests(busy(20), 200)(lines.slice(0, 15))).toBe(-1)
+    // One line that never finishes is the pattern's fault, wherever it sits.
+    expect(outputMatcherForTests(busy(1, 'line 7'), 100)(lines)).toBe('slow')
+  })
+
+  it('gives one read of the output four clocks, however many lines it holds', () => {
+    // Each line stays just inside its own clock, so no single line is ever stopped: without a
+    // limit for the whole read, 200 such lines would hold the wait for 16 seconds.
+    const lines = Array.from({ length: 200 }, (_, at) => `line ${at}`)
+    const began = Date.now()
+    expect(outputMatcherForTests(busy(80), 100)(lines)).toBe('slow')
+    expect(Date.now() - began).toBeLessThan(2_000)
+  })
+
+  it('ends the wait with the terminal untouched when the pattern is too slow', async () => {
+    const fake = fakeContext(['$ npm run dev\naaaa'])
+    const error = (await waitForTerminal(fake.ctx, node, {
+      until: { kind: 'output', firstMatch: () => 'slow', source: '^(a+)+$' },
+      timeoutMs: 10_000,
+      resumeCommand: 'opencove terminal wait --node node-123 --until "output:^(a+)+$"',
+    }).catch((e: unknown) => e)) as CliError
+    expect(error).toMatchObject({ code: 'terminal.wait_pattern_slow', exitCode: 1 })
+    expect(error.message).toBe(
+      'The --until regular expression "^(a+)+$" is too slow on this terminal\'s output, so the wait stopped. It is still running and nothing was sent to it.',
+    )
+    expect(error.hint).toBe(
+      'A pattern gets 1s for a line and 4s for one read of the output. Wait again with a simpler pattern (a repeated group that itself repeats, such as (a+)+, is the usual cause) or with --until quiet:<duration>.',
+    )
+    expect(error.details).toMatchObject({
+      reason: 'pattern_too_slow',
+      next: ['opencove terminal read --node node-123'],
+      lastKnown: { node: { id: 'node-123' }, state: 'running' },
+      outputTail: ['$ npm run dev', 'aaaa'],
+    })
+    // The command that would repeat the slow pattern is not offered.
+    expect(JSON.stringify(error.details)).not.toContain('--until')
+  })
+
+  it('tests only the last characters of a huge line', () => {
+    const until = parseTerminalUntil('output:ready$')
+    if (until.kind !== 'output') {
+      throw new Error('expected an output condition')
+    }
+    expect(until.firstMatch([`${'x'.repeat(MATCH_CHARS * 50)}ready`])).toBe(0)
+    // A match that starts before the tested tail is not seen.
+    const start = parseTerminalUntil('output:^ready')
+    expect(start.kind === 'output' && start.firstMatch([`ready${'x'.repeat(MATCH_CHARS)}`])).toBe(
+      -1,
+    )
+    // The search starts inside the real line, so an anchor or a lookbehind sees what is really
+    // before it: neither matches at the cut.
+    const cut = `${'x'.repeat(100)}ready${'x'.repeat(MATCH_CHARS - 5)}`
+    expect(start.kind === 'output' && start.firstMatch([cut])).toBe(-1)
+    const notAfterX = parseTerminalUntil('output:(?<!x)ready')
+    expect(notAfterX.kind === 'output' && notAfterX.firstMatch([cut])).toBe(-1)
+    expect(notAfterX.kind === 'output' && notAfterX.firstMatch(['ready', cut])).toBe(0)
+    // A second read of the same lines answers the same: nothing is carried from one to the next.
+    expect(until.firstMatch(['ready', 'ready'])).toBe(0)
+    expect(until.firstMatch(['ready', 'ready'])).toBe(0)
+    // A polynomial pattern stays fast on a huge line: at most 4 KiB is scanned.
+    const poly = parseTerminalUntil('output:(a|a?)b$')
+    const began = Date.now()
+    expect(poly.kind === 'output' && poly.firstMatch([`${'a'.repeat(200_000)}c`])).toBe(-1)
+    expect(Date.now() - began).toBeLessThan(2_000)
   })
 })

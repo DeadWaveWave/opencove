@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { canvasCoordinate, canvasOffset } from '../canvasDomain'
 import { createAppError } from '../../../../errors/appError'
 import { spaceUpdateInput, normalizeSpaceUpdateInput } from '../spaceUpdateInput'
 import {
@@ -28,18 +29,18 @@ export const spaceCreateChildOperation = defineOperation({
         .describe('Node identifiers to move into the child'),
       rect: z
         .object({
-          x: z.number().describe('Horizontal canvas position'),
-          y: z.number().describe('Vertical canvas position'),
-          width: z.number().describe('Positive boundary width'),
-          height: z.number().describe('Positive boundary height'),
+          x: canvasCoordinate().describe('Horizontal canvas position'),
+          y: canvasCoordinate().describe('Vertical canvas position'),
+          width: canvasOffset().describe('Positive boundary width'),
+          height: canvasOffset().describe('Positive boundary height'),
         })
         .or(z.array(z.unknown()))
         .nullish()
         .describe('Child boundary with positive width and height'),
       anchor: z
         .object({
-          x: z.number().describe('Horizontal anchor position'),
-          y: z.number().describe('Vertical anchor position'),
+          x: canvasCoordinate().describe('Horizontal anchor position'),
+          y: canvasCoordinate().describe('Vertical anchor position'),
         })
         .or(z.array(z.unknown()))
         .nullish()

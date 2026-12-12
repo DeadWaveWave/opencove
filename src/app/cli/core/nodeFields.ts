@@ -1,6 +1,7 @@
 import type { CommandContext, RenderSpec } from './command'
 import type { GetNodeResult } from '../../../shared/contracts/dto/nodeControl'
-import { get } from './render'
+import { ENVELOPE_KEYS, get } from './render'
+import { CliError } from './errors'
 import { rowFieldsAdvice } from './fieldAdvice'
 import { contentField, rowFieldPath } from './fieldAliases'
 
@@ -27,6 +28,13 @@ export function nodeFieldNotice(
       continue
     }
     for (const field of fields) {
+      // A key of the result beside its node (changed, previous, …) is not a node field.
+      if (
+        ENVELOPE_KEYS.has(field) ||
+        (field !== 'node' && field !== 'nodes' && Object.hasOwn(envelope ?? {}, field))
+      ) {
+        continue
+      }
       const declared = spec?.rawPaths ? [] : (spec?.fields ?? [])
       const relative = contentField(field.replace(/^nodes?\./, ''), declared)
       if (spec?.projectedEnvelopeFields?.includes(relative)) {
@@ -91,9 +99,16 @@ export async function withDetailFields<T extends { id: string; data?: unknown }>
   for (let i = 0; i < shown.length; i += DETAIL_READ_CONCURRENCY) {
     await Promise.all(
       shown.slice(i, i + DETAIL_READ_CONCURRENCY).map(async (row, offset) => {
+        // Only a node that is gone since the list is skipped; any other failure (an
+        // unreachable Worker, a timeout) is the list's failure, never an empty detail.
         const read = await ctx.invoke('node.get', { nodeId: row.id }).then(
           value => (value as GetNodeResult).node,
-          () => undefined,
+          (error: unknown) => {
+            if (error instanceof CliError && error.code === 'node.not_found') {
+              return undefined
+            }
+            throw error
+          },
         )
         if (!read) {
           unavailable.push(row.id)

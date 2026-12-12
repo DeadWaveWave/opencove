@@ -3,7 +3,13 @@ import type { ListNodesResult } from '../../../src/shared/contracts/dto/nodeCont
 import { jsonOutput, terminalCommand } from './terminal'
 import { createOutputTerminal, projectId, spaceId } from './cli.output.helpers'
 import { withWorker } from './fixture'
-import { listNodes, listSpaces, withAgentRequest } from './agent-requests.helpers'
+import {
+  listNodes,
+  listSpaces,
+  MAIN,
+  note as requestNote,
+  withAgentRequest,
+} from './agent-requests.helpers'
 import { rectsOverlap } from '../../../src/contexts/space/application/spaceSiblingOverlap'
 import { findArrangeContainmentViolations } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.nesting'
 
@@ -131,4 +137,59 @@ test('arranging a Space keeps its child Space and the child note inside it', asy
 
     expect(await run(argv)).toMatchObject({ changed: false, nodes: [], spaces: [] })
   })
+})
+
+test('arranging a child Space that grows makes room in its parent instead of covering a node', async () => {
+  test.setTimeout(120_000)
+  const nodes = [
+    requestNote('ideas', 'Ideas', 800, 40),
+    requestNote('scratch', 'Scratch', 800, 260),
+    requestNote('shell', 'Shell', 1240, 40),
+  ]
+  await withAgentRequest(
+    { nodes, mainNodeIds: ['ideas', 'scratch', 'shell'] },
+    async ({ worker, cli }) => {
+      const run = async (argv: string[]) => {
+        const result = await cli.run(argv)
+        expect(result.status, `${argv.join(' ')}: ${result.stderr}`).toBe(0)
+        return result
+      }
+      await run([
+        'space',
+        'create',
+        '--name',
+        'Thin',
+        '--in',
+        'Main',
+        '--move',
+        'Ideas',
+        '--move',
+        'Scratch',
+      ])
+      const argv = ['canvas', 'arrange', '--space', 'Thin']
+      const dry = await run([...argv, '--dry-run'])
+      const arranged = await run(argv)
+      expect(arranged.json()).toMatchObject({ changed: true, warnings: [] })
+      expect(arranged.json()).not.toHaveProperty('overlaps')
+      expect(dry.json()).toMatchObject({
+        nodes: arranged.json().nodes,
+        spaces: arranged.json().spaces,
+      })
+      // Thin grew: the one dry-run sentence names what moves and its size change.
+      expect(dry.stderr).toMatch(
+        /^Dry run: would move \d+ nodes? \(.*Space "Thin" would change 420×456 → \d+×\d+.*\. Nothing was changed\.\n$/,
+      )
+      expect(arranged.stderr).toMatch(
+        /^Arranged Space "Thin": moved .*Space "Thin" changed 420×456/,
+      )
+
+      const thin = (await listSpaces(worker)).find(space => space.name === 'Thin')!
+      expect(thin.parentSpaceId).toBe(MAIN)
+      for (const node of await listNodes(worker)) {
+        if (node.spaceId !== thin.id) {
+          expect(rectsOverlap(node.frame, thin.rect!), `Thin covers ${node.title}`).toBe(false)
+        }
+      }
+    },
+  )
 })

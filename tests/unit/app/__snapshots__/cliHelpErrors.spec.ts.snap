@@ -131,7 +131,7 @@ Options:
 
 --move works like Create Space in the app: root-canvas nodes are wrapped in place, others moved in, and what is in the way pushed aside (pushed); with --near all are moved in beside it. --directory must be in the project folder (default: the folder); worktree create gives a Space its own branch. With --in the child inherits the parent directory, fits in the parent (which grows) and --move takes only its members.
 
-Result: {id, changed, name, projectId, parentSpaceId, rect, directoryPath, movedNodeIds, wrappedNodeIds, pushed, grown, placement, dryRun, warnings}
+Result: {id, changed, name, projectId, parentSpaceId, rect, directoryPath, movedNodeIds, wrappedNodeIds, pushed, ancestorsGrown, placement, dryRun, warnings}
 
 More: opencove help selectors | placement | output | dry-run | errors | options
 "
@@ -495,7 +495,7 @@ Options:
 
 rect is {x,y,width,height} in canvas coordinates, or null if never saved; boundary describes the Space’s access scope.
 
-Result: {projectId, space{id, name, directoryPath, targetMountId, parentSpaceId, boundary, rect, sortOrder, nodeIds, nodes, projectId, nodeCount, git}}; -o table
+Result: {projectId, space{id, name, directoryPath, targetMountId, parentSpaceId, boundary, rect, sortOrder, nodeIds, nodes, projectId, nodeCount, childSpaces, git}}; -o table
 
 More: opencove help selectors | output | errors | options
 "

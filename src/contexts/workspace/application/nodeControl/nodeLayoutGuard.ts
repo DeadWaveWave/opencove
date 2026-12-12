@@ -7,6 +7,10 @@ import {
   type SpaceOverlapPair,
 } from '../../../space/application'
 import { createAppError } from '../../../../shared/errors/appError'
+import {
+  CANVAS_COORDINATE_LIMIT,
+  isInCanvasDomain,
+} from '../../../../shared/contracts/controlSurface/operations/canvasDomain'
 import type { NodeControlWorkspace } from './nodeControlState'
 import { nodeNearSpaceRects } from './nodeNearSpaceRects'
 
@@ -241,6 +245,51 @@ function coverError(
  * sibling overlap or covered node that the push could not clear is only a warning. Overlaps that
  * were already on the canvas and did not grow are not reported.
  */
+const sameFrame = (a: RectLike | null | undefined, b: RectLike | null | undefined) =>
+  !!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+
+/**
+ * Per-call bounds (`canvasDomain.ts`) keep each input in range, but repeated grows or moves add
+ * up. A write whose changed Space or node would end outside the canvas domain is refused, never
+ * waived: the layout planners are only meant for canvases inside it.
+ */
+export function assertInCanvasDomain(
+  before: NodeControlWorkspace,
+  after: NodeControlWorkspace,
+): void {
+  const beforeSpaces = new Map(before.spaces.map(space => [space.id, space.rect]))
+  const beforeNodes = new Map(before.nodes.map(node => [node.id, node]))
+  const outside: { kind: 'Space' | 'node'; name: string }[] = []
+  for (const space of after.spaces) {
+    if (
+      space.rect &&
+      !sameFrame(space.rect, beforeSpaces.get(space.id)) &&
+      !isInCanvasDomain(space.rect)
+    ) {
+      outside.push({ kind: 'Space', name: space.name || space.id })
+    }
+  }
+  for (const node of after.nodes) {
+    const rect = { ...node.position, width: node.width, height: node.height }
+    const old = beforeNodes.get(node.id)
+    const was = old ? { ...old.position, width: old.width, height: old.height } : null
+    if (!sameFrame(rect, was) && !isInCanvasDomain(rect)) {
+      outside.push({ kind: 'node', name: node.title || node.id })
+    }
+  }
+  if (outside.length === 0) {
+    return
+  }
+  const first = outside[0]
+  throw createAppError('common.invalid_input', {
+    debugMessage:
+      `${first.kind} ${JSON.stringify(first.name)} would end outside the canvas ` +
+      `(every edge within ±${CANVAS_COORDINATE_LIMIT}). ` +
+      'Nothing was changed.',
+    details: { reason: 'outside_canvas_domain', outside },
+  })
+}
+
 export function guardNodeLayout(options: {
   before: NodeControlWorkspace
   after: NodeControlWorkspace
@@ -251,6 +300,7 @@ export function guardNodeLayout(options: {
   /** Commands for a covered non-member node; defaults to making it a member or moving away. */
   coverNext?: (covered: CoveredNode[]) => string[]
 }): NodeLayoutWarning[] {
+  assertInCanvasDomain(options.before, options.after)
   const overlaps = findShownSiblingOverlaps(options.before, options.after)
   if (!options.explicit) {
     // Automatic placement never fails for layout reasons: what it could not avoid is a warning.

@@ -31,7 +31,7 @@ export function rows(entries: [string, string][]) {
 
 export function optionName(name: string, spec: OptionSpec) {
   const value = spec.selector ? 'selector' : (spec.valueName ?? name)
-  return `--${name}${spec.type === 'boolean' ? '' : name === 'output' ? ' json|table' : ` <${value}>`}`
+  return `--${name}${spec.type === 'boolean' ? '' : name === 'output' ? ' json|table|text' : ` <${value}>`}`
 }
 
 const exitTable = rows(EXIT_CODES.map(e => [String(e.code), e.meaning]))
@@ -47,7 +47,7 @@ function optionsTopic() {
     ),
     '',
     'Booleans: --flag / --no-flag (or --flag true|false). Text: --text-file <path|-> (- is stdin).',
-    'Dry run: commands that remove, close, move or bulk-change take --dry-run.',
+    'Dry run: a command takes --dry-run only where its help lists it (help dry-run).',
     'next is quoted for OPENCOVE_SHELL=posix|powershell (Windows: powershell; Git Bash: posix).',
     '',
     'Exit codes:',
@@ -103,7 +103,8 @@ const placementTopic = [
   '- An explicit position that would make two sibling Spaces overlap is refused with',
   '  layout.would_overlap (exit 1, nothing changed) unless --allow-overlap.',
   '- Automatic placement is never refused: a full Space grows, and what is in the way is',
-  '  pushed aside as dragging does; the result lists it in pushed: [{id, kind, title, from, to}].',
+  '  pushed aside as dragging does; the result lists it in pushed: [{id, kind, title, from, to}]',
+  '  and stderr says it once: "Notice: made room: moved "Docs" aside; Space "Review" grew along."',
   '  warnings ("space_overlap", "space_covers_node") appear only when a push could not clear it.',
   '',
   'Examples:',
@@ -114,11 +115,12 @@ const placementTopic = [
 ]
 
 function outputTopic(commands: readonly Command[]) {
+  // One note per meaning: a field reads the same under self.node, nodes or on its own.
   const glossary = new Map<string, string>()
   for (const command of commands) {
     for (const [field, text] of Object.entries(command.render?.fieldDescriptions ?? {})) {
-      if (command.render?.fields?.includes(field)) {
-        glossary.set(field, text)
+      if (command.render?.fields?.includes(field) && !glossary.has(text)) {
+        glossary.set(text, field.split('.').at(-1)!)
       }
     }
   }
@@ -129,8 +131,11 @@ function outputTopic(commands: readonly Command[]) {
     "                      a kind's content needs no data. (--fields title,text)",
     '  --limit <n>         keep n items per list (0 = all); --full lifts a default cap',
     '  -o table            rows for people, where the command lists "-o table"',
+    '  -o text             the text alone, for a pipe: terminal read, agent read, note get, fs read',
     '  --json              same as -o json',
-    '  -q                  print only the new ID (wins over --json)',
+    '  -q                  writes: only the new ID, or nothing if none (wins over --json)',
+    'Unknown --fields names get a corrected "next"; rows whose detail fields could not be',
+    'read are listed in "detailUnavailable".',
     '',
     'Each leaf help prints "Result:" with its top-level fields. Writes return',
     '{changed, revision, …, warnings}; changed: false means it was already so.',
@@ -138,7 +143,9 @@ function outputTopic(commands: readonly Command[]) {
     SCOPE_RULE_HELP,
     'Outside every Space a list covers your project; --root-canvas lists root nodes only.',
     '"tree" is always the whole project; lists carry "scope" and "elsewhere".',
-    ...(glossary.size ? ['', 'Field notes:', ...rows([...glossary])] : []),
+    ...(glossary.size
+      ? ['', 'Field notes:', ...rows([...glossary].map(([text, field]) => [field, text]))]
+      : []),
     '',
     'Examples:',
     '  opencove node list --fields id,title,data.status',
@@ -196,6 +203,8 @@ function errorsTopic() {
     '  candidates  the matches of an ambiguous selector (exit 6)',
     'A refused write says "Nothing was changed."; a refusal by your access level',
     'names the place in OpenCove where the person can do it.',
+    'A misspelled read (words reordered, a synonym) runs the command it means and says',
+    'so on stderr; a misspelled write, and api call, never run: next holds the command.',
     '',
     'Access levels (a person picks one in Settings → Agent → Permissions → Agent control):',
     ...levelLines('Collaborator', ACCESS_LEVEL_RULES.collaborator),
@@ -223,8 +232,13 @@ function dryRunTopic(commands: readonly Command[]) {
     'dryRun: true and "changed" = what the real run would change. It is authorised',
     'like the real run: a refused dry run is the refusal the real run would get.',
     'A write that replaces or removes content returns it, dry run or not: updates in',
-    '"previous" (the changed fields, as they were), node delete in results.node.data.',
+    '"previous" (the changed fields, as they were); node delete rows carry the node\'s',
+    'data, frame, Space and labelColor. There is no undo: put things back from those',
+    'values (a node created again gets a new ID).',
     `Commands: ${withDryRun.join(', ')}.`,
+    'Only these take --dry-run; any other answers "has no dry run" (exit 2).',
+    'The result starts with dryRun: true; stderr prints one sentence that names up',
+    'to 3 targets: "Dry run: <what would happen>. Nothing was changed."',
     '',
     'Self-protection: closing or deleting your own node, or the Space or project that',
     'holds it, is refused (common.invalid_input, including_self_required) unless',

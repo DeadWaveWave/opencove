@@ -1,5 +1,6 @@
 import { defineCommand } from '../core/command'
 import { usage } from '../core/errors'
+import { truncateDisplay } from '../core/displayWidth'
 import { declaredOutput } from './declaredOutput'
 
 const ACTIVITY_FIELDS = [
@@ -15,11 +16,68 @@ const ACTIVITY_FIELDS = [
   'sessionId',
   'projectId',
   'target',
+  'changes',
 ]
+
+/** At most this many columns of each from/to value in the CHANGES cell. */
+const CHANGE_VALUE_MAX = 40
+
+/** One from/to value: a string as it is, anything else as its JSON, both capped with "…". */
+function changeValue(value: unknown): string {
+  const text =
+    value === undefined || value === null
+      ? ''
+      : typeof value === 'string'
+        ? value
+        : JSON.stringify(value)
+  return truncateDisplay(text, CHANGE_VALUE_MAX)
+}
+
+/** The CHANGES cell: each changed field, with from→to where the record keeps the values. */
+function activityChangesLabel(changes: unknown): string {
+  if (!Array.isArray(changes)) {
+    return ''
+  }
+  return changes
+    .map(change => {
+      const { field, from, to } = (change ?? {}) as {
+        field?: unknown
+        from?: unknown
+        to?: unknown
+      }
+      if (typeof field !== 'string') {
+        return ''
+      }
+      return from !== undefined || to !== undefined
+        ? `${field} ${changeValue(from)}→${changeValue(to)}`
+        : field
+    })
+    .filter(Boolean)
+    .join(', ')
+}
 const SERVER_MAX = 500
 const NAME_KEYS = ['title', 'name', 'names'] as const
-const ID_KEYS = ['nodeId', 'nodeIds', 'spaceId', 'pluginId', 'projectId', 'sessionId'] as const
-const SOURCE_KEYS = ['key', 'keys', 'repository', 'directory'] as const
+const ID_KEYS = [
+  'nodeId',
+  'nodeIds',
+  'taskNodeId',
+  'spaceId',
+  'parentSpaceId',
+  'pluginId',
+  'candidateId',
+  'projectId',
+  'sessionId',
+] as const
+const SOURCE_KEYS = [
+  'key',
+  'keys',
+  'repository',
+  'directory',
+  'uri',
+  'sourceUri',
+  'worktreePath',
+  'nextName',
+] as const
 
 /** The TARGET cell: what was touched by name (node title, Space name), else a short id. */
 function activityTargetLabel(target: unknown): string {
@@ -72,7 +130,7 @@ export const activityListCommand = defineCommand({
   operation: 'activity.list',
   summary: 'List what agent terminals changed or were refused through OpenCove',
   description:
-    'Newest first: every write a terminal made through OpenCove and every refused call, with the caller node and what it named. What the person does in the app is not recorded, nor are reads, prompt text, file contents or setting values. An agent terminal sees only its own project; about 2 MB is kept. A visibility aid, not a tamper-proof audit log.',
+    'Newest first: every write a terminal made through OpenCove and every refused call, with the caller node, its target and what changed. What the person does in the app is not recorded, nor are reads, prompt text, file contents or setting values. An agent terminal sees only its own project; ~2 MB kept. A visibility aid; not tamper-proof.',
   options: {
     node: {
       type: 'string',
@@ -128,15 +186,17 @@ export const activityListCommand = defineCommand({
       { listKey: 'entries' },
     ),
     defaultLimit: 50,
-    columns: ['at', 'operationId', 'class', 'decision', 'outcome', 'nodeId', 'target'],
+    columns: ['at', 'operationId', 'class', 'decision', 'outcome', 'nodeId', 'target', 'changes'],
     tableCell: (column, row) => {
-      const entry = row as { target?: unknown; dryRun?: boolean } | null
+      const entry = row as { target?: unknown; dryRun?: boolean; changes?: unknown } | null
       // A dry run wrote nothing: its outcome is not an ordinary write's.
       return column === 'target'
         ? activityTargetLabel(entry?.target)
-        : column === 'outcome' && entry?.dryRun
-          ? 'dry run'
-          : undefined
+        : column === 'changes'
+          ? activityChangesLabel(entry?.changes)
+          : column === 'outcome' && entry?.dryRun
+            ? 'dry run'
+            : undefined
     },
   },
   examples: [

@@ -11,12 +11,18 @@ export interface LayoutItem {
 
 const PREFERRED_DIRECTION_PENALTY = 48
 
+/**
+ * Pushes what overlaps the source groups aside, cascading to what the pushed groups then overlap.
+ * `clearance` (default 0): an item closer than this to an original source group (not one pushed
+ * in the cascade) counts as in its way too, so a grown Space keeps a gap and does not end flush.
+ */
 export function pushAwayLayout(_input: {
   items: LayoutItem[]
   pinnedGroupIds: readonly string[]
   sourceGroupIds: readonly string[]
   directions: LayoutDirection[]
   gap: number
+  clearance?: number
   bounds?: { rect: WorkspaceSpaceRect; padding?: number }
 }): LayoutItem[] {
   const nextItems: LayoutItem[] = _input.items.map(item => ({
@@ -133,8 +139,24 @@ export function pushAwayLayout(_input: {
     }
   }
 
+  const clearance = Math.max(0, _input.clearance ?? 0)
+  const originalSources = new Set(_input.sourceGroupIds)
+  /** The source's rectangle as the in-the-way test sees it: grown by the clearance, if any. */
+  const reachOf = (sourceGroupId: string): WorkspaceSpaceRect | undefined => {
+    const rect = groupBounds.get(sourceGroupId)
+    if (!rect || clearance === 0 || !originalSources.has(sourceGroupId)) {
+      return rect
+    }
+    return {
+      x: rect.x - clearance,
+      y: rect.y - clearance,
+      width: rect.width + clearance * 2,
+      height: rect.height + clearance * 2,
+    }
+  }
+
   const hasGroupIntersection = (sourceGroupId: string, targetGroupId: string): boolean => {
-    const sourceRect = groupBounds.get(sourceGroupId)
+    const sourceRect = reachOf(sourceGroupId)
     const targetRect = groupBounds.get(targetGroupId)
     if (!sourceRect || !targetRect) {
       return false
@@ -150,7 +172,8 @@ export function pushAwayLayout(_input: {
   ): { dx: number; dy: number } => {
     const sourceRect = groupBounds.get(sourceGroupId)
     const targetRect = groupBounds.get(targetGroupId)
-    if (!sourceRect || !targetRect || !intersects(sourceRect, targetRect)) {
+    const reach = reachOf(sourceGroupId)
+    if (!sourceRect || !targetRect || !reach || !intersects(reach, targetRect)) {
       return { dx: 0, dy: 0 }
     }
 

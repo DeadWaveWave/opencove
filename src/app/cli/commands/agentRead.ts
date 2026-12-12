@@ -9,41 +9,53 @@ import { agentFinalMessageOperation } from '../../../shared/contracts/controlSur
 import { CliError, usage, validationError } from '../core/errors'
 import { stringOption } from './nodes'
 import { declaredOutput } from './declaredOutput'
+import { renderText } from '../core/outputForms'
 import type {
   GetNodeSessionResult,
   GetSessionFinalMessageResult,
   GetSessionPresentationSnapshotResult,
 } from '../../../shared/contracts/dto/controlSurface'
 
-const messageOutput = declaredOutput(
-  [
-    'nodeId',
-    'sessionId',
-    'turnId',
-    'promptId',
-    'deliveryIds',
-    'promptIds',
-    'outcome',
-    'persisted',
-    'memoryOnlyReason',
-    'nodeClosed',
-    'message',
-    'messageKind',
-    'truncated',
-    'source',
-    'provider',
-    'startedAt',
-    'cwd',
-    'resumeSessionId',
-    'resumable',
-  ],
-  { nodeId: 'node-123' },
-)
-const screenOutput = declaredOutput(['nodeId', 'sessionId', 'lines'], {
-  nodeId: 'node-123',
-  sessionId: 's',
-  lines: ['Ready'],
-})
+/** -o text: the reply as the JSON carries it, or the screen lines in screen mode. */
+function replyText(value: unknown) {
+  const read = value as ScreenResult | HookFinalMessage | GetSessionFinalMessageResult
+  return 'lines' in read ? read.lines : (read.message ?? '')
+}
+const messageOutput = {
+  ...declaredOutput(
+    [
+      'nodeId',
+      'sessionId',
+      'turnId',
+      'promptId',
+      'deliveryIds',
+      'promptIds',
+      'outcome',
+      'persisted',
+      'memoryOnlyReason',
+      'nodeClosed',
+      'message',
+      'messageKind',
+      'truncated',
+      'source',
+      'provider',
+      'startedAt',
+      'cwd',
+      'resumeSessionId',
+      'resumable',
+    ],
+    { nodeId: 'node-123' },
+  ),
+  text: replyText,
+}
+const screenOutput = {
+  ...declaredOutput(['nodeId', 'sessionId', 'lines'], {
+    nodeId: 'node-123',
+    sessionId: 's',
+    lines: ['Ready'],
+  }),
+  text: replyText,
+}
 interface ScreenResult {
   nodeId: string
   sessionId: string
@@ -143,9 +155,13 @@ export const agentReadCommand = defineCommand({
   render: messageOutput,
   selectRender: ({ options }) => {
     const spec = options.screen || options.scrollback ? screenOutput : messageOutput
+    if ([options.node].flat().length > 1 && options.output === 'text') {
+      usage('-o text reads one agent; give one --node.')
+    }
     return [options.node].flat().length > 1
       ? {
           ...spec,
+          text: undefined,
           list: true,
           fields: [
             'node',
@@ -170,13 +186,18 @@ export const agentReadCommand = defineCommand({
     'opencove agent read --node Reviewer --screen',
     'opencove agent read --node Reviewer --node Lead',
   ],
-  textOutput: result => {
+  textOutput: (result, { io }) => {
     if (Array.isArray(result)) {
       return undefined
     }
-    const value = result as ScreenResult | HookFinalMessage | GetSessionFinalMessageResult
-    const text = 'lines' in value ? value.lines.join('\n') : (value.message ?? '')
-    return text.endsWith('\n') || !text ? text : text + '\n'
+    const read = result as { lines?: unknown; message?: unknown }
+    if (!('lines' in read) && (read.message === null || read.message === undefined)) {
+      // Printing nothing with exit 0 reads as an empty reply.
+      io.stderr.write(
+        'Notice: no reply text (message is null); the JSON result says why in outcome.\n',
+      )
+    }
+    return renderText(result, messageOutput, io.stdout.isTTY === true)
   },
   async execute(ctx) {
     const targets = [ctx.options.node].flat() as string[]

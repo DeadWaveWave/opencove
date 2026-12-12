@@ -16,7 +16,8 @@ opencove settings reset uiFontSize
 opencove settings set taskTagOptions --json '["feature","bug"]'
 ```
 
-`settings list <words…>` finds keys by what they do, best match first. Each row says what you
+`settings list <words…>` finds keys by what they do, best match first (an unfiltered list says
+how to narrow it in `narrow`). Each row says what you
 may do: `access` is `write`, `read` or `person` (only the user may change it). `settings get`
 shows the allowed values, the default, the Settings page and `effect`: `live` (applies at once),
 `new-agents` or `new-terminals-and-agents` (applies to sessions started afterwards; `effectNote`

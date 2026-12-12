@@ -1,6 +1,7 @@
 import { defineCommand, type CommandArgs, type CommandContext } from '../core/command'
 import { CliError, usage } from '../core/errors'
-import { shellWord } from '../core/shellWord'
+import { commandLine } from '../core/shellWord'
+import { visibleText } from '../core/visibleText'
 import { declaredOutput } from './declaredOutput'
 
 /** Every field `settings get` returns; `settings list` rows carry the first five (+changed). */
@@ -48,6 +49,19 @@ async function invokeSettings(
     return await ctx.invoke(id, payload)
   } catch (error) {
     const details = error instanceof CliError ? (error.details as Record<string, unknown>) : null
+    const settingKey = (payload as { key?: unknown } | undefined)?.key
+    if (
+      error instanceof CliError &&
+      error.exitCode === 4 &&
+      id !== 'settings.get' &&
+      !settingsReasons.has(String(details?.reason)) &&
+      typeof settingKey === 'string'
+    ) {
+      // Not allowed to write (the agent control level): reading the key still is, so the caller
+      // can report its current value.
+      error.next = [commandLine('opencove', 'settings', 'get', settingKey), ...(error.next ?? [])]
+      throw error
+    }
     if (!(error instanceof CliError) || !settingsReasons.has(String(details?.reason))) {
       throw error
     }
@@ -68,24 +82,25 @@ async function invokeSettings(
 }
 
 /** For `settings set` with an unknown key: the same command with the nearest key. */
-function setWithBestCandidate(valueArgument: string) {
+function setWithBestCandidate(valueArgument: readonly string[]) {
   return (details: Record<string, unknown> | null) => {
     const best = Array.isArray(details?.candidates) ? details.candidates[0] : undefined
     return details?.reason === 'unknown_setting' && typeof best === 'string'
-      ? [`opencove settings set ${best} ${valueArgument}`]
+      ? [commandLine('opencove', 'settings', 'set', best, ...valueArgument)]
       : []
   }
 }
 
-function valueWords(text: string): string {
-  return text.startsWith('-') ? `--value ${shellWord(text)}` : shellWord(text)
+/** The value's words, unquoted: a value that starts with a dash goes after --value. */
+function valueWords(text: string): string[] {
+  return text.startsWith('-') ? ['--value', text] : [text]
 }
 
 /** A complete command that sets the row's default, when the default is a plain value. */
 function exampleCommand(path: string, row: Record<string, unknown>): string[] {
   const value = row.default
   return typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string'
-    ? [`opencove settings set ${path} ${valueWords(String(value))}`]
+    ? [commandLine('opencove', 'settings', 'set', path, ...valueWords(String(value)))]
     : []
 }
 
@@ -121,7 +136,7 @@ function parseJson(text: string, path: string): unknown {
     usage(
       `The value for ${path} must be JSON. Nothing was changed.`,
       'Quote the JSON as one shell word; settings get shows the current value in the same shape.',
-      [`opencove settings get ${path}`],
+      [commandLine('opencove', 'settings', 'get', path)],
     )
   }
 }
@@ -177,7 +192,7 @@ function settingValueInput({ positionals, options }: CommandArgs) {
     usage(
       `Missing the value for ${path}. Nothing was changed.`,
       'Give the new value after the key; settings get shows its type and allowed values, settings reset restores the default.',
-      [`opencove settings get ${path}`],
+      [commandLine('opencove', 'settings', 'get', path)],
     )
   }
   // A file ends with a newline; the value itself does not.
@@ -206,6 +221,22 @@ const writeOutput = declaredOutput(
   { changed: true, key: 'uiFontSize', value: 20, previous: 18, effect: 'live', revision: 12 },
 )
 
+/** A setting's value in a sentence: JSON, on one line, cut where it gets long. */
+function shownValue(value: unknown): string {
+  const text = visibleText(JSON.stringify(value) ?? 'null')
+  return text.length > 60 ? `${text.slice(0, 59)}…` : text
+}
+
+/** `would set uiFontSize to 20 (now 18)`; a value that is already set changes nothing. */
+function setClause(result: unknown): string | undefined {
+  const set = (result ?? {}) as Record<string, unknown>
+  if (set.changed !== true || typeof set.key !== 'string') {
+    return undefined
+  }
+  const now = set.previous === undefined ? '' : ` (now ${shownValue(set.previous)})`
+  return `would set ${set.key} to ${shownValue(set.value)}${now}`
+}
+
 /** Above this many rows the table names the narrower reads. */
 const SETTINGS_FOOTER_ROWS = 20
 
@@ -215,6 +246,9 @@ function settingsFooter(count: number): string | undefined {
     ? `${count} settings · narrower: opencove settings list agent, or --section canvas`
     : undefined
 }
+
+/** Said once in a long unfiltered settings list (JSON); the table footer names commands. */
+const NARROW = 'Words search setting names and titles; --section reads one Settings page.'
 
 export const settingsCommands = [
   defineCommand({
@@ -249,6 +283,22 @@ export const settingsCommands = [
         ...(o.changed === true ? { changedOnly: true } : {}),
         // Rows are compact; projecting other fields asks the Worker for all of them.
         ...(o.fields !== undefined ? { detail: true } : {}),
+      }
+    },
+    // What a reader needs first comes first: the notice, the count, how to narrow; rows last.
+    async execute(ctx) {
+      const { notice, total, settings, ...rest } = (await ctx.invoke(
+        'settings.list',
+        ctx.input,
+      )) as { notice?: string; total?: number; settings?: unknown[] }
+      const input = ctx.input as Record<string, unknown>
+      const unfiltered = !input.search && !input.section && !input.changedOnly
+      return {
+        ...(notice !== undefined ? { notice } : {}),
+        ...(total !== undefined ? { total } : {}),
+        ...(unfiltered && (total ?? 0) > SETTINGS_FOOTER_ROWS ? { narrow: NARROW } : {}),
+        ...rest,
+        ...(settings !== undefined ? { settings } : {}),
       }
     },
     render: {
@@ -312,7 +362,7 @@ export const settingsCommands = [
       const input = ctx.input as { key: string; value: unknown; dryRun?: true }
       const best = setWithBestCandidate(
         ctx.options.json === true
-          ? `--json ${shellWord(JSON.stringify(input.value))}`
+          ? ['--json', JSON.stringify(input.value)]
           : valueWords(String(input.value)),
       )
       if (ctx.options.json === true) {
@@ -328,6 +378,8 @@ export const settingsCommands = [
       })
     },
     render: writeOutput,
+    dryRunClause: setClause,
+    dryRunVerb: 'change',
     examples: [
       'opencove settings set uiFontSize 20',
       'opencove settings set canvasWheelBehavior pan --dry-run',

@@ -1,32 +1,12 @@
-import type {
-  SpaceUpdateFrame,
-  UpdateSpaceInput,
-} from '../../../../shared/contracts/dto/spaceUpdate'
+import type { UpdateSpaceInput } from '../../../../shared/contracts/dto/spaceUpdate'
 import { createAppError } from '../../../../shared/errors/appError'
 import { collectAncestorSpaces } from '../../../space/application/spaceTree'
-import {
-  expandRectToContain,
-  growSpaceAncestors,
-} from '../../../space/application/spaceGeometryGrowth'
-import { getCollapsedNodeSize } from '../../domain/collapsedNodeGeometry'
-import { SPACE_NODE_PADDING } from '../../domain/workspaceSpaceLayout'
 import type { NodeControlWorkspace } from './nodeControlState'
 import { guardNodeLayout } from './nodeLayoutGuard'
-import { CHILD_PADDING, GROW_LIMITED_WARNING, planSpaceGrow } from './spaceGrowLimits'
+import { GROW_LIMITED_WARNING, planSpaceGrow } from './spaceGrowLimits'
+import { ancestorsGrown, assertFiniteRect, fitSpacePath } from './spacePathFit'
 
-function assertFiniteRect(rect: SpaceUpdateFrame): void {
-  if (
-    ![rect.x, rect.y, rect.width, rect.height, rect.x + rect.width, rect.y + rect.height].every(
-      Number.isFinite,
-    ) ||
-    rect.width <= 0 ||
-    rect.height <= 0
-  ) {
-    throw createAppError('common.invalid_input', {
-      debugMessage: 'The requested space frame exceeds the supported canvas coordinates.',
-    })
-  }
-}
+const SIDES = ['left', 'top', 'right', 'bottom'] as const
 
 /** Adjust only the target and ancestor boundaries; all contents keep their geometry. */
 export function planSpaceUpdate(workspace: NodeControlWorkspace, input: UpdateSpaceInput) {
@@ -47,8 +27,10 @@ export function planSpaceUpdate(workspace: NodeControlWorkspace, input: UpdateSp
     input.grow !== undefined && target.rect
       ? planSpaceGrow(workspace, target.id, input.grow, input.allowOverlap === true)
       : null
-  const frame = growth ? growth.frame : input.frame
-  if (frame || input.grow !== undefined) {
+  // A grow where no side has room writes no frame: nothing changes, not even a refit.
+  const noRoom = growth !== null && SIDES.every(side => growth.grown[side] === 0)
+  const frame = growth ? (noRoom ? undefined : growth.frame) : input.frame
+  if (frame || (input.grow !== undefined && !noRoom)) {
     if (!target.rect) {
       throw createAppError('common.invalid_input', {
         debugMessage:
@@ -63,56 +45,7 @@ export function planSpaceUpdate(workspace: NodeControlWorkspace, input: UpdateSp
     }
     const requested = { ...target.rect, ...frame }
     assertFiniteRect(requested)
-    spaces = spaces.map(space => (space.id === target.id ? { ...space, rect: requested } : space))
-    const nodeById = new Map(workspace.nodes.map(node => [node.id, node]))
-    const collapsedNodeIds = new Set(workspace.collapsedNodeIds ?? [])
-    const pathSpaceIds = new Set([target.id, ...ancestors.map(space => space.id)])
-    // Fit independent contents first; only the shared helper propagates the changed path.
-    spaces = spaces.map(space => {
-      if (!pathSpaceIds.has(space.id)) {
-        return space
-      }
-      if (!space.rect) {
-        throw createAppError('common.invalid_input', {
-          debugMessage:
-            'An ancestor space has no canvas boundary. Open it in OpenCove before changing this frame.',
-        })
-      }
-      let rect = space.rect
-      for (const id of space.nodeIds) {
-        const node = nodeById.get(id)
-        if (node) {
-          rect = expandRectToContain(
-            rect,
-            {
-              ...node.position,
-              ...(collapsedNodeIds.has(node.id)
-                ? getCollapsedNodeSize()
-                : { width: node.width, height: node.height }),
-            },
-            SPACE_NODE_PADDING,
-          )
-        }
-      }
-      for (const child of spaces) {
-        if (child.parentSpaceId === space.id && !pathSpaceIds.has(child.id)) {
-          if (!child.rect) {
-            throw createAppError('common.invalid_input', {
-              debugMessage: `Cannot update this frame because child space ${JSON.stringify(child.name || child.id)} (${child.id}) has no saved canvas boundary.`,
-            })
-          }
-          rect = expandRectToContain(rect, child.rect, CHILD_PADDING)
-        }
-      }
-      assertFiniteRect(rect)
-      return { ...space, rect }
-    })
-    spaces = growSpaceAncestors(spaces, target.id, CHILD_PADDING)
-    for (const space of spaces) {
-      if (pathSpaceIds.has(space.id) && space.rect) {
-        assertFiniteRect(space.rect)
-      }
-    }
+    spaces = fitSpacePath({ ...workspace, spaces }, target.id, requested)
   }
   const after = { ...workspace, spaces }
   // `--near` only a sibling of the Space: an ancestor already contains it, and a Space at another
@@ -146,6 +79,7 @@ export function planSpaceUpdate(workspace: NodeControlWorkspace, input: UpdateSp
     space,
     warnings: limited ? [...warnings, GROW_LIMITED_WARNING] : warnings,
     ...(growth ? { grown: growth.grown, limitedBy: growth.limitedBy } : {}),
+    ...(frame ? { ancestorsGrown: ancestorsGrown(workspace, after, target.id) } : {}),
   }
 }
 

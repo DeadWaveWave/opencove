@@ -177,3 +177,10 @@ it.each(['note', 'task'])(
     expect(f.out()).toContain('Move, copy, delete: opencove node move|copy|delete')
   },
 )
+
+it('canvas focus --help shows the <name> form and the node and space forms', async () => {
+  const f = identityFixture(false)
+  expect(await run(['canvas', 'focus', '--help'], f.io)).toBe(0)
+  expect(f.out()).toContain('Usage: opencove canvas focus <name>')
+  expect(f.out()).toMatch(/Commands:\n {2}node {3}.+\n {2}space {2}/)
+})

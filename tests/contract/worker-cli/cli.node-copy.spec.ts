@@ -41,6 +41,7 @@ test('"Copy the meeting notes into the Docs Space" is one command', async () => 
 
     const preview = await cli.run(['node', 'copy', source, '--root-canvas', '--dry-run'])
     expect(preview.status, preview.stderr).toBe(0)
-    expect(preview.json()).toMatchObject({ dryRun: true, changed: true })
+    expect(preview.json()).toMatchObject({ dryRun: true, changed: true, workerChecked: false })
+    expect(preview.stderr).toContain('the Worker did not check the copy')
   })
 })

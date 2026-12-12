@@ -33,6 +33,7 @@ function fixture(env: Record<string, string> = {}) {
   return {
     io,
     out: () => stdout,
+    stderr: () => stderr,
     error: () => JSON.parse(stderr).error as { message: string; hint?: string; next?: string[] },
   }
 }
@@ -418,6 +419,16 @@ it('offers every removal redirect as a --dry-run preview first, then the command
   expect(checked).toBeGreaterThanOrEqual(5)
 })
 
+it.each([['restore', '--node', 'Ideas'], ['undo'], ['node', 'undelete', 'Ideas']])(
+  "an answer to %j keeps the caller's global options in next",
+  async (...argv) => {
+    const f = fixture()
+    expect(await run(['--user-data', '/tmp/profile-b', ...argv], f.io)).toBe(2)
+    expect(f.io.fetch).not.toHaveBeenCalled()
+    expect(f.error().next).toEqual(['opencove activity list --user-data /tmp/profile-b'])
+  },
+)
+
 it.each([
   [['undo'], 'There is no undo command.'],
   [['restore'], 'A deleted node is not kept.'],
@@ -504,7 +515,7 @@ it.each([
   }
 })
 
-it('answers a plural noun with its list, keeping the options the list takes', async () => {
+it('runs a plural noun as its list only with options the list takes; else names the others', async () => {
   let checked = 0
   for (const noun of nouns) {
     const plural = pluralOf(noun)
@@ -516,10 +527,20 @@ it('answers a plural noun with its list, keeping the options the list takes', as
       ran: true,
       next: [`opencove ${noun} list`],
     })
-    expect(await guessAnswer([plural, '--limit', '5', '--bogus', 'x'])).toMatchObject({
+    expect(await guessAnswer([plural, '--limit', '5'])).toMatchObject({
       ran: true,
       next: [`opencove ${noun} list --limit 5`],
     })
+    // An option the list does not take would widen the read silently: nothing runs.
+    expect(await guessAnswer([plural, '--limit', '5', '--bogus', 'x', '--no-other'])).toMatchObject(
+      {
+        ran: false,
+        message: expect.stringContaining(
+          `"opencove ${noun} list" takes no --bogus, --no-other; the next command leaves them out.`,
+        ),
+        next: [`opencove ${noun} list --limit 5`],
+      },
+    )
     checked += 1
   }
   expect(checked).toBeGreaterThanOrEqual(10)
@@ -914,8 +935,57 @@ it('reads the word after canvas focus as a name; the group alone and other group
   // The group alone and other groups keep their answers.
   const alone = fixture()
   expect(await run(['canvas', 'focus'], alone.io)).toBe(2)
-  expect(alone.error().message).toBe('"opencove canvas focus" needs a command: node, space.')
+  expect(alone.error().message).toBe(
+    '"opencove canvas focus" needs a node or Space name, or a command: node, space.',
+  )
   const other = fixture()
   expect(await run(['agent', 'history', 'Helper'], other.io)).toBe(2)
   expect(other.error().next).toEqual(['opencove agent history --help'])
+})
+
+it.each([
+  [['canvas', 'focus', 'nod', 'Docs'], 'node', ['opencove canvas focus node --node Docs']],
+  [['canvas', 'focus', 'note', 'Docs'], 'node', ['opencove canvas focus node --node Docs']],
+  [['canvas', 'focus', 'spac', 'Docs'], 'space', ['opencove canvas focus space --space Docs']],
+])('reads %j as a kind typo and keeps the target word', async (argv, kind, next) => {
+  const f = fixture()
+  expect(await run(argv, f.io)).toBe(2)
+  expect(f.io.fetch).not.toHaveBeenCalled()
+  expect(f.error().message).toBe(
+    `"opencove canvas focus ${argv[2]}" is not a command: the kind is "${kind}". Nothing was changed.`,
+  )
+  expect(f.error().next).toEqual(next)
+})
+
+it('says what canvas focus --node ran without claiming canvas focus does not exist', async () => {
+  const f = fixture()
+  await run(['canvas', 'focus', '--node', 'Progress'], f.io)
+  expect(f.stderr()).toContain('Ran "opencove canvas focus node" (the option names the kind).')
+  expect(f.stderr()).not.toContain('there is no')
+})
+
+it.each([
+  [['open', 'terminal']],
+  [['new', 'terminal']],
+  [['terminal', 'open']],
+  [['terminal', 'new']],
+  [['terminal', 'create']],
+])(
+  'names both terminal commands for %j and leads with the shell when no command was given',
+  async argv => {
+    const answer = await guessError(argv)
+    expect(answer.message).toContain('"opencove node create terminal"')
+    expect(answer.message).toContain('"opencove terminal run"')
+    expect(answer.next?.[0]).toBe('opencove node create terminal')
+  },
+)
+
+it.each([
+  [['terminal', 'open', 'npm test'], "opencove terminal run 'npm test'"],
+  [['open', 'terminal', 'npm test'], "opencove terminal run 'npm test'"],
+  [['new', 'terminal', 'npm test'], "opencove terminal run 'npm test'"],
+])('leads with terminal run when the caller gave a command: %j', async (argv, first) => {
+  const answer = await guessError(argv)
+  expect(answer.message).toContain('"opencove node create terminal"')
+  expect(answer.next?.[0]).toBe(first)
 })

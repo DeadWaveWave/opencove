@@ -4,6 +4,7 @@ import {
   cursorOfForTests,
   linesAfterForTests as linesAfter,
   parseOutputCursor,
+  terminalWaitExitCode,
   waitForTerminal,
 } from '../../../src/app/cli/commands/terminalRun'
 import { turnWaitProgress } from '../../../src/app/cli/core/agentTurnComposition'
@@ -148,4 +149,10 @@ it('prints the agent turn resume command for the caller’s shell', () => {
   expect(
     turnWaitProgress({ ...ids, nodeId: "it's $x" }, { OPENCOVE_SHELL: 'powershell' }),
   ).toContain("--node 'it''s $x'")
+})
+
+it('exits 0 for a quiet wait, 1 for an output wait that ended without a match', () => {
+  expect(terminalWaitExitCode({ matched: null, quiet: true, state: 'running' })).toBe(0)
+  expect(terminalWaitExitCode({ matched: null, state: 'exited', exitCode: 0 })).toBe(1)
+  expect(terminalWaitExitCode({ matched: 'ok', state: 'running' })).toBe(0)
 })

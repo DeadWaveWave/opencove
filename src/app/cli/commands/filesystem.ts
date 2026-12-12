@@ -48,6 +48,7 @@ export const filesystemCommands = (
           ? {
               fields: ['content'],
               examples: ['opencove fs read README.md --fields content', '{"content":"Hello"}'],
+              text: value => (value as { content: string }).content,
             }
           : name === 'stat'
             ? {

@@ -354,3 +354,20 @@ describe('findArrangeContainmentViolations', () => {
     ])
   })
 })
+
+describe('the packing order (docs/cli/CANVAS_NODE_CONTROL.md)', () => {
+  it('packs windows row by row in the order of where they are now, not by name', () => {
+    const nodes = [note('A', 24, 300), note('B', 400, 500), note('C', 400, 24), note('D', 24, 24)]
+    const result = arrangeWorkspaceInSpace({
+      spaceId: 's',
+      nodes,
+      spaces: [space('s', { x: 0, y: 0, width: 800, height: 800 }, ['A', 'B', 'C', 'D'])],
+      viewport: VIEWPORT,
+    })
+    const order = [...result.nodes]
+      .sort((l, r) => l.position.y - r.position.y || l.position.x - r.position.x)
+      .map(item => item.id)
+    // D and C share the top row (C was above A), then A and B.
+    expect(order).toEqual(['D', 'C', 'A', 'B'])
+  })
+})

@@ -16,12 +16,14 @@ with the CLI and works offline. Replace example titles and IDs with real ones.
 - Lists and filters cover your current Space; `--project @self` covers the project. `tree` shows all.
 - stdout is JSON. Writes report `changed`; `false` means it already was so.
 - Errors are JSON on stderr with `next`: complete commands. Run one rather than improvising. A
-  command guessed from another tool (`opencove ls`) is not run; `next` holds the real one.
-- Deleting, stopping, archiving and bulk commands take `--dry-run`: report, write nothing.
+  misspelled read (`opencove ls`) runs the command it means and says so on stderr; a misspelled
+  write never runs: `next` holds the real one.
+- A command takes `--dry-run` only where its help lists it (`opencove help dry-run`): it reports
+  `dryRun: true` and writes nothing. There is no undo: a write returns what it replaced or removed (`previous`, deleted `data`).
 
 ## Start
 
-Run `opencove whoami` first; it shows your node, Space and `controlLevel`. If it fails with
+Run `opencove whoami` first; it shows your node, Space and `access` (your level). If it fails with
 exit 3 or 4, ask the user for an authorized endpoint or profile. Never search for or modify a
 real user's profile or tokens, and never print tokens.
 
@@ -67,7 +69,8 @@ opencove node delete --kind terminal --state exited --all --dry-run
 opencove agent stop --spawned-by @self --all --dry-run
 ```
 
-Finish a task with `ai_done`; `done` (`task done`) is for human acceptance.
+Finish your own task with `ai_done`, for human acceptance; when the user asks you to mark a
+task done, run `task done <task>`. `-q` silences stdout only: notices and failures stay on stderr.
 
 Work with other agents. Ask before delegating unless the user asked for it.
 

@@ -209,8 +209,9 @@ export const taskNoteCommands = [
     examples: ['opencove note get Progress', 'opencove note get node-123 --fields node.data.text'],
   }),
   kindUpdateCommand('task', {
+    color: true,
     summary: "Change a task's title, requirement, status, priority or tags",
-    description: 'node update for one task; ai_done means ready for review.',
+    description: 'ai_done means ready for review.',
     examples: [
       'opencove task update "Fix login" --status doing --priority high',
       'opencove task update node-123 --requirement-file ./spec.md',
@@ -224,8 +225,9 @@ export const taskNoteCommands = [
     examples: ['opencove task done "Fix login"', 'opencove task done node-123 --dry-run'],
   }),
   kindUpdateCommand('note', {
+    color: true,
     summary: "Replace a note's text or title",
-    description: 'node update for one note; note append adds text instead.',
+    description: 'note append adds text instead.',
     examples: [
       'opencove note update Progress --text "Build green"',
       'opencove note update node-123 --text-file ./notes.md',

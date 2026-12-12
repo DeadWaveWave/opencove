@@ -1,5 +1,6 @@
 import { NOTE_APPEND_MAX_BYTES, utf8Bytes } from '../../../noteAppend'
 import * as z from 'zod'
+import { lenientCanvasCoordinate, lenientCanvasLength } from '../canvasDomain'
 import { defineOperation } from '../defineOperation'
 import { normalizeCreateNotePayload } from '../syncStateNormalize'
 export const noteCreateOperation = defineOperation({
@@ -7,22 +8,18 @@ export const noteCreateOperation = defineOperation({
     spaceId: z.string().describe('Space identifier'),
     text: z.unknown().optional().describe('Note text as a string; other values default to null'),
     title: z.unknown().optional().describe('Note title as a string; other values default to null'),
-    x: z
-      .unknown()
+    x: lenientCanvasCoordinate()
       .optional()
-      .describe('Horizontal position as a finite number; other values default to null'),
-    y: z
-      .unknown()
+      .describe('Horizontal position within the canvas domain; non-numbers default to null'),
+    y: lenientCanvasCoordinate()
       .optional()
-      .describe('Vertical position as a finite number; other values default to null'),
-    width: z
-      .unknown()
+      .describe('Vertical position within the canvas domain; non-numbers default to null'),
+    width: lenientCanvasLength()
       .optional()
-      .describe('Note width as a finite number; other values default to null'),
-    height: z
-      .unknown()
+      .describe('Note width within the canvas domain; non-numbers default to null'),
+    height: lenientCanvasLength()
       .optional()
-      .describe('Note height as a finite number; other values default to null'),
+      .describe('Note height within the canvas domain; non-numbers default to null'),
   }),
   normalize: normalizeCreateNotePayload,
   compat: 'control-surface-legacy-validation',

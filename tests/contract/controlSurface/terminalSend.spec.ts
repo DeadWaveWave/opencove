@@ -246,3 +246,16 @@ describe('terminal run record in node DTOs', () => {
     })
   })
 })
+
+describe('terminal run registry', () => {
+  it('remembers the shell a command was given, for the session it started', () => {
+    const hub = { observeSessionProcess: () => ({ status: 'running', exitCode: null }) }
+    const runs = createTerminalRunRegistry(hub as unknown as PtyStreamHub)
+    runs.noteCommand('node-1', 's-1', 'npm test', '/bin/sh')
+    runs.noteCommand('node-2', 's-2', 'npm test')
+    expect(runs.observe('node-1', 's-1')).toMatchObject({ command: 'npm test', shell: '/bin/sh' })
+    expect(runs.observe('node-2', 's-2')).toMatchObject({ command: 'npm test', shell: null })
+    // Another session of the same node is not the one the command started.
+    expect(runs.observe('node-1', 's-9')).toMatchObject({ command: null, shell: null })
+  })
+})

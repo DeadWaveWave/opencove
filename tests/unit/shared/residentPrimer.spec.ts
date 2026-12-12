@@ -49,6 +49,12 @@ describe('resident primer', () => {
     )
   })
 
+  it('tells a collaborator where its limits are listed, before it runs into one', () => {
+    expect(buildResidentPrimer(identity, { controlLevel: 'collaborator' })).toContain(
+      'within limits that `opencove skill access` lists',
+    )
+  })
+
   it('names only the node, never a Space or project that a move would make stale', () => {
     const primer = buildResidentPrimer(identity, { controlLevel: 'collaborator' })
     expect(primer).not.toMatch(/\bSpace [A-Za-z0-9]|\bproject [A-Za-z0-9]|root canvas/)

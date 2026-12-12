@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises'
+import { Script, createContext } from 'node:vm'
 import type {
   CanvasNodeDetailDto,
   GetNodeResult,
@@ -7,6 +8,7 @@ import type {
 import type { GetSessionPresentationSnapshotResult } from '../../../shared/contracts/dto/controlSurface'
 import type { CommandContext } from '../core/command'
 import { CliError } from '../core/errors'
+import { commandLine } from '../core/shellWord'
 import { replayOutput } from '../core/screenReplay'
 import { renderShellCommand } from '../../../shared/utils/shellCommand'
 import { shellFlavour } from '../core/shellFlavour'
@@ -28,6 +30,13 @@ export function terminalResult(node: TerminalNode) {
   }
 }
 
+/** The directory a terminal runs in, as terminal run and terminal restart report it. */
+export function terminalCwd(node: TerminalNode): string | null {
+  // A TerminalNode is a terminal already: its data carries the terminal fields.
+  const data = node.data as { executionDirectory?: string | null } | undefined
+  return data?.executionDirectory ?? null
+}
+
 export function workerLacksTerminalRuns(): CliError {
   return new CliError(
     'cli.unsupported',
@@ -45,7 +54,7 @@ function notATerminal(node: CanvasNodeDetailDto): CliError {
     'For an agent window, use agent get or agent read instead.',
     undefined,
     undefined,
-    ['opencove terminal list', `opencove node get --node ${node.id}`],
+    ['opencove terminal list', commandLine('opencove', 'node', 'get', '--node', node.id)],
   )
 }
 
@@ -141,22 +150,30 @@ export async function outputTail(
 /** `source` is the regex as the caller wrote it (RegExp#source escapes `/`). */
 export type TerminalWaitUntil =
   | { kind: 'exit' }
-  | { kind: 'output'; pattern: RegExp; source: string }
+  /** `firstMatch`: the index of the first matching line, -1 for none, 'slow' when out of time. */
+  | { kind: 'output'; firstMatch: (lines: readonly string[]) => number | 'slow'; source: string }
+  /** Nothing new printed for `ms`: it does not know that a command ended. */
+  | { kind: 'quiet'; ms: number; source: string }
 
 export const DEFAULT_TERMINAL_WAIT_MS = 600_000
 const UNREACHABLE_GRACE_MS = 30_000
 const POLL_MIN_MS = 250
 const POLL_MAX_MS = 1_000
+/** An echo shows up at once; nothing printed this long after typing means none comes. */
+const ECHO_SETTLE_MS = 2_000
 
 export function parseTerminalUntil(value: unknown): TerminalWaitUntil {
   const text = value === undefined ? 'exit' : String(value)
   if (text === 'exit') {
     return { kind: 'exit' }
   }
+  if (text.startsWith('quiet:')) {
+    return parseQuiet(text)
+  }
   if (text.startsWith('output:') && text.length > 'output:'.length) {
     const source = text.slice('output:'.length)
     try {
-      return { kind: 'output', pattern: new RegExp(source, 'm'), source }
+      return { kind: 'output', firstMatch: outputMatcher(new RegExp(source, 'gm')), source }
     } catch (error) {
       throw new CliError(
         'cli.usage',
@@ -168,9 +185,85 @@ export function parseTerminalUntil(value: unknown): TerminalWaitUntil {
   throw new CliError(
     'cli.usage',
     2,
-    `Invalid --until ${JSON.stringify(text)}: expected exit or output:<regex>.`,
-    'For example: --until exit, or --until "output:Listening on".',
+    `Invalid --until ${JSON.stringify(text)}: expected exit, output:<regex> or quiet:<duration>.`,
+    'For example: --until exit, --until "output:Listening on" or --until quiet:5s.',
   )
+}
+
+/**
+ * Output lines come from programs the caller does not control, and a regex test runs
+ * synchronously, out of reach of --timeout. Three bounds keep hostile output from holding the
+ * wait: only a line's last OUTPUT_MATCH_CHARS characters are searched, one line gets one clock
+ * (OUTPUT_MATCH_MS), and one read of the output gets OUTPUT_READ_CLOCKS of them however many
+ * lines it holds. The clock judges what the pattern does on the real output (it stops `(a+)+$`
+ * on a long run of `a`), so no pattern is refused for its shape.
+ */
+const OUTPUT_MATCH_CHARS = 4096
+const OUTPUT_MATCH_MS = 1_000
+const OUTPUT_READ_CLOCKS = 4
+// The search starts at lastIndex inside the whole line (the pattern is global), so `^`, `\b` and
+// lookbehinds see the real line: testing a slice would let `^` match in the middle of it.
+const FIRST_MATCH = new Script(
+  `lines.findIndex(line => {
+    pattern.lastIndex = line.length > cap ? line.length - cap : 0
+    return pattern.test(line)
+  })`,
+)
+
+function outputMatcher(
+  pattern: RegExp,
+  clockMs = OUTPUT_MATCH_MS,
+): (lines: readonly string[]) => number | 'slow' {
+  const sandbox = { pattern, cap: OUTPUT_MATCH_CHARS, lines: [] as readonly string[] }
+  const context = createContext(sandbox)
+  const timed = (lines: readonly string[], ms: number): number | 'slow' => {
+    sandbox.lines = lines
+    try {
+      return FIRST_MATCH.runInContext(context, { timeout: Math.max(1, Math.ceil(ms)) }) as number
+    } catch (error) {
+      if ((error as { code?: unknown } | null)?.code !== 'ERR_SCRIPT_EXECUTION_TIMEOUT') {
+        throw error
+      }
+      return 'slow'
+    } finally {
+      sandbox.lines = []
+    }
+  }
+  return lines => {
+    const all = timed(lines, clockMs)
+    if (all !== 'slow' || lines.length <= 1) {
+      return all
+    }
+    // Many long lines can use up one clock between them, which is not the pattern's fault: each
+    // line now gets its own clock, inside one deadline for the whole read.
+    const deadline = Date.now() + clockMs * (OUTPUT_READ_CLOCKS - 1)
+    for (let at = 0; at < lines.length; at += 1) {
+      const left = deadline - Date.now()
+      if (left <= 0) {
+        return 'slow'
+      }
+      const one = timed([lines[at]], Math.min(clockMs, left))
+      if (one !== -1) {
+        return one === 'slow' ? 'slow' : at
+      }
+    }
+    return -1
+  }
+}
+
+/** `quiet:<n>ms|s|m`; shorter than one poll (POLL_MAX_MS) cannot be observed and is refused. */
+function parseQuiet(text: string): TerminalWaitUntil {
+  const source = text.slice('quiet:'.length)
+  const match = /^(\d+(?:\.\d+)?)(ms|s|m)$/.exec(source)
+  const ms = match ? Number(match[1]) * { ms: 1, s: 1000, m: 60_000 }[match[2] as 'ms'] : NaN
+  if (!(ms >= POLL_MAX_MS)) {
+    throw new CliError(
+      'cli.usage',
+      2,
+      `Invalid --until ${JSON.stringify(text)}: quiet needs a duration of at least 1s, e.g. quiet:5s.`,
+    )
+  }
+  return { kind: 'quiet', ms, source }
 }
 
 function isUnreachable(error: unknown): boolean {
@@ -309,23 +402,40 @@ function afterKnownLines(lines: string[], read: readonly string[], full: boolean
   return null
 }
 
+/** Typed lines whose echo has not been read yet; `seen` once the first one was. */
+type EchoState = { pending: string[]; seen: boolean }
+
 /**
- * Typed text's echo is not output: after typing, the first line that contains a typed line
- * (trimmed) is its echo; it and the lines before it are read. Typed lines are found in order;
- * one that never shows up (echo off) skips nothing.
+ * Typed text's echo is not output. The first typed line's echo is the head of what follows the
+ * baseline (its first non-blank line, e.g. the prompt typed on): it and the lines before it are
+ * read. When the head is anything else, nothing echoes (a password prompt) and every line counts.
+ * Once the first echo was read, each later typed line's echo is the next line containing it and
+ * only that line is removed: output printed between two echoes stays.
  */
-function skipEcho(fresh: string[], echo: string[]): { fresh: string[]; echo: string[] } {
+function skipEcho(fresh: string[], state: EchoState): { fresh: string[]; state: EchoState } {
   let rest = fresh
-  let left = echo
-  while (left.length > 0) {
-    const at = rest.findIndex(line => line.trim().includes(left[0]))
-    if (at < 0) {
-      break
+  let { pending, seen } = state
+  if (!seen && pending.length > 0) {
+    const head = rest.findIndex(line => line.trim() !== '')
+    if (head < 0) {
+      return { fresh: [], state }
     }
-    rest = rest.slice(at + 1)
-    left = left.slice(1)
+    if (!rest[head].trim().includes(pending[0])) {
+      return { fresh, state: { pending: [], seen: false } }
+    }
+    rest = rest.slice(head + 1)
+    pending = pending.slice(1)
+    seen = true
   }
-  return { fresh: rest, echo: left }
+  const kept: string[] = []
+  for (const line of rest) {
+    if (pending.length > 0 && line.trim().includes(pending[0])) {
+      pending = pending.slice(1)
+    } else {
+      kept.push(line)
+    }
+  }
+  return { fresh: kept, state: { pending, seen } }
 }
 
 /** The lines a send types, as their echo shows them (trimmed, blank lines left out). */
@@ -338,6 +448,9 @@ export function typedLines(text: string): string[] {
 
 /** @internal */
 export const linesAfterForTests = linesAfter
+
+/** @internal */
+export const outputMatcherForTests = outputMatcher
 
 /** @internal */
 export const cursorOfForTests = (lines: string[]) => outputCursor(baselineOf(lines))
@@ -394,12 +507,23 @@ export async function waitForTerminal(
       ? `${options.resumeCommand} --after ${outputCursor(baseline)}`
       : options.resumeCommand
   const resume = () => renderShellCommand(resumeCommand(), shellFlavour(ctx.io.env ?? {}))
-  if (options.announce && start.terminal.state === 'running') {
-    // Printed before the wait, so a caller whose own time limit ends it still knows how to go on
-    // without running the command a second time.
-    ctx.io.stderr.write(
-      `Waiting for terminal ${start.id}. If interrupted, continue with: ${resume()} (the command keeps running; do not run it again).\n`,
-    )
+  let announced = !options.announce || start.terminal.state !== 'running'
+  const announce = () => {
+    if (!announced) {
+      announced = true
+      ctx.io.stderr.write(
+        `Waiting for terminal ${start.id}. If interrupted, continue with: ${resume()} (the command keeps running; do not run it again).\n`,
+      )
+    }
+  }
+  /** Typed lines whose echo has not been read; an echo arrives at once or not at all. */
+  let echo: EchoState = { pending: options.echo ?? [], seen: false }
+  const startedAt = Date.now()
+  // Printed before the wait, so a caller whose own time limit ends it still knows how to go on
+  // without running the command a second time. After typing, it waits until the echo was read:
+  // a continuation from before the echo would count the echo as output.
+  if (echo.pending.length === 0) {
+    announce()
   }
   let node = start
   let interval = POLL_MIN_MS
@@ -407,9 +531,16 @@ export async function waitForTerminal(
   let firstRead = true
   /** The last lines read, for the tail of a timeout; null after a failed read. */
   let lastLines: string[] | null = null
-  /** Typed lines whose echo has not shown up yet. */
-  let echo = options.echo ?? []
   const warnings: string[] = []
+  /** The counted lines so far (after the baseline and the echo), last OUTPUT_TAIL_LINES. */
+  let printed: string[] = []
+  /** When a counted line last appeared: the quiet condition measures from here. */
+  let lastNewAt = startedAt
+  /** What a wait that gives up leaves behind: the terminal, untouched by the wait itself. */
+  const keepsRunning = () =>
+    options.typed
+      ? 'The text was typed; the terminal keeps running.'
+      : 'It is still running and nothing was sent to it.'
   /** A transport loss is tolerated for the same grace whichever read hit it. */
   const unreachable = (error: unknown) => {
     if (!isUnreachable(error)) {
@@ -424,7 +555,7 @@ export async function waitForTerminal(
         'When OpenCove is running again, check the terminal.',
         { state: 'unknown', lastKnown: terminalResult(node) },
         undefined,
-        [`opencove terminal get --node ${node.id}`],
+        [commandLine('opencove', 'terminal', 'get', '--node', node.id)],
       )
     }
   }
@@ -438,7 +569,7 @@ export async function waitForTerminal(
         reason: 'session_replaced',
       }
     }
-    if (until.kind === 'output') {
+    if (until.kind !== 'exit') {
       let read: { lines: string[]; full: boolean } | null = null
       try {
         read = await readTerminalLines(ctx, node, true)
@@ -459,34 +590,76 @@ export async function waitForTerminal(
             )
           }
         }
-        if (echo.length > 0) {
-          ;({ fresh, echo } = skipEcho(fresh, echo))
+        if (echo.pending.length > 0) {
+          ;({ fresh, state: echo } = skipEcho(fresh, echo))
+          if (echo.pending.length > 0 && !echo.seen && Date.now() - startedAt >= ECHO_SETTLE_MS) {
+            // Nothing printed since typing: nothing echoes.
+            echo = { pending: [], seen: false }
+          }
         }
-        const matched = fresh.find(line => until.pattern.test(line))
+        const at = until.kind === 'output' ? until.firstMatch(fresh) : -1
+        const tail = (upTo: number) =>
+          [...printed, ...fresh.slice(0, upTo)].slice(-OUTPUT_TAIL_LINES)
         const warned = warnings.length > 0 ? { warnings } : {}
-        if (matched !== undefined) {
+        if (at === 'slow') {
+          throw new CliError(
+            'terminal.wait_pattern_slow',
+            1,
+            `The --until regular expression ${JSON.stringify(until.source)} is too slow on this terminal's output, so the wait stopped. ${keepsRunning()}`,
+            `A pattern gets ${OUTPUT_MATCH_MS / 1000}s for a line and ${(OUTPUT_MATCH_MS * OUTPUT_READ_CLOCKS) / 1000}s for one read of the output. Wait again with a simpler pattern (a repeated group that itself repeats, such as (a+)+, is the usual cause) or with --until quiet:<duration>.`,
+            {
+              reason: 'pattern_too_slow',
+              next: [commandLine('opencove', 'terminal', 'read', '--node', node.id)],
+              lastKnown: terminalResult(node),
+              outputTail: tail(fresh.length),
+            },
+          )
+        }
+        if (at >= 0) {
           const alreadyPrinted = firstRead && options.reportAlreadyPrinted === true
           if (alreadyPrinted) {
             ctx.io.stderr.write('Matched a line printed before this wait began.\n')
           }
           return {
             ...terminalResult(node),
-            matched,
+            matched: fresh[at],
+            outputTail: tail(at + 1),
             ...(alreadyPrinted ? { alreadyPrinted } : {}),
             ...warned,
           }
         }
+        // The output so far, read first by a wait without a starting point, is not new.
+        if (fresh.length > 0 && !(firstRead && !options.after)) {
+          lastNewAt = Date.now()
+        }
+        printed = tail(fresh.length)
         firstRead = false
         if (node.terminal.state !== 'running') {
           return {
             ...terminalResult(node),
             matched: null,
+            // A terminal that ended prints nothing more: it is quiet.
+            ...(until.kind === 'quiet' && node.terminal.state === 'exited'
+              ? { quiet: true as const }
+              : {}),
             outputTail: lines.slice(-OUTPUT_TAIL_LINES),
+            ...warned,
+          }
+        }
+        if (until.kind === 'quiet' && Date.now() - lastNewAt >= until.ms) {
+          return {
+            ...terminalResult(node),
+            matched: null,
+            quiet: true,
+            outputTail: printed,
             ...warned,
           }
         }
         // These lines are read: the next read looks only at what comes after them.
         baseline = baselineOf(lines)
+        if (echo.pending.length === 0 || echo.seen) {
+          announce()
+        }
       }
     } else if (node.terminal.state === 'exited') {
       return { ...terminalResult(node), outputTail: await outputTail(ctx, node) }
@@ -496,17 +669,19 @@ export async function waitForTerminal(
     }
     if (Date.now() >= deadline) {
       const tail =
-        until.kind === 'output'
+        until.kind !== 'exit'
           ? (lastLines ?? []).slice(-OUTPUT_TAIL_LINES)
           : await bestEffortTail(ctx, node)
-      const noMatch = until.kind === 'output' ? ` No line matched ${until.source}.` : ''
-      const state = options.typed
-        ? 'The text was typed; the terminal keeps running.'
-        : 'It is still running and nothing was sent to it.'
+      const noMatch =
+        until.kind === 'output'
+          ? ` No line matched ${until.source}.`
+          : until.kind === 'quiet'
+            ? ` The output did not stay quiet for ${until.source}.`
+            : ''
       throw new CliError(
         'terminal.wait_timeout',
         124,
-        `Timed out waiting for the terminal.${noMatch} ${state}`,
+        `Timed out waiting for the terminal.${noMatch} ${keepsRunning()}`,
         `Keep waiting: ${resume()}`,
         {
           reason: 'wait_timeout',
@@ -539,9 +714,46 @@ export async function waitForTerminal(
 }
 
 export function terminalWaitExitCode(result: unknown): number {
-  const value = result as { state?: string; exitCode?: number | null; matched?: string | null }
+  const value = result as {
+    state?: string
+    exitCode?: number | null
+    matched?: string | null
+    quiet?: true
+  }
+  if (value.quiet === true) {
+    // Quiet because it ended: the command's own exit code decides, as for an exit wait.
+    return value.state !== 'exited' || value.exitCode === 0 ? 0 : 1
+  }
   if (value.matched !== undefined) {
     return value.matched === null ? 1 : 0
   }
   return value.state === 'exited' && value.exitCode === 0 ? 0 : 1
+}
+
+/** The `terminal wait` that continues a wait on this terminal for the same condition. */
+export function terminalWaitCommand(nodeId: string, until?: string): string {
+  const condition = until && until !== 'exit' ? ['--until', until] : []
+  return commandLine('opencove', 'terminal', 'wait', '--node', nodeId, ...condition)
+}
+
+/**
+ * One stderr line when a wait ended because the command ended with a non-zero code and that is
+ * why opencove exits 1: the command's outcome, not a failure of opencove (run, send, wait, restart).
+ */
+export function reportCommandExit(
+  ctx: Pick<CommandContext, 'io'>,
+  waited: unknown,
+  label: string,
+): void {
+  const value = waited as { state?: string; exitCode?: number | null; matched?: string | null }
+  if (
+    value.state === 'exited' &&
+    typeof value.exitCode === 'number' &&
+    value.exitCode !== 0 &&
+    typeof value.matched !== 'string'
+  ) {
+    ctx.io.stderr.write(
+      `${JSON.stringify(label)} ran to its end and exited ${value.exitCode}; opencove exits 1 to report that. The result is complete.\n`,
+    )
+  }
 }

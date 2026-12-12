@@ -72,6 +72,8 @@ export type NodeControlTerminalRunObserver = (
 ) => {
   session: import('../../../terminal/domain').TerminalSessionObservation
   command: string | null
+  /** The shell the command was given (absent: the default shell). */
+  shell?: string | null
 }
 
 export interface NodeControlAppStateStore {

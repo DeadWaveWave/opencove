@@ -1,6 +1,7 @@
 import { CONTROL_SURFACE_OPERATIONS } from '../../../shared/contracts/controlSurface/operations'
 import { usage } from './errors'
 import { editDistance } from './suggestions'
+import { commandLine } from './shellWord'
 
 export function unknownOperation(id: string): never {
   const domain = id.split('.')[0]
@@ -16,6 +17,6 @@ export function unknownOperation(id: string): never {
   usage(
     `Unknown operation: ${id}`,
     nearest.length ? `Closest IDs: ${nearest.join(', ')}.` : undefined,
-    [`opencove api ops --prefix ${domain}`],
+    [commandLine('opencove', 'api', 'ops', '--prefix', domain)],
   )
 }

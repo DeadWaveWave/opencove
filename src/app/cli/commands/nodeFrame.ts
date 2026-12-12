@@ -6,12 +6,12 @@ import type { CommandContext } from '../core/command'
 import { requestedFrame } from './nodeGeometry'
 
 /**
- * The notice for a frame the Worker adjusted. A dry run wrote nothing, so it says what the real
- * run would apply; `word` keeps each command's own field name (frame, rect) in the real notice.
+ * The notice for a frame the Worker adjusted. A dry run says what the real run would apply (its
+ * "Dry run: … Nothing was changed." line comes from the output path, core/dryRun.ts); `word` keeps each command's own field name (frame, rect) in the real notice.
  */
 export function frameNotice(kind: string, applied: unknown, dryRun: boolean, word = 'frame') {
   return dryRun
-    ? `Notice: dry run; the ${kind} frame would be adjusted to ${JSON.stringify(applied)}. Nothing was changed.\n`
+    ? `Notice: the ${kind} frame would be adjusted to ${JSON.stringify(applied)}.\n`
     : `Notice: ${kind} frame adjusted; applied ${word}: ${JSON.stringify(applied)}.\n`
 }
 

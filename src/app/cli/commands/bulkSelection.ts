@@ -7,7 +7,7 @@ import type { CommandContext, OptionSpec } from '../core/command'
 import { CliError, usage } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
 import { spawnedByOption } from '../core/nodeLineage'
-import { shellWord } from '../core/shellWord'
+import { commandLine, shellWord } from '../core/shellWord'
 import { setOption } from '../core/selectorMisses'
 import {
   filterByState,
@@ -105,15 +105,12 @@ export function usesFilter(o: Record<string, unknown>, { title = true } = {}): b
 /** Where the caller said to look, in their own words: kept in every `next` command. */
 const SCOPE_KEYS = ['space', 'space-name', 'project', 'root-canvas']
 
-/** The filter and scope words the caller gave, re-spelled for a `next` command. */
+/** The filter and scope words the caller gave, unquoted: `commandLine` quotes them once. */
 function filterWords(o: Record<string, unknown>, impliedKind?: string): string[] {
   return [
-    ...(impliedKind ? [] : filterKinds(o).map(kind => `--kind ${shellWord(kind)}`)),
-    o.state !== undefined ? `--state ${shellWord(String(o.state))}` : '',
-    ...[o.title ?? []].flat().map(title => `--title ${shellWord(String(title))}`),
-    o['spawned-by'] !== undefined ? `--spawned-by ${String(o['spawned-by'])}` : '',
-    ...optionWords(o, SCOPE_KEYS),
-  ].filter(Boolean)
+    ...(impliedKind ? [] : filterKinds(o).flatMap(kind => ['--kind', kind])),
+    ...optionWords(o, ['state', 'title', 'spawned-by', ...SCOPE_KEYS]),
+  ]
 }
 
 /**
@@ -136,8 +133,13 @@ export function validateBulkFilter(
       `${o.kind !== undefined && !impliedKind ? '--kind' : 'A filter'} selects every matching node: add --all to confirm.`,
       'Preview it first with --dry-run.',
       [
-        [`opencove ${command}`, ...filterWords(o, impliedKind), ...rest, '--all --dry-run'].join(
-          ' ',
+        commandLine(
+          'opencove',
+          ...command.split(' '),
+          ...filterWords(o, impliedKind),
+          ...rest,
+          '--all',
+          '--dry-run',
         ),
       ],
     )
@@ -169,7 +171,7 @@ export function kindFilterOptions(
   }
 }
 
-/** Re-spell a string option for a `next` command. */
+/** The caller's options as unquoted words for `commandLine`, which quotes each one once. */
 export function optionWords(o: Record<string, unknown>, keys: string[]): string[] {
   return keys.flatMap(key =>
     o[key] === undefined
@@ -178,7 +180,7 @@ export function optionWords(o: Record<string, unknown>, keys: string[]): string[
         ? [`--${key}`]
         : o[key] === false
           ? [`--no-${key}`]
-          : [o[key]].flat().map(value => `--${key} ${shellWord(String(value))}`),
+          : [o[key]].flat().flatMap(value => [`--${key}`, String(value)]),
   )
 }
 

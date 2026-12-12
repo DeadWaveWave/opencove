@@ -114,9 +114,47 @@ describe('terminal run', () => {
       startedAt: STARTED,
       endedAt: null,
       command: 'npm test',
+      // Not recorded on this node: null, never a guess.
+      cwd: null,
       pushed: [],
       warnings: [],
     })
+  })
+
+  it('names the directory the terminal started in, in run and get', async () => {
+    const inRepo = { ...running, data: { kind: 'terminal', executionDirectory: '/repo/app' } }
+    const f = fixture({
+      handlers: { 'node.create': () => ({ revision: 7, node: inRepo }) },
+      nodeGets: [{ ...running, id: who.nodeId, kind: 'agent' }],
+    })
+    expect(await run(['terminal', 'run', 'npm test'], f.io)).toBe(0)
+    expect(JSON.parse(f.out())).toMatchObject({ cwd: '/repo/app' })
+    const g = fixture({ nodeGets: [inRepo] })
+    expect(await run(['terminal', 'get', '--node', ID], g.io)).toBe(0)
+    expect(JSON.parse(g.out())).toMatchObject({ state: 'running', cwd: '/repo/app' })
+  })
+
+  it('says on stderr that a non-zero exit is the command’s own', async () => {
+    const f = fixture({
+      handlers: {
+        'node.create': () => ({ revision: 7, node: running }),
+        'session.presentationSnapshot': () => snapshot('FAIL\r\n'),
+      },
+      nodeGets: [{ ...running, id: who.nodeId, kind: 'agent' }, exited(3)],
+    })
+    expect(await run(['terminal', 'run', 'npm test', '--wait'], f.io)).toBe(1)
+    expect(f.err()).toContain(
+      '"npm test" ran to its end and exited 3; opencove exits 1 to report that. The result is complete.\n',
+    )
+    const ok = fixture({
+      handlers: {
+        'node.create': () => ({ revision: 7, node: running }),
+        'session.presentationSnapshot': () => snapshot('ok\r\n'),
+      },
+      nodeGets: [{ ...running, id: who.nodeId, kind: 'agent' }, exited(0)],
+    })
+    expect(await run(['terminal', 'run', 'npm test', '--wait'], ok.io)).toBe(0)
+    expect(ok.err()).not.toContain('exited')
   })
 
   it('reports what automatic placement pushed aside and could not clear', async () => {
@@ -217,6 +255,9 @@ describe('terminal run', () => {
       endedAt: null,
       command: 'npm test',
       matched: 'Listening on 3000',
+      // The lines printed up to the match: no second read needed.
+      outputTail: ['$ npm run dev', 'Listening on 3000'],
+      cwd: null,
       pushed: [],
       warnings: [],
     })
@@ -278,6 +319,24 @@ describe('terminal wait', () => {
     })
     expect(await run(['terminal', 'wait', '--node', ID], f.io)).toBe(1)
     expect(JSON.parse(f.out())).toMatchObject({ state: 'unknown', reason: 'session_not_observed' })
+  })
+
+  it('a terminal that ended is quiet; the exit code follows the command', async () => {
+    const screen = { 'session.presentationSnapshot': () => snapshot('done\r\n') }
+    const ok = fixture({ nodeGets: [exited(0)], handlers: screen })
+    expect(await run(['terminal', 'wait', '--node', ID, '--until', 'quiet:2s'], ok.io)).toBe(0)
+    expect(JSON.parse(ok.out())).toMatchObject({ state: 'exited', quiet: true, matched: null })
+    expect(ok.err()).toBe('')
+    const failed = fixture({ nodeGets: [exited(3)], handlers: screen })
+    expect(await run(['terminal', 'wait', '--node', ID, '--until', 'quiet:2s'], failed.io)).toBe(1)
+    expect(JSON.parse(failed.out())).toMatchObject({ quiet: true, exitCode: 3 })
+    expect(failed.err()).toContain('"npm test" ran to its end and exited 3;')
+    // An output wait that ended without a match says the same.
+    const output = fixture({ nodeGets: [exited(3)], handlers: screen })
+    expect(await run(['terminal', 'wait', '--node', ID, '--until', 'output:nope'], output.io)).toBe(
+      1,
+    )
+    expect(output.err()).toContain('ran to its end and exited 3; opencove exits 1 to report that.')
   })
 
   it('ends as unknown when the terminal now holds another session', async () => {
@@ -472,6 +531,21 @@ describe('terminal list, get and read', () => {
     expect(await run(['terminal', 'list', '-o', 'json'], f.io)).toBe(5)
   })
 
+  it('says when --lines asked for more than there is', async () => {
+    const screen = { 'session.presentationSnapshot': () => snapshot('hello\r\n') }
+    const history = fixture({ nodeGets: [running], handlers: screen })
+    expect(
+      await run(['terminal', 'read', '--node', ID, '--scrollback', '--lines', '50'], history.io),
+    ).toBe(0)
+    expect(history.err()).toBe('That is all the terminal holds: 1 line.\n')
+    const visible = fixture({ nodeGets: [running], handlers: screen })
+    expect(await run(['terminal', 'read', '--node', ID, '--lines', '50'], visible.io)).toBe(0)
+    expect(visible.err()).toBe('That is the whole screen: 1 line.\n')
+    const plain = fixture({ nodeGets: [running], handlers: screen })
+    expect(await run(['terminal', 'read', '--node', ID], plain.io)).toBe(0)
+    expect(plain.err()).toBe('')
+  })
+
   it('reads saved output when the Worker no longer holds the session', async () => {
     const f = fixture({
       nodeGets: [exited(0)],
@@ -486,6 +560,8 @@ describe('terminal list, get and read', () => {
       nodeId: ID,
       sessionId: 'session-1',
       state: 'exited',
+      exitCode: 0,
+      command: 'npm test',
       source: 'saved',
       lines: ['hello', 'world'],
     })
@@ -715,31 +791,5 @@ describe('terminal stop', () => {
     })
     expect(JSON.parse(f.out())).toMatchObject({ changed: true, state: 'exited', exitCode: 129 })
     expect(f.calls('node.delete')).toBe(0)
-  })
-})
-
-describe('terminal restart', () => {
-  it('changes nothing and answers with stop, then run of the recorded command next to it', async () => {
-    const f = fixture({ nodeGets: [terminalNode({ command: 'npm run dev' })] })
-    expect(await run(['terminal', 'restart', '--node', ID, '-o', 'json'], f.io)).toBe(1)
-    expect(f.out()).toBe('')
-    expect(f.error()).toMatchObject({
-      code: 'terminal.restart_unavailable',
-      message: expect.stringContaining('Nothing was changed.'),
-      next: [
-        `opencove terminal stop --node ${ID}`,
-        `opencove terminal run 'npm run dev' --near ${ID}`,
-      ],
-    })
-    expect(f.calls('session.stopNode') + f.calls('node.create') + f.calls('terminal.send')).toBe(0)
-  })
-
-  it('offers a new shell next to an exited terminal with no recorded command', async () => {
-    const f = fixture({ nodeGets: [terminalNode({ state: 'exited', exitCode: 0, command: null })] })
-    expect(await run(['terminal', 'restart', ID, '-o', 'json'], f.io)).toBe(1)
-    expect(f.error()).toMatchObject({
-      code: 'terminal.restart_unavailable',
-      next: [`opencove node create terminal --near ${ID}`],
-    })
   })
 })

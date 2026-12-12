@@ -35,6 +35,7 @@ import {
   nodeDetailFields,
   nodeListOutput,
   nodeGetOutput,
+  nodeText,
   nodeKindOutput,
   createdAgentWaitOutput,
 } from './outputContracts'
@@ -260,7 +261,7 @@ export const nodeCommands = [
     summary: 'Read one node with its content',
     connect: true,
     operation: 'node.get',
-    render: nodeGetOutput,
+    render: { ...nodeGetOutput, text: nodeText },
     description: nodeContentHelp,
     options: { node: stringOption('Node ID', true) },
     buildInput: ({ options: o }) => ({ nodeId: o.node }),

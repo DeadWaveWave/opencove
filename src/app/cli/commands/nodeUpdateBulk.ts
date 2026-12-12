@@ -17,6 +17,8 @@ import {
   validateBulkFilter,
   type BulkRow,
 } from './bulkSelection'
+import { quotedText } from '../core/visibleText'
+import { frameNotice } from './nodeFrame'
 import { labelColorInput, requestedFrame } from './nodeGeometry'
 
 /** What a set of nodes can share; everything else names one node and is refused on a set. */
@@ -132,6 +134,15 @@ async function updateOne(
     if (!dryRun) {
       progress.commit()
     }
+    // The adjusted-size notice the single-node form gives, once per target the Worker adjusted.
+    const applied = result.node?.frame
+    if (
+      frame &&
+      applied &&
+      frameKeys.some(key => frame[key] !== undefined && frame[key] !== applied[key])
+    ) {
+      ctx.io.stderr.write(frameNotice(`${node.kind} ${quotedText(node.title)}`, applied, dryRun))
+    }
     const row = { target: nodeId, ok: true, changed: result.changed, node: summary }
     // What this row replaced; older Workers do not send it.
     return { row: result.previous ? { ...row, previous: result.previous } : row, result }
@@ -145,6 +156,8 @@ async function updateOne(
  * and a set update is a handful of independent writes, so each target reports its own outcome;
  * once one is written, a later failure never hides it (BulkProgress).
  */
+const frameKeys = ['x', 'y', 'width', 'height'] as const
+
 export async function executeBulkUpdate(ctx: CommandContext) {
   const dryRun = ctx.options['dry-run'] === true
   const { ids, selection } = await selectTargets(ctx, 'update')

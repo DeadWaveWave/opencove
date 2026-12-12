@@ -99,9 +99,19 @@ function resultLine(render: RenderSpec | undefined, raw: boolean): string | unde
   return `Result: {${top.join(', ')}}${extras.length ? `; ${extras.join(', ')}` : ''}`
 }
 
-function leafHelp(exact: Command, path: string[]) {
+/**
+ * The options a help page lists. -q on a write that makes no ID prints nothing; "help output"
+ * says so once, so no leaf repeats it.
+ */
+function listedOptions(command: Command) {
+  return Object.entries(command.options ?? {}).filter(
+    ([name]) => name !== 'quiet' || command.quietIdPath !== undefined,
+  )
+}
+
+function leafHelp(exact: Command, path: string[], forms: readonly Command[] = []) {
   const prefix = `opencove ${path.join(' ')}`
-  const options = Object.entries(exact.options ?? {})
+  const options = listedOptions(exact)
   const required = options
     .filter(([, s]) => s.required)
     .map(([name, s]) => (s.defaultSelf ? `[${option(name, s)}]` : option(name, s)))
@@ -142,6 +152,10 @@ function leafHelp(exact: Command, path: string[]) {
   }
   if (entries.length) {
     lines.push('', 'Options:', ...rows(entries))
+  }
+  if (forms.length) {
+    // A bare-word command's group commands are its other forms ("canvas focus node|space").
+    lines.push('', 'Commands:', ...rows(forms.map(c => [c.path.at(-1)!, c.summary])))
   }
   if (exact.description) {
     lines.push('', exact.description)
@@ -262,7 +276,7 @@ function groupHelp(commands: Command[], path: string[]) {
       commands.filter(c => path.every((p, i) => c.path[i] === p) && c.path.length > path.length)
         .length
   if (kinds && ordered.length > 2) {
-    const shared = Object.entries(leaves[0].options ?? {}).filter(
+    const shared = listedOptions(leaves[0]).filter(
       ([name]) => !targetOnly.includes(name) && leaves.every(c => c.options?.[name]),
     )
     if (shared.length) {
@@ -309,5 +323,10 @@ export function help(commands: Command[], path: string[]) {
     return rootHelp
   }
   const exact = commands.find(c => c.path.join(' ') === path.join(' '))
-  return exact ? leafHelp(exact, path) : groupHelp(commands, path)
+  const forms = exact?.wordRequired
+    ? commands.filter(
+        c => c.path.length === path.length + 1 && path.every((word, i) => c.path[i] === word),
+      )
+    : []
+  return exact ? leafHelp(exact, path, forms) : groupHelp(commands, path)
 }

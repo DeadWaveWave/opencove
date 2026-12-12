@@ -94,6 +94,8 @@ export interface TerminalRunDto {
   endedAt: string | null
   /** The command the terminal was created with; null for a shell or after a Worker restart. */
   command: string | null
+  /** The shell given for that command; absent for the default shell (or after a Worker restart). */
+  shell?: string
 }
 
 export interface CanvasNodeSummaryDto extends NodeLineageProjection {
@@ -224,6 +226,28 @@ export interface CreateNodeInput {
 /** Automatic placement could not avoid a new sibling-Space overlap. */
 export type NodeLayoutWarningDto = 'space_overlap' | 'space_covers_node'
 
+/**
+ * The side of its `--near` anchor a node landed on: directly beside (`right`, `below`, `left`,
+ * `above`) or, when every side was taken, diagonal (`below-right`, …).
+ */
+export type NodeNearSide =
+  | 'right'
+  | 'below'
+  | 'left'
+  | 'above'
+  | 'below-right'
+  | 'below-left'
+  | 'above-right'
+  | 'above-left'
+
+/** The same shape `space create --near` reports as `placement`. */
+export interface NodeNearPlacement {
+  near: { id: string; kind: 'node'; name: string }
+  side: NodeNearSide
+  /** Canvas units between the node and its anchor (the placement gap when directly beside). */
+  distance: number
+}
+
 export interface CreateNodeResult {
   revision: number
   projectId: string
@@ -231,6 +255,8 @@ export interface CreateNodeResult {
   node: CanvasNodeDetailDto
   /** Spaces and loose nodes pushed aside to make room (empty when nothing moved). */
   pushed?: PushedBystander[]
+  /** Present with `near`: where the node landed relative to its anchor. */
+  placement?: NodeNearPlacement
   warnings?: NodeLayoutWarningDto[]
 }
 

@@ -1,4 +1,5 @@
 import type { CONTROL_SURFACE_OPERATIONS } from '../../../shared/contracts/controlSurface/operations'
+import { commandWrites } from './commandWrites'
 import type { Connection } from './context'
 import type { CliIo } from './io'
 import type { CallerIdentity } from './identity'
@@ -58,10 +59,17 @@ export interface RenderSpec {
   listKey?: string
   envelopeFields?: Record<string, string>
   columns?: string[]
+  /** The -o table rows, computed from the result; else the listKey/itemKey rows. */
+  tableRows?(value: unknown): unknown[]
   /** Table columns chosen from the result (e.g. a column only some results need); else columns. */
   tableColumns?(value: unknown): string[]
   /** One line printed under -o table rows, e.g. the list scope; rowCount is before --limit. */
   tableFooter?(value: unknown, rowCount: number): string | undefined
+  /**
+   * The text this result is, printed alone by -o text (lines are joined by newlines). Declaring it
+   * is what makes a command accept -o text. It may refuse a result that has none (a website).
+   */
+  text?(value: unknown): string | readonly string[] | undefined
 }
 export interface CommandArgs {
   options: Record<string, unknown>
@@ -147,6 +155,17 @@ export interface Command {
   buildInput?(args: CommandArgs): unknown
   /** Map an internal execution result to its public output, retaining it for exitCode. */
   outputValue?(result: unknown): unknown
+  /**
+   * What the real run would do, for the one `Dry run: … Nothing was changed.` sentence the output
+   * path prints after every --dry-run (core/dryRun.ts): a clause such as `would close agent "X"`.
+   * Undefined falls back to the generic clause read from `changed`.
+   */
+  dryRunClause?(result: unknown): string | undefined
+  /**
+   * The verb of the generic dry-run clause when the last word of the path is not one: `task done`
+   * updates. A test fails a command whose sentence would not start with a verb.
+   */
+  dryRunVerb?: string
   exitCode?(result: unknown): number
   textOutput?(result: unknown, context: TextOutputContext): string | undefined
   execute?(ctx: CommandContext): Promise<CommandResult>
@@ -174,12 +193,13 @@ function nodeSelectorKinds(path: readonly string[], key: string): readonly strin
 
 export function defineCommand(command: Command): Command {
   const options = { ...command.options }
-  if (command.quietIdPath) {
+  // -q: a creating command prints only the new ID; any other write prints nothing on success.
+  if (command.quietIdPath || commandWrites(command)) {
     options.quiet = {
       type: 'boolean',
       short: 'q',
       conflicts: ['fields', 'output'],
-      description: 'Print only the new ID',
+      description: command.quietIdPath ? 'Print only the new ID' : 'Print nothing on success',
     }
   }
   if (command.render?.defaultLimit) {

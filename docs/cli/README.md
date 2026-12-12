@@ -52,7 +52,7 @@ for titles on your canvas; IDs such as `node-123` for real IDs.
 | Group nodes into a new Space | `opencove space create --name "Ideas" --move Flow --move Beta` |
 | Rename, move or grow a Space | `opencove space update --space Ideas --name "Later"`, `opencove space move --space Ideas --by 200,0`, `opencove space update --space Ideas --grow 200` |
 | Tidy the canvas | `opencove canvas arrange` |
-| Show a node or Space in the window | `opencove canvas focus node --node Progress`, `opencove canvas focus space --space Review` |
+| Show a node or Space in the window | `opencove canvas focus Progress` (a node or Space by name), `opencove canvas focus space --space Review` |
 | Open a file or folder window | `opencove node create document README.md`, `opencove node create folder src` |
 | Delete nodes | `opencove node delete --node Progress --dry-run`, then without `--dry-run` |
 | Delete every exited terminal here | `opencove node delete --kind terminal --state exited --all --dry-run` |
@@ -110,7 +110,8 @@ with `candidates`; a miss returns near matches and `next`. Details:
 `tree` and `search` cover the whole project. Every list and every filter covers your
 current Space unless you pass `--project`, `--space` or `--root-canvas`. Results carry
 `scope`; when matches exist outside it they also carry `elsewhere: n` and a `next`
-command for the whole project. Outside every Space a list covers your project.
+command for the whole project. Outside every Space a list covers your project. `tree` lists
+nodes outside every Space under `(not in a Space)`.
 Outside OpenCove, `tree` and `search` with several projects and no `--project` exit 6
 (`cli.ambiguous`): `candidates` lists the projects and `next` repeats your command with
 `--project` for each.
@@ -132,8 +133,10 @@ leaf help ends with `Result: {…}` naming its top-level fields.
 A write that replaces or removes content returns what it replaced or removed, in a dry run
 too: `node update` (and `note|task|website update`, `task done`, each bulk row) returns
 `previous` with only the fields it changed, as they were; `node delete` returns a removed
-note, task, website, document or folder in `results[].node.data` (as `node get` shows it).
-There is no undo command: apply those values again to go back.
+note, task, website, document or folder in `results[].node.data` (as `node get` shows it), and
+every delete row has the node's `frame`, Space and `labelColor` (when set). There is no undo
+command: apply those values again to go back (a node created again gets a new ID); `undo` and
+`restore` answer with this rule and `opencove activity list`.
 
 ### Errors, `next` and exit codes
 
@@ -144,7 +147,18 @@ exit code are the command's own. So does `canvas focus --node Progress` (the opt
 kind). Any other guess (a write such as `opencove rm Progress` or `opencove delete node
 Progress`, several candidates, words that do not carry over) is not run: it exits 2, says
 "Nothing was changed." and puts the real command, built from your words, in `next` (a delete
-first as its `--dry-run` form).
+first as its `--dry-run` form). `api call` is never run from a guess.
+A wrong value or a near option name is answered the same way, with the corrected command in
+`next` and nothing run: `--status in_progress` → `"in_progress" is "doing"`; `--label red`,
+`--label-color` or `--colour` → `use --color`. Several mistakes in one line are answered
+together, in one `next` that parses. When the corrected line would still be refused
+(`node list --spaec` lacks a value), the answer is that refusal, its hint names the corrections
+already made, and no failing command is printed. A plural (`opencove tasks --status todo`) runs as its list
+only when the list takes every option that was typed; otherwise the answer names the options
+it left out of `next`. `space arrange|tidy|layout|organize` and
+`node arrange` answer with `opencove canvas arrange --space <name> --dry-run`, then the real
+command. `settings set|reset` refused for an agent (exit 4) has `next`
+`opencove settings get <key>`.
 
 stderr carries `{"error":{"code","message","hint"?,"next"?,"retryable","candidates"?,"details"?}}`.
 `next` holds complete commands you can run as written; a refused write says "Nothing was
@@ -172,12 +186,15 @@ output, and the remote exit maps to 0 or 1.
 
 ### `--dry-run` and `--including-self`
 
-Destructive and bulk commands take `--dry-run`: the result has `dryRun: true` and
-`changed` says what the real run would change; nothing is written. A notice the real run
-would print (for example an adjusted frame) is printed as "would …" on stderr. Closing or deleting
+A command takes `--dry-run` only where its help lists it: the result starts with `dryRun: true`,
+`changed` says what the real run would change; nothing is written. stderr prints one
+`Dry run: <what would happen>. Nothing was changed.` sentence, after any notice the real run would
+print (as "would …"). Closing or deleting
 your own node, or the Space or project that holds it, is refused (`including_self_required`)
 unless you pass `--including-self`; so is `session kill` of your own session.
-`opencove help dry-run` lists the commands.
+`opencove help dry-run` lists the commands. Any
+other command refuses `--dry-run` (exit 2, `"opencove task claim" has no dry run. Nothing was sent.`) with
+`next` `opencove help dry-run`.
 
 ### Output options
 
@@ -187,9 +204,9 @@ unless you pass `--including-self`; so is `session kill` of your own session.
 | `--fields a,b.c` | Keep only these item fields; envelopes stay. On node lists a field only `node get` shows (`labelColor`, `text`) is read per listed node |
 | `--limit <n>` | Keep n items per list; `0` means all |
 | `--full` | Lift a default cap (`node list` and `agent list` show 50 rows) or show full rows; a note's text is `--fields text` or `note get` |
-| `-o table` | Rows for people, where the leaf help lists it |
+| `-o table` | Rows for people, where the leaf help lists it; columns are padded and cut by display width, so wide characters line up |
 | `--json` | Same as `-o json` |
-| `-q` | Print only the new ID (creation commands) or path (`worktree create`) |
+| `-q` | On any write: print only the new ID (creation commands) or path (`worktree create`), otherwise nothing on success; reads refuse it |
 
 `agent read` and `session final` print message text by default; `-o json` gives the full
 result. Long text takes a file form: `--text-file`, `--prompt-file`, `--content-file`,
@@ -231,8 +248,8 @@ See `opencove help tree`, [Connection and identity](CONNECTION.md).
 `project list|get|add|rename|remove`, `canvas arrange|focus node|focus space`.
 [Spaces and projects](SPACE_PROJECT_CREATION.md).
 
-**terminal.** `run`, `list`, `get`, `read`, `wait`, `send`, `stop`; `restart` answers with
-the commands to stop and run again. [Terminals](TERMINAL.md); `opencove skill terminal`.
+**terminal.** `run`, `list`, `get`, `read`, `wait`, `send`, `stop`; `restart` runs the
+command again in a new terminal that takes the old one's place. [Terminals](TERMINAL.md); `opencove skill terminal`.
 
 **website.** `list`, `get`, `update`, `navigate`, `reload`, `back`, `forward`, `stop`.
 [Websites](WEBSITE.md); `opencove skill web`.

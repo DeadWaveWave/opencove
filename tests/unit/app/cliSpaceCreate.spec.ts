@@ -191,7 +191,7 @@ it.each(['Main', 'space-', '@self', space.id])(
       parentSpaceId: space.id,
       movedNodeIds: [node.id],
       pushed: [],
-      grown: [],
+      ancestorsGrown: [],
     })
   },
 )
@@ -254,7 +254,8 @@ it('words the frame notice of a child Space dry run as what would happen', async
     ),
   ).toBe(0)
   expect(stderr.join('')).toBe(
-    `Notice: dry run; the space frame would be adjusted to ${JSON.stringify(rect)}. Nothing was changed.\n`,
+    `Notice: the space frame would be adjusted to ${JSON.stringify(rect)}.\n` +
+      'Dry run: would create Space "Review". Nothing was changed.\n',
   )
 })
 
@@ -515,7 +516,7 @@ it('supports --dry-run for a child space with the same result shape', async () =
     projectId: project.id,
     movedNodeIds: [],
     pushed: [],
-    grown: [],
+    ancestorsGrown: [],
     dryRun: true,
     warnings: [],
   })

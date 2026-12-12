@@ -23,10 +23,11 @@ With `--in`, creation uses the selected parent Space. `--project` optionally nar
 the parent lookup. Children inherit their parent’s directory, so `--directory`
 cannot accompany `--in`. Repeat `--move` to move direct members of the parent into
 the child. Duplicate node selections are moved once. The child is never drawn over a node or
-Space that is not its member: what is in its way inside the parent is pushed aside to the right
-(a child Space with its members), the parent and its ancestors grow around it and push what
-their growth reaches, as Create Space does on the root canvas. The result adds `pushed` and
-`grown` (`[{id, name, from, to}]`, the Spaces that grew); a dry run reports the same rows. A
+Space that is not its member: what is in its way inside the parent is pushed aside the shortest way,
+the right preferred (a child Space with its members), keeping the 24-unit gap; the parent and
+its ancestors grow around it and push what their growth reaches, as Create Space does on the
+root canvas. The result adds `pushed` and `ancestorsGrown` (`[{id, name, from, to}]`); a dry
+run reports the same rows. A
 plan that would still cover a non-member is refused (`layout.would_overlap`, reason
 `space_no_room`, "Nothing was changed.").
 
@@ -107,12 +108,17 @@ Select a Space explicitly with `--space`; the same selectors as `space get` appl
 Supply at least one of `--name`, `--color`, `--x/--y/--width/--height` (any subset;
 `--frame <json>` is the earlier spelling) and `--grow <n>`. `--grow` moves each side outward
 by up to n. Only what lies directly ahead of a side limits it (a sibling Space, unless
-`--allow-overlap`, or a node the Space does not own; something beside or diagonal never does):
-the side stops the placement gap (24) short of it, and a nested Space stops where an ancestor
-could not grow further. The result reports `grown` per side and `limitedBy` (`side`, `wanted`,
+`--allow-overlap`, or a node the Space does not own; something beside or diagonal never does,
+unless the grown corner would bring it closer than the gap): the side stops the placement gap
+(24) short of it, and a nested Space stops where an ancestor could not grow further. The
+ancestors that grow along are reported in `ancestorsGrown` (as for `space create --in`) and
+named in the notice. The result reports `grown` per side and `limitedBy` (`side`, `wanted`,
 `got`, `by`) for each side that got less than asked, with the warning `grow_limited` and one
-stderr notice; when no side can grow it changes nothing (`changed: false`, exit 0). A Space also grows by
-itself when nodes are added to it. A boundary that newly overlaps a sibling Space is refused
+stderr notice (`Notice: grew right 300, bottom 300; Space "Main" grew along.`; a dry run prints
+the one sentence `Dry run: would grow …; Space "Main" would grow along. Nothing was changed.`);
+when no side can grow it changes nothing (`changed: false`, exit 0). A Space also grows by
+itself when nodes are added to it; `canvas arrange` fits it tightly around its content again,
+which gives back room added with `--grow`. A boundary that newly overlaps a sibling Space is refused
 with `layout.would_overlap` (with `next`) unless `--allow-overlap`; covering a node the Space
 does not own is always refused. `--dry-run` reports `changed` as what would change, writes nothing
 and keeps the revision. The result adds `changed`, `dryRun`, `revision`, `from` and
@@ -138,7 +144,8 @@ can be renamed; open it in OpenCove before changing its frame.
 
 The result also carries `{id, name, projectId, parentSpaceId, rect, directoryPath}`.
 `rect` matches the geometry returned by `space get` and `space list`; `boundary`
-in those queries describes access scope. Frame updates also return `appliedFrame`
+in those queries describes access scope. `space get` also lists the direct child Spaces as
+`childSpaces: [{id, name}]`. Frame updates also return `appliedFrame`
 and `frameAdjusted`; the latter compares only explicitly requested components.
 An adjustment prints one notice to stderr. `movedNodeIds` is retained for
 compatibility and is always empty. Use `--fields` or `--pretty`; table output is
@@ -164,8 +171,9 @@ characters. `project get` and `project rename` default to your own terminal's pr
 `project get` composes existing reads and returns `{id, name, path, worktreesRoot,
 activeSpaceId, spaces, nodes: {total, byKind, rootCanvas}, mounts}`. `spaces` is the number of
 Spaces, including child Spaces; `rootCanvas` counts nodes outside every Space. `mounts` lists
-`{mountId, name, rootPath, endpointId}`. `activeSpaceId` is the project's first root Space, a
-stored default: it is not the Space any window shows, nor one a command changed.
+`{mountId, name, rootPath, endpointId}`. `activeSpaceId` is a stored default (the project's
+first root Space), not the Space any window shows: do not use it to find a Space; `whoami` and
+`context` name yours.
 
 `project rename` trims the name and rejects a blank one, like the project menu in OpenCove. It
 returns `{changed, revision, id, name, previousName, warnings}`. The same name succeeds with
@@ -296,7 +304,9 @@ opencove space archive --space space-123 --delete-worktree --delete-branch
 the sessions of their nodes are stopped, the nodes and Spaces leave the canvas,
 and one archive record is saved that the archive records window in OpenCove
 shows like any other; `space list --archived` lists the records (`nodes`: saved nodes,
-`closed`: windows closed without a snapshot, so the two add up to what the archive listed). Archived Spaces cannot be
+`closed`: windows closed without a snapshot, so the two add up to what the archive listed). For each
+worktree, stderr says what happened to it and its branch (`Worktree /trees/hotfix removed; branch
+fix/empty-password kept.`), dry run too. Archived Spaces cannot be
 restored. There is no `space delete`. `space archive` is a canvas operation for access purposes
 although it stops sessions.
 

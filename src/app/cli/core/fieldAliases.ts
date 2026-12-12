@@ -36,7 +36,8 @@ const FIELD_SYNONYMS: Readonly<Record<string, readonly string[]>> = {
 
 /** The field nearest to a misspelling, when exactly one is near enough. */
 function nearestField(field: string, available: readonly string[]): string | undefined {
-  const limit = field.length <= 4 ? 1 : 2
+  // Short words are close to many fields ("space" is two letters from "state").
+  const limit = field.length <= 5 ? 1 : 2
   const scored = available.map(candidate => ({
     candidate,
     distance: Math.min(
@@ -53,11 +54,22 @@ function nearestField(field: string, available: readonly string[]): string | und
  * The one available field an unknown name most likely means: a synonym or alias that this row
  * shape has, else the nearest spelling. Used for a `next`, never to answer silently.
  */
+/** A field name without dots, case, `_` or `-`: `nodeId`, `node.id` and `node_id` are one name. */
+const spelling = (field: string) => field.toLowerCase().replace(/[._-]/g, '')
+
 export function fieldCorrection(field: string, available: readonly string[]): string | undefined {
+  const same = available.filter(candidate => spelling(candidate) === spelling(field))
+  if (same.length === 1) {
+    return same[0]
+  }
   const synonym = (Object.hasOwn(FIELD_SYNONYMS, field) ? FIELD_SYNONYMS[field] : []).find(
     candidate => available.includes(candidate),
   )
-  return synonym ?? aliasOf(field, available) ?? nearestField(field, available)
+  const known = Object.hasOwn(FIELD_SYNONYMS, field) || Object.hasOwn(KNOWN_ALIASES, field)
+  // A known name whose meaning this row lacks is not a misspelling of another field.
+  return (
+    synonym ?? aliasOf(field, available) ?? (known ? undefined : nearestField(field, available))
+  )
 }
 
 /** `"id" is "nodeId" here.` for each requested name that is a known alias of an available field. */

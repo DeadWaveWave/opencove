@@ -3,6 +3,7 @@ import type { GetSpaceResult, ListGitBranchesResult } from '../../../shared/cont
 import { defineCommand, type CommandContext } from '../core/command'
 import { CliError, usage, withMessage } from '../core/errors'
 import { shellWord } from '../core/shellWord'
+import { quotedText } from '../core/visibleText'
 import { declaredOutput } from './declaredOutput'
 import { stringOption } from './nodes'
 import { comparablePath, locateSpaceGit, workerFileUri, type SpaceGitPlace } from './spaceGit'
@@ -79,6 +80,20 @@ export const worktreeRenameBranchCommand = defineCommand({
     to: 'feature/review',
     warnings: [],
   }),
+  dryRunVerb: 'rename the branch of',
+  dryRunClause: value => {
+    const { changed, from, to, space } = (value ?? {}) as {
+      changed?: unknown
+      from?: unknown
+      to?: unknown
+      space?: { name?: unknown }
+    }
+    if (changed !== true || typeof from !== 'string' || typeof to !== 'string') {
+      return undefined
+    }
+    const where = typeof space?.name === 'string' ? ` in Space ${quotedText(space.name)}` : ''
+    return `would rename branch ${quotedText(from)} to ${quotedText(to)}${where}`
+  },
   examples: [
     'opencove worktree rename-branch --space "Review" feature/review',
     'opencove worktree rename-branch fix-login --dry-run',

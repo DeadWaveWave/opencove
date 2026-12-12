@@ -131,17 +131,20 @@ export const pluginOutputs: Record<string, RenderSpec> = {
     unavailable:
       'Plugin commands define their own results, so fields cannot be validated before execution. Omit --fields to receive the complete result.',
   },
-  skill: declaredOutput(
-    ['id', 'description', 'path'],
-    {
-      pluginId: 'sample',
-      skill: { id: 'usage' },
-      content: 'Instructions',
-      path: '/plugins/sample/usage.md',
-      installPrompt: 'Use this skill',
-    },
-    { itemKey: 'skill' },
-  ),
+  skill: {
+    ...declaredOutput(
+      ['id', 'description', 'path'],
+      {
+        pluginId: 'sample',
+        skill: { id: 'usage' },
+        content: 'Instructions',
+        path: '/plugins/sample/usage.md',
+        installPrompt: 'Use this skill',
+      },
+      { itemKey: 'skill' },
+    ),
+    text: value => (value as { content: string }).content,
+  },
   open: declaredOutput([...windowFields, 'created', 'revision', 'deliveredClientCount'], {
     nodeId: 'n',
   }),

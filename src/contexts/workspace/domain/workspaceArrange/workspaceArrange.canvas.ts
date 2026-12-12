@@ -37,6 +37,7 @@ import {
   WORKSPACE_CANONICAL_GUTTER_PX,
 } from '../workspaceNodeSizing'
 import { normalizeWorkspaceNodesToCanonicalSizing } from './workspaceArrange.canonicalSizing'
+import { MAX_GRID_COLUMNS } from './workspaceArrange.gridPacking'
 
 const SECTION_PACKING_ASPECT_EPSILON = 0.01
 
@@ -200,7 +201,7 @@ export function arrangeWorkspaceCanvas<
       })
     }
 
-    const MAX_CANONICAL_COLUMNS = 64
+    const MAX_CANONICAL_COLUMNS = MAX_GRID_COLUMNS
     const cell = resolveCanonicalBucketCellSize(canonicalBucket)
     const strideWidth = Math.max(1, cell.width) + WORKSPACE_CANONICAL_GUTTER_PX
     const maxColumnsByWrap = Math.max(

@@ -3,6 +3,7 @@ import { CliError, usage } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
 import { option } from './remote'
 import { explainPluginFailure } from './pluginOutcomes'
+import { commandLine } from '../core/shellWord'
 
 type PluginPreference = {
   id: string
@@ -62,7 +63,7 @@ export function declaredPluginCommands(pluginId: string, result: PluginDetails) 
     ...(command.description ? { description: command.description } : {}),
     target: command.target ?? 'plugin',
     ...(command.usage ? { usage: command.usage } : {}),
-    run: `opencove plugin run ${pluginId} ${command.id}`,
+    run: commandLine('opencove', 'plugin', 'run', pluginId, command.id),
   }))
 }
 
@@ -79,7 +80,7 @@ function declaredPreference(result: PluginDetails, pluginId: string, key: string
         : 'This plugin declares no preferences.',
       { candidates: declared.map(item => ({ id: item.id, title: item.title ?? item.id })) },
       undefined,
-      [`opencove plugin prefs list ${pluginId}`],
+      [commandLine('opencove', 'plugin', 'prefs', 'list', pluginId)],
     )
   }
   return preference

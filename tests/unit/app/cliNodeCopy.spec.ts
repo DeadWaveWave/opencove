@@ -153,13 +153,32 @@ it('--dry-run reports the copy and writes nothing', async () => {
   const f = fixture()
   expect(await run(['node', 'copy', 'note-123', '--dry-run'], f.io)).toBe(0)
   expect(JSON.parse(f.out())).toEqual({
-    changed: true,
     dryRun: true,
+    changed: true,
+    // node.create takes no dry run: the result does not claim the Worker's checks passed.
+    workerChecked: false,
     node: { kind: 'note', title: 'Meeting notes', data: { text: 'Agenda\nReview the release' } },
     copiedFrom: { id: 'note-123', title: 'Meeting notes' },
   })
+  expect(f.err()).toBe(
+    'Dry run: would copy note "Meeting notes"; the Worker did not check the copy, so access, the destination and placement are checked by the real run. Nothing was changed.\n',
+  )
   expect(sent(f, 'node.create')).toEqual([])
   expect(sent(f, 'node.update')).toEqual([])
+})
+
+it('--dry-run names an untitled source by its kind, never as null', async () => {
+  const f = fixture()
+  const titled = sources['note-123']
+  sources['note-123'] = { ...titled, title: null }
+  try {
+    expect(await run(['node', 'copy', 'note-123', '--dry-run'], f.io)).toBe(0)
+  } finally {
+    sources['note-123'] = titled
+  }
+  expect(f.err()).toBe(
+    'Dry run: would copy an untitled note; the Worker did not check the copy, so access, the destination and placement are checked by the real run. Nothing was changed.\n',
+  )
 })
 
 it.each([

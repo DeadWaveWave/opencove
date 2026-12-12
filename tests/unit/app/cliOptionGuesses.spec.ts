@@ -5,6 +5,9 @@ import { unknownOptionError } from '../../../src/app/cli/core/optionGuesses'
 import { CliError } from '../../../src/app/cli/core/errors'
 import type { Command } from '../../../src/app/cli/core/command'
 import type { CliIo } from '../../../src/app/cli/core/io'
+import { identityFixture } from './cliIdentity.helpers'
+import { parseCommand } from '../../../src/app/cli/core/args'
+import { expectNextParses } from './cliCorrections.helpers'
 
 function fixture() {
   let stderr = ''
@@ -29,14 +32,14 @@ it.each([
   [['agent', 'list', '--status', 'waiting'], '--state', 'opencove agent list --state waiting'],
   // Words for a node's content carried over from other tools.
   [
-    ['node', 'create', 'note', '--content', 'Release steps'],
+    ['node', 'create', 'note', '--space', 'Main', '--content', 'Release steps'],
     '--text',
-    "opencove node create note --text 'Release steps'",
+    "opencove node create note --space Main --text 'Release steps'",
   ],
   [
-    ['node', 'create', 'task', '--description', 'Ship it'],
+    ['node', 'create', 'task', '--space', 'Main', '--description', 'Ship it'],
     '--requirement',
-    "opencove node create task --requirement 'Ship it'",
+    "opencove node create task --space Main --requirement 'Ship it'",
   ],
   [
     ['node', 'update', '--node', 'Progress', '--colour', 'red'],
@@ -90,9 +93,8 @@ it.each([
     const f = fixture()
     expect(await run(argv, f.io)).toBe(2)
     expect(f.io.fetch).not.toHaveBeenCalled()
-    expect(f.error().message).toBe(
-      `"opencove ${path}" has no dry run; commands that remove, close, move or bulk-change have one (opencove help options).`,
-    )
+    // The answer names no class of commands: help dry-run is the list, generated from them.
+    expect(f.error().message).toBe(`"opencove ${path}" has no dry run. Nothing was sent.`)
     expect(f.error().next).toEqual(['opencove help dry-run'])
   },
 )
@@ -102,5 +104,47 @@ it('help options says which commands take --dry-run', async () => {
   let out = ''
   f.io.stdout.write = s => void (out += s)
   expect(await run(['help', 'options'], f.io)).toBe(0)
-  expect(out).toContain('Dry run: commands that remove, close, move or bulk-change take --dry-run.')
+  expect(out).toContain(
+    'Dry run: a command takes --dry-run only where its help lists it (help dry-run).',
+  )
 })
+
+it.each(['--label', '--label-color', '--colour'])(
+  '%s names --color with the corrected command on every command that has --color',
+  async flag => {
+    const { commands } = await import('../../../src/app/cli/commands')
+    const withColor = commands.filter(c => c.options?.color && !c.options[flag.slice(2)])
+    expect(withColor.length).toBeGreaterThan(3)
+    expect(withColor.map(c => c.path.join(' '))).toContain('task update')
+    for (const command of withColor) {
+      // The command's required options, so the corrected next is complete and parses.
+      const words = await withRequiredOptions(command, ['--color', 'red'])
+      const f = identityFixture()
+      expect(await run([...words, flag, 'red'], f.io), command.path.join(' ')).toBe(2)
+      const error = f.error()
+      expect(error.message, command.path.join(' ')).toContain('use --color')
+      expect(error.next, command.path.join(' ')).toEqual([
+        `opencove ${words.join(' ')} --color red`,
+      ])
+      await expectNextParses(error.next)
+    }
+  },
+)
+
+/** The command's path and each option a parse says is missing (`--space Main`). */
+async function withRequiredOptions(command: Command, tail: string[]): Promise<string[]> {
+  const words = [...command.path]
+  for (let round = 0; round < 3; round++) {
+    try {
+      await parseCommand([...words, ...tail], command, { env: {} } as CliIo)
+      break
+    } catch (error) {
+      const missing = /^Missing required option (--[\w-]+)/.exec(String((error as Error).message))
+      if (!missing) {
+        break
+      }
+      words.push(missing[1], 'Main')
+    }
+  }
+  return words
+}

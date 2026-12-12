@@ -19,7 +19,7 @@ export const terminalStopBulkOptions: Record<string, OptionSpec> = {
   'dry-run': { type: 'boolean', description: 'Report what would change without writing' },
   'including-self': {
     type: 'boolean',
-    description: 'Allow it to include your own node (ends your session)',
+    description: 'Allow your own terminal (ends your session)',
   },
 }
 

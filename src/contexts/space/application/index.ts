@@ -6,7 +6,7 @@ export {
 export { isRectInsideRect } from './spaceContainment'
 export type { RectLike } from './spaceContainment'
 export { createChildSpace, type CreateChildSpaceResult } from './createChildSpace'
-export { growSpaceAncestors } from './spaceGeometryGrowth'
+export { expandRectToContain, growSpaceAncestors } from './spaceGeometryGrowth'
 export { collectAncestorSpaces, collectSpaceSubtree } from './spaceTree'
 export { resolveSpaceWorkingDirectory } from './resolveSpaceWorkingDirectory'
 export { resolveSpaceWorktreeBindings, type SpaceWorktreeBinding } from './spaceWorktreeEligibility'

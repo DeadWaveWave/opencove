@@ -156,7 +156,7 @@ it('stops the agents the caller started in one close and reports each linked tas
 it('agent stop with a filter but no --all answers with a dry run', async () => {
   const f = fixture()
   expect(await run(['agent', 'stop', '--spawned-by', '@self'], f.io)).toBe(2)
-  expect(f.error().next).toEqual(['opencove agent stop --spawned-by @self --all --dry-run'])
+  expect(f.error().next).toEqual(['opencove agent stop --spawned-by "@self" --all --dry-run'])
   expect(f.sent('node.delete')).toEqual([])
 })
 

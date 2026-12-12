@@ -1,10 +1,12 @@
 import type {
+  ArchiveSpaceResult,
   MoveSpaceInput,
   SpaceMoveReference,
 } from '../../../shared/contracts/dto/spaceLifecycle'
 import { defineCommand, type Command, type CommandArgs, type CommandContext } from '../core/command'
 import { CliError, usage, withMessage } from '../core/errors'
 import { resolveSelectors } from '../core/selectors'
+import { visibleText } from '../core/visibleText'
 import { declaredOutput } from './declaredOutput'
 
 // Adapt --to/--near to the shared selector resolver without adding selector kinds to core.
@@ -280,9 +282,19 @@ export const spaceArchiveCommand = defineCommand({
       ...(o['including-self'] ? { includingSelf: true } : {}),
     }
   },
+  // A dry run says what would happen to each worktree and branch in its one sentence.
+  dryRunClause: value => {
+    const said = worktreeFates(value as ArchiveSpaceResult, true)
+    return said ? `would archive the Space; ${said}` : undefined
+  },
   async execute(ctx) {
     try {
-      return await ctx.invoke('space.archive', ctx.input)
+      const result = (await ctx.invoke('space.archive', ctx.input)) as ArchiveSpaceResult
+      const said = result.dryRun ? null : worktreeFates(result, false)
+      if (said) {
+        ctx.io.stderr.write(`${said.charAt(0).toUpperCase()}${said.slice(1)}.\n`)
+      }
+      return result
     } catch (error) {
       if (!(error instanceof CliError)) {
         throw error
@@ -298,3 +310,31 @@ export const spaceArchiveCommand = defineCommand({
     }
   },
 })
+
+/**
+ * What happens to each worktree and its branch, read from the result's own fields: one clause per
+ * worktree, e.g. "worktree /trees/fix removed; branch fix/empty-password kept". Null without one.
+ */
+function worktreeFates(result: ArchiveSpaceResult, dryRun: boolean): string | null {
+  const clauses = (result.worktrees ?? []).map(worktree => {
+    const word = (done: string, would: string) => (dryRun ? would : done)
+    const removed = dryRun ? worktree.action === 'delete' : worktree.removed === true
+    const tree = `worktree ${visibleText(worktree.path)} ${
+      worktree.error && !removed
+        ? `${word('could not be removed', 'would fail')} (${visibleText(worktree.error)})`
+        : removed
+          ? word('removed', 'would be removed')
+          : word('kept', 'would be kept')
+    }`
+    if (!worktree.branch) {
+      return tree
+    }
+    const deleted = dryRun
+      ? worktree.action === 'delete' && worktree.deleteBranch
+      : typeof worktree.deletedBranch === 'string'
+    return `${tree}; branch ${visibleText(worktree.branch)} ${
+      deleted ? word('deleted', 'would be deleted') : word('kept', 'would be kept')
+    }`
+  })
+  return clauses.length ? clauses.join('; ') : null
+}
