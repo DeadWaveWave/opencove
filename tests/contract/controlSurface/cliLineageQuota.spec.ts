@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { expect, it } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
+import { ACCESS_LEVEL_RULES } from '../../../src/app/cli/core/identity'
 import { createControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
 import { registerNodeControlHandlers } from '../../../src/app/main/controlSurface/handlers/nodeControlHandlers'
 import { registerProjectHandlers } from '../../../src/app/main/controlSurface/handlers/projectHandlers'
@@ -262,6 +263,12 @@ it('keeps plain identity and context quota JSON at the legacy shape', async () =
       // New in s2-v1: the effective agent control level; this fixture resolves no setting.
       controlLevel: 'collaborator',
       controlLevelSetting: null,
+      // New with the access guide: what the level allows, in words, and where the guide is.
+      access: {
+        level: 'collaborator',
+        allows: ACCESS_LEVEL_RULES.collaborator,
+        guide: 'opencove skill access',
+      },
     }) + '\n',
   )
   const context = await f.cli(['context', '--space', 'space', '--fields', 'self.lineageQuota'])

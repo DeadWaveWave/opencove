@@ -47,6 +47,8 @@ const row = (node: TerminalNode, changed: boolean, stopped = false): BulkRow => 
   changed,
   node: { id: node.id, kind: node.kind, title: node.title },
   state: node.terminal.state,
+  // Carried wherever state is: a terminal an earlier stop ended says so too.
+  ...(node.terminal.stopped ? { stopped: true } : {}),
   ...(stopped ? stopFacts(node) : {}),
 })
 

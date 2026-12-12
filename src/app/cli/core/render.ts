@@ -1,8 +1,10 @@
 import type { RenderSpec } from './command'
+import { displayWidth, padEndDisplay } from './displayWidth'
 import { limitOutput } from './listOutput'
 import { usage } from './errors'
 import { hasPath, outputPaths, project } from './projection'
-import { aliasNote, contentField, rowFieldPath } from './fieldAliases'
+import { aliasNote, contentField, fieldCorrection, rowFieldPath } from './fieldAliases'
+import { shellWord } from './shellWord'
 
 function ownValue<T>(dictionary: Record<string, T> | undefined, key: string): T | undefined {
   return dictionary && Object.hasOwn(dictionary, key) ? dictionary[key] : undefined
@@ -41,7 +43,33 @@ export function get(value: unknown, key: string): unknown {
       value,
     )
 }
-function selectedFields(options: Record<string, unknown>, spec: RenderSpec): string[] | undefined {
+/** The caller's command with each unknown field replaced by its correction, when all have one. */
+function correctedFieldsCommand(
+  argv: readonly string[] | undefined,
+  corrections: ReadonlyMap<string, string | undefined>,
+): string[] | undefined {
+  const at = argv?.findIndex(arg => arg === '--fields' || arg.startsWith('--fields=')) ?? -1
+  if (!argv || at === -1 || [...corrections.values()].some(value => value === undefined)) {
+    return undefined
+  }
+  const inline = argv[at] !== '--fields'
+  const value = inline ? argv[at].slice('--fields='.length) : argv[at + 1]
+  if (value === undefined) {
+    return undefined
+  }
+  const fixed = value
+    .split(',')
+    .map(field => corrections.get(field.trim()) ?? field.trim())
+    .join(',')
+  const words = [...argv]
+  words.splice(at, inline ? 1 : 2, ...(inline ? [`--fields=${fixed}`] : ['--fields', fixed]))
+  return [['opencove', ...words.map(shellWord)].join(' ')]
+}
+function selectedFields(
+  options: Record<string, unknown>,
+  spec: RenderSpec,
+  argv?: readonly string[],
+): string[] | undefined {
   if (options.fields === undefined) {
     return spec.defaultFields
   }
@@ -66,16 +94,30 @@ function selectedFields(options: Record<string, unknown>, spec: RenderSpec): str
   })
   const unknown = keys.filter(key => !spec.fields!.includes(key))
   if (unknown.length) {
+    // Keyed by the words as typed, so the corrected command keeps every other field as written.
+    const corrections = new Map(
+      requested
+        .filter((_, i) => !spec.fields!.includes(keys[i]))
+        .map((typed, i) => [typed, fieldCorrection(unknown[i], spec.fields!)]),
+    )
+    const named = [...corrections].flatMap(([typed, field]) =>
+      field ? [`"${typed}" is "${field}" here`] : [],
+    )
     usage(
       `Unknown fields: ${unknown.join(', ')}. Available fields: ${spec.fields.join(', ')}`,
       unknown.map(key => ownValue(spec.fieldHints, key)).find(Boolean) ??
-        aliasNote(unknown, spec.fields),
+        (named.length ? `${named.join('; ')}.` : aliasNote(unknown, spec.fields)),
+      correctedFieldsCommand(argv, corrections),
     )
   }
   return keys.map(key => ownValue(spec.aliases, key) ?? key)
 }
-export function validateRenderOptions(options: Record<string, unknown>, spec: RenderSpec = {}) {
-  selectedFields(options, spec)
+export function validateRenderOptions(
+  options: Record<string, unknown>,
+  spec: RenderSpec = {},
+  argv?: readonly string[],
+) {
+  selectedFields(options, spec, argv)
   if (options.output === 'table' && !spec.columns?.length) {
     usage(
       'Table output is unavailable for this command. Nothing was changed.',
@@ -185,13 +227,13 @@ export function render(value: unknown, options: Record<string, unknown>, spec: R
         }),
       ),
     ]
-    const widths = columns.map((_, i) => Math.max(...cells.map(row => row[i].length)))
+    const widths = columns.map((_, i) => Math.max(...cells.map(row => displayWidth(row[i]))))
     const footer = spec.tableFooter?.(value, rows.length)
     return (
       cells
         .map(row =>
           row
-            .map((cell, i) => cell.padEnd(widths[i]))
+            .map((cell, i) => padEndDisplay(cell, widths[i]))
             .join('  ')
             .trimEnd(),
         )

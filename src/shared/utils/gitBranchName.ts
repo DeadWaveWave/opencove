@@ -66,3 +66,30 @@ export function branchNameProblem(value: string): BranchNameProblem | null {
   }
   return null
 }
+
+/** The app's wording for each rule (en.worktree.ts, worktree.branchValidation). */
+const PROBLEM_MESSAGES: Record<BranchNameProblem, string> = {
+  empty: 'Branch name cannot be empty.',
+  atSymbol: 'Branch name cannot be "@".',
+  doubleDot: 'Branch name cannot contain "..".',
+  atBrace: 'Branch name cannot contain "@{".',
+  unsupportedCharacters: 'Branch name contains unsupported characters.',
+  slashBoundary: 'Branch name cannot start or end with "/".',
+  consecutiveSlash: 'Branch name cannot contain consecutive "/".',
+  trailingDot: 'Branch name cannot end with ".".',
+  emptySegment: 'Branch name cannot contain empty path segments.',
+  leadingDotSegment: 'Branch name segments cannot start with ".".',
+  trailingLock: 'Branch name segments cannot end with ".lock".',
+}
+
+/**
+ * Why a branch name a caller typed is refused, in words: the app's rules plus Git's refusal of a
+ * leading "-" (which would otherwise read as an option). Null when OpenCove asks Git.
+ */
+export function branchNameRefusal(value: string): string | null {
+  const problem = branchNameProblem(value)
+  if (problem) {
+    return PROBLEM_MESSAGES[problem]
+  }
+  return value.trim().startsWith('-') ? 'Branch name cannot start with "-".' : null
+}

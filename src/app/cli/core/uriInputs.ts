@@ -53,3 +53,30 @@ export function validateUriInputs(id: string, input: unknown): void {
     }
   }
 }
+
+const SCHEME = /^[a-z][a-z\d+.-]+:/i
+const WINDOWS_ABSOLUTE = /^([a-z]:[\\/]|\\\\)/i
+
+/**
+ * A location as the Worker's file operations take it: a URI unchanged; an absolute path, in its own
+ * flavour (a Windows CLI may drive a POSIX Worker and back), as a percent-encoded file URI; a
+ * relative path resolved against the CLI's working directory first. `~` is the shell's job.
+ */
+export function locationUri(
+  value: string,
+  cwd: string,
+  paths: Pick<typeof path, 'resolve' | 'sep'> = path,
+): string {
+  const given = value.trim()
+  if (SCHEME.test(given)) {
+    return given
+  }
+  if (WINDOWS_ABSOLUTE.test(given)) {
+    return pathToFileURL(given, { windows: true }).href
+  }
+  if (given.startsWith('/')) {
+    return pathToFileURL(given, { windows: false }).href
+  }
+  const windows = paths.sep === '\\'
+  return pathToFileURL(paths.resolve(cwd, given), { windows }).href
+}

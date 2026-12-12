@@ -122,6 +122,12 @@ test('a canvas terminal discovers its identity, neighbors and scope through the 
       // (a new profile starts at operator).
       controlLevel: 'collaborator',
       controlLevelSetting: 'operator',
+      // What that level allows, in words, and the guide that explains the levels.
+      access: {
+        level: 'collaborator',
+        allows: expect.stringContaining('Writes only in its own project'),
+        guide: 'opencove skill access',
+      },
       // A root terminal with no agents started yet; admission uses the same computation.
       lineageQuota: {
         depth: 1,

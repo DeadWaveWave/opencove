@@ -109,7 +109,7 @@ Examples:
 
 Options:
   --node <selector>        Node to move; repeat for several (up to 50)
-  --kind <kind>            Move only this kind (a filter; needs --all)
+  --kind <kind>            Move only these kinds (a,b; needs --all)
   --state <state>          Only this state; needs --kind (see help selectors)
   --title <text>           Exact title, any case; repeat for any of several
   --spawned-by <selector>  Only nodes this node created directly
@@ -162,7 +162,7 @@ Options:
   --height <n>              Height in canvas units
   --color <color>           Label color, none, or auto (follow the Space)
   --allow-overlap           Allow overlapping a sibling Space, never a node
-  --kind <kind>             Update only this kind (a filter; needs --all)
+  --kind <kind>             Update only these kinds (a,b; needs --all)
   --state <state>           Only this state; needs --kind (see help selectors)
   --spawned-by <selector>   Only nodes this node created directly
   --root-canvas             Only nodes outside every Space
@@ -173,7 +173,7 @@ Options:
 
 Kinds: note --text; task --requirement --priority --status --tag --clear-tags; website --url --pinned --session-mode --profile. Several nodes: only --color, --width, --height, --pinned. Coordinates never change membership. Not for image, role or plugin nodes.
 
-Result: {node{id, kind, title, spawnedBy, lineageDepth, lineageStatus, …, data{kind, content, text, requirement, status, priority, tags, linkedAgentNodeId, …}}}
+Result: {previous, node{id, kind, title, spawnedBy, lineageDepth, lineageStatus, …, data{kind, content, text, requirement, status, priority, tags, linkedAgentNodeId, …}}}
 
 More: opencove help selectors | placement | output | dry-run | errors | options
 "

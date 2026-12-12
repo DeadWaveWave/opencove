@@ -17,7 +17,7 @@ canvas; it never edits the database itself.
 
 ```sh
 opencove whoami                 # who you are, your node and your access level
-opencove tree                   # the whole project: Spaces, nodes and their states
+opencove tree                   # the whole project: Spaces, nodes, states; names other projects
 opencove context                # your Space and its neighbours
 opencove search "login flow"    # find nodes by remembered words
 opencove node create note --near @self --title "Progress" --text "Review started"
@@ -45,6 +45,7 @@ for titles on your canvas; IDs such as `node-123` for real IDs.
 | Add a line to a note | `opencove note append --node Progress --text "Tests pass"` |
 | Mark a task done | `opencove task done Docs` |
 | Turn a note into a task | `opencove node convert Progress` |
+| Copy a note, task or website into another Space | `opencove node copy Progress --to Review` |
 | Rename, recolour or resize a node | `opencove node update Progress --title "Status" --color blue --width 320` |
 | Move a node into another Space | `opencove node move --node Progress --to Review` |
 | Move a node to a position | `opencove node update Progress --x 400 --y 200` |
@@ -73,7 +74,7 @@ for titles on your canvas; IDs such as `node-123` for real IDs.
 | See what agents did or were refused | `opencove activity list` |
 | Find or change a setting | `opencove settings list theme`, `opencove settings set <key> <value> --dry-run` |
 | Use a plugin | `opencove plugin list`, `opencove plugin run <id> <command>` |
-| Work in a Git worktree | `opencove worktree create --space Review --name review-work` |
+| Work in a Git worktree | `opencove worktree create --space Review --name fix/login` |
 | See a Space's branch and changes | `opencove space get --space Review --git` |
 | Watch canvas events | `opencove events --type agent.turn_completed --count 1` |
 
@@ -128,12 +129,22 @@ stdout is the result itself: one JSON line, no envelope. Writes report `changed`
 changed; `false` means it was already so), usually `revision`, and `warnings`. Each
 leaf help ends with `Result: {…}` naming its top-level fields.
 
+A write that replaces or removes content returns what it replaced or removed, in a dry run
+too: `node update` (and `note|task|website update`, `task done`, each bulk row) returns
+`previous` with only the fields it changed, as they were; `node delete` returns a removed
+note, task, website, document or folder in `results[].node.data` (as `node get` shows it).
+There is no undo command: apply those values again to go back.
+
 ### Errors, `next` and exit codes
 
-A command guessed from another tool (`opencove ls`, `opencove rm Progress`,
-`opencove delete node Progress`, `opencove find login`) is not run. It exits 2, says
-"Nothing was changed." and puts the real command, built from your words, in `next`
-(a delete first as its `--dry-run` form).
+A command guessed from another tool that names exactly one command which only reads
+(`opencove task show Progress`, `opencove ls`, `opencove find login`) runs as that command:
+stderr first says `Ran "opencove task get" (there is no "task show").`, and stdout and the
+exit code are the command's own. So does `canvas focus --node Progress` (the option names the
+kind). Any other guess (a write such as `opencove rm Progress` or `opencove delete node
+Progress`, several candidates, words that do not carry over) is not run: it exits 2, says
+"Nothing was changed." and puts the real command, built from your words, in `next` (a delete
+first as its `--dry-run` form).
 
 stderr carries `{"error":{"code","message","hint"?,"next"?,"retryable","candidates"?,"details"?}}`.
 `next` holds complete commands you can run as written; a refused write says "Nothing was
@@ -173,9 +184,9 @@ unless you pass `--including-self`; so is `session kill` of your own session.
 | Option | Effect |
 | --- | --- |
 | `--pretty` | Indent JSON |
-| `--fields a,b.c` | Keep only these item fields; envelopes stay |
+| `--fields a,b.c` | Keep only these item fields; envelopes stay. On node lists a field only `node get` shows (`labelColor`, `text`) is read per listed node |
 | `--limit <n>` | Keep n items per list; `0` means all |
-| `--full` | Lift a default cap (`node list` and `agent list` show 50 rows) or show full rows |
+| `--full` | Lift a default cap (`node list` and `agent list` show 50 rows) or show full rows; a note's text is `--fields text` or `note get` |
 | `-o table` | Rows for people, where the leaf help lists it |
 | `--json` | Same as `-o json` |
 | `-q` | Print only the new ID (creation commands) or path (`worktree create`) |
@@ -243,7 +254,8 @@ agent sees only its own project's entries.
 [Spaces and projects](SPACE_PROJECT_CREATION.md#git-worktrees-and-branches).
 
 **fs / mount / endpoint.** File access through approved roots and mounts, remote Worker
-endpoints. [Installation](INSTALLATION.md), [Connection and identity](CONNECTION.md).
+endpoints. `fs read|write|stat|ls` take a path (`opencove fs ls src`; relative to the CLI's working
+directory) or a `file://` URI; with `--mount` only the URI inside the mount is accepted. [Installation](INSTALLATION.md), [Connection and identity](CONNECTION.md).
 
 **events.** Resumable read-only NDJSON observations: consume `stream.ready`, save each
 record's cursor, resume with `--cursor-file` or `--after`; `stream.gap` ends the stream.

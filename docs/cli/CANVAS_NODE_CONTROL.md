@@ -50,6 +50,7 @@ opencove node convert --node <selector> [--title <text>] [--priority <priority>]
 opencove node delete (--node <selector>... | --kind <kind> --all) [--space <selector>] [--dry-run] [--including-self]
 opencove agent stop --node <selector>
 opencove agent restart --node <selector> [--including-self] [--timeout <duration>]
+opencove canvas focus <name>
 opencove canvas focus node --node <id>
 opencove canvas focus space [space locator]
 opencove canvas arrange [--space <selector> | --project <selector>] [--dry-run]
@@ -70,6 +71,14 @@ The kind-agnostic `node update --node <selector>` reads the node with `node get`
 `node.update` payload as `node update <kind>`. Options of another kind are refused before anything is
 written (exit 2), naming the options that apply to that kind. Agent and terminal nodes take no data
 options. `node update <kind>` keeps working unchanged.
+
+`node.update` returns `{changed, dryRun?, revision, node, previous?, warnings?}`. `previous` holds
+what was replaced: only the fields the write changed (`title`, `frame`, `labelColor` (`null` =
+followed the Space), `data.<field>`), with their values before the write, computed from the state
+the write planned on; a dry run reports the same `previous`, and `changed: false` has none. It is
+not a guaranteed restore: `titleWasAutomatic: true` means the old title was automatic and this
+write pinned the new one, so writing the old title back pins it as well; an empty old title
+cannot be written back; Space growth from a frame change is not reverted.
 
 `--focus` on create is CLI orchestration: it calls `node.create`, then `canvas.focus`, and returns
 the node result with the focus delivery metadata. A failed focus never rolls back the created node.
@@ -259,9 +268,14 @@ write). `--to` takes a Space selector, `--root-canvas` the root canvas, `--node`
   (`details.reason: "including_self_required"`) and nothing changes, unless `includingSelf`.
 - `dryRun` writes nothing and reports `requiresIncludingSelf`.
 - Result: `{changed: n, failed: n, dryRun, requiresIncludingSelf, revision, results: [{target, ok,
-  changed, node: {id, kind, title, projectId, spaceId, runningSession, linkedTaskId,
-  linkedAgentNodeId}, runtimeCleanup, error?}], warnings}`; the `nodeId` form also returns
-  `nodeId`, `projectId`, `spaceId` and `runtimeCleanup`.
+  changed, node: {id, kind, title, projectId, spaceId, frame, labelColor?, runningSession,
+  linkedTaskId, linkedAgentNodeId, data?}, runtimeCleanup, error?}], warnings}`; the `nodeId` form
+  also returns `nodeId`, `projectId`, `spaceId` and `runtimeCleanup`. `node.data` is the removed
+  content as `node get` shows it, for note, task, website, document and folder rows (also in a dry
+  run); `frame` is where it stood and `labelColor` is present when it overrode its Space's color.
+  With them `node create <kind> --space <spaceId> --title … --frame '<frame json>'` and
+  `node update --color` put it back by hand as a new node with a new ID (there is no undo); agent
+  and terminal rows have no `data` (a session cannot return).
 - Image assets stay on disk: the canvas image store is owned by the desktop process
   (`workspace:delete-canvas-image`), not by the Worker.
 
@@ -331,7 +345,13 @@ container, with `opencove node move --node <id> --to <S>` in `next`.
 
 `opencove canvas arrange [--space <selector> | --project <selector>] [--dry-run]` runs the same
 layout as Arrange in the GUI for a project's root canvas (default: the caller's project) or one
-Space; membership never changes. The result follows the other canvas commands:
+Space; membership never changes. A child Space is never left outside its parent: arranging a
+Space packs its child Spaces first, each as one unresized block moved with everything in it, then
+its own windows; arranging the canvas moves each child with its top-level Space; a child that grows
+when arranged grows its parents. A Space that grows may then overlap a sibling Space or a node it
+does not hold; that is allowed, as in the app, and reported: `warnings` gains `space_overlap` or
+`space_covers_node`, `overlaps` lists `{spaceId, spaceName, parentSpaceId, with: {kind, id, name}}`,
+and stderr names the arrange that separates them. The result follows the other canvas commands:
 `{changed, revision, projectId, spaceId, dryRun, moved: {nodes, spaces}, nodes, spaces, warnings}`
 (`moved` counts what moves), where `nodes` lists only
 the windows whose frame changes, as `{id, kind, title, from, to, changed}`. With `--dry-run`,

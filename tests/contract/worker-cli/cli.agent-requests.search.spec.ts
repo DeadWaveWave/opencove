@@ -42,7 +42,15 @@ test('"Where did I write something about ideas for the next release?" finds the 
           terms: ['release'],
         },
       })
-      expect(none.json()).not.toHaveProperty('next')
+      // Nothing narrowed the search, so the only wider read is the whole project's tree.
+      expect(none.json().next).toEqual(['opencove tree'])
+      const tree = await cli.run(argvOfNext(none.json().next[0]))
+      expect(tree.status, tree.stderr).toBe(0)
+      expect(tree.stdout).toContain('Ideas')
+
+      const kinded = await cli.run(['search', 'dark mode', '--kind', 'task'])
+      expect(kinded.status, kinded.stderr).toBe(0)
+      expect(kinded.json().next).toEqual(["opencove search 'dark mode'", 'opencove tree'])
 
       const narrow = await cli.run(['search', 'dark mode', '--space', 'Main'])
       expect(narrow.status, narrow.stderr).toBe(0)

@@ -136,3 +136,90 @@ it('maps worktree create --base and --branch and refuses to combine them', async
   expect(f.requests.filter(request => request.id === 'worktree.create')).toHaveLength(2)
   expect(before).toBeGreaterThan(0)
 })
+
+it('sends an explicit --name as written and prints what changed without activeSpaceId', async () => {
+  const f = fixture()
+  const created = {
+    projectId: project.id,
+    activeSpaceId: 'space-other',
+    spaceId: 'space-123456',
+    worktree: { path: '/trees/fix-login--1a2b3c4d', head: 'abc123', branch: 'fix/login' },
+    spaceDirectoryPath: '/trees/fix-login--1a2b3c4d',
+    spaceName: 'fix/login',
+    spaceRenamed: true,
+    previousSpaceName: 'Review',
+  }
+  f.values['worktree.create'] = created
+  const g = fixture()
+  g.values['worktree.archive'] = {
+    projectId: project.id,
+    activeSpaceId: 'space-other',
+    spaceId: 'space-123456',
+    removed: null,
+    spaceDirectoryPath: '/repo',
+  }
+  expect(
+    await run(['worktree', 'create', '--space', 'space-123456', '--name', 'fix/login'], f.io),
+  ).toBe(0)
+  expect(payloads(f, 'worktree.create')).toEqual([{ spaceId: 'space-123456', name: 'fix/login' }])
+  const { activeSpaceId: _shared, ...printed } = created
+  expect(JSON.parse(f.out())).toEqual(printed)
+  expect(await run(['worktree', 'archive', '--space', 'space-123456'], g.io)).toBe(0)
+  expect(JSON.parse(g.out())).not.toHaveProperty('activeSpaceId')
+})
+
+it('refuses a --name Git would refuse before sending anything', async () => {
+  const f = fixture()
+  for (const name of ['fix..login', '-fix', 'fix login']) {
+    expect(await run(['worktree', 'create', '--space', 'space-123456', '--name', name], f.io)).toBe(
+      2,
+    )
+    expect(f.error().message).toMatch(/^Branch name .*Nothing was changed\.$/)
+  }
+  expect(payloads(f, 'worktree.create')).toEqual([])
+})
+
+it('sends --keep-name as keepSpaceName', async () => {
+  const f = fixture()
+  expect(
+    await run(
+      ['worktree', 'create', '--space', 'space-123456', '--name', 'hotfix/x', '--keep-name'],
+      f.io,
+    ),
+  ).toBe(0)
+  expect(payloads(f, 'worktree.create')).toEqual([
+    { spaceId: 'space-123456', name: 'hotfix/x', keepSpaceName: true },
+  ])
+})
+
+// An older Worker slugs the name the caller wrote; nothing is refused, the result says so.
+it('warns branch_renamed when the Worker created another branch than --name', async () => {
+  const f = fixture()
+  const created = {
+    projectId: project.id,
+    spaceId: 'space-123456',
+    worktree: { path: '/trees/fix-login', head: 'abc123', branch: 'fix-login' },
+    spaceDirectoryPath: '/trees/fix-login',
+    spaceName: 'fix-login',
+    spaceRenamed: true,
+    previousSpaceName: 'Review',
+  }
+  f.values['worktree.create'] = created
+  expect(
+    await run(['worktree', 'create', '--space', 'space-123456', '--name', 'fix/login'], f.io),
+  ).toBe(0)
+  expect(JSON.parse(f.out())).toEqual({ ...created, warnings: ['branch_renamed'] })
+  expect(f.err()).toContain(
+    'Created branch "fix-login", not "fix/login": this Worker rewrites branch names.',
+  )
+  const g = fixture()
+  g.values['worktree.create'] = {
+    ...created,
+    worktree: { ...created.worktree, branch: 'fix/login' },
+  }
+  expect(
+    await run(['worktree', 'create', '--space', 'space-123456', '--name', ' fix/login '], g.io),
+  ).toBe(0)
+  expect(JSON.parse(g.out())).not.toHaveProperty('warnings')
+  expect(g.err()).toBe('')
+})

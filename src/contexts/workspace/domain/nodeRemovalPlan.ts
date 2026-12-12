@@ -1,4 +1,5 @@
 import type { PersistedTaskAgentSessionRecord } from '../../../shared/contracts/persistedAppState'
+import { taskStatusAfterAgentRemoval } from '../../../shared/contracts/taskAgentRelease'
 
 /** How many agent sessions a task keeps in its history; the newest come first. */
 export const TASK_AGENT_SESSION_HISTORY_LIMIT = 50
@@ -61,7 +62,7 @@ export function planNodeRemoval<N>(
           agentSessions: options.sessionRecord
             ? [options.sessionRecord, ...sessions].slice(0, TASK_AGENT_SESSION_HISTORY_LIMIT)
             : sessions,
-          status: task.status === 'doing' ? 'todo' : task.status,
+          status: taskStatusAfterAgentRemoval(task.status),
           updatedAt: options.now,
         })
       }

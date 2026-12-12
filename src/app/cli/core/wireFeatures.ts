@@ -44,6 +44,7 @@ export const GATED_INPUT_FIELDS: Partial<Record<OperationId, Record<string, Gate
     allowOverlap: V2,
     dryRun: V2,
     nodeIds: { feature: V2, option: '--move' },
+    near: V2,
   },
   'space.createChild': { dryRun: V2 },
   'space.update': {
@@ -52,7 +53,11 @@ export const GATED_INPUT_FIELDS: Partial<Record<OperationId, Record<string, Gate
     grow: V2,
     labelColor: { feature: V2, option: '--color' },
   },
-  'worktree.create': { base: V2, branch: V2 },
+  'worktree.create': {
+    base: V2,
+    branch: V2,
+    keepSpaceName: { feature: V2, option: '--keep-name' },
+  },
 }
 
 /**

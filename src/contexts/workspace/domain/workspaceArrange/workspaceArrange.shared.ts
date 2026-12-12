@@ -28,8 +28,11 @@ export interface WorkspaceArrangeNode {
 
 export interface WorkspaceArrangeSpace {
   id: string
+  /** The Space's direct members; a child Space lists its own. */
   nodeIds: string[]
   rect: Rect | null
+  /** The Space this one is nested in; arrange moves a child Space as one rigid block. */
+  parentSpaceId?: string | null
 }
 
 export type WorkspaceArrangeSpaceFit = 'tight' | 'keep'

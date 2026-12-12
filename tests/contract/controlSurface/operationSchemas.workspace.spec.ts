@@ -25,7 +25,7 @@ const documented: Record<string, [string[], string[]]> = {
   'space.list': [['projectId'], []],
   'space.listArchived': [['projectId'], ['projectId']],
   'worktree.archive': [['spaceId', 'force', 'deleteBranch'], ['spaceId']],
-  'worktree.create': [['spaceId', 'name', 'base', 'branch'], ['spaceId']],
+  'worktree.create': [['spaceId', 'name', 'base', 'branch', 'keepSpaceName'], ['spaceId']],
   'worktree.list': [['projectId'], []],
 }
 interface JsonSchema {

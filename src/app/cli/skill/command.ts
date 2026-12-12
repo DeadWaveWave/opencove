@@ -27,6 +27,7 @@ const topics: Readonly<Record<string, string>> = {
 
 export const skillCommand = defineCommand({
   path: ['skill'],
+  readOnly: true,
   connect: false,
   summary: 'Print the agent usage guide bundled with this CLI version',
   description:

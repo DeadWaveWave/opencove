@@ -9,13 +9,14 @@ import type { ListProjectsResult, GetSpaceResult } from '../../../shared/contrac
 import type { ListNodesResult } from '../../../shared/contracts/dto/nodeControl'
 import { shellWord } from '../core/shellWord'
 const selfSelector = shellWord('@self')
+const accessFields = ['access', 'access.level', 'access.allows', 'access.guide']
 
 export const identityCommands = [
   defineCommand({
     path: ['whoami'],
     summary: 'Show who you are to OpenCove: node, Space, project and access',
     description:
-      'In an OpenCove terminal caller is session-grant (scope interact); with a desktop token, bearer (admin). IDs are null without a session identity. controlLevel is collaborator or operator (opencove help errors). canvasReachable: false means this terminal runs on another Worker than its canvas: canvas and agent commands are refused there, files and Git work. lineageQuota is how many more agents your tree may start; idle agents count.',
+      'In an OpenCove terminal caller is session-grant (scope interact); with a desktop token, bearer (admin). IDs are null without a session identity. access says what your level allows. canvasReachable: false means this terminal runs on another Worker than its canvas: canvas and agent commands are refused there, files and Git work. lineageQuota is how many more agents your tree may start; idle agents count.',
     connect: true,
     textOutput: whoamiTreeText,
     operation: 'system.whoami',
@@ -28,7 +29,7 @@ export const identityCommands = [
     },
     execute: whoamiTree,
     render: {
-      fields: [...identityFields, 'tree', 'tree.occupants'],
+      fields: [...identityFields, ...accessFields, 'tree', 'tree.occupants'],
       examples: [
         'opencove whoami --fields caller,scope',
         '{"caller":"session-grant","scope":"interact"}',
@@ -42,6 +43,7 @@ export const identityCommands = [
   }),
   defineCommand({
     path: ['context'],
+    readOnly: true,
     summary: 'Show your Space, its project and the nodes around you',
     description:
       'Inside OpenCove it shows your own Space (space: null outside every Space); outside, pass --space or --project. self is you; project and space are what you asked about. A node state is the task status, an agent work state (unknown when not observed) or a terminal session lifecycle. For the whole project use tree.',

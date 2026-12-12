@@ -185,8 +185,46 @@ it('returns an empty match list as success and skips note reads when notes are e
       fields: ['title', 'text', 'requirement', 'tags', 'url', 'command', 'path', 'name'],
       terms: ['zzz-nothing'],
     },
+    // A search that already covered the project offers the wider reads: every kind, then tree.
+    next: ['opencove search zzz-nothing', 'opencove tree'],
   })
   expect(f.requests.some(r => r.id === 'node.get')).toBe(false)
+})
+
+it('a project-wide search without --kind that found nothing offers tree', async () => {
+  const f = searchFixture()
+  expect(await run(['search', 'zzz-nothing'], f.io)).toBe(0)
+  expect(JSON.parse(f.out()).next).toEqual(['opencove tree'])
+})
+
+it('the table form says what was searched when nothing matched', async () => {
+  const f = searchFixture()
+  expect(await run(['search', 'zzz-nothing', '-o', 'table'], f.io)).toBe(0)
+  expect(f.out()).toBe(
+    'KIND  TITLE  SPACE  FIELD  SNIPPET\n' +
+      'No match in project "Project" (title, text, requirement, tags, url, command, path, name).\n',
+  )
+  const s = searchFixture()
+  expect(await run(['search', 'zzz', '--space', 'space-c', '-o', 'table'], s.io)).toBe(0)
+  expect(s.out().trimEnd().split('\n').at(-1)).toBe(
+    'No match in Space "Deep" and its child Spaces (title, text, requirement, tags, url, command, path, name).',
+  )
+})
+
+it('matches CJK text as a substring; a two-word English query keeps its meaning', () => {
+  const cjk = [nd('note-cjk', 'space-a', 'note', 'Progress')]
+  const texts = new Map([['note-cjk', '支持深色模式切换']])
+  for (const query of ['深色模式', '深色', '模式切换']) {
+    expect(
+      searchCanvas({ query, spaces, nodes: cjk, noteTexts: texts }).matches.map(m => m.id),
+    ).toEqual(['note-cjk'])
+  }
+  expect(searchCanvas({ query: '浅色模式', spaces, nodes: cjk, noteTexts: texts }).matches).toEqual(
+    [],
+  )
+  const english = searchCanvas({ query: 'token leak', spaces, nodes, noteTexts })
+  expect(english.fullMatches).toBe(1)
+  expect(english.matches[0]).toMatchObject({ id: 'note-1' })
 })
 
 it('offers the same search over the whole project when a Space scope found nothing', async () => {

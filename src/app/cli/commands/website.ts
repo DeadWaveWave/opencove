@@ -1,4 +1,5 @@
 import { defineCommand, type OptionSpec } from '../core/command'
+import { usage } from '../core/errors'
 import { kindGetCommand, kindUpdateCommand } from './kindVerbs'
 import { declaredOutput } from './declaredOutput'
 import { nodeCommands } from './nodes'
@@ -109,14 +110,27 @@ export const websiteCommands = [
     path: ['website', 'navigate'],
     summary: 'Save an address on a website node and load it in every window showing it',
     description:
-      'applied counts the windows that loaded it; with 0 the address still loads when the node is next shown (warning no_live_view). A bare host gets https://.',
+      'applied counts the windows that loaded it; with 0 the page loads when next shown (warning no_live_view). A bare host gets https://.',
     connect: true,
     mutation: true,
     operation: 'website.navigate',
     requireOperationDiscovery: true,
-    positionals: [{ name: 'url', required: true }],
-    options: { node: nodeOption('Target website') },
-    buildInput: ({ options: o, positionals }) => ({ nodeId: o.node, url: positionals[0] }),
+    // The address is the url slot or --url, as node create website spells it; exactly one.
+    positionals: [{ name: 'url' }],
+    options: {
+      node: nodeOption('Target website'),
+      url: { type: 'string', valueName: 'address', description: 'Or as an argument' },
+    },
+    buildInput: ({ options: o, positionals }) => {
+      if (positionals[0] !== undefined && o.url !== undefined) {
+        usage('Give the address once: as an argument or with --url, not both. Nothing was changed.')
+      }
+      const url = o.url ?? positionals[0]
+      if (url === undefined) {
+        usage('website navigate needs the address: as an argument or with --url.')
+      }
+      return { nodeId: o.node, url }
+    },
     render: liveViewOutput,
     examples: [
       'opencove website navigate Preview http://localhost:5173/',

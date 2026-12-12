@@ -1,5 +1,8 @@
 import { isSelfOrRecordedDescendant } from '../nodeLineage/nodeDescendants'
-import { grantTargetRefusal } from '../../../../shared/errors/grantTargetRefusal'
+import {
+  grantTargetRefusal,
+  taskHolderRefusalKind,
+} from '../../../../shared/errors/grantTargetRefusal'
 import type {
   ClaimTaskInput,
   ReleaseTaskInput,
@@ -38,6 +41,75 @@ function holderOf(workspace: NodeControlWorkspace, task: NodeControlNode) {
 function holderDetails(holder: NodeControlNode | undefined) {
   return holder ? { nodeId: holder.id, title: holder.title } : null
 }
+const KIND_ARTICLE: Record<string, string> = { agent: 'an agent', website: 'a website' }
+const withArticle = (kind: string) => KIND_ARTICLE[kind] ?? `a ${kind}`
+
+/** The chosen holder is another kind of node: name it and its kind (the CLI's wrong-kind answer). */
+function notAnAgent(node: NodeControlNode, projectId: string) {
+  const title = node.title || node.id
+  return createAppError('node.unsupported_operation', {
+    debugMessage: `${JSON.stringify(title)} is ${withArticle(node.kind)}, not an agent. Nothing was changed.`,
+    details: {
+      reason: 'not_an_agent',
+      node: { id: node.id, title: node.title, kind: node.kind },
+      projectId,
+    },
+  })
+}
+
+type Placed = { node: NodeControlNode; spaceId: string | null }
+
+function spaceOf(workspace: NodeControlWorkspace, id: string | null) {
+  const space = id ? workspace.spaces.find(candidate => candidate.id === id) : undefined
+  return space ? { id: space.id, name: space.name } : null
+}
+
+/** `Task "X" is in Space "A"; agent "Y" is on the root canvas` */
+function whereBoth(workspace: NodeControlWorkspace, task: Placed, agent: Placed): string {
+  const where = (placed: Placed) => {
+    const space = spaceOf(workspace, placed.spaceId)
+    return space ? `in Space ${JSON.stringify(space.name)}` : 'on the root canvas'
+  }
+  return `Task ${JSON.stringify(task.node.title)} is ${where(task)}; agent ${JSON.stringify(agent.node.title)} is ${where(agent)}`
+}
+
+/**
+ * An agent claims tasks in its own Space. The refusal names both Spaces and sends facts only; the
+ * CLI, which knows the caller's words, builds the commands that make the claim possible.
+ */
+function differentSpace(workspace: NodeControlWorkspace, task: Placed, agent: Placed) {
+  const fact = (placed: Placed) => ({
+    id: placed.node.id,
+    title: placed.node.title,
+    space: spaceOf(workspace, placed.spaceId),
+  })
+  return createAppError('common.invalid_input', {
+    debugMessage: `${whereBoth(workspace, task, agent)}. An agent claims tasks in its own Space. Moving the task changes the person's canvas. Nothing was changed.`,
+    details: { reason: 'different_space', task: fact(task), agent: fact(agent) },
+  })
+}
+
+/** The Space mismatch a claim would also meet, as one sentence; null when there is none. */
+function crossSpaceFact(
+  state: Parameters<typeof findNodeForNodeControl>[0],
+  task: ReturnType<typeof taskTarget>,
+  agentId: string | null | undefined,
+): string | null {
+  const agent = agentId ? findNodeForNodeControl(state, agentId) : null
+  if (
+    !agent ||
+    agent.node.kind !== 'agent' ||
+    agent.workspace.id !== task.workspace.id ||
+    agent.spaceId === task.spaceId
+  ) {
+    return null
+  }
+  return `${whereBoth(task.workspace, task, agent)}, and an agent claims tasks in its own Space.`
+}
+
+const statusOf = (payload: Record<string, unknown>) =>
+  typeof payload.status === 'string' ? payload.status : null
+
 function taskTarget(state: Parameters<typeof findNodeForNodeControl>[0], id: string) {
   const target = findNodeForNodeControl(state, id)
   if (!target) {
@@ -59,8 +131,10 @@ export async function claimTask(
       const target = taskTarget(state.workspaces, options.input.taskNodeId)
       assertMutationProject(target.workspace.id, options.authority, 'task.claim')
       const agentId = options.input.agentNodeId ?? options.authority?.nodeId
+      // The Operator level acts for any agent, as a person does; every other rule still applies.
       if (
         options.authority &&
+        !(options.authority.anyProject && options.authority.nodeId) &&
         (!agentId ||
           !options.authority.nodeId ||
           !(await isSelfOrRecordedDescendant(
@@ -69,7 +143,13 @@ export async function claimTask(
             agentId,
           )))
       ) {
-        throw grantTargetRefusal('claim_for_other_agent', 'task.claim')
+        // When the agent is also in another Space, the refusal states that too (no command).
+        throw grantTargetRefusal(
+          taskHolderRefusalKind('claim', options.authority.hostsAgent),
+          'task.claim',
+          {},
+          crossSpaceFact(state.workspaces, target, agentId) ?? undefined,
+        )
       }
       if (!agentId) {
         throw createAppError('common.invalid_input', {
@@ -81,14 +161,16 @@ export async function claimTask(
         throw createAppError('node.not_found')
       }
       assertMutationProject(agent.workspace.id, options.authority, 'task.claim')
-      if (
-        agent.node.kind !== 'agent' ||
-        agent.workspace.id !== target.workspace.id ||
-        agent.spaceId !== target.spaceId
-      ) {
+      if (agent.node.kind !== 'agent') {
+        throw notAnAgent(agent.node, agent.workspace.id)
+      }
+      if (agent.workspace.id !== target.workspace.id) {
         throw createAppError('common.invalid_input', {
-          debugMessage: 'Choose an agent in the task’s project and Space.',
+          debugMessage: 'Choose an agent in the task’s project.',
         })
+      }
+      if (agent.spaceId !== target.spaceId) {
+        throw differentSpace(target.workspace, target, agent)
       }
       const holder = holderOf(target.workspace, target.node)
       if (holder && holder.id !== agentId) {
@@ -138,11 +220,17 @@ export async function claimTask(
               : n,
         ),
       }
+      // Another agent is not told it holds the task: the result says so, the caller tells it.
+      const forOther = agentId !== options.authority?.nodeId
       return {
         state: replaceNodeControlWorkspace(state, workspace),
         value: {
           changed,
           node: toCanvasNodeDetail({ node: nextTask, workspace, spaceId: target.spaceId }),
+          status: { from: statusOf(task), to: statusOf(nodePayload(nextTask.task)) },
+          ...(forOther
+            ? { notified: false as const, agent: { id: agent.node.id, title: agent.node.title } }
+            : {}),
         },
       }
     },
@@ -167,6 +255,7 @@ export async function releaseTask(
       const holder = holderOf(target.workspace, target.node)
       if (
         options.authority &&
+        !(options.authority.anyProject && options.authority.nodeId) &&
         (!holder ||
           !options.authority.nodeId ||
           !(await isSelfOrRecordedDescendant(
@@ -175,10 +264,14 @@ export async function releaseTask(
             holder.id,
           )))
       ) {
-        throw grantTargetRefusal('release_other_holder', 'task.release', {
-          taskNodeId: target.node.id,
-          holder: holderDetails(holder),
-        })
+        throw grantTargetRefusal(
+          taskHolderRefusalKind('release', options.authority.hostsAgent),
+          'task.release',
+          {
+            taskNodeId: target.node.id,
+            holder: holderDetails(holder),
+          },
+        )
       }
       const task = nodePayload(target.node.task)
       const reciprocal = nodePayload(holder?.agent)
@@ -205,6 +298,7 @@ export async function releaseTask(
         value: {
           changed,
           node: toCanvasNodeDetail({ node: nextTask, workspace, spaceId: target.spaceId }),
+          status: { from: statusOf(task), to: statusOf(nodePayload(nextTask.task)) },
         },
       }
     },

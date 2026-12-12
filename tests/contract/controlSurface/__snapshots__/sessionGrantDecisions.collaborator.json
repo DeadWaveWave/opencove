@@ -791,7 +791,7 @@
     "local": "allowed",
     "delegated": "denied",
     "read": "denied",
-    "projectTargets": "project: projectId; node: nodeIds"
+    "projectTargets": "project: projectId; node: nodeIds, near.nodeId; space: near.spaceId"
   },
   "space.createChild": {
     "local": "allowed",

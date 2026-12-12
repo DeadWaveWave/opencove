@@ -104,6 +104,11 @@ export interface Command {
   examples?: string[]
   options?: Record<string, OptionSpec>
   positionals?: PositionalSpec[]
+  /**
+   * Named only with a bare word after its path ("canvas focus Docs"): without one the words name
+   * the group of the same path ("canvas focus" alone, "canvas focus --node Progress").
+   */
+  wordRequired?: true
   /** Use the caller node's current container for implicit node create/list targets. */
   currentContainer?: boolean
   /** A list in the caller's Space unless --project/--space/--root-canvas; returns scope + elsewhere. */
@@ -114,6 +119,12 @@ export interface Command {
   /** Check the Worker operation catalog before sending this operation, including api call. */
   requireOperationDiscovery?: boolean
   mutation?: boolean
+  /**
+   * The command has no single operation and only reads (it writes nothing, types nothing and
+   * prompts nobody): a guessed spelling of it may run. A command with an operation needs no
+   * declaration; its operation's kind says whether it reads.
+   */
+  readOnly?: true
   stream?: boolean
   streamProjection?: boolean
   /** The command resolves its own selectors (e.g. per target, or after decoding a cursor). */

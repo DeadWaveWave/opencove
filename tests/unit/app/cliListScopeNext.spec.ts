@@ -84,6 +84,9 @@ describe('scoped lists say how to get what they left out', () => {
     // A table footer that is not about scope, with the reason. Everything else must be scoped.
     const otherFooters: Record<string, string> = {
       search: 'covers the whole project unless --space is given; its footer counts full matches',
+      'settings list': 'settings are not on the canvas; a long list names the narrower reads',
+      'worktree list':
+        'worktrees belong to the project folder, not to a Space; its footer counts them',
     }
     const footed = commands.filter(command => command.render?.tableFooter)
     expect(
@@ -179,12 +182,13 @@ describe('--fields that no returned row has', () => {
     const f = fixture()
     expect(await run(['agent', 'list', '--fields', 'id'], f.io)).toBe(2)
     expect(JSON.parse(f.err().trim()).error.hint).toBe('"id" is "nodeId" here.')
+    // text and url are content names (data.text, data.url): an explicit --fields text asks for
+    // the note's text, which the list reads per note (cliListDetailFields.spec.ts).
     const g = fixture()
-    expect(await run(['note', 'list', '--fields', 'text,url'], g.io)).toBe(2)
-    // url is a content name (data.url) and is read; text names another field and is refused.
-    const error = JSON.parse(g.err().trim()).error
-    expect(error.message).toMatch(/^Unknown fields: text\. /)
-    expect(error.hint).toBe('"text" is "data.preview" here.')
+    expect(await run(['note', 'list', '--fields', 'text,url'], g.io)).toBe(0)
+    const h = fixture()
+    expect(await run(['note', 'list', '--fields', 'body'], h.io)).toBe(2)
+    expect(JSON.parse(h.err().trim()).error.message).toMatch(/^Unknown fields: body\. /)
   })
 
   it('names the fields rows have, at most 12, for a declared field no row carries', async () => {

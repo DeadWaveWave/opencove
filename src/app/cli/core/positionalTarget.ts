@@ -431,6 +431,17 @@ function slotWords(
     )
   }
   if (!needs.count && !command.positionals?.length) {
+    const text = requiredValue(command, parsed)
+    const value = text ?? requiredPlainValue(command, parsed)
+    if (value !== undefined && words.length === 1) {
+      // "space create Research", "project add ./repo": the one value the command still
+      // requires, so the word is it.
+      values[value] = words[0].value
+      return { options: [value], words: 1 }
+    }
+    if (text !== undefined) {
+      unquotedText(command, parsed, { value: text, slots: [], count: 1 }, words)
+    }
     // "node create note Hello world": the words are a value, and which one is never guessed.
     textOptions(command, parsed, words, [], words[0])
   }
@@ -446,6 +457,16 @@ function requiredValue(command: Command, parsed: ParsedTokens): string | undefin
     ([key, spec]) => spec.required && !spec.selector && !given(parsed, key),
   )
   return missing.length === 1 && isFreeText(...missing[0]) ? missing[0][0] : undefined
+}
+
+/** The one value of any kind the command still requires ("project add" its --path, an ID). */
+function requiredPlainValue(command: Command, parsed: ParsedTokens): string | undefined {
+  const missing = Object.entries(command.options ?? {}).filter(
+    ([key, spec]) => spec.required && !spec.selector && !given(parsed, key),
+  )
+  return missing.length === 1 && missing[0][1].type === 'string' && !missing[0][1].multiple
+    ? missing[0][0]
+    : undefined
 }
 
 /**
@@ -482,10 +503,13 @@ function textOptions(
       Array.isArray(spec.choices) &&
       spec.choices.includes(value),
   )
-  const texts = options.filter(([key, spec]) => isFreeText(key, spec))
-  if (!listed.length && texts.some(([key]) => given(parsed, key))) {
+  const free = options.filter(([key, spec]) => isFreeText(key, spec))
+  // Beside a target, a text already given makes the words targets. Without one ("node create
+  // note Minutes --text hello") they can only be a text option the caller has not written yet.
+  if (!listed.length && lead.length && free.some(([key]) => given(parsed, key))) {
     return
   }
+  const texts = lead.length ? free : free.filter(([key]) => !given(parsed, key))
   const fits = listed.length
     ? listed
     : [...texts.filter(([, spec]) => spec.fileVariant), ...texts.filter(([, s]) => !s.fileVariant)]
@@ -509,9 +533,11 @@ function textOptions(
   )
 }
 /**
- * Several targets on a command that takes one ("node get Progress Reviewer"): say so. A read
- * gets one command per target (at most 3). A write gets the first target alone, or, when it
- * takes several --<target>, the repeated form, previewed with --dry-run when it has one.
+ * Several targets on a command that takes one ("node get Progress Reviewer"): say so. Bare words
+ * in a row are most often one name written without quotes ("task get Fix login"), so that
+ * reading comes first. Then a read gets one command per target (3 commands at most); a write
+ * gets the first target alone, or, when it takes several --<target>, the repeated form,
+ * previewed with --dry-run when it has one.
  */
 function oneTarget(
   command: Command,
@@ -535,17 +561,24 @@ function oneTarget(
   }
   const spec = command.options![key]
   const dryRun = command.options?.['dry-run'] && !('dry-run' in parsed.values) ? ' --dry-run' : ''
-  const next = !writes
-    ? [...new Set(targets)].slice(0, 3).map(value => withTargets([value]))
+  const oneName =
+    !option &&
+    words.length > 1 &&
+    words.length === targets.length &&
+    words.every((word, at) => at === 0 || word.index === words[at - 1].index + 1)
+  const each = !writes
+    ? [...new Set(targets)].map(value => withTargets([value]))
     : spec.multiple
       ? [withTargets(targets) + dryRun]
       : [withTargets(targets.slice(0, 1))]
   usage(
-    `${name} takes one target; got ${targets.length}: ${targets.join(', ')}.${writes ? ' Nothing was changed.' : ''}`,
-    writes && spec.multiple
-      ? `Several targets are given as repeated --${key}.`
-      : 'Run one command per target.',
-    next,
+    `${name} takes one target; got ${targets.length}: ${targets.join(', ')}.${oneName ? ' A name with spaces needs quotes.' : ''}${writes ? ' Nothing was changed.' : ''}`,
+    oneName
+      ? 'The first next command reads the words as one name.'
+      : writes && spec.multiple
+        ? `Several targets are given as repeated --${key}.`
+        : 'Run one command per target.',
+    [...(oneName ? [withTargets([joined(words)])] : []), ...each].slice(0, 3),
   )
 }
 

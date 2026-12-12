@@ -375,6 +375,7 @@ async function notFound(
         option: scope.key,
         selector,
         ids: [first.candidate.id],
+        label: outsideCandidates[0].title ?? outsideCandidates[0].name,
         scope: {
           ...(scope.spaceId !== undefined ? { space: first.candidate.spaceId ?? null } : {}),
           ...(scope.explicitProject ? { project: first.projectId } : {}),
@@ -393,14 +394,22 @@ async function notFound(
   // when it declares --dry-run, a preview against the guess; never a ready-to-run write.
   let guessed = false
   if (!retarget && !outside.length && near.length === 1) {
+    const nearLabel = near[0].title ?? near[0].name
     if (scope.writes) {
       guessed = true
       const lead = [readCommand(kind, near[0].id)]
       retarget = scope.dryRun
-        ? { option: scope.key, selector, ids: [near[0].id], flags: ['--dry-run'], lead }
+        ? {
+            option: scope.key,
+            selector,
+            ids: [near[0].id],
+            label: nearLabel,
+            flags: ['--dry-run'],
+            lead,
+          }
         : { option: scope.key, selector, ids: [], lead }
     } else {
-      retarget = { option: scope.key, selector, ids: [near[0].id] }
+      retarget = { option: scope.key, selector, ids: [near[0].id], label: nearLabel }
     }
   }
   const listCommand = listCommandFor(scope)

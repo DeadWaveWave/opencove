@@ -63,7 +63,7 @@ export async function updateSpace(options: {
       : {}),
     from: before.rect,
     to: space.rect,
-    ...(planned.grown ? { grown: planned.grown, growLimitedBy: planned.growLimitedBy } : {}),
+    ...(planned.grown ? { grown: planned.grown, limitedBy: planned.limitedBy } : {}),
     warnings: planned.warnings,
   }
 }

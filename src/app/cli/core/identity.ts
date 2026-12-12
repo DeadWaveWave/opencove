@@ -19,6 +19,38 @@ export interface CallerIdentity {
   sessionId: string | null
 }
 
+/** The guide that states the access rules in full. */
+export const ACCESS_GUIDE = 'opencove skill access'
+
+/**
+ * What each agent control level allows, in the words of the access guide; the one source for
+ * whoami's `access.allows` and the errors topic. `person` is a caller without a session grant.
+ */
+export const ACCESS_LEVEL_RULES = {
+  collaborator:
+    'Writes only in its own project; ends or restarts only sessions it or an agent it started began; settings and plugins are refused.',
+  operator:
+    'Everything a collaborator may, plus plugins, settings and any agent (stop, restart, claim or release its task); never a human-only action.',
+  person: 'No session grant: a person’s terminal or token, not limited by an agent level.',
+} as const
+
+export interface CallerAccess {
+  level: string | null
+  allows: string
+  guide: string
+}
+
+/** The caller's level in words; undefined when a grant's level is not reported (older Worker). */
+export function callerAccess(identity: CallerIdentity): CallerAccess | undefined {
+  if (identity.caller !== 'session-grant') {
+    return { level: null, allows: ACCESS_LEVEL_RULES.person, guide: ACCESS_GUIDE }
+  }
+  const level = identity.controlLevel
+  return level === 'collaborator' || level === 'operator'
+    ? { level, allows: ACCESS_LEVEL_RULES[level], guide: ACCESS_GUIDE }
+    : undefined
+}
+
 /** Only these public fields may leave the CLI; credentials never enter the projection. */
 export function callerIdentity(value: unknown, includeTree = false): CallerIdentity {
   const wire = value as Record<string, unknown>
@@ -141,7 +173,19 @@ export function identityText(
   if (!io.stdout.isTTY || options.pretty || options.output || options.fields !== undefined) {
     return undefined
   }
-  const result = value as { self?: CallerIdentity; lineageQuota?: LineageQuota }
+  const result = value as {
+    self?: CallerIdentity
+    lineageQuota?: LineageQuota
+    access?: CallerAccess
+  }
   const quota = (result.self ?? result).lineageQuota
-  return quota ? render() + lineageQuotaSummary(quota) : undefined
+  const lines = [
+    ...(quota ? [lineageQuotaSummary(quota)] : []),
+    ...(result.access ? [accessSummary(result.access)] : []),
+  ]
+  return lines.length ? render() + lines.join('') : undefined
+}
+
+function accessSummary(access: CallerAccess): string {
+  return `Access: ${access.level ?? 'no grant'}. ${access.allows} (${access.guide})\n`
 }

@@ -122,6 +122,7 @@ export function identityFixture(inside = true) {
     fetch,
     requests,
     out: () => out,
+    err: () => err,
     error: () => JSON.parse(err.trim().split('\n').at(-1)!).error,
   }
 }

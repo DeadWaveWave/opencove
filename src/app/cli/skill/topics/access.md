@@ -14,7 +14,8 @@ opencove api schema session.launchAgent
 
 Agent control level (Settings → Agent → Permissions → Agent control), set only by the user:
 
-- Operator: everything the user can do in the app, in any project, except the list below.
+- Operator: everything the user can do in the app, in any project, except the list below; this
+  includes claiming and releasing tasks for any agent.
 - Collaborator: you end or restart only windows you or agents you started created; you write
   only in your own project (a Space named without `--project` is looked up there; another
   project's Space is refused); settings, plugins, `project rename` and `project remove` are

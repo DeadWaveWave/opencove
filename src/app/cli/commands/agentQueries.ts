@@ -15,7 +15,8 @@ import { stringOption } from './nodes'
 import { declaredOutput } from './declaredOutput'
 import { waitForAgents, type WaitUntil } from '../core/agentWait'
 import type { AgentRunSnapshot } from '../../../shared/contracts/dto/agentRunState'
-import type { GetNodeResult } from '../../../shared/contracts/dto/nodeControl'
+import type { GetNodeResult, ListNodesResult } from '../../../shared/contracts/dto/nodeControl'
+import { createdByCaller } from './bulkSelection'
 import type { CommandContext } from '../core/command'
 
 const runFields = [
@@ -107,6 +108,26 @@ async function agentListScope(ctx: CommandContext, agents: AgentRunSnapshot[]) {
   return { scope, elsewhere: countElsewhere(ids(agents), ids(wide.agents ?? [])) }
 }
 
+/**
+ * Who started each agent: the caller (createdByYou, derived as bulk dry runs derive it: the
+ * caller or a node it started) or the title of the node that did. One node.list for both.
+ */
+async function startedBy(ctx: CommandContext, projectId: string | null, any: boolean) {
+  if (!any) {
+    return { mine: () => false, title: () => '-' }
+  }
+  const listed = (await ctx.invoke('node.list', {
+    ...(projectId ? { projectId } : {}),
+  })) as ListNodesResult
+  const mine = await createdByCaller(ctx, projectId, listed)
+  const titles = new Map(listed.nodes.map(node => [node.id, node.title]))
+  return {
+    mine,
+    title: (nodeId: string | null, spawnedBy: string | null) =>
+      nodeId && mine(nodeId) ? 'you' : ((spawnedBy && titles.get(spawnedBy)) ?? '-'),
+  }
+}
+
 export const agentQueryCommands = [
   defineCommand({
     path: ['agent', 'list'],
@@ -144,7 +165,7 @@ export const agentQueryCommands = [
     },
     render: {
       ...declaredOutput(
-        runFields,
+        [...runFields, 'createdByYou'],
         { epoch: 'e', seq: 1, agents: [{ nodeId: 'node-123' }] },
         { listKey: 'agents' },
       ),
@@ -153,12 +174,16 @@ export const agentQueryCommands = [
       columns: [
         'nodeId',
         'title',
+        'by',
         'provider',
         'state',
         'blockedReason',
         'turn.startedAt',
+        'lastTurn',
         'quality',
       ],
+      // The outcome of the last ended turn: empty for an agent that never finished one.
+      tableFields: { lastTurn: ['lastEndedTurn.outcome'], by: ['startedBy'] },
       tableFooter: (value: unknown, count: number) => scopeFooter(value, count, 'agent'),
     },
     examples: [
@@ -191,12 +216,19 @@ export const agentQueryCommands = [
           ),
         ),
       )
+      const scoped = await agentListScope(ctx, result.agents)
+      const by = await startedBy(ctx, scoped.scope.project?.id ?? null, rows.length > 0)
       return {
         ...result,
-        ...(await agentListScope(ctx, result.agents)),
+        ...scoped,
         agents: rows.map(({ agent, node }) => ({
           ...agent,
           ...lineageProjection(node),
+          ...(agent.nodeId && by.mine(agent.nodeId) ? { createdByYou: true } : {}),
+          // Only the table shows who started an agent by title (the BY column).
+          ...(ctx.options.output === 'table'
+            ? { startedBy: by.title(agent.nodeId, node?.spawnedBy ?? null) }
+            : {}),
           lastEndedTurn: agent.lastEndedTurn ?? null,
           title: node?.title ?? null,
           taskNodeId: agent.nodeId
@@ -263,6 +295,7 @@ export const agentQueryCommands = [
   }),
   defineCommand({
     path: ['agent', 'wait'],
+    readOnly: true,
     connect: true,
     usage:
       '--node <selector> [--turn <turnId> | --until idle|waiting|exited|turn-end [--node <selector> ...] [--any|--all]] [--timeout <duration>] [options]',
@@ -302,7 +335,7 @@ export const agentQueryCommands = [
       timeout: {
         type: 'number',
         valueName: 'duration',
-        description: 'How long to wait, e.g. 30s or 2m (default 20s)',
+        description: 'Wait budget, e.g. 30s or 2m (default 20s)',
       },
     },
     buildInput: ({ options: o }) => {

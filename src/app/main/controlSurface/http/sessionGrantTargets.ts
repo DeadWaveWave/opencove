@@ -83,7 +83,11 @@ export const GRANT_WRITE_TARGETS = {
   'session.spawnTerminal': { none: SPAWN },
   'session.stopNode': { node: ['nodeId'], session: ['sessionId'] },
   'space.archive': { space: ['spaceId'] },
-  'space.create': { project: ['projectId'], node: ['nodeIds'] },
+  'space.create': {
+    project: ['projectId'],
+    node: ['nodeIds', 'near.nodeId'],
+    space: ['near.spaceId'],
+  },
   'space.createChild': {
     project: ['projectId'],
     space: ['parentSpaceId'],

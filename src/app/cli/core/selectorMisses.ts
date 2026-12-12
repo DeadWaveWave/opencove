@@ -22,6 +22,11 @@ export interface Retarget {
   option: string
   selector: string
   ids: readonly string[]
+  /**
+   * The matched target's title or name, when there is one match: the words after the selector
+   * that complete it ("node delete Write docs" for "Write docs") leave the rebuilt command.
+   */
+  label?: string
   scope?: Readonly<Record<string, string | null>>
   /** Boolean flags the rebuilt command carries, such as --dry-run for a guessed write target. */
   flags?: readonly string[]
@@ -111,6 +116,36 @@ export function setOption(
 }
 
 /**
+ * How many words right after the selector complete the matched title: a title written without
+ * quotes ("node delete Write docs --dry-run"). Options and words after `--` are never counted.
+ */
+function titleWordsAfter(
+  words: readonly string[],
+  index: number,
+  retarget: Pick<Retarget, 'selector' | 'label'>,
+): number {
+  const label = retarget.label?.toLowerCase()
+  if (!label) {
+    return 0
+  }
+  let title = retarget.selector.toLowerCase()
+  for (let count = 1; index + count < words.length; count += 1) {
+    const word = words[index + count]
+    if (word.startsWith('-')) {
+      break
+    }
+    title += ` ${word.toLowerCase()}`
+    if (title === label) {
+      return count
+    }
+    if (!label.startsWith(`${title} `)) {
+      break
+    }
+  }
+  return 0
+}
+
+/**
  * The caller's own command with one selector word replaced by an ID, or undefined when the word
  * cannot be located without guessing (it appears twice and not right after its option).
  */
@@ -130,6 +165,7 @@ export function retargetedCommand(
     return undefined
   }
   words[index] = words[index].startsWith(`${flag}=`) ? `${flag}=${id}` : id
+  words.splice(index + 1, titleWordsAfter(words, index, retarget))
   for (const [option, value] of Object.entries(retarget.scope ?? {})) {
     setOption(words, option, value)
   }

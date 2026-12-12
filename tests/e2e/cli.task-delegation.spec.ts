@@ -101,7 +101,7 @@ test('a coordinator assigns and releases descendant agents while siblings and un
     expect(siblingClaim.code).toBe(4)
     expect(siblingClaim.stdout).toBe('')
     expect(JSON.parse(siblingClaim.stderr).error.message).toContain(
-      'would act for an agent that is neither you nor an agent you started',
+      'would claim a task for an agent that is neither you nor an agent you started',
     )
     const unrelatedClaim = await grantedAgentCli(root, leader.id, [
       'task',

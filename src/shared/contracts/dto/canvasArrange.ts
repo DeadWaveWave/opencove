@@ -16,6 +16,17 @@ export interface CanvasArrangeInput {
   viewport?: { width: number; height: number }
 }
 
+/** A Space the arrange grew that now overlaps a sibling Space or a node it does not hold. */
+export interface CanvasArrangeOverlap {
+  spaceId: string
+  spaceName: string
+  /** The Space whose arrange separates them; null for the root canvas. */
+  parentSpaceId: string | null
+  with:
+    | { kind: 'space'; id: string; name: string }
+    | { kind: 'node'; id: string; name: string; nodeKind: string }
+}
+
 export interface CanvasArrangeResult {
   /** True when the layout changes; in a dry run, true when it would change (nothing is written). */
   changed: boolean
@@ -39,6 +50,11 @@ export interface CanvasArrangeResult {
   moved: { nodes: number; spaces: number }
   /** Spaces whose boundary the arrange changes, with the new boundary. */
   spaces: Array<{ spaceId: string; rect: CanvasArrangeFrame }>
-  /** `space_no_room` or `space_missing_rect` when a Space could not be arranged. */
+  /**
+   * `space_no_room` or `space_missing_rect` when a Space could not be arranged; `space_overlap`
+   * or `space_covers_node` when a Space the arrange grew newly overlaps something (`overlaps`).
+   */
   warnings: string[]
+  /** What grown Spaces newly overlap; omitted when nothing does. The arrange is not refused. */
+  overlaps?: CanvasArrangeOverlap[]
 }

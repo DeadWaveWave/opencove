@@ -60,9 +60,21 @@ it('marks previews in the table and keeps dryRun in JSON', async () => {
   }
   expect(await run(['activity', 'list', '-o', 'table'], f.io)).toBe(0)
   const [header, preview, real] = f.out().trimEnd().split('\n')
-  expect(header).toMatch(/DECISION\s+DRY RUN\s+NODEID/)
-  expect(preview).toMatch(/allowed\s+true\s+/)
-  expect(real).not.toContain('true')
+  // A dry run is not an ordinary write: its OUTCOME reads "dry run".
+  expect(header).toMatch(/DECISION\s+OUTCOME\s+NODEID/)
+  expect(preview).toMatch(/allowed\s+dry run\s+/)
+  expect(real).toMatch(/allowed\s+ok\s+/)
+})
+
+it('activity list --mine names the node filter that means it', async () => {
+  const f = identityFixture()
+  expect(await run(['activity', 'list', '--mine'], f.io)).toBe(2)
+  expect(f.error().message).toBe(
+    'Unknown option --mine for "opencove activity list": use --node @self.',
+  )
+  // @self is quoted as every next quotes it (PowerShell reads a bare @ as a splat).
+  expect(f.error().next).toEqual(['opencove activity list --node "@self"'])
+  expect(f.requests).toEqual([])
 })
 
 it('turns --since 2h or an ISO time into an ISO since filter', async () => {

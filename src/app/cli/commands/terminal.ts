@@ -1,11 +1,13 @@
 import type {
   CreateNodeResult,
+  GetNodeResult,
   ListNodesResult,
   TerminalRunState,
 } from '../../../shared/contracts/dto/nodeControl'
 import { TERMINAL_SEND_MAX_BYTES } from '../../../shared/contracts/controlSurface/operations/domains/terminal'
 import { defineCommand, type CommandContext, type OptionSpec } from '../core/command'
 import { CliError, usage, withMessage } from '../core/errors'
+import { spawnedByOption } from '../core/nodeLineage'
 import { requireWorkerOperation } from '../core/operationDiscovery'
 import { shellWord } from '../core/shellWord'
 import { declaredOutput } from './declaredOutput'
@@ -27,13 +29,17 @@ import {
 import {
   DEFAULT_TERMINAL_WAIT_MS,
   asTerminalNode,
+  parseOutputCursor,
   parseTerminalUntil,
+  readOutputBaseline,
   readTerminalLines,
   readTerminalNode,
   terminalResult,
   terminalWaitExitCode,
+  typedLines,
   waitForTerminal,
   workerLacksTerminalRuns,
+  type OutputBaseline,
   type TerminalNode,
 } from './terminalRun'
 import { terminalRestartCommand } from './terminalRestart'
@@ -81,7 +87,7 @@ const nodeOption: OptionSpec = {
 const timeoutOption: OptionSpec = {
   type: 'number',
   valueName: 'duration',
-  description: 'How long to wait, e.g. 5m (default 10m)',
+  description: 'Wait budget, e.g. 5m (default 10m)',
 }
 const resultFields = [
   'node',
@@ -106,9 +112,13 @@ const resultExample = {
   endedAt: '2026-01-01T10:00:04.000Z',
   command: 'npm test',
 }
-const waitFields = [...resultFields, 'outputTail', 'matched', 'reason']
+const waitFields = [...resultFields, 'outputTail', 'matched', 'reason', 'warnings']
 const stateHelp =
-  'state unknown: this Worker cannot observe the session (e.g. after a restart); a dead session is never running.'
+  'state unknown: this Worker cannot observe the session (after a restart); a dead session is never running.'
+
+/** What a wait noticed on the way (baseline_lost), for the command's own warnings. */
+const waitWarnings = (waited: object): string[] =>
+  ('warnings' in waited && Array.isArray(waited.warnings) ? waited.warnings : []) as string[]
 
 const timeoutMs = (ctx: Pick<CommandContext, 'options'>) =>
   ctx.options.timeout === undefined ? DEFAULT_TERMINAL_WAIT_MS : Number(ctx.options.timeout)
@@ -120,7 +130,7 @@ const runCommand = defineCommand({
   path: ['terminal', 'run'],
   summary: 'Run a command in a new terminal window, optionally waiting for it',
   description:
-    'Runs in your shell (-lc); the window stays after it ends. After -- every word is the command. Returns once started; --wait adds outputTail, --until "output:<regex>" adds matched (null if it ended). Exit 0 when it exited 0 or matched, else 1; after a timeout (124) it keeps running.',
+    'Runs in your shell (-lc); the window stays after it ends. After -- every word is the command. Returns once started; --wait adds outputTail, --until "output:<regex>" adds matched (null if it ended). Exit codes as terminal wait; after a timeout it keeps running.',
   connect: true,
   mutation: true,
   operation: 'node.create',
@@ -145,7 +155,7 @@ const runCommand = defineCommand({
     title: {
       type: 'string',
       valueName: 'text',
-      description: 'Window name (default: the command, first 40 characters)',
+      description: 'Window name (default: the command, cut at 40)',
     },
     shell: { type: 'string', valueName: 'path', description: 'Shell executable' },
     profile: { type: 'string', valueName: 'id', description: 'Terminal profile' },
@@ -153,7 +163,7 @@ const runCommand = defineCommand({
     until: {
       type: 'string',
       valueName: 'condition',
-      description: 'Wait for exit, or output:<regex> (a matching line)',
+      description: 'exit, or output:<regex> (a matching line)',
     },
     timeout: timeoutOption,
   },
@@ -230,25 +240,42 @@ const runCommand = defineCommand({
       until,
       timeoutMs: timeoutMs(ctx),
       resumeCommand: waitCommand(node.id, untilText),
-      wholeOutput: true,
       announce: true,
     })
+    const warnings = [...placement.warnings, ...waitWarnings(waited)]
     if (until.kind === 'output') {
-      return { ...base, ...waited, ...placement }
+      return { ...base, ...waited, ...placement, warnings }
     }
     return {
       ...base,
       ...waited,
       outputTail: 'outputTail' in waited ? waited.outputTail : [],
       ...placement,
+      warnings,
     }
   },
 })
 
+/**
+ * `terminal list --spawned-by X` with no Space or project lists X's whole project, as agent list
+ * does: what an agent started may sit in any Space. The project is X's own, never the one a
+ * window happens to show.
+ */
+async function spawnedScope(ctx: CommandContext) {
+  const input = ctx.input as { spawnedByNodeId?: string; space?: unknown; projectId?: unknown }
+  if (input.spawnedByNodeId === undefined || input.space !== undefined || input.projectId) {
+    return input
+  }
+  const { node } = (await ctx.invoke('node.get', {
+    nodeId: input.spawnedByNodeId,
+  })) as GetNodeResult
+  return { ...input, projectId: node.projectId }
+}
+
 const listCommand = defineCommand({
   path: ['terminal', 'list'],
   summary: 'List terminal windows with their run state',
-  description: `One row per terminal: id, title, space, state, exitCode and command. ${FULL_ROWS_HELP} Agents: agent list. ${stateHelp}`,
+  description: `${FULL_ROWS_HELP} Agents: agent list. ${stateHelp}`,
   connect: true,
   operation: 'node.list',
   currentContainer: true,
@@ -276,11 +303,12 @@ const listCommand = defineCommand({
       choices: STATES,
       description: 'Only terminals in this state',
     },
+    'spawned-by': spawnedByOption,
   },
   examples: [
     'opencove terminal list',
     'opencove terminal list --state exited',
-    'opencove terminal list --fields id,title,state',
+    'opencove terminal list --spawned-by @self',
     'opencove terminal list -o table',
   ],
   render: {
@@ -295,11 +323,16 @@ const listCommand = defineCommand({
       'sessionId',
       'state',
       'exitCode',
+      'stopped',
       'startedAt',
       'endedAt',
       'command',
+      'spawnedBy',
     ],
     columns: ['id', 'title', 'space', 'state', 'exitCode', 'command'],
+    // Ended by terminal stop reads "stopped", not as an exit without a code.
+    tableCell: (column, row) =>
+      column === 'state' && (row as { stopped?: true }).stopped ? 'stopped' : undefined,
     tableFooter: (value, count) => scopeFooter(value, count, 'terminal'),
     examples: [
       '--fields id,state,exitCode',
@@ -311,9 +344,10 @@ const listCommand = defineCommand({
     ...(o.space !== undefined
       ? { space: { kind: 'spaceId', spaceId: o.space } }
       : { projectId: o.project }),
+    ...(o['spawned-by'] !== undefined ? { spawnedByNodeId: o['spawned-by'] } : {}),
   }),
   async execute(ctx) {
-    const result = (await ctx.invoke('node.list', ctx.input)) as ListNodesResult
+    const result = (await ctx.invoke('node.list', await spawnedScope(ctx))) as ListNodesResult
     // node.list already filtered by kind: terminal.
     const rootCanvas = ctx.options['root-canvas'] === true
     const terminals = (
@@ -324,14 +358,22 @@ const listCommand = defineCommand({
           throw workerLacksTerminalRuns()
         }
         const { node: owner, ...run } = terminalResult(node as TerminalNode)
-        return { ...owner, ...run }
+        return {
+          ...owner,
+          ...run,
+          ...(node.spawnedBy !== undefined ? { spawnedBy: node.spawnedBy } : {}),
+        }
       })
       .filter(item => ctx.options.state === undefined || item.state === ctx.options.state)
     const scoped = await nodeListScope(
       ctx,
       result,
       terminals,
-      { kind: 'terminal', rootCanvas },
+      {
+        kind: 'terminal',
+        rootCanvas,
+        spawnedByNodeId: (ctx.input as { spawnedByNodeId?: string }).spawnedByNodeId,
+      },
       nodes => filterByState(nodes, ctx.options.state),
     )
     const full = { projectId: result.projectId, spaceId: result.spaceId, ...scoped }
@@ -409,7 +451,7 @@ const waitTerminalCommand = defineCommand({
   path: ['terminal', 'wait'],
   summary: 'Wait for a terminal to exit or print matching output',
   description:
-    'Never sends input; after a timeout (124) the terminal keeps running: wait again. Exit 0 when the command exited 0 or the output matched, 1 otherwise (also an unknown outcome, with reason), 3 when the Worker stays unreachable for 30s.',
+    'Never sends input (terminal send --until types, then waits); after a timeout (124) the terminal keeps running: wait again. Exit 0: exited 0 or matched; 1 otherwise (also an unknown outcome, with reason); 3: Worker unreachable for 30s.',
   connect: true,
   operation: 'node.get',
   options: {
@@ -417,7 +459,12 @@ const waitTerminalCommand = defineCommand({
     until: {
       type: 'string',
       valueName: 'condition',
-      description: 'exit (default), or output:<regex>: a line printed from now on',
+      description: 'exit (default), or output:<regex>: output so far or next',
+    },
+    after: {
+      type: 'string',
+      valueName: 'cursor',
+      description: 'Only lines after this point (from next)',
     },
     timeout: timeoutOption,
   },
@@ -425,9 +472,18 @@ const waitTerminalCommand = defineCommand({
     'opencove terminal wait Tests',
     'opencove terminal wait "Dev server" --until "output:Listening on" --timeout 2m',
   ],
-  render: declaredOutput(waitFields, { ...resultExample, outputTail: ['ok'] }),
+  render: declaredOutput([...waitFields, 'alreadyPrinted'], {
+    ...resultExample,
+    outputTail: ['ok'],
+  }),
   buildInput: ({ options: o }) => {
-    parseTerminalUntil(o.until)
+    const until = parseTerminalUntil(o.until)
+    if (o.after !== undefined) {
+      parseOutputCursor(o.after)
+      if (until.kind !== 'output') {
+        usage('--after counts output lines: it needs --until "output:<regex>".')
+      }
+    }
     return { nodeId: o.node }
   },
   exitCode: terminalWaitExitCode,
@@ -437,6 +493,8 @@ const waitTerminalCommand = defineCommand({
       until: parseTerminalUntil(ctx.options.until),
       timeoutMs: timeoutMs(ctx),
       resumeCommand: waitCommand(node.id, ctx.options.until as string | undefined),
+      ...(ctx.options.after !== undefined ? { after: parseOutputCursor(ctx.options.after) } : {}),
+      reportAlreadyPrinted: true,
     })
   },
 })
@@ -488,11 +546,58 @@ function presentSendRefusal(error: unknown, nodeId: string): unknown {
   return error
 }
 
+/**
+ * The terminal a send --until waits on, read before typing. Anything but a terminal is left to
+ * the send's own refusal; a terminal this Worker keeps no run record for is refused here, before
+ * anything is typed: the wait could not follow it, and a retry would type a second time.
+ */
+function terminalBeforeSend(node: GetNodeResult['node'], o: Record<string, unknown>) {
+  if (node.kind !== 'terminal') {
+    return null
+  }
+  if (!node.terminal) {
+    const typed =
+      o.keys !== undefined
+        ? `--keys ${shellWord([o.keys].flat().join(','))}`
+        : `--text ${shellWord(String(o.text))}${o.enter === true ? ' --enter' : ''}`
+    throw new CliError(
+      'cli.unsupported',
+      5,
+      'The connected OpenCove Worker is older than this CLI and cannot wait for terminal output. Nothing was typed.',
+      'Restart or update OpenCove to wait after typing.',
+      undefined,
+      undefined,
+      [`opencove terminal send --node ${shellWord(node.id)} ${typed}`],
+    )
+  }
+  return asTerminalNode(node)
+}
+
+/**
+ * `--until exit` after typing would wait for the shell itself. A one-line command typed with Enter
+ * can print its own end; anything else is typed, then waited for on its own.
+ */
+function refuseSendUntilExit(o: Record<string, unknown>): never {
+  const node = shellWord(String(o.node))
+  const text = typeof o.text === 'string' ? o.text : undefined
+  const next =
+    text !== undefined && o.enter === true && !/[\r\n]/.test(text)
+      ? [
+          `opencove terminal send --node ${node} --text ${shellWord(`${text}; echo done`)} --enter --until ${shellWord('output:^done$')}`,
+        ]
+      : undefined
+  usage(
+    '--until exit would wait for the shell itself to end, not for what you typed. Wait for what it prints with --until "output:<regex>". Nothing was sent.',
+    undefined,
+    next,
+  )
+}
+
 const sendCommand = defineCommand({
   path: ['terminal', 'send'],
   summary: 'Type text or keys into a terminal you or your agents started',
   description:
-    'A terminal someone else started, or one running an agent, is refused (agent prompt talks to agents). Keys: ctrl-c, ctrl-d, ctrl-z, ctrl-l, enter, tab, esc, backspace, up, down, left, right. At most 32 KiB; it does not wait: terminal wait or terminal read.',
+    'A terminal someone else started, or one running an agent, is refused (agent prompt talks to agents). Keys: ctrl-c|d|z|l, enter, tab, esc, backspace, up, down, left, right. At most 32 KiB. --until: exit codes as terminal wait.',
   connect: true,
   mutation: true,
   operation: 'terminal.send',
@@ -513,19 +618,27 @@ const sendCommand = defineCommand({
       conflicts: ['text'],
       description: 'Keys to press, e.g. ctrl-c or up,enter',
     },
+    until: {
+      type: 'string',
+      valueName: 'condition',
+      description: 'Then wait: output:<regex>; counts what is printed after the typed line',
+    },
+    timeout: timeoutOption,
   },
   examples: [
-    'opencove terminal send --node Shell --text "pnpm test" --enter',
+    'opencove terminal send --node Shell --text "pnpm test" --enter --until "output:Tests .*(passed|failed)"',
     'opencove terminal send --node "Dev server" --keys ctrl-c',
-    "printf 'line one\\nline two\\n' | opencove terminal send --node Shell --text-file -",
   ],
-  render: declaredOutput(['changed', 'nodeId', 'sessionId', 'bytes', 'warnings'], {
-    changed: true,
-    nodeId: 'node-123',
-    sessionId: 'session-123',
-    bytes: 9,
-    warnings: [],
-  }),
+  render: declaredOutput(
+    ['changed', 'nodeId', 'sessionId', 'bytes', 'warnings', 'matched', 'state', 'outputTail'],
+    {
+      changed: true,
+      nodeId: 'node-123',
+      sessionId: 'session-123',
+      bytes: 9,
+      warnings: [],
+    },
+  ),
   buildInput: ({ options: o }) => {
     const data = sendData(o)
     if (!data) {
@@ -534,25 +647,59 @@ const sendCommand = defineCommand({
     if (new TextEncoder().encode(data).byteLength > TERMINAL_SEND_MAX_BYTES) {
       usage('Terminal input is limited to 32 KiB per send. Nothing was sent.')
     }
+    if (o.until !== undefined && parseTerminalUntil(o.until).kind === 'exit') {
+      refuseSendUntilExit(o)
+    }
+    if (o.timeout !== undefined && o.until === undefined) {
+      usage('--timeout requires --until.')
+    }
     return { nodeId: o.node, data }
   },
+  // A send that waited carries the wait's state and exits as terminal wait does.
+  exitCode: result => ('state' in (result as object) ? terminalWaitExitCode(result) : 0),
   async execute(ctx) {
     const input = ctx.input as { nodeId: string; data: string }
+    const untilText = ctx.options.until as string | undefined
+    // Read before typing: the wait counts only what is printed after it, with no race.
+    let before: { node: TerminalNode; after: OutputBaseline } | null = null
+    if (untilText !== undefined) {
+      const { node } = (await ctx.invoke(
+        'node.get',
+        { nodeId: input.nodeId },
+        { fresh: true, timeoutMs: 20_000 },
+      )) as GetNodeResult
+      const terminal = terminalBeforeSend(node, ctx.options)
+      if (terminal) {
+        before = { node: terminal, after: await readOutputBaseline(ctx, terminal) }
+      }
+    }
+    let sent: { nodeId: string; sessionId: string }
     try {
-      const sent = (await ctx.invoke('terminal.send', input, { timeoutMs: 20_000 })) as {
-        nodeId: string
-        sessionId: string
-      }
-      return {
-        changed: true,
-        nodeId: sent.nodeId,
-        sessionId: sent.sessionId,
-        bytes: new TextEncoder().encode(input.data).byteLength,
-        warnings: [],
-      }
+      sent = (await ctx.invoke('terminal.send', input, { timeoutMs: 20_000 })) as typeof sent
     } catch (error) {
       throw presentSendRefusal(error, input.nodeId)
     }
+    const result = {
+      changed: true,
+      nodeId: sent.nodeId,
+      sessionId: sent.sessionId,
+      bytes: new TextEncoder().encode(input.data).byteLength,
+    }
+    if (untilText === undefined) {
+      return { ...result, warnings: [] }
+    }
+    const start = before?.node ?? (await readTerminalNode(ctx, input.nodeId))
+    const waited = await waitForTerminal(ctx, start, {
+      until: parseTerminalUntil(untilText),
+      timeoutMs: timeoutMs(ctx),
+      resumeCommand: waitCommand(start.id, untilText),
+      ...(before ? { after: before.after } : {}),
+      // --keys type no text: nothing echoes.
+      echo: typeof ctx.options.text === 'string' ? typedLines(ctx.options.text) : [],
+      typed: true,
+      announce: true,
+    })
+    return { ...result, ...waited, warnings: waitWarnings(waited) }
   },
 })
 
@@ -571,7 +718,7 @@ const stopCommand = defineCommand({
   path: ['terminal', 'stop'],
   summary: 'Stop terminal processes and keep their windows',
   description:
-    'Ends the session as closing its process would; the window, its saved output and run record stay (node delete removes the window). An exited or unobservable terminal is changed: false.',
+    'Ends the process as closing it would; the window, saved output and run record stay (node delete removes it; terminal restart names the commands to run it again). Exited or unobservable: changed: false.',
   connect: true,
   mutation: true,
   operation: 'session.stopNode',
@@ -589,7 +736,6 @@ const stopCommand = defineCommand({
   },
   examples: [
     'opencove terminal stop --node "Dev server"',
-    'opencove terminal stop --node node-123 --node node-456',
     'opencove terminal stop --state running --all --dry-run',
   ],
   render: singleStopRender,

@@ -57,6 +57,10 @@ export const worktreeCreateOperation = defineOperation({
         .string()
         .nullish()
         .describe('Existing branch to check out instead of creating one; excludes name and base'),
+      keepSpaceName: z
+        .boolean()
+        .nullish()
+        .describe('Leave the Space name alone instead of naming it after the branch'),
     }),
     z.array(z.unknown()),
   ]),

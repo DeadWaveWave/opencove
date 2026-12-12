@@ -11,7 +11,9 @@ function fixture(kind = 'agent', sessionId: string | null = 'session') {
   f.io.stderr.write = text => {
     stderr += text
   }
-  f.values['system.capabilities'] = { features: { agentHistoryAfterCloseV1: true } }
+  f.values['system.capabilities'] = {
+    features: { agentHistoryAfterCloseV1: true, controlSurfaceInputsV2: true },
+  }
   f.values['node.get'] = { node: { ...node, kind, sessionId } }
   f.values['node.delete'] = {
     revision: 2,
@@ -93,9 +95,122 @@ it('reports the linked task the close put back, with its status after the close'
   expect(await run(stop, f.io)).toBe(0)
   expect(JSON.parse(f.out())).toMatchObject({
     closed: true,
-    task: { id: 'task-123456', title: 'Review', status: 'todo' },
+    // An older Worker does not say the status before the close.
+    task: { id: 'task-123456', title: 'Review', status: { from: null, to: 'todo' } },
   })
   expect(f.requests.at(-1)).toMatchObject({ id: 'node.get', payload: { nodeId: 'task-123456' } })
+})
+
+it('reports in a dry run what the real run returns: closed, and the task status change', async () => {
+  const results = []
+  const stderrs = []
+  for (const dryRun of [true, false]) {
+    const f = fixture()
+    f.values['node.delete'] = {
+      revision: 2,
+      results: [
+        {
+          target: node.id,
+          ok: true,
+          changed: true,
+          node: {
+            id: node.id,
+            kind: 'agent',
+            title: 'Lead',
+            linkedTaskId: 'task-123456',
+            linkedTaskStatus: 'doing',
+          },
+        },
+      ],
+      nodeId: node.id,
+      runtimeCleanup: cleanup,
+    }
+    const agentNode = f.values['node.get']
+    // The task is in progress until the real close puts it back.
+    const taskNode = (status: string) => ({
+      node: {
+        ...node,
+        id: 'task-123456',
+        kind: 'task',
+        title: 'Review',
+        data: { kind: 'task', status },
+      },
+    })
+    Object.defineProperty(f.values, 'node.get', {
+      get: () =>
+        f.requests.at(-1)?.payload?.nodeId === 'task-123456'
+          ? taskNode(!dryRun && f.requests.some(r => r.id === 'node.delete') ? 'todo' : 'doing')
+          : agentNode,
+    })
+    // eslint-disable-next-line no-await-in-loop -- The dry run, then the real run, on the same state.
+    expect(await run(dryRun ? [...stop, '--dry-run'] : stop, f.io)).toBe(0)
+    const { closed, task } = JSON.parse(f.out())
+    results.push({ closed, task })
+    stderrs.push(f.stderr())
+  }
+  expect(results[0]).toEqual({
+    closed: true,
+    task: { id: 'task-123456', title: 'Review', status: { from: 'doing', to: 'todo' } },
+  })
+  expect(results[1]).toEqual(results[0])
+  expect(stderrs).toEqual([
+    `Dry run: would close agent ${JSON.stringify(node.title)}; task "Review" would go back to todo.\n`,
+    '',
+  ])
+})
+
+it('says in a dry run that it would close the agent, also when no task is linked', async () => {
+  const f = fixture()
+  f.values['node.delete'] = {
+    revision: 2,
+    results: [{ target: node.id, ok: true, changed: true, node: { id: node.id, kind: 'agent' } }],
+  }
+  expect(await run([...stop, '--dry-run'], f.io)).toBe(0)
+  expect(JSON.parse(f.out())).toMatchObject({
+    changed: true,
+    dryRun: true,
+    closed: true,
+    task: null,
+  })
+  expect(f.stderr()).toBe(`Dry run: would close agent ${JSON.stringify(node.title)}.\n`)
+})
+
+it('keeps a finished task status in a dry run: only a task in progress goes back to todo', async () => {
+  const f = fixture()
+  f.values['node.delete'] = {
+    revision: 2,
+    results: [
+      {
+        target: node.id,
+        ok: true,
+        changed: true,
+        // An older Worker: no status before; the dry run reads the task as it is now.
+        node: { id: node.id, kind: 'agent', title: 'Lead', linkedTaskId: 'task-123456' },
+      },
+    ],
+  }
+  const agentNode = f.values['node.get']
+  const taskNode = {
+    node: {
+      ...node,
+      id: 'task-123456',
+      kind: 'task',
+      title: 'Review',
+      data: { kind: 'task', status: 'ai_done' },
+    },
+  }
+  Object.defineProperty(f.values, 'node.get', {
+    get: () => (f.requests.at(-1)?.payload?.nodeId === 'task-123456' ? taskNode : agentNode),
+  })
+  expect(await run([...stop, '--dry-run'], f.io)).toBe(0)
+  expect(JSON.parse(f.out()).task).toEqual({
+    id: 'task-123456',
+    title: 'Review',
+    status: { from: 'ai_done', to: 'ai_done' },
+  })
+  expect(f.stderr()).toBe(
+    `Dry run: would close agent ${JSON.stringify(node.title)}; task "Review" stays ai_done.\n`,
+  )
 })
 
 it('closes an agent window that has no session, such as one that already exited', async () => {

@@ -12,6 +12,7 @@ import type { GitWorktreeInfo, RemoveGitWorktreeResult } from './worktree'
 import type { SpaceBoundary } from '../../types/spaceBoundary'
 import type { NodeWorkerBinding } from '../../types/nodeWorkerBinding'
 import type { RuntimeBuildIdentity } from '../runtimeBuild'
+import type { PushedBystander } from './workspaceBootstrap'
 
 export interface ControlSurfacePingResult {
   ok: true
@@ -159,6 +160,11 @@ export interface SpaceArchiveSummary {
   archivedAt: string
   /** Nodes saved in the record. */
   nodes: number
+  /**
+   * Windows the archive closed without saving them (website, image, document, folder, role), so
+   * `nodes + closed` is what `space archive` listed; null for a record that does not say.
+   */
+  closed: number | null
   branch: string | null
   pullRequest: number | null
 }
@@ -217,8 +223,20 @@ export interface CreateChildSpaceResult {
     rect: { x: number; y: number; width: number; height: number } | null
   }
   movedNodeIds: string[]
+  /** Nodes and Spaces pushed out of the child's way (inside the parent, or by its growth). */
+  pushed?: PushedBystander[]
+  /** The parent and ancestors that grew to make room. */
+  grown?: SpaceGrownRow[]
   /** True when nothing was written. */
   dryRun?: boolean
+}
+
+/** A Space that grew to make room, with its boundary before and after. */
+export interface SpaceGrownRow {
+  id: string
+  name: string
+  from: { x: number; y: number; width: number; height: number }
+  to: { x: number; y: number; width: number; height: number }
 }
 
 export interface ListWorktreesInput {
@@ -240,6 +258,8 @@ export interface CreateWorktreeInput {
   base?: string | null
   /** Check out this existing branch instead of creating a new one. */
   branch?: string | null
+  /** Leave the Space's name alone instead of naming it after the branch. */
+  keepSpaceName?: boolean | null
 }
 
 export interface CreateWorktreeResult {
@@ -248,7 +268,12 @@ export interface CreateWorktreeResult {
   spaceId: string
   worktree: GitWorktreeInfo
   spaceDirectoryPath: string
+  /** The Space's name afterwards: the branch name, as the app names a Space it gives a worktree,
+   * or its own name with keepSpaceName. */
   spaceName: string
+  /** Whether the Space's name changed. */
+  spaceRenamed: boolean
+  previousSpaceName: string
 }
 
 export interface ArchiveWorktreeInput {

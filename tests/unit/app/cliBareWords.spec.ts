@@ -122,7 +122,11 @@ it.each([
   { argv: ['node', 'move', '--', 'A', 'B'], next: ['opencove node move --node A --to B'] },
   {
     argv: ['node', 'get', '--', 'A', 'B'],
-    next: ['opencove node get --node A', 'opencove node get --node B'],
+    next: [
+      "opencove node get --node 'A B'",
+      'opencove node get --node A',
+      'opencove node get --node B',
+    ],
   },
   {
     argv: ['website', 'navigate', 'Docs', 'https://example.org', 'extra'],

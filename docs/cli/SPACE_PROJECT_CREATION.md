@@ -8,6 +8,7 @@ or `@self`. Node selectors in `--move` use the same forms.
 opencove space create --name "Review"
 opencove space create --name "Migration" --project project-123 --directory /workspace/migration
 opencove space create --name "Review notes" --in @self --move "Brief" --move "Checklist"
+opencove space create --name "Triage" --near "Review" --move "Brief" --move "Checklist"
 opencove project add --path /workspace/app --name "App"
 ```
 
@@ -21,7 +22,13 @@ mounts are currently unsupported.
 With `--in`, creation uses the selected parent Space. `--project` optionally narrows
 the parent lookup. Children inherit their parent’s directory, so `--directory`
 cannot accompany `--in`. Repeat `--move` to move direct members of the parent into
-the child. Duplicate node selections are moved once.
+the child. Duplicate node selections are moved once. The child is never drawn over a node or
+Space that is not its member: what is in its way inside the parent is pushed aside to the right
+(a child Space with its members), the parent and its ancestors grow around it and push what
+their growth reaches, as Create Space does on the root canvas. The result adds `pushed` and
+`grown` (`[{id, name, from, to}]`, the Spaces that grew); a dry run reports the same rows. A
+plan that would still cover a non-member is refused (`layout.would_overlap`, reason
+`space_no_room`, "Nothing was changed.").
 
 Without `--in`, `--move` groups nodes into the new top-level Space in one write, like
 Create Space in OpenCove: root-canvas nodes are wrapped where they are (their bounding
@@ -34,6 +41,23 @@ rectangle and membership without saving, and has no `id`. The result adds
 `wrappedNodeIds` (wrapped in place), `movedNodeIds` (moved in from other Spaces), `pushed`
 and `warnings`, plus `dryRun: true` for a dry run.
 
+`--near <selector>` places a new top-level Space beside a root Space or a root-canvas node of
+the same project (the selector forms above; a name matching both a Space and a node means the
+Space; `@self` and `@parent` mean nodes). It takes the first free side in the order right,
+below, left, above, 24 units from the anchor; free means clear of root Spaces (as shown, so a
+Space without a stored rectangle counts with its members' bounds) and of nodes it will not own.
+With `--move` every selected node is moved in, root-canvas nodes too (not wrapped in place), the
+Space is sized as a wrap of those nodes would be, and when no side is free the right-hand side is
+cleared with the same push-away as above (`pushed`). Without `--move` the Space has the default
+size and, when no side is free, takes the nearest free slot instead (`side: "nearest"`, not
+adjacent). The result adds `placement: {near: {id, kind: "space"|"node", name}, side:
+"right"|"below"|"left"|"above"|"nearest"}`; `--dry-run` reports the same `placement` and
+`pushed`. An anchor inside a Space, a child Space or an anchor in another project is refused with
+`common.invalid_input` (exit 2, "Nothing was changed.", `next` = your command without `--near`);
+an unknown anchor names `space list` and `node list`. `--near` with `--in` is refused for now
+("--near is not available with --in yet"). An older Worker without `near` gets exit 5 and nothing
+is sent.
+
 For a child, `--frame '{"x":100,"y":100,"width":600,"height":400}'` requests a full
 canvas boundary. Without a frame, the Worker encloses the moved nodes with padding,
 or uses a 420×300 boundary centered in the parent when no nodes are moved. It first
@@ -43,7 +67,7 @@ grow when necessary. An adjusted explicit frame produces one stderr notice;
 stdout always contains the applied rect.
 
 `space create` returns `{id, changed, name, projectId, parentSpaceId, rect, directoryPath,
-movedNodeIds, wrappedNodeIds, pushed, dryRun?, warnings}`; `-q` prints only the ID. Top-level results have `parentSpaceId: null` and `movedNodeIds: []`.
+movedNodeIds, wrappedNodeIds, pushed, placement?, dryRun?, warnings}`; `-q` prints only the ID. Top-level results have `parentSpaceId: null` and `movedNodeIds: []`.
 `rect` is `{x,y,width,height}` in canvas coordinates, matching `space get` and
 `space list`; null means no saved geometry. The separate `boundary` field in
 get/list describes access scope, including mounts and capabilities.
@@ -82,9 +106,12 @@ opencove space update --space "Review" --color green
 Select a Space explicitly with `--space`; the same selectors as `space get` apply.
 Supply at least one of `--name`, `--color`, `--x/--y/--width/--height` (any subset;
 `--frame <json>` is the earlier spelling) and `--grow <n>`. `--grow` moves each side outward
-by up to n, as far as it can without covering another Space or a node the Space does not own;
-the result reports `grown` per side, `growLimitedBy` and the warning `grow_limited`, and it is
-refused only when no side can grow (with a free position in `next`). A Space also grows by
+by up to n. Only what lies directly ahead of a side limits it (a sibling Space, unless
+`--allow-overlap`, or a node the Space does not own; something beside or diagonal never does):
+the side stops the placement gap (24) short of it, and a nested Space stops where an ancestor
+could not grow further. The result reports `grown` per side and `limitedBy` (`side`, `wanted`,
+`got`, `by`) for each side that got less than asked, with the warning `grow_limited` and one
+stderr notice; when no side can grow it changes nothing (`changed: false`, exit 0). A Space also grows by
 itself when nodes are added to it. A boundary that newly overlaps a sibling Space is refused
 with `layout.would_overlap` (with `next`) unless `--allow-overlap`; covering a node the Space
 does not own is always refused. `--dry-run` reports `changed` as what would change, writes nothing
@@ -137,7 +164,8 @@ characters. `project get` and `project rename` default to your own terminal's pr
 `project get` composes existing reads and returns `{id, name, path, worktreesRoot,
 activeSpaceId, spaces, nodes: {total, byKind, rootCanvas}, mounts}`. `spaces` is the number of
 Spaces, including child Spaces; `rootCanvas` counts nodes outside every Space. `mounts` lists
-`{mountId, name, rootPath, endpointId}`.
+`{mountId, name, rootPath, endpointId}`. `activeSpaceId` is the project's first root Space, a
+stored default: it is not the Space any window shows, nor one a command changed.
 
 `project rename` trims the name and rejects a blank one, like the project menu in OpenCove. It
 returns `{changed, revision, id, name, previousName, warnings}`. The same name succeeds with
@@ -168,17 +196,36 @@ opencove space get --space "Review" --git
 opencove worktree list
 opencove worktree create --space "Review" --base main
 opencove worktree create --space "Review" --branch feature/login
-opencove worktree create --space "Review" --name fix-login
+opencove worktree create --space "Review" --name fix/login
+opencove worktree create --space "Hotfix" --name hotfix/login --keep-name
 ```
 
 `worktree create` gives a Space bound to the project root its own Git worktree and binds the
-Space to it; the Space takes the branch name. By default a new branch named after the Space (or
-`--name`) starts at `HEAD`. `--base <ref>` starts it at another branch, tag or commit.
+Space to it; the Space takes the branch name unless `--keep-name` (Worker input `keepSpaceName`;
+an older Worker refuses it with exit 5). `--name` is the new branch exactly as written
+(`fix/login` stays `fix/login`; only the worktree's directory name is made filesystem-safe); a
+name Git refuses is a usage error before anything changes (`Branch name cannot contain "..".
+Nothing was changed.`). Without `--name` the branch is a lowercase slug of the Space name. The
+new branch starts at `HEAD`. `--base <ref>` starts it at another branch, tag or commit.
 `--branch <name>` checks out an existing local branch instead of creating one. `--branch` cannot
 be combined with `--name` or `--base` (exit 2). The command fails with "Nothing was changed" when
 the base is not a branch, tag or commit (`Base "x" is not a branch, tag or commit in this
 repository`), when the branch does not exist (`Branch "x" does not exist`), or when the branch is
-already checked out in another worktree (`Branch "x" is already checked out at <path>`).
+already checked out in another worktree (`Branch "x" is already checked out at <path>`), when
+a new branch already exists (`Branch "x" already exists.`, with `next` checking it out with
+`--branch` when no worktree holds it), or when the Space already has its own folder (`Space "x"
+already has the worktree <path> on branch "y".`, `next`: `worktree archive`).
+It returns `{projectId, spaceId, worktree: {path, head, branch}, spaceDirectoryPath, spaceName,
+spaceRenamed, previousSpaceName}`: `head` is the commit the new worktree is on, and
+`spaceRenamed` says whether the Space's name changed. When `--name` was given and the Worker
+created another branch (an older Worker slugs names: `fix/login` becomes `fix-login`), the result
+adds `warnings: ["branch_renamed"]` and stderr says `Created branch "fix-login", not "fix/login":
+this Worker rewrites branch names.` The Space is updated after the Git step by a
+compare-and-swap that replays onto concurrent canvas writes; if the Space was archived, removed or
+bound elsewhere meanwhile, the command fails with `worktree.create_failed`, says the worktree exists
+and that no Space uses it (`details.worktree`, `spaceUpdated: false`), and `next` offers
+`space create --directory <worktree>` (a worktree inside the project folder) and `worktree list`, never a second `worktree create`. A new
+Space on its own worktree is `space create` followed by `worktree create --space <new Space>`.
 
 ```sh
 opencove worktree rename-branch fix-login --space "Review" --dry-run
@@ -189,11 +236,14 @@ opencove worktree archive --space "Review"
 head, detached, changedFiles, stagedFiles, unstagedFiles, untrackedFiles, conflictedFiles,
 pullRequest}` (`pullRequest` is `{number, title, state, isDraft, url}` or null). A Space with no
 folder, or a folder outside a Git repository, gets `git: null` and the reason in top-level `warnings`.
-`worktree list` lists the project repository's worktrees (`path`, `head`, `branch`).
+`worktree list` lists the project repository's worktrees (`path`, `head`, `branch`, and
+`spaces`: the Spaces whose folder is that worktree; the main checkout lists the Spaces that use the
+project folder). `-o table` prints BRANCH, SPACE, PATH and a short HEAD.
 `worktree rename-branch <name>` is Rename branch in the Space header: it renames the branch of the
 Space's own worktree and nothing else; the repository's main folder and a detached head are
 refused (`worktree.rename_branch_failed`, "Nothing was changed."). It returns
-`{changed, dryRun, space, from, to, warnings}`. `worktree archive` is described under
+`{changed, dryRun, space, from, to, warnings}`; like the app it keeps the Space's name, and
+`space` is the Space read after the rename. `worktree archive` is described under
 [Archive Spaces](#archive-spaces).
 
 ## Move and nest Spaces
@@ -245,12 +295,15 @@ opencove space archive --space space-123 --delete-worktree --delete-branch
 `space archive` is Archive in OpenCove for one Space and every Space inside it:
 the sessions of their nodes are stopped, the nodes and Spaces leave the canvas,
 and one archive record is saved that the archive records window in OpenCove
-shows like any other; `space list --archived` lists the records. Archived Spaces cannot be
+shows like any other; `space list --archived` lists the records (`nodes`: saved nodes,
+`closed`: windows closed without a snapshot, so the two add up to what the archive listed). Archived Spaces cannot be
 restored. There is no `space delete`. `space archive` is a canvas operation for access purposes
 although it stops sessions.
 
 Run `--dry-run` first. It lists `spaces`, `nodes` (`id`, `kind`, `title`,
-`spaceId`), `sessions` that would be stopped, `worktrees` (path, branch,
+`spaceId`, `saved`: whether the record keeps the node; websites, images, documents, folders and
+roles close without a snapshot), `sessions` that would be stopped (a managed Claude session is
+not stopped: `kept: true, keptReason: "managed_claude_session"`), `worktrees` (path, branch,
 `action: keep|delete`), `wouldLose`, and whether a real run needs
 `--including-self` (`requiresIncludingSelf`) or `--discard-uncommitted`
 (`requiresDiscardUncommitted`). It changes nothing and never refuses for those two

@@ -330,3 +330,21 @@ it('a bulk node update dry run asks the Worker: a row the real run refuses is sh
     error: { code: 'layout.would_overlap' },
   })
 })
+
+it.each([
+  [['node', 'delete', '--kind', '', '--all']],
+  [['node', 'delete', '--kind', ',', '--all', '--dry-run']],
+  [['node', 'delete', '--kind=', '--all']],
+  [['node', 'update', '--kind', '', '--all', '--color', 'red']],
+  [['node', 'move', '--kind', ' , ', '--all', '--to', 'Archive']],
+])(
+  'an empty --kind in %j names no kind: refused before connecting, never "every kind"',
+  async argv => {
+    const f = fixture([task('node-aaaaaa1'), terminal('node-bbbbbb2')])
+    expect(await run(argv, f.io)).toBe(2)
+    expect(f.requests).toEqual([])
+    expect(f.error().message).toMatch(
+      /^--kind needs a kind: .*; it was empty\. Nothing was changed\.$/,
+    )
+  },
+)

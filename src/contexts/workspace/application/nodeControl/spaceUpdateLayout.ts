@@ -12,13 +12,7 @@ import { getCollapsedNodeSize } from '../../domain/collapsedNodeGeometry'
 import { SPACE_NODE_PADDING } from '../../domain/workspaceSpaceLayout'
 import type { NodeControlWorkspace } from './nodeControlState'
 import { guardNodeLayout } from './nodeLayoutGuard'
-import {
-  CHILD_PADDING,
-  GROW_LIMITED_WARNING,
-  growBlockedError,
-  planSpaceGrow,
-  sidesSum,
-} from './spaceGrowLimits'
+import { CHILD_PADDING, GROW_LIMITED_WARNING, planSpaceGrow } from './spaceGrowLimits'
 
 function assertFiniteRect(rect: SpaceUpdateFrame): void {
   if (
@@ -53,9 +47,6 @@ export function planSpaceUpdate(workspace: NodeControlWorkspace, input: UpdateSp
     input.grow !== undefined && target.rect
       ? planSpaceGrow(workspace, target.id, input.grow, input.allowOverlap === true)
       : null
-  if (growth && sidesSum(growth.grown) === 0) {
-    throw growBlockedError(workspace, target.id, input, growth.limitedBy)
-  }
   const frame = growth ? growth.frame : input.frame
   if (frame || input.grow !== undefined) {
     if (!target.rect) {
@@ -147,12 +138,14 @@ export function planSpaceUpdate(workspace: NodeControlWorkspace, input: UpdateSp
           ),
       })
     : []
-  const limited = growth && growth.limitedBy.length > 0
+  // A grow that got less than asked on some side is a warning; one where nothing could grow
+  // changes nothing (the update reports `changed: false` with the same limits).
+  const limited = growth !== null && growth.limitedBy.length > 0
   return {
     workspace: after,
     space,
     warnings: limited ? [...warnings, GROW_LIMITED_WARNING] : warnings,
-    ...(limited ? { grown: growth.grown, growLimitedBy: growth.limitedBy } : {}),
+    ...(growth ? { grown: growth.grown, limitedBy: growth.limitedBy } : {}),
   }
 }
 

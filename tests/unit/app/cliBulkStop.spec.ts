@@ -116,6 +116,8 @@ function fixture() {
               kind: item.kind,
               title: item.title,
               linkedTaskId: (item as { linkedTaskId?: string }).linkedTaskId,
+              // The task's status before the close (this double's task is in progress).
+              linkedTaskStatus: (item as { linkedTaskId?: string }).linkedTaskId ? 'doing' : null,
             },
           }
         }),
@@ -144,7 +146,7 @@ it('stops the agents the caller started in one close and reports each linked tas
         ok: true,
         changed: true,
         node: { id: 'node-aaaaaa1', kind: 'agent', title: 'Agent node-aaaaaa1' },
-        task: { id: 'node-task001', title: 'Review', status: 'todo' },
+        task: { id: 'node-task001', title: 'Review', status: { from: 'doing', to: 'todo' } },
       },
       { target: 'node-bbbbbb2', ok: true, changed: true, task: null },
     ],
@@ -180,7 +182,8 @@ it('agent stop --node X --dry-run sends a dry-run close and keeps the single-tar
     changed: true,
     dryRun: true,
     nodeId: 'node-cccccc3',
-    closed: false,
+    // What the real run would return: the window would close.
+    closed: true,
     requiresIncludingSelf: false,
     task: null,
   })
@@ -263,6 +266,21 @@ it('terminal stop with several targets stops the running ones', async () => {
   })
 })
 
+it('terminal stop rows say stopped for a terminal an earlier stop ended', async () => {
+  const earlier = terminal('node-fffff06', 'exited')
+  nodes.push({ ...earlier, terminal: { ...earlier.terminal, stopped: true } } as never)
+  try {
+    const f = fixture()
+    const args = ['terminal', 'stop', '--node', 'node-fffff06', '--node', 'node-eeeee05']
+    expect(await run([...args, '--dry-run'], f.io)).toBe(0)
+    const [first, second] = JSON.parse(f.out()).results
+    expect(first).toMatchObject({ changed: false, state: 'exited', stopped: true })
+    expect(second).not.toHaveProperty('stopped')
+  } finally {
+    nodes.pop()
+  }
+})
+
 it('terminal stop --dry-run reports the running ones and stops nothing', async () => {
   const f = fixture()
   expect(await run(['terminal', 'stop', '--state', 'running', '--all', '--dry-run'], f.io)).toBe(0)
@@ -272,4 +290,21 @@ it('terminal stop --dry-run reports the running ones and stops nothing', async (
     changed: 2,
     requiresIncludingSelf: true,
   })
+})
+
+it('agent stop rows report the task status change of the close, the same in a dry run', async () => {
+  const rows = []
+  for (const dryRun of [true, false]) {
+    const f = fixture()
+    const args = ['agent', 'stop', '--spawned-by', '@self', '--all']
+    // eslint-disable-next-line no-await-in-loop -- One run, then the other, on the same state.
+    expect(await run(dryRun ? [...args, '--dry-run'] : args, f.io)).toBe(0)
+    rows.push(JSON.parse(f.out()).results[0].task)
+  }
+  expect(rows[0]).toEqual({
+    id: 'node-task001',
+    title: 'Review',
+    status: { from: 'doing', to: 'todo' },
+  })
+  expect(rows[1]).toEqual(rows[0])
 })

@@ -4,6 +4,7 @@ import { searchCommand } from './search'
 import { eventsCommand } from './events'
 import { spaceUpdateCommand } from './spaceUpdate'
 import { canvasArrangeCommand } from './canvasArrange'
+import { canvasFocusByNameCommand } from './canvasFocus'
 import { spaceCreateCommand } from './spaces'
 import { readSpaceGit } from './spaceGit'
 import { worktreeRenameBranchCommand } from './worktreeRenameBranch'
@@ -48,6 +49,7 @@ import { nodeUpdateCommand } from './nodeUpdate'
 import { nodeCreateFilesystemCommands } from './nodeCreateFilesystem'
 import { nodeMoveCommand } from './nodeMove'
 import { nodeConvertCommand } from './nodeConvert'
+import { nodeCopyCommand } from './nodeCopy'
 import { terminalCommands } from './terminal'
 import { websiteCommands } from './website'
 export const commands: Command[] = [
@@ -57,6 +59,7 @@ export const commands: Command[] = [
   spaceMoveCommand,
   spaceArchiveCommand,
   canvasArrangeCommand,
+  canvasFocusByNameCommand,
   projectAddCommand,
   projectGetCommand,
   projectRenameCommand,
@@ -75,6 +78,7 @@ export const commands: Command[] = [
   nodeUpdateCommand,
   nodeMoveCommand,
   nodeConvertCommand,
+  nodeCopyCommand,
   ...terminalCommands,
   ...websiteCommands,
   ...taskNoteCommands,
@@ -173,9 +177,9 @@ export const commands: Command[] = [
   }),
   defineCommand({
     path: ['space', 'get'],
-    summary: 'Read one Space with its rectangle, directory and members',
+    summary: 'Read one Space: rectangle, directory, members; --git adds branch and changes',
     description:
-      'rect is {x,y,width,height} in canvas coordinates, or null when no geometry is saved; boundary describes the Space’s access scope.',
+      'rect is {x,y,width,height} in canvas coordinates, or null if never saved; boundary describes the Space’s access scope.',
     connect: true,
     operation: 'space.get',
     render: spaceGetOutput,
@@ -183,12 +187,16 @@ export const commands: Command[] = [
       space: stringOption('Space ID', true),
       git: {
         type: 'boolean',
-        description: 'Add git: branch, changed files and pull request (extra reads)',
+        description: 'Add branch, changes and pull request (Git reads)',
       },
     },
     buildInput: ({ options: o }) => ({ spaceId: o.space }),
     async execute({ invoke, input, options }) {
-      const result = (await invoke('space.get', input)) as GetSpaceResult
+      // activeSpaceId is the project's default Space, not the one read: it is left out.
+      const { activeSpaceId: _projectDefault, ...result } = (await invoke(
+        'space.get',
+        input,
+      )) as GetSpaceResult
       const space = {
         ...result.space,
         projectId: result.projectId,
@@ -203,6 +211,7 @@ export const commands: Command[] = [
   }),
   defineCommand({
     path: ['api', 'ops'],
+    readOnly: true,
     summary: 'List Control Surface operations with their kind, contract and CLI command',
     get description() {
       return `The full catalog is large, about ${Math.round(Buffer.byteLength(JSON.stringify(operationCatalog())) / 1024)} KB: start with --domains (rows: domain, operations, schema, commandOperations), then --prefix or --search with --fields. Inside OpenCove access is your Worker policy: allowed, denied or constrained; offline it is unknown.`
@@ -303,6 +312,7 @@ export const commands: Command[] = [
   }),
   defineCommand({
     path: ['api', 'schema'],
+    readOnly: true,
     render: declaredOutput(
       [
         '$schema',

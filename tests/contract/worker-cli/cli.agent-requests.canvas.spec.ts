@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { rectsOverlap } from '../../../src/contexts/space/application/spaceSiblingOverlap'
 import type { CreateNodeResult } from '../../../src/shared/contracts/dto/nodeControl'
-import { alive } from './processes'
+import { alive, settledNewProcesses } from './processes'
 import {
   MAIN,
   REVIEW,
@@ -65,7 +65,7 @@ test('"Delete the Review space and everything in it" previews, then archives', a
       frame: rect(2420, 300, 500, 300),
       data: { shell: '/bin/sh' },
     })
-    const victimPids = (await worker.liveProcesses()).filter(pid => !before.has(pid))
+    const victimPids = await settledNewProcesses(() => worker.liveProcesses(), before)
     expect(victimPids.length, 'the terminal in scope owns a process').toBeGreaterThan(0)
     const revision = (await worker.invoke<{ revision: number }>('sync.state', null, 'query'))
       .revision

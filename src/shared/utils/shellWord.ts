@@ -17,26 +17,31 @@ export const DOUBLE_QUOTE_SPECIAL = /["$`\\%!\r\n“”„]/
  * - an apostrophe and nothing special in double quotes → `"value"` (the same in sh, bash, zsh,
  *   fish, PowerShell and cmd);
  * - otherwise → `'…'\''…'`.
- * A single-quoted piece never holds a backslash (fish reads `\'` and `\\` there): each run of
- * backslashes is its own double-quoted piece with every backslash doubled, `"\\"`.
+ * Inside single quotes fish reads `\\` and `\'` as escapes, so a single-quoted piece holds a
+ * backslash only alone and before an ordinary character (`'output:http://\S+'` reads the same
+ * everywhere). Every other run (two or more, one before an apostrophe or at the end) is its own
+ * double-quoted piece with every backslash doubled, `"\\"`.
  */
 export function shellWord(value: string): string {
   if (value === '@self') {
     return '"@self"'
   }
-  if (!value.includes('\\')) {
-    return quotedPiece(value)
+  let word = ''
+  let text = ''
+  for (const match of value.matchAll(/\\+|[^\\]+/g)) {
+    const part = match[0]
+    const after = value[match.index + part.length]
+    if (!part.startsWith('\\') || (part.length === 1 && after !== undefined && after !== "'")) {
+      text += part
+      continue
+    }
+    word += (text ? quotedPiece(text) : '') + `"${part.replaceAll('\\', '\\\\')}"`
+    text = ''
   }
-  return value
-    .split(/(\\+)/)
-    .filter(Boolean)
-    .map(piece =>
-      piece.startsWith('\\') ? `"${piece.replaceAll('\\', '\\\\')}"` : quotedPiece(piece),
-    )
-    .join('')
+  return word === '' || text ? word + quotedPiece(text) : word
 }
 
-/** One backslash-free piece of a word. */
+/** One piece of a word: no backslash, or only lone ones before an ordinary character. */
 function quotedPiece(value: string): string {
   if (BARE_WORD.test(value)) {
     return value

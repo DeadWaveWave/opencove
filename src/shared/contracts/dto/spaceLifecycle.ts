@@ -54,6 +54,11 @@ export interface ArchiveSpaceNodeSummary {
   kind: string
   title: string
   spaceId: string
+  /**
+   * Saved in the archive record the app's archive window shows; false for a window closed
+   * without a snapshot (website, image, document, folder, role). Older Workers omit it.
+   */
+  saved?: boolean
 }
 
 export interface ArchiveSpaceSessionSummary {
@@ -62,6 +67,8 @@ export interface ArchiveSpaceSessionSummary {
   kind: string
   /** True for a session OpenCove manages for a Claude agent: it is not stopped. */
   kept?: boolean
+  /** Why it is kept; set with `kept`. */
+  keptReason?: 'managed_claude_session'
   /** After a real archive: whether the session was running and was stopped. */
   session?: 'stopped' | 'none' | 'stop_failed'
 }

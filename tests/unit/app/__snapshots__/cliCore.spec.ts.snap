@@ -54,6 +54,7 @@ Commands:
   move                      Move nodes into another Space or onto the root canvas
   delete                    Delete canvas nodes, one by one or every match of a filter
   convert                   Turn a note into a task, as the GUI does
+  copy                      Copy a note, task, website, document or folder
 
 Examples:
   opencove node list --kind task
@@ -123,7 +124,7 @@ More: opencove help selectors | output | errors | options
 
 exports[`TypeScript CLI core > help snapshot "task" 1`] = `
 "Usage: opencove task claim --task <selector> [options]
-Claim a task for an existing agent; starts nothing
+Link a task to an agent and set it to doing; starts nothing
 
 Examples:
   opencove task claim --task "Fix login"
@@ -133,7 +134,7 @@ Options:
   --task <selector>   Task to claim (required)
   --agent <selector>  Agent that takes the task (default: yours)
 
-The agent is yours unless --agent names one your tree started (a person must pass --agent). Task and agent share a Space. A held task must be released first.
+Default: your agent; a person passes --agent. Another agent is not told (agent prompt tells it); below Operator, one your tree started. Same Space; release a held task first.
 
 Result: {revision, node{id, kind, title, projectId, spaceId, frame, status, sessionId, exitCode, endedAt, data{kind, requirement, status, priority, tags, linkedAgentNodeId}}}
 
@@ -152,7 +153,7 @@ Options:
   --task <selector>         Task to release (required)
   --status <todo|ai_done|done>  Status after release (default: todo)
 
-The holder, an agent that started it, or a person may release it. Use ai_done when the work is ready for review, done when finished.
+The holder, an agent that started it, an Operator-level agent or a person releases it. ai_done: ready for review.
 
 Result: {revision, node{id, kind, title, projectId, spaceId, frame, status, sessionId, exitCode, endedAt, data{kind, requirement, status, priority, tags, linkedAgentNodeId}}}
 

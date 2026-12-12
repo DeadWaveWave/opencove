@@ -107,3 +107,7 @@ it('gives group help runnable examples and labels nested groups by intent', () =
     expect(create).toContain(`  opencove node create ${kind} `)
   }
 })
+
+it('help selectors says --root-canvas means the nodes in no Space (the tree label)', async () => {
+  expect(topicHelp('selectors', commands)).toMatch(/--root-canvas \(nodes in no\s+Space\)/)
+})

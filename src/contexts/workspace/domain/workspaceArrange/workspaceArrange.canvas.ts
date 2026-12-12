@@ -31,6 +31,7 @@ import {
   type WorkspaceArrangeStyle,
 } from './workspaceArrange.shared'
 import { resolveViewportAspectRatio } from './workspaceArrange.viewport'
+import { createArrangeSpaceTree, resolveArrangeRootSpaceId } from './workspaceArrange.nesting'
 import {
   resolveCanonicalBucketCellSize,
   WORKSPACE_CANONICAL_GUTTER_PX,
@@ -78,29 +79,36 @@ export function arrangeWorkspaceCanvas<
   const nodesWithStandardSizing = canonicalSizingNormalized.nodes
 
   const nodeById = new Map(nodesWithStandardSizing.map(node => [node.id, node]))
+  // Only root Spaces are blocks; a child Space moves with its root as one rigid subtree.
+  const tree = createArrangeSpaceTree(spaces)
+  const isRootSpace = (space: S): boolean => (tree.parentIdById.get(space.id) ?? null) === null
 
   let didSpaceFitChange = false
   const fittedSpaces = spaces.map(space => {
-    if (resolvedStyle.spaceFit === 'keep') {
+    if (resolvedStyle.spaceFit === 'keep' || !isRootSpace(space)) {
       return space
     }
 
     const ownedNodes = space.nodeIds
       .map(nodeId => nodeById.get(nodeId))
       .filter((node): node is N => Boolean(node))
+    const childRects = (tree.childrenById.get(space.id) ?? []).flatMap(child =>
+      child.rect ? [child.rect] : [],
+    )
 
-    if (ownedNodes.length === 0) {
+    if (ownedNodes.length === 0 && childRects.length === 0) {
       return space
     }
 
-    const required = computeSpaceRectFromNodes(
-      ownedNodes.map(node => ({
+    const required = computeSpaceRectFromNodes([
+      ...ownedNodes.map(node => ({
         x: node.position.x,
         y: node.position.y,
         width: node.data.width,
         height: node.data.height,
       })),
-    )
+      ...childRects,
+    ])
 
     if (!space.rect) {
       didSpaceFitChange = true
@@ -123,7 +131,7 @@ export function arrangeWorkspaceCanvas<
 
   const spaceItems = createArrangeItemsForCanvasSpaces({
     nodes: nodesWithStandardSizing,
-    spaces: fittedSpaces,
+    spaces: fittedSpaces.filter(isRootSpace),
     order: resolvedStyle.order,
   })
   const rootGroups = createWorkspaceArrangeSemanticGroups({
@@ -426,7 +434,9 @@ export function arrangeWorkspaceCanvas<
     }
 
     const owningSpaceId = owningSpaceIdByNodeId.get(node.id) ?? null
-    const delta = owningSpaceId ? (spaceDeltaById.get(owningSpaceId) ?? null) : null
+    const delta = owningSpaceId
+      ? (spaceDeltaById.get(resolveArrangeRootSpaceId(tree, owningSpaceId)) ?? null)
+      : null
     if (!delta) {
       return node
     }
@@ -454,7 +464,7 @@ export function arrangeWorkspaceCanvas<
           return space
         }
 
-        const delta = spaceDeltaById.get(space.id)
+        const delta = spaceDeltaById.get(resolveArrangeRootSpaceId(tree, space.id))
         if (!delta) {
           return space
         }

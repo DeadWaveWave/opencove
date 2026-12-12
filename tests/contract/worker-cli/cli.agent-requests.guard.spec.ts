@@ -95,10 +95,17 @@ test('"Make the Review space roomier" grows each side as far as it can', async (
     const grown = await cli.run(argv)
     expect(grown.status, grown.stderr).toBe(0)
     expect(grown.json()).toMatchObject({ changed: true, dryRun: false, ...expected })
-    expect(grown.json().growLimitedBy).toEqual([
-      { side: 'left', kind: 'space', id: 'request-main', name: 'Main' },
+    expect(grown.json().limitedBy).toEqual([
+      {
+        side: 'left',
+        wanted: 500,
+        got: 376,
+        by: { kind: 'space', id: 'request-main', name: 'Main', distance: 400 },
+      },
     ])
-    expect(grown.stderr).toContain('Notice: --grow limited; grew left 376 (space "Main")')
+    expect(grown.stderr).toContain(
+      'Notice: grew top 500, right 500, bottom 500; left 376 of 500 (Space "Main" is 400 away).',
+    )
     const main = (await spaceByName(worker, 'Main'))!.rect!
     expect(rectsOverlap(main, (await spaceByName(worker, 'Review'))!.rect!)).toBe(false)
   })

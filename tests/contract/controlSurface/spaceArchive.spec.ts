@@ -312,3 +312,60 @@ it('lists the saved archive records newest first, as the archive window shows th
   })
   expect(await list({ projectId, extra: 1 })).toMatchObject({ ok: false })
 })
+
+it('says which windows the record saves and why a managed session is kept; the list row agrees', async () => {
+  const git = fakeGit({ listWorktrees: vi.fn(async () => worktrees) })
+  const { store, surface, invoke } = await lifecycleSurface(seedState({ nodes, spaces }), { git })
+  Object.assign(store, {
+    observeManagedClaudeNode: (nodeId: string) => ({
+      binding: nodeId === 'shell' ? { nodeId } : null,
+    }),
+  })
+  const rows = [
+    { id: 'shell', saved: true },
+    { id: 'note', saved: true },
+    // A website window is closed without a snapshot: the archive window cannot restore it.
+    { id: 'site', saved: false },
+  ]
+  const sessions = [{ nodeId: 'shell', kept: true, keptReason: 'managed_claude_session' }]
+  for (const dryRun of [true, false]) {
+    // eslint-disable-next-line no-await-in-loop -- The dry run, then the real run, on the same state.
+    const result = await invoke('space.archive', {
+      spaceId: 'review',
+      includingSelf: true,
+      ...(dryRun ? { dryRun: true } : {}),
+    })
+    expect(result).toMatchObject({ ok: true, value: { nodes: rows, sessions } })
+  }
+  const listed = await surface.invoke({ now: () => new Date() } as never, {
+    kind: 'query',
+    id: 'space.listArchived',
+    payload: { projectId },
+  })
+  expect(listed).toMatchObject({
+    ok: true,
+    value: { records: [{ spaceId: 'review', nodes: 2, closed: 1 }] },
+  })
+})
+
+it('counts as closed only members that were nodes: a dangling member id is not a closed window', async () => {
+  const git = fakeGit({ listWorktrees: vi.fn(async () => worktrees) })
+  const dangling = spaces.map(space =>
+    space.id === 'child' ? { ...space, nodeIds: [...space.nodeIds, 'gone'] } : space,
+  )
+  const { surface, invoke } = await lifecycleSurface(seedState({ nodes, spaces: dangling }), {
+    git,
+  })
+  const archived = await invoke('space.archive', { spaceId: 'review', includingSelf: true })
+  expect(archived).toMatchObject({ ok: true })
+  const listed = await surface.invoke({ now: () => new Date() } as never, {
+    kind: 'query',
+    id: 'space.listArchived',
+    payload: { projectId },
+  })
+  // nodes + closed is what space archive listed: the note and shell saved, the website closed.
+  expect(listed).toMatchObject({
+    ok: true,
+    value: { records: [{ spaceId: 'review', nodes: 2, closed: 1 }] },
+  })
+})

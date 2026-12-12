@@ -64,7 +64,13 @@ export function normalizeCreateWorktreePayload(payload: unknown): CreateWorktree
   }
 
   // Absent optional fields stay absent: a payload without them normalizes exactly as before.
-  return { spaceId, name, ...(base ? { base } : {}), ...(branch ? { branch } : {}) }
+  return {
+    spaceId,
+    name,
+    ...(base ? { base } : {}),
+    ...(branch ? { branch } : {}),
+    ...(payload.keepSpaceName === true ? { keepSpaceName: true } : {}),
+  }
 }
 
 export function normalizeArchiveWorktreePayload(payload: unknown): ArchiveWorktreeInput {

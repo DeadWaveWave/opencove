@@ -89,13 +89,22 @@ test('space update --grow grows the free sides and stops short of the neighbour'
       id: spaceA,
       from: { x: 0, y: 0, width: 600, height: 400 },
       grown: { left: 200, top: 200, right: 76, bottom: 200 },
-      growLimitedBy: [{ side: 'right', kind: 'space', id: spaceB, name: 'Neighbour' }],
+      limitedBy: [
+        {
+          side: 'right',
+          wanted: 200,
+          got: 76,
+          by: { kind: 'space', id: spaceB, name: 'Neighbour', distance: 100 },
+        },
+      ],
       movedNodeIds: [],
     })
     expect(result.warnings).toContain('grow_limited')
     const expected = { x: -200, y: -200, width: 876, height: 800 }
     expect(result.rect).toEqual(expected)
-    expect(run.stderr).toContain('Notice: --grow limited; grew right 76 (space "Neighbour").')
+    expect(run.stderr).toContain(
+      'Notice: grew left 200, top 200, bottom 200; right 76 of 200 (Space "Neighbour" is 100 away).',
+    )
 
     // The window shows the grown boundary at once; nothing else moved.
     await expect

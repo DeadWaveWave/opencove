@@ -228,11 +228,16 @@ describe('guesses for the kind verbs', () => {
         "opencove note append --node Progress --text 'Build green'",
       ],
     ],
-    [['note', 'show', 'Progress'], ['opencove note get --node Progress']],
   ])('%j points at the real command', async (argv, next) => {
     const f = fixture()
     expect(await run(argv, f.io)).toBe(2)
     expect(f.error().next).toEqual(next)
+  })
+
+  it('runs the guessed read ["note","show","Progress"] as note get', async () => {
+    const f = fixture()
+    expect(await run(['note', 'show', 'Progress'], f.io)).toBe(0)
+    expect(JSON.parse(f.out()).node).toMatchObject({ title: 'Progress' })
   })
 })
 

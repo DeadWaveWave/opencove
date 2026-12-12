@@ -50,9 +50,18 @@ it.each(['api schema', 'api call'])('suggests unknown operations for %s before I
   expect(f.fetch).not.toHaveBeenCalled()
 })
 
+// fs commands take a path (tests/unit/app/cliFilesystemPaths.spec.ts); a generic call still needs a URI.
+const readFileCall = (uri: string) => [
+  'api',
+  'call',
+  'filesystem.readFileText',
+  '--input',
+  JSON.stringify({ uri }),
+]
+
 it('gives actionable URI errors before IO', async () => {
   const f = identityFixture(false)
-  expect(await run(['fs', 'read', '--uri', 'README.md'], f.io)).toBe(2)
+  expect(await run(readFileCall('README.md'), f.io)).toBe(2)
   expect(f.error().message).toContain('absolute file:// URI')
   expect(f.error().hint).toContain('README.md')
   expect(f.error().next).toEqual(['opencove mount list --fields mountId,rootUri'])
@@ -115,8 +124,8 @@ it.each(['read', 'interact', 'admin'])(
 )
 
 it.each([
-  ['fs', 'write', '--uri', 'notes.txt', '--content', 'hello'],
-  ['fs', 'stat', '--uri', '/tmp/path with spaces.txt'],
+  ['api', 'call', 'filesystem.writeFileText', '--input', '{"uri":"notes.txt","content":"hello"}'],
+  ['api', 'call', 'filesystem.stat', '--input', '{"uri":"/tmp/path with spaces.txt"}'],
   ['fs', 'ls', '--uri', 'file:relative'],
   ['fs', 'read', '--uri', 'https://example.com/file'],
   ['fs', 'read', '--mount', 'm', '--uri', 'README.md'],
@@ -141,7 +150,7 @@ it.each([
   ['/repo/a#b.txt', 'file:///repo/a%23b.txt'],
 ])('builds portable file URI examples: %s', async (input, example) => {
   const f = identityFixture(false)
-  expect(await run(['fs', 'read', '--uri', input], f.io)).toBe(2)
+  expect(await run(readFileCall(input), f.io)).toBe(2)
   expect(f.error().hint).toContain(example)
 })
 

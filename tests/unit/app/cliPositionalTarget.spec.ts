@@ -49,6 +49,7 @@ async function outcome(argv: string[], env: Record<string, string>) {
 }
 
 it('reads bare words as the primary target on every command that has one', async () => {
+  const requiredValues = new Set<string>()
   for (const command of commands) {
     const key = primaryTarget(command)
     if (command.positionals?.length) {
@@ -57,6 +58,29 @@ it('reads bare words as the primary target on every command that has one', async
     }
     for (const env of [{}, { OPENCOVE_ENV: '1' }]) {
       const shorthand = [...command.path, 'Sample-1']
+      // A command without a target that still requires exactly one value reads the word as it
+      // ("space create Research", "project add ./repo").
+      const required = Object.entries(command.options ?? {}).filter(
+        ([, spec]) => spec.required && !spec.selector,
+      )
+      const selects = Object.values(command.options ?? {}).some(
+        spec => spec.required && spec.selector,
+      )
+      const value =
+        !key &&
+        !selects &&
+        required.length === 1 &&
+        required[0][1].type === 'string' &&
+        !required[0][1].multiple
+          ? required[0][0]
+          : undefined
+      if (value) {
+        expect(await outcome(shorthand, env), shorthand.join(' ')).toEqual(
+          await outcome([...command.path, `--${value}`, 'Sample-1'], env),
+        )
+        requiredValues.add(`${command.path.join(' ')} --${value}`)
+        continue
+      }
       if (!key) {
         const f = fixture(env)
         expect(await run(shorthand, f.io), shorthand.join(' ')).toBe(2)
@@ -82,6 +106,22 @@ it('reads bare words as the primary target on every command that has one', async
       }
     }
   }
+  // The commands a bare word completes this way: a new one is a decision, so it is listed.
+  expect([...requiredValues].sort()).toEqual([
+    'endpoint ping --endpoint-id',
+    'endpoint remove --endpoint-id',
+    'mount remove --mount',
+    'mount resolve --mount',
+    'node create task --requirement',
+    'node create website --url',
+    'project add --path',
+    'pty attach --session',
+    'pty spawn-in-mount --mount',
+    'session final --session',
+    'session get --session',
+    'session kill --session',
+    'space create --name',
+  ])
 })
 
 it('never takes a positional target beside the option, or more words than it accepts', async () => {
@@ -97,7 +137,11 @@ it('never takes a positional target beside the option, or more words than it acc
   expect(unquoted.error().next).toEqual(["opencove node get --node 'My Note'"])
   const two = fixture()
   expect(await run(['node', 'get', 'a', 'b'], two.io)).toBe(2)
-  expect(two.error().next).toEqual(['opencove node get --node a', 'opencove node get --node b'])
+  expect(two.error().next).toEqual([
+    "opencove node get --node 'a b'",
+    'opencove node get --node a',
+    'opencove node get --node b',
+  ])
 })
 
 it('reads "node move A B" as source and destination, but never runs it', async () => {
@@ -115,8 +159,12 @@ it('reads "node move A B" as source and destination, but never runs it', async (
   expect(await run(['node', 'move', 'a', 'b', '--to', 'Review'], three.io)).toBe(2)
   expect(three.io.fetch).not.toHaveBeenCalled()
   expect(three.error()).toMatchObject({
-    message: 'node move takes one target; got 2: a, b. Nothing was changed.',
-    next: ['opencove node move --node a --node b --to Review --dry-run'],
+    message:
+      'node move takes one target; got 2: a, b. A name with spaces needs quotes. Nothing was changed.',
+    next: [
+      "opencove node move --node 'a b' --to Review",
+      'opencove node move --node a --node b --to Review --dry-run',
+    ],
   })
 })
 
@@ -197,7 +245,11 @@ it('reads a second word as the one value the command still requires', async () =
     expect(await run(['note', 'append', 'Progress', 'Notes', ...text], given.io)).toBe(2)
     expect(given.io.fetch).not.toHaveBeenCalled()
     expect(given.error().message).toBe(
-      'note append takes one target; got 2: Progress, Notes. Nothing was changed.',
+      'note append takes one target; got 2: Progress, Notes. A name with spaces needs quotes. Nothing was changed.',
+    )
+    // Most often one name written without quotes: that reading comes first.
+    expect(given.error().next![0]).toBe(
+      `opencove note append --node 'Progress Notes' ${text[0]} ${text[1]}`,
     )
   }
 })
@@ -281,28 +333,39 @@ it('names unquoted words after a value and offers the quoted command', async () 
 it.each([
   {
     argv: ['node', 'get', 'Progress', 'Reviewer'],
-    message: 'node get takes one target; got 2: Progress, Reviewer.',
-    next: ['opencove node get --node Progress', 'opencove node get --node Reviewer'],
+    message:
+      'node get takes one target; got 2: Progress, Reviewer. A name with spaces needs quotes.',
+    next: [
+      "opencove node get --node 'Progress Reviewer'",
+      'opencove node get --node Progress',
+      'opencove node get --node Reviewer',
+    ],
   },
   {
     argv: ['node', 'get', 'A', 'B', 'C', 'D'],
-    message: 'node get takes one target; got 4: A, B, C, D.',
+    message: 'node get takes one target; got 4: A, B, C, D. A name with spaces needs quotes.',
     next: [
+      "opencove node get --node 'A B C D'",
       'opencove node get --node A',
       'opencove node get --node B',
-      'opencove node get --node C',
     ],
   },
   {
     argv: ['space', 'get', 'Main', 'Side', '--pretty'],
-    message: 'space get takes one target; got 2: Main, Side.',
-    next: ['opencove space get --space Main --pretty', 'opencove space get --space Side --pretty'],
+    message: 'space get takes one target; got 2: Main, Side. A name with spaces needs quotes.',
+    next: [
+      "opencove space get --space 'Main Side' --pretty",
+      'opencove space get --space Main --pretty',
+      'opencove space get --space Side --pretty',
+    ],
   },
   {
-    // A write that takes one target: the first one alone, never one per word.
+    // A write that takes one target: the words as one name, then the first one alone; never
+    // one per word.
     argv: ['space', 'archive', 'Main', 'Side'],
-    message: 'space archive takes one target; got 2: Main, Side. Nothing was changed.',
-    next: ['opencove space archive --space Main'],
+    message:
+      'space archive takes one target; got 2: Main, Side. A name with spaces needs quotes. Nothing was changed.',
+    next: ["opencove space archive --space 'Main Side'", 'opencove space archive --space Main'],
   },
   {
     argv: ['node', 'get', 'note-x', '--node', 'note-y'],

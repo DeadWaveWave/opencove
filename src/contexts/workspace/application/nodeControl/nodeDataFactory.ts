@@ -12,7 +12,7 @@ import type {
 import { resolveWebsiteNavigationUrl } from '../../../../shared/utils/websiteUrl'
 import { createAppError } from '../../../../shared/errors/appError'
 import { resolveInitialAgentRuntimeStatus } from '../../../agent/domain/agentRuntimeStatus'
-import { buildAgentNodeTitle } from '../../domain/agentNodeTitle'
+import { agentPromptTitle, buildAgentNodeTitle } from '../../domain/agentNodeTitle'
 import { buildControlSurfaceAgentLaunchTitle } from '../../domain/controlSurfaceAgentLaunchTitle'
 import {
   resolveCanonicalNodeMaxSize,
@@ -300,9 +300,10 @@ export function resolveNodeTitle(options: {
       return buildAgentNodeTitle(options.agentRuntime?.provider ?? 'codex', taskTitle)
     }
 
-    const promptText = options.data.kind === 'agent' ? (options.data.prompt ?? '').trim() : ''
-    if (promptText.length > 0) {
-      return promptText.slice(0, 80)
+    const promptTitle =
+      options.data.kind === 'agent' ? agentPromptTitle(options.data.prompt ?? '') : ''
+    if (promptTitle.length > 0) {
+      return promptTitle
     }
 
     const provider = options.agentRuntime?.provider ?? 'codex'

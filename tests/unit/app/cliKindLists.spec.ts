@@ -175,6 +175,17 @@ describe('kind lists print compact rows', () => {
     })
     // Omitted otherwise.
     expect(rows.find((row: { id: string }) => row.id === node.id)).not.toHaveProperty('stopped')
+    // The table reads "stopped", not an exit without a code; --fields can name it.
+    const t = fixture([...nodes, stopped])
+    expect(await run(['terminal', 'list', '-o', 'table'], t.io)).toBe(0)
+    const line = t
+      .out()
+      .split('\n')
+      .find(row => row.startsWith('term-c'))
+    expect(line?.split(/\s{2,}/)).toEqual(['term-c', 'Server', 'Main', 'stopped', 'npm start'])
+    const g = fixture([...nodes, stopped])
+    expect(await run(['terminal', 'list', '--fields', 'id,state,stopped'], g.io)).toBe(0)
+    expect(g.json().terminals.at(-1)).toEqual({ id: 'term-c', state: 'exited', stopped: true })
   })
 
   it('--full prints the full node rows with the Space name added', async () => {
@@ -250,6 +261,19 @@ describe('kind lists print compact rows', () => {
       'EXITCODE',
       'COMMAND',
     ])
+  })
+
+  it('note list -o table says previews are first lines when one is shorter than its note', async () => {
+    const f = fixture()
+    expect(await run(['note', 'list', '-o', 'table'], f.io)).toBe(0)
+    expect(f.out().trimEnd().split('\n').at(-1)).toBe(
+      'Previews are first lines; whole text: opencove note get <note>',
+    )
+    const whole = fixture([
+      { ...nodes[3], data: { kind: 'note', preview: 'Build green', chars: 11 } },
+    ])
+    expect(await run(['note', 'list', '-o', 'table'], whole.io)).toBe(0)
+    expect(whole.out()).not.toContain('Previews are first lines')
   })
 
   it('twenty tasks print in under 3,000 characters by default', async () => {

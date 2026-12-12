@@ -14,6 +14,7 @@ export { convertNodeForNodeControl } from './nodeControl/nodeConvert'
 export { deleteNodeForNodeControl } from './nodeControl/nodeControlDelete'
 export { archiveSpace, type SpaceArchiveGitPort } from './nodeControl/spaceArchive'
 export { moveSpace } from './nodeControl/spaceMove'
+export { commitNodeMutation } from './nodeControl/nodeMutationCommit'
 export { resolveCanvasFocusTargetForNodeControl } from './nodeControl/nodeControlFocus'
 export { arrangeCanvasForNodeControl } from './nodeControl/nodeControlArrange'
 export {

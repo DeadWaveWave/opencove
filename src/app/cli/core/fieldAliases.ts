@@ -1,4 +1,5 @@
 import { hasPath } from './projection'
+import { editDistance } from './suggestions'
 
 /** Field names agents carry over from another list, and what the same thing is called there. */
 const KNOWN_ALIASES: Readonly<Record<string, readonly string[]>> = {
@@ -21,6 +22,42 @@ function aliasOf(field: string, available: readonly string[]): string | undefine
     `data.${field}`,
   ]
   return candidates.find(candidate => candidate !== field && available.includes(candidate))
+}
+
+/** Names agents try for a read field (the write flag is --color; the field is labelColor). */
+const FIELD_SYNONYMS: Readonly<Record<string, readonly string[]>> = {
+  color: ['labelColor'],
+  colour: ['labelColor'],
+  status: ['data.status'],
+  text: ['data.text'],
+  name: ['title'],
+  space: ['spaceName'],
+}
+
+/** The field nearest to a misspelling, when exactly one is near enough. */
+function nearestField(field: string, available: readonly string[]): string | undefined {
+  const limit = field.length <= 4 ? 1 : 2
+  const scored = available.map(candidate => ({
+    candidate,
+    distance: Math.min(
+      editDistance(field, candidate),
+      candidate.startsWith('data.') ? editDistance(field, candidate.slice(5)) : Infinity,
+    ),
+  }))
+  const best = Math.min(...scored.map(item => item.distance))
+  const nearest = scored.filter(item => item.distance === best)
+  return best <= limit && nearest.length === 1 ? nearest[0].candidate : undefined
+}
+
+/**
+ * The one available field an unknown name most likely means: a synonym or alias that this row
+ * shape has, else the nearest spelling. Used for a `next`, never to answer silently.
+ */
+export function fieldCorrection(field: string, available: readonly string[]): string | undefined {
+  const synonym = (Object.hasOwn(FIELD_SYNONYMS, field) ? FIELD_SYNONYMS[field] : []).find(
+    candidate => available.includes(candidate),
+  )
+  return synonym ?? aliasOf(field, available) ?? nearestField(field, available)
 }
 
 /** `"id" is "nodeId" here.` for each requested name that is a known alias of an available field. */

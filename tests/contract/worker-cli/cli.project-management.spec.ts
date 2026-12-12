@@ -5,7 +5,7 @@ import { promisify } from 'node:util'
 import { expect, test } from '@playwright/test'
 import { runCommand } from '../../../src/platform/process/runCommand'
 import { withWorker, type WorkerFixture } from './fixture'
-import { alive } from './processes'
+import { alive, settledNewProcesses } from './processes'
 import { prepareGrantWorker } from './session-grant.helpers'
 import { jsonOutput } from './terminal'
 
@@ -122,7 +122,7 @@ test('project rename, get and remove, and worktree create --base/--branch, throu
       const grant = await agentGrant(worker, runner.nodeId)
       const before = new Set(await worker.liveProcesses())
       const victim = await worker.createTerminal(scratch)
-      const victimPids = (await worker.liveProcesses()).filter(pid => !before.has(pid))
+      const victimPids = await settledNewProcesses(() => worker.liveProcesses(), before)
       expect(victimPids.length, 'the scratch terminal owns a process').toBeGreaterThan(0)
       const cli = (_label: string, ...args: string[]) => opencove(worker, grant, ...args)
       // Failures are JSON on stderr only with -o json.

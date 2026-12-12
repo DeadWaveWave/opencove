@@ -34,6 +34,7 @@ Rules the Worker enforces, as the app does:
 ```sh
 opencove node move --node Progress --node Checklist --to Review
 opencove node move --kind note --all --to Review --dry-run
+opencove node copy Progress --to Review --title "Progress 2"
 opencove space create --name "Ideas" --move Flow --move Beta
 opencove space create --name "Review notes" --in Review --move Checklist
 opencove space update --space Review --color green --grow 100 --dry-run
@@ -42,7 +43,7 @@ opencove canvas arrange --space Review --dry-run
 ```
 
 `node move` keeps agents and terminals running, keeps a group's relative positions and grows the
-destination. `space create --move` groups nodes like Create Space in the app and pushes other
+destination. `node copy` copies a note, task, website, document or folder (content and color). `space create --move` groups nodes like Create Space in the app and pushes other
 Spaces and nodes aside (`pushed`). `space update` changes only the boundary; `space move` moves
 the Space with everything in it. `canvas arrange` is Arrange in the app; membership never changes.
 
@@ -64,8 +65,8 @@ opencove node delete --kind terminal --state exited --project @self --all --dry-
 
 Read notes and tasks before changing them, and keep others' findings. `note append` adds text;
 `note update` replaces it. `node convert` turns a note into a task in place. Claim a task with
-`task claim` (an atomic hold, not a tag); only the holder, an agent that started it, or the user
-releases it. Finish with `ai_done`; `done` is for the user.
+`task claim` (an atomic hold, not a tag) in the task's Space; only the holder, an agent that
+started it, an Operator-level agent or the user releases it. Finish with `ai_done`; `done` is for the user.
 
 ```sh
 opencove note update Progress --text-file ./progress.md

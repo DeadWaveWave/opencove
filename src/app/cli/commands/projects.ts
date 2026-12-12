@@ -212,6 +212,7 @@ type NodeSummary = ListNodesResult['nodes'][number]
 
 export const projectGetCommand = defineCommand({
   path: ['project', 'get'],
+  readOnly: true,
   summary: 'Show one project: path, Space and node counts, mounts',
   description: 'nodes.rootCanvas counts nodes outside every Space. For the layout use tree.',
   connect: true,

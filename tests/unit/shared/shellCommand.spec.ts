@@ -49,6 +49,16 @@ const HOSTILE = [
   'ends in \\',
   'a\\\\b',
   "it's \\$x",
+  'http://\\S+',
+  'output:http://\\S+',
+  '\\d+\\.\\d+',
+  'a\\',
+  '\\',
+  '\\\\',
+  "a\\'b",
+  '\\n',
+  'C:\\Users\\dev',
+  "it's \\d+",
 ]
 
 /** Random strings over the characters that break shell quoting. */
@@ -157,10 +167,11 @@ describe('the canonical word', () => {
 describe('the canonical word over hostile strings', () => {
   const samples = [...HOSTILE, ...hostileSamples(300)]
 
-  it("never puts a backslash inside single quotes (fish reads \\' and \\\\ there)", () => {
+  it("keeps only a lone backslash before an ordinary character inside single quotes (fish reads \\' and \\\\ there)", () => {
     for (const value of samples) {
       for (const piece of singleQuotedPieces(shellWord(value))) {
-        expect(piece, `${JSON.stringify(value)} → ${shellWord(value)}`).not.toContain('\\')
+        // Each backslash is single, not the piece's last character, and not before a quote.
+        expect(piece, `${JSON.stringify(value)} → ${shellWord(value)}`).not.toMatch(/\\\\|\\'|\\$/)
       }
     }
   })
@@ -181,15 +192,20 @@ describe('the canonical word over hostile strings', () => {
 
   const fish = spawnSync('fish', ['-c', 'exit 0']).status === 0
   it.runIf(fish)('means the value in a real fish', () => {
-    for (const value of samples) {
-      expect(
-        execFileSync('fish', ['-c', `printf %s ${shellWord(value)}`], { encoding: 'utf8' }),
-      ).toBe(value)
-    }
+    // One fish process for every value, each ended by a NUL: starting fish 300 times is slow.
+    const script = samples.map(value => `printf '%s\\0' ${shellWord(value)}`).join('\n')
+    const out = execFileSync('fish', ['-c', script], { encoding: 'utf8' })
+    expect(out.split('\0').slice(0, -1)).toEqual(samples)
   })
 
-  it('renders a backslash run as a double-quoted piece', () => {
-    expect(shellWord('C:\\Users\\Review')).toBe('C:"\\\\"Users"\\\\"Review')
+  it('keeps a regex readable and splits off every other backslash run', () => {
+    expect(shellWord('output:http://\\S+')).toBe("'output:http://\\S+'")
+    expect(shellWord('C:\\Users\\Review')).toBe("'C:\\Users\\Review'")
+    expect(shellWord('\\d+\\.\\d+')).toBe("'\\d+\\.\\d+'")
+    expect(shellWord('a\\\\b')).toBe('a"\\\\\\\\"b')
+    expect(shellWord('a\\')).toBe('a"\\\\"')
+    expect(shellWord("a\\'b")).toBe(`a"\\\\""'b"`)
+    expect(shellWord("it's \\d+")).toBe(`'it'\\''s \\d+'`)
     expect(shellWord("\\'; touch x #")).toBe(`"\\\\""'; touch x #"`)
     expect(shellWord('ends in \\')).toBe(`'ends in '"\\\\"`)
   })
@@ -240,6 +256,14 @@ describe('the PowerShell rendering', () => {
     )
     const posix = `opencove node get --node ${shellWord("it's $(id)")}`
     expect(renderShellCommand(posix, 'posix')).toBe(posix)
+  })
+
+  it('renders every canonical word as the word pwsh is checked with below', () => {
+    for (const value of HOSTILE) {
+      expect(renderShellCommand(`opencove x ${shellWord(value)}`, 'powershell')).toBe(
+        `opencove x ${powerShellWord(value)}`,
+      )
+    }
   })
 
   it('is idempotent', () => {

@@ -12,12 +12,30 @@ export type SpaceGrowSide = 'left' | 'top' | 'right' | 'bottom'
 /** Pixels each side actually moved out under `grow`. */
 export type SpaceGrowSides = Record<SpaceGrowSide, number>
 
-/** What stopped one side of a `grow` short. */
-export interface SpaceGrowBlocker {
-  side: SpaceGrowSide
+/** Something a growing side stopped short of. */
+export interface SpaceGrowObstacle {
   kind: 'space' | 'node'
   id: string
   name: string
+  /** How far it was from the edge that stopped (before the grow), in canvas units. */
+  distance: number
+}
+
+/** An ancestor that could not grow far enough to keep its padding around the growing Space. */
+export interface SpaceGrowParentLimit {
+  kind: 'parent'
+  id: string
+  name: string
+  /** What the ancestor would have reached. */
+  by: SpaceGrowObstacle
+}
+
+/** One side of a `grow` that got less than asked, and why. */
+export interface SpaceGrowLimit {
+  side: SpaceGrowSide
+  wanted: number
+  got: number
+  by: SpaceGrowObstacle | SpaceGrowParentLimit
 }
 
 export interface UpdateSpaceInput {
@@ -59,9 +77,9 @@ export interface UpdateSpaceResult {
   /** The boundary before and after the update; null for a Space without a stored boundary. */
   from: SpaceUpdateFrame | null
   to: SpaceUpdateFrame | null
-  /** Present when `grow` was limited on some side: what each side actually grew. */
+  /** Present with `grow`: what each side actually grew. */
   grown?: SpaceGrowSides
-  /** Present with `grown`: what stopped each limited side. */
-  growLimitedBy?: SpaceGrowBlocker[]
+  /** Present with `grow`: each side that got less than asked (empty when every side grew fully). */
+  limitedBy?: SpaceGrowLimit[]
   warnings: string[]
 }

@@ -293,6 +293,10 @@ function groupHelp(commands: Command[], path: string[]) {
     '',
     `Leaf help: ${prefix} <command> --help. More: opencove help ${(topics.length ? topics : ['errors', 'options']).join(' | ')}`,
   )
+  // A kind's own noun has no move/copy/delete verbs: the node verbs take every kind.
+  if (['note', 'task'].includes(path.join(' '))) {
+    lines.push('Move, copy, delete: opencove node move|copy|delete')
+  }
   // A noun with its own guide points to it ("opencove help terminal" is this group help).
   if (path.length === 1 && (GUIDES as readonly string[]).includes(path[0])) {
     lines.push(`Guide: opencove skill ${path[0]}`)

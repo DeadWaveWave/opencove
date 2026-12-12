@@ -206,6 +206,16 @@ const writeOutput = declaredOutput(
   { changed: true, key: 'uiFontSize', value: 20, previous: 18, effect: 'live', revision: 12 },
 )
 
+/** Above this many rows the table names the narrower reads. */
+const SETTINGS_FOOTER_ROWS = 20
+
+/** The table footer of a long settings list: the narrower reads, by words or by page. */
+function settingsFooter(count: number): string | undefined {
+  return count > SETTINGS_FOOTER_ROWS
+    ? `${count} settings · narrower: opencove settings list agent, or --section canvas`
+    : undefined
+}
+
 export const settingsCommands = [
   defineCommand({
     path: ['settings', 'list'],
@@ -245,6 +255,7 @@ export const settingsCommands = [
       listKey: 'settings',
       fields: settingFields,
       columns: ['key', 'value', 'access', 'title'],
+      tableFooter: (_value, count) => settingsFooter(count),
       examples: [
         'opencove settings list font -o table',
         '{"revision":12,"total":1,"settings":[{"key":"uiFontSize","value":18,"access":"write"}]}',

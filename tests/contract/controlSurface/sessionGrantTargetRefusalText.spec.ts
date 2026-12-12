@@ -22,6 +22,8 @@ const RAISED_BY: Record<GrantTargetRefusalKind, string[]> = {
   other_project_not_agent: ['node.update', 'node.convert', 'task.claim', 'note.append'],
   claim_for_other_agent: ['task.claim'],
   release_other_holder: ['task.release'],
+  claim_for_other_agent_not_started: ['task.claim'],
+  release_other_holder_not_started: ['task.release'],
 }
 
 const cases = (Object.keys(GRANT_TARGET_REFUSALS) as GrantTargetRefusalKind[]).flatMap(kind =>

@@ -1,3 +1,4 @@
+import type { SpaceMoveReference } from './spaceLifecycle'
 export interface BootstrapSpaceDto {
   id: string
   name: string
@@ -25,8 +26,18 @@ export interface CreateSpaceInput {
   nodeIds?: string[]
   /** Accept a wrapping rectangle that newly overlaps a sibling Space. */
   allowOverlap?: boolean
+  /** Place the new Space beside this root Space or root-canvas node; every member is moved in. */
+  near?: SpaceMoveReference
   /** Validate and report; write nothing. */
   dryRun?: boolean
+}
+
+/** The side of the anchor a Space created with `near` took; `nearest` is not adjacent. */
+export type SpaceNearSide = 'right' | 'below' | 'left' | 'above' | 'nearest'
+
+export interface SpaceCreatePlacement {
+  near: { id: string; kind: 'space' | 'node'; name: string }
+  side: SpaceNearSide
 }
 
 export interface CreateTopLevelSpaceResult extends CreateSpaceResult {
@@ -40,6 +51,8 @@ export interface CreateTopLevelSpaceResult extends CreateSpaceResult {
   movedNodeIds: string[]
   /** Spaces and loose nodes pushed out of the new Space's way, as Create Space does. */
   pushed: PushedBystander[]
+  /** Present when the input had `near`. */
+  placement?: SpaceCreatePlacement
   warnings: string[]
 }
 

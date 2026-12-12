@@ -101,24 +101,25 @@ More: opencove help output | errors | options
 
 exports[`projection help golden worktree create 1`] = `
 "Usage: opencove worktree create [--space <selector>] [options]
-Create a worktree for a space
+Give a Space its own Git worktree and branch
 
 Examples:
   opencove worktree create --base main
   opencove worktree create --space Review --branch feature/login
-  opencove worktree create --space Review --name fix-login
+  opencove worktree create --space Review --name fix/login
 
 Options:
   --space <selector>    Select the space (required outside OpenCove)
-  --name <branch>       Name of the new branch
-  --base <ref>          Branch, tag or commit to start from (default: HEAD)
-  --branch <branch>     Check out this existing branch instead
+  --name <branch>       New branch name, kept as written
+  --base <ref>          Start point (default: HEAD)
+  --branch <branch>     Use this existing branch
+  --keep-name           Keep the Space’s name
   -q, --quiet           Print only the new ID
   --project <selector>  Look up in this project
 
-Gives a Space its own Git worktree and binds the Space to it. A missing ref, or a branch another worktree has checked out, changes nothing.
+The Space takes the branch’s name unless --keep-name. A missing ref or a branch checked out elsewhere changes nothing.
 
-Result: {projectId, activeSpaceId, spaceId, spaceDirectoryPath, spaceName, worktree{path, head, branch}}
+Result: {projectId, spaceId, spaceDirectoryPath, spaceName, spaceRenamed, worktree{path, head, branch}}
 
 More: opencove help selectors | output | errors | options
 "

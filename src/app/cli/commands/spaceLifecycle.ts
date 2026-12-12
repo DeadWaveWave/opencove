@@ -33,9 +33,9 @@ async function resolveTarget(
   ctx: CommandContext,
   kind: 'space' | 'node',
   selector: string,
-): Promise<string> {
   // --project narrows every lookup of this command, as it does for --space.
-  const project = ctx.explicitOptions?.has('project') ? ctx.options.project : undefined
+  project: unknown = ctx.explicitOptions?.has('project') ? ctx.options.project : undefined,
+): Promise<string> {
   const args: CommandArgs = {
     positionals: [],
     options: { [kind]: selector, ...(project !== undefined ? { project } : {}) },
@@ -45,11 +45,18 @@ async function resolveTarget(
   return String(args.options[kind])
 }
 
-/** --near accepts a Space or a node; @self and @parent always mean nodes. */
-async function resolveNear(ctx: CommandContext, selector: string): Promise<SpaceMoveReference> {
+/**
+ * --near accepts a Space or a node; @self and @parent always mean nodes. `project` scopes the
+ * lookup (default: --project when given).
+ */
+export async function resolveNear(
+  ctx: CommandContext,
+  selector: string,
+  project?: unknown,
+): Promise<SpaceMoveReference> {
   if (selector !== '@self' && selector !== '@parent') {
     try {
-      return { kind: 'space', spaceId: await resolveTarget(ctx, 'space', selector) }
+      return { kind: 'space', spaceId: await resolveTarget(ctx, 'space', selector, project) }
     } catch (error) {
       if (!(error instanceof CliError) || error.code !== 'space.not_found') {
         throw error
@@ -57,7 +64,7 @@ async function resolveNear(ctx: CommandContext, selector: string): Promise<Space
     }
   }
   try {
-    return { kind: 'node', nodeId: await resolveTarget(ctx, 'node', selector) }
+    return { kind: 'node', nodeId: await resolveTarget(ctx, 'node', selector, project) }
   } catch (error) {
     if (error instanceof CliError && error.code === 'node.not_found') {
       throw withMessage(
@@ -203,7 +210,7 @@ export const spaceArchiveCommand = defineCommand({
   usage:
     '--space <selector> [--dry-run] [--delete-worktree] [--delete-branch] [--discard-uncommitted] [--including-self]',
   description:
-    'Archives at once; --dry-run first lists the Spaces, nodes, sessions and worktrees in scope, what would be lost and which flags the real run needs. Every session inside stops and the nodes leave the canvas; the record can be reviewed in the app but not restored. Worktrees and branches stay unless --delete-worktree / --delete-branch.',
+    'Archives at once; --dry-run first lists what is in scope, what would be lost and flags the real run needs. Nodes leave the canvas (saved: in the record the app shows, never restored). Sessions stop unless kept (managed Claude). Worktrees and branches stay without --delete-worktree / --delete-branch (worktree archive removes only the worktree).',
   connect: true,
   mutation: true,
   operation: 'space.archive',

@@ -1,6 +1,8 @@
 import type { AgentRunSnapshot } from '../../../shared/contracts/dto/agentRunState'
 import type { ListSpacesResult } from '../../../shared/contracts/dto'
 import type { CanvasNodeSummaryDto } from '../../../shared/contracts/dto/nodeControl'
+import { shellWord } from '../core/shellWord'
+import { displayWidth, padEndDisplay, truncateDisplay } from '../core/displayWidth'
 
 type Frame = { x: number; y: number; width: number; height: number }
 export interface TreeNode {
@@ -13,6 +15,8 @@ export interface TreeNode {
   /** Terminal nodes only: the recorded exit code and the command the terminal was created with. */
   exitCode?: number | null
   command?: string | null
+  /** Terminal nodes only: ended by terminal stop (the run record); absent otherwise. */
+  stopped?: true
   frame: Frame
   isSelf: boolean
 }
@@ -34,10 +38,13 @@ export interface TreeResult {
   spaces: TreeSpace[]
   rootNodeCount: number
   rootNodes?: TreeNode[]
+  /** Only when other projects exist. */
+  otherProjects?: { id: string; name: string }[]
 }
 export interface TreeInput {
   project: { id: string; name: string; path: string }
   projectIds: string[]
+  otherProjects?: { id: string; name: string }[]
   spaces: ListSpacesResult['spaces']
   nodes: CanvasNodeSummaryDto[]
   agents: AgentRunSnapshot[]
@@ -81,14 +88,13 @@ function shortIds(ids: string[]): Map<string, string> {
   return result
 }
 
-/** Untrusted text: one line, no control characters, bounded length. */
+/** Untrusted text: one line, no control characters, at most `limit` terminal columns. */
 function oneLine(value: string, limit = MAX_TEXT): string {
   const text = value
     .replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ')
     .replace(/\s+/gu, ' ')
     .trim()
-  const chars = Array.from(text)
-  return chars.length > limit ? chars.slice(0, limit - 1).join('') + '…' : text
+  return truncateDisplay(text, limit)
 }
 
 const readingOrder = (a: { frame: Frame }, b: { frame: Frame }) =>
@@ -117,7 +123,11 @@ export function buildTree(input: TreeInput): TreeResult {
       state,
       provider: snapshot && node.kind in STATE_RULES ? snapshot.provider : null,
       ...(node.terminal
-        ? { exitCode: node.terminal.exitCode, command: node.terminal.command }
+        ? {
+            exitCode: node.terminal.exitCode,
+            command: node.terminal.command,
+            ...(node.terminal.stopped ? { stopped: true as const } : {}),
+          }
         : {}),
       frame: node.frame,
       isSelf: input.selfNodeId !== null && node.id === input.selfNodeId,
@@ -159,16 +169,43 @@ export function buildTree(input: TreeInput): TreeResult {
     spaces: top.map(space => toSpace(space, 1)),
     rootNodeCount: rootNodes.length,
     ...(depth > 1 ? { rootNodes } : {}),
+    ...(input.otherProjects?.length ? { otherProjects: input.otherProjects } : {}),
   }
+}
+
+/** Projects named in the text footer; the rest are counted. */
+const OTHER_PROJECTS_SHOWN = 3
+
+/** One line naming the other projects and the command that shows each. */
+function otherProjectsLine(tree: TreeResult): string[] {
+  const others = tree.otherProjects ?? []
+  if (!others.length) {
+    return []
+  }
+  const named = others.slice(0, OTHER_PROJECTS_SHOWN).map(other => {
+    const unique = others.filter(candidate => candidate.name === other.name).length === 1
+    const selector = unique && other.name !== tree.project.name ? other.name : other.id
+    return `${oneLine(other.name)} (opencove tree --project ${shellWord(selector)})`
+  })
+  const rest = others.length - named.length
+  return [
+    `Other projects: ${named.join(', ')}${rest ? `; +${rest} more: opencove project list` : ''}`,
+  ]
 }
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 const counts = (container: { nodeCount: number; spaceCount: number }) =>
   `(${[plural(container.nodeCount, 'node'), ...(container.spaceCount ? [plural(container.spaceCount, 'space')] : [])].join(', ')})`
 
-/** State column text: terminals read "running" or "exited 3"; an unknown terminal shows nothing. */
+/**
+ * State column text: terminals read "running", "exited 3", or "stopped" when terminal stop ended
+ * them; an unknown terminal shows nothing.
+ */
 function stateText(node: TreeNode): string {
   if (node.command !== undefined) {
+    if (node.state === 'exited' && node.stopped) {
+      return 'stopped'
+    }
     if (node.state === 'exited') {
       return typeof node.exitCode === 'number' ? `exited ${node.exitCode}` : 'exited'
     }
@@ -191,16 +228,9 @@ function nodeRows(nodes: TreeNode[]): string[] {
       .filter(Boolean)
       .join('  '),
   }))
-  const widths = [0, 1, 2, 3].map(i =>
-    Math.max(...rows.map(row => Array.from(row.cells[i]).length)),
-  )
+  const widths = [0, 1, 2, 3].map(i => Math.max(...rows.map(row => displayWidth(row.cells[i]))))
   return rows.map(row =>
-    [
-      ...row.cells.map((cell, i) => cell + ' '.repeat(widths[i] - Array.from(cell).length)),
-      row.tail,
-    ]
-      .join('  ')
-      .trimEnd(),
+    [...row.cells.map((cell, i) => padEndDisplay(cell, widths[i])), row.tail].join('  ').trimEnd(),
   )
 }
 
@@ -240,10 +270,11 @@ function collapsedText(tree: TreeResult, rows: number): string {
   }
   walk(tree.spaces, tree.project.path, '')
   if (tree.rootNodeCount) {
-    lines.push(`root canvas  ${counts({ nodeCount: tree.rootNodeCount, spaceCount: 0 })}`)
+    lines.push(`(not in a Space)  ${counts({ nodeCount: tree.rootNodeCount, spaceCount: 0 })}`)
   }
   lines.push(
     `${rows} rows: showing counts only. Add --full for every node, or --space <selector> for one Space.`,
+    ...otherProjectsLine(tree),
   )
   return lines.join('\n') + '\n'
 }
@@ -284,12 +315,13 @@ export function treeText(tree: TreeResult, options: { full?: boolean } = {}): st
   children(tree.spaces, undefined, tree.project.path, '')
   if (tree.rootNodeCount) {
     lines.push(
-      'root canvas' +
+      '(not in a Space)' +
         (tree.rootNodes ? '' : `  ${counts({ nodeCount: tree.rootNodeCount, spaceCount: 0 })}`),
     )
     if (tree.rootNodes) {
       children([], tree.rootNodes, '', '')
     }
   }
+  lines.push(...otherProjectsLine(tree))
   return lines.join('\n') + '\n'
 }

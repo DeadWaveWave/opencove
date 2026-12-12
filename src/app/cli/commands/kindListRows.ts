@@ -110,3 +110,20 @@ export function compactList(kind: ListedKind, listKey: string, result: Envelope,
 
 /** One sentence every kind list help states about its row shape. */
 export const FULL_ROWS_HELP = 'Rows are compact; --full, --fields and -o table read full node rows.'
+
+/** note list's row sentence: where the whole text is, since a preview is only the first line. */
+export const NOTE_ROWS_HELP =
+  'Whole notes: --fields id,title,data.text (or note get). --full and -o table read full rows.'
+
+/** A table footer line when a preview is shorter than its note: a preview is not the note. */
+export function notePreviewFooter(value: unknown): string | undefined {
+  const nodes = (value as { nodes?: Array<{ data?: { preview?: unknown; chars?: unknown } }> })
+    ?.nodes
+  const cut = (nodes ?? []).some(
+    ({ data }) =>
+      typeof data?.preview === 'string' &&
+      typeof data.chars === 'number' &&
+      data.preview.length < data.chars,
+  )
+  return cut ? 'Previews are first lines; whole text: opencove note get <note>' : undefined
+}

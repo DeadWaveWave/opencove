@@ -133,7 +133,10 @@ function snapshotNode(node: NodeControlNode): Snapshot | null {
   }
 }
 
-function snapshotSpace(space: ArchiveSpace): NormalizedPersistedSpaceArchiveSpaceSnapshot {
+function snapshotSpace(
+  space: ArchiveSpace,
+  isNode: (id: string) => boolean,
+): NormalizedPersistedSpaceArchiveSpaceSnapshot {
   return {
     id: space.id,
     name: space.name,
@@ -142,9 +145,16 @@ function snapshotSpace(space: ArchiveSpace): NormalizedPersistedSpaceArchiveSpac
     parentSpaceId: space.parentSpaceId ?? null,
     boundary: space.boundary ?? null,
     labelColor: space.labelColor,
-    nodeIds: [...space.nodeIds],
+    // Members that are nodes in this snapshot, as the GUI's own state has them (it drops
+    // dangling ids on load): a dangling id would read as a window closed without a snapshot.
+    nodeIds: space.nodeIds.filter(isNode),
     rect: space.rect,
   }
+}
+
+/** Whether the archive record saves this node (the archive window can restore it). */
+export function isSavedInSpaceArchiveRecord(node: NodeControlNode): boolean {
+  return snapshotNode(node) !== null
 }
 
 /**
@@ -173,7 +183,7 @@ export function buildWorkerSpaceArchiveRecord(options: {
       labelColor: target.labelColor,
       rect: target.rect,
     },
-    spaces: options.spaces.map(snapshotSpace),
+    spaces: options.spaces.map(space => snapshotSpace(space, id => nodeById.has(id))),
     nodes: nodeIds
       .map(id => nodeById.get(id))
       .filter((node): node is NodeControlNode => node !== undefined)

@@ -30,7 +30,9 @@ import type {
 } from '../../../shared/contracts/dto/nodeControl'
 import { filterByTitle, nodeListScope, titleFilterOption } from './listScope'
 import { canvasFocusOutput } from './outputContracts'
+import { withDetailFields } from '../core/nodeFields'
 import {
+  nodeDetailFields,
   nodeListOutput,
   nodeGetOutput,
   nodeKindOutput,
@@ -184,6 +186,7 @@ export const nodeLocatorOptions: Record<string, OptionSpec> = {
   'root-canvas': rootCanvasOption,
 }
 const kinds = ['note', 'task', 'website', 'agent', 'terminal'] as const
+const NO_WINDOW_MESSAGE = 'No OpenCove window shows this project; nothing was focused.'
 export const nodeCommands = [
   defineCommand({
     path: ['node', 'list'],
@@ -231,7 +234,25 @@ export const nodeCommands = [
         { kind: input.kind, spawnedByNodeId: input.spawnedByNodeId, rootCanvas },
         keep,
       )
-      return { ...result, ...scoped, nodes: await nodeAgentMetadata(nodes, ctx, result) }
+      const rows = await nodeAgentMetadata(nodes, ctx, result)
+      const detailed = await withDetailFields(ctx, rows, {
+        ...nodeListOutput,
+        detailFields: nodeDetailFields,
+      })
+      return {
+        ...result,
+        ...scoped,
+        nodes: detailed.nodes,
+        ...(detailed.unavailable.length
+          ? {
+              warnings: [
+                ...((result as { warnings?: string[] }).warnings ?? []),
+                'detail_unavailable',
+              ],
+              detailUnavailable: detailed.unavailable,
+            }
+          : {}),
+      }
     },
   }),
   defineCommand({
@@ -520,6 +541,19 @@ export const nodeCommands = [
       buildInput: ({ options: o }) => ({
         target: kind === 'node' ? { kind, nodeId: o.node } : { kind, locator: locator(o, true) },
       }),
+      async execute(ctx) {
+        const result = (await ctx.invoke('canvas.focus', ctx.input)) as {
+          deliveredClientCount?: number
+        }
+        const unseen = result.deliveredClientCount === 0
+        if (unseen) {
+          ctx.io.stderr.write(`Notice: ${NO_WINDOW_MESSAGE}\n`)
+        }
+        return {
+          ...result,
+          warnings: unseen ? [{ code: 'no_window', message: NO_WINDOW_MESSAGE }] : [],
+        }
+      },
     }),
   ),
 ]

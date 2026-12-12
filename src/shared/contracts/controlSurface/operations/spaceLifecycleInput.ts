@@ -1,5 +1,9 @@
 import * as z from 'zod'
-import type { ArchiveSpaceInput, MoveSpaceInput } from '../../dto/spaceLifecycle'
+import type {
+  ArchiveSpaceInput,
+  MoveSpaceInput,
+  SpaceMoveReference,
+} from '../../dto/spaceLifecycle'
 import { createAppError } from '../../../errors/appError'
 
 function invalid(debugMessage: string): never {
@@ -25,6 +29,19 @@ const spaceRef = z.strictObject({
   spaceId: z.string().describe('Space identifier'),
 })
 
+/** A Space or node to place a Space beside (`space move --near`, `space create --near`). */
+export const spaceNearReference = z.union([
+  spaceRef,
+  z.strictObject({ kind: z.literal('node'), nodeId: z.string().describe('Node identifier') }),
+])
+
+/** Trims the reference's id; a blank id is invalid input. */
+export function normalizeSpaceNearReference(near: SpaceMoveReference, field = 'near') {
+  return near.kind === 'space'
+    ? { kind: 'space' as const, spaceId: requiredId(near.spaceId, `${field}.spaceId`) }
+    : { kind: 'node' as const, nodeId: requiredId(near.nodeId, `${field}.nodeId`) }
+}
+
 export const spaceMoveInput = z.strictObject({
   spaceId: z.string().describe('Identifier of the space to move with everything in it'),
   position: z
@@ -41,13 +58,7 @@ export const spaceMoveInput = z.strictObject({
     })
     .optional()
     .describe('Relative offset; contents keep their offsets'),
-  near: z
-    .union([
-      spaceRef,
-      z.strictObject({ kind: z.literal('node'), nodeId: z.string().describe('Node identifier') }),
-    ])
-    .optional()
-    .describe('Place next to another space or node'),
+  near: spaceNearReference.optional().describe('Place next to another space or node'),
   to: z
     .union([spaceRef, z.strictObject({ kind: z.literal('root') })])
     .optional()
@@ -74,12 +85,7 @@ export function normalizeSpaceMoveInput(input: MoveSpaceInput): MoveSpaceInput {
     finite([input.by.dx, input.by.dy], 'by')
   }
   const spaceId = requiredId(input.spaceId, 'spaceId')
-  const near =
-    input.near?.kind === 'space'
-      ? { kind: 'space' as const, spaceId: requiredId(input.near.spaceId, 'near.spaceId') }
-      : input.near?.kind === 'node'
-        ? { kind: 'node' as const, nodeId: requiredId(input.near.nodeId, 'near.nodeId') }
-        : undefined
+  const near = input.near ? normalizeSpaceNearReference(input.near) : undefined
   const to =
     input.to?.kind === 'space'
       ? { kind: 'space' as const, spaceId: requiredId(input.to.spaceId, 'to.spaceId') }

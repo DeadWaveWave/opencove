@@ -8,6 +8,7 @@ const retryableReasons: Readonly<Record<string, readonly string[]>> = {
   'worker.unavailable': ['connection_refused'],
   'transport.timeout': ['read_timeout'],
   'agent.wait_timeout': ['wait_timeout'],
+  'terminal.wait_timeout': ['wait_timeout'],
 }
 
 const workerRetryable = Symbol('workerRetryable')

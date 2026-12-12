@@ -47,3 +47,29 @@ export function alive(pid: number): boolean {
     throw error
   }
 }
+
+/**
+ * The processes started since `before` that stay: sampled until three samples in a row agree.
+ * The Worker also runs helpers for a moment (git, a shell's start-up child); a census taken while
+ * one runs would count it as the session's own process, and it ends by itself.
+ */
+export async function settledNewProcesses(
+  liveProcesses: () => Promise<number[]>,
+  before: ReadonlySet<number>,
+): Promise<number[]> {
+  const deadline = Date.now() + 15_000
+  let agreeing = 0
+  let previous = ''
+  for (;;) {
+    // eslint-disable-next-line no-await-in-loop -- Each sample is compared with the one before it.
+    const current = (await liveProcesses()).filter(pid => !before.has(pid)).sort((a, b) => a - b)
+    const key = current.join(',')
+    agreeing = current.length > 0 && key === previous ? agreeing + 1 : 0
+    if (agreeing >= 2 || Date.now() > deadline) {
+      return current
+    }
+    previous = key
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise(resolve => setTimeout(resolve, 250))
+  }
+}

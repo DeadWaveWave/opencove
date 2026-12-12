@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { grantTargetRefusalDetails } from '../../../src/shared/errors/grantTargetRefusal'
 import { run } from '../../../src/app/cli/core/run'
 import { identityFixture, who } from './cliIdentity.helpers'
+import { cursorOfForTests } from '../../../src/app/cli/commands/terminalRun'
 
 const ID = '11111111-2222-4333-8444-555555555555'
 const STARTED = '2026-01-01T10:00:00.000Z'
@@ -338,6 +339,65 @@ describe('terminal wait', () => {
     })
   })
 
+  it('matches a line printed before the wait began and says so on stderr', async () => {
+    const f = fixture({
+      nodeGets: [running],
+      handlers: {
+        'session.presentationSnapshot': () => snapshot('$ npm run dev\r\nListening on 3000\r\n'),
+      },
+    })
+    let stderr = ''
+    f.io.stderr = { write: (text: string) => void (stderr += text) }
+    expect(await run(['terminal', 'wait', '--node', ID, '--until', 'output:Listening'], f.io)).toBe(
+      0,
+    )
+    expect(JSON.parse(f.out())).toMatchObject({
+      matched: 'Listening on 3000',
+      alreadyPrinted: true,
+    })
+    expect(stderr).toBe('Matched a line printed before this wait began.\n')
+  })
+
+  it('--after counts only later lines, and its timeout continues from the lines it read', async () => {
+    const f = fixture({
+      nodeGets: [running],
+      handlers: {
+        'session.presentationSnapshot': () => snapshot('Listening on 3000\r\nstopped\r\n'),
+      },
+    })
+    const cursor = cursorOfForTests(['Listening on 3000'])
+    const argv = [
+      'terminal',
+      'wait',
+      '--node',
+      ID,
+      '--until',
+      'output:Listening',
+      '--after',
+      cursor,
+    ]
+    expect(await run([...argv, '--timeout', '300ms', '-o', 'json'], f.io)).toBe(124)
+    const later = cursorOfForTests(['Listening on 3000', 'stopped'])
+    expect(f.error()).toMatchObject({
+      code: 'terminal.wait_timeout',
+      message: expect.stringContaining('No line matched Listening.'),
+      next: [`opencove terminal wait --node ${ID} --until output:Listening --after ${later}`],
+      details: { outputTail: ['Listening on 3000', 'stopped'] },
+    })
+  })
+
+  it('refuses an unreadable --after cursor and --after without an output wait', async () => {
+    expect(
+      await run(
+        ['terminal', 'wait', '--node', ID, '--until', 'output:x', '--after', 'line 3'],
+        fixture({}).io,
+      ),
+    ).toBe(2)
+    expect(
+      await run(['terminal', 'wait', '--node', ID, '--after', '3-0000abcd'], fixture({}).io),
+    ).toBe(2)
+  })
+
   it('rejects an invalid --until', async () => {
     expect(
       await run(['terminal', 'wait', '--node', ID, '--until', 'output:('], fixture({}).io),
@@ -380,6 +440,29 @@ describe('terminal list, get and read', () => {
         },
       ],
     })
+  })
+
+  it('--spawned-by lists the terminals that node started, across its project', async () => {
+    const mine = { ...exited(0), id: 'mine', title: 'Build', spawnedBy: who.nodeId }
+    const f = fixture({
+      handlers: {
+        'node.list': () => ({ projectId: who.projectId, spaceId: null, nodes: [mine] }),
+      },
+    })
+    expect(await run(['terminal', 'list', '--spawned-by', '@self'], f.io)).toBe(0)
+    expect(f.requests.find(r => r.id === 'node.list')?.payload).toEqual({
+      kind: 'terminal',
+      projectId: who.projectId,
+      spawnedByNodeId: who.nodeId,
+    })
+    expect(JSON.parse(f.out()).terminals.map((row: { id: string }) => row.id)).toEqual(['mine'])
+    const g = fixture({
+      handlers: {
+        'node.list': () => ({ projectId: who.projectId, spaceId: null, nodes: [mine] }),
+      },
+    })
+    expect(await run(['terminal', 'list', '--fields', 'id,spawnedBy'], g.io)).toBe(0)
+    expect(JSON.parse(g.out()).terminals).toEqual([{ id: 'mine', spawnedBy: who.nodeId }])
   })
 
   it('reports exit 5 when the Worker lists terminals without run state', async () => {
@@ -482,6 +565,129 @@ describe('terminal send', () => {
     expect(await run(['terminal', 'send', '--node', ID, '--text', 'x', '-o', 'json'], f.io)).toBe(1)
     expect(f.error().hint).toContain('agent prompt')
     expect(f.error().next).toEqual([`opencove agent get --node ${ID}`])
+  })
+
+  it('--until reads the screen before typing: only a line printed after the send matches', async () => {
+    const f = fixture({
+      nodeGets: [running],
+      handlers: {
+        'terminal.send': payload => ({ nodeId: payload.nodeId, sessionId: 'session-1' }),
+        'session.presentationSnapshot': (_payload, call) =>
+          snapshot(
+            [
+              'Tests 1 passed\r\n',
+              'Tests 1 passed\r\npnpm test\r\n',
+              'Tests 1 passed\r\npnpm test\r\nTests 2 passed\r\n',
+            ][Math.min(call, 2)],
+          ),
+      },
+    })
+    const argv = ['terminal', 'send', '--node', ID, '--text', 'pnpm test', '--enter']
+    expect(await run([...argv, '--until', 'output:Tests \\d+ passed'], f.io)).toBe(0)
+    const ids = f.requests.map(r => r.id)
+    expect(ids.indexOf('session.presentationSnapshot')).toBeLessThan(ids.indexOf('terminal.send'))
+    expect(JSON.parse(f.out())).toMatchObject({
+      changed: true,
+      nodeId: ID,
+      sessionId: 'session-1',
+      bytes: 10,
+      warnings: [],
+      state: 'running',
+      matched: 'Tests 2 passed',
+    })
+    expect(JSON.parse(f.out())).not.toHaveProperty('alreadyPrinted')
+  })
+
+  it('--until times out with 124, says the text was typed and continues after the read lines', async () => {
+    const f = fixture({
+      nodeGets: [running],
+      handlers: {
+        'terminal.send': payload => ({ nodeId: payload.nodeId, sessionId: 'session-1' }),
+        'session.presentationSnapshot': (_payload, call) =>
+          snapshot(call === 0 ? 'Tests 1 passed\r\n' : 'Tests 1 passed\r\npnpm test\r\n'),
+      },
+    })
+    const argv = ['terminal', 'send', '--node', ID, '--text', 'pnpm test', '--enter']
+    expect(
+      await run([...argv, '--until', 'output:Tests', '--timeout', '300ms', '-o', 'json'], f.io),
+    ).toBe(124)
+    const cursor = cursorOfForTests(['Tests 1 passed', 'pnpm test'])
+    expect(f.error()).toMatchObject({
+      code: 'terminal.wait_timeout',
+      message: expect.stringContaining('The text was typed; the terminal keeps running.'),
+      next: [`opencove terminal wait --node ${ID} --until output:Tests --after ${cursor}`],
+    })
+    expect(f.calls('terminal.send')).toBe(1)
+  })
+
+  it('refuses --until exit and --timeout without --until before sending', async () => {
+    const f = fixture({ nodeGets: [running] })
+    const argv = ['terminal', 'send', '--node', ID, '--text', 'pnpm test', '--enter']
+    expect(await run([...argv, '--until', 'exit', '-o', 'json'], f.io)).toBe(2)
+    expect(f.error().message).toContain('would wait for the shell itself')
+    expect(f.error().next).toEqual([
+      `opencove terminal send --node ${ID} --text 'pnpm test; echo done' --enter --until 'output:^done$'`,
+    ])
+    expect(await run([...argv, '--timeout', '5s'], f.io)).toBe(2)
+    expect(f.calls('terminal.send')).toBe(0)
+  })
+
+  it('waits for nothing after a refused send', async () => {
+    const f = fixture({
+      nodeGets: [running],
+      handlers: {
+        'terminal.send': () =>
+          failure(200, {
+            code: 'node.unsupported_operation',
+            debugMessage: 'This terminal is running an agent.',
+            details: { refusal: 'hosts_agent', message: 'This terminal is running an agent.' },
+          }),
+        'session.presentationSnapshot': () => snapshot('$\r\n'),
+      },
+    })
+    const argv = ['terminal', 'send', '--node', ID, '--text', 'x', '--until', 'output:x']
+    expect(await run([...argv, '-o', 'json'], f.io)).toBe(1)
+    expect(f.error().next).toEqual([`opencove agent get --node ${ID}`])
+    const ids = f.requests.map(r => r.id)
+    expect(ids.slice(ids.indexOf('terminal.send') + 1)).toEqual([])
+  })
+
+  it('--until refuses before typing when this Worker keeps no run record for the terminal', async () => {
+    const f = fixture({ nodeGets: [{ ...running, terminal: undefined }] })
+    const argv = ['terminal', 'send', '--node', ID, '--text', "it's", '--enter']
+    expect(await run([...argv, '--until', 'output:done', '-o', 'json'], f.io)).toBe(5)
+    expect(f.error()).toMatchObject({
+      code: 'cli.unsupported',
+      message: expect.stringContaining('Nothing was typed.'),
+      next: [`opencove terminal send --node ${ID} --text "it's" --enter`],
+      retryable: false,
+    })
+    expect(f.calls('terminal.send')).toBe(0)
+    const keys = fixture({ nodeGets: [{ ...running, terminal: undefined }] })
+    const pressed = ['terminal', 'send', '--node', ID, '--keys', 'up,enter', '--until', 'output:x']
+    expect(await run([...pressed, '-o', 'json'], keys.io)).toBe(5)
+    expect(keys.error().next).toEqual([`opencove terminal send --node ${ID} --keys up,enter`])
+    expect(keys.calls('terminal.send')).toBe(0)
+  })
+
+  it('a timed-out wait after typing is not retryable; the wait it names is', async () => {
+    const f = fixture({
+      nodeGets: [running],
+      handlers: {
+        'terminal.send': payload => ({ nodeId: payload.nodeId, sessionId: 'session-1' }),
+        'session.presentationSnapshot': () => snapshot('$ \r\n'),
+      },
+    })
+    const argv = ['terminal', 'send', '--node', ID, '--text', 'pnpm test', '--enter']
+    expect(
+      await run([...argv, '--until', 'output:Tests', '--timeout', '300ms', '-o', 'json'], f.io),
+    ).toBe(124)
+    expect(f.error()).toMatchObject({ code: 'terminal.wait_timeout', retryable: false })
+    const wait = fixture({ nodeGets: [running] })
+    expect(
+      await run(['terminal', 'wait', '--node', ID, '--timeout', '300ms', '-o', 'json'], wait.io),
+    ).toBe(124)
+    expect(wait.error()).toMatchObject({ code: 'terminal.wait_timeout', retryable: true })
   })
 
   it('rejects unknown keys and missing input before sending', async () => {

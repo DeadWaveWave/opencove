@@ -40,6 +40,33 @@ it('navigates a website selected by name with the address as the positional argu
   expect(JSON.parse(f.out())).toEqual(liveView)
 })
 
+it.each([
+  [['website', 'navigate', '--node', 'Preview', '--url', 'https://example.com/']],
+  [['website', 'navigate', 'Preview', '--url', 'https://example.com/']],
+  [['website', 'navigate', '--url', 'https://example.com/', '--node', 'Preview']],
+])('takes the address as --url like node create website: %j', async argv => {
+  const f = fixture()
+  expect(await run(argv, f.io)).toBe(0)
+  expect(f.requests.find(r => r.id === 'website.navigate')?.payload).toEqual({
+    nodeId: website.id,
+    url: 'https://example.com/',
+  })
+})
+
+it('refuses the address given twice, before sending anything', async () => {
+  const f = fixture()
+  expect(
+    await run(
+      ['website', 'navigate', 'Preview', 'https://example.com/a', '--url', 'https://example.com/b'],
+      f.io,
+    ),
+  ).toBe(2)
+  // The shared bare-word rule answers: --url filled the url slot, so the word is one too many.
+  expect(f.error().message).toContain('"https://example.com/a" is one too many')
+  expect(f.error().next).toEqual(['opencove website navigate Preview --url https://example.com/b'])
+  expect(f.requests.some(r => r.id.startsWith('website.'))).toBe(false)
+})
+
 it('requires the address and the node before sending anything', async () => {
   const f = fixture()
   expect(await run(['website', 'navigate', '--node', 'Preview'], f.io)).toBe(2)

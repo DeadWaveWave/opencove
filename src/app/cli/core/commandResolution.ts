@@ -4,6 +4,7 @@ import { pluralOf, positionalSelector, redirectFor, type RedirectTarget } from '
 import { shellWord } from './shellWord'
 import { plausibleNames } from './suggestions'
 import { globals } from './args'
+import { getControlSurfaceOperation } from '../../../shared/contracts/controlSurface/operations'
 
 /**
  * The command a word list names: the longest command path that prefixes the words. A command
@@ -17,7 +18,7 @@ export function resolveCommandPath(
   let best: Command | undefined
   for (const command of commands) {
     if (
-      command.path.length <= words.length &&
+      command.path.length < words.length + (command.wordRequired ? 0 : 1) &&
       command.path.every((part, i) => words[i] === part) &&
       (!best || command.path.length > best.path.length)
     ) {
@@ -139,6 +140,16 @@ export function targetCommand(
   args: LooseArgs,
   target: Pick<RedirectTarget, 'from' | 'needs' | 'fixed' | 'joinWords' | 'keepAccepted'> = {},
 ): string | undefined {
+  const words = targetWords(command, args, target)
+  return words && commandLine(words)
+}
+
+/** targetCommand's words, unquoted: the argv the built command runs as. */
+function targetWords(
+  command: Command,
+  args: LooseArgs,
+  target: Pick<RedirectTarget, 'from' | 'needs' | 'fixed' | 'joinWords' | 'keepAccepted'>,
+): string[] | undefined {
   if (args.unreadable) {
     return undefined
   }
@@ -242,11 +253,9 @@ export function targetCommand(
   }
   const fixed = target.fixed ?? []
   const dash = free.findIndex(word => word.startsWith('-'))
-  return commandLine(
-    dash === -1
-      ? [...command.path, ...free, ...flags, ...fixed]
-      : [...command.path, ...flags, ...fixed, ...free.slice(0, dash), '--', ...free.slice(dash)],
-  )
+  return dash === -1
+    ? [...command.path, ...free, ...flags, ...fixed]
+    : [...command.path, ...flags, ...fixed, ...free.slice(0, dash), '--', ...free.slice(dash)]
 }
 
 /**
@@ -357,10 +366,18 @@ function targetOf(commands: readonly Command[], path: readonly string[]): Comman
 }
 
 /** The next commands for redirect targets: built from the caller's words, removals previewed. */
+const NO_WORDS: LooseArgs = { options: {}, negated: new Set(), positionals: [] }
+
 function nextLines(
   commands: readonly Command[],
   targets: readonly RedirectTarget[],
   loose: LooseArgs,
+  /**
+   * An answer's target is only where to look next, so the caller's words are not carried: they
+   * were meant for the command that does not exist ("node restore --node X" names the deleted
+   * node, while activity list --node names the caller).
+   */
+  answer?: true,
 ): string[] {
   return targets
     .filter(target => target.when?.(loose) ?? true)
@@ -371,7 +388,7 @@ function nextLines(
         return [help]
       }
       if (!removesWithPreview(command)) {
-        return [targetCommand(command, loose, target) ?? help]
+        return [targetCommand(command, answer ? NO_WORDS : loose, target) ?? help]
       }
       // A guessed verb never hands back a removal first: the preview, then the command itself.
       const fixed = (target.fixed ?? []).filter(word => word !== '--dry-run')
@@ -387,8 +404,9 @@ function redirectError(
   message: string,
   targets: readonly RedirectTarget[],
   loose: LooseArgs,
+  answer?: true,
 ): CliError {
-  return usageRedirect(guess, message, nextLines(commands, targets, loose))
+  return usageRedirect(guess, message, nextLines(commands, targets, loose, answer))
 }
 
 function usageRedirect(guess: readonly string[], message: string, next: readonly string[]) {
@@ -520,6 +538,7 @@ export function unknownCommandError(
         `${reordered.rule} ${continued(match.redirect.message)}`,
         match.redirect.targets,
         args(length),
+        match.redirect.answer,
       )
     }
     const group = reordered.words.slice(0, 2)
@@ -539,6 +558,7 @@ export function unknownCommandError(
       match.redirect.message,
       match.redirect.targets,
       args(match.guess.length),
+      match.redirect.answer,
     )
   }
   const answers = bareVerbAnswers(commands, words)
@@ -624,4 +644,89 @@ export function unknownCommandError(
     undefined,
     [nearest ? `${commandLine(nearest.split(' '))} --help` : `${groupLine} --help`],
   )
+}
+
+/** A guessed line that names exactly one command, run as that command. */
+export interface GuessedCommand {
+  /** The argv the command runs with. */
+  argv: string[]
+  path: readonly string[]
+  /** The words the caller typed for the command. */
+  typed: readonly string[]
+}
+
+/**
+ * A guess may run only a command that provably reads, so a wrong guess costs nothing: its one
+ * operation is a query, or it has none and declares `readOnly`. Never the default: "api call"
+ * has no operation of its own and sends any operation, writes included.
+ */
+export function guessMayRun(command: Command): boolean {
+  if (command.mutation || command.stream || command.path[0] === 'events') {
+    return false
+  }
+  return command.operation !== undefined
+    ? getControlSurfaceOperation(command.operation)?.kind === 'query'
+    : command.readOnly === true
+}
+
+/**
+ * The one command a line that names no command means, when running it can change nothing: a
+ * redirect or verb synonym whose single target only reads ("task show X" is "task get X"), or a
+ * target-kind group whose option names the kind ("canvas focus --node X"). The rest of the line
+ * must carry over as written. Anything else (a write, several candidates, words that do not
+ * carry, a redirect whose message is the answer) is undefined and answered by unknownCommandError.
+ */
+export function guessedCommand(
+  commands: readonly Command[],
+  words: readonly string[],
+  args: (pathLength: number) => LooseArgs,
+  globalNames: ReadonlySet<string>,
+): GuessedCommand | undefined {
+  const single = (
+    typed: readonly string[],
+    targets: readonly RedirectTarget[],
+    loose: LooseArgs,
+  ): GuessedCommand | undefined => {
+    const live = targets.filter(target => target.when?.(loose) ?? true)
+    const command = live.length === 1 ? targetOf(commands, live[0].path) : undefined
+    if (!command?.path.length || !guessMayRun(command)) {
+      return undefined
+    }
+    const argv = targetWords(command, loose, live[0])
+    return argv && { argv, path: command.path, typed }
+  }
+  const reordered = reorderedGuess(commands, words)
+  if (reordered) {
+    const command = resolveCommandPath(commands, reordered.words)
+    const match = redirectFor(commands, reordered.words)
+    const length = command?.path.length ?? match?.guess.length ?? 2
+    const typed = words.slice(0, length)
+    if (command) {
+      return single(typed, [{ path: command.path, ...positionalSelector(command) }], args(length))
+    }
+    return match && !match.redirect.answer
+      ? single(typed, match.redirect.targets, args(length))
+      : undefined
+  }
+  const match = redirectFor(commands, words)
+  if (match) {
+    return match.redirect.answer
+      ? undefined
+      : single(match.guess, match.redirect.targets, args(match.guess.length))
+  }
+  const depth = knownGroupDepth(commands, words)
+  const group = words.slice(0, depth)
+  if (depth === 0 || depth !== words.length || !targetKinds(commands, group).length) {
+    return undefined
+  }
+  // "canvas focus --node X": the option given names the kind, so the command is not a guess.
+  const loose = args(depth)
+  const given = [...Object.keys(loose.options), ...loose.negated].filter(
+    name => !globalNames.has(name),
+  )
+  const kinds = targetKinds(commands, group).filter(kind => given.includes(kind))
+  const command = kinds.length === 1 ? targetOf(commands, [...group, kinds[0]]) : undefined
+  // canvas.focus moves a window's view; it writes no data, so the group runs it as a read.
+  const argv = command && !command.mutation ? targetWords(command, loose, {}) : undefined
+  return command && argv ? { argv, path: command.path, typed: group } : undefined
 }

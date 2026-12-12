@@ -2,12 +2,19 @@ import type { AgentRunSnapshot } from '../../../shared/contracts/dto/agentRunSta
 import { spawnRecoveryAction } from '../../../shared/errors/agentSpawnError'
 import type { CommandContext, TextOutputContext } from '../core/command'
 import type { CallerIdentity } from '../core/identity'
-import { callerIdentity, identityText, lineageQuotaSummary } from '../core/identity'
+import { callerAccess, callerIdentity, identityText, lineageQuotaSummary } from '../core/identity'
 import { CliError } from '../core/errors'
 import { safeTerminalText } from '../core/errorPresentation'
 import { shellWord } from '../core/shellWord'
 
+/** whoami's result: the identity, what its level allows, and with --tree the occupants. */
 export async function whoamiTree(ctx: CommandContext) {
+  const result = await identityWithTree(ctx)
+  const access = callerAccess(result)
+  return access ? { ...result, access } : result
+}
+
+async function identityWithTree(ctx: CommandContext) {
   const identity = ctx.options.tree
     ? callerIdentity(await ctx.invoke('system.whoami', { includeTree: true }), true)
     : await ctx.whoami()

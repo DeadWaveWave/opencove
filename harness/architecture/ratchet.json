@@ -148,7 +148,7 @@
     "src/app/main/controlSurface/handlers/topologyHandlers.ts": 1,
     "src/app/main/controlSurface/handlers/workspaceBootstrapHandlers.ts": 4,
     "src/app/main/controlSurface/handlers/workspaceHandlers.ts": 1,
-    "src/app/main/controlSurface/handlers/worktreeHandlers.ts": 8,
+    "src/app/main/controlSurface/handlers/worktreeHandlers.ts": 7,
     "src/app/main/controlSurface/http/agentRuntimeSse.ts": 1,
     "src/app/main/controlSurface/http/cliEventStream.ts": 5,
     "src/app/main/controlSurface/http/webAuthRoutes.ts": 1,

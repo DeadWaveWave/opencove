@@ -61,7 +61,7 @@ which lists live sessions only, so `--state exited` returns no rows; `agent get`
 
 | Command | Output | Projection / table |
 | --- | --- | --- |
-| `agent list` | `{epoch, seq, agents: [snapshot + title]}` | Snapshot fields + title; table columns nodeId, title, provider, state, blockedReason, turn.startedAt, quality |
+| `agent list` | `{epoch, seq, agents: [snapshot + title]}` | Snapshot fields + title; table columns nodeId, title, provider, state, blockedReason, turn.startedAt, lastTurn (`lastEndedTurn.outcome`, empty when no turn ended), quality |
 | `agent get --node <selector>` | Snapshot + title; works for agent windows and terminals with registered agent run state; absent run state fails with `agent.not_found` (exit 1) | Snapshot fields + title; JSON only |
 | `agent wait --node <selector> --until <condition>` | `{until, mode, agents: [snapshot]}`; turn-end adds completion, endedTurn and endedTurnOutcome | JSON only |
 | `agent wait --node <selector> --turn <turnId>` | nodeId, sessionId, turnId, outcome, endedAt, state, `persisted`, `memoryOnlyReason`, deliveryIds and promptIds when kept | JSON only |
@@ -143,8 +143,12 @@ it does not touch provider transcripts, backups, run state or delivery records.
 
 `agent stop` closes an agent window, the same as Close in the app: the node and its
 process end and the next start does not resume it. The result is
-`{changed, nodeId, sessionId, closed, runtimeCleanup, task}`; `task` is the linked task
-(one in progress returns to todo). An unconfirmed process stop prints a notice and exits
+`{changed, nodeId, sessionId, closed, runtimeCleanup, task}`; `task` is the linked task with
+its status change `{id, title, status: {from, to}}` (null when none is linked): one in progress
+returns to todo, so mark finished work first (`task done`). A dry run returns what the real run
+would (`closed: true`, the same `task`) with `dryRun: true`, and a single-target dry run says it
+on stderr: `Dry run: would close agent "Reviewer"; task "Fix login" would go back to todo.`
+`--all --dry-run` rows carry the same `task`. An unconfirmed process stop prints a notice and exits
 0. Terminals are refused; use `terminal stop` or `node delete`. Close only agents you
 started or were asked to close, and read their reply first. Plugin `host.agents.stop` and
 `host.terminals.stop` end the session and keep the window.

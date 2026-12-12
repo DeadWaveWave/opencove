@@ -31,6 +31,11 @@ export interface CommandRedirect {
   /** One sentence naming the command that does this; "Nothing was changed." is appended. */
   message: string
   targets: readonly RedirectTarget[]
+  /**
+   * The message is the answer and the target only where to look next ("undo" is not a spelling of
+   * "activity list"): such a guess is always answered, never run as its target.
+   */
+  answer?: true
 }
 
 const nodeTarget = ['node', 'id', 0] as const
@@ -64,6 +69,69 @@ function isDirectory(path: string | undefined): boolean {
 }
 const settingsVerbs = ['list', 'get', 'set', 'reset'] as const
 
+/** "node create <word>" spelled with another name for a kind: each word and its real kind. */
+const createKind = (words: readonly string[]) => words.map(word => ['node', 'create', word])
+const hasWords = (args: LooseArgs) => args.positionals.length > 0
+/** Under a web word ("node create browser example.com") a bare host is an address too. */
+const webAddress = (args: LooseArgs) =>
+  opensAsWebsite(args) || /^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(args.positionals[0] ?? '')
+/** Kind synonyms under "node create"; all are writes, so they answer with next, never run. */
+const createKindRedirects: readonly CommandRedirect[] = [
+  {
+    paths: createKind(['image', 'picture', 'photo', 'screenshot']),
+    message:
+      'An image opens as a document window (it shows image files too) with "opencove node create document".',
+    targets: [{ path: ['node', 'create', 'document'] }],
+  },
+  {
+    paths: createKind(['file', 'markdown', 'md', 'pdf', 'doc']),
+    message: 'A file opens as a document window with "opencove node create document".',
+    targets: [{ path: ['node', 'create', 'document'] }],
+  },
+  {
+    paths: createKind(['dir', 'directory', 'files', 'explorer']),
+    message: 'A directory opens as a folder window with "opencove node create folder".',
+    targets: [{ path: ['node', 'create', 'folder'] }],
+  },
+  {
+    paths: createKind(['browser', 'web', 'url', 'page', 'site', 'link', 'webpage']),
+    message: 'A web page opens with "opencove node create website".',
+    targets: [
+      { path: ['node', 'create', 'website'], from: { url: ['url', 0] }, when: webAddress },
+      { path: ['node', 'create', 'website'], when: args => !webAddress(args) },
+    ],
+  },
+  {
+    paths: createKind(['shell', 'term', 'console']),
+    message: 'A shell opens with "opencove node create terminal".',
+    targets: [{ path: ['node', 'create', 'terminal'] }],
+  },
+  {
+    paths: createKind(['cmd', 'command', 'run']),
+    message:
+      'A command runs in a new terminal with "opencove terminal run"; a plain shell is "opencove node create terminal".',
+    targets: [
+      { path: ['terminal', 'run'], joinWords: true, when: hasWords },
+      { path: ['node', 'create', 'terminal'], when: args => !hasWords(args) },
+    ],
+  },
+  {
+    paths: createKind(['todo', 'ticket', 'issue', 'card']),
+    message: 'A task is created with "opencove node create task".',
+    targets: [{ path: ['node', 'create', 'task'], from: { requirement: ['requirement', 0] } }],
+  },
+  {
+    paths: createKind(['sticky', 'text', 'memo', 'comment']),
+    message: 'A note is created with "opencove node create note".',
+    targets: [{ path: ['node', 'create', 'note'], from: { text: ['text', 0] } }],
+  },
+  {
+    paths: createKind(['space', 'group']),
+    message: 'A Space is created with "opencove space create".',
+    targets: [{ path: ['space', 'create'], from: { name: ['name', 0] } }],
+  },
+]
+
 const commandRedirects: readonly CommandRedirect[] = [
   {
     paths: [['node', 'rename']],
@@ -88,13 +156,11 @@ const commandRedirects: readonly CommandRedirect[] = [
   },
   {
     paths: [
-      ['node', 'copy'],
       ['node', 'duplicate'],
       ['node', 'clone'],
     ],
-    message:
-      'There is no copy: read the node with "opencove node get", then create a new one with what it holds.',
-    targets: [{ path: ['node', 'get'], from: { node: nodeTarget }, needs: ['node'] }],
+    message: 'Nodes are copied with "opencove node copy".',
+    targets: [{ path: ['node', 'copy'], from: { node: nodeTarget }, needs: ['node'] }],
   },
   {
     paths: [['node', 'mv']],
@@ -452,12 +518,21 @@ const commandRedirects: readonly CommandRedirect[] = [
     message:
       'What agents changed is "opencove activity list", a terminal\'s output is "opencove terminal read", and an agent\'s replies are "opencove agent read".',
     targets: [{ path: ['activity', 'list'] }],
+    answer: true,
   },
   {
     paths: [['undo']],
     message:
-      'There is no undo: a write\'s result carries the previous values, and "opencove activity list" shows what was changed.',
+      'There is no undo command. A write returns "previous" (what it replaced) and "node delete" returns the removed note, task or website in "data": apply those values again to go back. "opencove activity list" shows what was changed.',
     targets: [{ path: ['activity', 'list'] }],
+    answer: true,
+  },
+  {
+    paths: [['restore'], ['undelete'], ['node', 'restore'], ['node', 'undelete']],
+    message:
+      'A deleted node is not kept. "node delete" printed its data, frame and Space: create it again from those (it gets a new ID). "opencove activity list" shows what was deleted when.',
+    targets: [{ path: ['activity', 'list'] }],
+    answer: true,
   },
   {
     paths: [['version']],
@@ -504,13 +579,15 @@ const commandRedirects: readonly CommandRedirect[] = [
 /** Verb synonyms tried for every noun that has the canonical verb, after the curated list. */
 const synonyms: readonly (readonly [string, readonly string[]])[] = [
   ['list', ['ls']],
-  ['get', ['show', 'describe', 'info', 'read', 'cat']],
+  ['get', ['show', 'describe', 'info', 'read', 'cat', 'view']],
   ['move', ['mv']],
   ['create', ['new', 'add']],
 ]
 /** A noun's removal verb, in order of preference, and the guesses that mean it. */
 const removalVerbs = ['delete', 'remove', 'archive', 'uninstall']
 const removalGuesses = ['delete', 'rm', 'remove', 'del']
+/** Guesses that mean "print what it wrote", for every noun with a read command of its own. */
+const readGuesses = ['cat', 'output', 'tail', 'log', 'logs', 'print']
 /** Guesses that mean "show it on the canvas", for every noun "canvas focus" takes. */
 const focusGuesses = ['focus', 'open', 'goto', 'go']
 
@@ -561,6 +638,17 @@ function genericRedirects(commands: readonly Command[], curated: readonly Comman
     }
   }
   const nouns = [...new Set(commands.map(c => c.path[0]))]
+  // Before the synonyms of "get": "terminal cat" asks for the output, not for the window's state.
+  for (const noun of nouns) {
+    const read = exact([noun, 'read'])
+    if (read) {
+      add({
+        paths: readGuesses.map(guess => [noun, guess]),
+        message: `The command is "opencove ${noun} read".`,
+        targets: [{ path: read.path, ...positionalSelector(read) }],
+      })
+    }
+  }
   for (const noun of nouns) {
     const removal = removalVerbs.find(verb => exact([noun, verb]))
     const pairs: [string, string[]][] = [
@@ -660,7 +748,8 @@ const cache = new WeakMap<readonly Command[], readonly CommandRedirect[]>()
 export function allRedirects(commands: readonly Command[]): readonly CommandRedirect[] {
   let redirects = cache.get(commands)
   if (!redirects) {
-    redirects = [...commandRedirects, ...genericRedirects(commands, commandRedirects)]
+    const curated = [...commandRedirects, ...createKindRedirects]
+    redirects = [...curated, ...genericRedirects(commands, curated)]
     cache.set(commands, redirects)
   }
   return redirects

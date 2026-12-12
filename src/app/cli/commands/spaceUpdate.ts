@@ -1,4 +1,4 @@
-import type { UpdateSpaceResult } from '../../../shared/contracts/dto/spaceUpdate'
+import type { SpaceGrowLimit, UpdateSpaceResult } from '../../../shared/contracts/dto/spaceUpdate'
 import { defineCommand } from '../core/command'
 import { usage } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
@@ -70,7 +70,7 @@ export const spaceUpdateCommand = defineCommand({
       'from',
       'to',
       'grown',
-      'growLimitedBy',
+      'limitedBy',
       'warnings',
     ],
     { id: 'space-123' },
@@ -114,16 +114,44 @@ export const spaceUpdateCommand = defineCommand({
     if (result.frameAdjusted) {
       ctx.io.stderr.write(frameNotice('space', result.appliedFrame, dryRun))
     }
-    if (result.growLimitedBy?.length) {
-      const sides = result.growLimitedBy
-        .map(item => `${item.side} ${result.grown?.[item.side]} (${item.kind} "${item.name}")`)
-        .join(', ')
-      ctx.io.stderr.write(
-        dryRun
-          ? `Notice: dry run; --grow would be limited and would grow ${sides}. Nothing was changed.\n`
-          : `Notice: --grow limited; grew ${sides}.\n`,
-      )
+    const notice = growNotice(result, dryRun)
+    if (notice) {
+      ctx.io.stderr.write(notice)
     }
     return result
   },
 })
+
+const SIDES = ['left', 'top', 'right', 'bottom'] as const
+
+function limitReason(by: SpaceGrowLimit['by']): string {
+  const near = (item: Exclude<SpaceGrowLimit['by'], { kind: 'parent' }>) =>
+    `${item.kind === 'space' ? 'Space' : 'node'} ${JSON.stringify(item.name)} is ${item.distance} away`
+  return by.kind === 'parent'
+    ? `parent ${JSON.stringify(by.name)} cannot grow: ${near(by.by)}`
+    : near(by)
+}
+
+/**
+ * One notice for a grow that got less than asked: the sides that grew fully first, then each
+ * limited side with what stopped it. A full grow needs none (the result says it).
+ */
+function growNotice(result: UpdateSpaceResult, dryRun: boolean): string | null {
+  const limits = result.limitedBy ?? []
+  if (!result.grown || limits.length === 0) {
+    return null
+  }
+  const grown = result.grown
+  const limited = new Set(limits.map(item => item.side))
+  const full = SIDES.filter(side => !limited.has(side)).map(side => `${side} ${grown[side]}`)
+  const short = limits.map(
+    item => `${item.side} ${item.got} of ${item.wanted} (${limitReason(item.by)})`,
+  )
+  const sides = [full.join(', '), short.join(', ')].filter(Boolean).join('; ')
+  if (SIDES.every(side => grown[side] === 0)) {
+    return `Notice: --grow found no room: ${sides}.${result.changed ? '' : ' Nothing was changed.'}\n`
+  }
+  return dryRun
+    ? `Notice: dry run; would grow ${sides}. Nothing was changed.\n`
+    : `Notice: grew ${sides}.\n`
+}

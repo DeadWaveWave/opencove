@@ -28,6 +28,7 @@ need it:
 opencove terminal read --node Tests --scrollback --lines 200
 opencove terminal wait --node "Dev server" --until "output:ready" --timeout 1m
 opencove terminal list --state running
+opencove terminal list --spawned-by @self
 ```
 
 `terminal read` returns the printed lines without colour codes (a line wider than the window
@@ -39,7 +40,8 @@ a timeout; on a terminal that already ended, `--until output:` searches everythi
 
 `state` is `running`, `exited` (with `exitCode`) or `unknown` (not observable, for example after
 a Worker restart). A dead session is never reported as running; a stopped one stays
-`stopped: true`, also after a restart.
+`stopped: true`, also after a restart (tables and `tree` show it as `stopped`).
+`terminal list --spawned-by @self` lists the terminals you started.
 
 ## Type into a terminal
 
@@ -50,7 +52,14 @@ opencove terminal send --node "Dev server" --keys ctrl-c
 
 You may type only into plain terminals that you, or agents you started, created; never into the
 user's terminals and never into a terminal that runs an agent (use `opencove agent prompt`).
-Input is limited to 32 KiB. `send` does not wait: follow it with `terminal wait` or `terminal read`.
+Input is limited to 32 KiB. To wait for what a typed command prints, add
+`--until "output:<regex>"`: it counts only what is printed after the typed line, never its echo (a
+plain `terminal wait --until output:` also sees the output so far, and says `alreadyPrinted: true`
+when that matched).
+
+A shell of your own that stays open: `opencove node create terminal --title "My shell"`, then
+`opencove terminal send --node "My shell" --text "pnpm test" --enter --until "output:<regex>"`.
+`terminal run "<command>"` is for one command and ends with it.
 
 ## Stop, restart, remove
 

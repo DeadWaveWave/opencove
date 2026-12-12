@@ -119,6 +119,7 @@ it.each([
   ['worker.unavailable', 'connection_refused'],
   ['transport.timeout', 'read_timeout'],
   ['agent.wait_timeout', 'wait_timeout'],
+  ['terminal.wait_timeout', 'wait_timeout'],
 ])('admits only an explicit transient reason for %s: %s', (code, reason) => {
   const f = identityFixture(false)
   printError(f.io, new CliError(code, 1, 'Arbitrary wording', undefined, { reason }), true)

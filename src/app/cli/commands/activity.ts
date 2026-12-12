@@ -72,7 +72,7 @@ export const activityListCommand = defineCommand({
   operation: 'activity.list',
   summary: 'List what agent terminals changed or were refused through OpenCove',
   description:
-    'Newest first: every write a terminal on the canvas made through OpenCove and every refused call, with the caller node and what it named. What the person does in the app is not recorded, nor are reads, prompt text, file contents or setting values. An agent terminal sees only its own project; about 2 MB is kept. A visibility aid, not a tamper-proof audit log.',
+    'Newest first: every write a terminal made through OpenCove and every refused call, with the caller node and what it named. What the person does in the app is not recorded, nor are reads, prompt text, file contents or setting values. An agent terminal sees only its own project; about 2 MB is kept. A visibility aid, not a tamper-proof audit log.',
   options: {
     node: {
       type: 'string',
@@ -128,13 +128,16 @@ export const activityListCommand = defineCommand({
       { listKey: 'entries' },
     ),
     defaultLimit: 50,
-    // The header reads DRY RUN, as --dry-run and dryRun do everywhere else.
-    columns: ['at', 'operationId', 'class', 'decision', 'dry run', 'nodeId', 'target'],
-    tableFields: { 'dry run': ['dryRun'] },
-    tableCell: (column, row) =>
-      column === 'target'
-        ? activityTargetLabel((row as { target?: unknown } | null)?.target)
-        : undefined,
+    columns: ['at', 'operationId', 'class', 'decision', 'outcome', 'nodeId', 'target'],
+    tableCell: (column, row) => {
+      const entry = row as { target?: unknown; dryRun?: boolean } | null
+      // A dry run wrote nothing: its outcome is not an ordinary write's.
+      return column === 'target'
+        ? activityTargetLabel(entry?.target)
+        : column === 'outcome' && entry?.dryRun
+          ? 'dry run'
+          : undefined
+    },
   },
   examples: [
     'opencove activity list',

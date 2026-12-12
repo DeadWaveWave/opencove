@@ -61,7 +61,19 @@ function setup() {
       },
       { kind: 'command', id, payload },
     )
-  return { ...f, rows, invoke }
+  const invokeAt = (level: 'operator' | 'collaborator', id: string, payload: unknown) =>
+    surface.invoke(
+      {
+        ...base,
+        requestAuth: {
+          kind: 'session-grant' as const,
+          grant,
+          control: { level, setting: level, hostsAgent: true },
+        },
+      },
+      { kind: 'command', id, payload },
+    )
+  return { ...f, rows, invoke, invokeAt }
 }
 
 it.each(['self', 'child', 'grandchild', 'sibling', 'unrelated'])(
@@ -191,4 +203,29 @@ it('revalidates holder and project after a conflicting delegated release', async
     ok: false,
     error: { code: 'common.forbidden', details: { holder: { nodeId: 'sibling' } } },
   })
+})
+
+it('lets an Operator-level agent claim and release for any agent in the Space', async () => {
+  const f = setup()
+  expect(
+    await f.invokeAt('collaborator', 'task.claim', {
+      taskNodeId: 'task',
+      agentNodeId: 'unrelated',
+    }),
+  ).toMatchObject({
+    ok: false,
+    error: {
+      code: 'common.forbidden',
+      details: {
+        reason: 'agent_identity_mismatch',
+        message: expect.stringContaining('Operator agent control level'),
+      },
+    },
+  })
+  expect(
+    await f.invokeAt('operator', 'task.claim', { taskNodeId: 'task', agentNodeId: 'unrelated' }),
+  ).toMatchObject({ ok: true, value: { node: { data: { linkedAgentNodeId: 'unrelated' } } } })
+  expect(
+    await f.invokeAt('operator', 'task.release', { taskNodeId: 'task', status: 'todo' }),
+  ).toMatchObject({ ok: true, value: { changed: true } })
 })
