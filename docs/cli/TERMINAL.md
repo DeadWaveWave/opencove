@@ -57,17 +57,21 @@ Nothing was changed.` (with ` in shell "<shell>"` after the command when a shell
 
 A step that fails is told, never rolled back by guessing: a failed stop tries nothing else; a failed
 create says the old terminal is still there (stopped) and `next` is the `terminal run … --near`
-command, unless the old terminal is gone by then (another restart removed it first): that is
-`terminal.restart_superseded`, exit 1, naming the terminal now holding its title in its Space if
-there is one (`next`: `terminal get` on it, else `terminal list` of the Space), never `--near` a
-deleted node. Two restarts of one terminal both create before either deletes, so there is never a
-moment without a terminal; the one whose delete finds the old terminal gone (`node.not_found`) lost:
-it removes the terminal it just started, so the command does not run twice, and answers
-`terminal.restart_superseded` the same way. If removing its own terminal fails, it says that the old
-terminal was already replaced and that its own new terminal also runs the command, with `next` =
-`node delete --node <its new id>` (never the old ID). Any other failed delete exits 1 with
+command, unless the old terminal is gone by then: that is `terminal.restart_superseded`, exit 1,
+naming the terminal now holding its place if there is one (another terminal in its Space with its
+title and recorded command; `next`: `terminal get` on it, else `terminal list` of the Space), never
+`--near` a deleted node. Two restarts of one terminal both create before either deletes, so there is
+never a moment without a terminal; when the delete finds the old terminal gone (`node.not_found`)
+and another terminal holds its place, this restart lost: it removes the terminal it just started, so
+the command does not run twice, and answers `terminal.restart_superseded` the same way. If removing
+its own terminal fails, it says that the old terminal was already replaced (naming the holder) and
+that its own new terminal also runs the command, with `next` = `node delete --node <its new id>`
+(never the old ID). When no other terminal holds the place, the new terminal stays and takes it:
+success with `warnings: ["old_removed_meanwhile"]` and a stderr notice that the old terminal was
+removed by someone else meanwhile. Any other failed delete checks whether the old terminal still
+exists: if it is gone (the reply was lost), the restart goes on; if it is still there, exit 1 with
 `terminal.restart_incomplete`, naming both IDs, `next` = `node delete --node <old id>`, the new
-terminal running; a move refused by the layout guard keeps the new terminal where it was placed,
+terminal running. A move refused by the layout guard keeps the new terminal where it was placed,
 with `warnings: ["kept_near"]`.
 
 Single-terminal results share one shape:

@@ -1,4 +1,6 @@
 import type { StandardWindowSizeBucket } from '../../../settings/domain/agentSettings'
+import { OpenCoveAppError } from '../../../../shared/errors/appError'
+import { arrangeTooLargeError } from './workspaceArrange.gridPacking'
 import type { Size } from '../workspaceNodeSizing'
 import { computeSpaceRectFromNodes } from '../workspaceSpaceLayout'
 import {
@@ -166,6 +168,24 @@ function resolveSpaceNodeGroupPlacements({
   return resolveFlowPacking({ items: semanticFlowItems, start, wrapWidth, gap: effectiveGap })
 }
 
+/** The grid's `arrange_too_large` refusal, restated for the Space being arranged. */
+function namingSpaceWhenTooLarge<T>(
+  space: WorkspaceArrangeSpace & { name?: unknown },
+  pack: () => T,
+): T {
+  try {
+    return pack()
+  } catch (error) {
+    const details =
+      error instanceof OpenCoveAppError ? (error.details as Record<string, unknown>) : null
+    if (details?.reason !== 'arrange_too_large' || typeof details.cells !== 'number') {
+      throw error
+    }
+    const name = typeof space.name === 'string' && space.name ? space.name : space.id
+    throw arrangeTooLargeError(details.cells, { id: space.id, name })
+  }
+}
+
 export function arrangeWorkspaceInSpace<
   N extends WorkspaceArrangeNode,
   S extends WorkspaceArrangeSpace,
@@ -295,15 +315,17 @@ export function arrangeWorkspaceInSpace<
     ? null
     : normalizedOwnedNodes.length === 0
       ? new Map<string, { x: number; y: number }>()
-      : resolveSpaceNodeGroupPlacements({
-          innerRect: nodesRect,
-          semanticGroups,
-          semanticFlowItems,
-          effectiveGap,
-          spaceFit: resolvedStyle.spaceFit,
-          canonicalBucket: resolvedStyle.alignCanonicalSizes ? canonicalBucket : null,
-          viewport,
-        })
+      : namingSpaceWhenTooLarge(targetSpace, () =>
+          resolveSpaceNodeGroupPlacements({
+            innerRect: nodesRect,
+            semanticGroups,
+            semanticFlowItems,
+            effectiveGap,
+            spaceFit: resolvedStyle.spaceFit,
+            canonicalBucket: resolvedStyle.alignCanonicalSizes ? canonicalBucket : null,
+            viewport,
+          }),
+        )
 
   if (!placements) {
     return {

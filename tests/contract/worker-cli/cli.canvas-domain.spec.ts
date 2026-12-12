@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { listNodes, listSpaces, rect, withAgentRequest } from './agent-requests.helpers'
+import { listNodes, listSpaces, note, rect, withAgentRequest } from './agent-requests.helpers'
 
 test.setTimeout(120_000)
 
@@ -69,6 +69,53 @@ test('a grow of 1e308 and a note at x=2e16 are refused with exit 2; the Worker s
         '--dry-run',
       ])
       expect(after.status, after.stderr).toBe(0)
+    },
+  )
+})
+
+// State already outside the domain is never added to by note.create, an
+// arrange or a create without coordinates; each refusal says what is true.
+test('note.create, canvas arrange and node create keep frames inside the canvas domain', async () => {
+  await withAgentRequest(
+    {
+      nodes: [note('far-note', 'Far note', 100, -10_001_900)],
+      extraSpaces: [
+        {
+          id: 'space-far',
+          name: 'Far',
+          directoryPath: '/unused',
+          nodeIds: ['far-note'],
+          rect: rect(0, -10_002_000, 1000, 800),
+        },
+      ],
+    },
+    async ({ worker, cli }) => {
+      const noteError = await worker
+        .invoke('note.create', { spaceId: 'space-far', x: 1e7, y: -1e7, width: 1e6, height: -1e6 })
+        .then(
+          () => null,
+          (error: Error) => error.message,
+        )
+      expect(noteError).toContain('common.invalid_input')
+      const before = { spaces: await listSpaces(worker), nodes: await listNodes(worker) }
+      expect(before.nodes.some(node => node.frame.height <= 0)).toBe(false)
+
+      for (const argv of [
+        ['canvas', 'arrange', '--dry-run'],
+        ['canvas', 'arrange'],
+      ]) {
+        const arranged = await cli.run(argv)
+        expect(arranged.status, arranged.stderr).toBe(2)
+        expect(arranged.stderr).toContain('outside_canvas_domain')
+      }
+
+      const created = await cli.run(['node', 'create', 'note', '--space', 'Far'])
+      expect(created.status, created.stderr).toBe(2)
+      expect(created.stderr).toContain('outside_canvas_domain')
+      expect(created.stderr).toContain('Far\\\" reaches beyond it')
+      expect(created.stderr).not.toContain('These coordinates')
+
+      expect({ spaces: await listSpaces(worker), nodes: await listNodes(worker) }).toEqual(before)
     },
   )
 })

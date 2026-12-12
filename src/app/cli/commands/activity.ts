@@ -186,7 +186,17 @@ export const activityListCommand = defineCommand({
       { listKey: 'entries' },
     ),
     defaultLimit: 50,
-    columns: ['at', 'operationId', 'class', 'decision', 'outcome', 'nodeId', 'target', 'changes'],
+    columns: [
+      'at',
+      'operationId',
+      'class',
+      'decision',
+      'outcome',
+      'reason',
+      'nodeId',
+      'target',
+      'changes',
+    ],
     tableCell: (column, row) => {
       const entry = row as { target?: unknown; dryRun?: boolean; changes?: unknown } | null
       // A dry run wrote nothing: its outcome is not an ordinary write's.

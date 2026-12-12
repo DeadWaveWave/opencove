@@ -1,5 +1,6 @@
 import type {
   CanvasNodeDetailDto,
+  CanvasNodeSummaryDto,
   CanvasNodeDetailDataDto,
   CanvasNodeFrameDto,
   CreateNodeInput,
@@ -165,7 +166,23 @@ async function oldStillThere(ctx: CommandContext, old: TerminalNode): Promise<bo
   }
 }
 
-/** The terminal that now holds the old one's title in its Space, other than the given ones. */
+/** Whether a listed terminal runs the old one's recorded command; a row without it is read. */
+async function runsSameCommand(ctx: CommandContext, node: CanvasNodeSummaryDto, old: TerminalNode) {
+  if (node.terminal) {
+    return node.terminal.command === old.terminal.command
+  }
+  try {
+    return (await readTerminalNode(ctx, node.id)).terminal.command === old.terminal.command
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The terminal that now holds the old one's place: another terminal in its Space with its title
+ * and its recorded command, other than the given ones. A terminal that only shares the title is
+ * not a holder.
+ */
 async function holderOfPlace(ctx: CommandContext, old: TerminalNode, mine: string | null) {
   const listed = (await ctx
     .invoke('node.list', {
@@ -175,18 +192,24 @@ async function holderOfPlace(ctx: CommandContext, old: TerminalNode, mine: strin
         : { projectId: old.projectId }),
     })
     .catch(() => ({ nodes: [] }))) as ListNodesResult
-  return listed.nodes.find(
+  const candidates = listed.nodes.filter(
     node =>
       node.id !== old.id &&
       node.id !== mine &&
       node.title === old.title &&
       node.spaceId === old.spaceId,
   )
+  for (const node of candidates) {
+    if (await runsSameCommand(ctx, node, old)) {
+      return node
+    }
+  }
+  return undefined
 }
 
 /**
- * Another restart (or a person) removed the old terminal first, so this restart lost: it says so
- * and points at the terminal now holding the title in the Space, never at the deleted node.
+ * The old terminal was removed before this restart could replace it: it says so (not by whom) and
+ * points at the terminal now holding its place, never at the deleted node.
  * `outcome` is what this restart left behind (nothing, or its own terminal removed again).
  */
 async function supersededError(
@@ -199,10 +222,10 @@ async function supersededError(
   return new CliError(
     'terminal.restart_superseded',
     1,
-    `Terminal ${old.id} was removed before this restart could replace it (another restart got there first): ${
+    `Terminal ${old.id} was removed before this restart could replace it: ${
       now
         ? `${JSON.stringify(old.title)} is now terminal ${now.id}`
-        : 'no terminal with its title is in its place'
+        : 'no terminal with its title and command is in its place'
     }; ${outcome}.`,
     undefined,
     { reason: 'old_terminal_gone', replacedNodeId: old.id, ...(now ? { nodeId: now.id } : {}) },
@@ -225,14 +248,16 @@ async function supersededError(
 }
 
 /**
- * The delete of the old terminal found it gone: another restart replaced it while this one was
- * creating its own. This restart lost, so it removes the terminal it just started (nothing else
- * depends on it yet) rather than leave a second copy of the command running.
+ * The delete of the old terminal found it gone and `holder` (same Space, title and command) holds
+ * its place: another restart replaced it while this one was creating its own. This restart lost,
+ * so it removes the terminal it just started (nothing else depends on it yet) rather than leave a
+ * second copy of the command running.
  */
 async function loseRace(
   ctx: CommandContext,
   old: TerminalNode,
   created: TerminalNode,
+  holder: CanvasNodeSummaryDto,
 ): Promise<CliError> {
   try {
     await ctx.invoke('node.delete', { nodeId: created.id }, { timeoutMs: 20_000 })
@@ -241,7 +266,7 @@ async function loseRace(
     return new CliError(
       'terminal.restart_superseded',
       1,
-      `Terminal ${old.id} was already replaced by another restart, and this restart's terminal ${created.id} also runs ${JSON.stringify(old.terminal.command)}: removing it failed${cause}.`,
+      `Terminal ${old.id} was already replaced by another restart (${JSON.stringify(old.title)} is now terminal ${holder.id}), and this restart's terminal ${created.id} also runs ${JSON.stringify(old.terminal.command)}: removing it failed${cause}.`,
       undefined,
       { reason: 'old_terminal_gone', replacedNodeId: old.id, nodeId: created.id, duplicate: true },
       undefined,
@@ -370,6 +395,7 @@ async function restart(ctx: CommandContext) {
         )
       : await supersededError(ctx, old, 'this restart started nothing')
   }
+  let removedMeanwhile = false
   try {
     const deleted = (await ctx.invoke(
       'node.delete',
@@ -380,26 +406,39 @@ async function restart(ctx: CommandContext) {
   } catch (error) {
     const cause = error instanceof CliError ? error : null
     if (cause?.code === 'node.not_found') {
-      // Order stays create, then delete: a terminal always holds the place, and the loser cleans up.
-      throw await loseRace(ctx, old, created)
+      // Order stays create, then delete: a terminal always holds the place, and the loser cleans
+      // up. Without another holder, this restart's terminal stays, so the command still runs.
+      const holder = await holderOfPlace(ctx, old, created.id)
+      if (holder) {
+        throw await loseRace(ctx, old, created, holder)
+      }
+      removedMeanwhile = true
+      warnings.push('old_removed_meanwhile')
+    } else if (await oldStillThere(ctx, old)) {
+      throw new CliError(
+        'terminal.restart_incomplete',
+        1,
+        `Started ${created.id}, but the old terminal ${old.id} was not deleted${cause ? ` (${cause.code}: ${cause.message})` : ''}: both exist and the new one keeps running.`,
+        undefined,
+        {
+          reason: 'old_not_deleted',
+          nodeId: created.id,
+          replacedNodeId: old.id,
+          ...(cause ? { cause: { code: cause.code, details: cause.details } } : {}),
+        },
+        error instanceof Error ? error.message : String(error),
+        [commandLine('opencove', 'node', 'delete', '--node', old.id)],
+      )
     }
-    throw new CliError(
-      'terminal.restart_incomplete',
-      1,
-      `Started ${created.id}, but the old terminal ${old.id} was not deleted${cause ? ` (${cause.code}: ${cause.message})` : ''}: both exist and the new one keeps running.`,
-      undefined,
-      {
-        reason: 'old_not_deleted',
-        nodeId: created.id,
-        replacedNodeId: old.id,
-        ...(cause ? { cause: { code: cause.code, details: cause.details } } : {}),
-      },
-      error instanceof Error ? error.message : String(error),
-      [commandLine('opencove', 'node', 'delete', '--node', old.id)],
-    )
+    // Otherwise the old terminal is gone (the delete's reply may have been lost): take its place.
   }
   const placed = await takePlace(ctx, created, old)
   warnings.push(...placed.warnings)
+  if (removedMeanwhile) {
+    ctx.io.stderr.write(
+      `Notice: the old terminal ${old.id} was removed by someone else meanwhile; ${created.id} took its place.\n`,
+    )
+  }
   if (o.quiet !== true) {
     ctx.io.stderr.write(
       `Restarted ${JSON.stringify(title)}: ${JSON.stringify(command)} runs again in new terminal ${created.id}, which took the place of ${old.id}.\n`,

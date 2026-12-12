@@ -109,5 +109,5 @@ opencove agent prompt --node @parent --text "Review complete; boundary tests pas
 
 A root has no parent. If messaging is unavailable, append your result to a shared note.
 `opencove activity list --node "@self" -o table` lists what you changed (OUTCOME; CHANGES names
-the fields, from → to for title and status; JSON `changes`).
+the fields, from → to for title and status; JSON `changes`) and what was refused and why (REASON).
 To follow several agents at once, see `opencove skill events`.

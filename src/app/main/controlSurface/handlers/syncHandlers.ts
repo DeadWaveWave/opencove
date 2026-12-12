@@ -14,7 +14,10 @@ import {
   normalizePersistedAppState,
   type NormalizedPersistedAppState,
 } from '../../../../platform/persistence/sqlite/normalize'
-import { noteCreateOperation } from '../../../../shared/contracts/controlSurface/operations/domains/note'
+import {
+  NOTE_CREATE_DEFAULT_FRAME,
+  noteCreateOperation,
+} from '../../../../shared/contracts/controlSurface/operations/domains/note'
 import {
   syncReadAgentNodePlaceholderScrollbackOperation,
   syncReadNodeScrollbackOperation,
@@ -223,8 +226,8 @@ export function registerSyncHandlers(
       const title = payload.title ?? 'Note'
       const text = payload.text ?? ''
 
-      const width = payload.width ?? 360
-      const height = payload.height ?? 260
+      const width = payload.width ?? NOTE_CREATE_DEFAULT_FRAME.width
+      const height = payload.height ?? NOTE_CREATE_DEFAULT_FRAME.height
 
       const nextNode = {
         id: nodeId,
@@ -232,8 +235,8 @@ export function registerSyncHandlers(
         title,
         titlePinnedByUser: false,
         position: {
-          x: payload.x ?? 0,
-          y: payload.y ?? 0,
+          x: payload.x ?? NOTE_CREATE_DEFAULT_FRAME.x,
+          y: payload.y ?? NOTE_CREATE_DEFAULT_FRAME.y,
         },
         width,
         height,

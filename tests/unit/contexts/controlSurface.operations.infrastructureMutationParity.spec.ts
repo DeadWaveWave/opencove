@@ -138,6 +138,21 @@ function attempt(parse: (payload: unknown) => unknown, payload: unknown, id: str
     return { ok: false, error: toAppErrorDescriptor(error, defaults[id]) }
   }
 }
+/**
+ * `note.create` refuses a width or height that is a number ≤ 0, which the legacy stored (a frame
+ * outside the canvas domain is refused too, but no case here builds one). Every other payload
+ * keeps the legacy answer.
+ */
+function refusedSinceLegacy(id: string, payload: unknown): boolean {
+  if (id !== 'note.create' || !payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return false
+  }
+  const record = payload as Record<string, unknown>
+  return ['width', 'height'].some(key => {
+    const value = record[key]
+    return typeof value === 'number' && Number.isFinite(value) && value <= 0
+  })
+}
 const values: unknown[] = [
   undefined,
   null,
@@ -216,6 +231,15 @@ for (const [id, base] of Object.entries(bases)) {
   })
   for (const [index, payload] of cases.entries()) {
     it(id + ' parity ' + index, () => {
+      if (refusedSinceLegacy(id, payload)) {
+        // A deliberate difference from the legacy oracle, and the only one: see below.
+        expect(attempt(oracles[id], payload, id).ok).toBe(true)
+        expect(attempt(validators[id], payload, id)).toMatchObject({
+          ok: false,
+          error: { code: 'common.invalid_input' },
+        })
+        return
+      }
       expect(attempt(validators[id], payload, id)).toStrictEqual(attempt(oracles[id], payload, id))
       const json = JSON.stringify(payload)
       if (json !== undefined) {

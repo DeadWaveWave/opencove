@@ -178,27 +178,30 @@ const unknownKey = (key: string, candidates: string[], closest?: string) => ({
   },
 })
 
-it("offers the caller's write with the key the Worker says the text spells", async () => {
+it("offers the caller's command with the key the Worker says the text spells", async () => {
   const cases: Array<[string[], string, string]> = [
-    [
-      ['set', 'terminal.fontSize', '16'],
-      'settings.get',
-      'opencove settings set terminalFontSize 16',
-    ],
+    [['set', 'terminal.fontSize', '16'], 'settings.get', 'set terminalFontSize 16'],
     [
       ['set', 'terminal.fontSize', '16', '--dry-run'],
       'settings.get',
-      'opencove settings set terminalFontSize 16 --dry-run',
+      'set terminalFontSize 16 --dry-run',
     ],
     [
       ['set', 'terminal.fontSize', '--json', '16'],
       'settings.set',
-      'opencove settings set terminalFontSize --json 16',
+      'set terminalFontSize --json 16',
     ],
-    [['reset', 'terminal.fontSize'], 'settings.reset', 'opencove settings reset terminalFontSize'],
+    // The words the caller typed are kept: the file is named again, not copied into the line.
+    [
+      ['set', 'terminal.fontSize', '--value-file', 'size.txt'],
+      'settings.get',
+      'set terminalFontSize --value-file size.txt',
+    ],
+    [['reset', 'terminal.fontSize'], 'settings.reset', 'reset terminalFontSize'],
   ]
   for (const [words, operation, corrected] of cases) {
     const f = identityFixture()
+    f.io.readTextFile = vi.fn(async () => '16')
     refusing(
       f,
       operation,
@@ -207,9 +210,80 @@ it("offers the caller's write with the key the Worker says the text spells", asy
     expect(await run(['settings', ...words, '-o', 'json'], f.io), corrected).toBe(2)
     expect(f.error(), corrected).toMatchObject({
       candidates: ['terminalFontSize'],
-      next: [corrected, 'opencove settings get terminalFontSize', 'opencove settings list font'],
+      next: [
+        `opencove settings ${corrected} -o json`,
+        'opencove settings get terminalFontSize',
+        'opencove settings list font',
+      ],
     })
     expect(f.requests.filter(r => r.id !== operation && r.id.startsWith('settings.'))).toEqual([])
+  }
+})
+
+it("replaces the word in the key's place, whatever else of the line is the same word", async () => {
+  const cases: Array<[string[], string, string, string]> = [
+    // The value is the same word as the key: only the key's place changes.
+    [
+      ['settings', 'set', '16', '16', '--dry-run'],
+      '16',
+      'terminalFontSize',
+      'opencove settings set terminalFontSize 16 --dry-run',
+    ],
+    // Options before the command are the caller's too.
+    [
+      ['-q', 'settings', 'set', 'uifontsize', 'uifontsize'],
+      'uifontsize',
+      'uiFontSize',
+      'opencove -q settings set uiFontSize uifontsize',
+    ],
+    // A word that is the value of an option is not the key.
+    [
+      ['settings', 'set', '--value', 'terminal.fontSize', 'terminal.fontSize'],
+      'terminal.fontSize',
+      'terminalFontSize',
+      'opencove settings set --value terminal.fontSize terminalFontSize',
+    ],
+    // After "--" every word is a positional: the first is the key.
+    [
+      ['settings', 'set', '--', 'terminal.fontSize', '-5'],
+      'terminal.fontSize',
+      'terminalFontSize',
+      'opencove settings set -- terminalFontSize -5',
+    ],
+    // One entry of a map stays one entry.
+    [
+      ['settings', 'reset', 'customModelByProvide.codex'],
+      'customModelByProvide.codex',
+      'customModelByProvider.codex',
+      'opencove settings reset customModelByProvider.codex',
+    ],
+  ]
+  for (const [argv, typed, closest, corrected] of cases) {
+    const f = identityFixture()
+    refusing(
+      f,
+      ['settings.get', 'settings.set', 'settings.reset'],
+      unknownKey(typed, [closest.split('.')[0]], closest),
+    )
+    expect(await run(argv, f.io), corrected).toBe(2)
+    expect(f.error().next?.[0], corrected).toBe(corrected)
+  }
+})
+
+it('prints no write for a key the Worker did not list, or one that is not a key', async () => {
+  for (const [candidates, closest] of [
+    [['terminalFontSize'], '--dry-run'],
+    [['terminalFontSize'], 'uiFontSize'],
+    [['terminalFontSize'], 'terminalFontSize 16; echo'],
+    [['terminalFontSize'], "terminalFontSize'"],
+  ] as Array<[string[], string]>) {
+    const f = identityFixture()
+    refusing(f, 'settings.get', unknownKey('terminal.fontSize', candidates, closest))
+    expect(await run(['settings', 'set', 'terminal.fontSize', '16', '-o', 'json'], f.io)).toBe(2)
+    expect(f.error().next, closest).toEqual([
+      'opencove settings get terminalFontSize',
+      'opencove settings list font',
+    ])
   }
 })
 

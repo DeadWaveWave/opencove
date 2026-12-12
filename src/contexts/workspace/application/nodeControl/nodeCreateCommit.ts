@@ -177,7 +177,7 @@ export function guardCreatedNodeLayout(
       placed: { nodeIds: [node.id], destinationId: spaceIdOf(after, node.id) },
     })
   } catch (error) {
-    throw refusedCreate(error, after, node)
+    throw refusedCreate(error, after, node, before)
   }
 }
 

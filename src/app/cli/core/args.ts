@@ -354,9 +354,12 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
     }
     const notes = [first.note]
     let words = first.words
+    // Each corrected line is tried once: the same mistake twice in a line is two corrections
+    // with one note, and a correction that changes nothing ends the folding.
+    const tried = new Set([JSON.stringify(words)])
     // The refusal of the last corrected command, when it does not parse.
     let failure: unknown
-    for (let round = 0; round < 5; round++) {
+    for (let round = 0; round < 8; round++) {
       try {
         // A correction round reads no stdin and no file: it only checks that the words parse.
         const args = await parseCommandOnce([...words], command, io, false)
@@ -368,10 +371,14 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
       } catch (further) {
         failure = further
         const correction = correctionOf(further)
-        if (!correction || notes.includes(correction.note)) {
+        const line = correction && JSON.stringify(correction.words)
+        if (!correction || !line || tried.has(line)) {
           break
         }
-        notes.push(correction.note)
+        tried.add(line)
+        if (!notes.includes(correction.note)) {
+          notes.push(correction.note)
+        }
         words = correction.words
       }
     }
@@ -384,7 +391,7 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
       }
       throw failure
     }
-    if (notes.length === 1) {
+    if (words === first.words) {
       throw error
     }
     const all = notes.join('; ')
@@ -428,6 +435,7 @@ async function parseCommandOnce(argv: string[], command: Command, io: CliIo, rea
   if (!values.help) {
     applySelfDefaults(values, command, io.env)
   }
+  const unread = new Set<string>()
   for (const [key, spec] of Object.entries(specs)) {
     const file = values[`${key}-file`]
     if (file !== undefined && values.help) {
@@ -447,6 +455,9 @@ async function parseCommandOnce(argv: string[], command: Command, io: CliIo, rea
       }
       try {
         // File variants are consumed in order; stdin is a single stream.
+        if (!read) {
+          unread.add(key)
+        }
         values[key] = !read
           ? ''
           : file === '-'
@@ -557,6 +568,10 @@ async function parseCommandOnce(argv: string[], command: Command, io: CliIo, rea
         }
       }
       return value
+    }
+    // A correction round did not read the file: there is no value to convert or check yet.
+    if (unread.has(key)) {
+      continue
     }
     values[key] = Array.isArray(values[key])
       ? (values[key] as unknown[]).map(convert)

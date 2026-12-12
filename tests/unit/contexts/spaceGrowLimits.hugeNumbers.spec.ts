@@ -11,6 +11,7 @@ import { planSpaceUpdate } from '../../../src/contexts/workspace/application/nod
 import { rectsOverlap } from '../../../src/contexts/space/application/spaceSiblingOverlap'
 import type { NodeControlWorkspace } from '../../../src/contexts/workspace/application/nodeControl/nodeControlState'
 import { moveFixture, note } from './nodeControlMove.helpers'
+import { arrangeCanvasForNodeControl } from '../../../src/contexts/workspace/application/nodeControl/nodeControlArrange'
 
 /** Parent Space "Main" holding child "Kid" and a note far outside the canvas domain. */
 function hostile(noteX: number): NodeControlWorkspace {
@@ -210,5 +211,73 @@ describe('the layout planners end for any finite input (security H1)', () => {
     )
     // In range, the same grow still works.
     expect(() => planSpaceUpdate(w, { spaceId: 'kid', grow: 100 })).not.toThrow()
+  })
+})
+
+describe('canvas.arrange and node.create keep to the canvas domain', () => {
+  /** Space Review already lies outside the domain, Space Main inside it. */
+  function outsideReview() {
+    const f = moveFixture()
+    const w = f.state().workspaces[0]
+    w.spaces = w.spaces.filter(space => space.id !== 'child')
+    w.spaces[1] = {
+      ...w.spaces[1],
+      nodeIds: ['n2'],
+      rect: { x: 0, y: -10_002_000, width: 1000, height: 800 },
+    }
+    w.nodes[1].position = { x: 100, y: -10_001_900 }
+    return { f, w }
+  }
+
+  it('an arrange that would write a frame outside the domain is refused, dry run alike', async () => {
+    const { f, w } = outsideReview()
+    const before = structuredClone(w)
+    for (const dryRun of [true, false]) {
+      let error: unknown
+      try {
+        await arrangeCanvasForNodeControl({
+          store: f.store,
+          input: { projectId: w.id, dryRun },
+        })
+      } catch (caught) {
+        error = caught
+      }
+      expect(error, `dryRun ${dryRun}`).toMatchObject({
+        code: 'common.invalid_input',
+        details: { reason: 'outside_canvas_domain' },
+      })
+    }
+    expect(f.state().workspaces[0]).toEqual(before)
+  })
+
+  it('an arrange inside the domain still runs', async () => {
+    const { f, w } = outsideReview()
+    w.spaces[1].rect = { x: 0, y: -9_000_000, width: 1000, height: 800 }
+    w.nodes[1].position = { x: 100, y: -8_999_900 }
+    const result = await arrangeCanvasForNodeControl({ store: f.store, input: { projectId: w.id } })
+    expect(result.changed).toBe(true)
+  })
+
+  it('a create without coordinates in a Space beyond the domain says so and lists what', async () => {
+    const { f } = outsideReview()
+    let error: unknown
+    try {
+      await f.run({ near: undefined, space: { kind: 'spaceId', spaceId: 'other' } })
+    } catch (caught) {
+      error = caught
+    }
+    expect(error).toMatchObject({
+      code: 'common.invalid_input',
+      details: {
+        reason: 'outside_canvas_domain',
+        outside: expect.arrayContaining([expect.objectContaining({ kind: 'node' })]),
+      },
+    })
+    const message = (error as { debugMessage: string }).debugMessage
+    expect(message).toBe(
+      'The new note would lie outside the canvas (every edge within ±10000000), because ' +
+        'Space "Review" reaches beyond it. Nothing was created.',
+    )
+    expect(message).not.toContain('coordinates')
   })
 })

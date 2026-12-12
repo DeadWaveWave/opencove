@@ -73,15 +73,22 @@ type SettingKeyAdvice = {
   /** The nearest keys by spelling or a shared word, best first. */
   candidates: string[]
   /**
-   * The one key the text spells: the same words written another way (`terminal.fontSize`,
-   * `terminal-font-size`) or a small typo of exactly one key. Absent when the text only
-   * resembles keys, so a caller never turns a resemblance into a write.
+   * The one key (or `key.entry`) the text spells: the same words written another way
+   * (`terminal.fontSize`, `terminal-font-size`) or a small typo of exactly one key. Absent when
+   * the text only resembles keys, so a caller never turns a resemblance into a write.
    */
   closest?: string
 }
 
-/** Diagnostics only: never used to resolve a key. */
-function adviseSettingKey(text: string): SettingKeyAdvice {
+type NearKeys = {
+  candidates: SettingKey[]
+  /** The key with the same words, written another way. */
+  same?: SettingKey
+  /** The one key the text is a small typo of. */
+  typo?: SettingKey
+}
+
+function nearSettingKeys(text: string): NearKeys {
   const words = keyWords(text)
   const typed = words.join('')
   if (!typed) {
@@ -94,13 +101,14 @@ function adviseSettingKey(text: string): SettingKeyAdvice {
     return {
       key,
       name,
+      count: theirs.length,
       distance: editDistance(typed, name),
       shared: words.filter(word => sharesWord(word, theirs)).length,
     }
   })
   const same = matches.filter(match => match.name === typed)
   if (same.length === 1) {
-    return { candidates: [same[0].key], closest: same[0].key }
+    return { candidates: [same[0].key], same: same[0].key }
   }
   const ranked = matches
     .filter(
@@ -117,15 +125,46 @@ function adviseSettingKey(text: string): SettingKeyAdvice {
         a.key.localeCompare(b.key),
     )
   const [best, ...others] = ranked
-  // A typo of one key: nothing else is as near, and no other key holds every word typed (a text
-  // such as "fontSize" is short for two keys, however near one of them is).
+  // A typo of one key: as many words as the key has ("fontSize" is short for two longer keys),
+  // nothing else as near, no other key of that many words that holds every word typed, and
+  // none that the text begins ("notificationSoundV" starts notificationSoundVolume).
   const typo =
     best !== undefined &&
     best.distance <= limit &&
-    others.every(other => other.distance > best.distance && other.shared < words.length)
+    best.count === words.length &&
+    others.every(
+      other =>
+        other.distance > best.distance &&
+        (other.shared < words.length || other.count > words.length) &&
+        !other.name.startsWith(typed),
+    )
   return {
     candidates: ranked.slice(0, 5).map(match => match.key),
-    ...(typo ? { closest: best.key } : {}),
+    ...(typo ? { typo: best.key } : {}),
+  }
+}
+
+/** Diagnostics only: never used to resolve a key. */
+function adviseSettingKey(text: string): SettingKeyAdvice {
+  const whole = nearSettingKeys(text)
+  if (whole.same) {
+    return { candidates: whole.candidates, closest: whole.same }
+  }
+  const dot = text.indexOf('.')
+  if (dot <= 0) {
+    return { candidates: whole.candidates, ...(whole.typo ? { closest: whole.typo } : {}) }
+  }
+  // "key.entry" names one entry: only the part before the dot is matched against keys, and it
+  // is the caller's only with an entry that key declares. The bare key would be a wider write
+  // (resetting every entry instead of one).
+  const head = nearSettingKeys(text.slice(0, dot))
+  const key = head.same ?? head.typo
+  const entry = text.slice(dot + 1)
+  const type = key ? SETTINGS_REGISTRY[key].type : undefined
+  const entries = type && (type.kind === 'map' || type.kind === 'object') ? type.keys : undefined
+  return {
+    candidates: whole.candidates,
+    ...(key && entries?.includes(entry) ? { closest: `${key}.${entry}` } : {}),
   }
 }
 

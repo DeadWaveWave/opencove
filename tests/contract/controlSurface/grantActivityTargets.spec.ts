@@ -137,6 +137,27 @@ it.each([
   ['C:\\dir\\file', 'C:\\dir\\file'],
   ['C:/dir/file', 'C:/dir/file'],
   ['https://example.com/token-abc/x', 'https://example.com/token-abc/x'],
+  // What a URL parser skips before it reads is skipped here too.
+  ['\u0001https://u:p@h/x?t=1', 'https://h/x'],
+  ['\u200bhttps://u:p@h/x', 'https://h/x'],
+  ['\ufeff https://u:p@h/x', 'https://h/x'],
+  ['ht\ntps://u:p@h/x', 'https://h/x'],
+  ['\u0001data:,secret', 'data:…'],
+  // A host with no scheme of its own.
+  ['//u:p@host/x?token=1', '//host/x'],
+  ['//server/share/file', '//server/share/file'],
+  // One letter and "//" is a scheme; one letter and one slash is a drive.
+  ['a://u:p@h/x', 'a://h/x'],
+  // A password may hold "@": the host starts after the last one.
+  ['u:p@ss@host:path', 'host:path'],
+  ['https://u:p@ss@host/x', 'https://host/x'],
+  ['https://u:p@ss@[bad/x?q=1', 'https://[bad/x'],
+  ['https://u:pa/ss@host:99999/x', 'https://host:99999/x'],
+  // A query on a value with no scheme; a path keeps its "?" and "#" as typed.
+  ['host/x?token=1#frag', 'host/x'],
+  ['/home/dev/C#/project', '/home/dev/C#/project'],
+  ['./notes/what?.md', './notes/what?.md'],
+  ['@scope/pkg', '@scope/pkg'],
 ])('records the URI %j as %j', (input, recorded) => {
   expect(record('filesystem.deleteEntry', { uri: input })?.uri).toBe(recorded)
 })

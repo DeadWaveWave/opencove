@@ -203,3 +203,41 @@ describe('note.create still takes what current callers send (review 9, finding 1
     expect(operation.contract === 'schema' && operation.input.safeParse(payload).success).toBe(true)
   })
 })
+
+describe('note.create refuses a frame outside the canvas domain', () => {
+  const operation = CONTROL_SURFACE_OPERATIONS.find(item => item.id === 'note.create')!
+  it.each([
+    // Each field in range, but the right edge is 1.1e7 and the height < 0.
+    [{ spaceId: 's', x: 1e7, y: -1e7, width: 1e6, height: -1e6 }],
+    // The default width (360) carries the right edge past the limit.
+    [{ spaceId: 's', x: 1e7 }],
+    [{ spaceId: 's', x: -1e7, y: 9_999_900, height: 200 }],
+    [{ spaceId: 's', width: 0 }],
+    [{ spaceId: 's', height: -1 }],
+  ])('%j is common.invalid_input and the store is never reached', async payload => {
+    const control = createControlSurface()
+    registerSyncHandlers(
+      control,
+      async (): Promise<never> => {
+        throw new Error('the store must not be reached')
+      },
+      approveNoRoots,
+    )
+    const result = await control.invoke(
+      { now: () => new Date() },
+      { kind: 'command', id: 'note.create', payload },
+    )
+    expect(result).toMatchObject({ ok: false, error: { code: 'common.invalid_input' } })
+    expect(operation.contract === 'schema' && operation.input.safeParse(payload).success).toBe(
+      false,
+    )
+  })
+
+  it.each([
+    { spaceId: 's', x: 1e7 - 360, y: 1e7 - 260 },
+    { spaceId: 's', x: -1e7, y: -1e7, width: 1e6, height: 1e6 },
+    { spaceId: 's', x: 'left', width: 'wide', height: null },
+  ])('still accepts %j', payload => {
+    expect(operation.contract === 'schema' && operation.input.safeParse(payload).success).toBe(true)
+  })
+})

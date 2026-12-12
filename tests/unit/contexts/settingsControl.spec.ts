@@ -224,6 +224,32 @@ describe('settings set', () => {
     expect(part.candidates).toContain('terminalFontSize')
     expect(part).not.toHaveProperty('closest')
     expect(await advice('terminal')).not.toHaveProperty('closest')
+
+    // key.entry names one entry: it is the caller's only as that entry of a key that declares
+    // it. The bare key would be a wider write (every entry instead of one).
+    for (const text of ['customModelByProvide.codex', 'custommodelbyprovider.codex']) {
+      expect(await advice(text), text).toMatchObject({ closest: 'customModelByProvider.codex' })
+    }
+    for (const text of [
+      'customModelByProvide.nobody',
+      'sidebarVie.x',
+      'keybinding.x',
+      'terminal.fontSiz',
+    ]) {
+      expect(await advice(text), text).not.toHaveProperty('closest')
+    }
+    // A text another key begins with, or with a word more than the key has, is not a typo of
+    // the shorter key.
+    for (const text of [
+      'notificationSoundV',
+      'notificationSoundE',
+      'notificationSoundX',
+      'taskPromptTemplatesB',
+    ]) {
+      const details = await advice(text)
+      expect(details, text).not.toHaveProperty('closest')
+      expect(details.candidates.length, text).toBeGreaterThan(0)
+    }
     expect(await advice('zzz')).toEqual({
       reason: 'unknown_setting',
       key: 'zzz',

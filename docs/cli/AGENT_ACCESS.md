@@ -176,7 +176,8 @@ outright (`restart_self`): stopping it would end the restart halfway.
 `opencove activity list` shows, newest first, every call an OpenCove terminal made that
 changed something and every refused call: operation, class, decision, level, caller node,
 target title, outcome and `changes`: the fields a write changed (`from`/`to` for title and
-status only; the table's CHANGES column, e.g. `status doing→done, frame`). A dry run writes
+status only; the table's CHANGES column, e.g. `status doing→done, frame`). A refused call
+carries `reason` (the table's REASON column, e.g. `operation_denied`, `not_created_by_caller`). A dry run writes
 nothing, so only a refused one is recorded (marked as a dry run). A focus that reached no
 window has outcome `not_delivered`. Setting keys, plugin sources and file paths are recorded;
 reads, prompt text, file contents and setting values never are. An agent sees only its own

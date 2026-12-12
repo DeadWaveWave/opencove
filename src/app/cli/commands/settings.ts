@@ -81,16 +81,63 @@ async function invokeSettings(
   }
 }
 
+/** Flags of these commands that take no value: the word after one is not that flag's value. */
+const VALUELESS_FLAGS = new Set(['--dry-run', '--json', '-q', '--quiet', '--pretty', '--full'])
+
+/**
+ * Where the key stands among the caller's words: the first word after `settings <verb>` that is
+ * the typed key and not the value of an option. -1 when that cannot be told, and then no
+ * corrected command is printed.
+ */
+function keyPosition(argv: readonly string[], verb: string, typed: string): number {
+  const path = argv.findIndex((word, index) => word === 'settings' && argv[index + 1] === verb)
+  if (path === -1) {
+    return -1
+  }
+  let free = false
+  for (let index = path + 2; index < argv.length; index++) {
+    const word = argv[index]
+    if (!free && word === '--') {
+      free = true
+      continue
+    }
+    const before = argv[index - 1]
+    const optionValue =
+      !free && before.startsWith('-') && !before.includes('=') && !VALUELESS_FLAGS.has(before)
+    if (word === typed && !optionValue) {
+      return index
+    }
+  }
+  return -1
+}
+
 /**
  * For an unknown key the Worker says is one key written another way (`details.closest`): the
- * caller's command with that key. A key that only resembles others gets no such command — the
- * Worker's reads follow instead, so a resemblance never becomes a write.
+ * caller's own words with that key in the key's place. A key that only resembles others gets
+ * no such command — the Worker's reads follow instead, so a resemblance never becomes a write.
  */
-function withClosestKey(words: (closest: string) => readonly string[]) {
-  return (details: Record<string, unknown> | null) =>
-    details?.reason === 'unknown_setting' && typeof details.closest === 'string'
-      ? [commandLine('opencove', 'settings', ...words(details.closest))]
-      : []
+function withClosestKey(ctx: CommandContext, verb: 'set' | 'reset', typed: string) {
+  return (details: Record<string, unknown> | null) => {
+    const closest = details?.reason === 'unknown_setting' ? details.closest : undefined
+    const candidates = Array.isArray(details?.candidates) ? details.candidates : []
+    // The Worker names a key (or key.entry) from its own list; anything else is not printed.
+    if (
+      typeof closest !== 'string' ||
+      !/^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z0-9_-]+)?$/.test(closest) ||
+      !candidates.includes(closest.split('.')[0])
+    ) {
+      return []
+    }
+    const at = ctx.argv ? keyPosition(ctx.argv, verb, typed) : -1
+    return at === -1
+      ? []
+      : [
+          commandLine(
+            'opencove',
+            ...ctx.argv!.map((word, index) => (index === at ? closest : word)),
+          ),
+        ]
+  }
 }
 
 /** The value's words, unquoted: a value that starts with a dash goes after --value. */
@@ -362,14 +409,7 @@ export const settingsCommands = [
     buildInput: settingValueInput,
     async execute(ctx) {
       const input = ctx.input as { key: string; value: unknown; dryRun?: true }
-      const best = withClosestKey(closest => [
-        'set',
-        closest,
-        ...(ctx.options.json === true
-          ? ['--json', JSON.stringify(input.value)]
-          : valueWords(String(input.value))),
-        ...(input.dryRun ? ['--dry-run'] : []),
-      ])
+      const best = withClosestKey(ctx, 'set', input.key)
       if (ctx.options.json === true) {
         return invokeSettings(ctx, 'settings.set', input, best)
       }
@@ -407,7 +447,7 @@ export const settingsCommands = [
         ctx,
         'settings.reset',
         ctx.input,
-        withClosestKey(closest => ['reset', closest]),
+        withClosestKey(ctx, 'reset', (ctx.input as { key: string }).key),
       )
     },
     render: writeOutput,
