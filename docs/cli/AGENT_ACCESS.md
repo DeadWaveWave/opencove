@@ -171,10 +171,12 @@ Details: [Plugins](PLUGINS.md).
 ## Claude Code permission prompts
 
 Claude Code agents start with the CLI's read-only queries and non-destructive canvas edits
-pre-allowed (62 `Bash(opencove <command>:*)` rules), so they do not ask permission for them.
-Deletes, archives, stops, process starts, settings, plugins and the file commands
-(`opencove fs`) are not pre-allowed; they go through your own Claude Code permission mode. The
-list is in `src/contexts/agent/infrastructure/providers/claude-code/claudePreallowedCommands.ts`.
+pre-allowed (65 `Bash(opencove <command>:*)` rules), so they do not ask permission for them.
+Reading a file never asks: `opencove fs ls`, `fs read` and `fs stat` are pre-allowed, inside the
+folders OpenCove serves to the agent. Deletes, archives, stops, process starts, settings, plugins
+and `opencove fs write` are not pre-allowed; they go through your own Claude Code permission
+mode. The list is in
+`src/contexts/agent/infrastructure/providers/claude-code/claudePreallowedCommands.ts`.
 
 A rule covers a command's options too. A text option's file form (`--text-file <path>`,
 `--requirement-file <path>`) has the CLI read that file as you, so a pre-allowed note or task

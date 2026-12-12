@@ -9,9 +9,10 @@
  * covers every longer command line that starts with its words. `node copy` re-creates a window
  * from one already on the canvas; a copied website opens the address its source already shows.
  *
- * The file commands are not listed, but a rule covers a command's options too: a text option's
- * file form (`--text-file <path>`, `--requirement-file <path>`) has the CLI read that file as the
- * user, and `node create document` opens a file as a window.
+ * Reading a file never asks: the file commands that only read are listed (`fs ls`, `fs read`,
+ * `fs stat`), `fs write` is not. A rule covers a command's options too: a text option's file form
+ * (`--text-file <path>`, `--requirement-file <path>`) has the CLI read that file as the user, and
+ * `node create document` opens a file as a window.
  */
 export const CLAUDE_PREALLOWED_COMMAND_PATHS: readonly string[] = [
   // Queries
@@ -23,6 +24,9 @@ export const CLAUDE_PREALLOWED_COMMAND_PATHS: readonly string[] = [
   'agent wait',
   'context',
   'endpoint list',
+  'fs ls',
+  'fs read',
+  'fs stat',
   'mount list',
   'mount resolve',
   'node get',

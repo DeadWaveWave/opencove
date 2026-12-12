@@ -31,9 +31,6 @@ const EXCLUDED: Record<string, string> = {
   'api ops': 'generic API access',
   'api schema': 'generic API access',
   'endpoint ping': 'opens a network connection to a remote endpoint',
-  'fs ls': 'file reads stay under the user file rules',
-  'fs read': 'file reads stay under the user file rules',
-  'fs stat': 'file reads stay under the user file rules',
   'plugin prefs set': 'writes a plugin preference',
   'runtime inspect': 'runtime diagnostics, not canvas data',
   'runtime verify': 'runtime diagnostics, not canvas data',
@@ -50,7 +47,7 @@ const NOT_COVERED = [
   'agent stop',
   'settings set',
   'plugin install',
-  'fs read',
+  'fs write',
   'api call',
   'node create agent',
   'node create terminal',
@@ -97,6 +94,10 @@ describe('Claude Code pre-allowed opencove commands', () => {
     const rules = createClaudePreallowedRules()
     expect(covers(rules, 'opencove node list --space Main')).toBe(true)
     expect(covers(rules, 'opencove node create note --text hi')).toBe(true)
+    // Reading a file never asks; writing one does.
+    for (const path of ['fs ls', 'fs read', 'fs stat']) {
+      expect(covers(rules, `opencove ${path} notes.txt`), path).toBe(true)
+    }
     for (const path of NOT_COVERED) {
       expect(covers(rules, `opencove ${path}`), path).toBe(false)
       expect(covers(rules, `opencove ${path} --node x`), `${path} with options`).toBe(false)
