@@ -203,7 +203,7 @@ it.each(['sync.writeState', 'sync.writeWorkspaceStateRaw'])(
     expect(await f.surface.invoke(grantCtx, { kind: 'command', id, payload: null })).toMatchObject({
       error: {
         details: {
-          message: `${id} is not available to agent terminals: only the user can change settings; agent permissions are in ${fullAccessPath}. Nothing was changed.`,
+          message: `${id} is not available to agent terminals: OpenCove's windows write this state; settings change through the settings operations, and agent permissions are in ${fullAccessPath}. Nothing was changed.`,
         },
       },
     })

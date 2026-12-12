@@ -106,7 +106,9 @@ test('terminal send types only into terminals the caller created', async () => {
       error: { code: 'common.forbidden', details: { reason: 'not_created_by_caller' } },
     })
     // One sentence family for every refusal about whose target it is.
-    expect(JSON.stringify(refused.json)).toContain('only the user types into it')
+    expect(JSON.stringify(refused.json)).toContain(
+      'a terminal types only into terminals it started',
+    )
     expect(JSON.stringify(refused.json)).toContain('Nothing was changed.')
 
     const stopped = await cli(worker, shell, `opencove terminal stop --node ${child}`, 'STOP')

@@ -18,6 +18,7 @@ const RAISED_BY: Record<GrantTargetRefusalKind, string[]> = {
   restart_agent: ['agent.reload'],
   restart_agent_not_started: ['agent.reload'],
   type_terminal: ['terminal.send'],
+  type_terminal_not_started: ['terminal.send'],
   other_project: ['node.update', 'task.claim', 'note.append'],
   other_project_not_agent: ['node.update', 'node.convert', 'task.claim', 'note.append'],
   claim_for_other_agent: ['task.claim'],

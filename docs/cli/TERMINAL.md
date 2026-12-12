@@ -193,14 +193,14 @@ the node, so it is `null` after a Worker restart and for terminals created witho
 ## Send rule
 
 `terminal send` writes only to a terminal node whose session is running and hosts no observed agent.
-A caller with a session grant (any OpenCove terminal, at every control level) may type only into
-terminals that it or an agent it started created, following the recorded creation lineage; never
-into its own terminal or one a person opened. Refusals say why and change nothing: an agent window
-or a terminal running an agent points to `opencove agent prompt` (exit 1); a terminal outside the
-caller's creation tree is refused with `common.forbidden` (exit 4, `details.reason:
-not_created_by_caller`, "…only the user types into it, in OpenCove. Nothing was changed.").
-Bearer callers skip the lineage rule.
-`session.writeNode` stays unavailable to session grants.
+A Collaborator-level agent, and any plain terminal, may type only into terminals that it or an
+agent it started created, following the recorded creation lineage; never into its own terminal or
+one a person opened. An Operator-level agent types into any plain terminal, as a bearer caller
+does. Refusals say why and change nothing: an agent window or a terminal running an agent points
+to `opencove agent prompt` (exit 1); a terminal outside the caller's creation tree is refused with
+`common.forbidden` (exit 4, `details.reason: not_created_by_caller`, "…at the Collaborator level
+an agent types only into those. … Nothing was changed.").
+`session.writeNode` (raw input to any window) needs the Operator level.
 
 ## Restart semantics
 

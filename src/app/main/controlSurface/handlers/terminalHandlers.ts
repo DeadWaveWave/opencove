@@ -75,7 +75,7 @@ const REFUSALS: Record<
   },
   hosts_agent: {
     code: 'node.unsupported_operation',
-    text: 'This terminal is running an agent, and only the user types into an agent in OpenCove. Send it a message with opencove agent prompt --node <id> --text <message>.',
+    text: 'This terminal is running an agent; terminal send types into plain terminals only. Send it a message with opencove agent prompt --node <id> --text <message>.',
   },
   not_running: {
     code: 'session.not_found',
@@ -83,10 +83,15 @@ const REFUSALS: Record<
   },
 }
 
-function refuse(reason: TerminalSendRefusal): never {
+function refuse(reason: TerminalSendRefusal, callerHostsAgent?: boolean): never {
   if (reason === 'not_created_by_caller') {
     // Whose terminal it is: the shared target-refusal family (a fact as hint, no alternative).
-    throw grantTargetRefusal('type_terminal', 'terminal.send', { refusal: reason })
+    // Only a caller known to host an agent hears about the Operator level.
+    throw grantTargetRefusal(
+      callerHostsAgent === true ? 'type_terminal' : 'type_terminal_not_started',
+      'terminal.send',
+      { refusal: reason },
+    )
   }
   const refusal = REFUSALS[reason]
   throw createAppError(refusal.code, {
@@ -136,7 +141,12 @@ export function registerTerminalHandlers(
         targetIsCaller: callerNodeId === node.id,
       })
       if (!decision.ok) {
-        refuse(decision.reason)
+        refuse(
+          decision.reason,
+          ctx.requestAuth?.kind === 'session-grant'
+            ? ctx.requestAuth.control?.hostsAgent
+            : undefined,
+        )
       }
       const assertSameBinding = async () => {
         const current = await boundSession(store, input.nodeId)
