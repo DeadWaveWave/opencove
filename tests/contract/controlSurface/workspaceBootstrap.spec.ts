@@ -12,18 +12,38 @@ import { createInMemoryPersistenceStore } from './controlSurfaceHttpServer.sessi
 it('exports field-level schemas with the intended authority', () => {
   expect(projectAddOperation.scope).toBe('admin')
   expect(spaceCreateOperation.scope).toBe('interact')
-  for (const [operation, properties] of [
-    [projectAddOperation, ['path', 'name']],
-    [spaceCreateOperation, ['projectId', 'name', 'directoryPath']],
+  const text = ['projectId', 'name', 'directoryPath'] as const
+  for (const [operation, properties, trimmed] of [
+    [projectAddOperation, ['path', 'name'], ['path', 'name']],
+    // nodeIds, allowOverlap and dryRun wrap existing nodes in the new Space (space create --move);
+    // near places it beside a root Space or root-canvas node (space create --near).
+    [spaceCreateOperation, [...text, 'nodeIds', 'allowOverlap', 'near', 'dryRun'], text],
   ] as const) {
     const schema = z.toJSONSchema(operation.input, { io: 'input', unrepresentable: 'throw' })
     expect(Object.keys(schema.properties ?? {})).toEqual(properties)
     expect(
       operation.normalize(
-        operation.input.parse(Object.fromEntries(properties.map(key => [key, ' value ']))),
+        operation.input.parse(Object.fromEntries(trimmed.map(key => [key, ' value ']))),
       ),
-    ).toEqual(Object.fromEntries(properties.map(key => [key, 'value'])))
+    ).toEqual(Object.fromEntries(trimmed.map(key => [key, 'value'])))
   }
+})
+
+it('takes near as a Space or node reference, trimmed, and refuses a blank or unknown one', () => {
+  const parse = (near: unknown) =>
+    spaceCreateOperation.normalize(
+      spaceCreateOperation.input.parse({ projectId: 'project-1', name: 'Triage', near }),
+    )
+  expect(parse({ kind: 'space', spaceId: ' space-1 ' })).toMatchObject({
+    near: { kind: 'space', spaceId: 'space-1' },
+  })
+  expect(parse({ kind: 'node', nodeId: 'node-1' })).toMatchObject({
+    near: { kind: 'node', nodeId: 'node-1' },
+  })
+  expect(() => parse({ kind: 'space', spaceId: ' ' })).toThrow()
+  expect(() => parse({ kind: 'root' })).toThrow()
+  expect(() => parse({ kind: 'space', spaceId: 'space-1', x: 0 })).toThrow()
+  expect(spaceCreateOperation.errors).toContain('space.not_found')
 })
 
 it.each(['relative', '/definitely-missing-opencove-p1c', resolve('package.json')])(

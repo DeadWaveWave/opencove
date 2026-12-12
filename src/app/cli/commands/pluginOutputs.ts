@@ -38,20 +38,41 @@ const manifestFields = [
   'view.minWidth',
   'view.minHeight',
 ]
-const manifest = declaredOutput(manifestFields, { id: 'sample' })
-const distribution = declaredOutput(
-  manifestFields,
-  {
-    status: 'installed',
-    candidateId: 'c',
-    candidateDirectory: '/plugins/c',
-    plugin: { id: 'sample' },
-  },
-  { itemKey: 'plugin' },
-)
+const listFields = ['id', 'name', 'version', 'enabled', 'status', 'commands']
+const changeFields = [
+  'changed',
+  'id',
+  'version',
+  'enabled',
+  'status',
+  'running',
+  'message',
+  'warnings',
+]
+const change = declaredOutput(changeFields, {
+  changed: true,
+  id: 'sample',
+  version: '1.0.0',
+  enabled: false,
+  status: 'disabled',
+  running: false,
+  warnings: [],
+})
 const windowFields = ['nodeId', 'projectId', 'spaceId', 'title', 'titlePinnedByUser']
 export const pluginOutputs: Record<string, RenderSpec> = {
-  list: declaredOutput(manifestFields, { plugins: [{ id: 'sample' }] }, { listKey: 'plugins' }),
+  list: {
+    ...declaredOutput(
+      listFields,
+      { plugins: [{ id: 'sample', name: 'Sample', commands: 1 }] },
+      { listKey: 'plugins' },
+    ),
+    columns: listFields,
+  },
+  get: declaredOutput(
+    manifestFields,
+    { plugin: { id: 'sample' }, readme: '', assets: {}, sourceDirectory: null, logs: [] },
+    { itemKey: 'plugin' },
+  ),
   details: declaredOutput(
     manifestFields,
     {
@@ -63,24 +84,19 @@ export const pluginOutputs: Record<string, RenderSpec> = {
     },
     { itemKey: 'plugin' },
   ),
-  install: manifest,
-  reload: declaredOutput(
-    manifestFields,
-    {
-      status: 'updated',
-      candidateId: 'c',
-      candidateDirectory: '/plugins/c',
-      plugin: { id: 'sample' },
-    },
-    { itemKey: 'plugin', itemAtRoot: true },
-  ),
-  uninstall: declaredOutput(['ok'], { ok: true }),
-  enable: manifest,
-  disable: manifest,
-  'install-git': distribution,
-  update: distribution,
-  apply: distribution,
-  rollback: manifest,
+  install: change,
+  reload: change,
+  uninstall: declaredOutput(['changed', 'id', 'warnings'], {
+    changed: true,
+    id: 'sample',
+    warnings: [],
+  }),
+  enable: change,
+  disable: change,
+  'install-git': change,
+  update: change,
+  apply: change,
+  rollback: change,
   source: declaredOutput(
     [
       'pluginId',
@@ -113,17 +129,20 @@ export const pluginOutputs: Record<string, RenderSpec> = {
     unavailable:
       'Plugin commands define their own results, so fields cannot be validated before execution. Omit --fields to receive the complete result.',
   },
-  skill: declaredOutput(
-    ['id', 'description', 'path'],
-    {
-      pluginId: 'sample',
-      skill: { id: 'usage' },
-      content: 'Instructions',
-      path: '/plugins/sample/usage.md',
-      installPrompt: 'Use this skill',
-    },
-    { itemKey: 'skill' },
-  ),
+  skill: {
+    ...declaredOutput(
+      ['id', 'description', 'path'],
+      {
+        pluginId: 'sample',
+        skill: { id: 'usage' },
+        content: 'Instructions',
+        path: '/plugins/sample/usage.md',
+        installPrompt: 'Use this skill',
+      },
+      { itemKey: 'skill' },
+    ),
+    text: value => (value as { content: string }).content,
+  },
   open: declaredOutput([...windowFields, 'created', 'revision', 'deliveredClientCount'], {
     nodeId: 'n',
   }),

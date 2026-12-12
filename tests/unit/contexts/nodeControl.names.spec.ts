@@ -18,6 +18,7 @@ function fixture() {
   }
   const locatorDeps: SpaceLocatorResolverDeps = {
     listMounts: async () => [],
+    caller: { operationId: 'node.create', authority: null },
     listEndpoints: async () => [
       {
         endpointId: 'local',
@@ -118,5 +119,51 @@ it.each(['agent', 'terminal'] as const)(
       input: { kind, nodeId: created.node.id, frame: { x: 42 } },
     })
     expect(f.node()).toMatchObject({ title, titlePinnedByUser: false, position: { x: 42 } })
+  },
+)
+
+it.each(['agent', 'terminal'] as const)(
+  'previous says a replaced automatic %s title was automatic: writing it back pins it',
+  async kind => {
+    for (const dryRun of [true, false]) {
+      const f = fixture()
+      // eslint-disable-next-line no-await-in-loop -- One fresh node per run.
+      const created = await createNodeForNodeControl({
+        ...f,
+        now: new Date(),
+        input: { kind, space: { kind: 'spaceId', spaceId: 'space' } },
+      })
+      const automatic = f.node().title
+      // eslint-disable-next-line no-await-in-loop
+      const result = await updateNodeForNodeControl({
+        store: f.store,
+        input: { kind, nodeId: created.node.id, title: 'Lead', ...(dryRun ? { dryRun } : {}) },
+      })
+      expect(result.previous).toEqual({ title: automatic, titleWasAutomatic: true })
+    }
+  },
+)
+
+it.each(['agent', 'terminal'] as const)(
+  'previous holds only the title when the replaced %s title was already pinned',
+  async kind => {
+    const f = fixture()
+    const created = await createNodeForNodeControl({
+      ...f,
+      now: new Date(),
+      input: { kind, title: 'Reviewer', space: { kind: 'spaceId', spaceId: 'space' } },
+    })
+    const result = await updateNodeForNodeControl({
+      store: f.store,
+      input: { kind, nodeId: created.node.id, title: 'Lead' },
+    })
+    expect(result.previous).toEqual({ title: 'Reviewer' })
+    // Written back, the old pinned title is restored exactly.
+    const back = await updateNodeForNodeControl({
+      store: f.store,
+      input: { kind, nodeId: created.node.id, title: result.previous!.title },
+    })
+    expect(back.node.title).toBe('Reviewer')
+    expect(f.node()).toMatchObject({ title: 'Reviewer', titlePinnedByUser: true })
   },
 )

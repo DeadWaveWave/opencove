@@ -1,5 +1,6 @@
 import { normalizeClientFeatures } from '../../../shared/contracts/controlSurface/clientFeatures'
 import { assertGrantSpawnRoute } from './agentSpawnContext'
+import { assertGrantTarget } from './grantTargetGuard'
 import { sessionGrantRule } from './http/sessionGrantPolicy'
 import {
   sessionGrantAllowsOperation,
@@ -49,12 +50,16 @@ export function createControlSurface(
     invoke: async (ctx, request) => {
       if (
         ctx.requestAuth?.kind === 'session-grant' &&
-        !sessionGrantAllowsOperation(request.id, ctx.requestAuth.grant)
+        !sessionGrantAllowsOperation(request.id, ctx.requestAuth.grant, ctx.requestAuth.control)
       ) {
         return {
           __opencoveControlEnvelope: true,
           ok: false,
-          error: sessionGrantDeniedError(request.id, ctx.requestAuth.grant),
+          error: sessionGrantDeniedError(
+            request.id,
+            ctx.requestAuth.grant,
+            ctx.requestAuth.control,
+          ),
         }
       }
       const handler = handlers.get(request.id)
@@ -79,7 +84,7 @@ export function createControlSurface(
         ctx.assertActive?.()
         const payload = handler.validate(request.payload)
         if (ctx.requestAuth?.kind === 'session-grant') {
-          const rule = sessionGrantRule(request.id)
+          const rule = sessionGrantRule(request.id, ctx.requestAuth.control?.level)
           if (rule.access === 'constrained') {
             rule.check(payload, {
               grant: ctx.requestAuth.grant,
@@ -89,6 +94,10 @@ export function createControlSurface(
           }
         }
         assertGrantSpawnRoute(surface, ctx, request.id)
+        const targetCheck = assertGrantTarget(surface, ctx, request.id, payload)
+        if (targetCheck) {
+          await targetCheck
+        }
         const execute = async (context = ctx) => await handler.handle(context, payload)
         const value = options.run
           ? await options.run(ctx, request, execute, payload)
@@ -97,6 +106,8 @@ export function createControlSurface(
         return {
           __opencoveControlEnvelope: true,
           ok: true,
+          // As the handler returned it: operations compose each other through invoke, and what
+          // a grant may not read is taken out of its response by the transport.
           value,
         }
       } catch (error) {

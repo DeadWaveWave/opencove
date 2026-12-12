@@ -59,7 +59,8 @@ describe('TypeScript CLI core', () => {
     expect(f.fetch).not.toHaveBeenCalled()
   })
   it.each([
-    ['nodes', 'list'],
+    // A guessed read runs (see cliGuessedReads.spec.ts); a guessed write is still refused.
+    ['nodes', 'rm', 'Progress'],
     ['ping', '--unknown'],
     ['node', 'get'],
     ['node', 'create', 'note', '--space', 's', '--text'],
@@ -195,14 +196,15 @@ describe('TypeScript CLI core', () => {
   it('TTY error format', async () => {
     const f = fixture()
     f.io.stderr.isTTY = true
-    await run(['nodes', 'list'], f.io)
+    // A misspelled verb: its error carries a hint ("Did you mean …").
+    await run(['node', 'creat'], f.io)
     expect(f.err()).toMatch(/^error\[cli.usage\]:/)
     expect(f.err()).toContain('  hint:')
   })
   it('explicit JSON overrides TTY', async () => {
     const f = fixture()
     f.io.stderr.isTTY = true
-    await run(['nodes', 'list', '-o', 'json'], f.io)
+    await run(['nodes', 'rm', 'Progress', '-o', 'json'], f.io)
     expect(JSON.parse(f.err()).error.code).toBe('cli.usage')
   })
   it.each([['--text=-value'], ['--text-file', '-']])('preserves text %j', async (...args) => {
@@ -360,7 +362,7 @@ it.each([
   expect(f.fetch).not.toHaveBeenCalled()
   expect(f.io.readTextFile).not.toHaveBeenCalled()
   expect(f.out()).toBe('')
-  expect(f.err()).toContain('Table output is unavailable')
+  expect(f.err()).toContain('has no table output; -o table works on: ')
 })
 
 it.each([
@@ -414,8 +416,9 @@ it('returns exit 6 for an ambiguous space locator and preserves server error', a
       retryable: false,
       candidates: ['space-a', 'space-b'],
       message: 'Multiple spaces match this name',
-      details: { ...details, space: { kind: 'spaceName', name: 'same-name' } },
-      hint: 'Run "opencove space list" to find available targets.',
+      details: { space: { kind: 'spaceName', name: 'same-name' } },
+      hint: 'List the available targets with the next command.',
+      next: ['opencove space list'],
     },
   })
 })

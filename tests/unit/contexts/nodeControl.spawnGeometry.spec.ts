@@ -21,6 +21,7 @@ function fixture(terminalFontSize?: number) {
   }
   const locatorDeps: SpaceLocatorResolverDeps = {
     listMounts: async () => [],
+    caller: { operationId: 'node.create', authority: null },
     listEndpoints: async () => [
       {
         endpointId: 'local',

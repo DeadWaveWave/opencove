@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { TEST_RESIDENT_IDENTITY, fromEnabled } from '../../support/residentIdentity'
 import { describe, expect, it } from 'vitest'
 import {
   inMemoryClaudeHookChannel,
@@ -15,18 +16,20 @@ function deferred<T>() {
 
 async function fixture(provider: 'claude' | 'codex') {
   const f = (provider === 'claude' ? inMemoryClaudeHookChannel : inMemoryCodexHookChannel)()
-  const reservation = await f.channel.reserveSpawn({ residentContext: 'canvas' })
+  const reservation = await f.channel.reserveSpawn({ residentContext: TEST_RESIDENT_IDENTITY })
   const token = reservation.env![`OPENCOVE_${provider.toUpperCase()}_HOOK_TOKEN`]!
   const reading = deferred<void>()
   const setting = deferred<boolean>()
   let reads = 0
-  f.channel.setResidentContextEnabled!(async () => {
-    if (++reads === 1) {
-      reading.resolve()
-      return await setting.promise
-    }
-    return true
-  })
+  f.channel.setResidentContextSettings!(
+    fromEnabled(async () => {
+      if (++reads === 1) {
+        reading.resolve()
+        return await setting.promise
+      }
+      return true
+    }),
+  )
   let at = Date.now() - 10000
   const send = (event = 'SessionStart', source = 'startup', id = 'conversation') =>
     f.postReply(token, event, String(++at), {
@@ -167,10 +170,12 @@ it('invalidates an early Claude reply when the private lifecycle observer reject
     f.setting.resolve(true)
     expect((await f.send()).status).toBe(200)
     const reading = deferred<void>()
-    f.channel.setResidentContextEnabled!(async () => {
-      reading.resolve()
-      return await setting.promise
-    })
+    f.channel.setResidentContextSettings!(
+      fromEnabled(async () => {
+        reading.resolve()
+        return await setting.promise
+      }),
+    )
     const token = f.reservation.env!.OPENCOVE_CLAUDE_HOOK_TOKEN!
     const stale = f.postReply(token, 'SessionStart', String(Date.now() - 20000), {
       hook_event_name: 'SessionStart',

@@ -69,6 +69,6 @@ for (const command of ['whoami', 'context']) {
     expect(tty.out()).toBe(pipe.out())
     expect(tty.out()).toBe('')
     expect(tty.error()).toEqual(pipe.error())
-    expect(tty.error().message).toContain('Table output is unavailable')
+    expect(tty.error().message).toContain('has no table output; -o table works on: ')
   })
 }

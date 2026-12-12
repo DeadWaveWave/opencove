@@ -1,117 +1,77 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`command help snapshots:  1`] = `
-"OpenCove CLI — Control projects, spaces, canvas nodes and worker runtimes
+"OpenCove CLI — operate the OpenCove canvas for the user
 
-Usage: opencove <command> [options]
+Usage: opencove <noun> <verb> [options]        First command: opencove tree
 
-Workspace:
-  project  List projects and find their IDs
-  space    List and inspect project spaces
-  node     Create, read, update and delete canvas nodes
-  task     Claim and release tasks for existing agents
-  note     Append text to shared notes
-  canvas   Focus nodes and spaces on the canvas
-  agent    List, inspect, prompt, wait for and read agents
-  events   Stream agent observations and resume from a saved cursor
+See
+  tree                          Everything on the canvas: project, Spaces, nodes and their states
+  context, whoami               Where you are; who you are and your access level
+  node|space|project list|get   One kind of thing in detail
+  task|note list|get|update     Tasks and notes; task done marks a task done
+  search "<text>"               Find nodes and Spaces by remembered words
+  terminal read, agent read     What a terminal shows; an agent's last reply or screen
+  activity list                 What agents changed or were refused
 
-Introspection:
-  skill    Print the bundled agent usage guide
-  whoami   Show your caller identity and permission scope
-  context  Orient yourself in a project and space
-  api      Discover operations, inspect input schemas and invoke the Control Surface
+Arrange the canvas
+  node create|update|move|copy|convert|delete   space create|update|move|archive
+  project rename|remove              canvas arrange|focus
 
-Runtime:
-  ping      Check whether the Control Surface responds
-  status    Show protocol, app version and instance identity
-  worker    Start, inspect and stop local workers
-  runtime   Inspect, verify and prepare managed runtimes
-  endpoint  Register and manage remote worker connections
-  mount     Connect project folders to worker endpoints
-  fs        Read, write and inspect files through the Control Surface
-  worktree  List, create and archive Git worktrees
-  session   Run agents and inspect or stop their sessions
-  pty       Start and attach to terminal sessions
+Run things
+  terminal run "<command>" --wait    Run in a visible terminal; returns the exit code
+  terminal send --until "output:<re>"  Type into a terminal; wait for output
+  terminal list|get|read|wait|send|stop|restart   worktree list|create|rename-branch|archive
+  website list|get|update|navigate|reload|back|forward|stop
 
-Plugins:
-  plugin  Discover, install and manage plugins
+Work with agents
+  node create agent --prompt "…" --wait --read
+  agent list|get|prompt|wait|read|restart|stop   task run|claim|release   note append
 
-Selectors:
-  Node, space and project options accept @self, an exact ID, an exact name (case-sensitive), or a unique ID prefix of 6+ characters.
-  @self uses your terminal identity. Names are scoped by --project or your own project inside OpenCove; explicit --space constrains every node selector, including full IDs. Ambiguous targets require a full ID.
+Configure OpenCove (operator level)
+  settings list|get|set|reset        plugin list|install|run|…
 
-Global options:
-  --endpoint <url>         Connect to this Control Surface URL
-  --token <token>          Authenticate with this bearer token
-  --user-data <dir>        Use this profile directory
-  --timeout <ms>           Set the request timeout in milliseconds (default: 20000)
-  --pretty                 Indent JSON output for readability
-  --limit <n>              Limit output lists to n items (0 means all); cut object lists add truncated totals, bare arrays write one stderr notice
-  --fields <a,b,...>       Select item-relative fields; preserve envelopes and accept item-key prefixes. api call queries also accept raw output paths
-  -o, --output json|table  Choose JSON (default; agent read/session final default to message text) or a supported table layout
-  -h, --help               Show help for this command or group
-  --version                Print the CLI version
+Advanced: api, events, fs, session, pty, mount, endpoint, worker, runtime, ping, status
 
-Exit codes: 0 success; 1 operation failure; 2 invalid input; 3 unreachable; 4 unauthorized; 5 incompatible protocol; 6 ambiguous target; 10 waiting observed; 11 agent exited during wait; 124 timeout; 130 interrupted.
-
-Run "opencove <group> --help" for commands in a group.
-Start with "opencove api ops --domains" for a compact domain map.
-Then run "opencove api ops --prefix node --fields id,cliCommand" to explore one domain.
-Run "opencove api ops" only when you need the full catalog.
+Help      opencove help <command…>   or   opencove help <topic>
+Topics    selectors (how targets are named), placement (where nodes go), output (JSON, --fields, -o table, scope), waiting (--wait, --timeout, exit 10/11/124), errors (next, retryable, exit codes), dry-run (--dry-run, --including-self), options (global options)
+Guides    opencove skill canvas | coordinate | wait | read | access | events | terminal | web | configure
+Targets   --node/--space/--project take @self, @parent, an ID, an exact name, or a 6+ character ID prefix
+Output    JSON on stdout (--json is accepted); errors on stderr with "next": commands you can run as written
+Exit      0 ok · 1 failed · 2 usage · 3 unreachable · 4 not allowed · 5 old Worker · 6 ambiguous · 10 waiting · 11 exited · 124 timeout · 130 interrupted
 AI agents: run \`opencove skill\` for a usage guide.
 "
 `;
 
 exports[`command help snapshots: agent prompt 1`] = `
 "Usage: opencove agent prompt --node <target> [--wait [--read]] (<text> | --text <text> | --text-file <path|->) [options]
-
 Send a prompt to an agent window OpenCove launched
 
-Prompt Claude Code/Codex windows OpenCove launched. Inspect agent read --screen: drafts may be submitted. Working agents accept steering; --if-busy refuse rejects them. --expect-turn requires that turn. Claude clear needs 200 ms of quiet; normal updates remain immediate. Waiting, unknown/degraded and unsupported sessions refuse. history_saturated: restart the agent window.
-
-Agent-terminal prompt rules:
-- Launches: describe a task in a sentence; single ASCII words and provider command names are refused; unspaced Chinese/Japanese/Korean text is fine.
-- Provider controls: no leading /; Claude also refuses ! # &; Codex, OpenCode, Pi and Gemini also refuse !.
-- Exit aliases: no exit, quit, :q, :q!, :wq or :wq!.
-- File references: no @ anywhere. Read approved content with opencove fs read --uri file:///workspace/README.md --fields content (replace the absolute URI), then paste the content.
-- Codex skills: no $name or linked skill mentions; paste the instructions.
-- Leading dashes: Claude Code and Pi launches refuse prompts starting with -.
-- Null characters: remove NUL from the prompt.
-
---wait confirms delivery and awaits its exact turn; --read returns its reply. Check outcome and replyUnavailableReason. Stderr prints IDs and an interruption-only continuation command; JSON reports results.
-
---timeout: with --wait, confirmation/waiting default 20s, minimum 250ms, 15s send budget; otherwise sending defaults to 15s, maximum 60s.
-
-Never resend after uncertainty, interruption or textComparison: different. Resume agent delivery or agent wait --turn with returned IDs.
-
-Exit codes: 0 submitted/dispatched/turn-ended; 1 refused/unconfirmed; 2 invalid input; 4 authorization; 10 waiting; 11 exited; 124 timeout; 130 interrupted. Details: opencove skill coordinate.
-
-Options:
-  --wait                  Confirm delivery and wait for its exact turn to end
-  --read                  Include the exact turn reply; requires --wait
-  --expect-turn <turnId>  Steer only into this exact active turn; idle or another turn refuses before paste
-  --if-busy <if-busy>     Steer the current working turn (default), or refuse
-  --node <id>             Select a canvas node by its ID; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters) (required)
-  --text <text>           Prompt text; use this or --text-file
-  --text-file <path|->    Read text from a UTF-8 file, or use - for stdin
-  --timeout <duration>    Delivery budget, or confirmation + turn wait budget with --wait (e.g. 30s or 2m)
-  --space <selector>      Require every node selector, including full IDs, to belong to this space; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-  --project <id>          Narrow target lookup to a project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-
-Table output (-o table): not supported.
-Projectable fields: deliveryId, nodeId, sessionId, phase, mode, turnId, textComparison, comparisonProfile, promptId, outcome, endedAt, reply, reply.nodeId, reply.sessionId, reply.turnId, reply.deliveryIds, reply.promptIds, reply.promptId, reply.outcome, reply.message, reply.truncated, reply.messageKind, reply.persisted, reply.memoryOnlyReason, reply.source, replyUnavailableReason
-
-Projection example:
-  opencove agent prompt --node node-123 --text "Review the changes" --fields deliveryId
-  {"deliveryId":"d"}
-
 Examples:
-  opencove agent prompt --node node-123 --wait --read --timeout 2m --text "Review the changes"
+  opencove agent prompt node-123 "Review the changes" --wait --read --timeout 2m
   opencove agent prompt --node node-123 --text-file ./prompt.txt --timeout 20s
   opencove agent prompt --node node-123 --expect-turn turn-123 --text "Include refunds"
-  cat prompt.txt | opencove agent prompt --node node-123 --text-file -
 
-Global options: see "opencove --help".
+Options:
+  --node <selector>         Target node (required)
+  --wait                    Confirm delivery and wait for that turn to end
+  --read                    Include that turn's reply; needs --wait
+  --expect-turn <turnId>    Steer only into this active turn; otherwise refused before typing
+  --if-busy <if-busy>       A working agent: steer its turn (default) or refuse
+  --text <text>, --text-file <path|->  Prompt text (or pass it as an argument)
+  --timeout <duration>      Send budget (default 15s, max 60s); with --wait the wait budget (20s)
+  --space <selector>        Only match in this Space
+  --project <selector>      Look up in this project
+
+Waiting, unknown and unsupported sessions refuse; a working agent is steered unless --if-busy refuse. A draft typed in the window may be sent with it: check agent read --screen first. Prompt rules: opencove help access.
+
+Never resend after a timeout, an interruption or textComparison: different; continue with agent delivery <id> or agent wait --turn <turnId>.
+
+Exit codes: 0 sent or turn ended (check outcome); 1 refused or unconfirmed; 10 waiting; 11 exited; 124 timeout. Details: opencove skill coordinate.
+
+Result: {deliveryId, nodeId, sessionId, phase, mode, turnId, textComparison, comparisonProfile, promptId, outcome, endedAt, reply, replyUnavailableReason}
+
+More: opencove help selectors | output | waiting | errors | options
 "
 `;
 
@@ -127,62 +87,37 @@ Commands:
   schema  Show the input JSON Schema for an operation
   call    Invoke a registered operation
 
-Global options: see "opencove --help".
+Examples:
+  opencove api ops --domains
+  opencove api schema node.create
+  opencove api call project.list
+
+Leaf help: opencove api <command> --help. More: opencove help output | errors | options
 "
 `;
 
 exports[`command help snapshots: api call 1`] = `
 "Usage: opencove api call <operation-id> [options]
-
 Invoke a registered operation
-
-The input is sent as-is: IDs must be full IDs. Selectors such as @self, names and ID prefixes work only in the dedicated commands; resolve one first, for example: opencove node get --node "@self" --fields id
-
-Options:
-  --input <json>         Pass the operation input as JSON
-  --input-file <path|->  Read input from a UTF-8 file, or use - for stdin
-
-List output: --limit <n> keeps up to n items per list; 0 means all. Cut object lists add top-level truncated totals; bare arrays keep their shape and write one stderr notice. Cut tables also write one stderr notice.
-
-Table output (-o table): not supported.
-Field projection (--fields): queries accept raw output dot paths and item-relative aliases from dedicated commands with declared output fields; validated after the read. Commands do not support projection.
 
 Examples:
   opencove api call project.list
   opencove api call node.create --input-file ./new-note.json
 
-Global options: see "opencove --help".
+Options:
+  --input <json>, --input-file <path|->  Pass the operation input as JSON
+
+The input is sent as-is: IDs must be full IDs; @self, names and ID prefixes work only in the dedicated commands (node get --node "@self" --fields id resolves one).
+
+Result: the operation output as JSON; --fields takes raw dot paths.
+
+More: opencove help output | errors | options
 "
 `;
 
 exports[`command help snapshots: api ops --domains 1`] = `
 "Usage: opencove api ops [options]
-
 List Control Surface operations with their kind, contract and CLI command
-
-The full JSON catalog is large (about 30 KB). Start with --domains, then narrow with --prefix or --search and --fields. Each operation includes scope (read, interact or admin); inside OpenCove, access comes from the Worker policy (allowed, denied or constrained). Offline or with an older Worker, access is unknown. The allowed flag is omitted for unknown or constrained access.
-
-With --domains, output is an array of summaries with these projectable fields:
-  domain: Operation ID prefix before the first dot
-  operations: Total operations in the domain after filtering
-  schema: Operations with a schema input contract
-  commandOperations: Command-kind operations, not dedicated CLI commands
-
-Options:
-  --domains                   Count operations, schema contracts and command-kind operations by domain
-  --search <text>             Match operation IDs or summaries, ignoring case
-  --prefix <domain>           Filter by operation domain, such as node or filesystem
-  --kind <query|command>      Filter by operation kind
-  --contract <schema|legacy>  Filter by input contract availability
-
-List output: --limit <n> keeps up to n items per list; 0 means all. Cut object lists add top-level truncated totals; bare arrays keep their shape and write one stderr notice. Cut tables also write one stderr notice.
-
-Table output (-o table): supported.
-Projectable fields: id, kind, contract, summary, cliCommand, scope, access, allowed, reason, policyVersion, rejectedFields
-
-Projection example:
-  opencove api ops --prefix node --fields id,cliCommand
-  [{"id":"node.create","cliCommand":"opencove node create"}, ...]
 
 Examples:
   opencove api ops --domains
@@ -190,38 +125,24 @@ Examples:
   opencove api ops --prefix node --fields id,cliCommand
   opencove api ops --kind query --contract schema
 
-Global options: see "opencove --help".
+Options:
+  --domains                 Count operations, schema contracts and command-kind operations by domain
+  --search <text>           Match operation IDs or summaries, ignoring case
+  --prefix <domain>         Filter by operation domain, such as node or filesystem
+  --kind <query|command>    Filter by operation kind
+  --contract <schema|legacy>  Filter by input contract availability
+
+The full catalog is large, about 34 KB: start with --domains (rows: domain, operations, schema, commandOperations), then --prefix or --search with --fields. Inside OpenCove access is your Worker policy: allowed, denied or constrained; offline it is unknown.
+
+Result: {id, kind, contract, summary, cliCommand, scope, access, allowed, reason, policyVersion, rejectedFields, class}; -o table
+
+More: opencove help output | errors | options
 "
 `;
 
 exports[`command help snapshots: api ops 1`] = `
 "Usage: opencove api ops [options]
-
 List Control Surface operations with their kind, contract and CLI command
-
-The full JSON catalog is large (about 30 KB). Start with --domains, then narrow with --prefix or --search and --fields. Each operation includes scope (read, interact or admin); inside OpenCove, access comes from the Worker policy (allowed, denied or constrained). Offline or with an older Worker, access is unknown. The allowed flag is omitted for unknown or constrained access.
-
-With --domains, output is an array of summaries with these projectable fields:
-  domain: Operation ID prefix before the first dot
-  operations: Total operations in the domain after filtering
-  schema: Operations with a schema input contract
-  commandOperations: Command-kind operations, not dedicated CLI commands
-
-Options:
-  --domains                   Count operations, schema contracts and command-kind operations by domain
-  --search <text>             Match operation IDs or summaries, ignoring case
-  --prefix <domain>           Filter by operation domain, such as node or filesystem
-  --kind <query|command>      Filter by operation kind
-  --contract <schema|legacy>  Filter by input contract availability
-
-List output: --limit <n> keeps up to n items per list; 0 means all. Cut object lists add top-level truncated totals; bare arrays keep their shape and write one stderr notice. Cut tables also write one stderr notice.
-
-Table output (-o table): supported.
-Projectable fields: id, kind, contract, summary, cliCommand, scope, access, allowed, reason, policyVersion, rejectedFields
-
-Projection example:
-  opencove api ops --prefix node --fields id,cliCommand
-  [{"id":"node.create","cliCommand":"opencove node create"}, ...]
 
 Examples:
   opencove api ops --domains
@@ -229,127 +150,89 @@ Examples:
   opencove api ops --prefix node --fields id,cliCommand
   opencove api ops --kind query --contract schema
 
-Global options: see "opencove --help".
+Options:
+  --domains                 Count operations, schema contracts and command-kind operations by domain
+  --search <text>           Match operation IDs or summaries, ignoring case
+  --prefix <domain>         Filter by operation domain, such as node or filesystem
+  --kind <query|command>    Filter by operation kind
+  --contract <schema|legacy>  Filter by input contract availability
+
+The full catalog is large, about 34 KB: start with --domains (rows: domain, operations, schema, commandOperations), then --prefix or --search with --fields. Inside OpenCove access is your Worker policy: allowed, denied or constrained; offline it is unknown.
+
+Result: {id, kind, contract, summary, cliCommand, scope, access, allowed, reason, policyVersion, rejectedFields, class}; -o table
+
+More: opencove help output | errors | options
 "
 `;
 
 exports[`command help snapshots: node create agent 1`] = `
-"Usage: opencove node create agent [--near <selector> | --root-canvas | --space <id> | <other-target-space-options>] [options]
-
+"Usage: opencove node create agent [--near|--root-canvas|--space <selector>] [options]
 Create an agent node
 
-Agent-terminal prompt rules:
-- Launches: describe a task in a sentence; single ASCII words and provider command names are refused; unspaced Chinese/Japanese/Korean text is fine.
-- Provider controls: no leading /; Claude also refuses ! # &; Codex, OpenCode, Pi and Gemini also refuse !.
-- Exit aliases: no exit, quit, :q, :q!, :wq or :wq!.
-- File references: no @ anywhere. Read approved content with opencove fs read --uri file:///workspace/README.md --fields content (replace the absolute URI), then paste the content.
-- Codex skills: no $name or linked skill mentions; paste the instructions.
-- Leading dashes: Claude Code and Pi launches refuse prompts starting with -.
-- Null characters: remove NUL from the prompt.
-
-Use --prompt or --prompt-file with --wait to collect the initial Claude Code or Codex turn. Add --read for its exact reply. Check outcome: every ended outcome exits 0; unavailable replies return reply: null with replyUnavailableReason. Waiting for the user exits 10, an exited target 11, timeout 124 and interruption 130. Unsupported providers refuse after creation; the node remains.
-
-For several agents, use --prompts-file <path|-> --wait [--read]: a UTF-8 JSON array of 1–10 objects with a nonblank prompt and optional title, at most 1 MiB. All entries are validated before launch. Conflicts: --prompt, --prompt-file, --title, --task, --frame, -q, --fields, --focus and --limit. Target, provider, model and Full Access choices apply to every entry. Add --near @self to place each entry near you; each create finds its own free slot. Creates run in input order; waits run concurrently. Each result or error is retained in an ordered JSON array: {index, title, ok, exitCode, result|error}. index starts at 0; error is the ordinary error envelope. Exit is the first nonzero entry exit; Ctrl-C overrides with 130. Later entries are still attempted after a failure; no launch is retried.
-
---timeout covers identification and waiting per agent from its creation response (default 20s; minimum 250ms); creation has its own 20s budget. Stderr prints created node/session IDs, then an exact-turn continuation. Errors retain known IDs. Missing telemetry does not prove the agent has stopped. Never repeat creation or resend: inspect the existing session and resume agent wait/read. Ctrl-C stops dispatch and observation, leaves agents running and prints every entry. With a single prompt, -q prints the ID after completion. See opencove skill coordinate for recovery.
-
-For agents creating helper nodes, recommend --near @self to place them near the caller in its current Space (or root). --near is opt-in; combine with --root-canvas to place outside Spaces. Size-only --frame (width/height) is allowed with --near; x/y are refused.
-
-Without explicit x/y, root-canvas placement searches next to you when run inside OpenCove and avoids Spaces. If your node belongs to another project, the search starts at the canvas origin. Use --focus to reveal the node. A --frame with both x and y places the node exactly there, even if it overlaps a Space.
-
-Default target inside OpenCove: your current Space, or the root canvas when you are outside any Space. An explicit --project alone does not select a container; creation also needs --near, --root-canvas or a Space target.
-
-Target container (choose one):
-  --root-canvas                                 Create on the project's root canvas, outside every Space
-  --space <id>                                  Select a space by its ID; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-  --space-name <name> [--project <id>]          Find a named space, optionally within a project
-  --worker <id-or-name> --branch <branch>       Find a space by worker and Git branch
-  --worker <id-or-name> --path <absolute-path>  Find a space by worker and working directory
-  --project <id>                                Select the root-canvas project, or narrow a Space lookup; also accepts @self, an exact name or a unique ID prefix (6+ characters)
+Examples:
+  opencove node create agent --near @self --prompt "Review" --wait --read
+  opencove node create agent --near @self --provider codex --prompt "Fix lint" -q
 
 Options:
-  --prompt <text>             Set the initial agent prompt
-  --prompt-file <path|->      Read prompt from a UTF-8 file, or use - for stdin
-  --prompts-file <path>       Launch 1–10 prompts from a JSON file or stdin; requires --wait
-  --wait                      Wait for the initial prompt turn to end
-  --read                      Include the exact initial turn reply; requires --wait
-  --timeout <duration>        First-turn identification and wait budget (default 20s; minimum 250ms)
-  --provider <id>             Select the agent provider. Accepted IDs: claude-code, codex, opencode, gemini, pi, kimi; omit to use the configured default
-  --model <id>                Select the agent model
-  --task <nodeId>             Link to an existing task in the same Space and move it to doing
-  --full-access <true|false>  Set Full Access for this agent and its restarts; omit to follow Settings
-  --title <text>              Set a fixed window name; omit on creation to keep automatic titles
-  --frame <json>              Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; agent: width 400–720, height 520–1040; inspect appliedFrame and frameAdjusted for the actual applied size
-  --near <selector>           Place near a reference node; recommend --near @self for helper nodes; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters)
-  --focus                     Focus after creation
-  -q, --quiet                 Print only the created object identifier followed by a newline
+  --prompt <text>, --prompt-file <path|->  First prompt
+  --prompts-file <path>     JSON array of 1–10 {prompt, title?}; needs --wait
+  --wait                    Wait for the first turn
+  --read                    Include the first turn's reply; needs --wait
+  --timeout <duration>      First-turn wait budget (default 20s)
+  --provider <id>           claude-code|codex|opencode|gemini|pi|kimi (default: Settings)
+  --model <id>              Agent model
+  --task <selector>         Link a task (to run one: opencove task run --task <task>)
+  --full-access             Turn Full Access on (--no-full-access: off); omit to follow Settings
+  --space <selector>        Target Space (default: your current Space)
+  --space-name <name>       Find the Space by name (or --worker with --branch or --path)
+  --project <selector>      Pick the root-canvas project, or narrow a Space lookup
+  --root-canvas             On the root canvas, outside every Space
+  --title <text>            Set a fixed window name; omit on creation to keep automatic titles
+  --frame <json>            x, y, width, height as JSON; agent: width 400–720, height 520–1040
+  --x <n>                   Canvas x
+  --y <n>                   Canvas y
+  --width <n>               Width in canvas units
+  --height <n>              Height in canvas units
+  --allow-overlap           Allow overlapping a sibling Space, never a node
+  --near <selector>         Place next to this node (@self for helpers)
+  --focus                   Show it in the window
+  -q, --quiet               Print only the new ID
 
-Table output (-o table): not supported.
-Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, exitCode, endedAt, spawnedBy, lineageDepth, lineageStatus, data, data.kind, turnId, outcome, endedAt, reply, reply.nodeId, reply.sessionId, reply.turnId, reply.deliveryIds, reply.promptIds, reply.promptId, reply.outcome, reply.message, reply.truncated, reply.messageKind, reply.persisted, reply.memoryOnlyReason, reply.source, replyUnavailableReason, data.provider, data.prompt, data.model, data.effectiveModel, data.executionDirectory, data.expectedDirectory, data.taskId
+Prompt rules: opencove help access. With --wait every ended turn exits 0: check outcome. After a timeout or error it exists: never create it again (agent wait, agent read). --prompts-file prints {index, ok, result|error} per entry.
 
-Field descriptions:
-  spawnedBy      ID of the node that created this node; null for a root or unavailable lineage
-  lineageDepth   A node started by the user has lineageDepth 1; each agent-created generation adds one. Null when lineage is unavailable
-  lineageStatus  recorded when creation is recorded, root when no parent is recorded, unavailable when lineage cannot be read
+Result: {changed, revision, projectId, spaceId, pushed, node{id, kind, title, spawnedBy, lineageDepth, …, data{kind, provider, prompt, model, effectiveModel, executionDirectory, expectedDirectory, …}}}
 
-Projection example:
-  opencove node create agent --space space-123 --fields id,title
-  {"revision":1,"projectId":"p","spaceId":"space-123","node":{"id":"n","title":"Agent"}}
-
-Examples:
-  opencove node create agent --space space-123 --prompt "Review the test failures" --wait --read --timeout 2m
-  opencove node create agent --root-canvas --project project-123 --title "Release review" --pretty
-
-Global options: see "opencove --help".
+More: opencove help selectors | placement | output | waiting | errors | options
 "
 `;
 
 exports[`command help snapshots: node list 1`] = `
 "Usage: opencove node list [options]
-
-List canvas nodes
-
-Content by kind: note → data.text; task → data.requirement, data.status, data.priority, data.tags; website → data.url; agent/terminal → status, sessionId. node list returns summaries: use node get for full note text and other content. A requested field absent on a returned kind produces one stderr notice; stdout remains projected JSON.
-
-Lists per-kind summaries: data carries kind plus requirement, status, priority and tags for tasks, or url for websites; data carries only kind for notes, agents and terminals. Read full content, such as note text, with "opencove node get --node <id>".
-
-data.status is task status. Top-level status is the lifecycle of an agent window, recorded by the Worker: running or standby while its process runs; exited (exit code 0) or failed (non-zero) after it ends, with exitCode and endedAt; stopped means recovery could not resume the agent and the window now hosts a shell. Terminal windows report no lifecycle status. It is not whether an agent is idle or working. STATE shows task status or agent lifecycle; agentState is the separate work-state field. sessionStatus aliases lifecycle status. agentState {state, quality, turnId} reports work for agents and observed agents in terminals; state working means the agent is working. Missing observations are unknown/degraded. context keeps its legacy state field.
-
-Default target inside OpenCove: your current Space. Outside every Space, list all nodes in your project; use --root-canvas to list only root nodes. An explicit --project lists that project.
-
-Target container (choose one):
-  --root-canvas                                 List only nodes on the project's root canvas, outside every Space
-  --space <id>                                  Select a space by its ID; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-  --space-name <name> [--project <id>]          Find a named space, optionally within a project
-  --worker <id-or-name> --branch <branch>       Find a space by worker and Git branch
-  --worker <id-or-name> --path <absolute-path>  Find a space by worker and working directory
-  --project <id>                                Select the project to list, or narrow a Space lookup; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-
-Shows up to 50 results in Worker order. Use --full or --limit 0 for all; --limit <n> overrides the default.
-
-Options:
-  --kind <kind>            Filter by note, task, website, agent, terminal, plugin, document, folder, image or role
-  --spawned-by <selector>  Filter direct children; --project filters results. Creator names use your project, or the selected Space’s project; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters)
-  --full                   Show all results unless --limit is specified
-
-List output: --limit <n> keeps up to n items per list; 0 means all. Cut object lists add top-level truncated totals; bare arrays keep their shape and write one stderr notice. Cut tables also write one stderr notice.
-
-Table output (-o table): supported.
-Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, exitCode, endedAt, spawnedBy, lineageDepth, lineageStatus, sessionStatus, agentState, agentState.state, agentState.quality, agentState.turnId, taskNodeId, data, data.kind, data.status, data.priority, data.requirement, data.tags, data.url, data.linkedAgentNodeId
-
-Field descriptions:
-  spawnedBy      ID of the node that created this node; null for a root or unavailable lineage
-  lineageDepth   A node started by the user has lineageDepth 1; each agent-created generation adds one. Null when lineage is unavailable
-  lineageStatus  recorded when creation is recorded, root when no parent is recorded, unavailable when lineage cannot be read
-
-Projection example:
-  opencove node list --fields id,data.status
-  {"projectId":"p","spaceId":null,"nodes":[{"id":"n","data":{"status":"doing"}}]}
+List nodes of every kind; for one kind use task|note|terminal|website list
 
 Examples:
-  opencove node list --space space-123
-  opencove node list --space space-123 --fields nodes.id,nodes.title
+  opencove node list
+  opencove node list --kind agent --state exited
+  opencove node list --fields id,title
+  opencove node list --project @self -o table
 
-Global options: see "opencove --help".
+Options:
+  --space <selector>       Target Space (default: your current Space)
+  --space-name <name>      Find the Space by name (or --worker with --branch or --path)
+  --project <selector>     Pick the project, or narrow a Space lookup (default: @self)
+  --root-canvas            List only nodes on the project's root canvas, outside every Space
+  --kind <kind>            Only this kind: note, task, website, agent, terminal, plugin, document, folder, image, role
+  --state <state>          Only this state; needs --kind (see help selectors)
+  --title <text>           Exact title, any case; repeat for any of several
+  --spawned-by <selector>  Only nodes this node created directly
+  --full                   Show all results (default: first 50)
+
+Rows are summaries: note → data.preview, data.chars (node get → data.text); task → data.requirement, data.status, data.priority, data.tags; website → data.url; agent/terminal → status, sessionId. Top-level status is an agent window's lifecycle (running, standby, exited, failed, stopped), not whether it works: agentState {state, quality, turnId} says that.
+
+Scope: your Space; --project @self = whole project. Results name it and count matches elsewhere.
+
+Result: {projectId, spaceId, nodes[id, kind, title, spawnedBy, lineageDepth, …, data{kind, status, priority, requirement, tags, url, pinned, sessionMode, linkedAgentNodeId, …}]}; -o table, first 50 (--full for all)
+
+More: opencove help selectors | output | errors | options
 "
 `;

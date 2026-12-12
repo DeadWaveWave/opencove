@@ -1,25 +1,46 @@
+import { presentDryRun, takesDryRun } from './dryRun'
+import { madeRoomNotice } from './madeRoom'
+import { callerWords } from './callerWords'
 import { abortable } from './streamLifetime'
 import { requireWorkerOperation } from './operationDiscovery'
 import { unknownOperation } from './operationErrors'
 import { validateUriInputs } from './uriInputs'
 import { nodeFieldNotice } from './nodeFields'
+import { listFieldNotice } from './fieldAdvice'
 import { listLimitNotice, cappedListNotice } from './listOutput'
 import { promptValidationPresentation } from '../../../shared/errors/agentPromptError'
 import { commands } from '../commands'
 import { getControlSurfaceOperation } from '../../../shared/contracts/controlSurface/operations'
-import { commandWords, globalArgv, globals, parseCommand, suggest } from './args'
+import { commandWords, globalArgv, globals, parseCommand } from './args'
+import {
+  knownGroupDepth,
+  looseArgs,
+  resolveCommandPath,
+  singularFirstNoun,
+  guessedCommand,
+  unknownCommandError,
+} from './commandResolution'
 import { CliError, inputErrorMessage, printError, usage, validationError } from './errors'
 import { resolveConnection } from './context'
 import { invoke } from './transport'
 import { get, rawRenderSpec, render, validateRenderOptions } from './render'
+import { renderText } from './outputForms'
 import { help } from './help'
+import { topicHelp } from './helpTopics'
 import type { CliIo } from './io'
-import type { OperationId } from './command'
+import type { Command, OperationId } from './command'
 import { version } from '../../../../package.json'
 import { resolveSelectors } from './selectors'
 import { requireNodeNearPlacement } from './nodeNearPlacement'
 import { requireBoundedAgentSpawningForRequest } from './boundedAgentSpawning'
 import { sessionIdentity, selfUnavailable } from './identity'
+import { withIncludingSelfNext } from './includingSelf'
+import { withSelectorNext } from './selectorMisses'
+import { withScopeNext } from '../commands/listScope'
+import { wireFeatureGate } from './wireFeatures'
+import { withRefusedCreateNext } from './createRefusal'
+import { renderNextIn, shellFlavour } from './shellFlavour'
+import { visibleText } from './visibleText'
 import type { ZodType } from 'zod'
 
 /**
@@ -38,20 +59,102 @@ type CliOperation =
       legacyNormalize?(payload: unknown): unknown
     }
 
+/**
+ * -q prints the new ID alone; a result without one (a dry run creates nothing) prints nothing, and
+ * so does a write that makes no ID. Notices and errors still reach stderr.
+ */
+function quietId(id: unknown): string {
+  return id === undefined || id === null ? '' : `${String(id)}\n`
+}
+
+/**
+ * A notice is one line. A newline that data carried into it (a title, a Worker sentence) is shown
+ * as `\n`, so it cannot begin a line that reads as one of the CLI's own.
+ */
+function noticeLine(io: CliIo, text: string) {
+  io.stderr.write(visibleText(text) + '\n')
+}
+
+/**
+ * -q silences stdout only. The facts that the unprinted result would have shown — its warnings and
+ * the targets that failed — still reach stderr, one line each.
+ */
+export function quietFacts(value: unknown): string[] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return []
+  }
+  const record = value as Record<string, unknown>
+  const lines: string[] = []
+  const warnings = Array.isArray(record.warnings)
+    ? record.warnings.filter((item): item is string => typeof item === 'string' && item !== '')
+    : []
+  if (warnings.length) {
+    lines.push(`Warning: ${warnings.join('; ')}`)
+  }
+  const failed = typeof record.failed === 'number' ? record.failed : 0
+  if (failed > 0) {
+    const rows = Array.isArray(record.results) ? record.results : []
+    const reasons = rows
+      .filter(row => row && typeof row === 'object' && (row as { ok?: unknown }).ok === false)
+      .map(row => {
+        const { target, node, error } = row as {
+          target?: unknown
+          node?: { title?: unknown }
+          error?: { message?: unknown }
+        }
+        const name = typeof node?.title === 'string' && node.title ? node.title : String(target)
+        return typeof error?.message === 'string' ? `${name}: ${error.message}` : name
+      })
+    lines.push(`${failed} ${failed === 1 ? 'target' : 'targets'} failed: ${reasons.join('; ')}`)
+  }
+  return lines
+}
+
 function commandForOperation(id: string) {
   return commands.find(c => c.operation === id || c.operationAliases?.includes(id as OperationId))
 }
 
-export async function run(argv: string[], io: CliIo): Promise<number> {
+/**
+ * Everything the CLI writes to stderr passes one gate: control characters other than newline and
+ * tab become visible escapes, so no title, path or line of terminal output that reaches a notice
+ * or an error can drive the caller's terminal. The escapes are JSON's own (`\u001b`), so an error
+ * object stays the same JSON.
+ */
+function guardedStderr(io: CliIo): CliIo {
+  const stderr: CliIo['stderr'] = {
+    write: text => io.stderr.write(visibleText(text, { keepLines: true })),
+    get isTTY() {
+      return io.stderr.isTTY
+    },
+  }
+  // A copy with the same live properties (getters included), so spreading it still works.
+  return Object.create(Object.getPrototypeOf(io), {
+    ...Object.getOwnPropertyDescriptors(io),
+    stderr: { value: stderr, enumerable: true, writable: true, configurable: true },
+  }) as CliIo
+}
+
+export function run(argv: string[], io: CliIo): Promise<number> {
+  return runGuarded(argv, guardedStderr(io))
+}
+
+async function runGuarded(argv: string[], io: CliIo): Promise<number> {
+  // Every `next` is rebuilt from these words: the caller's command without its credential.
+  const nextWords = callerWords(argv)
   let json = false,
     promptCommand = false,
     invokeStarted = false,
-    mutationStarted = false
+    mutationStarted = false,
+    creates = false
   let scope: { dispose(): void } | undefined
+  let resolved: Command | undefined
   try {
     const specs = { ...globals, ...Object.assign({}, ...commands.map(c => c.options)) }
     const words = commandWords(argv, specs)
-    const command = commands.find(c => c.path.every((part, i) => words[i] === part))
+    // Resolve the command before parsing its options: an unknown command is reported as such,
+    // never as an unknown option of a command that does not exist.
+    const command = resolveCommandPath(commands, words)
+    resolved = command
     promptCommand = words[0] === 'agent' && words[1] === 'prompt'
     const globalOptions = await parseCommand(
       globalArgv(argv, specs),
@@ -59,6 +162,7 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
         path: command?.path ?? [],
         summary: '',
         connect: false,
+        ...(command?.options?.timeout ? { options: { timeout: command.options.timeout } } : {}),
         ...(words[0] === 'agent' && words[1] === 'prompt'
           ? { operation: 'agent.prompt' as const }
           : {}),
@@ -67,31 +171,45 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
     )
     json = globalOptions.options.output === 'json'
     if (!command) {
-      const parsed = await parseCommand(argv, { path: words, summary: '', connect: false }, io)
-      json = parsed.options.output === 'json'
-      if (parsed.options.version) {
+      if (globalOptions.options.version) {
         io.stdout.write(version + '\n')
         return 0
       }
-      if (
-        !words.length ||
-        (parsed.options.help && commands.some(c => words.every((p, i) => c.path[i] === p)))
-      ) {
-        io.stdout.write(help(commands, words))
+      if (!words.length) {
+        // The root keeps strict parsing: "opencove --bogus" is an unknown option of opencove.
+        const parsed = await parseCommand(argv, { path: [], summary: '', connect: false }, io)
+        io.stdout.write(help(commands, []))
         return parsed.options.help ? 0 : 2
       }
-      usage(
-        `Unknown command "${words.join(' ')}" for opencove.`,
-        [
-          suggest(words.join(' '), [
-            ...new Set(
-              commands.flatMap(c => c.path.map((_, i) => c.path.slice(0, i + 1).join(' '))),
-            ),
-          ]),
-          `Run "opencove${commands.some(c => c.path[0] === words[0]) ? ' ' + words[0] : ''} --help" to see its commands.`,
-        ]
-          .filter(Boolean)
-          .join(' '),
+      if (words[0] === 'help') {
+        return await helpWord(argv, words.slice(1), io)
+      }
+      if (globalOptions.options.help && knownGroupDepth(commands, words) === words.length) {
+        io.stdout.write(help(commands, words))
+        return 0
+      }
+      const guessed = guessedCommand(
+        commands,
+        words,
+        pathLength => looseArgs(argv, specs, pathLength),
+        new Set(Object.keys(globals)),
+      )
+      if (guessed) {
+        io.stderr.write(
+          `Ran "opencove ${guessed.path.join(' ')}" (${
+            // "canvas focus" exists, but only with a name: an option named the kind instead.
+            commands.some(c => c.wordRequired && c.path.join(' ') === guessed.typed.join(' '))
+              ? 'the option names the kind'
+              : `there is no "${guessed.typed.join(' ')}"`
+          }).\n`,
+        )
+        return await runGuarded(guessed.argv, io)
+      }
+      throw unknownCommandError(
+        commands,
+        words,
+        pathLength => looseArgs(nextWords, specs, pathLength),
+        new Set(Object.keys(globals)),
       )
     }
     const args = await parseCommand(argv, command, io)
@@ -113,6 +231,7 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
         ? args.positionals[0]
         : (command.selectOperation?.(args) ?? command.operation)
     const operation = (id ? getControlSurfaceOperation(id) : undefined) as CliOperation | undefined
+    creates = id === 'node.create'
     if (id && !operation) {
       unknownOperation(id)
     }
@@ -142,7 +261,7 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
     const renderSpec =
       command.selectRender?.(args) ??
       (command.rawQueryFields ? rawRenderSpec(commandForOperation(id!)?.render) : command.render)
-    validateRenderOptions(args.options, renderSpec)
+    validateRenderOptions(args.options, renderSpec, nextWords, { path: command.path, commands })
     if (operation?.contract === 'schema' && !command.serverValidation) {
       try {
         const validation = operation.input.safeParse(input)
@@ -244,6 +363,7 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
         if (!connection) {
           throw new CliError('context.unreachable', 3, 'No connection')
         }
+        await requireWireFeatures(operationId, payload)
         await requireNodeNearPlacement(operationId, payload, call)
         await requireBoundedAgentSpawningForRequest(operationId, payload, identity, call)
         if (commandForOperation(operationId)?.requireOperationDiscovery) {
@@ -268,7 +388,12 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
               callOptions?.timeoutMs ??
               (operationId === 'agent.prompt'
                 ? Number((payload as { timeoutMs?: number }).timeoutMs ?? 15000) + 5000
-                : Number(args.options.timeout ?? command.timeoutMs ?? 20000)),
+                : Number(
+                    args.options['request-timeout'] ??
+                      args.options.timeout ??
+                      command.timeoutMs ??
+                      20000,
+                  )),
             fetch: io.fetch,
             signal: callOptions?.signal ?? io.signal,
             errorTargets: command.errorTargets,
@@ -280,6 +405,12 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
         }
         return pending
       }
+      // A field an older Worker would refuse or silently drop fails here, before it is sent.
+      const requireWireFeatures = wireFeatureGate(call, {
+        commandPath: command.path.join(' ') === 'api call' ? undefined : command.path.join(' '),
+        options: command.options,
+        args,
+      })
       const selfSelected = Object.values(args.options).flat().includes('@self')
       const identity = sessionIdentity(io.env, call)
       if (id) {
@@ -299,6 +430,7 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
             invoke: call,
             connection,
             selfSelected,
+            argv: nextWords,
             whoami: identity.whoami,
             self: identity.self,
           })
@@ -315,14 +447,28 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
     if (command.stream) {
       return Number(result)
     }
-    const value = command.outputValue ? command.outputValue(result) : result
+    const computed = command.outputValue ? command.outputValue(result) : result
+    // Every --dry-run: dryRun first in the result and one "Dry run: … Nothing was changed." line.
+    const dryRun =
+      takesDryRun(command) && args.options['dry-run'] === true
+        ? presentDryRun(command, computed, args.options)
+        : undefined
+    const outputValue = dryRun ? dryRun.value : computed
+    // Every `next` in the result leaves the process here, rendered for the caller's shell.
+    const value = renderNextIn(
+      command.scopedList ? withScopeNext(outputValue, nextWords, io.env) : outputValue,
+      shellFlavour(io.env),
+    )
     // Apply display defaults only after execution: selectors and internal reads stay complete.
     if (args.options.limit === undefined && renderSpec?.defaultLimit && !args.options.full) {
       args.options.limit = renderSpec.defaultLimit
     }
-    const output =
-      args.options.quiet && command.quietIdPath
-        ? String(get(value, command.quietIdPath)) + '\n'
+    const output = args.options.quiet
+      ? command.quietIdPath
+        ? quietId(get(value, command.quietIdPath))
+        : ''
+      : args.options.output === 'text' && renderSpec
+        ? renderText(value, renderSpec, io.stdout.isTTY === true)
         : command.textOutput && !args.options.output && args.options.fields === undefined
           ? (command.textOutput(value, {
               io,
@@ -330,9 +476,11 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
               render: () => render(value, args.options, renderSpec),
             }) ?? render(value, args.options, renderSpec))
           : render(value, args.options, renderSpec)
-    const notice = nodeFieldNotice(value, args.options, renderSpec)
+    const notice =
+      nodeFieldNotice(value, args.options, renderSpec) ??
+      listFieldNotice(value, args.options, renderSpec)
     if (notice) {
-      io.stderr.write(notice + '\n')
+      noticeLine(io, notice)
     }
     const tableListKey = args.options.output === 'table' ? renderSpec?.listKey : undefined
     const listNotice =
@@ -348,7 +496,19 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
               : (tableListKey ?? 'items'),
           )
     if (listNotice) {
-      io.stderr.write(listNotice + '\n')
+      noticeLine(io, listNotice)
+    }
+    if (dryRun) {
+      noticeLine(io, dryRun.sentence)
+    }
+    const madeRoom = dryRun ? undefined : madeRoomNotice(command.path, value)
+    if (madeRoom) {
+      noticeLine(io, madeRoom)
+    }
+    if (args.options.quiet) {
+      for (const line of quietFacts(value)) {
+        noticeLine(io, line)
+      }
     }
     io.stdout.write(output)
     if (id === 'agent.delivery.get') {
@@ -375,9 +535,52 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
         'Retry when ready.',
       )
     }
+    cliError = withIncludingSelfNext(withSelectorNext(cliError, nextWords), nextWords, resolved)
+    if (creates) {
+      cliError = withRefusedCreateNext(cliError, nextWords)
+    }
     printError(io, cliError, json, !mutationStarted)
     return cliError.exitCode
   } finally {
     scope?.dispose()
+  }
+}
+
+/**
+ * "opencove help [words]" prints what "opencove [words] --help" prints; a single word that is a
+ * bundled skill topic and not a command prints that topic, like "opencove skill <topic>".
+ */
+async function helpWord(argv: string[], typed: string[], io: CliIo): Promise<number> {
+  // "help tasks" is "help task": a plural noun is read as its singular.
+  const words = singularFirstNoun(commands, typed)
+  const command = resolveCommandPath(commands, words)
+  const topic = words.length === 1 && !command ? topicHelp(words[0], commands) : undefined
+  if (topic) {
+    io.stdout.write(topic)
+    return 0
+  }
+  if (!words.length || knownGroupDepth(commands, words) === words.length || command) {
+    io.stdout.write(help(commands, command ? command.path : words))
+    return 0
+  }
+  const skill = resolveCommandPath(commands, ['skill'])
+  if (skill && words.length === 1 && isSkillTopic(skill, words[0], io)) {
+    const at = argv.indexOf('help')
+    return run([...argv.slice(0, at), 'skill', ...argv.slice(at + 1)], io)
+  }
+  throw unknownCommandError(
+    commands,
+    words,
+    pathLength => ({ options: {}, negated: new Set(), positionals: words.slice(pathLength) }),
+    new Set(Object.keys(globals)),
+  )
+}
+
+function isSkillTopic(skill: Command, topic: string, io: CliIo): boolean {
+  try {
+    skill.validateBeforeConnect?.({ options: {}, positionals: [topic] }, io.env)
+    return true
+  } catch {
+    return false
   }
 }

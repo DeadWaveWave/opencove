@@ -12,6 +12,7 @@ import type { GitWorktreeInfo, RemoveGitWorktreeResult } from './worktree'
 import type { SpaceBoundary } from '../../types/spaceBoundary'
 import type { NodeWorkerBinding } from '../../types/nodeWorkerBinding'
 import type { RuntimeBuildIdentity } from '../runtimeBuild'
+import type { PushedBystander } from './workspaceBootstrap'
 
 export interface ControlSurfacePingResult {
   ok: true
@@ -52,6 +53,8 @@ export interface ControlSurfaceCapabilitiesResult {
     nodeNearPlacementV1?: boolean
     boundedAgentSpawningV1?: boolean
     operationRegistry?: boolean
+    /** Input fields added to existing operations after the last release are accepted. */
+    controlSurfaceInputsV2?: boolean
     webShell: boolean
     sync: {
       state: boolean
@@ -112,7 +115,11 @@ export interface ExecutionContextDto {
 }
 
 export interface ListProjectsResult {
-  activeProjectId: string | null
+  /**
+   * Which project a window shows is client-local view state; the shared record holds a
+   * placeholder, so a current Worker omits this. Older Workers sent that placeholder.
+   */
+  activeProjectId?: string | null
   projects: Array<{
     id: string
     name: string
@@ -144,6 +151,29 @@ export interface ListSpacesResult {
   }>
 }
 
+/** One space archive record as the app's archive window lists it. */
+export interface SpaceArchiveSummary {
+  id: string
+  /** The archived Space's ID; it no longer exists on the canvas. */
+  spaceId: string
+  name: string
+  archivedAt: string
+  /** Nodes saved in the record. */
+  nodes: number
+  /**
+   * Windows the archive closed without saving them (website, image, document, folder, role), so
+   * `nodes + closed` is what `space archive` listed; null for a record that does not say.
+   */
+  closed: number | null
+  branch: string | null
+  pullRequest: number | null
+}
+
+export interface ListSpaceArchivesResult {
+  projectId: string
+  records: SpaceArchiveSummary[]
+}
+
 export interface GetSpaceInput {
   spaceId: string
 }
@@ -163,6 +193,8 @@ export interface GetSpaceResult {
     sortOrder: number
     nodeIds: string[]
     nodes: CanvasNodeSummary[]
+    /** Direct child Spaces (`nodeIds` lists direct members only); absent on older Workers. */
+    childSpaces?: Array<{ id: string; name: string }>
   }
 }
 
@@ -173,6 +205,8 @@ export interface CreateChildSpaceInput {
   initialNodeIds?: string[] | null
   rect?: { x: number; y: number; width: number; height: number } | null
   anchor?: { x: number; y: number } | null
+  /** Validate and report the child Space; write nothing. */
+  dryRun?: boolean
 }
 
 export interface CreateChildSpaceResult {
@@ -191,6 +225,20 @@ export interface CreateChildSpaceResult {
     rect: { x: number; y: number; width: number; height: number } | null
   }
   movedNodeIds: string[]
+  /** Nodes and Spaces pushed out of the child's way (inside the parent, or by its growth). */
+  pushed?: PushedBystander[]
+  /** The parent and ancestors that grew along with the child. */
+  ancestorsGrown?: SpaceGrownRow[]
+  /** True when nothing was written. */
+  dryRun?: boolean
+}
+
+/** An ancestor that grew along with a Space, with its boundary before and after. */
+export interface SpaceGrownRow {
+  id: string
+  name: string
+  from: { x: number; y: number; width: number; height: number }
+  to: { x: number; y: number; width: number; height: number }
 }
 
 export interface ListWorktreesInput {
@@ -206,7 +254,14 @@ export interface ListWorktreesResult {
 
 export interface CreateWorktreeInput {
   spaceId: string
+  /** Name of the new branch. Not combined with `branch`. */
   name?: string | null
+  /** Branch or ref the new branch starts at; defaults to HEAD. Not combined with `branch`. */
+  base?: string | null
+  /** Check out this existing branch instead of creating a new one. */
+  branch?: string | null
+  /** Leave the Space's name alone instead of naming it after the branch. */
+  keepSpaceName?: boolean | null
 }
 
 export interface CreateWorktreeResult {
@@ -215,7 +270,12 @@ export interface CreateWorktreeResult {
   spaceId: string
   worktree: GitWorktreeInfo
   spaceDirectoryPath: string
+  /** The Space's name afterwards: the branch name, as the app names a Space it gives a worktree,
+   * or its own name with keepSpaceName. */
   spaceName: string
+  /** Whether the Space's name changed. */
+  spaceRenamed: boolean
+  previousSpaceName: string
 }
 
 export interface ArchiveWorktreeInput {

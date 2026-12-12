@@ -196,6 +196,7 @@ export const lifecycleCommands = [
       path: ['worker', name],
       render: lifecycleOutputs[name],
       mutation: name === 'stop',
+      ...(name === 'status' ? { readOnly: true as const } : {}),
       summary: name === 'status' ? 'Inspect local worker status' : 'Stop a local worker',
       connect: false,
       options:
@@ -231,7 +232,10 @@ export const lifecycleCommands = [
               'worker.lifecycle',
               2,
               error.message,
-              `Run "opencove worker ${name} --help" to see its options.`,
+              undefined,
+              undefined,
+              undefined,
+              [`opencove worker ${name} --help`],
             )
           }
           throw error
@@ -244,6 +248,7 @@ export const lifecycleCommands = [
       path: ['runtime', name],
       render: lifecycleOutputs[name],
       mutation: name === 'prepare',
+      ...(name === 'prepare' ? {} : { readOnly: true as const }),
       summary: {
         inspect: 'Inspect the runtime build',
         verify: 'Verify the runtime environment',

@@ -1,5 +1,6 @@
 import { assertSessionGrantLaunchPrompt } from '../../../../shared/utils/grantInitialPromptPolicy'
 import { createAppError } from '../../../../shared/errors/appError'
+import { AGENT_CONTROL_LEVEL_PLACE } from '../../../../shared/errors/grantTargetRefusal'
 import type { GrantCheckDeps } from './sessionGrantPolicy'
 
 const commonFields = ['prompt', 'provider', 'model', 'agentFullAccess', 'cols', 'rows']
@@ -7,6 +8,8 @@ const localFields = new Set([...commonFields, 'spaceId', 'cwd'])
 const mountedFields = new Set([...commonFields, 'mountId', 'cwdUri'])
 export const SESSION_GRANT_FULL_ACCESS_PATH =
   'Settings → Agent → Providers → Permissions → Full Access Mode'
+/** The GUI place of the agent control level, named in Operator-level refusals. */
+export const SESSION_GRANT_CONTROL_LEVEL_PATH = AGENT_CONTROL_LEVEL_PLACE
 export const SESSION_GRANT_LAUNCH_REJECTED_FIELDS: Readonly<Record<string, string>> = {
   env: 'the user’s configured agent environment always applies',
   executablePathOverride: 'the user’s configured agent executable always applies',
@@ -24,7 +27,7 @@ export function checkSessionGrantLaunch(payload: unknown, deps: GrantCheckDeps):
       details: {
         reason: 'field_denied',
         operationId: deps.operationId,
-        message: 'Agent launch input is unavailable.',
+        message: 'Agent launch input is unavailable. Nothing was changed.',
       },
     })
   }
@@ -33,7 +36,7 @@ export function checkSessionGrantLaunch(payload: unknown, deps: GrantCheckDeps):
       continue
     }
     const reasons = SESSION_GRANT_LAUNCH_REJECTED_FIELDS
-    const message = `${deps.operationId}.${field} is not available to agent terminals: ${Object.hasOwn(reasons, field) ? reasons[field] : 'this launch field is not approved for agent terminals'}.`
+    const message = `${deps.operationId}.${field} is not available to agent terminals: ${Object.hasOwn(reasons, field) ? reasons[field] : 'this launch field is not approved for agent terminals'}. Nothing was changed.`
     throw createAppError('common.forbidden', {
       details: { reason: 'field_denied', operationId: deps.operationId, field, message },
     })

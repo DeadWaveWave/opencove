@@ -1,13 +1,17 @@
 import { toCompactNodeData } from '../../../../contexts/workspace/application/nodeControl/nodeDtos'
 import { updateSpace } from '../../../../contexts/workspace/application/nodeControl/spaceUpdate'
 import { randomUUID } from 'node:crypto'
-import { createChildSpace } from '../../../../contexts/space/application/createChildSpace'
+import { planChildSpaceCreate } from '../../../../contexts/workspace/application/nodeControl/childSpaceCreate'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
 import type {
   NormalizedPersistedNode,
   NormalizedPersistedSpace,
 } from '../../../../platform/persistence/sqlite/normalize'
-import { normalizePersistedAppState } from '../../../../platform/persistence/sqlite/normalize'
+import {
+  normalizePersistedAppState,
+  type NormalizedPersistedAppState,
+} from '../../../../platform/persistence/sqlite/normalize'
+import { commitNodeMutation } from '../../../../contexts/workspace/application'
 import {
   spaceCreateChildOperation,
   spaceGetOperation,
@@ -17,6 +21,7 @@ import {
 import type {
   CanvasNodeKind,
   CanvasNodeSummary,
+  CreateChildSpaceInput,
   CreateChildSpaceResult,
   GetSpaceResult,
   ListSpacesResult,
@@ -199,7 +204,13 @@ export function registerSpaceHandlers(
         return {
           projectId: workspace.id,
           activeSpaceId: workspace.activeSpaceId,
-          space: toSpaceDto(space, nodeById),
+          space: {
+            ...toSpaceDto(space, nodeById),
+            // nodeIds lists direct members only; the child Spaces are the rest of the content.
+            childSpaces: workspace.spaces
+              .filter(candidate => candidate.parentSpaceId === space.id)
+              .map(child => ({ id: child.id, name: child.name })),
+          },
         }
       }
 
@@ -211,89 +222,116 @@ export function registerSpaceHandlers(
   })
 
   registerOperation(controlSurface, spaceCreateChildOperation, {
-    handle: async (_ctx, payload): Promise<CreateChildSpaceResult> => {
+    handle: async (ctx, payload): Promise<CreateChildSpaceResult> => {
       const store = await getPersistenceStore()
-      const expectedRevision = await store.readAppStateRevision()
-      const normalized = normalizePersistedAppState(await store.readAppState())
-      if (!normalized) {
-        throw createAppError('common.invalid_input', {
-          debugMessage: 'space.createChild requires an app state.',
-        })
+      // One id for every replay: a retried plan creates the same child Space.
+      const childId = randomUUID()
+      const plan = (normalized: NormalizedPersistedAppState) =>
+        planChildSpaceCreateState(normalized, payload, childId)
+      // A dry run reports the same child Space and writes nothing.
+      if (payload.dryRun === true) {
+        const normalized = normalizePersistedAppState(await store.readAppState())
+        if (!normalized) {
+          throw createAppError('common.invalid_input', {
+            debugMessage: 'space.createChild requires an app state.',
+          })
+        }
+        return { ...plan(normalized).value, dryRun: true }
       }
-
-      const requestedProjectId = payload.projectId ?? null
-      const workspace =
-        normalized.workspaces.find(item =>
-          requestedProjectId
-            ? item.id === requestedProjectId
-            : item.spaces.some(space => space.id === payload.parentSpaceId),
-        ) ?? null
-
-      if (!workspace) {
-        throw createAppError('space.not_found', {
-          debugMessage: `space.createChild: unknown parent space id: ${payload.parentSpaceId}`,
-        })
-      }
-
-      const result = createChildSpace({
-        spaces: workspace.spaces,
-        workspacePath: workspace.path,
-        nodeFrames: workspace.nodes.map(node => ({
-          id: node.id,
-          x: node.position.x,
-          y: node.position.y,
-          width: node.width,
-          height: node.height,
-        })),
-        input: payload,
-        createId: () => randomUUID(),
-        defaultName: count => `Space ${count}`,
-      })
-
-      if (!result.ok) {
-        const code = result.code === 'parent_not_found' ? 'space.not_found' : 'common.invalid_input'
-        throw createAppError(code, {
-          debugMessage: `space.createChild failed: ${result.code}`,
-        })
-      }
-
-      const nextNodes = applyChildDirectoryExpectationToMovedNodes({
-        nodes: workspace.nodes,
-        movedNodeIds: result.movedNodeIds,
-        nextDirectoryPath: result.childSpace.directoryPath,
-        workspacePath: workspace.path,
-      })
-
-      const nextState = {
-        ...normalized,
-        workspaces: normalized.workspaces.map(candidate =>
-          candidate.id === workspace.id
-            ? {
-                ...candidate,
-                nodes: nextNodes,
-                spaces: result.nextSpaces,
-              }
-            : candidate,
-        ),
-      }
-
-      const writeResult = await store.writeAppState(nextState, { expectedRevision })
-      if (!writeResult.ok) {
-        throw createAppError(writeResult.error)
-      }
-
-      const nodeById = new Map(nextNodes.map(node => [node.id, node]))
-
-      return {
-        projectId: workspace.id,
-        activeSpaceId: workspace.activeSpaceId,
-        childSpace: {
-          ...toSpaceDto(result.childSpace, nodeById),
-          rect: result.childSpace.rect,
+      // Planned inside the shared commit, as arrange is: a concurrent canvas write replays the
+      // plan on the new snapshot instead of failing the create. The plan reads the normalized
+      // snapshot the commit just read (the same object), so it keeps the persisted record types.
+      let lastRead: NormalizedPersistedAppState | null = null
+      const committed = await commitNodeMutation({
+        store: {
+          readAppState: async () => {
+            lastRead = normalizePersistedAppState(await store.readAppState())
+            return lastRead
+          },
+          readAppStateRevision: () => store.readAppStateRevision(),
+          writeAppState: (state, options) => store.writeAppState(state, options),
         },
-        movedNodeIds: result.movedNodeIds,
-      }
+        assertActive: ctx.assertActive,
+        plan: state => {
+          if (!lastRead || lastRead !== state) {
+            throw createAppError('common.unexpected', {
+              debugMessage: 'space.createChild planned on a snapshot it did not read.',
+            })
+          }
+          const planned = plan(lastRead)
+          return { state: planned.nextState, value: planned.value }
+        },
+      })
+      const { revision: _revision, ...value } = committed
+      return value
     },
     defaultErrorCode: 'common.unexpected',
   })
+}
+
+/**
+ * `space create --in` on one normalized snapshot: the shared plan (`planChildSpaceCreate`), the
+ * moved nodes' directories, and the result. Pure, so the commit can replay it.
+ */
+function planChildSpaceCreateState(
+  normalized: NormalizedPersistedAppState,
+  payload: CreateChildSpaceInput,
+  childId: string,
+): { nextState: NormalizedPersistedAppState; value: CreateChildSpaceResult } {
+  const requestedProjectId = payload.projectId ?? null
+  const workspace =
+    normalized.workspaces.find(item =>
+      requestedProjectId
+        ? item.id === requestedProjectId
+        : item.spaces.some(space => space.id === payload.parentSpaceId),
+    ) ?? null
+  if (!workspace) {
+    throw createAppError('space.not_found', {
+      debugMessage: `space.createChild: unknown parent space id: ${payload.parentSpaceId}`,
+    })
+  }
+  // The app's Create Child Space recipe, plus what Create Space does on the root canvas: what is
+  // in the way is pushed aside and the parent grows, and a plan that would still draw the child
+  // over a non-member is refused before anything is written.
+  const planned = planChildSpaceCreate({
+    workspace,
+    input: payload,
+    createId: () => childId,
+    defaultName: count => `Space ${count}`,
+  })
+  if (!planned.ok) {
+    const code = planned.code === 'parent_not_found' ? 'space.not_found' : 'common.invalid_input'
+    throw createAppError(code, {
+      debugMessage: `space.createChild failed: ${planned.code}`,
+    })
+  }
+  const result = planned.created
+  const nextNodes = applyChildDirectoryExpectationToMovedNodes({
+    nodes: planned.workspace.nodes,
+    movedNodeIds: result.movedNodeIds,
+    nextDirectoryPath: result.childSpace.directoryPath,
+    workspacePath: workspace.path,
+  })
+  const nodeById = new Map(nextNodes.map(node => [node.id, node]))
+  return {
+    nextState: {
+      ...normalized,
+      workspaces: normalized.workspaces.map(candidate =>
+        candidate.id === workspace.id
+          ? { ...candidate, nodes: nextNodes, spaces: planned.workspace.spaces }
+          : candidate,
+      ),
+    },
+    value: {
+      projectId: workspace.id,
+      activeSpaceId: workspace.activeSpaceId,
+      childSpace: {
+        ...toSpaceDto(result.childSpace, nodeById),
+        rect: result.childSpace.rect,
+      },
+      movedNodeIds: result.movedNodeIds,
+      pushed: planned.pushed,
+      ancestorsGrown: planned.ancestorsGrown,
+    },
+  }
 }

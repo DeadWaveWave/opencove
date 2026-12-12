@@ -12,6 +12,21 @@ import {
 import { createAppError } from '../../../../shared/errors/appError'
 import { normalizePersistedAppState } from '../../../../platform/persistence/sqlite/normalize'
 import { registerSessionFinalMessageHandler } from './sessionFinalMessageHandler'
+import {
+  assertNotCallerUnlessIncluded,
+  stopSessionProcess,
+  type SessionStopOutcome,
+} from './sessionStop'
+
+/** session.kill returns nothing, so a kill the remote Worker did not confirm is its error. */
+function assertStopped(outcome: SessionStopOutcome, sessionId: string): void {
+  if (outcome === 'stop_failed') {
+    throw createAppError('terminal.kill_failed', {
+      debugMessage: `session.kill: the remote Worker did not confirm stopping ${sessionId}; it may still be running.`,
+      details: { session: outcome },
+    })
+  }
+}
 
 export function registerSessionQueryHandlers(
   controlSurface: ControlSurface,
@@ -48,6 +63,11 @@ export function registerSessionQueryHandlers(
       if (payload.nodeId !== undefined) {
         const store = await deps.getPersistenceStore()
         const { value } = await resolveNode(payload.nodeId)
+        assertNotCallerUnlessIncluded(ctx, {
+          nodeId: payload.nodeId,
+          sessionId: value.sessionId,
+          includingSelf: payload.includingSelf,
+        })
         const current = normalizePersistedAppState(await store.readAppState())
         const stillBound = current?.workspaces.some(workspace =>
           workspace.nodes.some(
@@ -64,7 +84,7 @@ export function registerSessionQueryHandlers(
         }
         ctx.assertActive?.()
         assertManagedClaudeStopAllowed(ctx, store, value.sessionId, payload.nodeId)
-        deps.ptyRuntime.kill(value.sessionId)
+        assertStopped(await stopSessionProcess(deps, value.sessionId), value.sessionId)
         return
       }
       const record = sessions.get(payload.sessionId) ?? null
@@ -74,10 +94,12 @@ export function registerSessionQueryHandlers(
         })
       }
 
+      const sessionId = record?.sessionId ?? payload.sessionId
+      assertNotCallerUnlessIncluded(ctx, { sessionId, includingSelf: payload.includingSelf })
       const store = await deps.getPersistenceStore()
       ctx.assertActive?.()
-      assertManagedClaudeStopAllowed(ctx, store, record?.sessionId ?? payload.sessionId)
-      deps.ptyRuntime.kill(record?.sessionId ?? payload.sessionId)
+      assertManagedClaudeStopAllowed(ctx, store, sessionId)
+      assertStopped(await stopSessionProcess(deps, sessionId), sessionId)
     },
     defaultErrorCode: 'terminal.kill_failed',
   })

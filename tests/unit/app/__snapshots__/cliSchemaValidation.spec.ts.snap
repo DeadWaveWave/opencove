@@ -1,362 +1,269 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`scopes create agent projectable fields and examples > create agent 1`] = `
-"Usage: opencove node create agent [--near <selector> | --root-canvas | --space <id> | <other-target-space-options>] [options]
-
+"Usage: opencove node create agent [--near|--root-canvas|--space <selector>] [options]
 Create an agent node
 
-Agent-terminal prompt rules:
-- Launches: describe a task in a sentence; single ASCII words and provider command names are refused; unspaced Chinese/Japanese/Korean text is fine.
-- Provider controls: no leading /; Claude also refuses ! # &; Codex, OpenCode, Pi and Gemini also refuse !.
-- Exit aliases: no exit, quit, :q, :q!, :wq or :wq!.
-- File references: no @ anywhere. Read approved content with opencove fs read --uri file:///workspace/README.md --fields content (replace the absolute URI), then paste the content.
-- Codex skills: no $name or linked skill mentions; paste the instructions.
-- Leading dashes: Claude Code and Pi launches refuse prompts starting with -.
-- Null characters: remove NUL from the prompt.
-
-Use --prompt or --prompt-file with --wait to collect the initial Claude Code or Codex turn. Add --read for its exact reply. Check outcome: every ended outcome exits 0; unavailable replies return reply: null with replyUnavailableReason. Waiting for the user exits 10, an exited target 11, timeout 124 and interruption 130. Unsupported providers refuse after creation; the node remains.
-
-For several agents, use --prompts-file <path|-> --wait [--read]: a UTF-8 JSON array of 1–10 objects with a nonblank prompt and optional title, at most 1 MiB. All entries are validated before launch. Conflicts: --prompt, --prompt-file, --title, --task, --frame, -q, --fields, --focus and --limit. Target, provider, model and Full Access choices apply to every entry. Add --near @self to place each entry near you; each create finds its own free slot. Creates run in input order; waits run concurrently. Each result or error is retained in an ordered JSON array: {index, title, ok, exitCode, result|error}. index starts at 0; error is the ordinary error envelope. Exit is the first nonzero entry exit; Ctrl-C overrides with 130. Later entries are still attempted after a failure; no launch is retried.
-
---timeout covers identification and waiting per agent from its creation response (default 20s; minimum 250ms); creation has its own 20s budget. Stderr prints created node/session IDs, then an exact-turn continuation. Errors retain known IDs. Missing telemetry does not prove the agent has stopped. Never repeat creation or resend: inspect the existing session and resume agent wait/read. Ctrl-C stops dispatch and observation, leaves agents running and prints every entry. With a single prompt, -q prints the ID after completion. See opencove skill coordinate for recovery.
-
-For agents creating helper nodes, recommend --near @self to place them near the caller in its current Space (or root). --near is opt-in; combine with --root-canvas to place outside Spaces. Size-only --frame (width/height) is allowed with --near; x/y are refused.
-
-Without explicit x/y, root-canvas placement searches next to you when run inside OpenCove and avoids Spaces. If your node belongs to another project, the search starts at the canvas origin. Use --focus to reveal the node. A --frame with both x and y places the node exactly there, even if it overlaps a Space.
-
-Default target inside OpenCove: your current Space, or the root canvas when you are outside any Space. An explicit --project alone does not select a container; creation also needs --near, --root-canvas or a Space target.
-
-Target container (choose one):
-  --root-canvas                                 Create on the project's root canvas, outside every Space
-  --space <id>                                  Select a space by its ID; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-  --space-name <name> [--project <id>]          Find a named space, optionally within a project
-  --worker <id-or-name> --branch <branch>       Find a space by worker and Git branch
-  --worker <id-or-name> --path <absolute-path>  Find a space by worker and working directory
-  --project <id>                                Select the root-canvas project, or narrow a Space lookup; also accepts @self, an exact name or a unique ID prefix (6+ characters)
+Examples:
+  opencove node create agent --near @self --prompt "Review" --wait --read
+  opencove node create agent --near @self --provider codex --prompt "Fix lint" -q
 
 Options:
-  --prompt <text>             Set the initial agent prompt
-  --prompt-file <path|->      Read prompt from a UTF-8 file, or use - for stdin
-  --prompts-file <path>       Launch 1–10 prompts from a JSON file or stdin; requires --wait
-  --wait                      Wait for the initial prompt turn to end
-  --read                      Include the exact initial turn reply; requires --wait
-  --timeout <duration>        First-turn identification and wait budget (default 20s; minimum 250ms)
-  --provider <id>             Select the agent provider. Accepted IDs: claude-code, codex, opencode, gemini, pi, kimi; omit to use the configured default
-  --model <id>                Select the agent model
-  --task <nodeId>             Link to an existing task in the same Space and move it to doing
-  --full-access <true|false>  Set Full Access for this agent and its restarts; omit to follow Settings
-  --title <text>              Set a fixed window name; omit on creation to keep automatic titles
-  --frame <json>              Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; agent: width 400–720, height 520–1040; inspect appliedFrame and frameAdjusted for the actual applied size
-  --near <selector>           Place near a reference node; recommend --near @self for helper nodes; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters)
-  --focus                     Focus after creation
-  -q, --quiet                 Print only the created object identifier followed by a newline
+  --prompt <text>, --prompt-file <path|->  First prompt
+  --prompts-file <path>     JSON array of 1–10 {prompt, title?}; needs --wait
+  --wait                    Wait for the first turn
+  --read                    Include the first turn's reply; needs --wait
+  --timeout <duration>      First-turn wait budget (default 20s)
+  --provider <id>           claude-code|codex|opencode|gemini|pi|kimi (default: Settings)
+  --model <id>              Agent model
+  --task <selector>         Link a task (to run one: opencove task run --task <task>)
+  --full-access             Turn Full Access on (--no-full-access: off); omit to follow Settings
+  --space <selector>        Target Space (default: your current Space)
+  --space-name <name>       Find the Space by name (or --worker with --branch or --path)
+  --project <selector>      Pick the root-canvas project, or narrow a Space lookup
+  --root-canvas             On the root canvas, outside every Space
+  --title <text>            Set a fixed window name; omit on creation to keep automatic titles
+  --frame <json>            x, y, width, height as JSON; agent: width 400–720, height 520–1040
+  --x <n>                   Canvas x
+  --y <n>                   Canvas y
+  --width <n>               Width in canvas units
+  --height <n>              Height in canvas units
+  --allow-overlap           Allow overlapping a sibling Space, never a node
+  --near <selector>         Place next to this node (@self for helpers)
+  --focus                   Show it in the window
+  -q, --quiet               Print only the new ID
 
-Table output (-o table): not supported.
-Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, exitCode, endedAt, spawnedBy, lineageDepth, lineageStatus, data, data.kind, turnId, outcome, endedAt, reply, reply.nodeId, reply.sessionId, reply.turnId, reply.deliveryIds, reply.promptIds, reply.promptId, reply.outcome, reply.message, reply.truncated, reply.messageKind, reply.persisted, reply.memoryOnlyReason, reply.source, replyUnavailableReason, data.provider, data.prompt, data.model, data.effectiveModel, data.executionDirectory, data.expectedDirectory, data.taskId
+Prompt rules: opencove help access. With --wait every ended turn exits 0: check outcome. After a timeout or error it exists: never create it again (agent wait, agent read). --prompts-file prints {index, ok, result|error} per entry.
 
-Field descriptions:
-  spawnedBy      ID of the node that created this node; null for a root or unavailable lineage
-  lineageDepth   A node started by the user has lineageDepth 1; each agent-created generation adds one. Null when lineage is unavailable
-  lineageStatus  recorded when creation is recorded, root when no parent is recorded, unavailable when lineage cannot be read
+Result: {changed, revision, projectId, spaceId, pushed, node{id, kind, title, spawnedBy, lineageDepth, …, data{kind, provider, prompt, model, effectiveModel, executionDirectory, expectedDirectory, …}}}
 
-Projection example:
-  opencove node create agent --space space-123 --fields id,title
-  {"revision":1,"projectId":"p","spaceId":"space-123","node":{"id":"n","title":"Agent"}}
-
-Examples:
-  opencove node create agent --space space-123 --prompt "Review the test failures" --wait --read --timeout 2m
-  opencove node create agent --root-canvas --project project-123 --title "Release review" --pretty
-
-Global options: see "opencove --help".
+More: opencove help selectors | placement | output | waiting | errors | options
 "
 `;
 
 exports[`scopes create note projectable fields and examples > create note 1`] = `
-"Usage: opencove node create note [--near <selector> | --root-canvas | --space <id> | <other-target-space-options>] [options]
-
+"Usage: opencove node create note [--near|--root-canvas|--space <selector>] [options]
 Create a note node
 
-For agents creating helper nodes, recommend --near @self to place them near the caller in its current Space (or root). --near is opt-in; combine with --root-canvas to place outside Spaces. Size-only --frame (width/height) is allowed with --near; x/y are refused.
-
-Without explicit x/y, root-canvas placement searches next to you when run inside OpenCove and avoids Spaces. If your node belongs to another project, the search starts at the canvas origin. Use --focus to reveal the node. A --frame with both x and y places the node exactly there, even if it overlaps a Space.
-
-Default target inside OpenCove: your current Space, or the root canvas when you are outside any Space. An explicit --project alone does not select a container; creation also needs --near, --root-canvas or a Space target.
-
-Target container (choose one):
-  --root-canvas                                 Create on the project's root canvas, outside every Space
-  --space <id>                                  Select a space by its ID; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-  --space-name <name> [--project <id>]          Find a named space, optionally within a project
-  --worker <id-or-name> --branch <branch>       Find a space by worker and Git branch
-  --worker <id-or-name> --path <absolute-path>  Find a space by worker and working directory
-  --project <id>                                Select the root-canvas project, or narrow a Space lookup; also accepts @self, an exact name or a unique ID prefix (6+ characters)
+Examples:
+  opencove node create note --near @self --text "Review the release notes"
+  opencove node create note --title Progress --text-file ./notes.md -q
+  printf 'Build green\\n' | opencove node create note --near @self --text-file -
+  opencove node create note --root-canvas --text "Review"
 
 Options:
-  --text <text>         Set the note contents
-  --text-file <path|->  Read text from a UTF-8 file, or use - for stdin
-  --title <text>        Set the node title
-  --frame <json>        Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; note: width 220–360, height 140–260; inspect appliedFrame and frameAdjusted for the actual applied size
-  --near <selector>     Place near a reference node; recommend --near @self for helper nodes; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters)
-  --focus               Focus after creation
-  -q, --quiet           Print only the created object identifier followed by a newline
+  --text <text>, --text-file <path|->  Set the note contents
+  --space <selector>        Target Space (default: your current Space)
+  --space-name <name>       Find the Space by name (or --worker with --branch or --path)
+  --project <selector>      Pick the root-canvas project, or narrow a Space lookup
+  --root-canvas             On the root canvas, outside every Space
+  --title <text>            Set the node title
+  --frame <json>            x, y, width, height as JSON; note: width 220–360, height 140–260
+  --x <n>                   Canvas x
+  --y <n>                   Canvas y
+  --width <n>               Width in canvas units
+  --height <n>              Height in canvas units
+  --allow-overlap           Allow overlapping a sibling Space, never a node
+  --near <selector>         Place next to this node (@self for helpers)
+  --focus                   Show it in the window
+  -q, --quiet               Print only the new ID
 
-Table output (-o table): not supported.
-Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, exitCode, endedAt, spawnedBy, lineageDepth, lineageStatus, data, data.kind, data.text
+Result: {changed, revision, projectId, spaceId, pushed, node{id, kind, title, spawnedBy, lineageDepth, lineageStatus, projectId, spaceId, frame, status, sessionId, exitCode, endedAt, data{kind, text}}}
 
-Field descriptions:
-  spawnedBy      ID of the node that created this node; null for a root or unavailable lineage
-  lineageDepth   A node started by the user has lineageDepth 1; each agent-created generation adds one. Null when lineage is unavailable
-  lineageStatus  recorded when creation is recorded, root when no parent is recorded, unavailable when lineage cannot be read
-
-Projection example:
-  opencove node create note --space space-123 --fields id,title
-  {"revision":1,"projectId":"p","spaceId":"space-123","node":{"id":"n","title":"Note"}}
-
-Examples:
-  opencove node create note --space space-123 --title "Release checklist" --text "Run the smoke tests"
-  opencove node create note --root-canvas --project project-123 --text "Canvas note" --focus
-  opencove node create note --space-name "Sprint planning" --project project-123 --text-file ./notes.md --focus
-  printf 'Review the release notes\\n' | opencove node create note --space space-123 --text-file -
-
-Global options: see "opencove --help".
+More: opencove help selectors | placement | output | errors | options
 "
 `;
 
 exports[`scopes create task projectable fields and examples > create task 1`] = `
-"Usage: opencove node create task [--near <selector> | --root-canvas | --space <id> | <other-target-space-options>] --requirement <text> [options]
-
+"Usage: opencove node create task [--near|--root-canvas|--space <selector>] --requirement <text> [options]
 Create a task node
 
-For agents creating helper nodes, recommend --near @self to place them near the caller in its current Space (or root). --near is opt-in; combine with --root-canvas to place outside Spaces. Size-only --frame (width/height) is allowed with --near; x/y are refused.
-
-Without explicit x/y, root-canvas placement searches next to you when run inside OpenCove and avoids Spaces. If your node belongs to another project, the search starts at the canvas origin. Use --focus to reveal the node. A --frame with both x and y places the node exactly there, even if it overlaps a Space.
-
-Default target inside OpenCove: your current Space, or the root canvas when you are outside any Space. An explicit --project alone does not select a container; creation also needs --near, --root-canvas or a Space target.
-
-Target container (choose one):
-  --root-canvas                                 Create on the project's root canvas, outside every Space
-  --space <id>                                  Select a space by its ID; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-  --space-name <name> [--project <id>]          Find a named space, optionally within a project
-  --worker <id-or-name> --branch <branch>       Find a space by worker and Git branch
-  --worker <id-or-name> --path <absolute-path>  Find a space by worker and working directory
-  --project <id>                                Select the root-canvas project, or narrow a Space lookup; also accepts @self, an exact name or a unique ID prefix (6+ characters)
+Examples:
+  opencove node create task --near @self --requirement "Review the release notes"
+  opencove node create task --title Review --requirement-file ./spec.md --priority high -q
+  opencove node create task --space Review --requirement "Check the changelog" --tag docs
 
 Options:
-  --requirement <text>                 Describe the task requirement (required)
+  --requirement <text>, --requirement-file <path|->  Describe the task requirement (required)
   --priority <low|medium|high|urgent>  Set the task priority
-  --tag <tag>                          Set task tags; repeat for each tag
-  --title <text>                       Set the node title
-  --frame <json>                       Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; task: width 220–360, height 260–520; inspect appliedFrame and frameAdjusted for the actual applied size
-  --near <selector>                    Place near a reference node; recommend --near @self for helper nodes; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters)
-  --focus                              Focus after creation
-  -q, --quiet                          Print only the created object identifier followed by a newline
+  --tag <tag>               Set task tags; repeat for each tag
+  --space <selector>        Target Space (default: your current Space)
+  --space-name <name>       Find the Space by name (or --worker with --branch or --path)
+  --project <selector>      Pick the root-canvas project, or narrow a Space lookup
+  --root-canvas             On the root canvas, outside every Space
+  --title <text>            Set the node title
+  --frame <json>            x, y, width, height as JSON; task: width 220–360, height 260–520
+  --x <n>                   Canvas x
+  --y <n>                   Canvas y
+  --width <n>               Width in canvas units
+  --height <n>              Height in canvas units
+  --allow-overlap           Allow overlapping a sibling Space, never a node
+  --near <selector>         Place next to this node (@self for helpers)
+  --focus                   Show it in the window
+  -q, --quiet               Print only the new ID
 
-Table output (-o table): not supported.
-Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, exitCode, endedAt, spawnedBy, lineageDepth, lineageStatus, data, data.kind, data.requirement, data.status, data.priority, data.tags, data.linkedAgentNodeId
+Result: {changed, revision, projectId, spaceId, pushed, node{id, kind, title, spawnedBy, lineageDepth, lineageStatus, projectId, spaceId, …, data{kind, requirement, status, priority, tags, linkedAgentNodeId}}}
 
-Field descriptions:
-  spawnedBy      ID of the node that created this node; null for a root or unavailable lineage
-  lineageDepth   A node started by the user has lineageDepth 1; each agent-created generation adds one. Null when lineage is unavailable
-  lineageStatus  recorded when creation is recorded, root when no parent is recorded, unavailable when lineage cannot be read
-
-Projection example:
-  opencove node create task --requirement '<text>' --space space-123 --fields id,title
-  {"revision":1,"projectId":"p","spaceId":"space-123","node":{"id":"n","title":"Task"}}
-
-Examples:
-  opencove node create task --space space-123 --requirement "Review release notes"
-  opencove node create task --root-canvas --project project-123 --requirement "Review release notes" --title "Release review" --pretty
-
-Global options: see "opencove --help".
+More: opencove help selectors | placement | output | errors | options
 "
 `;
 
 exports[`scopes create terminal projectable fields and examples > create terminal 1`] = `
-"Usage: opencove node create terminal [--near <selector> | --root-canvas | --space <id> | <other-target-space-options>] [options]
-
+"Usage: opencove node create terminal [--near|--root-canvas|--space <selector>] [options]
 Create a terminal node
 
-For agents creating helper nodes, recommend --near @self to place them near the caller in its current Space (or root). --near is opt-in; combine with --root-canvas to place outside Spaces. Size-only --frame (width/height) is allowed with --near; x/y are refused.
-
-Without explicit x/y, root-canvas placement searches next to you when run inside OpenCove and avoids Spaces. If your node belongs to another project, the search starts at the canvas origin. Use --focus to reveal the node. A --frame with both x and y places the node exactly there, even if it overlaps a Space.
-
-Default target inside OpenCove: your current Space, or the root canvas when you are outside any Space. An explicit --project alone does not select a container; creation also needs --near, --root-canvas or a Space target.
-
-Target container (choose one):
-  --root-canvas                                 Create on the project's root canvas, outside every Space
-  --space <id>                                  Select a space by its ID; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-  --space-name <name> [--project <id>]          Find a named space, optionally within a project
-  --worker <id-or-name> --branch <branch>       Find a space by worker and Git branch
-  --worker <id-or-name> --path <absolute-path>  Find a space by worker and working directory
-  --project <id>                                Select the root-canvas project, or narrow a Space lookup; also accepts @self, an exact name or a unique ID prefix (6+ characters)
+Examples:
+  opencove node create terminal --near @self
+  opencove node create terminal --near @self --command "pnpm dev" --title "Dev server" -q
 
 Options:
-  --shell <path>       Choose the terminal shell executable
-  --command <command>  Run this command in the terminal
-  --profile <id>       Select a browser or terminal profile
-  --title <text>       Set a fixed window name; omit on creation to keep automatic titles
-  --frame <json>       Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; terminal: width 400–720, height 260–520; inspect appliedFrame and frameAdjusted for the actual applied size
-  --near <selector>    Place near a reference node; recommend --near @self for helper nodes; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters)
-  --focus              Focus after creation
-  -q, --quiet          Print only the created object identifier followed by a newline
+  --shell <path>        Shell executable
+  --command <command>   Run this command in the terminal
+  --profile <id>        Select a browser or terminal profile
+  --space <selector>    Target Space (default: your current Space)
+  --space-name <name>   Find the Space by name (or --worker with --branch or --path)
+  --project <selector>  Pick the root-canvas project, or narrow a Space lookup
+  --root-canvas         On the root canvas, outside every Space
+  --title <text>        Set a fixed window name; omit on creation to keep automatic titles
+  --frame <json>        x, y, width, height as JSON; terminal: width 400–720, height 260–520
+  --x <n>               Canvas x
+  --y <n>               Canvas y
+  --width <n>           Width in canvas units
+  --height <n>          Height in canvas units
+  --allow-overlap       Allow overlapping a sibling Space, never a node
+  --near <selector>     Place next to this node (@self for helpers)
+  --focus               Show it in the window
+  -q, --quiet           Print only the new ID
 
-Table output (-o table): not supported.
-Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, exitCode, endedAt, spawnedBy, lineageDepth, lineageStatus, data, data.kind, data.profileId, data.runtimeKind, data.executionDirectory, data.expectedDirectory
+To run a command and wait for its exit or output, use opencove terminal run.
 
-Field descriptions:
-  spawnedBy      ID of the node that created this node; null for a root or unavailable lineage
-  lineageDepth   A node started by the user has lineageDepth 1; each agent-created generation adds one. Null when lineage is unavailable
-  lineageStatus  recorded when creation is recorded, root when no parent is recorded, unavailable when lineage cannot be read
+Result: {changed, revision, projectId, spaceId, pushed, node{id, kind, title, spawnedBy, lineageDepth, lineageStatus, projectId, …, data{kind, profileId, runtimeKind, executionDirectory, expectedDirectory}}}
 
-Projection example:
-  opencove node create terminal --space space-123 --fields id,title
-  {"revision":1,"projectId":"p","spaceId":"space-123","node":{"id":"n","title":"Terminal"}}
-
-Examples:
-  opencove node create terminal --space space-123
-  opencove node create terminal --root-canvas --project project-123 --title "Release review" --pretty
-
-Global options: see "opencove --help".
+More: opencove help selectors | placement | output | errors | options
 "
 `;
 
 exports[`scopes create website projectable fields and examples > create website 1`] = `
-"Usage: opencove node create website [--near <selector> | --root-canvas | --space <id> | <other-target-space-options>] --url <url> [options]
-
+"Usage: opencove node create website [--near|--root-canvas|--space <selector>] --url <url> [options]
 Create a website node
 
-For agents creating helper nodes, recommend --near @self to place them near the caller in its current Space (or root). --near is opt-in; combine with --root-canvas to place outside Spaces. Size-only --frame (width/height) is allowed with --near; x/y are refused.
-
-Without explicit x/y, root-canvas placement searches next to you when run inside OpenCove and avoids Spaces. If your node belongs to another project, the search starts at the canvas origin. Use --focus to reveal the node. A --frame with both x and y places the node exactly there, even if it overlaps a Space.
-
-Default target inside OpenCove: your current Space, or the root canvas when you are outside any Space. An explicit --project alone does not select a container; creation also needs --near, --root-canvas or a Space target.
-
-Target container (choose one):
-  --root-canvas                                 Create on the project's root canvas, outside every Space
-  --space <id>                                  Select a space by its ID; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-  --space-name <name> [--project <id>]          Find a named space, optionally within a project
-  --worker <id-or-name> --branch <branch>       Find a space by worker and Git branch
-  --worker <id-or-name> --path <absolute-path>  Find a space by worker and working directory
-  --project <id>                                Select the root-canvas project, or narrow a Space lookup; also accepts @self, an exact name or a unique ID prefix (6+ characters)
+Examples:
+  opencove node create website --near @self --url http://localhost:5173/
+  opencove node create website --url https://example.com --title Docs --pinned -q
 
 Options:
-  --url <url>                                Set the website address (required)
-  --pinned                                   Keep the website pinned
+  --url <url>               Set the website address (required)
+  --pinned                  Keep the website pinned
   --session-mode <shared|incognito|profile>  Choose the browser session mode
-  --profile <id>                             Select a browser or terminal profile
-  --title <text>                             Set the node title
-  --frame <json>                             Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; website: width 400–1280, height 260–1040; inspect appliedFrame and frameAdjusted for the actual applied size
-  --near <selector>                          Place near a reference node; recommend --near @self for helper nodes; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters)
-  --focus                                    Focus after creation
-  -q, --quiet                                Print only the created object identifier followed by a newline
+  --profile <id>            Select a browser or terminal profile
+  --space <selector>        Target Space (default: your current Space)
+  --space-name <name>       Find the Space by name (or --worker with --branch or --path)
+  --project <selector>      Pick the root-canvas project, or narrow a Space lookup
+  --root-canvas             On the root canvas, outside every Space
+  --title <text>            Set the node title
+  --frame <json>            x, y, width, height as JSON; website: width 400–1280, height 260–1040
+  --x <n>                   Canvas x
+  --y <n>                   Canvas y
+  --width <n>               Width in canvas units
+  --height <n>              Height in canvas units
+  --allow-overlap           Allow overlapping a sibling Space, never a node
+  --near <selector>         Place next to this node (@self for helpers)
+  --focus                   Show it in the window
+  -q, --quiet               Print only the new ID
 
-Table output (-o table): not supported.
-Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, exitCode, endedAt, spawnedBy, lineageDepth, lineageStatus, data, data.kind, data.url, data.pinned, data.sessionMode, data.profileId
+Result: {changed, revision, projectId, spaceId, pushed, node{id, kind, title, spawnedBy, lineageDepth, lineageStatus, projectId, spaceId, frame, status, …, data{kind, url, pinned, sessionMode, profileId}}}
 
-Field descriptions:
-  spawnedBy      ID of the node that created this node; null for a root or unavailable lineage
-  lineageDepth   A node started by the user has lineageDepth 1; each agent-created generation adds one. Null when lineage is unavailable
-  lineageStatus  recorded when creation is recorded, root when no parent is recorded, unavailable when lineage cannot be read
-
-Projection example:
-  opencove node create website --url '<url>' --space space-123 --fields id,title
-  {"revision":1,"projectId":"p","spaceId":"space-123","node":{"id":"n","title":"Website"}}
-
-Examples:
-  opencove node create website --space space-123 --url https://example.com
-  opencove node create website --root-canvas --project project-123 --url https://example.com --title "Release review" --pretty
-
-Global options: see "opencove --help".
+More: opencove help selectors | placement | output | errors | options
 "
 `;
 
 exports[`scopes update note projectable fields and examples > update note 1`] = `
-"Usage: opencove node update note --node <id> [options]
-
+"Usage: opencove node update note --node <selector> [options]
 Update a note node
 
-Options:
-  --text <text>         Set the note contents
-  --text-file <path|->  Read text from a UTF-8 file, or use - for stdin
-  --node <id>           Select a canvas node by its ID; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters) (required)
-  --title <text>        Set the node title
-  --frame <json>        Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; note: width 220–360, height 140–260; inspect appliedFrame and frameAdjusted for the actual applied size
-  --space <selector>    Require every node selector, including full IDs, to belong to this space; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-  --project <id>        Narrow target lookup to a project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-
-Table output (-o table): not supported.
-Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, exitCode, endedAt, data, data.kind, data.text
-
-Projection example:
-  opencove node update note --node '<id>' --fields id,title
-  {"revision":1,"node":{"id":"n","title":"Note"}}
-
 Examples:
-  opencove node update note --node node-123 --text "Updated note"
-  opencove node update note --node node-123 --title "Release review" --pretty
+  opencove node update note Progress --text "Build green"
+  opencove node update note node-123 --title Review
 
-Global options: see "opencove --help".
+Options:
+  --node <selector>         Target node (required)
+  --text <text>, --text-file <path|->  Set the note contents
+  --title <text>            Set the node title
+  --frame <json>            x, y, width, height as JSON; note: width 220–360, height 140–260
+  --x <n>                   Canvas x
+  --y <n>                   Canvas y
+  --width <n>               Width in canvas units
+  --height <n>              Height in canvas units
+  --allow-overlap           Allow overlapping a sibling Space, never a node
+  --color <color>           Label color, none, or auto (follow the Space)
+  --space <selector>        Only match in this Space
+  --project <selector>      Look up in this project
+
+Result: {revision, node{id, kind, title, projectId, spaceId, frame, status, sessionId, exitCode, endedAt, data{kind, text}}}
+
+More: opencove help selectors | placement | output | errors | options
 "
 `;
 
 exports[`scopes update task projectable fields and examples > update task 1`] = `
-"Usage: opencove node update task --node <id> [options]
-
+"Usage: opencove node update task --node <selector> [options]
 Update a task node
 
-Options:
-  --requirement <text>                 Describe the task requirement
-  --priority <low|medium|high|urgent>  Set the task priority
-  --tag <tag>                          Replace all tags; repeat for each tag in the new list
-  --clear-tags                         Remove all task tags
-  --status <todo|doing|ai_done|done>   Set the task status
-  --node <id>                          Select a canvas node by its ID; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters) (required)
-  --title <text>                       Set the node title
-  --frame <json>                       Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; task: width 220–360, height 260–520; inspect appliedFrame and frameAdjusted for the actual applied size
-  --space <selector>                   Require every node selector, including full IDs, to belong to this space; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-  --project <id>                       Narrow target lookup to a project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-
-Table output (-o table): not supported.
-Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, exitCode, endedAt, data, data.kind, data.requirement, data.status, data.priority, data.tags, data.linkedAgentNodeId
-
-Projection example:
-  opencove node update task --node '<id>' --fields id,title
-  {"revision":1,"node":{"id":"n","title":"Task"}}
-
 Examples:
-  opencove node update task --node node-123 --requirement "Review release notes"
-  opencove node update task --node node-123 --requirement "Review release notes" --title "Release review" --pretty
+  opencove node update task Review --status doing
+  opencove node update task node-123 --requirement-file ./spec.md --priority high
 
-Global options: see "opencove --help".
+Options:
+  --node <selector>         Target node (required)
+  --requirement <text>, --requirement-file <path|->  Describe the task requirement
+  --priority <low|medium|high|urgent>  Set the task priority
+  --tag <tag>               Replace all tags; repeat for each tag in the new list
+  --clear-tags              Remove all task tags
+  --status <todo|doing|ai_done|done>  Set the task status
+  --title <text>            Set the node title
+  --frame <json>            x, y, width, height as JSON; task: width 220–360, height 260–520
+  --x <n>                   Canvas x
+  --y <n>                   Canvas y
+  --width <n>               Width in canvas units
+  --height <n>              Height in canvas units
+  --allow-overlap           Allow overlapping a sibling Space, never a node
+  --color <color>           Label color, none, or auto (follow the Space)
+  --space <selector>        Only match in this Space
+  --project <selector>      Look up in this project
+
+Result: {revision, node{id, kind, title, projectId, spaceId, frame, status, sessionId, exitCode, endedAt, data{kind, requirement, status, priority, tags, linkedAgentNodeId}}}
+
+More: opencove help selectors | placement | output | errors | options
 "
 `;
 
 exports[`scopes update website projectable fields and examples > update website 1`] = `
-"Usage: opencove node update website --node <id> [options]
-
+"Usage: opencove node update website --node <selector> [options]
 Update a website node
 
-Options:
-  --url <url>                                Set the website address
-  --pinned <true|false>                      Keep the website pinned
-  --session-mode <shared|incognito|profile>  Choose the browser session mode
-  --profile <id>                             Select a browser or terminal profile
-  --node <id>                                Select a canvas node by its ID; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters) (required)
-  --title <text>                             Set the node title
-  --frame <json>                             Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; website: width 400–1280, height 260–1040; inspect appliedFrame and frameAdjusted for the actual applied size
-  --space <selector>                         Require every node selector, including full IDs, to belong to this space; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-  --project <id>                             Narrow target lookup to a project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-
-Table output (-o table): not supported.
-Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, exitCode, endedAt, data, data.kind, data.url, data.pinned, data.sessionMode, data.profileId
-
-Projection example:
-  opencove node update website --node '<id>' --fields id,title
-  {"revision":1,"node":{"id":"n","title":"Website"}}
-
 Examples:
-  opencove node update website --node node-123 --url https://example.com
-  opencove node update website --node node-123 --url https://example.com --title "Release review" --pretty
+  opencove node update website Preview --url http://localhost:5173/
+  opencove node update website node-123 --no-pinned
 
-Global options: see "opencove --help".
+Options:
+  --node <selector>         Target node (required)
+  --url <url>               Set the website address
+  --pinned                  Pin the website; --no-pinned unpins it
+  --session-mode <shared|incognito|profile>  Choose the browser session mode
+  --profile <id>            Select a browser or terminal profile
+  --title <text>            Set the node title
+  --frame <json>            x, y, width, height as JSON; website: width 400–1280, height 260–1040
+  --x <n>                   Canvas x
+  --y <n>                   Canvas y
+  --width <n>               Width in canvas units
+  --height <n>              Height in canvas units
+  --allow-overlap           Allow overlapping a sibling Space, never a node
+  --color <color>           Label color, none, or auto (follow the Space)
+  --space <selector>        Only match in this Space
+  --project <selector>      Look up in this project
+
+Result: {revision, node{id, kind, title, projectId, spaceId, frame, status, sessionId, exitCode, endedAt, data{kind, url, pinned, sessionMode, profileId}}}
+
+More: opencove help selectors | placement | output | errors | options
 "
 `;

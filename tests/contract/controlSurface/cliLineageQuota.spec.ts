@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { expect, it } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
+import { ACCESS_LEVEL_RULES } from '../../../src/app/cli/core/identity'
 import { createControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
 import { registerNodeControlHandlers } from '../../../src/app/main/controlSurface/handlers/nodeControlHandlers'
 import { registerProjectHandlers } from '../../../src/app/main/controlSurface/handlers/projectHandlers'
@@ -149,7 +150,8 @@ it.each([false, true])(
       )
       expect(refusal.code).toBe(1)
       const error = refusal.error()
-      // Tree is opt-in; legacy refusal rows must stay byte-for-byte unchanged.
+      // Tree is opt-in; the refusal rows are unchanged except details.retryable, which the CLI
+      // drops in favour of the single top-level retryable.
       // eslint-disable-next-line no-await-in-loop
       const tree = await f.cli(['whoami', '--tree'], id)
       expect(tree.code).toBe(0)
@@ -160,7 +162,6 @@ it.each([false, true])(
       expect(occupants[1].spawnedBy).toBe('child-0')
       const legacyDetails = {
         reason: id === 'root' ? 'concurrency_limit' : 'depth_limit',
-        retryable: false,
         nodes: Array.from({ length: 6 }, (_, i) => ({
           nodeId: `child-${i}`,
           title: `Delegate ${i}`,
@@ -182,6 +183,8 @@ it.each([false, true])(
         })),
       }
       expect(JSON.stringify(error.details)).toBe(JSON.stringify(legacyDetails))
+      // One retryable only, at the top level of the error envelope.
+      expect(error.retryable).toBe(false)
       expect(error.code).toBe(
         id === 'root' ? 'agent.spawn_concurrency_limit' : 'agent.spawn_depth_limit',
       )
@@ -257,6 +260,15 @@ it('keeps plain identity and context quota JSON at the legacy shape', async () =
       sessionId: 'root-session',
       // New in s1d-v5: a grant that runs on Home can reach its canvas.
       canvasReachable: true,
+      // New in s2-v1: the effective agent control level; this fixture resolves no setting.
+      controlLevel: 'collaborator',
+      controlLevelSetting: null,
+      // New with the access guide: what the level allows, in words, and where the guide is.
+      access: {
+        level: 'collaborator',
+        allows: ACCESS_LEVEL_RULES.collaborator,
+        guide: 'opencove skill access',
+      },
     }) + '\n',
   )
   const context = await f.cli(['context', '--space', 'space', '--fields', 'self.lineageQuota'])

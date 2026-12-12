@@ -80,6 +80,9 @@ function resolveFallbackTaskTitle(requirement: string, fallbackTitle: string): s
   return `${cleanedRequirement.slice(0, 24)}...`
 }
 
+/** @internal The pure conversion, for the Worker's node.convert parity test. */
+export const noteToTaskConversionForTests = { toTaskNode, resolveFallbackTaskTitle }
+
 export function useWorkspaceCanvasNoteToTaskConversion({
   onShowMessage,
   readAgentSettings,

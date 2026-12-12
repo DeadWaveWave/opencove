@@ -12,6 +12,7 @@ import type {
 import { resolveWebsiteNavigationUrl } from '../../../../shared/utils/websiteUrl'
 import { createAppError } from '../../../../shared/errors/appError'
 import { resolveInitialAgentRuntimeStatus } from '../../../agent/domain/agentRuntimeStatus'
+import { agentPromptTitle, buildAgentNodeTitle } from '../../domain/agentNodeTitle'
 import { buildControlSurfaceAgentLaunchTitle } from '../../domain/controlSurfaceAgentLaunchTitle'
 import {
   resolveCanonicalNodeMaxSize,
@@ -19,6 +20,14 @@ import {
 } from '../../domain/workspaceNodeSizing'
 import type { NodeControlNode } from './nodeControlState'
 import type { NodeWorkerBinding } from '../../../../shared/types/nodeWorkerBinding'
+import { posix, win32 } from 'node:path'
+import { toFileUri } from '../../../filesystem/domain'
+import {
+  filesystemNodePayload,
+  filesystemNodeTitle,
+  isFilesystemNodeKind,
+  type FilesystemNodeKind,
+} from '../../domain/filesystemCanvasNode'
 
 export type NodeControlCreateData =
   | { kind: 'note'; text: string }
@@ -45,6 +54,19 @@ export type NodeControlCreateData =
       taskNodeId?: string
     }
   | { kind: 'terminal'; shell: string | null; command: string | null; profileId: string | null }
+  | {
+      kind: FilesystemNodeKind
+      path: string
+      uri: string
+      /** Folders, once the target is known: the highest directory the window may browse. */
+      rootUri?: string
+    }
+
+export type FilesystemCreateData = Extract<NodeControlCreateData, { kind: FilesystemNodeKind }>
+
+export function isFilesystemCreateData(data: NodeControlCreateData): data is FilesystemCreateData {
+  return isFilesystemNodeKind(data.kind)
+}
 
 export interface AgentNodeRuntimeData {
   resumeSessionId?: string | null
@@ -137,6 +159,27 @@ function normalizeAgentProvider(value: unknown): AgentProviderId | null {
   throw createAppError('common.invalid_input', { debugMessage: 'Invalid agent provider.' })
 }
 
+/**
+ * An absolute path on the filesystem the node shows (this Worker's or a mount's); the CLI
+ * resolves relative paths before sending. It is normalized with its own flavour, never with this
+ * host's rules: a POSIX path stays POSIX on a Windows Worker and a Windows path stays Windows.
+ */
+function normalizeFilesystemPath(
+  kind: FilesystemNodeKind,
+  value: unknown,
+): { path: string; uri: string } {
+  const raw = typeof value === 'string' ? value.trim() : ''
+  // Windows: a drive (`C:\`, `C:/`) or a backslash root (`\\server\share`, `\dir`).
+  const windows = /^[a-zA-Z]:[\\/]/.test(raw) || raw.startsWith('\\')
+  if (!raw || !(windows || posix.isAbsolute(raw))) {
+    throw createAppError('common.invalid_input', {
+      debugMessage: `node.create ${kind} requires data.path, an absolute path.`,
+    })
+  }
+  const path = windows ? win32.normalize(raw) : posix.normalize(raw)
+  return { path, uri: toFileUri(path) }
+}
+
 export function normalizeCreateNodeData(
   kind: ManagedCanvasNodeKind,
   data: unknown,
@@ -191,6 +234,10 @@ export function normalizeCreateNodeData(
     }
   }
 
+  if (isFilesystemNodeKind(kind)) {
+    return { kind, ...normalizeFilesystemPath(kind, record.path) }
+  }
+
   if (kind === 'agent') {
     const taskNodeId = normalizeOptionalString(record.taskNodeId)
     if (record.taskNodeId !== undefined && taskNodeId === null) {
@@ -230,6 +277,8 @@ export function resolveNodeTitle(options: {
   title?: string | null
   data: NodeControlCreateData
   agentRuntime?: AgentNodeRuntimeData | null
+  /** Title of the task the agent is started for, when there is one. */
+  taskTitle?: string | null
 }): string {
   const title = normalizeOptionalString(options.title)
   if (title) {
@@ -245,9 +294,16 @@ export function resolveNodeTitle(options: {
   }
 
   if (options.kind === 'agent') {
-    const promptText = options.data.kind === 'agent' ? (options.data.prompt ?? '').trim() : ''
-    if (promptText.length > 0) {
-      return promptText.slice(0, 80)
+    const taskTitle = normalizeOptionalString(options.taskTitle)
+    if (taskTitle) {
+      // What Run agent on the canvas writes: a task's agent is named after the task.
+      return buildAgentNodeTitle(options.agentRuntime?.provider ?? 'codex', taskTitle)
+    }
+
+    const promptTitle =
+      options.data.kind === 'agent' ? agentPromptTitle(options.data.prompt ?? '') : ''
+    if (promptTitle.length > 0) {
+      return promptTitle
     }
 
     const provider = options.agentRuntime?.provider ?? 'codex'
@@ -257,6 +313,10 @@ export function resolveNodeTitle(options: {
 
   if (options.kind === 'terminal') {
     return 'Terminal'
+  }
+
+  if (isFilesystemCreateData(options.data)) {
+    return filesystemNodeTitle(options.data.uri, 'Document')
   }
 
   return 'Note'
@@ -310,10 +370,13 @@ export function makeNode(options: {
   now: string
   agentRuntime?: AgentNodeRuntimeData | null
   terminalRuntime?: TerminalNodeRuntimeData | null
+  /** Documents and folders: the filesystem the window reads. */
+  workerBinding?: NodeWorkerBinding | null
 }): NodeControlNode {
   const runtime = options.agentRuntime ?? options.terminalRuntime ?? null
-  const kindData =
-    options.data.kind === 'note'
+  const kindData = isFilesystemCreateData(options.data)
+    ? filesystemNodePayload(options.data)
+    : options.data.kind === 'note'
       ? { text: options.data.text }
       : options.data.kind === 'task'
         ? {
@@ -375,7 +438,7 @@ export function makeNode(options: {
     kind: options.kind,
     profileId: runtime?.profileId ?? null,
     runtimeKind: runtime?.runtimeKind ?? null,
-    workerBinding: runtime?.workerBinding ?? null,
+    workerBinding: runtime?.workerBinding ?? options.workerBinding ?? null,
     terminalProviderHint: null,
     labelColorOverride: null,
     status:
@@ -396,4 +459,11 @@ export function makeNode(options: {
     task: kindData,
     scrollback: null,
   }
+}
+
+/** Kinds whose caller-given title is a fixed name (pinned), as a rename in the GUI pins it. */
+const PINS_GIVEN_TITLE: Readonly<Record<string, true>> = { agent: true, terminal: true, note: true }
+
+export function pinsGivenTitle(kind: string, title: string | null | undefined): boolean {
+  return PINS_GIVEN_TITLE[kind] === true && Boolean(title?.trim())
 }

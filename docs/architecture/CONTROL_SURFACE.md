@@ -291,35 +291,88 @@ storage and constant-time digest comparison. Its owner must supply authoritative
 liveness. `requestAuth` accepts an injected registry and represents successful verification as
 `{ kind: 'session-grant', grant }`. An invalid explicit bearer does not fall back to a cookie.
 
-A session grant is a guardrail for agents running as the same OS user, not an OS sandbox.
-It prevents prompt-injected or confused agents from using the documented API to make decisions
-that belong to a human. **Project isolation is not yet enforced**; cross-project reads and
-mutations remain possible and are the separate S1b work.
+A session grant is a guardrail for agents running as the same OS user, not an OS sandbox:
+grants prevent mistakes by cooperating agents, and a process running as the same OS user can
+reach around them. It prevents prompt-injected or confused agents from using the documented API
+to make decisions that belong to a human. At the Collaborator level a grant writes only in its
+own project and ends or restarts only sessions its creation tree started
+(`grantTargetGuard.ts`).
 
-`http/sessionGrantPolicy.ts` is the exhaustive, fail-closed authority table. Unknown IDs,
-`admin`, `worker.*` and `auth.*` operations are denied. Both HTTP admission and internal
-`controlSurface.invoke` use it; constrained checks run after validation and before execution.
-The read/interact tier remains a ceiling, not an authorization heuristic.
+#### Operation classes and agent control levels
 
-Grants allow the listed canvas, filesystem, worktree and session operations, including Space
-creation and node updates. Launches and prompts are constrained. Use `api ops` and `api schema`
-inside OpenCove to inspect current access; schema fields do not grant permission.
-The table below is a selective index, not the exhaustive policy. Endpoint/mount administration,
-project addition/root approval and plugin distribution or execution require a human decision.
+The canvas owner's guide to these rules is [Agent access](../cli/AGENT_ACCESS.md).
 
-| Denied operations | Reason |
-| --- | --- |
-| `endpoint.prepare/register/registerManagedSsh/remove/repair/updateManagedSsh/readDirectory`, `mount.create/promote/remove` | Endpoint and mount administration belongs to the user |
-| `project.add`, `workspace.approveRoot` | Project addition and root approval require a human decision |
-| Plugin install/update/apply/rollback/discover/reload/enable/remove and repository operations | Plugin distribution belongs to the user; consult the policy for exact IDs |
-| `session.writeNode` | Send messages with `agent.prompt`; only the user answers permission prompts and dialogs in OpenCove |
-| `sync.state`, `sync.readWorkspaceStateRaw` | Application settings can contain private credentials |
-| `sync.writeState`, `sync.writeWorkspaceStateRaw` | Settings, permission policy and persisted roots belong to the user |
-| `sync.writeNodeScrollback`, `sync.writeAgentNodePlaceholderScrollback` | OpenCove owns saved terminal history |
-| `session.attachAgentStateWatcher`, `session.detachAgentStateWatcher`, `session.prepareOrRevive` | OpenCove owns observation and recovery |
-| `workspace.allocateProjectPlaceholder`, `workspace.ensureDirectory` | Project setup and root approval belong to the user; use filesystem operations within approved roots |
-| `plugin.command.run`, `plugin.invoke`, `plugin.host.request`, `plugin.sidebar.items`, `plugin.view.open`, `plugin.window.open` | These paths can execute code with plugin authority |
-| `plugin.storage.set`, `plugin.preferences.set`, `plugin.view.preferences.set` | Installation-wide plugin state belongs to the user |
+Every registered operation has exactly one class in `http/operationClasses.ts`
+(`OPERATION_CLASSES`, a `Record` over the operation ID union: a new operation without a class fails
+`pnpm check`; an unregistered ID is `internal`). When unsure, the stricter class is chosen.
+
+| Class | Meaning | Examples |
+| --- | --- | --- |
+| `read` | Queries that change nothing | `node.list`, `agent.get`, `filesystem.readFileText`, `activity.list` |
+| `canvas` | Create, change or remove canvas content | `node.create/update/delete`, `note.*`, `space.*`, `canvas.focus` |
+| `runtime` | Processes, files and Git | `session.launchAgent`, `session.kill`, `filesystem.writeFileText`, `gitWorktree.*`, `worktree.*` |
+| `coordinate` | Work between agents | `agent.prompt`, `task.claim`, `task.release` |
+| `configure` | What a person configures in the GUI | `plugin.install/uninstall`, `plugin.git.install/check`, `plugin.discover`, `plugin.repository.details`, `plugin.preferences.set`, `plugin.storage.set`, `plugin.command.run`, `plugin.window.open`; constrained (see below): `plugin.setEnabled`, `plugin.install`, `plugin.git.install/update/apply`, `plugin.reload`, `plugin.rollback` |
+| `human` | Decisions about the installation | `project.add`, `workspace.approveRoot`, `workspace.allocateProjectPlaceholder`, `mount.*` writes, `endpoint.*` writes and `endpoint.readDirectory`, `worker.*` except maintenance, `auth.*`, `session.writeNode` |
+| `internal` | OpenCove's own plumbing | `sync.*` writes, `sync.state`, `sync.readWorkspaceStateRaw`, `worker.maintenance.*`, `pty.debugCrashHost`, `session.cleanupUnreferenced`, agent state watchers, `session.prepareOrRevive`, `workspace.ensureDirectory`, `plugin.invoke`, `plugin.host.request`, `plugin.sidebar.items`, `plugin.view.open` |
+
+The person chooses the **agent control level** in Settings → Agent → Permissions → Agent control
+(setting `agentControlLevel`):
+
+- `collaborator`: `read`, `canvas`, `runtime` and `coordinate`. This is exactly the policy before
+  levels existed (`s1d-v5`); every decision is pinned per operation in
+  `tests/contract/controlSurface/__snapshots__/sessionGrantDecisions.collaborator.json`.
+- `operator`: also `configure` and `human`: every operation a person can call.
+- `internal` is never available to a session grant, at any level.
+
+The operations whose decision depends on the level are the `configure` and `human` operations and
+the constrained ones below; an Operator-level grant may also write every setting, including
+`agentControlLevel`.
+
+**Plugin code starts only by a person or an Operator-level grant.** A plugin backend runs
+unsandboxed and starts with the Worker, so making new plugin code run needs `mayStartCode`. Whether
+a call does that depends on its input and the plugin's state, so it is a constraint
+(`SESSION_GRANT_CONSTRAINTS`, `http/sessionGrantPluginPolicy.ts`), not a class. The handlers pass
+`PluginCodeAuthority` into the installation transaction, which judges the plugin's state there
+(`PluginCodeStartRefusedError`), so the state cannot change between check and publish. Bearer,
+Desktop, Web and Operator-level callers have `mayStartCode: true`; any other grant has it false, and
+its refusal is `operationClass: configure`, `requires: operator_level`. Plugin host calls made by
+an enabled plugin are not re-checked against the grant that ran its command.
+
+A preview is the one way a disabled plugin's backend starts, so a preview view is refused in the
+same transaction for a caller without `mayStartCode`, and `plugin.view.open` is `internal`: only
+an OpenCove window mounts a plugin view. An agent opens a plugin window with `plugin.window.open`,
+which needs the plugin enabled.
+
+Installing or updating from Git with a build step runs the repository's build script once in the
+Worker, as a command in a terminal would run; it needs `mayStartCode`, and a refusal comes before
+anything is cloned.
+
+Every install defaults to `operator` until a level is chosen in Settings, whether or not its saved
+settings predate the key; an invalid value never widens authority and resolves to `collaborator`.
+
+**Scoping.** The level reaches a grant only when its session hosts an agent at request time on the
+Worker that owns the canvas: the grant's node is an agent node, or a terminal node with a live
+observed agent (`working`, `waiting` or `idle` in the Worker's agent run registry). A plain shell
+terminal, a standalone session (`nodeId: null`) and a delegated grant are always `collaborator`, so a
+script a person runs in a canvas terminal does not inherit Operator. `http/sessionGrantControlLevel.ts`
+owns the one resolution function, `(grant, settings, runtime facts) → level`. HTTP admission
+reads the saved setting and the runtime facts on every request whose decision can depend on the
+level (`configure` operations, `system.whoami`, `system.operations`, `system.operation.describe`), so
+turning the level down applies to the next call; any read failure resolves to `collaborator`.
+Internal `controlSurface.invoke` without a resolved level uses `collaborator`.
+
+`http/sessionGrantPolicy.ts` derives each rule from class + level + the per-operation constraints
+(launch fields, prompt rules, task identity, `node.create` admission, runtime creation); no row is
+decided by hand. Unknown IDs are denied. Independently of the class table, `worker.*` and `auth.*`
+are always denied, and an `admin`-scoped operation is reachable only as an Operator-level
+`configure` operation. Both HTTP admission and internal `controlSurface.invoke` apply the policy;
+constrained checks run after validation and before execution. The read/interact tier remains a
+ceiling, not an authorization heuristic. Use `api ops` and `api schema` inside OpenCove to inspect
+current access; schema fields do not grant permission. `SESSION_GRANT_POLICY_VERSION` is `s2-v1`.
+
+Adding an operation therefore takes one class entry (`OPERATION_CLASSES`) next to its registry
+entry, plus a constraint entry only when the class decision alone is too wide.
 
 Grant launches (`session.launchAgent`, `session.launchAgentInMount`) accept only target fields
 (`spaceId` / `cwd` or `mountId` / `cwdUri`), `prompt`, `provider`, `model`, `agentFullAccess`, `cols`, `rows`.
@@ -358,19 +411,50 @@ These checks are not a live-composer literal guarantee: existing drafts, Claude 
 See [initial prompt behavior](../agent/INITIAL_PROMPTS.md) for compatibility limits and recovery guidance.
 
 
-Forbidden envelopes include `details.reason` (`operation_denied` or `field_denied`),
-`operationId`, a human-readable `message`, and `field` for launch restrictions. Invalid or
-revoked credentials return 401; policy refusals return `common.forbidden` (HTTP admission uses
-403). CLI authorization failures exit 4 without suggesting a broader credential.
-`system.whoami` returns the actual tier and identity, never credentials. For grant callers,
-`system.operations` adds `policyVersion` and per-operation `access` (`allowed`, `denied`,
-`constrained`), with denial reasons and `rejectedFields` reasons for constrained launches.
-Grant calls to `system.operation.describe` include the same access information and `policyVersion`
-beside the full input schema. Inside OpenCove, CLI schema output keeps the schema and adds these
-access annotations; schema fields alone do not authorize their use. Older Workers show unknown
-access. Outside OpenCove, schema export stays offline without asserting caller permissions.
-The CLI operation catalog reports `access: unknown` offline or with older Workers and omits
-`allowed`; constrained operations also omit `allowed`.
+#### Refusals
+
+Policy refusals return `common.forbidden` (HTTP admission uses 403); the CLI exits 4 and never
+suggests a broader credential. Invalid or revoked credentials return 401. `details` carries:
+
+| Field | Values |
+| --- | --- |
+| `reason` | `operation_denied` (the operation is not available to this grant), `field_denied` (a constrained launch or prompt field), `canvas_unreachable` (delegated session, see D7), `agent_identity_mismatch` (task mutation without a caller node); target refusals (whose target it is, `GRANT_TARGET_REFUSAL_REASONS` in `src/shared/errors/grantTargetRefusal.ts`): `not_created_by_caller`, `project_mismatch`, `agent_identity_mismatch`, `not_current_holder` |
+| `operationId` | The refused operation |
+| `operationClass` | Its class (on `operation_denied`) |
+| `requires` | Who can do it instead (on `operation_denied`): `operator_level` (a `configure` or `human` operation at `collaborator`), `person` (an `admin` operation of neither class, or an unregistered one), `opencove` (`internal` or unknown) |
+| `field` | The refused field (on `field_denied`) |
+| `message` | `<id> is not available to agent terminals: <reason>. Nothing was changed.` |
+
+A `configure` or `human` refusal says the operation needs the Operator agent control level and that
+a person can turn it on in Settings → Agent → Permissions → Agent control. When the person already chose
+Operator but the caller is out of scope (plain terminal, delegated or standalone session), it says
+the level applies only to an agent running on a canvas this Worker owns.
+
+`system.whoami` returns the actual tier and identity, never credentials. For grant callers it adds
+`controlLevel` (the effective level for this caller and request) and `controlLevelSetting` (the
+saved setting, `null` when unreadable). `system.operations` adds `policyVersion` and, per operation,
+`class` and `access` (`allowed`, `denied`, `constrained`) at the caller's effective level, with
+denial reasons and `rejectedFields` reasons for constrained launches. Grant calls to
+`system.operation.describe` include the same access information and `policyVersion` beside the
+full input schema. Inside OpenCove, CLI schema output keeps the schema and adds these access
+annotations; schema fields alone do not authorize their use. Older Workers show unknown access.
+Outside OpenCove, schema export stays offline without asserting caller permissions. The CLI
+operation catalog reports `access: unknown` offline or with older Workers and omits `allowed`;
+constrained operations also omit `allowed`.
+
+#### Activity record
+
+HTTP admission appends one JSON line per grant call that was refused (any class) or admitted as a
+mutation (`canvas`, `runtime`, `coordinate`, `configure`) to `<userData>/grant-activity.jsonl`
+(`http/grantActivityLog.ts`, owned by the Worker; no SQLite change). Each entry holds `at`,
+`operationId`, `class`, `decision` (`allowed` or `denied`), `outcome` (`ok`/`failed`, allowed only),
+`reason` (denied only), `level` (when the request resolved it), `dryRun: true` (when the request input carried `dryRun: true`, so the call only previewed and wrote nothing; read generically from the input, absent otherwise), the caller's `nodeId`, `sessionId`,
+`projectId`, and `target`: only known id fields of the request (`nodeId`, `spaceId`, `pluginId`, …),
+never prompt text, file contents or setting values. The file is capped at 1 MiB and rotates once
+(`.1`). Writes are serialized and never fail a request. `activity.list` (`read`, `host` reach)
+returns entries newest first with `limit` (default 50, max 500) and `nodeId` / `operationId` /
+`decision` filters; the CLI is `opencove activity list`. It is a visibility aid, not a tamper-proof
+audit log: any process running as the same OS user can edit or delete the file.
 
 CLI environment credentials are paired with `OPENCOVE_CONTROL_URL`. An explicit `--endpoint`
 requires `--token`; profile discovery never borrows an environment token. `pty attach` sends
@@ -379,7 +463,9 @@ These changes stay within the existing process and dependency boundaries: no exe
 
 Invariants:
 
-- **I1** A session grant never authorizes an admin or unregistered operation.
+- **I1** A session grant never authorizes an unregistered or `internal` operation, and an
+  `admin` operation only as an Operator-level `configure` or `human` operation for an agent on this Worker's
+  canvas.
 - **I2** A grant is valid only while its hosting session exists; kill/exit revokes it, including
   across hosting Worker restarts.
 - **I3** Grant tokens are never logged or returned by operations, are stored only as hashes,
@@ -444,7 +530,7 @@ D7 is the rule that such a session gets **explicit answers, never a misleading o
   `endpoint.*` and `plugin.*` queries. Every `session.*` operation is `canvas`, because it accepts
   node addresses and acts on canvas runtime.
 - `system.whoami` reports `canvasReachable` for grant callers (`false` when delegated) and skips the
-  lineage census for them. `SESSION_GRANT_POLICY_VERSION` is `s1d-v5`.
+  lineage census for them. A delegated grant is always at the `collaborator` level.
 
 Making canvas calls work from a remote session is a later design: they would go to the hosting
 Worker, which forwards them to Home over a Home-initiated connection, with Home re-authorizing them

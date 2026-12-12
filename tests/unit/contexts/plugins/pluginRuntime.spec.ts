@@ -191,6 +191,30 @@ describe('independent plugin installation ownership', () => {
     expect(again.revision).not.toBe(next.revision)
   })
 
+  it('reports an install or disable that is already in effect as unchanged, and refuses a changed source', async () => {
+    const start = vi.fn(async () => ({ invoke: async () => null, dispose: async () => undefined }))
+    const { manager } = create({ start })
+    const first = await manager.install(source)
+    expect(first).toMatchObject({ id: manifest.id, changed: true })
+    const again = await manager.install(source)
+    expect(again).toMatchObject({ id: manifest.id, changed: false, revision: first.revision })
+    expect(start).toHaveBeenCalledTimes(1)
+    expect(await manager.setEnabled(manifest.id, false)).toMatchObject({ changed: true })
+    expect(await manager.setEnabled(manifest.id, false)).toMatchObject({
+      changed: false,
+      enabled: false,
+    })
+
+    await writeFile(join(source, 'ui/index.html'), 'edited source')
+    const refused = await manager.install(source).catch((error: unknown) => error)
+    expect(refused).toMatchObject({
+      name: 'PluginAlreadyInstalledError',
+      pluginId: manifest.id,
+      message: expect.stringContaining('already installed'),
+    })
+    expect((await manager.details(manifest.id)).plugin.revision).toBe(first.revision)
+  })
+
   it('isolates disabled previews and disposes their child and temporary storage', async () => {
     const options: Array<Parameters<PluginBackendPort['start']>[1]> = []
     const stop = vi.fn(async () => undefined)

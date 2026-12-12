@@ -168,6 +168,26 @@ describe('control surface space handlers', () => {
     const controlSurface = createControlSurface()
     registerSpaceHandlers(controlSurface, async () => store)
 
+    // A dry run reports the same child Space and writes nothing.
+    const dry = await controlSurface.invoke(ctx, {
+      kind: 'command',
+      id: 'space.createChild',
+      payload: {
+        parentSpaceId: 'parent-space',
+        initialNodeIds: ['agent-1', 'terminal-1'],
+        dryRun: true,
+      },
+    })
+    expect(dry).toMatchObject({
+      ok: true,
+      value: {
+        dryRun: true,
+        movedNodeIds: ['agent-1', 'terminal-1'],
+        childSpace: { parentSpaceId: 'parent-space', nodeIds: ['agent-1', 'terminal-1'] },
+      },
+    })
+    expect(store.readWrittenState()).toBe(appState)
+
     const created = await controlSurface.invoke(ctx, {
       kind: 'command',
       id: 'space.createChild',
@@ -246,7 +266,7 @@ it('shares compact task state with node list/get and excludes note contents', as
             position: { x: 0, y: 0 },
             width: 320,
             height: 240,
-            task: { text: 'private long note' },
+            task: { text: 'Heading\nprivate long note' },
           },
           ...['website', 'agent', 'terminal'].map(kind => ({
             id: kind,
@@ -302,7 +322,7 @@ it('shares compact task state with node list/get and excludes note contents', as
             tags: ['a'],
           },
         },
-        { id: 'note', data: { kind: 'note' } },
+        { id: 'note', data: { kind: 'note', preview: 'Heading', chars: 25 } },
         { id: 'website', data: { kind: 'website', url: 'https://example.com' } },
         { id: 'agent', data: { kind: 'agent' } },
         { id: 'terminal', data: { kind: 'terminal' } },
@@ -321,7 +341,7 @@ it('shares compact task state with node list/get and excludes note contents', as
       space: {
         nodes: [
           { id: 'task', data: list.data },
-          { id: 'note', data: { kind: 'note' } },
+          { id: 'note', data: { kind: 'note', preview: 'Heading', chars: 25 } },
           { id: 'website', data: { kind: 'website', url: 'https://example.com' } },
           { id: 'agent', data: { kind: 'agent' } },
           { id: 'terminal', data: { kind: 'terminal' } },

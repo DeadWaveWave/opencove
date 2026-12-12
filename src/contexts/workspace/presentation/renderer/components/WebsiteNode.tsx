@@ -27,6 +27,7 @@ import { useWebsiteNodeNativeView } from './WebsiteNode.nativeView'
 import { useWebsiteNodeFrameConstraints } from './WebsiteNode.frame'
 import { WebsiteNodeBody } from './WebsiteNode.body'
 import { WebsiteNodeBrowserTools } from './WebsiteNode.browserTools'
+import { useWebsiteNodeLiveSync } from './WebsiteNode.liveSync'
 import type { WebsiteNodeProps } from './WebsiteNode.types'
 
 export function WebsiteNode({
@@ -152,18 +153,27 @@ export function WebsiteNode({
     void window.opencoveApi?.websiteWindow?.close?.({ nodeId }).catch(() => undefined)
   }, [nativeViewEnabled, nodeId])
 
-  useEffect(() => {
-    const runtimeUrl = runtime?.url?.trim() ?? ''
-    const committedUrl = url.trim()
-    if (committedUrl.length === 0) {
-      return
-    }
-    if (runtimeUrl.length === 0 || runtimeUrl === committedUrl) {
-      return
-    }
+  const { noteRequestedUrl, noteAppliedPinned, noteAppliedSession } = useWebsiteNodeLiveSync({
+    nodeId,
+    url,
+    liveUrl: runtime?.url ?? null,
+    isLoading,
+    pinned,
+    sessionMode,
+    profileId,
+    onUrlCommit,
+  })
 
-    onUrlCommit(runtimeUrl)
-  }, [onUrlCommit, runtime?.url, url])
+  const navigateTo = useCallback(
+    (nextUrl: string) => {
+      noteRequestedUrl(nextUrl)
+      onUrlCommit(nextUrl)
+      if (nativeRuntimeAvailable && nextUrl.trim().length > 0) {
+        activate(nextUrl)
+      }
+    },
+    [activate, nativeRuntimeAvailable, noteRequestedUrl, onUrlCommit],
+  )
 
   const commitUrl = useCallback(() => {
     const nextUrl = resolveBrowserNavigationTarget(draftUrl, browserSearchEngine)
@@ -171,22 +181,21 @@ export function WebsiteNode({
       return
     }
 
-    onUrlCommit(nextUrl)
-    if (nativeRuntimeAvailable && nextUrl.trim().length > 0) {
-      activate(nextUrl)
-    }
-  }, [activate, browserSearchEngine, draftUrl, nativeRuntimeAvailable, onUrlCommit])
+    navigateTo(nextUrl)
+  }, [browserSearchEngine, draftUrl, navigateTo])
 
   const togglePinned = useCallback(() => {
     const nextPinned = pinned !== true
+    noteAppliedPinned(nextPinned)
     onPinnedChange(nextPinned)
     void window.opencoveApi?.websiteWindow
       ?.setPinned?.({ nodeId, pinned: nextPinned })
       .catch(() => undefined)
-  }, [nodeId, onPinnedChange, pinned])
+  }, [nodeId, noteAppliedPinned, onPinnedChange, pinned])
 
   const handleSessionChange = useCallback(
     (nextMode: WebsiteWindowSessionMode, nextProfileId: string | null) => {
+      noteAppliedSession(nextMode, nextProfileId)
       onSessionChange(nextMode, nextProfileId)
       void window.opencoveApi?.websiteWindow
         ?.setSession?.({
@@ -196,7 +205,7 @@ export function WebsiteNode({
         })
         .catch(() => undefined)
     },
-    [nodeId, onSessionChange],
+    [nodeId, noteAppliedSession, onSessionChange],
   )
 
   const commitProfileId = useCallback(() => {
@@ -301,12 +310,7 @@ export function WebsiteNode({
           findRequestId={effectiveFindRequestId}
           downloads={runtime?.downloads ?? []}
           permissionRequests={runtime?.permissionRequests ?? []}
-          onNavigate={nextUrl => {
-            onUrlCommit(nextUrl)
-            if (nativeRuntimeAvailable && nextUrl.trim().length > 0) {
-              activate(nextUrl)
-            }
-          }}
+          onNavigate={navigateTo}
           onInteractionStart={() => {
             onInteractionStart?.({ normalizeViewport: false, selectNode: false })
           }}
@@ -452,12 +456,7 @@ export function WebsiteNode({
           profileId={profileId}
           browserSearchEngine={browserSearchEngine}
           onOpenAsIframe={() => onModeChange('iframe')}
-          onNavigateFromHome={nextUrl => {
-            onUrlCommit(nextUrl)
-            if (nativeRuntimeAvailable && nextUrl.trim().length > 0) {
-              activate(nextUrl)
-            }
-          }}
+          onNavigateFromHome={navigateTo}
           onInteractionStart={() => {
             onInteractionStart?.({ normalizeViewport: false, selectNode: false })
           }}

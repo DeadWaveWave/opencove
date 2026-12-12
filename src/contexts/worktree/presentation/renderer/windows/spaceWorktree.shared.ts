@@ -4,6 +4,7 @@ import type {
   RemoveGitWorktreeResult,
 } from '@shared/contracts/dto'
 import type { TranslateFn } from '@app/renderer/i18n'
+import { branchNameProblem } from '@shared/utils/gitBranchName'
 
 export type BranchMode = 'new' | 'existing'
 export type SpaceWorktreeViewMode = 'create' | 'archive'
@@ -38,8 +39,6 @@ export type PendingOperation =
       archiveSpace: boolean
       force: boolean
     }
-
-const DISALLOWED_BRANCH_CHARACTERS = [' ', '~', '^', ':', '?', '*', '[', '\\']
 
 export type WorktreeApiClient = Window['opencoveApi']['worktree']
 
@@ -141,62 +140,7 @@ export function resolveWorktreesRoot(workspacePath: string, worktreesRoot: strin
   return `${base}/${normalizedCustom}`
 }
 
-function hasAsciiControlCharacter(value: string): boolean {
-  return [...value].some(character => {
-    const code = character.charCodeAt(0)
-    return code < 0x20 || code === 0x7f
-  })
-}
-
 export function getBranchNameValidationError(value: string, t: TranslateFn): string | null {
-  const trimmed = value.trim()
-  if (trimmed.length === 0) {
-    return t('worktree.branchValidation.empty')
-  }
-
-  if (trimmed === '@') {
-    return t('worktree.branchValidation.atSymbol')
-  }
-
-  if (trimmed.includes('..')) {
-    return t('worktree.branchValidation.doubleDot')
-  }
-
-  if (trimmed.includes('@{')) {
-    return t('worktree.branchValidation.atBrace')
-  }
-
-  if (
-    hasAsciiControlCharacter(trimmed) ||
-    DISALLOWED_BRANCH_CHARACTERS.some(character => trimmed.includes(character))
-  ) {
-    return t('worktree.branchValidation.unsupportedCharacters')
-  }
-
-  if (trimmed.startsWith('/') || trimmed.endsWith('/')) {
-    return t('worktree.branchValidation.slashBoundary')
-  }
-
-  if (trimmed.includes('//')) {
-    return t('worktree.branchValidation.consecutiveSlash')
-  }
-
-  if (trimmed.endsWith('.')) {
-    return t('worktree.branchValidation.trailingDot')
-  }
-
-  const segments = trimmed.split('/')
-  if (segments.some(segment => segment.length === 0)) {
-    return t('worktree.branchValidation.emptySegment')
-  }
-
-  if (segments.some(segment => segment.startsWith('.'))) {
-    return t('worktree.branchValidation.leadingDotSegment')
-  }
-
-  if (segments.some(segment => segment.endsWith('.lock'))) {
-    return t('worktree.branchValidation.trailingLock')
-  }
-
-  return null
+  const problem = branchNameProblem(value)
+  return problem ? t(`worktree.branchValidation.${problem}`) : null
 }

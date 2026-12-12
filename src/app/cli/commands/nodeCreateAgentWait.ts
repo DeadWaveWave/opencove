@@ -50,7 +50,9 @@ export async function waitForCreatedAgent(
       { nodeId: ids.nodeId, sessionId: ids.sessionId },
       deadline,
     )
-    ctx.io.stderr.write(turnWaitProgress({ nodeId: ids.nodeId, turnId: ids.turnId }))
+    ctx.io.stderr.write(
+      turnWaitProgress({ nodeId: ids.nodeId, turnId: ids.turnId }, ctx.io.env ?? {}),
+    )
     return {
       ...created,
       ...(await waitAndReadTurn(
@@ -65,9 +67,10 @@ export async function waitForCreatedAgent(
         error.code,
         error.exitCode,
         'The agent needs the user’s approval or input in OpenCove.',
-        `The agent node was created. Do not repeat node create agent. Resume with opencove agent wait --node ${shellWord(ids.nodeId)} --turn ${shellWord(ids.turnId)}.`,
+        'The agent node was created. Do not repeat node create agent; resume waiting on its turn.',
         { ...(error.details as object), ...ids },
         error.debugMessage,
+        [`opencove agent wait --node ${shellWord(ids.nodeId)} --turn ${shellWord(ids.turnId)}`],
       )
     }
     throw retainTurnError(error, ids, recovery())

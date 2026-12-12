@@ -31,6 +31,8 @@ export interface PluginGitCandidate {
   baseSource?: { directory: string; fingerprint: string }
   status: 'prepared' | 'conflict' | 'failed' | 'published'
   error?: string
+  /** A refusal told the person this checkout is kept: cleanup never removes it. */
+  retained?: true
 }
 export interface PluginDistributionResult {
   status: 'installed' | 'updated' | 'conflict' | 'failed'

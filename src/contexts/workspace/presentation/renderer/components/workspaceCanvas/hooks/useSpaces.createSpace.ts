@@ -12,11 +12,8 @@ import { useCreateEmptySpace } from './useSpaces.createEmptySpace'
 import { useSpaceCreationLifetime } from './useSpaces.creationLifetime'
 import { createSpaceFromSelectedNodesWithMounts } from './useSpaces.createSpaceSelection'
 import { resolveSelectedChildSpaceParent } from './useSpaces.createChildSpace'
-import {
-  computeSpaceRectFromNodes,
-  pushAwayLayout,
-  type LayoutItem,
-} from '../../../utils/spaceLayout'
+import { computeSpaceRectFromNodes } from '../../../utils/spaceLayout'
+import { planCreateSpacePushAway } from '@contexts/workspace/domain/spaceCreatePushAway'
 import {
   useCanvasUiCommands,
   useReadCanvasDocument,
@@ -146,77 +143,20 @@ export function useWorkspaceCanvasCreateSpace({
 
       const draftSpaces = sanitizeSpaces([...normalizedSpaces, nextSpace])
 
-      const ownedNodeIds = new Set(draftSpaces.flatMap(space => space.nodeIds))
-      const items: LayoutItem[] = []
-
-      const nodeById = new Map(document.nodes.map(node => [node.id, node]))
-
-      for (const space of draftSpaces) {
-        if (!space.rect) {
-          continue
-        }
-
-        items.push({
-          id: space.id,
-          kind: 'space',
-          groupId: space.id,
-          rect: { ...space.rect },
-        })
-
-        for (const nodeId of space.nodeIds) {
-          const node = nodeById.get(nodeId)
-          if (!node) {
-            continue
-          }
-
-          items.push({
+      const { spaceRects: nextSpaceRectById, nodePositions: nextNodePositionById } =
+        planCreateSpacePushAway({
+          spaces: draftSpaces,
+          nodes: document.nodes.map(node => ({
             id: node.id,
-            kind: 'node',
-            groupId: space.id,
             rect: {
               x: node.position.x,
               y: node.position.y,
               width: node.data.width,
               height: node.data.height,
             },
-          })
-        }
-      }
-
-      for (const node of document.nodes) {
-        if (ownedNodeIds.has(node.id)) {
-          continue
-        }
-
-        items.push({
-          id: node.id,
-          kind: 'node',
-          groupId: node.id,
-          rect: {
-            x: node.position.x,
-            y: node.position.y,
-            width: node.data.width,
-            height: node.data.height,
-          },
+          })),
+          newSpaceId: nextSpaceId,
         })
-      }
-
-      const pushed = pushAwayLayout({
-        items,
-        pinnedGroupIds: [nextSpaceId],
-        sourceGroupIds: [nextSpaceId],
-        directions: ['x+'],
-        gap: 0,
-      })
-
-      const nextSpaceRectById = new Map(
-        pushed.filter(item => item.kind === 'space').map(item => [item.id, item.rect]),
-      )
-      const nextNodePositionById = new Map(
-        pushed
-          .filter(item => item.kind === 'node')
-          .map(item => [item.id, { x: item.rect.x, y: item.rect.y }]),
-      )
 
       const nextSpaces = draftSpaces.map(space => {
         const pushedRect = nextSpaceRectById.get(space.id)

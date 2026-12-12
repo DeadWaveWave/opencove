@@ -12,6 +12,7 @@ import { normalizePersistedAppState } from '../../../../platform/persistence/sql
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
 import { findNodeForNodeControl } from '../../../../contexts/workspace/application/nodeControl/nodeDtos'
 import type { ControlSurface } from '../controlSurface'
+import { assertNotCallerUnlessIncluded, stopSessionProcess } from './sessionStop'
 import type { MultiEndpointPtyRuntime } from '../ptyStream/multiEndpointPtyRuntime'
 import type { PtyStreamHub } from '../ptyStream/ptyStreamHub'
 
@@ -34,6 +35,7 @@ export function registerSessionInputHandlers(
   }
   registerOperation(control, sessionStopNodeOperation, {
     async handle(ctx, input) {
+      assertNotCallerUnlessIncluded(ctx, input)
       const store = await deps.getPersistenceStore()
       const bound = await binding(input.nodeId, store)
       if (bound.sessionId !== input.sessionId) {
@@ -44,8 +46,14 @@ export function registerSessionInputHandlers(
       // No await between the final binding check and the local runtime side effect.
       ctx.assertActive?.()
       assertManagedClaudeStopAllowed(ctx, store, input.sessionId, input.nodeId)
-      deps.ptyRuntime.kill(input.sessionId)
-      return { ...input, requested: true, stopped: true }
+      const session = await stopSessionProcess(deps, input.sessionId)
+      return {
+        nodeId: input.nodeId,
+        sessionId: input.sessionId,
+        requested: true,
+        stopped: session === 'stopped',
+        ...(session === 'stopped' ? {} : { session }),
+      }
     },
     defaultErrorCode: 'terminal.kill_failed',
   })

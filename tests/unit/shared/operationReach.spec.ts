@@ -7,6 +7,7 @@ import {
 
 // Every change to this list is a reviewed decision about what a delegated session may do.
 const HOST_OPERATIONS = [
+  'activity.list',
   'agent.listSessions',
   'auth.issueWebSessionTicket',
   'endpoint.homeDirectory',

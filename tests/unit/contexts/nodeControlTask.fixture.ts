@@ -99,6 +99,7 @@ export function fixture() {
     data: Record<string, unknown> = { taskNodeId: 'task' },
     root = false,
     callerNodeId?: string,
+    title?: string,
   ) =>
     createNodeForNodeControl({
       store,
@@ -106,6 +107,7 @@ export function fixture() {
       now,
       callerNodeId,
       locatorDeps: {
+        caller: { operationId: 'node.create', authority: null },
         listEndpoints: async () => [
           {
             endpointId: 'local',
@@ -137,6 +139,7 @@ export function fixture() {
       input: {
         kind: 'agent',
         ...(root ? { projectId: 'project' } : { space: { kind: 'spaceId', spaceId: 'space' } }),
+        ...(title === undefined ? {} : { title }),
         data,
       },
     })

@@ -9,6 +9,7 @@ import { basename } from 'node:path'
 import type { ControlSurface } from '../controlSurface'
 import type { ControlSurfaceContext } from '../types'
 import type {
+  FileSystemStat,
   SpawnTerminalInMountInput,
   SpawnTerminalInput,
   SpawnTerminalResult,
@@ -122,6 +123,13 @@ export function createRuntimeDeps(
       )
     },
     assertActive: ctx.assertActive,
+    // The approval and mount fence the filesystem commands use, with the caller's own authority.
+    statFilesystemEntry: async ({ uri, mountId }) =>
+      await invokeInternal<FileSystemStat>(controlSurface, ctx, {
+        kind: 'query',
+        id: mountId ? 'filesystem.statInMount' : 'filesystem.stat',
+        payload: mountId ? { mountId, uri } : { uri },
+      }),
     validateTarget: async target => {
       if (permit) {
         admission!.assertTarget(permit, target)

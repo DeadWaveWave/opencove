@@ -9,40 +9,53 @@ import { agentFinalMessageOperation } from '../../../shared/contracts/controlSur
 import { CliError, usage, validationError } from '../core/errors'
 import { stringOption } from './nodes'
 import { declaredOutput } from './declaredOutput'
+import { renderText } from '../core/outputForms'
 import type {
   GetNodeSessionResult,
   GetSessionFinalMessageResult,
   GetSessionPresentationSnapshotResult,
 } from '../../../shared/contracts/dto/controlSurface'
 
-const messageOutput = declaredOutput(
-  [
-    'nodeId',
-    'sessionId',
-    'turnId',
-    'promptId',
-    'deliveryIds',
-    'promptIds',
-    'outcome',
-    'persisted',
-    'memoryOnlyReason',
-    'nodeClosed',
-    'message',
-    'messageKind',
-    'truncated',
-    'source',
-    'provider',
-    'startedAt',
-    'cwd',
-    'resumeSessionId',
-  ],
-  { nodeId: 'node-123' },
-)
-const screenOutput = declaredOutput(['nodeId', 'sessionId', 'lines'], {
-  nodeId: 'node-123',
-  sessionId: 's',
-  lines: ['Ready'],
-})
+/** -o text: the reply as the JSON carries it, or the screen lines in screen mode. */
+function replyText(value: unknown) {
+  const read = value as ScreenResult | HookFinalMessage | GetSessionFinalMessageResult
+  return 'lines' in read ? read.lines : (read.message ?? '')
+}
+const messageOutput = {
+  ...declaredOutput(
+    [
+      'nodeId',
+      'sessionId',
+      'turnId',
+      'promptId',
+      'deliveryIds',
+      'promptIds',
+      'outcome',
+      'persisted',
+      'memoryOnlyReason',
+      'nodeClosed',
+      'message',
+      'messageKind',
+      'truncated',
+      'source',
+      'provider',
+      'startedAt',
+      'cwd',
+      'resumeSessionId',
+      'resumable',
+    ],
+    { nodeId: 'node-123' },
+  ),
+  text: replyText,
+}
+const screenOutput = {
+  ...declaredOutput(['nodeId', 'sessionId', 'lines'], {
+    nodeId: 'node-123',
+    sessionId: 's',
+    lines: ['Ready'],
+  }),
+  text: replyText,
+}
 interface ScreenResult {
   nodeId: string
   sessionId: string
@@ -67,48 +80,44 @@ export const agentReadCommand = defineCommand({
   path: ['agent', 'read'],
   connect: true,
   operation: 'agent.finalMessage',
-  summary: 'Read an agent reply or inspect its current terminal screen',
+  summary: "Read an agent's reply, or its terminal screen",
   description: [
-    'Read the latest ended reply, or exactly --turn <turnId>. Single-target output defaults to plain text; -o json includes outcome and durability. Exact reads never fall back to another turn or transcript.',
-    'Loop: prompt → delivery status → wait --turn <turnId> → read --turn <turnId> -o json. Check outcome; never resend because reading fails. Local archived exact reads survive restart. A closed window’s replies stay readable by full node ID, each for 30 days after it was recorded (nodeClosed: true in JSON; a notice on stderr).',
-    'Repeat --node for up to 10 targets: always a JSON array in input order, {node, ok, ...reply} or {node, ok:false, error}. Failures are independent. --turn requires one target; --expect-turn is unsupported; --last and screen options apply to all.',
-    '--screen shows the visible terminal (last 40 lines); --scrollback adds history (last 200; --lines 1–5000). Both strip ANSI and never send input. Screen modes exclude each other and --last/--turn.',
-    'deliveryIds are retained correlations, including refused or uncertain attempts, proving neither submission nor consumption: inspect each deliveryId with opencove agent delivery <id>. promptIds are the provider prompt IDs, not delivery IDs.',
-    'Exit codes: 0 readable results; otherwise the first failing target’s exit (1 unavailable content; 2 invalid input; 4 authorization refusal). Fallback, correlation, truncation, retention and recovery: opencove skill read.',
+    'Prints the latest ended reply as text; -o json adds outcome and durability. --turn reads exactly that turn and never falls back. Never resend because a read fails. A closed window’s replies stay readable by full node ID for 30 days (nodeClosed: true).',
+    'Several --node: a JSON array in input order, one {node, ok, …} each, failures independent. --turn requires one target; --expect-turn is unsupported. --screen and --scrollback strip ANSI and never send input.',
+    'Exit codes: 0 readable; else the first failing target’s (1 unavailable). Details: opencove skill read.',
   ].join('\n\n'),
   options: {
     node: {
-      ...stringOption('Node ID (repeat for up to 10 targets)', true),
+      ...stringOption('Target node; repeat for up to 10', true),
       multiple: true,
       acceptClosedNodeIds: true,
     },
     last: {
       type: 'boolean',
       conflicts: ['screen', 'scrollback'],
-      description: 'Read the latest ended turn (default; --turn selects an exact turn)',
+      description: 'The latest ended turn (default)',
     },
     turn: {
       type: 'string',
       normalize: value => value.trim(),
       valueName: 'turnId',
       conflicts: ['screen', 'scrollback'],
-      description: 'Read exactly this OpenCove turn ID from agent prompt; never falls back',
+      description: 'Exactly this turn ID from agent prompt',
     },
     screen: {
       type: 'boolean',
       conflicts: ['last', 'turn', 'scrollback'],
-      description: 'Inspect the current terminal screen as plain text instead of the final message',
+      description: 'The visible screen as plain text (last 40 lines)',
     },
     scrollback: {
       type: 'boolean',
       conflicts: ['screen', 'last', 'turn'],
-      description: 'Read retained terminal history and screen (default: 200 lines; maximum: 5000)',
+      description: 'Saved history and screen (last 200 lines)',
     },
     lines: {
       type: 'number',
       valueName: 'n',
-      description:
-        'Return the last n rendered lines (positive integer; requires --screen or --scrollback)',
+      description: 'Last n lines, up to 5000 (with --screen or --scrollback)',
     },
   },
   resolveInExecute: true,
@@ -146,9 +155,13 @@ export const agentReadCommand = defineCommand({
   render: messageOutput,
   selectRender: ({ options }) => {
     const spec = options.screen || options.scrollback ? screenOutput : messageOutput
+    if ([options.node].flat().length > 1 && options.output === 'text') {
+      usage('-o text reads one agent; give one --node.')
+    }
     return [options.node].flat().length > 1
       ? {
           ...spec,
+          text: undefined,
           list: true,
           fields: [
             'node',
@@ -168,21 +181,23 @@ export const agentReadCommand = defineCommand({
   exitCode: result =>
     Array.isArray(result) ? (result.find(entry => !entry.ok)?.error.exitCode ?? 0) : 0,
   examples: [
-    'opencove agent read --node "Reviewer" --screen',
-    'opencove agent read --node "Reviewer" --node "Lead"',
-    'opencove agent read --node "Shell" --scrollback --lines 200',
-    'opencove agent read --node "Reviewer" --screen --lines 20 -o json',
-    'opencove agent read --node "Reviewer" --last',
-    'opencove agent read --node node-123 --turn turn-123',
+    'opencove agent read --node Reviewer',
     'opencove agent read --node node-123 --turn turn-123 -o json',
+    'opencove agent read --node Reviewer --screen',
+    'opencove agent read --node Reviewer --node Lead',
   ],
-  textOutput: result => {
+  textOutput: (result, { io }) => {
     if (Array.isArray(result)) {
       return undefined
     }
-    const value = result as ScreenResult | HookFinalMessage | GetSessionFinalMessageResult
-    const text = 'lines' in value ? value.lines.join('\n') : (value.message ?? '')
-    return text.endsWith('\n') || !text ? text : text + '\n'
+    const read = result as { lines?: unknown; message?: unknown }
+    if (!('lines' in read) && (read.message === null || read.message === undefined)) {
+      // Printing nothing with exit 0 reads as an empty reply.
+      io.stderr.write(
+        'Notice: no reply text (message is null); the JSON result says why in outcome.\n',
+      )
+    }
+    return renderText(result, messageOutput, io.stdout.isTTY === true)
   },
   async execute(ctx) {
     const targets = [ctx.options.node].flat() as string[]
@@ -247,8 +262,10 @@ async function readOne(ctx: CommandContext) {
         ctx.options.screen || ctx.options.scrollback
           ? 'No current terminal screen was found for this node.'
           : 'No agent conversation was found for this node.',
-        'Run opencove node list to check the selector, then start or resume its agent session before reading.',
+        'Check the selector in the node list, then start or resume its agent session before reading.',
         error.details,
+        undefined,
+        ['opencove node list'],
       )
     }
     throw await presentReadAttention(

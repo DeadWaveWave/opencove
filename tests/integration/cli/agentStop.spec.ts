@@ -115,10 +115,15 @@ it.each([
   }
   expect(code, error).toBe(0)
   expect(JSON.parse(output)).toEqual({
+    changed: true,
     nodeId,
     sessionId: target.sessionId,
     closed: true,
     runtimeCleanup: { attempted: target.sessionId !== null, ok: true },
+    // What happened to the window's session: the live and remote windows had one to stop; the
+    // exited window had none left.
+    session: target.sessionId !== null ? 'stopped' : 'none',
+    task: null,
   })
   expect(requests).toEqual(expect.arrayContaining(['node.get', 'node.delete']))
   expect(requests).not.toContain('session.stopNode')

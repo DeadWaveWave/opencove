@@ -118,6 +118,7 @@ function createLocatorDeps(
   overrides: Partial<SpaceLocatorResolverDeps> = {},
 ): SpaceLocatorResolverDeps {
   return {
+    caller: { operationId: 'node.create', authority: null },
     listEndpoints: async () => [localEndpoint],
     listMounts: async () => [],
     listWorktreesForMount: async () => [],
@@ -253,6 +254,7 @@ describe('node control application use cases', () => {
     const resolved = await resolveSpaceLocatorForNodeControl(
       state,
       createLocatorDeps({
+        caller: { operationId: 'node.create', authority: null },
         listEndpoints: async () => [localEndpoint, remoteEndpoint],
         listMounts: async () => [
           {
@@ -297,6 +299,7 @@ describe('node control application use cases', () => {
     const resolved = await resolveSpaceLocatorForNodeControl(
       state,
       createLocatorDeps({
+        caller: { operationId: 'node.create', authority: null },
         listEndpoints: async () => [localEndpoint, remoteEndpoint],
         listMounts: async () => [
           {
@@ -421,6 +424,7 @@ describe('node control application use cases', () => {
       throw new Error('unexpected agent launch')
     })
     const locatorDeps = createLocatorDeps({
+      caller: { operationId: 'node.create', authority: null },
       listEndpoints: async () => [localEndpoint, remoteEndpoint],
       listMounts: async () => [
         {
@@ -608,7 +612,7 @@ it('returns the same task data.status through list and get while keeping session
       task: { requirement: 'Fix', status: 'doing', priority: 'high', tags: ['a'] },
     }),
     createNode({ id: 'agent', kind: 'agent', status: 'running', sessionId: 'session' }),
-    createNode({ id: 'note', kind: 'note', task: { text: 'private text' } }),
+    createNode({ id: 'note', kind: 'note', task: { text: 'Release plan\nprivate text' } }),
     createNode({ id: 'web', kind: 'website', task: { url: 'https://example.com', pinned: true } }),
   ]
   state.workspaces[0].spaces[0].nodeIds = ['task', 'agent', 'note', 'web']
@@ -618,7 +622,13 @@ it('returns the same task data.status through list and get while keeping session
   expect(list.nodes[0].data).toMatchObject({ status: 'doing', priority: 'high', tags: ['a'] })
   expect(get.node.data).toMatchObject(list.nodes[0].data!)
   expect(list.nodes[1]).toMatchObject({ status: 'running', data: { kind: 'agent' } })
-  expect(list.nodes[2].data).toEqual({ kind: 'note' })
-  expect(list.nodes[3].data).toEqual({ kind: 'website', url: 'https://example.com' })
+  // A note is listed by its first line and its size; the rest of its text never is.
+  expect(list.nodes[2].data).toEqual({ kind: 'note', preview: 'Release plan', chars: 25 })
+  expect(list.nodes[3].data).toEqual({
+    kind: 'website',
+    url: 'https://example.com',
+    pinned: true,
+    sessionMode: 'shared',
+  })
   expect(JSON.stringify(list)).not.toContain('private text')
 })

@@ -2,6 +2,9 @@
 import { expect, it } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
 import { commands } from '../../../src/app/cli/commands'
+import { primaryTarget } from '../../../src/app/cli/core/positionalTarget'
+import type { Command } from '../../../src/app/cli/core/command'
+import { ACCESS_LEVEL_RULES } from '../../../src/app/cli/core/identity'
 import { identityFixture, who, project, space, node } from './cliIdentity.helpers'
 
 it.each([true, false])('shows safe whoami fields inside=%s', async inside => {
@@ -25,6 +28,11 @@ it.each([true, false])('shows safe whoami fields inside=%s', async inside => {
           spaceId: null,
           nodeId: null,
           sessionId: null,
+          access: {
+            level: null,
+            allows: ACCESS_LEVEL_RULES.person,
+            guide: 'opencove skill access',
+          },
         },
   )
   expect(f.requests).toMatchObject([{ id: 'system.whoami', payload: {} }])
@@ -62,9 +70,15 @@ for (const [kind, args, id, name, operation, key] of [
       expect(await run([...rejected, `--${kind}`, selector], f.io)).toBe(1)
       expect(f.error()).toMatchObject({
         code: `${kind}.not_found`,
-        message: expect.stringContaining('was not found'),
-        hint: expect.stringContaining(`opencove ${kind} list`),
+        message: expect.stringMatching(
+          new RegExp(
+            `^No ${kind === 'space' ? 'Space' : kind} .*${kind === 'project' ? '' : 'Nothing was changed\\.$'}`,
+          ),
+        ),
       })
+      expect(f.error().next.at(-1)).toBe(
+        kind === 'project' ? 'opencove project list' : 'opencove tree',
+      )
       const mutation =
         kind === 'node' ? 'node.delete' : kind === 'space' ? 'worktree.archive' : operation
       expect(f.requests.some(request => request.id === mutation)).toBe(false)
@@ -85,14 +99,15 @@ for (const [kind, args, id, name, operation, key] of [
       kind === 'node' ? ['node', 'delete'] : kind === 'space' ? ['worktree', 'archive'] : [...args]
     expect(await run([...rejected, `--${kind}`, 'abcdef'], f.io)).toBe(6)
     expect(f.error()).toMatchObject({ code: 'cli.ambiguous', hint: expect.stringContaining('ID') })
-    expect(f.error().details.candidates).toHaveLength(10)
-    expect(f.error().details.candidates[0]).toEqual({
+    expect(f.error().details).toBeUndefined()
+    expect(f.error().candidates).toHaveLength(10)
+    expect(f.error().candidates[0]).toEqual({
       id: 'abcdef-0',
-      kind,
-      [kind === 'node' ? 'title' : 'name']: 'Same',
-      spaceId: 's',
-      ...(kind === 'node' ? { spaceName: null } : {}),
+      ...(kind === 'node' ? { kind, title: 'Same' } : { name: 'Same' }),
     })
+    expect(f.error().next).toEqual(
+      [0, 1, 2].map(i => ['opencove', ...rejected, `--${kind}`, `abcdef-${i}`].join(' ')),
+    )
     const mutation =
       kind === 'node' ? 'node.delete' : kind === 'space' ? 'worktree.archive' : operation
     expect(f.requests.some(request => request.id === mutation)).toBe(false)
@@ -231,102 +246,288 @@ it.each(['node', 'space'])(
   },
 )
 
+it('lets a bare word name the target on every verb that has one', () => {
+  for (const command of commands) {
+    const options = Object.entries(command.options ?? {})
+      .filter(([, spec]) => spec.selector)
+      .map(([key]) => key)
+    if (
+      !command.positionals?.length &&
+      (options.includes('node') || options.includes(command.path[0]))
+    ) {
+      expect(primaryTarget(command), command.path.join(' ')).toBeDefined()
+    }
+  }
+  expect(
+    ['agent stop', 'terminal stop'].map(path =>
+      primaryTarget(commands.find(command => command.path.join(' ') === path)!),
+    ),
+  ).toEqual(['node', 'node'])
+})
+
+it('reads several bare words as repeated --node where several targets are allowed', async () => {
+  const bare = identityFixture()
+  const option = identityFixture()
+  for (const f of [bare, option]) {
+    f.values['node.get'] = { node: { ...node, kind: 'agent', sessionId: 's' } }
+    f.values['node.list'] = {
+      nodes: [
+        { ...node, kind: 'agent', title: 'Lead' },
+        { ...node, id: 'node-654321', kind: 'agent', title: 'Helper' },
+      ],
+    }
+  }
+  expect(await run(['agent', 'stop', 'Lead', 'Helper', '--dry-run'], bare.io)).toBe(0)
+  expect(
+    await run(['agent', 'stop', '--node', 'Lead', '--node', 'Helper', '--dry-run'], option.io),
+  ).toBe(0)
+  expect(bare.requests).toEqual(option.requests)
+  expect(bare.requests.at(-1)).toMatchObject({
+    id: 'node.delete',
+    payload: { nodeIds: [node.id, 'node-654321'], dryRun: true },
+  })
+})
+
+type Spelling = 'option' | 'bare'
 const targets = commands.flatMap(command =>
   Object.entries(command.options ?? {})
     .filter(([, spec]) => spec.selector)
     .flatMap(([flag, spec]) =>
-      ['self', 'id', 'name', 'prefix'].map(form => ({ command, flag, kind: spec.selector!, form })),
+      ['self', 'id', 'name', 'prefix'].flatMap(form =>
+        // A bare word names the target option itself ("agent stop Lead" = --node Lead).
+        (flag === primaryTarget(command)
+          ? (['option', 'bare'] as const)
+          : (['option'] as const)
+        ).map((spelling: Spelling) => ({ command, flag, kind: spec.selector!, form, spelling })),
+      ),
     ),
 )
-it.each(targets)(
-  'applies selector and caller policy to $command.path --$flag using $form through run()',
-  async ({ command, flag, kind, form }) => {
-    const f = identityFixture()
-    if (command.path.join(' ') === 'agent stop') {
-      f.values['node.get'] = { node: { ...node, kind: 'agent', sessionId: 's' } }
-      f.values['node.delete'] = { runtimeCleanup: { attempted: true, ok: true } }
+
+/** The fixture and argv (without the target itself) that make one target case runnable. */
+function prepared(command: Command, flag: string, kind: string, form: string) {
+  const f = identityFixture()
+  if (command.path.join(' ') === 'agent stop') {
+    f.values['node.get'] = { node: { ...node, kind: 'agent', sessionId: 's' } }
+    f.values['node.delete'] = { runtimeCleanup: { attempted: true, ok: true } }
+  }
+  if (command.path.join(' ') === 'task run') {
+    f.values['node.get'] = {
+      node: { ...node, kind: 'task', data: { kind: 'task', requirement: 'Review' } },
     }
-    if (command.path.join(' ') === 'agent get') {
-      f.values['node.get'] = { node: { ...node, kind: 'agent' } }
+  }
+  if (command.path.join(' ') === 'agent get') {
+    f.values['node.get'] = { node: { ...node, kind: 'agent' } }
+  }
+  if (command.path[0] === 'terminal') {
+    // Terminal commands require the run state a current Worker reports for terminal nodes; an
+    // ended run keeps wait and stop from polling, a running one is what send types into.
+    const running = command.path[1] === 'send'
+    const terminal = {
+      state: running ? 'running' : 'exited',
+      sessionId: 'session',
+      exitCode: running ? null : 0,
+      startedAt: '2026-01-01T10:00:00.000Z',
+      endedAt: running ? null : '2026-01-01T10:00:04.000Z',
+      command: null,
     }
-    f.values['agent.list'] = { epoch: 'e', seq: 1, agents: [] }
-    f.values['agent.finalMessage'] = {
-      sessionId: 's',
-      message: 'Done',
-      source: 'hook',
-      truncated: false,
+    f.values['node.get'] = { node: { ...node, terminal } }
+    f.values['node.list'] = { nodes: [{ ...node, terminal }] }
+    f.values['node.create'] = {
+      node: { ...node, terminal, frame: { x: 0, y: 0, width: 220, height: 260 } },
     }
-    f.values['agent.get'] = {
+    f.values['terminal.send'] = { nodeId: node.id, sessionId: 'session' }
+    f.values['session.presentationSnapshot'] = {
+      sessionId: 'session',
+      cols: 80,
+      rows: 5,
+      bufferKind: 'normal',
+      serializedScreen: '$ npm test\r\n',
+    }
+  }
+  // A selector that takes one node kind resolves names among that kind only.
+  const listedKind = command.options?.[flag]?.nodeKinds?.[0]
+  if (listedKind && form !== 'self') {
+    const listed = f.values['node.list'] as { nodes: Record<string, unknown>[] }
+    f.values['node.list'] = { nodes: listed.nodes.map(item => ({ ...item, kind: listedKind })) }
+  }
+  f.values['agent.list'] = { epoch: 'e', seq: 1, agents: [] }
+  f.values['agent.finalMessage'] = {
+    sessionId: 's',
+    message: 'Done',
+    source: 'hook',
+    truncated: false,
+  }
+  f.values['agent.get'] = {
+    nodeId: node.id,
+    sessionId: 's',
+    provider: 'claude-code',
+    state: 'idle',
+    blockedReason: null,
+    turn: null,
+    lastTransitionAt: 1,
+    source: 'claude_hook',
+    quality: 'authoritative',
+    turnOutcome: null,
+  }
+  const target = {
+    node: { id: node.id, name: node.title },
+    space: { id: space.id, name: space.name },
+    project: { id: project.id, name: project.name },
+  }[kind]
+  const value =
+    form === 'self'
+      ? '@self'
+      : form === 'id'
+        ? target.id
+        : form === 'name'
+          ? target.name
+          : target.id.slice(0, 8)
+  const args = [...command.path, ...(command.positionals ?? []).map(() => 'sample')]
+  if (command.path.join(' ') === 'events') {
+    args.push('--count', '1')
+  }
+  if (command.path.join(' ') === 'agent wait') {
+    args.push('--until', 'idle')
+  }
+  const name = command.path.join(' ')
+  if (name === 'node delete' && flag !== 'node') {
+    // --node is optional there (the filter form is the alternative), so name a target;
+    // --spawned-by is itself a filter and conflicts with --node.
+    args.push(...(flag === 'spawned-by' ? ['--all'] : ['--node', '@self']))
+  }
+  if (['node update', 'node move', 'agent stop', 'terminal stop'].includes(name)) {
+    // The other bulk verbs: --node is optional, --spawned-by is a filter, and --space or
+    // --project scope the filter form, which is confirmed with --all.
+    if (['spawned-by', 'space', 'project'].includes(flag)) {
+      args.push(
+        '--all',
+        ...(name.startsWith('node ') && flag !== 'spawned-by' ? ['--kind', 'note'] : []),
+      )
+    } else if (flag !== 'node') {
+      args.push('--node', '@self')
+    }
+    if (name === 'node update') {
+      // A set shares only a few attributes; one of them has to change.
+      args.push('--color', 'red')
+    }
+  }
+  for (const [key, spec] of Object.entries(command.options ?? {})) {
+    if (key === flag) {
+      continue
+    }
+    if (spec.required) {
+      args.push(
+        `--${key}`,
+        spec.selector
+          ? '@self'
+          : key === 'url'
+            ? 'https://example.com'
+            : key === 'root-path'
+              ? '/repo'
+              : Array.isArray(spec.choices)
+                ? spec.choices[0]
+                : 'sample',
+      )
+    }
+  }
+  if (command.targetSpace === 'required' && flag === 'project') {
+    args.push('--space', '@self')
+  }
+  if (name === 'node move' && flag !== 'to') {
+    // A move needs a destination; none of its destination options is required alone.
+    args.push('--root-canvas')
+  }
+  if (command.path.join(' ') === 'space update') {
+    // It needs --name or --frame; neither is required alone.
+    args.push('--name', 'sample')
+  }
+  if (command.path.join(' ') === 'project get') {
+    // It composes four reads; the fixture only stubs the selector's own list.
+    f.values['space.list'] = { spaces: [] }
+    f.values['node.list'] = { nodes: [] }
+    f.values['mount.list'] = { mounts: [] }
+  }
+  if (command.path.join(' ') === 'terminal send') {
+    // It needs --text or --keys; neither is required alone.
+    args.push('--text', 'sample')
+  }
+  if (command.path.join(' ') === 'plugin open') {
+    // --near places the window beside the anchor node, so it reads that node's frame.
+    f.values['node.get'] = { node: { ...node, frame: { x: 0, y: 0, width: 220, height: 260 } } }
+  }
+  if (
+    ['website', 'task', 'note'].includes(command.path[0]) &&
+    ['get', 'update', 'done'].includes(command.path[1])
+  ) {
+    // The kind nouns' get/update refuse a node of any other kind; an update needs a change.
+    const noun = command.path[0]
+    f.values['node.get'] = { node: { ...node, kind: noun, data: { kind: noun } } }
+    f.values['node.update'] = { changed: true, revision: 2, node: { ...node, kind: noun } }
+    if (command.path[1] === 'update') {
+      args.push('--title', 'sample')
+    }
+  }
+  if (command.path.join(' ') === 'agent restart') {
+    // A window claims the request and the node is then read back with its new session.
+    f.values['node.get'] = { node: { ...node, kind: 'agent', sessionId: 'session-new' } }
+    f.values['agent.reload'] = {
       nodeId: node.id,
-      sessionId: 's',
-      provider: 'claude-code',
-      state: 'idle',
-      blockedReason: null,
-      turn: null,
-      lastTransitionAt: 1,
-      source: 'claude_hook',
-      quality: 'authoritative',
-      turnOutcome: null,
+      projectId: project.id,
+      previousSessionId: 'session-old',
+      requestId: 'request',
+      accepted: true,
     }
-    const target = {
-      node: { id: node.id, name: node.title },
-      space: { id: space.id, name: space.name },
-      project: { id: project.id, name: project.name },
-    }[kind]
-    const value =
-      form === 'self'
-        ? '@self'
-        : form === 'id'
-          ? target.id
-          : form === 'name'
-            ? target.name
-            : target.id.slice(0, 8)
-    const args = [...command.path, ...(command.positionals ?? []).map(() => 'sample')]
-    if (command.path.join(' ') === 'events') {
-      args.push('--count', '1')
+  }
+  if (command.path.join(' ') === 'worktree rename-branch') {
+    // It renames the branch of the Space's own worktree, never the repository's main folder.
+    const tree = '/repo/.opencove/worktrees/main'
+    f.values['space.get'] = { projectId: project.id, space: { ...space, directoryPath: tree } }
+    f.values['gitWorktree.listWorktrees'] = {
+      worktrees: [
+        { path: '/repo', head: null, branch: 'main' },
+        { path: tree, head: null, branch: 'review' },
+      ],
     }
-    if (command.path.join(' ') === 'agent wait') {
-      args.push('--until', 'idle')
+  }
+  if (name === 'canvas focus') {
+    // The bare word is looked up among the project's nodes and Spaces.
+    f.values['node.list'] = { nodes: [{ ...node, title: 'sample' }] }
+  }
+  if (command.path.join(' ') === 'space move') {
+    // It needs a placement or a destination; none is required alone.
+    args.push('--by', '1,1')
+  }
+  if (command.path.join(' ') === 'agent prompt') {
+    // The positional 'sample' above is its text; adding --text too would be rejected.
+    f.values['agent.prompt'] = {
+      deliveryId: 'delivery',
+      nodeId: node.id,
+      sessionId: 'session',
+      phase: 'submission_observed',
+      textComparison: 'unavailable',
+      turnId: 'turn',
     }
-    for (const [key, spec] of Object.entries(command.options ?? {})) {
-      if (key === flag) {
-        continue
-      }
-      if (spec.required) {
-        args.push(
-          `--${key}`,
-          spec.selector
-            ? '@self'
-            : key === 'url'
-              ? 'https://example.com'
-              : key === 'root-path'
-                ? '/repo'
-                : Array.isArray(spec.choices)
-                  ? spec.choices[0]
-                  : 'sample',
-        )
-      }
+  }
+  return { f, args, value }
+}
+
+it.each(targets)(
+  'applies selector and caller policy to $command.path --$flag using $form ($spelling) through run()',
+  async ({ command, flag, kind, form, spelling }) => {
+    const { f, args, value } = prepared(command, flag, kind, form)
+    if (spelling === 'bare') {
+      args.splice(command.path.length, 0, value)
+    } else {
+      args.push(`--${flag}`, value)
     }
-    if (command.targetSpace === 'required' && flag === 'project') {
-      args.push('--space', '@self')
-    }
-    if (command.path.join(' ') === 'space update') {
-      // It needs --name or --frame; neither is required alone.
-      args.push('--name', 'sample')
-    }
-    if (command.path.join(' ') === 'agent prompt') {
-      // The positional 'sample' above is its text; adding --text too would be rejected.
-      f.values['agent.prompt'] = {
-        deliveryId: 'delivery',
-        nodeId: node.id,
-        sessionId: 'session',
-        phase: 'submission_observed',
-        textComparison: 'unavailable',
-        turnId: 'turn',
-      }
-    }
-    args.push(`--${flag}`, value)
+    const name = command.path.join(' ')
     const code = await run(args, f.io)
+    if (spelling === 'bare') {
+      // The bare word sends exactly what the option sends.
+      const same = prepared(command, flag, kind, form)
+      await run([...same.args, `--${flag}`, value], same.f.io)
+      expect(f.requests).toEqual(same.f.requests)
+    }
     if (command.operation === 'session.launchAgent') {
       expect(code).toBe(4)
       expect(f.error()).toMatchObject({
@@ -336,7 +537,17 @@ it.each(targets)(
       expect(f.requests.map(r => r.id)).toEqual(['system.whoami', 'system.capabilities'])
       return
     }
-    expect(code, JSON.stringify(f.requests)).toBe(0)
+    if (name === 'terminal restart') {
+      // The fixture terminal is a shell without a command; the target still resolves.
+      expect(code, JSON.stringify(f.requests)).toBe(2)
+      expect(f.error()).toMatchObject({ code: 'terminal.no_command' })
+    } else if (name === 'node copy') {
+      // The fixture node is a terminal, which is not copied; the target still resolves.
+      expect(code, JSON.stringify(f.requests)).toBe(2)
+      expect(f.error()).toMatchObject({ code: 'node.unsupported_operation' })
+    } else {
+      expect(code, JSON.stringify(f.requests)).toBe(0)
+    }
     expect(
       f.requests.filter(
         request =>

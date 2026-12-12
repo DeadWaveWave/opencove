@@ -6,12 +6,14 @@ import {
 } from './nodeInputs'
 import { withStrictInput } from './nodeInputValidation'
 import {
-  normalizeDeletePayload,
   normalizeGetPayload,
   normalizeListPayload,
   normalizeUpdatePayload,
 } from '../nodeQueriesNormalize'
 import { defineOperation } from '../defineOperation'
+import { nodeMoveOperation } from './nodeMove'
+import { nodeConvertOperation } from './nodeConvert'
+import { nodeDeleteInput, normalizeNodeDeleteInput } from './nodeDelete'
 import * as z from 'zod'
 const nodeIdInput = z.strictObject({ nodeId: z.string() })
 const nodeListInput = z
@@ -45,6 +47,7 @@ export const nodeCreateOperation = defineOperation({
     'terminal.spawn_failed',
     'worker.unavailable',
     'terminal.runtime_not_ready',
+    'layout.would_overlap',
     'worktree.git_unavailable',
     'worktree.not_a_git_repo',
     'worktree.list_worktrees_failed',
@@ -58,11 +61,11 @@ export const nodeDeleteOperation = defineOperation({
   kind: 'command',
   scope: 'interact',
   availability: 'always',
-  summary: 'Delete a canvas node and clean up its runtime',
-  input: nodeIdInput,
-  normalize: normalizeDeletePayload,
+  summary: 'Delete canvas nodes and clean up their runtime',
+  input: nodeDeleteInput,
+  normalize: normalizeNodeDeleteInput,
   compat: 'control-surface-legacy-validation',
-  legacyNormalize: withStrictInput(nodeIdInput, normalizeDeletePayload),
+  legacyNormalize: withStrictInput(nodeDeleteInput, normalizeNodeDeleteInput),
   errors: [
     'node.not_found',
     'persistence.unavailable',
@@ -133,6 +136,7 @@ export const nodeUpdateOperation = defineOperation({
   errors: [
     'node.not_found',
     'node.unsupported_operation',
+    'layout.would_overlap',
     'persistence.unavailable',
     'persistence.invalid_state',
     'persistence.io_failed',
@@ -163,4 +167,6 @@ export const nodeOperations = [
   nodeGetOperation,
   nodeListOperation,
   nodeUpdateOperation,
+  nodeMoveOperation,
+  nodeConvertOperation,
 ] as const

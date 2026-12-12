@@ -459,3 +459,73 @@ it.each(['s', 'root'])(
     })
   },
 )
+
+it('reports a dry run with the frame before and after and writes nothing', async () => {
+  const f = fixture()
+  const result = await f.invoke({ spaceId: 's', frame: { width: 900 }, dryRun: true })
+  expect(result).toMatchObject({
+    ok: true,
+    value: {
+      changed: true,
+      dryRun: true,
+      revision: 7,
+      from: { x: 40, y: 40, width: 700, height: 500 },
+      to: { x: 40, y: 40, width: 900, height: 500 },
+      warnings: [],
+    },
+  })
+  expect(f.write).not.toHaveBeenCalled()
+})
+
+it('reports the frame before and after a real update with the new revision', async () => {
+  const f = fixture()
+  expect(await f.invoke({ spaceId: 's', frame: { height: 600 } })).toMatchObject({
+    ok: true,
+    value: {
+      changed: true,
+      dryRun: false,
+      revision: 8,
+      from: { x: 40, y: 40, width: 700, height: 500 },
+      to: { x: 40, y: 40, width: 700, height: 600 },
+    },
+  })
+})
+
+it('already in the requested state is success without a write', async () => {
+  const f = fixture()
+  expect(await f.invoke({ spaceId: 's', name: 'Review', frame: { width: 700 } })).toMatchObject({
+    ok: true,
+    value: { changed: false, revision: 7 },
+  })
+  expect(f.write).not.toHaveBeenCalled()
+})
+
+it('refuses a frame that newly overlaps a sibling Space unless allowOverlap', async () => {
+  const f = fixture()
+  f.state.workspaces[0].spaces.push({
+    ...f.state.workspaces[0].spaces[0],
+    id: 'sibling',
+    nodeIds: [],
+    rect: { x: 2000, y: 0, width: 300, height: 300 },
+  })
+  expect(await f.invoke({ spaceId: 'sibling', frame: { x: 900 } })).toMatchObject({
+    ok: false,
+    error: { code: 'layout.would_overlap' },
+  })
+  expect(f.write).not.toHaveBeenCalled()
+  expect(
+    await f.invoke({ spaceId: 'sibling', frame: { x: 900 }, allowOverlap: true }),
+  ).toMatchObject({ ok: true, value: { changed: true, warnings: ['space_overlap'] } })
+})
+
+it('grows each side by grow around the current boundary', async () => {
+  const f = fixture()
+  expect(await f.invoke({ spaceId: 's', grow: 10 })).toMatchObject({
+    ok: true,
+    value: { changed: true, to: { x: 30, y: 30, width: 720, height: 520 } },
+  })
+  expect(await f.invoke({ spaceId: 's', grow: 10, frame: { x: 1 } })).toMatchObject({
+    ok: false,
+    error: { code: 'common.invalid_input' },
+  })
+})

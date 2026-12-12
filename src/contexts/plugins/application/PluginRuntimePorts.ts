@@ -30,7 +30,12 @@ export interface PluginFilesPort {
   readRegistry(): Promise<PluginInstallationRecord[]>
   writeRegistry(records: PluginInstallationRecord[]): Promise<void>
   snapshot(directory: string): Promise<PluginSnapshot>
+  /** Removes a snapshot's artifact unless the registry references its revision; never throws. */
+  discard(snapshot: PluginSnapshot): Promise<void>
+  /** Removes artifacts that neither the registry nor its code history references; never throws. */
+  prune(): Promise<void>
   restore(record: PluginInstallationRecord): Promise<PluginSnapshot>
+  sameContent(a: PluginSnapshot, b: PluginSnapshot): Promise<boolean>
   readResource(snapshot: PluginSnapshot, path: string): Promise<PluginResource>
   readDetails(
     snapshot: PluginSnapshot,

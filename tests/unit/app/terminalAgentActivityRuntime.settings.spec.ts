@@ -38,13 +38,13 @@ it('normalizes persisted Codex reuse settings at each gateway prepare instead of
 
 it('reads resident guidance from the executing Worker settings on every SessionStart', async () => {
   let settings: Record<string, unknown> = {}
-  let resolveEnabled!: () => Promise<boolean>
+  let resolveSettings!: () => Promise<{ controlLevel: string } | null>
   const runtime = createTerminalAgentActivityRuntime({
     userDataPath: '/tmp/opencove-runtime-policy-unit',
     agentHookChannels: [
       {
-        setResidentContextEnabled(resolve) {
-          resolveEnabled = resolve
+        setResidentContextSettings(resolve) {
+          resolveSettings = resolve
         },
         async start() {},
         async dispose() {},
@@ -55,11 +55,27 @@ it('reads resident guidance from the executing Worker settings on every SessionS
     getPersistenceStore: async () => ({ readAppState: async () => ({ settings }) }),
   })
   try {
-    await expect(resolveEnabled()).resolves.toBe(true)
+    // The level comes from the normalized setting: a missing key is operator.
+    await expect(resolveSettings()).resolves.toEqual({ controlLevel: 'operator' })
     settings = { agentResidentContext: 'off' }
-    await expect(resolveEnabled()).resolves.toBe(false)
+    await expect(resolveSettings()).resolves.toBeNull()
+    // Other saved settings without the key resolve the same way.
     settings = { agentResidentContext: 'invalid' }
-    await expect(resolveEnabled()).resolves.toBe(true)
+    await expect(resolveSettings()).resolves.toEqual({ controlLevel: 'operator' })
+    settings = { language: 'en' }
+    await expect(resolveSettings()).resolves.toEqual({ controlLevel: 'operator' })
+    // A present but invalid value never widens authority.
+    settings = { language: 'en', agentControlLevel: 'root' }
+    await expect(resolveSettings()).resolves.toEqual({ controlLevel: 'collaborator' })
+    // Explicit values are respected.
+    settings = { language: 'en', agentControlLevel: 'collaborator' }
+    await expect(resolveSettings()).resolves.toEqual({ controlLevel: 'collaborator' })
+    settings = { agentControlLevel: 'operator' }
+    await expect(resolveSettings()).resolves.toEqual({ controlLevel: 'operator' })
+    settings = { language: 'en', agentControlLevel: 'operator' }
+    await expect(resolveSettings()).resolves.toEqual({ controlLevel: 'operator' })
+    settings = { agentResidentContext: 'off', agentControlLevel: 'operator' }
+    await expect(resolveSettings()).resolves.toBeNull()
   } finally {
     await runtime.dispose()
   }

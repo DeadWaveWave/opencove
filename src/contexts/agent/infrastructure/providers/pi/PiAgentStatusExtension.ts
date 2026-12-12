@@ -10,6 +10,8 @@ const piAgentEndFallbackSource = String.raw`  // Compatibility for releases with
   });
 `
 
+const residentPrimerSlot = '/* opencove:resident-primer */ null'
+
 /** Standalone launch artifact. Only Node built-ins: no dependency on the host application's
  * module graph or a particular Pi package name. The contract suite executes this exact source.
  */
@@ -27,6 +29,7 @@ export default function (pi) {
   if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' ||
       url.pathname !== '/hooks/pi' || url.username || url.password || url.search || url.hash) return;
 
+  const residentPrimer = /* opencove:resident-primer */ null;
   const key = Symbol.for('opencove.pi.status');
   let shared;
   let active = false;
@@ -149,7 +152,13 @@ export default function (pi) {
     active = true;
     setState(idle(ctx) ? 'standby' : 'working', ctx);
   });
-  pi.on('before_agent_start', (_event, ctx) => setState('working', ctx));
+  pi.on('before_agent_start', (event, ctx) => {
+    setState('working', ctx);
+    // Pi chains a returned systemPrompt across extensions for this turn only, so the primer is
+    // re-applied every turn and survives /new, resume and compaction without being persisted.
+    if (stopped || !residentPrimer || typeof event?.systemPrompt !== 'string') return;
+    return { systemPrompt: event.systemPrompt + '\n\n' + residentPrimer };
+  });
   pi.on('agent_start', (_event, ctx) => {
     clearTimeout(idleCheck);
     setState('working', ctx, 'agent_start');
@@ -172,3 +181,15 @@ ${piAgentEndFallbackSource}  pi.on('session_before_compact', (_event, ctx) => se
   pi.on('session_shutdown', stop);
 }
 `
+
+/** Embeds the host-generated primer as a JSON string literal; `null` keeps the plain source. */
+export function piAgentExtensionSourceWithPrimer(primer: string | null): string {
+  if (!primer) {
+    return piAgentStatusExtensionSource
+  }
+  // JSON is a JS literal once the two line separators JavaScript treats as newlines are escaped.
+  const literal = JSON.stringify(primer)
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+  return piAgentStatusExtensionSource.replace(residentPrimerSlot, () => literal)
+}

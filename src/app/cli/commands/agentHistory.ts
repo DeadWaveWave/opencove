@@ -8,11 +8,9 @@ export const agentHistoryClearCommand = defineCommand({
   connect: true,
   mutation: true,
   operation: 'agent.history.clear',
-  summary: 'Delete a node’s stored OpenCove replies without deleting the node',
-  description: [
-    'Deletes this node’s stored ended-turn replies from the Worker archive and in-memory history across all retained incarnations. Also works by full node ID for a closed window, whose replies are otherwise kept for 30 days after each was recorded. Does not delete the node, provider transcripts or backups, and does not change run state, active turns or delivery records. A turn that ends after the clear is stored normally.',
-    'Returns nodeId, memoryRemoved and archive: {status: cleared, removed}. Counts are per store; the same reply may have a copy in each. Repeating the command succeeds with zero counts. Requires interact scope. If the archive is unavailable, memory is still cleared; exits 1 with archive: {status: unavailable} and memoryRemoved in the error details, without claiming archive deletion. OpenCove keeps no replies for an agent that runs on another Worker, so nothing was deleted there; that Worker keeps them only in memory until the agent’s session ends. Clearing such an agent removes only local copies and exits 1 with details.reason: remote_history_unavailable.',
-  ].join('\n\n'),
+  summary: 'Delete a node’s stored replies; the node stays',
+  description:
+    'Clears the replies OpenCove stored (archive and memory) for every session of the node, also for a closed window by full node ID. Never touches the node, provider transcripts or backups, run state or delivery records. Exit 1 when the archive is unavailable (memory is still cleared) or the agent runs on another Worker (details.reason: remote_history_unavailable).',
   options: { node: { ...stringOption('Node ID', true), acceptClosedNodeIds: true } },
   buildInput: ({ options }) => ({ nodeId: options.node }),
   render: declaredOutput(
@@ -23,7 +21,7 @@ export const agentHistoryClearCommand = defineCommand({
       archive: { status: 'cleared', removed: 3 },
     },
   ),
-  examples: ['opencove agent history clear --node "Reviewer"'],
+  examples: ['opencove agent history clear --node Reviewer'],
   async execute(ctx) {
     try {
       return await ctx.invoke('agent.history.clear', ctx.input)

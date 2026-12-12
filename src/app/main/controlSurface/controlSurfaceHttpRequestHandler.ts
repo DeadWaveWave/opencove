@@ -3,7 +3,14 @@ import { tryManagedClaudeTestHook } from './http/managedClaudeTestHook'
 import { invokeCallerLifetime } from './http/invokeCallerLifetime'
 import type { AgentRunStateRegistry } from '../../../contexts/agent/application/AgentRunStateRegistry'
 import { isAgentRuntimeStream, serveAgentRuntimeEvents } from './http/agentRuntimeSse'
-import type { SessionGrantRegistry } from './http/sessionGrantRegistry'
+import type { SessionGrant, SessionGrantRegistry } from './http/sessionGrantRegistry'
+import { grantControlMatters, type GrantControl } from './http/sessionGrantControlLevel'
+import { requiresPrivateBearer } from './http/operationClasses'
+import {
+  grantActivityEntry,
+  type GrantActivityLog,
+  type GrantActivityTitles,
+} from './http/grantActivityLog'
 import {
   sessionGrantAllowsOperation,
   sessionGrantDeniedError,
@@ -23,10 +30,12 @@ import { tryResolveWebUiResponse } from './webUiAssets'
 import type { WebSessionManager } from './http/webSessionManager'
 import { readJsonBody, sendJson } from './http/httpJson'
 import { resolveRequestAuth, type RequestAuth } from './http/requestAuth'
+import { responseForCaller } from './http/sessionGrantResultRedaction'
 import { type SyncEventPayload } from './http/syncSse'
 import { tryHandleWebAuthRoutes } from './http/webAuthRoutes'
 import { gateWebUiEntrypoint } from './http/webUiEntryGate'
 import { serveSyncEvents } from './http/serveSyncEvents'
+import { markSyncClientCannotAnswer } from './http/publishSyncEvent'
 import { shouldAllowDevWebUiOrigin } from './http/devWebUiOrigin'
 import { buildUnauthorizedResult } from './http/unauthorizedResult'
 import type {
@@ -40,6 +49,10 @@ export interface ControlSurfaceHttpRequestHandlerDeps {
   ctx: ControlSurfaceContext
   token: string
   sessionGrants?: SessionGrantRegistry
+  /** Current agent control level of a grant caller; must resolve to collaborator on failure. */
+  readGrantControl?: (grant: SessionGrant) => Promise<GrantControl>
+  /** Records grant refusals and admitted mutations; never fails a request. */
+  grantActivity?: Pick<GrantActivityLog, 'record'> & Partial<Pick<GrantActivityLog, 'titlesBefore'>>
   webSessions: WebSessionManager
   controlSurface: ControlSurface
   getPersistenceStore: () => Promise<PersistenceStore>
@@ -67,8 +80,27 @@ function listenerServesWeb(role: ControlSurfaceHttpListenerOptions['role']): boo
   return role === 'combined' || role === 'web'
 }
 
-function requiresPrivateBearer(operationId: string): boolean {
-  return operationId.startsWith('worker.')
+function recordGrantActivity(
+  deps: ControlSurfaceHttpRequestHandlerDeps,
+  auth: RequestAuth,
+  request: { id: string; payload?: unknown },
+  result: { ok: boolean; value?: unknown; error?: { code?: string; details?: unknown } },
+  titles?: GrantActivityTitles,
+): void {
+  if (auth.kind !== 'session-grant' || !deps.grantActivity) {
+    return
+  }
+  const entry = grantActivityEntry({
+    auth,
+    operationId: request.id,
+    payload: request.payload,
+    result,
+    now: deps.ctx.now(),
+    titles,
+  })
+  if (entry) {
+    void deps.grantActivity.record(entry)
+  }
 }
 
 function sendForbidden(res: ServerResponse): void {
@@ -269,6 +301,9 @@ export function createControlSurfaceHttpRequestHandler(
             ? afterRevisionParsed
             : null
 
+        if (auth.kind === 'session-grant') {
+          markSyncClientCannotAnswer(res)
+        }
         res.statusCode = 200
         res.setHeader('content-type', 'text/event-stream; charset=utf-8')
         res.setHeader('cache-control', 'no-cache, no-transform')
@@ -356,12 +391,23 @@ export function createControlSurfaceHttpRequestHandler(
         sendJson(res, 401, buildUnauthorizedResult())
         return
       }
-      if (auth.kind === 'session-grant' && !sessionGrantAllowsOperation(request.id, auth.grant)) {
-        sendJson(res, 403, {
-          __opencoveControlEnvelope: true,
-          ok: false,
-          error: sessionGrantDeniedError(request.id, auth.grant),
-        })
+      const requestAuth: RequestAuth =
+        auth.kind === 'session-grant' && deps.readGrantControl && grantControlMatters(request.id)
+          ? { ...auth, control: await deps.readGrantControl(auth.grant) }
+          : auth
+      if (
+        requestAuth.kind === 'session-grant' &&
+        !sessionGrantAllowsOperation(request.id, requestAuth.grant, requestAuth.control)
+      ) {
+        const error = sessionGrantDeniedError(request.id, requestAuth.grant, requestAuth.control)
+        recordGrantActivity(
+          deps,
+          requestAuth,
+          request,
+          { ok: false, error },
+          await deps.grantActivity?.titlesBefore?.(request.id, request.payload),
+        )
+        sendJson(res, 403, { __opencoveControlEnvelope: true, ok: false, error })
         return
       }
       if (
@@ -384,13 +430,18 @@ export function createControlSurfaceHttpRequestHandler(
         sendJson(res, 401, buildUnauthorizedResult())
         return
       }
+      // Node titles as they are before the call: a deleted node is still named in the record.
+      const titles =
+        requestAuth.kind === 'session-grant'
+          ? await deps.grantActivity?.titlesBefore?.(request.id, request.payload)
+          : undefined
       const caller = invokeCallerLifetime(deps.ctx, res, auth, deps.sessionGrants, deps.webSessions)
       let result
       try {
         result = await deps.controlSurface.invoke(
           {
             ...deps.ctx,
-            requestAuth: auth,
+            requestAuth,
             signal: caller.signal,
             assertActive: caller.assertActive,
           },
@@ -399,7 +450,10 @@ export function createControlSurfaceHttpRequestHandler(
       } finally {
         caller.dispose()
       }
-      sendJson(res, 200, result)
+      // The one place a result leaves to its caller: a grant never reads a provider resume id.
+      const sent = responseForCaller(requestAuth, request.id, result)
+      recordGrantActivity(deps, requestAuth, request, sent, titles)
+      sendJson(res, 200, sent)
     } catch (error) {
       sendJson(res, 400, {
         __opencoveControlEnvelope: true,

@@ -1,72 +1,31 @@
-export const sections: [string, [string, string][]][] = [
-  [
-    'Workspace',
-    [
-      ['project', 'List projects and find their IDs'],
-      ['space', 'List and inspect project spaces'],
-      ['node', 'Create, read, update and delete canvas nodes'],
-      ['task', 'Claim and release tasks for existing agents'],
-      ['note', 'Append text to shared notes'],
-      ['canvas', 'Focus nodes and spaces on the canvas'],
-      ['agent', 'List, inspect, prompt, wait for and read agents'],
-      ['events', 'Stream agent observations and resume from a saved cursor'],
-    ],
-  ],
-  [
-    'Introspection',
-    [
-      ['skill', 'Print the bundled agent usage guide'],
-      ['whoami', 'Show your caller identity and permission scope'],
-      ['context', 'Orient yourself in a project and space'],
-      ['api', 'Discover operations, inspect input schemas and invoke the Control Surface'],
-    ],
-  ],
-  [
-    'Runtime',
-    [
-      ['ping', 'Check whether the Control Surface responds'],
-      ['status', 'Show protocol, app version and instance identity'],
-      ['worker', 'Start, inspect and stop local workers'],
-      ['runtime', 'Inspect, verify and prepare managed runtimes'],
-      ['endpoint', 'Register and manage remote worker connections'],
-      ['mount', 'Connect project folders to worker endpoints'],
-      ['fs', 'Read, write and inspect files through the Control Surface'],
-      ['worktree', 'List, create and archive Git worktrees'],
-      ['session', 'Run agents and inspect or stop their sessions'],
-      ['pty', 'Start and attach to terminal sessions'],
-    ],
-  ],
-  ['Plugins', [['plugin', 'Discover, install and manage plugins']]],
-]
 export const commandExamples: Record<string, string[]> = {
   ping: ['opencove ping', 'opencove --user-data ./profile ping'],
   status: ['opencove status', 'opencove status --pretty'],
-  'project list': ['opencove project list', 'opencove project list --fields id,name'],
-  'space list': ['opencove space list', 'opencove space list --project project-123'],
-  'space get': [
-    'opencove space get --space space-123',
-    'opencove space get --space space-123 --pretty',
+  'project list': [
+    'opencove project list',
+    'opencove project list --fields id,name',
+    'opencove project list -o table',
   ],
+  'space list': [
+    'opencove space list',
+    'opencove space list --fields id,name,nodeCount',
+    'opencove space list -o table',
+    'opencove space list --archived',
+  ],
+  'space get': ['opencove space get Review', 'opencove space get --space @self --fields name,rect'],
   'node list': [
-    'opencove node list --space space-123',
-    'opencove node list --space space-123 --fields nodes.id,nodes.title',
+    'opencove node list',
+    'opencove node list --kind agent --state exited',
+    'opencove node list --fields id,title',
+    'opencove node list --project @self -o table',
   ],
-  'node get': [
-    'opencove node get --node node-123',
-    'opencove node get --node node-123 --fields node.id,node.title',
-  ],
+  'node get': ['opencove node get Progress', 'opencove node get node-123 --fields node.data'],
   'node delete': [
     'opencove node delete --node node-123',
     'opencove --user-data ./profile node delete --node node-123',
   ],
-  'canvas focus node': [
-    'opencove canvas focus node --node node-123',
-    'opencove --user-data ./profile canvas focus node --node node-123',
-  ],
-  'canvas focus space': [
-    'opencove canvas focus space --space space-123',
-    'opencove canvas focus space --space-name "Sprint planning" --project project-123',
-  ],
+  'canvas focus node': ['opencove canvas focus node Progress'],
+  'canvas focus space': ['opencove canvas focus space --space Review'],
   'api ops': [
     'opencove api ops --domains',
     'opencove api ops --search create',
@@ -81,5 +40,52 @@ export const commandExamples: Record<string, string[]> = {
   'api call': [
     'opencove api call project.list',
     'opencove api call node.create --input-file ./new-note.json',
+  ],
+}
+/** Labels for nested groups in group help ("create <note|task|…>"). */
+export const groupLabels: Record<string, string> = {
+  'node create': 'Create a node of one kind',
+  'node update': 'Update kind-specific fields of one node',
+  'canvas focus': 'Show a node or Space in the window',
+  'plugin prefs': "Read or change a plugin's preferences",
+  'agent history': "Clear an agent's archived turns",
+}
+/** The most common intents of a noun, shown in its group help. */
+export const groupExamples: Record<string, string[]> = {
+  node: [
+    'opencove node list --kind task',
+    'opencove node get Progress --fields data.text',
+    'opencove node create note --near @self --text "Review"',
+    'opencove node move --node node-123 --to Review',
+    'opencove node delete --kind terminal --state exited --all --dry-run',
+  ],
+  space: [
+    'opencove space list',
+    'opencove space create --name Review',
+    'opencove space move --space Review --by 400,0',
+    'opencove space archive --space Review --dry-run',
+    'opencove worktree create --space Review --base main',
+  ],
+  agent: [
+    'opencove agent list',
+    'opencove agent prompt --node node-123 --text "Run the tests"',
+    'opencove agent wait --node node-123 --until idle',
+    'opencove agent read --node node-123',
+  ],
+  terminal: [
+    'opencove terminal run "pnpm test" --wait',
+    'opencove terminal read --node node-123',
+    'opencove terminal list',
+  ],
+  task: [
+    'opencove task list',
+    'opencove task run --task Progress',
+    'opencove task done Progress',
+    'opencove node create task --title Review --requirement "Check the release notes"',
+  ],
+  settings: [
+    'opencove settings list terminal font',
+    'opencove settings get uiFontSize',
+    'opencove settings set uiFontSize 20 --dry-run',
   ],
 }

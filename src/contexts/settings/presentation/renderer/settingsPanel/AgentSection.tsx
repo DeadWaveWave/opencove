@@ -41,6 +41,7 @@ export function AgentSection({
   onChangeAgentProviderOrder,
   onChangeAgentFullAccess,
   onChangeAgentResidentContext,
+  onChangeAgentControlLevel,
   onInstallProvider,
   onConfigureProvider,
   onRefreshAvailability,
@@ -56,6 +57,7 @@ export function AgentSection({
   onChangeAgentProviderOrder: (providers: AgentProvider[]) => void
   onChangeAgentFullAccess: (enabled: boolean) => void
   onChangeAgentResidentContext: (mode: AgentSettings['agentResidentContext']) => void
+  onChangeAgentControlLevel: (level: AgentSettings['agentControlLevel']) => void
   onInstallProvider: (provider: AgentProvider) => void
   onConfigureProvider: (provider: AgentProvider) => void
   onRefreshAvailability: () => void
@@ -186,6 +188,34 @@ export function AgentSection({
                 ]}
                 onChange={value =>
                   onChangeAgentResidentContext(value === 'off' ? 'off' : 'suggest')
+                }
+              />
+            }
+          />
+          <SettingRow
+            label={t('settingsPanel.agent.controlLevelLabel')}
+            description={
+              <span data-testid="settings-agent-control-level-help">
+                {settings.agentControlLevel === 'operator'
+                  ? t('settingsPanel.agent.controlLevelOperatorHelp')
+                  : t('settingsPanel.agent.controlLevelCollaboratorHelp')}
+              </span>
+            }
+            control={
+              <CoveSelect
+                id="settings-agent-control-level"
+                testId="settings-agent-control-level"
+                ariaLabel={t('settingsPanel.agent.controlLevelLabel')}
+                value={settings.agentControlLevel}
+                options={[
+                  { value: 'operator', label: t('settingsPanel.agent.controlLevelOperator') },
+                  {
+                    value: 'collaborator',
+                    label: t('settingsPanel.agent.controlLevelCollaborator'),
+                  },
+                ]}
+                onChange={value =>
+                  onChangeAgentControlLevel(value === 'operator' ? 'operator' : 'collaborator')
                 }
               />
             }

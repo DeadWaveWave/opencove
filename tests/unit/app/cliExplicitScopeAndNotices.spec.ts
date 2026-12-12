@@ -43,12 +43,16 @@ it.each(['00000000-0000-4000-8000-000000000001', 'legacy-outside'])(
   async id => {
     const f = targets(id)
     expect(await run(['node', 'delete', '--node', id, '--space', 'Main'], f.io)).toBe(1)
+    // Answered like a title found elsewhere: where it is, then the command with that Space.
     expect(f.error()).toMatchObject({
       code: 'node.not_found',
-      message: expect.stringContaining('space-other'),
-      hint: expect.stringContaining('Drop --space'),
+      message: expect.stringContaining('It is in Space "space-other"'),
+      next: [
+        `opencove node delete --node ${id} --space space-other`,
+        `opencove node list --space ${space.id}`,
+      ],
     })
-    expect(f.error().message).toContain(space.id)
+    expect(f.error().message).toContain('in Space "Main"')
     expect(f.out()).toBe('')
     expect(f.requests.some(r => r.id === 'node.delete')).toBe(false)
   },
@@ -78,8 +82,8 @@ it.each(['00000000-0000-4000-8000-000000000001', 'legacy-outside'])(
 it('rejects an ungrouped exact node with explicit space', async () => {
   const f = targets('ungrouped', null)
   expect(await run(['node', 'delete', '--node', 'ungrouped', '--space', 'Main'], f.io)).toBe(1)
-  expect(f.error().message).toContain(space.id)
-  expect(f.error().hint).toContain('Drop --space')
+  expect(f.error().message).toContain('It is on the root canvas.')
+  expect(f.error().next[0]).toBe('opencove node delete --node ungrouped')
 })
 
 it.each(['project', 'node'])(
@@ -100,7 +104,10 @@ it.each(['project', 'node'])(
         ? 'Showing 1 of 2 nodes; 1 omitted. Use --full or --limit 0 for all, or --limit <n> to choose a limit.\n'
         : `Showing 1 of 2 ${kind}s; use --limit 0 for all.\n`,
     ])
-    expect(f.out().trim().split('\n')).toHaveLength(2)
+    // Header and one row; a node table ends with the line that counts every match in its scope.
+    const lines = f.out().trim().split('\n')
+    expect(lines.slice(0, 2)).toHaveLength(2)
+    expect(lines.slice(2)).toEqual(kind === 'node' ? [expect.stringMatching(/^2 nodes in /)] : [])
     expect(f.out()).not.toContain('Showing')
   },
 )
@@ -135,7 +142,7 @@ it('keeps agent list unaffected for an empty run registry', async () => {
   const f = identityFixture()
   f.values['agent.list'] = { epoch: 'e', seq: 1, agents: [] }
   expect(await run(['agent', 'list'], f.io)).toBe(0)
-  expect(JSON.parse(f.out())).toEqual({ epoch: 'e', seq: 1, agents: [] })
+  expect(JSON.parse(f.out())).toMatchObject({ epoch: 'e', seq: 1, agents: [], elsewhere: 0 })
 })
 
 it('enforces membership even if a list response includes a node outside the requested space', async () => {
@@ -144,7 +151,12 @@ it('enforces membership even if a list response includes a node outside the requ
   expect(await run(['node', 'delete', '--node', 'Shell', '--space', 'Main'], f.io)).toBe(1)
   expect(f.error()).toMatchObject({
     code: 'node.not_found',
-    hint: expect.stringContaining('Drop --space'),
+    message:
+      'No node titled "Shell" in Space "Main". It is in Space "outside". Nothing was changed.',
+    next: [
+      'opencove node delete --node node-123456 --space outside',
+      `opencove node list --space ${space.id}`,
+    ],
   })
   expect(f.requests.some(r => r.id === 'node.delete')).toBe(false)
 })
@@ -166,7 +178,7 @@ it('notices a cut catalog table once and keeps JSON object truncation metadata',
   const notices: string[] = []
   f.io.stderr.write = text => notices.push(text)
   expect(await run(['api', 'ops', '--prefix', 'node', '-o', 'table', '--limit', '1'], f.io)).toBe(0)
-  expect(notices).toEqual(['Showing 1 of 7 operations; use --limit 0 for all.\n'])
+  expect(notices).toEqual(['Showing 1 of 9 operations; use --limit 0 for all.\n'])
   const g = identityFixture(false)
   const jsonNotices: string[] = []
   g.io.stderr.write = text => jsonNotices.push(text)

@@ -8,6 +8,8 @@ import {
 } from '../../../space/application/spaceGeometryGrowth'
 import { SPACE_NODE_PADDING } from '../../domain/workspaceSpaceLayout'
 import { getCollapsedNodeSize } from '../../domain/collapsedNodeGeometry'
+import { spaceGrowthRanker } from './nodeCreateSpaceGrowth'
+import { nodeNearSpaceRects } from './nodeNearSpaceRects'
 
 export interface PluginWindowInput {
   pluginId: string
@@ -123,6 +125,10 @@ export function planPluginWindowOpen(
           y: -workspace.viewport.y / workspace.viewport.zoom + 80,
         })
   const collapsed = new Set(workspace.collapsedNodeIds ?? [])
+  // The same growth safety as every automatic node placement in a Space.
+  const growthTier = space
+    ? spaceGrowthRanker(workspace, space.id, nodeNearSpaceRects(workspace))
+    : null
   const placement = resolveWorkspaceNodesPlacement({
     anchor,
     size: view,
@@ -133,6 +139,7 @@ export function planPluginWindowOpen(
     })),
     spaceRects: workspace.spaces.flatMap(item => (item.rect ? [item.rect] : [])),
     targetSpaceRect: space?.rect,
+    acceptGrowth: growthTier ? rect => growthTier(rect) < 2 : undefined,
   })
   if (!placement.canPlace) {
     throw new Error('Could not find space for the plugin window.')

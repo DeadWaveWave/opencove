@@ -4,16 +4,19 @@ import {
   lineageProjection,
   lineageFieldDescriptions,
 } from '../core/nodeLineage'
+import { shellWord } from '../core/shellWord'
 import { projectTaskLinks } from '../core/agentMetadata'
 import { kindWithArticle } from '../core/kindWording'
 import { defineCommand } from '../core/command'
+import { countElsewhere, describeScope, scopeFooter } from './listScope'
 import { agentReadCommand } from './agentRead'
 import { CliError, usage } from '../core/errors'
 import { stringOption } from './nodes'
 import { declaredOutput } from './declaredOutput'
 import { waitForAgents, type WaitUntil } from '../core/agentWait'
 import type { AgentRunSnapshot } from '../../../shared/contracts/dto/agentRunState'
-import type { GetNodeResult } from '../../../shared/contracts/dto/nodeControl'
+import type { GetNodeResult, ListNodesResult } from '../../../shared/contracts/dto/nodeControl'
+import { createdByCaller } from './bulkSelection'
 import type { CommandContext } from '../core/command'
 
 const runFields = [
@@ -80,14 +83,60 @@ async function nodeMetadata(ctx: CommandContext, nodeId: string | null) {
     throw error
   }
 }
+/** agent list covers one Space by default; count live agents of the same filters elsewhere. */
+async function agentListScope(ctx: CommandContext, agents: AgentRunSnapshot[]) {
+  const input = ctx.input as {
+    spaceId?: string
+    projectId?: string
+    state?: string
+    spawnedByNodeId?: string
+  }
+  const scope = await describeScope(ctx.invoke, {
+    projectId: input.projectId ?? null,
+    spaceId: input.spaceId ?? null,
+  })
+  if (!scope.space || !scope.project) {
+    return { scope, elsewhere: 0 }
+  }
+  const wide = (await ctx.invoke('agent.list', {
+    projectId: scope.project.id,
+    ...(input.state !== undefined ? { state: input.state } : {}),
+    ...(input.spawnedByNodeId !== undefined ? { spawnedByNodeId: input.spawnedByNodeId } : {}),
+  })) as { agents?: AgentRunSnapshot[] }
+  const ids = (list: AgentRunSnapshot[]) =>
+    list.map(agent => ({ id: agent.nodeId ?? agent.sessionId }))
+  return { scope, elsewhere: countElsewhere(ids(agents), ids(wide.agents ?? [])) }
+}
+
+/**
+ * Who started each agent: the caller (createdByYou, derived as bulk dry runs derive it: the
+ * caller or a node it started) or the title of the node that did. One node.list for both.
+ */
+async function startedBy(ctx: CommandContext, projectId: string | null, any: boolean) {
+  if (!any) {
+    return { mine: () => false, title: () => '-' }
+  }
+  const listed = (await ctx.invoke('node.list', {
+    ...(projectId ? { projectId } : {}),
+  })) as ListNodesResult
+  const mine = await createdByCaller(ctx, projectId, listed)
+  const titles = new Map(listed.nodes.map(node => [node.id, node.title]))
+  return {
+    mine,
+    title: (nodeId: string | null, spawnedBy: string | null) =>
+      nodeId && mine(nodeId) ? 'you' : ((spawnedBy && titles.get(spawnedBy)) ?? '-'),
+  }
+}
+
 export const agentQueryCommands = [
   defineCommand({
     path: ['agent', 'list'],
+    scopedList: true,
     connect: true,
     operation: 'agent.list',
-    summary: 'List live agent run states and node titles',
+    summary: 'List running agents with their work state',
     description:
-      'Returns {epoch, seq, agents}, one row per live agent session. Exited sessions are excluded by agent.list (so --state exited returns no rows); use agent get or wait for a known exited node. taskNodeId is the task whose linkedAgentNodeId points here (null if absent/ambiguous). Titles come from node metadata; null means unbound or deleted. turn.startedAt is epoch milliseconds, or absent when no turn is active. Inside OpenCove, the default scope is your space; --project selects a whole project.',
+      'One row per live agent session; an exited one is not listed (agent get reads it). state is the work state; taskNodeId is the linked task, or null.',
     options: {
       space: { ...stringOption('Space ID'), defaultSelfUnless: ['spawned-by'] },
       'spawned-by': spawnedByOption,
@@ -95,7 +144,7 @@ export const agentQueryCommands = [
         type: 'string',
         choices: ['working', 'waiting', 'idle', 'exited', 'unknown'],
         valueName: 'working|waiting|idle|exited|unknown',
-        description: 'Filter the authoritative run state',
+        description: 'Only agents in this work state',
       },
     },
     buildInput: ({ options: o }) => {
@@ -116,7 +165,7 @@ export const agentQueryCommands = [
     },
     render: {
       ...declaredOutput(
-        runFields,
+        [...runFields, 'createdByYou'],
         { epoch: 'e', seq: 1, agents: [{ nodeId: 'node-123' }] },
         { listKey: 'agents' },
       ),
@@ -125,16 +174,23 @@ export const agentQueryCommands = [
       columns: [
         'nodeId',
         'title',
+        'by',
         'provider',
         'state',
         'blockedReason',
         'turn.startedAt',
+        'lastTurn',
         'quality',
       ],
+      // The outcome of the last ended turn: empty for an agent that never finished one.
+      tableFields: { lastTurn: ['lastEndedTurn.outcome'], by: ['startedBy'] },
+      tableFooter: (value: unknown, count: number) => scopeFooter(value, count, 'agent'),
     },
     examples: [
+      'opencove agent list',
+      'opencove agent list --state waiting',
+      'opencove agent list --fields nodeId,title,state',
       'opencove agent list -o table',
-      'opencove agent list --space "Review" --state waiting --fields nodeId,title,state,blockedReason',
     ],
     async execute(ctx) {
       const result = (await ctx.invoke('agent.list', ctx.input)) as {
@@ -160,11 +216,19 @@ export const agentQueryCommands = [
           ),
         ),
       )
+      const scoped = await agentListScope(ctx, result.agents)
+      const by = await startedBy(ctx, scoped.scope.project?.id ?? null, rows.length > 0)
       return {
         ...result,
+        ...scoped,
         agents: rows.map(({ agent, node }) => ({
           ...agent,
           ...lineageProjection(node),
+          ...(agent.nodeId && by.mine(agent.nodeId) ? { createdByYou: true } : {}),
+          // Only the table shows who started an agent by title (the BY column).
+          ...(ctx.options.output === 'table'
+            ? { startedBy: by.title(agent.nodeId, node?.spawnedBy ?? null) }
+            : {}),
           lastEndedTurn: agent.lastEndedTurn ?? null,
           title: node?.title ?? null,
           taskNodeId: agent.nodeId
@@ -180,9 +244,9 @@ export const agentQueryCommands = [
     path: ['agent', 'get'],
     connect: true,
     operation: 'agent.get',
-    summary: 'Inspect an agent run-state snapshot with its node title',
+    summary: "Read one agent's work state, current turn and title",
     description:
-      'Returns the Worker snapshot plus title and taskNodeId (reverse task-owned link, null if absent/ambiguous), including observed agents inside terminal nodes. A node without registered run state fails with agent.not_found (exit 1); use node get to inspect a terminal/note, or start/resume an agent window. State is runtime evidence, independent of persisted node status. Unknown/degraded is never ready. lastEndedTurn identifies the most recent ended turn with {id, outcome, endedAt} (epoch milliseconds), or null before any end in this incarnation. It persists while the next turn runs and resets on replacement/restart. turnOutcome keeps its legacy behavior: set on end (completed, failed, aborted or unknown), usually cleared on the next start; use lastEndedTurn for identity-bound results.',
+      'Also reads an agent running inside a terminal; a node without run state is agent.not_found (exit 1). unknown or degraded is never ready. lastEndedTurn {id, outcome, endedAt} stays while the next turn runs; use it rather than turnOutcome.',
     options: { node: stringOption('Node ID', true) },
     buildInput: ({ options: o }) => ({ nodeId: o.node }),
     render: {
@@ -190,8 +254,8 @@ export const agentQueryCommands = [
       fieldDescriptions: lineageFieldDescriptions,
     },
     examples: [
-      'opencove agent get --node "Reviewer" --pretty',
-      'opencove agent get --node @self --fields state,quality,turn',
+      'opencove agent get Reviewer',
+      'opencove agent get --node node-123 --fields state,turn,lastEndedTurn',
     ],
     async execute(ctx) {
       const snapshot = (await ctx.invoke('agent.get', ctx.input)) as AgentRunSnapshot | null
@@ -203,7 +267,10 @@ export const agentQueryCommands = [
           'agent.not_found',
           1,
           `${JSON.stringify(node.title)} is ${kindWithArticle(node.kind)}, not an agent window.`,
-          'Use "opencove node get --node <selector>" to inspect this node, or "opencove agent list" to find agent windows.',
+          undefined,
+          undefined,
+          undefined,
+          [`opencove node get --node ${shellWord(nodeId)}`, 'opencove agent list'],
         )
       }
       if (snapshot === null) {
@@ -211,7 +278,10 @@ export const agentQueryCommands = [
           'agent.not_found',
           1,
           `${JSON.stringify(node?.title ?? nodeId)} has no registered agent run state.`,
-          'Start or resume an agent window, then run "opencove agent list" to inspect its run state.',
+          'Start or resume an agent window, then list agents to inspect its run state.',
+          undefined,
+          undefined,
+          ['opencove agent list'],
         )
       }
       return {
@@ -225,15 +295,14 @@ export const agentQueryCommands = [
   }),
   defineCommand({
     path: ['agent', 'wait'],
+    readOnly: true,
     connect: true,
     usage:
-      '--node <selector> (--turn <turnId> | --until idle|waiting|exited|turn-end [--node <selector> ...] [--any|--all]) [--timeout <duration>] [options]',
+      '--node <selector> [--turn <turnId> | --until idle|waiting|exited|turn-end [--node <selector> ...] [--any|--all]] [--timeout <duration>] [options]',
     summary: 'Wait until agents reach a state or finish a turn',
     description: [
-      'Wait without sending input. Save turnId: prompt → delivery status → wait --turn <turnId> → read --turn <turnId>. Never resend after timeout.',
-      '--turn selects one exact turn and includes provider continuations. All ended outcomes exit 0; check outcome. --until selects idle, waiting, exited or a future turn-end. Idle requires no active turn and nondegraded evidence. --all remembers fulfilled bindings; a session change resets progress; --any stops on the first success OR waiting/exited observation of an unfulfilled target.',
-      'Exit codes: 0 condition met; 1 unavailable history; 2 invalid input; 4 authentication or grant-policy refusal; 10 waiting observed (the agent may need the user — inspect before acting); 11 target exited before the condition was met (a PTY exit that ends the selected turn succeeds with outcome unknown); 124 timeout; 130 interruption. --through-waiting continues when waiting is reported; it does not suppress 11. Resolve in OpenCove, inspect agent read --screen with the same connection options and matching session/turn IDs, then repeat the wait. Prefer --turn: turn-end cannot resume an already observed completion. Details: opencove skill wait.',
-      'deliveryIds are retained correlations, including refused or uncertain attempts; membership proves neither submission nor consumption. Records expire 30 minutes after resolving and clear on restart: inspect each deliveryId with opencove agent delivery <id>. promptIds are the provider prompt IDs, not delivery IDs.',
+      'Sends no input. Prefer --turn <turnId> from agent prompt: it follows that turn, provider continuations included, and every ended outcome exits 0 (check outcome); turn-end sees only a turn ending after the wait starts. Never resend after a timeout: wait again.',
+      'Exit codes: 0 met; 1 history unavailable; 10 waiting (the user must answer in OpenCove; --through-waiting keeps waiting); 11 exited first (an exit that ends the selected turn is 0, outcome unknown); 124 timeout. deliveryIds are correlations, not proof of delivery: agent delivery <id> checks one. Details: opencove skill wait.',
     ].join('\n\n'),
     options: {
       node: { ...stringOption('Node ID', true), multiple: true },
@@ -242,38 +311,34 @@ export const agentQueryCommands = [
         choices: ['idle', 'waiting', 'exited', 'turn-end'],
         conflicts: ['turn'],
         valueName: 'idle|waiting|exited|turn-end',
-        description: 'Condition to observe',
+        description: 'Condition (default without --turn: idle)',
       },
       turn: {
-        ...stringOption('Exact OpenCove turn ID returned by agent prompt'),
+        ...stringOption('Turn ID from agent prompt'),
         valueName: 'turnId',
         conflicts: ['until', 'any'],
       },
       any: {
         type: 'boolean',
         conflicts: ['all'],
-        description:
-          'Stop on the first success or waiting/exited observation of an unfulfilled target',
+        description: 'Stop at the first target that meets it, waits or exits',
       },
       all: {
         type: 'boolean',
         conflicts: ['any'],
-        description: 'Resolve when all selected nodes match (default)',
+        description: 'Wait until every target meets it (default)',
       },
       'through-waiting': {
         type: 'boolean',
-        description: 'Continue waiting when a target reports waiting',
+        description: 'Keep waiting when a target waits for the user',
       },
       timeout: {
         type: 'number',
         valueName: 'duration',
-        description: 'Overall wait budget, e.g. 30s, 2m or 20000ms (default: 20s; minimum: 250ms)',
+        description: 'Wait budget, e.g. 30s or 2m (default 20s)',
       },
     },
     buildInput: ({ options: o }) => {
-      if (o.turn === undefined && o.until === undefined) {
-        usage('Use exactly one of --turn or --until.')
-      }
       if (
         o.turn !== undefined &&
         (String(o.turn).trim() === '' || (o.node as string[]).length !== 1 || o.any)
@@ -330,13 +395,15 @@ export const agentQueryCommands = [
         : stateWaitRender,
     examples: [
       'opencove agent wait --node node-123 --turn turn-123 --timeout 2m',
-      'opencove agent wait --node "Reviewer" --until idle --timeout 2m',
+      'opencove agent wait --node "Reviewer" --timeout 2m',
       'opencove agent wait --node node-123 --node node-456 --until waiting --any --timeout 30s',
     ],
     async execute(ctx) {
       return waitForAgents({
         nodeIds: ctx.options.node as string[],
-        until: ctx.options.until as WaitUntil,
+        // "Wait until it finishes": without --turn or --until, wait for idle.
+        until: (ctx.options.until ??
+          (ctx.options.turn === undefined ? 'idle' : undefined)) as WaitUntil,
         turnId: ctx.options.turn as string | undefined,
         any: ctx.options.any === true,
         throughWaiting: ctx.options['through-waiting'] === true,

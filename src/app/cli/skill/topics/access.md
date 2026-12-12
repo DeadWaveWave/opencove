@@ -1,68 +1,67 @@
-# Access, launches and resident guidance
+# Access: what you may do and what stays with the user
 
-A session grant is a guardrail for agents running as the same OS user, not an OS sandbox. Project
-isolation is not yet enforced. Use only the user's authorization, even where an API operation is
-allowed. Never print tokens or seek another agent's credentials.
+Grants prevent mistakes by cooperating agents; they are not a sandbox: your terminal still runs
+programs as the user. Act on the user's request, even where more is allowed. Never print tokens or
+seek another agent's credentials.
 
-## Discover current access
+## Your level
 
 ```sh
-opencove whoami
-opencove api ops --prefix node --fields id,cliCommand,scope,access --limit 10
+opencove whoami --fields access
+opencove api ops --prefix settings --fields id,class,access
 opencove api schema session.launchAgent
-opencove api schema agent.prompt
 ```
 
-Inside OpenCove, `api ops` and `api schema` report the Worker's access policy and policyVersion.
-Access is allowed, denied (with a reason), constrained, or unknown. Schema fields alone do not
-authorize their use. Constrained launch schemas also list rejectedFields and their reasons. Offline
-or with an older Worker, access is unknown. `scope` is the read/interact/admin ceiling; it does not
-replace the grant policy.
+`access` is `{level, allows, guide}`: your level, one sentence on what it allows, and this guide.
+Agent control level (Settings → Agent → Permissions → Agent control):
 
-## What grants allow
+- Operator (the default): everything the user can do in the app, in any project, including
+  claiming and releasing tasks for any agent and `terminal send` into any plain terminal.
+- Collaborator: you end or restart only windows you or agents you started created; you write
+  only in your own project (a Space named without `--project` is looked up there; another
+  project's Space is refused); settings, plugins, `project rename`, `project remove` and the
+  installation changes under "Operator only" are refused. A session id no window owns cannot be killed or prompted by id (your own session can). A
+  session counts as live unless it visibly ended; `space archive --dry-run` refuses as the real
+  run would.
+- `terminal send` never types into a terminal that runs an agent; a Collaborator types only into
+  plain terminals it or agents it started created. The user's own shell (a terminal the user opened in
+  which OpenCove sees no agent; in doubt it counts as an agent's) may end and restart any session
+  in its project.
+- You never see a provider's resume id: results say `resumable: true|false` instead.
 
-Listed canvas, filesystem, worktree and session operations are available, subject to operation
-preconditions and resource permissions. Examples include reading nodes, creating notes/tasks/Spaces,
-updating titles, focusing the canvas, managing worktrees, reading/writing approved files, reading
-agent replies and stopping sessions. Agent launches and prompts have additional constraints. Unknown
-operation IDs fail closed.
+A refusal exits 4 with `common.forbidden` and `retryable: false`, says "Nothing was changed."
+and names the remedy.
+`details.reason`: `operation_denied`, `field_denied`, `not_created_by_caller`,
+`project_mismatch`, `agent_identity_mismatch`, `not_current_holder` or `canvas_unreachable`.
+`api ops` and `api schema` show each operation's `class` and `access` (allowed, denied with a
+reason, or constrained; launch schemas list `rejectedFields`).
 
-## What requires the user
+## Operator only
 
-Ask the user in OpenCove for endpoint/mount administration, project addition/root approval, private
-settings, the default permission policy, Worker administration, and plugin distribution or execution. Grants
-cannot run plugin commands, invoke plugin code, or open plugin views/windows. They can read listed
-plugin metadata; this does not authorize running it.
+At Collaborator these are refused with exit 4, "Nothing was changed." and the place where the
+user can raise the level. Tell the user and stop; a refusal is not a reason to try another
+route. At Operator they are allowed; act only as the user asked.
 
-Raw `session.writeNode` is refused: send authorized task messages with `agent prompt`. Only the user
-answers permission prompts, questions and plan dialogs in OpenCove. Observation, recovery and saved
-terminal history are managed by OpenCove. A refusal is not permission to try another route.
-Authentication and grant-policy refusals exit 4.
+- Adding projects and approving folders; remote connections and mounts (Settings → Worker).
+- Enabling plugins, applying code to an enabled one, running a repository's build script.
+- Settings of every kind: the control level, Full Access Mode, provider environment and
+  executables, quick commands, task templates, the guidance agents receive and others. Secret
+  values are never shown to agents.
+- Typing into a terminal the user opened, and raw input to any window (`session.writeNode`
+  through `api call`). Another agent's dialog is still the user's to answer unless the user
+  told you to answer it.
 
-## Constrained agent launches
+Refused at every level: the Worker's own runtime (its configuration, shutdown, Browser Access,
+web session tickets). The user manages it in Settings → Worker.
 
-From a canvas-bound session, use `opencove node create agent` or `opencove node create terminal`.
-Agent creation may include `--task <nodeId>` (`node.create` `data.taskNodeId`) to link an existing
-task in the same Space and move it to `doing`; this uses the same session-grant authority.
-These are the only grant routes that start runtimes. The caller must still be the canvas node’s
-current local session. Raw launch operations, including `session run-agent`, cannot be used by grants.
-A user can still start a standalone session with bearer authority. Its grant keeps reads, notes and
-other non-runtime abilities; runtime delegation requires the user to start an agent on the canvas.
+## Starting agents and terminals
 
-Agent and terminal descendants share a limit of six live or starting runtimes per creation tree.
-The user root is depth 1; children are depth 2 and grandchildren depth 3. A fourth runtime generation
-is refused. Finishing a turn does not free capacity: a session in the tree must exit or be stopped.
-Moving nodes or deleting ancestors does not reset ancestry. User launches, task Run and recovery are
-exempt. Recovered descendants count toward subsequent grant requests. Grant runtime creation must
-stay on the same Worker; ask the user to start an agent on the target Worker for remote work.
-
-Agent launches use the user’s saved permissions by default. Explicit `--full-access true|false`
-(`agentFullAccess`) applies to that one agent, in either direction, and is remembered on its node
-for relaunch, resume and recovery. It never changes Settings. Nodes without an explicit value
-follow the current Settings → Agent → Providers → Permissions → Full Access Mode value.
-The saved environment and executable still apply: explicit `env`, `executablePathOverride`,
-`resumeSessionId`, `codexReuseRunningAppServer`, `mode` and unknown fields remain refused,
-including false/null values.
+Start runtimes with `node create agent`, `node create terminal`, `terminal run` or `task run`.
+Agents you start inherit the user's saved settings; `--full-access` or `--no-full-access` chooses
+Full Access for that one agent and its restarts and never changes Settings (default: Settings →
+Agent → Providers → Permissions → Full Access Mode). Launch fields such as `env` or an executable
+override are refused (`field_denied`). Agents and terminals that agents start share six live
+slots per creation tree, three generations deep; `opencove whoami --tree` shows them.
 
 <!-- initial-prompt-rules:start -->
 Agent-terminal prompt rules:
@@ -75,29 +74,20 @@ Agent-terminal prompt rules:
 - Null characters: remove NUL from the prompt.
 <!-- initial-prompt-rules:end -->
 
-Provider-command grant refusals use field_denied and exit 4 before input or a delivery record.
-Launch permission does not establish prompt eligibility; see `opencove skill coordinate`.
+A refused prompt changes nothing. Launch permission does not make an agent ready for
+prompts; see `opencove skill coordinate`.
 
-## Resident canvas guidance
+## How agents learn about OpenCove
 
-Supported local Claude Code and Codex agents can receive fixed canvas guidance at SessionStart. It
-introduces identity, sharing notes, `ai_done`, and asking before delegation. Configure Suggest
-(default) or Off in Settings → Agent → Tell agents about OpenCove. The executing Worker's setting
-applies to the next SessionStart; Off cannot retract text already delivered. Missing/invalid
-settings use Suggest.
+Claude Code, Codex, Pi, OpenCode and Gemini agents launched in OpenCove receive a short primer
+that names their node and level and points to `opencove tree`, `opencove help` and
+`opencove skill <guide>`; Kimi does not. The user turns
+it off in Settings → Agent → Tell agents about OpenCove; Off applies to agents started afterwards.
+The primer never includes canvas titles or other agents' text.
 
-Only launches with local canvas identity qualify, including supported terminal-started agents.
-Cwd-only launches, delegated remote identities, Codex daemon reuse, notify-only integration and
-Windows file-only observation receive no introduction. Other providers are unsupported. Timeout,
-unavailable Workers and invalid replies skip guidance without blocking the agent. Guidance never
-includes canvas titles or other agent content.
+## Terminals that run on another Worker
 
-## Terminals that run for another Worker
-
-A terminal on a remote Worker (an agent launched on a managed SSH endpoint, for example) keeps its
-Home project, Space and node IDs, but the canvas lives on Home and this Worker cannot reach it.
-`opencove whoami` shows `canvasReachable: false` there. Every canvas and agent command (`node`,
-`space`, `note`, `agent`, `session`, `project` and the like) exits 4 with `common.forbidden` and
-`details.reason: canvas_unreachable`; it is never `not_found`. Files on that machine
-(`opencove fs`) and the Git operations behind `opencove api call` still work, and `opencove api ops` marks the refused
-operations `access: denied`. Do not retry; tell the user the work needs a terminal that runs on Home.
+A terminal on a remote Worker keeps its project, Space and node IDs, but the canvas lives on the
+user's own Worker. `opencove whoami` shows `canvasReachable: false`; canvas and agent commands
+exit 4 with `details.reason: canvas_unreachable`, while files and Git on that machine still work.
+Do not retry; tell the user the work needs a terminal on their own Worker.

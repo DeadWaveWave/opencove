@@ -7,7 +7,6 @@ import { declaredOutput } from './declaredOutput'
 import { canonicalizePromptText } from '../../../contexts/agent/domain/promptText'
 import { toAppErrorDescriptor } from '../../../shared/errors/appError'
 import { promptValidationPresentation } from '../../../shared/errors/agentPromptError'
-import { INITIAL_PROMPT_RULES_TEXT } from '../../../shared/errors/initialPromptRules'
 
 export const agentPromptCommand = defineCommand({
   path: ['agent', 'prompt'],
@@ -15,50 +14,44 @@ export const agentPromptCommand = defineCommand({
   operation: 'agent.prompt',
   usage:
     '--node <target> [--wait [--read]] (<text> | --text <text> | --text-file <path|->) [options]',
-  positionals: [{ name: 'text' }],
+  positionals: [{ name: 'text', freeText: true }],
   summary: 'Send a prompt to an agent window OpenCove launched',
   description: [
-    'Prompt Claude Code/Codex windows OpenCove launched. Inspect agent read --screen: drafts may be submitted. Working agents accept steering; --if-busy refuse rejects them. --expect-turn requires that turn. Claude clear needs 200 ms of quiet; normal updates remain immediate. Waiting, unknown/degraded and unsupported sessions refuse. history_saturated: restart the agent window.',
-    INITIAL_PROMPT_RULES_TEXT,
-    '--wait confirms delivery and awaits its exact turn; --read returns its reply. Check outcome and replyUnavailableReason. Stderr prints IDs and an interruption-only continuation command; JSON reports results.',
-    '--timeout: with --wait, confirmation/waiting default 20s, minimum 250ms, 15s send budget; otherwise sending defaults to 15s, maximum 60s.',
-    'Never resend after uncertainty, interruption or textComparison: different. Resume agent delivery or agent wait --turn with returned IDs.',
-    'Exit codes: 0 submitted/dispatched/turn-ended; 1 refused/unconfirmed; 2 invalid input; 4 authorization; 10 waiting; 11 exited; 124 timeout; 130 interrupted. Details: opencove skill coordinate.',
+    'Waiting, unknown and unsupported sessions refuse; a working agent is steered unless --if-busy refuse. A draft typed in the window may be sent with it: check agent read --screen first. Prompt rules: opencove help access.',
+    'Never resend after a timeout, an interruption or textComparison: different; continue with agent delivery <id> or agent wait --turn <turnId>.',
+    'Exit codes: 0 sent or turn ended (check outcome); 1 refused or unconfirmed; 10 waiting; 11 exited; 124 timeout. Details: opencove skill coordinate.',
   ].join('\n\n'),
   execute: promptAndWait,
   options: {
-    wait: { type: 'boolean', description: 'Confirm delivery and wait for its exact turn to end' },
-    read: { type: 'boolean', description: 'Include the exact turn reply; requires --wait' },
+    wait: { type: 'boolean', description: 'Confirm delivery and wait for that turn to end' },
+    read: { type: 'boolean', description: "Include that turn's reply; needs --wait" },
     'expect-turn': {
       type: 'string',
       valueName: 'turnId',
-      description:
-        'Steer only into this exact active turn; idle or another turn refuses before paste',
+      description: 'Steer only into this active turn; otherwise refused before typing',
     },
     'if-busy': {
       type: 'string',
       choices: ['steer', 'refuse'],
-      description: 'Steer the current working turn (default), or refuse',
+      description: 'A working agent: steer its turn (default) or refuse',
     },
     node: stringOption('Node ID', true),
     text: {
       type: 'string',
       valueName: 'text',
-      description: 'Prompt text; use this or --text-file',
+      description: 'Prompt text (or pass it as an argument)',
       fileVariant: true,
     },
     timeout: {
       type: 'number',
       valueName: 'duration',
-      description:
-        'Delivery budget, or confirmation + turn wait budget with --wait (e.g. 30s or 2m)',
+      description: 'Send budget (default 15s, max 60s); with --wait the wait budget (20s)',
     },
   },
   examples: [
-    'opencove agent prompt --node node-123 --wait --read --timeout 2m --text "Review the changes"',
+    'opencove agent prompt node-123 "Review the changes" --wait --read --timeout 2m',
     'opencove agent prompt --node node-123 --text-file ./prompt.txt --timeout 20s',
     'opencove agent prompt --node node-123 --expect-turn turn-123 --text "Include refunds"',
-    'cat prompt.txt | opencove agent prompt --node node-123 --text-file -',
   ],
   render: {
     ...declaredOutput(

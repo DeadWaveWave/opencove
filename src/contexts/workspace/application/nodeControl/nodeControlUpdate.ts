@@ -1,3 +1,4 @@
+import { isFilesystemNodeKind } from '../../domain/filesystemCanvasNode'
 import type {
   ManagedCanvasNodeKind,
   UpdateNodeInput,
@@ -11,11 +12,16 @@ import {
   requireNodeControlState,
   type NodeControlAppStateStore,
   type NodeControlNode,
+  type NodeControlWorkspace,
 } from './nodeControlState'
 import { findNodeForNodeControl, toCanvasNodeDetail } from './nodeDtos'
-import { clampFrameSize, normalizeUpdateNodeData } from './nodeDataFactory'
+import { previousNodeFields } from './nodeUpdatePrevious'
+import { clampFrameSize, normalizeUpdateNodeData, pinsGivenTitle } from './nodeDataFactory'
 import { growNodeCreationSpaces } from './nodeCreateSpaceGrowth'
 import { nodeNearSpaceRects } from './nodeNearSpaceRects'
+import { guardNodeLayout } from './nodeLayoutGuard'
+import { assertNoFolderTitle } from './nodeCreateFilesystem'
+import { collectAncestorSpaces } from '../../../space/application'
 
 export async function updateNodeForNodeControl(options: {
   store: NodeControlAppStateStore
@@ -35,6 +41,7 @@ export async function updateNodeForNodeControl(options: {
         debugMessage: 'node.update kind does not match target node.',
       })
     }
+    assertNoFolderTitle(options.input.kind, options.input.title)
 
     const data = normalizeUpdateNodeData(options.input.kind, options.input.data) as Record<
       string,
@@ -62,6 +69,65 @@ export async function updateNodeForNodeControl(options: {
           }
         : {}),
     }
+    const warnings = frameChanged
+      ? guardNodeLayout({
+          before: matched.workspace,
+          after: nextWorkspace,
+          // An update has no automatic placement: every coordinate or size is the caller's.
+          explicit: true,
+          allowOverlap: options.input.allowOverlap,
+          placed: { nodeIds: [nextNode.id], destinationId: matched.spaceId },
+          next: spaceIds =>
+            updateOverlapNext(
+              matched.workspace,
+              nextNode,
+              options.input.frame,
+              matched.spaceId,
+              spaceIds,
+            ),
+        })
+      : []
+    const detail = () =>
+      toCanvasNodeDetail({
+        node: nextNode,
+        workspace: nextWorkspace,
+        spaceId: matched.spaceId,
+        observeTerminalRun: options.store.observeTerminalRun,
+      })
+    // A write that changes nothing writes nothing.
+    if (sameStoredNode(matched.node, nextNode)) {
+      return {
+        changed: false,
+        ...(options.input.dryRun ? { dryRun: true as const } : {}),
+        revision: expectedRevision,
+        node: detail(),
+      }
+    }
+    // What the write replaces, read from the state this attempt planned on (never a second read).
+    const previous = previousNodeFields(
+      toCanvasNodeDetail({
+        node: matched.node,
+        workspace: matched.workspace,
+        spaceId: matched.spaceId,
+        observeTerminalRun: options.store.observeTerminalRun,
+      }),
+      detail(),
+      {
+        before: matched.node.titlePinnedByUser === true,
+        after: nextNode.titlePinnedByUser === true,
+      },
+    )
+    if (options.input.dryRun) {
+      // The guard above already refused a layout the write would refuse.
+      return {
+        changed: true,
+        dryRun: true,
+        revision: expectedRevision,
+        node: detail(),
+        previous,
+        ...(warnings.length ? { warnings } : {}),
+      }
+    }
     options.assertActive?.()
     const result = await options.store.writeAppState(
       replaceNodeControlWorkspace(state, nextWorkspace),
@@ -69,12 +135,11 @@ export async function updateNodeForNodeControl(options: {
     )
     if (result.ok) {
       return {
+        changed: true,
         revision: result.revision ?? (await options.store.readAppStateRevision()),
-        node: toCanvasNodeDetail({
-          node: nextNode,
-          workspace: nextWorkspace,
-          spaceId: matched.spaceId,
-        }),
+        node: detail(),
+        previous,
+        ...(warnings.length ? { warnings } : {}),
       }
     }
 
@@ -85,6 +150,19 @@ export async function updateNodeForNodeControl(options: {
   }
   /* eslint-enable no-await-in-loop */
   throw new Error('Node update persistence attempts exhausted.')
+}
+
+/** Equal apart from the task's own `updatedAt` stamp, which every task update renews. */
+function sameStoredNode(before: NodeControlNode, after: NodeControlNode): boolean {
+  const comparable = (node: NodeControlNode) =>
+    JSON.stringify({
+      ...node,
+      task:
+        node.task && typeof node.task === 'object'
+          ? { ...(node.task as Record<string, unknown>), updatedAt: null }
+          : node.task,
+    })
+  return comparable(before) === comparable(after)
 }
 
 function updateNode(
@@ -119,18 +197,48 @@ function updateNode(
     : null
 
   const title = typeof input.title === 'string' ? input.title.trim() || node.title : node.title
+  const labelColorOverride =
+    input.labelColorOverride === undefined ? node.labelColorOverride : input.labelColorOverride
   const task = updateKindData(node, input.kind, data)
   return {
     ...node,
     title,
-    ...((input.kind === 'agent' || input.kind === 'terminal') && input.title?.trim()
+    // A renamed agent, terminal or note keeps its name (node convert keeps a note's name).
+    ...(pinsGivenTitle(input.kind, input.title)
       ? { titlePinnedByUser: true, titleIsLiteral: true }
       : {}),
     position: nextFrame?.position ?? node.position,
     width: nextFrame?.size.width ?? node.width,
     height: nextFrame?.size.height ?? node.height,
     task,
+    ...(labelColorOverride !== node.labelColorOverride ? { labelColorOverride } : {}),
   }
+}
+
+/** Coordinates inside another Space mean a membership change, which only node move performs. */
+function updateOverlapNext(
+  workspace: NodeControlWorkspace,
+  node: NodeControlNode,
+  given: UpdateNodeInput['frame'],
+  spaceId: string | null,
+  spaceIds: string[],
+): string[] {
+  const own = new Set(
+    spaceId ? [spaceId, ...collectAncestorSpaces(workspace.spaces, spaceId).map(s => s.id)] : [],
+  )
+  // The geometry the caller gave, as written values (sizes after clamping), in option form.
+  const written = { ...node.position, width: node.width, height: node.height }
+  const frame = (['x', 'y', 'width', 'height'] as const)
+    .filter(key => given?.[key] !== undefined && given[key] !== null)
+    .map(key => ` --${key} ${written[key]}`)
+    .join('')
+  return [
+    ...spaceIds
+      .filter(id => !own.has(id))
+      .slice(0, 1)
+      .map(id => `opencove node move --node ${node.id} --to ${id}`),
+    `opencove node update --node ${node.id}${frame} --allow-overlap`,
+  ]
 }
 
 function updateKindData(
@@ -138,7 +246,7 @@ function updateKindData(
   kind: UpdateNodeInput['kind'],
   data: Record<string, unknown>,
 ): unknown | null {
-  if (kind === 'agent' || kind === 'terminal') {
+  if (kind === 'agent' || kind === 'terminal' || isFilesystemNodeKind(kind)) {
     return node.task
   }
   const current =

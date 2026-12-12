@@ -1,10 +1,5 @@
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
-import type {
-  AgentRuntimeObservation,
-  AgentRuntimeStatus,
-  TerminalNodeData,
-  WorkspaceNodeKind,
-} from '../types'
+import type { AgentRuntimeObservation, AgentRuntimeStatus, TerminalNodeData } from '../types'
 import { canObserveAgentRunState } from './agentRuntimeObservation'
 
 /** One projection for Agent chrome, action availability and sidebar status. */
@@ -47,10 +42,5 @@ export function resolveAgentPresentationProvider(data: TerminalNodeData): AgentP
   return data.agentOverlay?.provider ?? data.terminalAgentBinding?.provider ?? null
 }
 
-/**
- * The kind a window is sized, arranged and coloured as. Whatever presents as an Agent is one: a
- * terminal running a live Agent overlay keeps its durable `kind` (MULTI_CLIENT_ARCHITECTURE.md).
- */
-export function resolvePresentedNodeKind(data: TerminalNodeData): WorkspaceNodeKind {
-  return resolveAgentPresentation(data).isAgent ? 'agent' : data.kind
-}
+// The kind a window is sized, arranged and coloured as is a domain rule the Worker shares.
+export { resolvePresentedNodeKind } from '@contexts/workspace/domain/workspaceNodePresentation'

@@ -1,0 +1,913 @@
+{
+  "$comment": "Top-level input keys of every Control Surface operation in the last released Worker. Regenerated only at a release; see tests/unit/app/cliWireInputRatchet.spec.ts.",
+  "commit": "eeba8a48d0c952a2208d7d4b444d2cdb197b8eb2",
+  "operations": {
+    "agent.delivery.get": {
+      "contract": "schema",
+      "keys": ["deliveryId"],
+      "unknownKeys": "strict"
+    },
+    "agent.finalMessage": {
+      "contract": "schema",
+      "keys": ["nodeId", "promptId", "sessionId", "turnId"],
+      "unknownKeys": "strict"
+    },
+    "agent.get": {
+      "contract": "schema",
+      "keys": ["nodeId", "sessionId"],
+      "unknownKeys": "strict"
+    },
+    "agent.history.clear": {
+      "contract": "schema",
+      "keys": ["nodeId"],
+      "unknownKeys": "strict"
+    },
+    "agent.list": {
+      "contract": "schema",
+      "keys": ["projectId", "spaceId", "spawnedByNodeId", "state"],
+      "unknownKeys": "strict",
+      "values": {
+        "state": ["exited", "idle", "unknown", "waiting", "working"]
+      }
+    },
+    "agent.listSessions": {
+      "contract": "schema",
+      "keys": ["cwd", "limit", "provider"],
+      "unknownKeys": "passthrough"
+    },
+    "agent.prompt": {
+      "contract": "schema",
+      "keys": [
+        "deliveryId",
+        "expectTurnId",
+        "nodeId",
+        "sessionId",
+        "text",
+        "timeoutMs",
+        "whenBusy"
+      ],
+      "unknownKeys": "strict",
+      "values": {
+        "whenBusy": ["refuse", "steer"]
+      }
+    },
+    "auth.issueWebSessionTicket": {
+      "contract": "schema",
+      "keys": ["redirectPath"],
+      "unknownKeys": "strip"
+    },
+    "canvas.focus": {
+      "contract": "schema",
+      "keys": ["target"],
+      "unknownKeys": "strict"
+    },
+    "endpoint.homeDirectory": {
+      "contract": "schema",
+      "keys": ["endpointId"],
+      "unknownKeys": "strip"
+    },
+    "endpoint.list": {
+      "contract": "schema",
+      "keys": []
+    },
+    "endpoint.overview.list": {
+      "contract": "legacy",
+      "keys": []
+    },
+    "endpoint.ping": {
+      "contract": "schema",
+      "keys": ["endpointId", "timeoutMs"],
+      "unknownKeys": "strip"
+    },
+    "endpoint.prepare": {
+      "contract": "schema",
+      "keys": ["endpointId", "reason", "runtimeBuild"],
+      "unknownKeys": "strip"
+    },
+    "endpoint.readDirectory": {
+      "contract": "schema",
+      "keys": ["endpointId", "path"],
+      "unknownKeys": "strip"
+    },
+    "endpoint.register": {
+      "contract": "schema",
+      "keys": ["displayName", "hostname", "port", "token"],
+      "unknownKeys": "strip"
+    },
+    "endpoint.registerManagedSsh": {
+      "contract": "schema",
+      "keys": ["displayName", "host", "port", "remotePlatform", "remotePort", "username"],
+      "unknownKeys": "strip"
+    },
+    "endpoint.remove": {
+      "contract": "schema",
+      "keys": ["endpointId", "expectedMountCount"],
+      "unknownKeys": "strip"
+    },
+    "endpoint.repair": {
+      "contract": "schema",
+      "keys": ["action", "endpointId", "runtimeBuild"],
+      "unknownKeys": "strip",
+      "values": {
+        "action": [
+          "install_runtime",
+          "repair_credentials",
+          "repair_tunnel",
+          "retry",
+          "update_runtime"
+        ]
+      }
+    },
+    "endpoint.sshConfigHosts": {
+      "contract": "schema",
+      "keys": []
+    },
+    "endpoint.updateManagedSsh": {
+      "contract": "schema",
+      "keys": [
+        "displayName",
+        "endpointId",
+        "host",
+        "port",
+        "remotePlatform",
+        "remotePort",
+        "username"
+      ],
+      "unknownKeys": "strip"
+    },
+    "filesystem.copyEntry": {
+      "contract": "schema",
+      "keys": ["sourceUri", "targetUri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.copyEntryInMount": {
+      "contract": "schema",
+      "keys": ["mountId", "sourceUri", "targetUri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.createDirectory": {
+      "contract": "schema",
+      "keys": ["uri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.createDirectoryInMount": {
+      "contract": "schema",
+      "keys": ["mountId", "uri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.deleteEntry": {
+      "contract": "schema",
+      "keys": ["recursive", "uri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.deleteEntryInMount": {
+      "contract": "schema",
+      "keys": ["mountId", "recursive", "uri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.moveEntry": {
+      "contract": "schema",
+      "keys": ["sourceUri", "targetUri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.moveEntryInMount": {
+      "contract": "schema",
+      "keys": ["mountId", "sourceUri", "targetUri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.mutationCapabilities": {
+      "contract": "legacy",
+      "keys": []
+    },
+    "filesystem.readDirectory": {
+      "contract": "schema",
+      "keys": ["maxEntries", "uri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.readDirectoryInMount": {
+      "contract": "schema",
+      "keys": ["maxEntries", "mountId", "uri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.readFileBytes": {
+      "contract": "schema",
+      "keys": ["uri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.readFileBytesInMount": {
+      "contract": "schema",
+      "keys": ["mountId", "uri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.readFileText": {
+      "contract": "schema",
+      "keys": ["maxBytes", "uri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.readFileTextInMount": {
+      "contract": "schema",
+      "keys": ["maxBytes", "mountId", "uri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.renameEntry": {
+      "contract": "schema",
+      "keys": ["sourceUri", "targetUri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.renameEntryInMount": {
+      "contract": "schema",
+      "keys": ["mountId", "sourceUri", "targetUri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.stat": {
+      "contract": "schema",
+      "keys": ["uri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.statInMount": {
+      "contract": "schema",
+      "keys": ["mountId", "uri"],
+      "unknownKeys": "strip"
+    },
+    "filesystem.writeFileText": {
+      "contract": "schema",
+      "keys": []
+    },
+    "filesystem.writeFileTextInMount": {
+      "contract": "schema",
+      "keys": ["content", "mountId", "overwrite", "uri"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.create": {
+      "contract": "schema",
+      "keys": ["branchMode", "repoPath", "worktreesRoot"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.createInMount": {
+      "contract": "schema",
+      "keys": ["branchMode", "mountId", "worktreesRootUri"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.getDefaultBranch": {
+      "contract": "schema",
+      "keys": ["repoPath"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.getDefaultBranchInMount": {
+      "contract": "schema",
+      "keys": ["mountId"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.graph": {
+      "contract": "schema",
+      "keys": ["limit", "repoPath"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.graphInMount": {
+      "contract": "schema",
+      "keys": ["limit", "mountId", "uri"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.listBranches": {
+      "contract": "schema",
+      "keys": ["repoPath"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.listBranchesInMount": {
+      "contract": "schema",
+      "keys": ["mountId"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.listWorktrees": {
+      "contract": "schema",
+      "keys": ["repoPath"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.listWorktreesInMount": {
+      "contract": "schema",
+      "keys": ["mountId"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.remove": {
+      "contract": "schema",
+      "keys": ["deleteBranch", "force", "repoPath", "worktreePath"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.removeInMount": {
+      "contract": "schema",
+      "keys": ["deleteBranch", "force", "mountId", "worktreeUri"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.renameBranch": {
+      "contract": "schema",
+      "keys": ["currentName", "nextName", "repoPath", "worktreePath"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.renameBranchInMount": {
+      "contract": "schema",
+      "keys": ["currentName", "mountId", "nextName", "worktreeUri"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.statusSummary": {
+      "contract": "schema",
+      "keys": ["repoPath"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.statusSummaryInMount": {
+      "contract": "schema",
+      "keys": ["mountId", "uri"],
+      "unknownKeys": "strip"
+    },
+    "gitWorktree.suggestNames": {
+      "contract": "schema",
+      "keys": ["cwd", "model", "provider", "spaceName", "spaceNotes", "tasks"],
+      "unknownKeys": "strip"
+    },
+    "integration.github.resolvePullRequests": {
+      "contract": "schema",
+      "keys": ["branches", "repoPath"],
+      "unknownKeys": "strip"
+    },
+    "integration.github.resolvePullRequestsInMount": {
+      "contract": "schema",
+      "keys": ["branches", "mountId"],
+      "unknownKeys": "strip"
+    },
+    "mount.create": {
+      "contract": "schema",
+      "keys": ["approve", "endpointId", "name", "projectId", "rootPath"],
+      "unknownKeys": "strip"
+    },
+    "mount.list": {
+      "contract": "schema",
+      "keys": ["projectId"],
+      "unknownKeys": "strip"
+    },
+    "mount.promote": {
+      "contract": "schema",
+      "keys": ["mountId"],
+      "unknownKeys": "strip"
+    },
+    "mount.remove": {
+      "contract": "schema",
+      "keys": ["mountId"],
+      "unknownKeys": "strip"
+    },
+    "mountTarget.resolve": {
+      "contract": "schema",
+      "keys": ["mountId"],
+      "unknownKeys": "strip"
+    },
+    "node.create": {
+      "contract": "schema",
+      "keys": ["data", "frame", "kind", "near", "projectId", "space", "spaceId", "title"],
+      "unknownKeys": "strict",
+      "values": {
+        "kind": ["agent", "note", "task", "terminal", "website"]
+      }
+    },
+    "node.delete": {
+      "contract": "schema",
+      "keys": ["nodeId"],
+      "unknownKeys": "strict"
+    },
+    "node.get": {
+      "contract": "schema",
+      "keys": ["nodeId"],
+      "unknownKeys": "strict"
+    },
+    "node.list": {
+      "contract": "schema",
+      "keys": ["kind", "projectId", "space", "spawnedByNodeId"],
+      "unknownKeys": "strict"
+    },
+    "node.managedClaudeBinding": {
+      "contract": "schema",
+      "keys": ["nodeId"],
+      "unknownKeys": "strict"
+    },
+    "node.resolveCallerSelector": {
+      "contract": "schema",
+      "keys": ["expectedCallerNodeId", "selector"],
+      "unknownKeys": "strict",
+      "values": {
+        "selector": ["@parent"]
+      }
+    },
+    "node.update": {
+      "contract": "schema",
+      "keys": ["data", "frame", "kind", "nodeId", "title"],
+      "unknownKeys": "strict",
+      "values": {
+        "kind": ["agent", "note", "task", "terminal", "website"]
+      }
+    },
+    "note.append": {
+      "contract": "schema",
+      "keys": ["nodeId", "text"],
+      "unknownKeys": "strict"
+    },
+    "note.create": {
+      "contract": "schema",
+      "keys": ["height", "spaceId", "text", "title", "width", "x", "y"],
+      "unknownKeys": "strip"
+    },
+    "plugin.command.run": {
+      "contract": "schema",
+      "keys": [
+        "commandId",
+        "context",
+        "expectedRevision",
+        "expectedRuntimeGeneration",
+        "nodeId",
+        "params",
+        "pluginId",
+        "projectId",
+        "viewId"
+      ],
+      "unknownKeys": "strict"
+    },
+    "plugin.details": {
+      "contract": "schema",
+      "keys": ["pluginId"],
+      "unknownKeys": "passthrough"
+    },
+    "plugin.discover": {
+      "contract": "schema",
+      "keys": ["query"],
+      "unknownKeys": "strict"
+    },
+    "plugin.git.apply": {
+      "contract": "schema",
+      "keys": ["candidateId"],
+      "unknownKeys": "strict"
+    },
+    "plugin.git.check": {
+      "contract": "schema",
+      "keys": ["pluginId", "ref"],
+      "unknownKeys": "strict"
+    },
+    "plugin.git.install": {
+      "contract": "schema",
+      "keys": ["build", "directory", "ref", "repository"],
+      "unknownKeys": "strict"
+    },
+    "plugin.git.update": {
+      "contract": "schema",
+      "keys": ["pluginId", "ref"],
+      "unknownKeys": "strict"
+    },
+    "plugin.host.request": {
+      "contract": "schema",
+      "keys": ["operation", "payload", "viewId"],
+      "unknownKeys": "strict"
+    },
+    "plugin.install": {
+      "contract": "schema",
+      "keys": ["directory"],
+      "unknownKeys": "passthrough"
+    },
+    "plugin.invoke": {
+      "contract": "schema",
+      "keys": ["method", "params", "viewId"],
+      "unknownKeys": "passthrough"
+    },
+    "plugin.list": {
+      "contract": "schema",
+      "keys": []
+    },
+    "plugin.preferences.get": {
+      "contract": "schema",
+      "keys": ["pluginId"],
+      "unknownKeys": "strict"
+    },
+    "plugin.preferences.set": {
+      "contract": "schema",
+      "keys": ["key", "pluginId", "value"],
+      "unknownKeys": "strict"
+    },
+    "plugin.reload": {
+      "contract": "schema",
+      "keys": ["pluginId"],
+      "unknownKeys": "passthrough"
+    },
+    "plugin.repository.details": {
+      "contract": "schema",
+      "keys": ["repository"],
+      "unknownKeys": "strict"
+    },
+    "plugin.rollback": {
+      "contract": "schema",
+      "keys": ["pluginId", "revision"],
+      "unknownKeys": "strict"
+    },
+    "plugin.setEnabled": {
+      "contract": "schema",
+      "keys": ["enabled", "pluginId"],
+      "unknownKeys": "passthrough"
+    },
+    "plugin.sidebar.items": {
+      "contract": "schema",
+      "keys": [
+        "expectedRevision",
+        "expectedRuntimeGeneration",
+        "pluginId",
+        "projectId",
+        "sectionId"
+      ],
+      "unknownKeys": "strict"
+    },
+    "plugin.skill.get": {
+      "contract": "schema",
+      "keys": ["pluginId", "skillId"],
+      "unknownKeys": "strict"
+    },
+    "plugin.source": {
+      "contract": "schema",
+      "keys": ["pluginId"],
+      "unknownKeys": "strict"
+    },
+    "plugin.storage.get": {
+      "contract": "schema",
+      "keys": ["key", "value", "viewId"],
+      "unknownKeys": "passthrough"
+    },
+    "plugin.storage.set": {
+      "contract": "schema",
+      "keys": ["key", "value", "viewId"],
+      "unknownKeys": "passthrough"
+    },
+    "plugin.uninstall": {
+      "contract": "schema",
+      "keys": ["pluginId"],
+      "unknownKeys": "passthrough"
+    },
+    "plugin.view.close": {
+      "contract": "schema",
+      "keys": ["viewId"],
+      "unknownKeys": "passthrough"
+    },
+    "plugin.view.open": {
+      "contract": "schema",
+      "keys": ["directoryPath", "nodeId", "pluginId", "preview", "workspaceId"],
+      "unknownKeys": "passthrough"
+    },
+    "plugin.view.preferences.get": {
+      "contract": "schema",
+      "keys": ["viewId"],
+      "unknownKeys": "strict"
+    },
+    "plugin.view.preferences.set": {
+      "contract": "schema",
+      "keys": ["key", "value", "viewId"],
+      "unknownKeys": "strict"
+    },
+    "plugin.view.setTitle": {
+      "contract": "schema",
+      "keys": ["title", "viewId"],
+      "unknownKeys": "passthrough"
+    },
+    "plugin.window.list": {
+      "contract": "schema",
+      "keys": ["pluginId", "projectId"],
+      "unknownKeys": "strict"
+    },
+    "plugin.window.open": {
+      "contract": "schema",
+      "keys": ["anchor", "nodeId", "pluginId", "projectId", "spaceId"],
+      "unknownKeys": "strict"
+    },
+    "project.add": {
+      "contract": "schema",
+      "keys": ["name", "path"],
+      "unknownKeys": "strip"
+    },
+    "project.list": {
+      "contract": "schema",
+      "keys": [],
+      "unknownKeys": "passthrough"
+    },
+    "pty.debugCrashHost": {
+      "contract": "legacy",
+      "keys": []
+    },
+    "pty.listProfiles": {
+      "contract": "legacy",
+      "keys": []
+    },
+    "pty.spawn": {
+      "contract": "schema",
+      "keys": [
+        "args",
+        "cols",
+        "command",
+        "cwd",
+        "env",
+        "profileId",
+        "rows",
+        "shell",
+        "workspaceId"
+      ],
+      "unknownKeys": "passthrough"
+    },
+    "pty.spawnInMount": {
+      "contract": "schema",
+      "keys": ["args", "cols", "command", "cwdUri", "env", "mountId", "profileId", "rows", "shell"],
+      "unknownKeys": "strip"
+    },
+    "session.attachAgentStateWatcher": {
+      "contract": "schema",
+      "keys": ["cwd", "launchMode", "provider", "resumeSessionId", "sessionId", "startedAtMs"],
+      "unknownKeys": "passthrough"
+    },
+    "session.cleanupUnreferenced": {
+      "contract": "schema",
+      "keys": ["sessionId"],
+      "unknownKeys": "strict"
+    },
+    "session.detachAgentStateWatcher": {
+      "contract": "schema",
+      "keys": ["sessionId"],
+      "unknownKeys": "passthrough"
+    },
+    "session.finalMessage": {
+      "contract": "schema",
+      "keys": ["nodeId", "sessionId"],
+      "unknownKeys": "strip"
+    },
+    "session.finalMessageForNode": {
+      "contract": "schema",
+      "keys": ["sessionId"],
+      "unknownKeys": "strict"
+    },
+    "session.get": {
+      "contract": "schema",
+      "keys": ["nodeId", "sessionId"],
+      "unknownKeys": "strip"
+    },
+    "session.kill": {
+      "contract": "schema",
+      "keys": ["nodeId", "sessionId"],
+      "unknownKeys": "strip"
+    },
+    "session.launchAgent": {
+      "contract": "schema",
+      "keys": [
+        "agentFullAccess",
+        "codexReuseRunningAppServer",
+        "cols",
+        "cwd",
+        "env",
+        "executablePathOverride",
+        "intent",
+        "mode",
+        "model",
+        "prompt",
+        "provider",
+        "resumeSessionId",
+        "rows",
+        "spaceId"
+      ],
+      "unknownKeys": "strip"
+    },
+    "session.launchAgentInMount": {
+      "contract": "schema",
+      "keys": [
+        "agentFullAccess",
+        "codexReuseRunningAppServer",
+        "cols",
+        "cwdUri",
+        "env",
+        "executablePathOverride",
+        "intent",
+        "mode",
+        "model",
+        "mountId",
+        "prompt",
+        "provider",
+        "resumeSessionId",
+        "rows"
+      ],
+      "unknownKeys": "passthrough"
+    },
+    "session.list": {
+      "contract": "legacy",
+      "keys": []
+    },
+    "session.prepareOrRevive": {
+      "contract": "schema",
+      "keys": ["nodeIds", "workspaceId"],
+      "unknownKeys": "passthrough"
+    },
+    "session.presentationSnapshot": {
+      "contract": "schema",
+      "keys": ["sessionId"],
+      "unknownKeys": "passthrough"
+    },
+    "session.snapshot": {
+      "contract": "schema",
+      "keys": ["sessionId"],
+      "unknownKeys": "passthrough"
+    },
+    "session.spawnTerminal": {
+      "contract": "schema",
+      "keys": ["args", "cols", "command", "rows", "runtime", "spaceId"],
+      "unknownKeys": "passthrough"
+    },
+    "session.stopNode": {
+      "contract": "schema",
+      "keys": ["nodeId", "sessionId"],
+      "unknownKeys": "passthrough"
+    },
+    "session.terminalAgentActivity.list": {
+      "contract": "schema",
+      "keys": [],
+      "unknownKeys": "strict"
+    },
+    "session.writeNode": {
+      "contract": "schema",
+      "keys": ["data", "nodeId", "sessionId"],
+      "unknownKeys": "passthrough"
+    },
+    "space.create": {
+      "contract": "schema",
+      "keys": ["directoryPath", "name", "projectId"],
+      "unknownKeys": "strip"
+    },
+    "space.createChild": {
+      "contract": "schema",
+      "keys": ["anchor", "initialNodeIds", "name", "parentSpaceId", "projectId", "rect"],
+      "unknownKeys": "strip"
+    },
+    "space.get": {
+      "contract": "schema",
+      "keys": ["spaceId"],
+      "unknownKeys": "passthrough"
+    },
+    "space.list": {
+      "contract": "schema",
+      "keys": ["projectId"],
+      "unknownKeys": "passthrough"
+    },
+    "space.update": {
+      "contract": "schema",
+      "keys": ["frame", "name", "spaceId"],
+      "unknownKeys": "strict"
+    },
+    "sync.readAgentNodePlaceholderScrollback": {
+      "contract": "schema",
+      "keys": ["nodeId"],
+      "unknownKeys": "strip"
+    },
+    "sync.readNodeScrollback": {
+      "contract": "schema",
+      "keys": ["nodeId"],
+      "unknownKeys": "strip"
+    },
+    "sync.readWorkspaceStateRaw": {
+      "contract": "schema",
+      "keys": []
+    },
+    "sync.state": {
+      "contract": "schema",
+      "keys": []
+    },
+    "sync.writeAgentNodePlaceholderScrollback": {
+      "contract": "schema",
+      "keys": ["nodeId", "scrollback"],
+      "unknownKeys": "strip"
+    },
+    "sync.writeNodeScrollback": {
+      "contract": "schema",
+      "keys": ["nodeId", "scrollback"],
+      "unknownKeys": "strip"
+    },
+    "sync.writeState": {
+      "contract": "schema",
+      "keys": ["allowEmptyWorkspaceOverwrite", "baseRevision", "state"],
+      "unknownKeys": "strip"
+    },
+    "sync.writeWorkspaceStateRaw": {
+      "contract": "schema",
+      "keys": ["raw"],
+      "unknownKeys": "strip"
+    },
+    "system.capabilities": {
+      "contract": "schema",
+      "keys": []
+    },
+    "system.homeDirectory": {
+      "contract": "legacy",
+      "keys": []
+    },
+    "system.operation.describe": {
+      "contract": "schema",
+      "keys": ["id"],
+      "unknownKeys": "strip"
+    },
+    "system.operations": {
+      "contract": "schema",
+      "keys": [],
+      "unknownKeys": "strip"
+    },
+    "system.ping": {
+      "contract": "schema",
+      "keys": []
+    },
+    "system.whoami": {
+      "contract": "schema",
+      "keys": ["includeTree"],
+      "unknownKeys": "strip"
+    },
+    "task.claim": {
+      "contract": "schema",
+      "keys": ["agentNodeId", "taskNodeId"],
+      "unknownKeys": "strict"
+    },
+    "task.release": {
+      "contract": "schema",
+      "keys": ["status", "taskNodeId"],
+      "unknownKeys": "strict",
+      "values": {
+        "status": ["ai_done", "done", "todo"]
+      }
+    },
+    "worker.config.get": {
+      "contract": "schema",
+      "keys": []
+    },
+    "worker.config.set": {
+      "contract": "schema",
+      "keys": ["expectedUpdatedAt", "value"],
+      "unknownKeys": "strip"
+    },
+    "worker.maintenance.acquire": {
+      "contract": "schema",
+      "keys": ["instanceId", "lease"],
+      "unknownKeys": "strip"
+    },
+    "worker.maintenance.activate": {
+      "contract": "schema",
+      "keys": ["instanceId", "lease"],
+      "unknownKeys": "strip"
+    },
+    "worker.maintenance.release": {
+      "contract": "schema",
+      "keys": ["instanceId", "lease"],
+      "unknownKeys": "strip"
+    },
+    "worker.maintenance.status": {
+      "contract": "legacy",
+      "keys": []
+    },
+    "worker.maintenance.stop": {
+      "contract": "schema",
+      "keys": ["instanceId", "lease"],
+      "unknownKeys": "strip"
+    },
+    "worker.shutdown": {
+      "contract": "schema",
+      "keys": []
+    },
+    "worker.webAccess.setSecurity": {
+      "contract": "schema",
+      "keys": ["expectedUpdatedAt", "value"],
+      "unknownKeys": "strip"
+    },
+    "worker.webAccess.setSettings": {
+      "contract": "schema",
+      "keys": ["expectedUpdatedAt", "value"],
+      "unknownKeys": "strip"
+    },
+    "workspace.allocateProjectPlaceholder": {
+      "contract": "schema",
+      "keys": ["projectId"],
+      "unknownKeys": "strip"
+    },
+    "workspace.approveRoot": {
+      "contract": "schema",
+      "keys": ["path"],
+      "unknownKeys": "strip"
+    },
+    "workspace.ensureDirectory": {
+      "contract": "schema",
+      "keys": ["path"],
+      "unknownKeys": "strip"
+    },
+    "worktree.archive": {
+      "contract": "schema",
+      "keys": ["deleteBranch", "force", "spaceId"],
+      "unknownKeys": "passthrough"
+    },
+    "worktree.create": {
+      "contract": "schema",
+      "keys": ["name", "spaceId"],
+      "unknownKeys": "passthrough"
+    },
+    "worktree.list": {
+      "contract": "schema",
+      "keys": ["projectId"],
+      "unknownKeys": "passthrough"
+    }
+  }
+}

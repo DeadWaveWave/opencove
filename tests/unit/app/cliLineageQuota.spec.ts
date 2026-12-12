@@ -127,7 +127,8 @@ it('shell-quotes structured recovery actions with the same agent target as the h
   }
   const action = spawnRecoveryAction(occupant)!
   expect(action.kind).toBe('stop_agent')
-  expect(action.command).toBe("opencove agent stop --node 'agent'\\''; echo unsafe'")
+  // An apostrophe and nothing else special: double quotes, the same in POSIX shells and PowerShell.
+  expect(action.command).toBe(`opencove agent stop --node "agent'; echo unsafe"`)
   expect(
     agentSpawnErrorPresentation({
       code: 'agent.spawn_concurrency_limit',

@@ -1,29 +1,68 @@
 import { NOTE_APPEND_MAX_BYTES, utf8Bytes } from '../../../noteAppend'
 import * as z from 'zod'
+import {
+  CANVAS_COORDINATE_LIMIT,
+  isInCanvasDomain,
+  lenientCanvasCoordinate,
+  lenientCanvasLength,
+} from '../canvasDomain'
 import { defineOperation } from '../defineOperation'
-import { normalizeCreateNotePayload } from '../syncStateNormalize'
+import { normalizeCreateNotePayload, normalizeOptionalFiniteNumber } from '../syncStateNormalize'
+
+/** The frame of a note whose x, y, width or height is not given (not a finite number). */
+export const NOTE_CREATE_DEFAULT_FRAME = { x: 0, y: 0, width: 360, height: 260 } as const
+
+/**
+ * Each field alone is bounded; the frame the handler stores (defaults applied) must also lie in
+ * the canvas domain, with a positive size. Non-numbers still mean "not
+ * given", as they always did.
+ */
+function refineNoteFrame(
+  payload: { x?: unknown; y?: unknown; width?: unknown; height?: unknown },
+  context: z.RefinementCtx,
+) {
+  const frame = {
+    x: normalizeOptionalFiniteNumber(payload.x) ?? NOTE_CREATE_DEFAULT_FRAME.x,
+    y: normalizeOptionalFiniteNumber(payload.y) ?? NOTE_CREATE_DEFAULT_FRAME.y,
+    width: normalizeOptionalFiniteNumber(payload.width) ?? NOTE_CREATE_DEFAULT_FRAME.width,
+    height: normalizeOptionalFiniteNumber(payload.height) ?? NOTE_CREATE_DEFAULT_FRAME.height,
+  }
+  for (const field of ['width', 'height'] as const) {
+    if (frame[field] <= 0) {
+      context.addIssue({ code: 'custom', path: [field], message: 'Must be greater than 0' })
+    }
+  }
+  if (frame.width > 0 && frame.height > 0 && !isInCanvasDomain(frame)) {
+    context.addIssue({
+      code: 'custom',
+      path: [],
+      message: `The note frame must lie inside the canvas: every edge within ±${CANVAS_COORDINATE_LIMIT}`,
+    })
+  }
+}
 export const noteCreateOperation = defineOperation({
-  input: z.object({
-    spaceId: z.string().describe('Space identifier'),
-    text: z.unknown().optional().describe('Note text as a string; other values default to null'),
-    title: z.unknown().optional().describe('Note title as a string; other values default to null'),
-    x: z
-      .unknown()
-      .optional()
-      .describe('Horizontal position as a finite number; other values default to null'),
-    y: z
-      .unknown()
-      .optional()
-      .describe('Vertical position as a finite number; other values default to null'),
-    width: z
-      .unknown()
-      .optional()
-      .describe('Note width as a finite number; other values default to null'),
-    height: z
-      .unknown()
-      .optional()
-      .describe('Note height as a finite number; other values default to null'),
-  }),
+  input: z
+    .object({
+      spaceId: z.string().describe('Space identifier'),
+      text: z.unknown().optional().describe('Note text as a string; other values default to null'),
+      title: z
+        .unknown()
+        .optional()
+        .describe('Note title as a string; other values default to null'),
+      x: lenientCanvasCoordinate()
+        .optional()
+        .describe('Horizontal position within the canvas domain; non-numbers default to null'),
+      y: lenientCanvasCoordinate()
+        .optional()
+        .describe('Vertical position within the canvas domain; non-numbers default to null'),
+      width: lenientCanvasLength()
+        .optional()
+        .describe('Note width within the canvas domain; non-numbers default to null'),
+      height: lenientCanvasLength()
+        .optional()
+        .describe('Note height within the canvas domain; non-numbers default to null'),
+    })
+    .superRefine(refineNoteFrame),
   normalize: normalizeCreateNotePayload,
   compat: 'control-surface-legacy-validation',
   legacyNormalize: normalizeCreateNotePayload,

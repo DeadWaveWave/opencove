@@ -80,3 +80,21 @@ it.each(['create', 'update'])(
     expect(JSON.parse(f.out())).toMatchObject({ appliedFrame: frame, frameAdjusted: false })
   },
 )
+
+it('a node update dry run words the frame notice as what would happen', async () => {
+  const f = identityFixture(false)
+  let stderr = ''
+  f.io.stderr.write = text => {
+    stderr += text
+  }
+  const frame = { x: 10, y: 20, width: 360, height: 260 }
+  f.values['node.update'] = { node: { ...node, kind: 'note', frame }, dryRun: true }
+  f.values['node.get'] = { node: { ...node, kind: 'note', frame } }
+  expect(
+    await run(['node', 'update', '--node', node.id, '--width', '400', '--dry-run'], f.io),
+  ).toBe(0)
+  expect(stderr).toBe(
+    `Notice: the note frame would be adjusted to ${JSON.stringify(frame)}.\n` +
+      'Dry run: would update note "Shell". Nothing was changed.\n',
+  )
+})

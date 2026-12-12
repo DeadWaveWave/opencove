@@ -48,10 +48,15 @@ export function createTerminalAgentActivityRuntime(options: {
       }),
     )
   for (const channel of options.agentHookChannels) {
-    channel.setResidentContextEnabled?.(async () => {
+    channel.setResidentContextSettings?.(async () => {
       const store = await options.getPersistenceStore?.()
       const persisted = store ? normalizePersistedAppState(await store.readAppState()) : null
-      return normalizeAgentSettings(persisted?.settings).agentResidentContext !== 'off'
+      const settings = normalizeAgentSettings(persisted?.settings)
+      if (settings.agentResidentContext === 'off') {
+        return null
+      }
+      // The primer reaches agents only, so the level it names is the setting itself.
+      return { controlLevel: settings.agentControlLevel }
     })
   }
   const invocationRegistry = new TerminalAgentInvocationRegistry()

@@ -52,6 +52,15 @@ export const worktreeCreateOperation = defineOperation({
       spaceId: z.string(),
       // Legacy optionalString maps non-strings to null.
       name: z.unknown().optional(),
+      base: z.string().nullish().describe('Branch or ref the new branch starts at; default HEAD'),
+      branch: z
+        .string()
+        .nullish()
+        .describe('Existing branch to check out instead of creating one; excludes name and base'),
+      keepSpaceName: z
+        .boolean()
+        .nullish()
+        .describe('Leave the Space name alone instead of naming it after the branch'),
     }),
     z.array(z.unknown()),
   ]),

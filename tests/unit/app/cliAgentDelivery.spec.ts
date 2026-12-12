@@ -91,6 +91,9 @@ it('wait deadline returns 124 with the last snapshot', async () => {
   const p = run(['agent', 'delivery', 'id', '--wait', '--timeout', '500ms'], f.io)
   await vi.advanceTimersByTimeAsync(500)
   expect(await p).toBe(124)
+  expect(JSON.parse(f.err()).error.message).toBe(
+    'Delivery evidence wait deadline expired after 500ms. Never resend.',
+  )
   expect(JSON.parse(f.err()).error.details.lastKnown).toMatchObject({ status: 'dispatched' })
 })
 it('delivery help distinguishes evidence collection from the agent work lifecycle', async () => {

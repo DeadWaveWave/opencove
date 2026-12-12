@@ -1,30 +1,40 @@
 import { checkTaskCallerIdentity } from './sessionGrantTaskPolicy'
 import { checkSessionGrantPrompt } from './sessionGrantPromptPolicy'
-import type { CONTROL_SURFACE_OPERATIONS } from '../../../../shared/contracts/controlSurface/operations'
+import type { AgentControlLevel } from '../../../../contexts/settings/domain'
 import {
   checkSessionGrantLaunch,
+  SESSION_GRANT_CONTROL_LEVEL_PATH,
   SESSION_GRANT_FULL_ACCESS_PATH,
   SESSION_GRANT_LAUNCH_REJECTED_FIELDS,
 } from './sessionGrantLaunchPolicy'
+import {
+  OPERATION_CLASSES,
+  servedToAppOnly,
+  type OperationClass,
+  type OperationId,
+} from './operationClasses'
 import type { SessionGrant } from './sessionGrantRegistry'
-export type OperationId = (typeof CONTROL_SURFACE_OPERATIONS)[number]['id']
+export type { OperationId } from './operationClasses'
 export type GrantCheckDeps = {
   readonly grant: SessionGrant
   readonly wirePayload: unknown
   readonly operationId: string
 }
+/** Who can make the call instead, when a grant cannot: an Operator-level agent, a person, or nobody. */
+export type GrantDenialRequirement = 'operator_level' | 'person' | 'opencove'
+type ConstrainedRule = {
+  access: 'constrained'
+  reason: string
+  rejectedFields: Readonly<Record<string, string>>
+  check: (payload: unknown, deps: GrantCheckDeps) => void
+}
 export type GrantRule =
   | { access: 'allow' }
-  | { access: 'deny'; reason: string }
-  | {
-      access: 'constrained'
-      reason: string
-      rejectedFields: Readonly<Record<string, string>>
-      check: (payload: unknown, deps: GrantCheckDeps) => void
-    }
-export const SESSION_GRANT_POLICY_VERSION = 's1d-v5'
+  | { access: 'deny'; reason: string; requires?: GrantDenialRequirement }
+  | ConstrainedRule
+
+export const SESSION_GRANT_POLICY_VERSION = 's2-v1'
 const allow = { access: 'allow' } as const
-const deny = (reason: string): GrantRule => ({ access: 'deny', reason })
 const launch = {
   access: 'constrained',
   reason:
@@ -39,101 +49,74 @@ const runtime = {
   rejectedFields: {},
   check: () => {},
 } as const
-const nodeCreate = {
-  access: 'constrained',
-  reason:
-    'agent and terminal creation requires a current local canvas session, depth at most 3 and at most 6 live descendants per tree',
-  rejectedFields: {},
-  check: () => {},
-} as const
-const settingsReason = `only the user can change settings; agent permissions are in ${SESSION_GRANT_FULL_ACCESS_PATH}`
 
-// Each entry is a deliberate authority decision. New operations require explicit review.
-// Project isolation is a separate policy boundary, planned for S1b.
-export const SESSION_GRANT_POLICY = {
-  'agent.delivery.get': allow,
-  'agent.finalMessage': allow,
-  'agent.get': allow,
-  'agent.history.clear': allow,
-  'agent.list': allow,
-  'agent.listSessions': allow,
+/**
+ * Per-operation constraints on top of the class decision. They apply at every level; an
+ * operation listed here is still refused when its class is unavailable at the caller's level.
+ */
+const SESSION_GRANT_CONSTRAINTS = {
   'agent.prompt': {
     access: 'constrained',
     reason: 'agent terminals can send messages but cannot run provider commands',
     rejectedFields: {},
     check: checkSessionGrantPrompt,
   },
-  'auth.issueWebSessionTicket': deny('this action requires a human decision in OpenCove'),
-  'canvas.focus': allow,
-  'endpoint.homeDirectory': allow,
-  'endpoint.list': allow,
-  'endpoint.overview.list': allow,
-  'endpoint.ping': allow,
-  'endpoint.prepare': deny('this action requires a human decision in OpenCove'),
-  'endpoint.readDirectory': deny('this action requires a human decision in OpenCove'),
-  'endpoint.register': deny('this action requires a human decision in OpenCove'),
-  'endpoint.registerManagedSsh': deny('this action requires a human decision in OpenCove'),
-  'endpoint.remove': deny('this action requires a human decision in OpenCove'),
-  'endpoint.repair': deny('this action requires a human decision in OpenCove'),
-  'endpoint.sshConfigHosts': allow,
-  'endpoint.updateManagedSsh': deny('this action requires a human decision in OpenCove'),
-  'filesystem.copyEntry': allow,
-  'filesystem.copyEntryInMount': allow,
-  'filesystem.createDirectory': allow,
-  'filesystem.createDirectoryInMount': allow,
-  'filesystem.deleteEntry': allow,
-  'filesystem.deleteEntryInMount': allow,
-  'filesystem.moveEntry': allow,
-  'filesystem.moveEntryInMount': allow,
-  'filesystem.mutationCapabilities': allow,
-  'filesystem.readDirectory': allow,
-  'filesystem.readDirectoryInMount': allow,
-  'filesystem.readFileBytes': allow,
-  'filesystem.readFileBytesInMount': allow,
-  'filesystem.readFileText': allow,
-  'filesystem.readFileTextInMount': allow,
-  'filesystem.renameEntry': allow,
-  'filesystem.renameEntryInMount': allow,
-  'filesystem.stat': allow,
-  'filesystem.statInMount': allow,
-  'filesystem.writeFileText': allow,
-  'filesystem.writeFileTextInMount': allow,
-  'gitWorktree.create': allow,
-  'gitWorktree.createInMount': allow,
-  'gitWorktree.getDefaultBranch': allow,
-  'gitWorktree.getDefaultBranchInMount': allow,
-  'gitWorktree.graph': allow,
-  'gitWorktree.graphInMount': allow,
-  'gitWorktree.listBranches': allow,
-  'gitWorktree.listBranchesInMount': allow,
-  'gitWorktree.listWorktrees': allow,
-  'gitWorktree.listWorktreesInMount': allow,
-  'gitWorktree.remove': allow,
-  'gitWorktree.removeInMount': allow,
-  'gitWorktree.renameBranch': allow,
-  'gitWorktree.renameBranchInMount': allow,
-  'gitWorktree.statusSummary': allow,
-  'gitWorktree.statusSummaryInMount': allow,
-  'gitWorktree.suggestNames': allow,
-  'integration.github.resolvePullRequests': allow,
-  'integration.github.resolvePullRequestsInMount': allow,
-  'mount.create': deny('this action requires a human decision in OpenCove'),
-  'mount.list': allow,
-  'mount.promote': deny('this action requires a human decision in OpenCove'),
-  'mount.remove': deny('this action requires a human decision in OpenCove'),
-  'mountTarget.resolve': allow,
-  'node.create': nodeCreate,
-  'node.delete': allow,
-  'node.get': allow,
-  'node.managedClaudeBinding': allow,
-  'node.list': allow,
-  'node.resolveCallerSelector': allow,
-  'node.update': allow,
-  'note.create': allow,
+  'agent.reload': {
+    access: 'constrained',
+    reason:
+      'reload only agents your own creation tree started (any agent at the Operator level, or from a terminal the user opened); your own agent only with includingSelf',
+    rejectedFields: {},
+    // The lineage check needs the durable creation records, so the handler enforces it.
+    check: () => {},
+  },
+  'node.delete': {
+    access: 'constrained',
+    reason:
+      'closing a window ends its running session only when your own creation tree started it (any at the Operator level, or from a terminal the user opened); your own node only with includingSelf',
+    rejectedFields: {},
+    // The lineage and live-session checks need durable records, so the use case enforces them.
+    check: () => {},
+  },
+  'space.archive': {
+    access: 'constrained',
+    reason:
+      'archiving ends running sessions only when your own creation tree started them (any at the Operator level, or from a terminal the user opened); a Space holding your own node only with includingSelf',
+    rejectedFields: {},
+    check: () => {},
+  },
+  'session.stopNode': {
+    access: 'constrained',
+    reason:
+      'stop only sessions your own creation tree started (any session at the Operator level, or from a terminal the user opened)',
+    rejectedFields: {},
+    check: () => {},
+  },
+  'session.kill': {
+    access: 'constrained',
+    reason:
+      'stop only sessions your own creation tree started (any session at the Operator level, or from a terminal the user opened)',
+    rejectedFields: {},
+    check: () => {},
+  },
+  'node.create': {
+    access: 'constrained',
+    reason:
+      'agent and terminal creation requires a current local canvas session, depth at most 3 and at most 6 live descendants per tree',
+    rejectedFields: {},
+    check: () => {},
+  },
   'note.append': {
     access: 'constrained',
     reason: 'append text only to notes in your project',
     rejectedFields: {},
+    check: () => {},
+  },
+  'terminal.send': {
+    access: 'constrained',
+    reason:
+      'types only into running plain terminals created by your own creation tree; send messages to agents with opencove agent prompt',
+    rejectedFields: {},
+    // The lineage check needs the durable creation records, so the handler enforces it.
     check: () => {},
   },
   'task.claim': {
@@ -150,112 +133,108 @@ export const SESSION_GRANT_POLICY = {
     rejectedFields: {},
     check: () => {},
   },
-  'plugin.command.run': deny(
-    'plugin code runs with plugin authority and requires a human decision',
-  ),
-  'plugin.details': allow,
-  'plugin.discover': deny('this action requires a human decision in OpenCove'),
-  'plugin.git.apply': deny('this action requires a human decision in OpenCove'),
-  'plugin.git.check': deny('this action requires a human decision in OpenCove'),
-  'plugin.git.install': deny('this action requires a human decision in OpenCove'),
-  'plugin.git.update': deny('this action requires a human decision in OpenCove'),
-  'plugin.host.request': deny(
-    'plugin code runs with plugin authority and requires a human decision',
-  ),
-  'plugin.install': deny('this action requires a human decision in OpenCove'),
-  'plugin.invoke': deny('plugin code runs with plugin authority and requires a human decision'),
-  'plugin.list': allow,
-  'plugin.preferences.get': allow,
-  'plugin.preferences.set': deny('installation-wide plugin settings belong to the user'),
-  'plugin.reload': deny('this action requires a human decision in OpenCove'),
-  'plugin.repository.details': deny('this action requires a human decision in OpenCove'),
-  'plugin.rollback': deny('this action requires a human decision in OpenCove'),
-  'plugin.setEnabled': deny('this action requires a human decision in OpenCove'),
-  'plugin.sidebar.items': deny(
-    'plugin code runs with plugin authority and requires a human decision',
-  ),
-  'plugin.skill.get': allow,
-  'plugin.source': allow,
-  'plugin.storage.get': allow,
-  'plugin.storage.set': deny('installation-wide plugin settings belong to the user'),
-  'plugin.uninstall': deny('this action requires a human decision in OpenCove'),
-  'plugin.view.close': allow,
-  'plugin.view.open': deny('opening a plugin view can execute plugin code with plugin authority'),
-  'plugin.view.preferences.get': allow,
-  'plugin.view.preferences.set': deny('installation-wide plugin settings belong to the user'),
-  'plugin.view.setTitle': allow,
-  'plugin.window.list': allow,
-  'plugin.window.open': deny(
-    'opening a plugin window can execute plugin code with plugin authority',
-  ),
-  'project.add': deny('this action requires a human decision in OpenCove'),
-  'project.list': allow,
-  'pty.debugCrashHost': deny('this action requires a human decision in OpenCove'),
-  'pty.listProfiles': allow,
   'pty.spawn': runtime,
   'pty.spawnInMount': runtime,
-  'session.attachAgentStateWatcher': deny('agent observation is managed by OpenCove'),
-  'session.detachAgentStateWatcher': deny('agent observation is managed by OpenCove'),
-  'session.finalMessage': allow,
-  'session.finalMessageForNode': allow,
-  'session.cleanupUnreferenced': deny('this action requires a human decision in OpenCove'),
-  'session.get': allow,
-  'session.kill': allow,
   'session.launchAgent': launch,
   'session.launchAgentInMount': launch,
-  'session.list': allow,
-  'session.prepareOrRevive': deny('session recovery is managed by OpenCove'),
-  'session.presentationSnapshot': allow,
-  'session.snapshot': allow,
   'session.spawnTerminal': runtime,
-  'session.stopNode': allow,
-  'session.terminalAgentActivity.list': allow,
-  'session.writeNode': deny(
-    'send messages with opencove agent prompt; only the user can answer permission prompts and dialogs in OpenCove',
-  ),
-  'space.create': allow,
-  'space.createChild': allow,
-  'space.get': allow,
-  'space.list': allow,
-  'space.update': allow,
-  'sync.readAgentNodePlaceholderScrollback': allow,
-  'sync.readNodeScrollback': allow,
-  'sync.readWorkspaceStateRaw': deny('it exposes private settings and credentials'),
-  'sync.state': deny('it exposes private settings and credentials'),
-  'sync.writeAgentNodePlaceholderScrollback': deny('saved agent history is managed by OpenCove'),
-  'sync.writeNodeScrollback': deny('saved terminal history is managed by OpenCove'),
-  'sync.writeState': deny(settingsReason),
-  'sync.writeWorkspaceStateRaw': deny(settingsReason),
-  'system.capabilities': allow,
-  'system.homeDirectory': allow,
-  'system.operation.describe': allow,
-  'system.operations': allow,
-  'system.ping': allow,
-  'system.whoami': allow,
-  'worker.config.get': deny('this action requires a human decision in OpenCove'),
-  'worker.config.set': deny('this action requires a human decision in OpenCove'),
-  'worker.maintenance.acquire': deny('this action requires a human decision in OpenCove'),
-  'worker.maintenance.activate': deny('this action requires a human decision in OpenCove'),
-  'worker.maintenance.release': deny('this action requires a human decision in OpenCove'),
-  'worker.maintenance.status': deny('this action requires a human decision in OpenCove'),
-  'worker.maintenance.stop': deny('this action requires a human decision in OpenCove'),
-  'worker.shutdown': deny('only the user can stop the Worker'),
-  'worker.webAccess.setSecurity': deny('this action requires a human decision in OpenCove'),
-  'worker.webAccess.setSettings': deny('this action requires a human decision in OpenCove'),
-  'workspace.allocateProjectPlaceholder': deny(
-    'approving new project roots requires a human decision',
-  ),
-  'workspace.approveRoot': deny('this action requires a human decision in OpenCove'),
-  'workspace.ensureDirectory': deny(
-    'project directory setup is managed by OpenCove; use opencove fs for approved files',
-  ),
-  'worktree.archive': allow,
-  'worktree.create': allow,
-  'worktree.list': allow,
-} satisfies Record<OperationId, GrantRule>
+} as const satisfies Partial<Record<OperationId, ConstrainedRule>>
 
-export function sessionGrantRule(id: string): GrantRule {
-  return Object.hasOwn(SESSION_GRANT_POLICY, id)
-    ? SESSION_GRANT_POLICY[id as OperationId]
-    : deny('use opencove api ops to find an available operation')
+/**
+ * The classes each level may call. The Operator level has every class a person has; `internal`
+ * and the Worker's own runtime are never available to a grant.
+ */
+const LEVEL_CLASSES: Record<AgentControlLevel, ReadonlySet<OperationClass>> = {
+  collaborator: new Set(['read', 'canvas', 'runtime', 'coordinate']),
+  operator: new Set(['read', 'canvas', 'runtime', 'coordinate', 'configure', 'human']),
+}
+
+const settingsReason = `OpenCove's windows write this state; settings change through the settings operations, and agent permissions are in ${SESSION_GRANT_FULL_ACCESS_PATH}`
+const pluginViewReason =
+  'plugin code runs with plugin authority; only an open plugin view calls this'
+/** Why OpenCove keeps each internal operation to itself. */
+const INTERNAL_REASONS: Partial<Record<OperationId, string>> = {
+  'agent.reload.claim': 'only the OpenCove window that performs a reload claims its request',
+  'plugin.host.request': pluginViewReason,
+  'plugin.invoke': pluginViewReason,
+  'plugin.sidebar.items': pluginViewReason,
+  'plugin.view.open':
+    'only an OpenCove window mounts a plugin view, and a preview view starts plugin code; agents open a plugin window with opencove plugin open',
+  'session.attachAgentStateWatcher': 'agent observation is managed by OpenCove',
+  'session.detachAgentStateWatcher': 'agent observation is managed by OpenCove',
+  'session.prepareOrRevive': 'session recovery is managed by OpenCove',
+  'sync.readWorkspaceStateRaw': 'it exposes private settings and credentials',
+  'sync.state': 'it exposes private settings and credentials',
+  'sync.writeAgentNodePlaceholderScrollback': 'saved agent history is managed by OpenCove',
+  'sync.writeNodeScrollback': 'saved terminal history is managed by OpenCove',
+  'sync.writeState': settingsReason,
+  'sync.writeWorkspaceStateRaw': settingsReason,
+  'workspace.ensureDirectory':
+    'project directory setup is managed by OpenCove; use opencove fs for approved files',
+}
+
+function classDenial(id: OperationId, operationClass: OperationClass): GrantRule {
+  switch (operationClass) {
+    case 'configure':
+    case 'human':
+      return {
+        access: 'deny',
+        requires: 'operator_level',
+        reason: `it needs the Operator agent control level; a person can turn it on in ${SESSION_GRANT_CONTROL_LEVEL_PATH}`,
+      }
+    default:
+      return {
+        access: 'deny',
+        requires: 'opencove',
+        reason: INTERNAL_REASONS[id] ?? 'OpenCove manages this itself; no command needs it',
+      }
+  }
+}
+
+/**
+ * The Worker's own runtime is refused at every level. Raising the level would not help, so the
+ * refusal names where a person manages it instead of the level.
+ */
+const WORKER_RUNTIME_DENIAL: GrantRule = {
+  access: 'deny',
+  requires: 'person',
+  reason:
+    "the Worker's own runtime (its configuration, shutdown, Browser Access and web session tickets) stays outside every agent control level; a person manages it in Settings → Worker",
+}
+
+function deriveRule(id: OperationId, level: AgentControlLevel): GrantRule {
+  const operationClass = OPERATION_CLASSES[id]
+  if (operationClass !== 'internal' && servedToAppOnly(id)) {
+    return WORKER_RUNTIME_DENIAL
+  }
+  if (!LEVEL_CLASSES[level].has(operationClass)) {
+    return classDenial(id, operationClass)
+  }
+  return Object.hasOwn(SESSION_GRANT_CONSTRAINTS, id)
+    ? SESSION_GRANT_CONSTRAINTS[id as keyof typeof SESSION_GRANT_CONSTRAINTS]
+    : allow
+}
+function derivePolicy(level: AgentControlLevel): Record<OperationId, GrantRule> {
+  const ids = Object.keys(OPERATION_CLASSES) as OperationId[]
+  return Object.fromEntries(ids.map(id => [id, deriveRule(id, level)])) as Record<
+    OperationId,
+    GrantRule
+  >
+}
+
+// Derived from operation class, level and the constraints above: no row is decided by hand.
+// The collaborator table is the pre-level policy, pinned decision by decision in
+// tests/contract/controlSurface/sessionGrantLevels.collaborator.spec.ts.
+export const SESSION_GRANT_POLICY = derivePolicy('collaborator')
+const OPERATOR_GRANT_POLICY = derivePolicy('operator')
+
+export function sessionGrantRule(id: string, level: AgentControlLevel = 'collaborator'): GrantRule {
+  const policy = level === 'operator' ? OPERATOR_GRANT_POLICY : SESSION_GRANT_POLICY
+  return Object.hasOwn(policy, id)
+    ? policy[id as OperationId]
+    : {
+        access: 'deny',
+        requires: 'opencove',
+        reason: 'use opencove api ops to find an available operation',
+      }
 }

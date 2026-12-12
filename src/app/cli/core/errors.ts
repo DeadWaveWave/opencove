@@ -1,24 +1,105 @@
-import { candidateText, errorCandidates, errorRetryable } from './errorPresentation'
+import {
+  candidateText,
+  errorCandidates,
+  errorRetryable,
+  presentedError,
+  rememberWorkerRetryable,
+  safeTerminalText,
+} from './errorPresentation'
 import type { CliIo } from './io'
+import { shellFlavour } from './shellFlavour'
+import type { ShellFlavour } from '../../../shared/utils/shellCommand'
 import type { OptionSpec } from './command'
+import { visibleText } from './visibleText'
+/**
+ * The error envelope carries exactly one retryable flag, at the top level (errorRetryable).
+ * A Worker descriptor may still put its own retryable in details for the Desktop renderer;
+ * every CliError drops it on construction and assignment, so no envelope can contradict itself,
+ * and remembers a Worker "true" so the top-level flag can never deny it.
+ */
+function withoutRetryable(details: unknown): unknown {
+  if (
+    !details ||
+    typeof details !== 'object' ||
+    Array.isArray(details) ||
+    !('retryable' in details)
+  ) {
+    return details
+  }
+  const rest = { ...(details as Record<string, unknown>) }
+  delete rest.retryable
+  return rememberWorkerRetryable(rest, (details as Record<string, unknown>).retryable === true)
+}
 export class CliError extends Error {
+  #details: unknown
+  /** Complete commands the caller can run as written; shown after the hint. */
+  next?: readonly string[]
   constructor(
     public code: string,
     public exitCode: number,
     message: string,
     public hint?: string,
-    public details?: unknown,
+    details?: unknown,
     public debugMessage?: string,
+    next?: readonly string[],
   ) {
     super(message)
+    this.details = details
+    if (next?.length) {
+      this.next = next
+    }
+  }
+  get details(): unknown {
+    return this.#details
+  }
+  set details(value: unknown) {
+    this.#details = withoutRetryable(value)
   }
 }
-export function usage(message: string, hint?: string): never {
-  throw new CliError('cli.usage', 2, message, hint)
+/**
+ * The same refusal in friendlier words: code, exit code, details (with the Worker's retryable),
+ * debugMessage and next survive unless the caller passes its own hint or next.
+ */
+export function withMessage(
+  error: CliError,
+  message: string,
+  hint?: string,
+  next?: readonly string[],
+): CliError {
+  return new CliError(
+    error.code,
+    error.exitCode,
+    message,
+    hint,
+    error.details,
+    error.debugMessage,
+    next ?? error.next,
+  )
+}
+export function usage(message: string, hint?: string, next?: readonly string[]): never {
+  throw new CliError('cli.usage', 2, message, hint, undefined, undefined, next)
+}
+/** The single producer of the public error envelope (stderr JSON and batch entries). */
+export function errorEnvelope(
+  error: CliError,
+  safeToRepeat = true,
+  flavour: ShellFlavour = 'posix',
+) {
+  const candidates = errorCandidates(error)
+  const { hint, next, details } = presentedError(error, flavour)
+  return {
+    code: error.code,
+    retryable: errorRetryable(error, safeToRepeat),
+    ...(candidates ? { candidates } : {}),
+    message: error.message,
+    hint,
+    ...(next ? { next } : {}),
+    details,
+    ...(error.debugMessage ? { debugMessage: error.debugMessage } : {}),
+  }
 }
 export function printError(io: CliIo, error: CliError, json: boolean, safeToRepeat = true) {
   const candidates = errorCandidates(error)
-  const retryable = errorRetryable(error, safeToRepeat)
   const profiles =
     error.details &&
     typeof error.details === 'object' &&
@@ -26,7 +107,9 @@ export function printError(io: CliIo, error: CliError, json: boolean, safeToRepe
     Array.isArray(error.details.profiles)
       ? error.details.profiles
       : []
-  const searched = profiles.length ? `  searched profiles: ${profiles.join(', ')}\n` : ''
+  const searched = profiles.length
+    ? `  searched profiles: ${profiles.map(safeTerminalText).join(', ')}\n`
+    : ''
   const flags =
     error.details && typeof error.details === 'object'
       ? (error.details as Record<string, unknown>)
@@ -39,10 +122,21 @@ export function printError(io: CliIo, error: CliError, json: boolean, safeToRepe
         ? '  delivery outcome: unknown.\n'
         : ''
   const lastKnown = flags.lastKnown ? `  lastKnown: ${JSON.stringify(flags.lastKnown)}\n` : ''
+  const flavour = shellFlavour(io.env)
+  const presented = presentedError(error, flavour)
+  const next = (presented.next ?? [])
+    .map(command => `  next: ${safeTerminalText(command)}\n`)
+    .join('')
+  // One error is one block of lines the CLI started. The message is one line, and a hint that
+  // continues (its own `Run:` list) continues indented under `hint:`, so no title, path or Worker
+  // sentence inside either can begin a line that reads as `next:` or as another error.
+  const hint = presented.hint
+    ? `  hint: ${visibleText(presented.hint, { keepLines: true }).replaceAll('\n', '\n    ')}\n`
+    : ''
   io.stderr.write(
     io.stderr.isTTY && !json
-      ? `error[${error.code}]: ${error.message}\n${searched}${dispatch}${lastKnown}${candidateText(candidates)}${error.hint ? `  hint: ${error.hint}\n` : ''}`
-      : `${JSON.stringify({ error: { code: error.code, retryable, ...(candidates ? { candidates } : {}), message: error.message, hint: error.hint, details: error.details, ...(error.debugMessage ? { debugMessage: error.debugMessage } : {}) } })}\n`,
+      ? `error[${error.code}]: ${visibleText(error.message)}\n${searched}${dispatch}${lastKnown}${candidateText(candidates)}${hint}${next}`
+      : `${JSON.stringify({ error: errorEnvelope(error, safeToRepeat, flavour) })}\n`,
   )
 }
 

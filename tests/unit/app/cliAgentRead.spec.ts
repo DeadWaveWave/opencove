@@ -56,6 +56,11 @@ it.each([false, true])('prefers hook text even with stdout TTY=%s', async tty =>
     { id: 'agent.finalMessage', kind: 'query', payload: { nodeId: node.id } },
   ])
 })
+it('-o text prints the same reply text as the default form', async () => {
+  const f = fixture()
+  expect(await run([...args, '-o', 'text'], f.io)).toBe(0)
+  expect(f.out()).toBe(hook.message + '\n')
+})
 it.each(['', ' \n', 'Done\n'])(
   'preserves present hook content %j without fallback',
   async message => {

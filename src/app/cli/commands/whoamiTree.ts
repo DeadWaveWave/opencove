@@ -2,12 +2,19 @@ import type { AgentRunSnapshot } from '../../../shared/contracts/dto/agentRunSta
 import { spawnRecoveryAction } from '../../../shared/errors/agentSpawnError'
 import type { CommandContext, TextOutputContext } from '../core/command'
 import type { CallerIdentity } from '../core/identity'
-import { callerIdentity, identityText, lineageQuotaSummary } from '../core/identity'
+import { callerAccess, callerIdentity, identityText, lineageQuotaSummary } from '../core/identity'
 import { CliError } from '../core/errors'
 import { safeTerminalText } from '../core/errorPresentation'
 import { shellWord } from '../core/shellWord'
 
+/** whoami's result: the identity, what its level allows, and with --tree the occupants. */
 export async function whoamiTree(ctx: CommandContext) {
+  const result = await identityWithTree(ctx)
+  const access = callerAccess(result)
+  return access ? { ...result, access } : result
+}
+
+async function identityWithTree(ctx: CommandContext) {
   const identity = ctx.options.tree
     ? callerIdentity(await ctx.invoke('system.whoami', { includeTree: true }), true)
     : await ctx.whoami()
@@ -30,7 +37,7 @@ export async function whoamiTree(ctx: CommandContext) {
       'cli.unsupported',
       5,
       'This Worker cannot show the occupants of your agent tree.',
-      'Update OpenCove and its Worker, then run opencove whoami --tree again.',
+      'Update OpenCove and its Worker, then run whoami --tree again.',
       { identity },
     )
   }
@@ -82,12 +89,18 @@ type TreeIdentity = CallerIdentity & {
   }
 }
 
+/** The command that closes a window holding a slot in the tree, per kind: its own stop verb. */
+const STOP_COMMAND: Record<string, string | undefined> = {
+  agent: 'opencove agent stop',
+  terminal: 'opencove terminal stop',
+}
+
+/** One complete command that frees the occupant's slot: its own kind's stop verb. */
 function treeRecoveryCommand(row: NonNullable<TreeIdentity['tree']>['occupants'][number]) {
-  const command = row.actions.map(action => action.command).join('; ')
-  if (row.kind !== 'terminal') {
-    return command
-  }
-  return `opencove node get --node ${shellWord(row.nodeId)} --fields sessionId; then opencove session kill --session <sessionId>`
+  const stop = STOP_COMMAND[row.kind]
+  return stop
+    ? `${stop} --node ${shellWord(row.nodeId)}`
+    : row.actions.map(action => action.command).join('; ')
 }
 
 export function whoamiTreeText(value: unknown, context: TextOutputContext) {

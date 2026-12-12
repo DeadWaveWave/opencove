@@ -170,16 +170,21 @@ export async function invoke(
             : target?.entity && targetAction
               ? `${target.entity} ${JSON.stringify(Object.values(targetDetails)[0])} ${targetAction}`
               : error.code === 'common.invalid_input'
-                ? inputErrorMessage(request.id, error.debugMessage)
-                : (error.debugMessage ?? error.code ?? 'Operation failed')),
+                ? // A refusal with its own reason is already a full sentence for the caller.
+                  typeof error.details?.reason === 'string' && error.debugMessage
+                  ? error.debugMessage
+                  : inputErrorMessage(request.id, error.debugMessage)
+                : // Never print a bare code: every AppErrorCode has a sentence.
+                  (error.debugMessage ??
+                  (error.code ? formatAppErrorMessage(error) : 'Operation failed'))),
         claim?.hint ??
           spawn?.hint ??
           (prompt
             ? (promptError?.hint ?? promptUnknownRecovery)
             : error.code === 'common.approved_path_required'
-              ? 'Run "opencove mount list --project <id>" to see approved roots.'
+              ? 'Use a path inside an approved root; the project mount list shows them.'
               : target
-                ? `Run "${target.listCommand}" to find available targets.`
+                ? 'List the available targets with the next command.'
                 : undefined),
         prompt && !attemptsKnown
           ? { ...error.details, deliveryOutcome: 'unknown' }
@@ -187,6 +192,11 @@ export async function invoke(
             ? { ...error.details, ...targetDetails }
             : error.details,
         prompt ? error.debugMessage : undefined,
+        !prompt && target
+          ? [target.listCommand]
+          : error.code === 'common.approved_path_required'
+            ? ['opencove mount list']
+            : undefined,
       )
     }
     if (!response.ok || result?.ok !== true || (prompt && !isPromptDeliveryResult(result.value))) {

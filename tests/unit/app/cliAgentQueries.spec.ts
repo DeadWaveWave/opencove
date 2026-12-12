@@ -51,6 +51,14 @@ function fixture(inside = false) {
   f.values['session.finalMessage'] = finalMessage
   return { ...f, streams: stream.streams }
 }
+/** agent list names the Space it covered; the fixture has no agent elsewhere. */
+const spaceScope = {
+  scope: {
+    project: { id: who.projectId, name: 'Project' },
+    space: { id: who.spaceId, name: 'Main' },
+  },
+  elsewhere: 0,
+}
 it('lists titles and defaults to the caller space, preserving the cursor envelope', async () => {
   const f = fixture(true)
   expect(await run(['agent', 'list', '--state', 'working'], f.io)).toBe(0)
@@ -61,6 +69,7 @@ it('lists titles and defaults to the caller space, preserving the cursor envelop
   expect(JSON.parse(f.out())).toEqual({
     epoch: 'e',
     seq: 5,
+    ...spaceScope,
     agents: [{ ...snapshot, title: 'Shell', taskNodeId: null }],
   })
   expect(f.out()).toMatchSnapshot()
@@ -69,6 +78,29 @@ it('renders a golden table with all required columns', async () => {
   const f = fixture()
   expect(await run(['agent', 'list', '-o', 'table'], f.io)).toBe(0)
   expect(f.out()).toMatchSnapshot()
+})
+it('separates an agent that finished a turn from one that never ran in the table', async () => {
+  const f = fixture()
+  f.values['agent.list'] = {
+    epoch: 'e',
+    seq: 5,
+    agents: [
+      { ...snapshot, state: 'idle', turn: null },
+      {
+        ...snapshot,
+        nodeId: 'node-654321',
+        state: 'idle',
+        turn: null,
+        lastEndedTurn: { id: 'turn-1', outcome: 'completed', endedAt: 20 },
+      },
+    ],
+  }
+  expect(await run(['agent', 'list', '-o', 'table'], f.io)).toBe(0)
+  const [header, never, finished] = f.out().split('\n')
+  expect(header).toMatch(/\bLASTTURN\b/)
+  const column = header.indexOf('LASTTURN')
+  expect(never.slice(column).trim()).not.toMatch(/^completed/)
+  expect(finished.slice(column)).toMatch(/^completed/)
 })
 it('projects agent list fields and accepts explicit space selectors', async () => {
   const f = fixture()
@@ -82,6 +114,7 @@ it('projects agent list fields and accepts explicit space selectors', async () =
   expect(JSON.parse(f.out())).toEqual({
     epoch: 'e',
     seq: 5,
+    ...spaceScope,
     agents: [{ nodeId: node.id, title: 'Shell', turn: { startedAt: 10 } }],
   })
 })
@@ -166,7 +199,7 @@ it.each(['session.transcript_not_ready', 'session.not_found'])(
     expect(f.out()).toBe('')
     expect(f.error()).toMatchObject({
       code,
-      hint: expect.stringMatching(/agent wait|start or resume/),
+      hint: expect.stringMatching(/idle|start or resume/),
     })
     expect(f.error()).toMatchSnapshot()
   },
@@ -210,6 +243,7 @@ it('wait timeout exits 124 with lastKnown on stderr and no stdout', async () => 
   expect(f.out()).toBe('')
   expect(f.error()).toMatchObject({
     code: 'agent.wait_timeout',
+    message: 'Timed out after 250ms waiting for agents.',
     details: { lastKnown: { agents: [snapshot] } },
   })
 })
@@ -219,7 +253,6 @@ it.each([
   ['agent', 'wait', '--node', 'x', '--until', 'idle', '--any', '--all'],
   ['agent', 'wait', '--node', 'x', '--until', 'idle', '--timeout', '0.5ms'],
   ['agent', 'wait', '--until', 'idle'],
-  ['agent', 'wait', '--node', 'x'],
   ['agent', 'wait', '--node', 'x', '--turn', 'a', '--until', 'idle'],
   ['agent', 'wait', '--node', 'x', '--turn', 'a', '--any'],
   ['agent', 'wait', '--node', 'x', '--node', 'y', '--turn', 'a'],
@@ -247,6 +280,14 @@ it('prints final wait snapshots with a projectable ended outcome', async () => {
   f.values['agent.list'] = { epoch: 'e', seq: 5, agents: [f.values['agent.get']] }
   expect(await run(['agent', 'wait', '--node', 'Shell', '--until', 'idle'], f.io)).toBe(0)
   expect(f.out()).toMatchSnapshot()
+})
+
+it('waits for idle when neither --turn nor --until is given', async () => {
+  const f = fixture()
+  f.values['agent.get'] = { ...snapshot, state: 'idle', turn: null }
+  f.values['agent.list'] = { epoch: 'e', seq: 5, agents: [f.values['agent.get']] }
+  expect(await run(['agent', 'wait', '--node', 'Shell'], f.io)).toBe(0)
+  expect(JSON.parse(f.out())).toMatchObject({ until: 'idle', agents: [{ state: 'idle' }] })
 })
 
 it('re-baselines through uncached CLI queries and closes the SSE body on resync', async () => {

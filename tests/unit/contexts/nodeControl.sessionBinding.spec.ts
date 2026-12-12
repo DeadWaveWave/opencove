@@ -18,6 +18,7 @@ describe('node control agent session binding', () => {
       }
       const locatorDeps: SpaceLocatorResolverDeps = {
         listMounts: async () => [],
+        caller: { operationId: 'node.create', authority: null },
         listEndpoints: async () => [
           {
             endpointId: 'local',

@@ -16,6 +16,7 @@ import {
   normalizePluginViewPreferencesSet,
 } from '../pluginViewNormalize'
 import * as z from 'zod'
+import { canvasCoordinate } from '../canvasDomain'
 import {
   pluginListInput,
   pluginDetailsInput,
@@ -477,7 +478,7 @@ export const pluginWindowOpenOperation = defineOperation({
     projectId: z.string().optional(),
     nodeId: z.string().optional(),
     spaceId: z.string().optional(),
-    anchor: z.looseObject({ x: z.number(), y: z.number() }).optional(),
+    anchor: z.looseObject({ x: canvasCoordinate(), y: canvasCoordinate() }).optional(),
   }),
   normalize: pluginWindowOpenInput,
   compat: 'control-surface-legacy-validation',

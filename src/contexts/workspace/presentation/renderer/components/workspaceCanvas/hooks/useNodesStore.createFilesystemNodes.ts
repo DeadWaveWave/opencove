@@ -2,8 +2,6 @@ import { useCallback } from 'react'
 import type { Node } from '@xyflow/react'
 import { useTranslation } from '@app/renderer/i18n'
 import type { NodeWorkerBinding } from '@shared/types/nodeWorkerBinding'
-import { resolveFileUriName } from '@shared/utils/fileUriScope'
-import { normalizeFolderNodeData } from '@shared/utils/folderNodeData'
 import type { DocumentNodeData, FolderNodeData, Point, TerminalNodeData } from '../../../types'
 import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
 import { useCanvasCollapseStore } from '../../../store/useCanvasCollapseStore'
@@ -17,7 +15,7 @@ import { resolveCanonicalNodeSize } from '../../../utils/workspaceNodeSizing'
 import { guardNodeFromSyncOverwrite } from '../../../utils/syncNodeGuards'
 import type { NodeCreationPlacementOptions } from '../types'
 import { useCreatedNodePublisher } from './useCreatedNodePublisher'
-import { EMPTY_NODE_KIND_DATA } from './useNodesStore.nodeData'
+import { buildFilesystemCanvasNode, filesystemNodeParts } from './useNodesStore.filesystemNode'
 import { resolveNodesPlacement } from './useNodesStore.resolvePlacement'
 import type { UseWorkspaceCanvasNodeCreationParams } from './useNodesStore.types'
 
@@ -39,8 +37,7 @@ export function useWorkspaceCanvasFilesystemNodeCreation({
       placement: NodeCreationPlacementOptions | undefined,
       workerBinding: NodeWorkerBinding | undefined,
     ): Node<TerminalNodeData> | null => {
-      const folder = payload.kind === 'folder' ? normalizeFolderNodeData(payload.folder) : null
-      if (payload.kind === 'folder' && !folder) {
+      if (!filesystemNodeParts(payload)) {
         return null
       }
       const size =
@@ -73,30 +70,16 @@ export function useWorkspaceCanvasFilesystemNodeCreation({
         onShowMessage?.(t('messages.noWindowSlotNearby'), 'warning')
         return null
       }
-      const uri = payload.kind === 'document' ? payload.document.uri : payload.folder.uri
-      const node: Node<TerminalNodeData> = {
+      const node = buildFilesystemCanvasNode({
         id: crypto.randomUUID(),
-        type: payload.kind === 'folder' ? 'folderNode' : 'documentNode',
+        payload,
         position: resolved.placement,
-        data: {
-          sessionId: '',
-          title: resolveFileUriName(uri, t('documentNode.title')),
-          titlePinnedByUser: false,
-          ...size,
-          kind: payload.kind,
-          workerBinding,
-          status: null,
-          startedAt: null,
-          endedAt: null,
-          exitCode: null,
-          lastError: null,
-          scrollback: null,
-          ...EMPTY_NODE_KIND_DATA,
-          document: payload.kind === 'document' ? payload.document : null,
-          folder,
-        },
-        draggable: true,
-        selectable: false,
+        size,
+        workerBinding,
+        fallbackTitle: t('documentNode.title'),
+      })
+      if (!node) {
+        return null
       }
       if (payload.workspaceId) {
         useCanvasCollapseStore.getState().update(payload.workspaceId, current => ({

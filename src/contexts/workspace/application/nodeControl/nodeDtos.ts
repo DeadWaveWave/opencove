@@ -7,31 +7,27 @@ import type {
   NodeTaskPriority,
   NodeTaskStatus,
 } from '../../../../shared/contracts/dto'
-import type { NodeControlNode, NodeControlWorkspace } from './nodeControlState'
-
-export const MANAGED_NODE_KINDS: ManagedCanvasNodeKind[] = [
-  'note',
-  'task',
-  'website',
-  'agent',
-  'terminal',
-]
+import { isManagedCanvasNodeKind } from '../../../../shared/contracts/dto/nodeControl'
+import { resolveTerminalRun } from '../../../terminal/domain'
+import { toTaskAgentSessions } from './nodeTaskSessions'
+import {
+  filesystemNodePath,
+  isFilesystemNodeKind,
+  type FilesystemNodeKind,
+} from '../../domain/filesystemCanvasNode'
+import { assertNever } from '../../../../shared/utils/assertNever'
+import type {
+  NodeControlNode,
+  NodeControlTerminalRunObserver,
+  NodeControlWorkspace,
+} from './nodeControlState'
 
 export function isManagedNodeKind(value: unknown): value is ManagedCanvasNodeKind {
-  return (
-    value === 'note' ||
-    value === 'task' ||
-    value === 'website' ||
-    value === 'agent' ||
-    value === 'terminal'
-  )
+  return isManagedCanvasNodeKind(value)
 }
 
 export function isReadableNodeKind(value: unknown): value is ReadableCanvasNodeKind {
-  return (
-    isManagedNodeKind(value) ||
-    ['plugin', 'document', 'folder', 'image', 'role'].includes(String(value))
-  )
+  return isManagedNodeKind(value) || ['plugin', 'image', 'role'].includes(String(value))
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -71,42 +67,97 @@ function normalizeTaskStatus(value: unknown): NodeTaskStatus {
     : 'todo'
 }
 
-export function toCompactNodeData(node: { kind: unknown; task?: unknown }): {
+type CompactNodeData = {
   kind: string
   requirement?: string
   status?: NodeTaskStatus
   priority?: NodeTaskPriority
   tags?: string[]
   url?: string
+  pinned?: boolean
+  sessionMode?: 'shared' | 'incognito' | 'profile'
   linkedAgentNodeId?: string | null
-} {
+  preview?: string
+  chars?: number
+  path?: string
+}
+
+function filesystemCompactData(data: Record<string, unknown>): { path?: string } {
+  const located = filesystemNodePath(data)
+  return located ? { path: located.path } : {}
+}
+
+/** Per-kind list summaries; kinds without an entry carry only their kind. */
+const compactDataByKind: Partial<
+  Record<string, (data: Record<string, unknown>) => Omit<CompactNodeData, 'kind'>>
+> = {
+  task: data => ({
+    requirement: normalizeString(data.requirement),
+    status: normalizeTaskStatus(data.status),
+    priority: normalizeTaskPriority(data.priority),
+    tags: normalizeStringArray(data.tags),
+    linkedAgentNodeId: normalizeOptionalString(data.linkedAgentNodeId),
+  }),
+  website: data => {
+    const { url, pinned, sessionMode } = toWebsiteData(data)
+    return { url, pinned, sessionMode }
+  },
+  // A bounded preview, never the text: lists stay small whatever a note holds.
+  note: data => {
+    const text = normalizeString(data.text)
+    return { preview: notePreview(text), chars: text.length }
+  },
+  document: filesystemCompactData,
+  folder: filesystemCompactData,
+}
+
+export function toCompactNodeData(node: { kind: unknown; task?: unknown }): CompactNodeData {
   const kind = typeof node.kind === 'string' ? node.kind : 'unknown'
   const data = isRecord(node.task) ? node.task : {}
-  if (kind === 'task') {
-    return {
-      kind,
-      requirement: normalizeString(data.requirement),
-      status: normalizeTaskStatus(data.status),
-      priority: normalizeTaskPriority(data.priority),
-      tags: normalizeStringArray(data.tags),
-      linkedAgentNodeId: normalizeOptionalString(data.linkedAgentNodeId),
-    }
+  const compact = Object.hasOwn(compactDataByKind, kind) ? compactDataByKind[kind] : undefined
+  return { kind, ...compact?.(data) }
+}
+
+const NOTE_PREVIEW_MAX = 80
+
+/** The first non-empty line of a note, bounded; never scans past that line. */
+function notePreview(text: string): string {
+  const start = text.search(/\S/)
+  if (start < 0) {
+    return ''
   }
-  if (kind === 'website') {
-    return { kind, url: normalizeString(data.url) }
-  }
-  return { kind }
+  const newline = text.indexOf('\n', start)
+  const end = Math.min(newline < 0 ? text.length : newline, start + NOTE_PREVIEW_MAX * 2)
+  const line = text.slice(start, end).trim()
+  return line.length > NOTE_PREVIEW_MAX ? line.slice(0, NOTE_PREVIEW_MAX - 1).trimEnd() + '…' : line
 }
 
 function resolveNodeSpaceId(workspace: NodeControlWorkspace, nodeId: string): string | null {
   return workspace.spaces.find(space => space.nodeIds.includes(nodeId))?.id ?? null
 }
 
-function toNodeSummaryBase(options: {
+type NodeDtoOptions = {
   node: NodeControlNode
   workspace: NodeControlWorkspace
   spaceId?: string | null
-}): CanvasNodeSummaryDto {
+  /** Adds the terminal run record; omitted, terminal summaries carry no `terminal`. */
+  observeTerminalRun?: NodeControlTerminalRunObserver
+}
+
+function terminalRunFields(node: NodeControlNode, observe?: NodeControlTerminalRunObserver) {
+  if (!observe || node.kind !== 'terminal') {
+    return {}
+  }
+  const observed = node.sessionId ? observe(node.id, node.sessionId) : null
+  return {
+    terminal: {
+      ...resolveTerminalRun(node, observed?.session ?? null, observed?.command ?? null),
+      ...(observed?.command && observed.shell ? { shell: observed.shell } : {}),
+    },
+  }
+}
+
+function toNodeSummaryBase(options: NodeDtoOptions): CanvasNodeSummaryDto {
   const spaceId = options.spaceId ?? resolveNodeSpaceId(options.workspace, options.node.id)
   return {
     data: toCompactNodeData(options.node),
@@ -125,18 +176,51 @@ function toNodeSummaryBase(options: {
     ...(options.node.sessionId !== null ? { sessionId: options.node.sessionId } : {}),
     ...(typeof options.node.exitCode === 'number' ? { exitCode: options.node.exitCode } : {}),
     ...(options.node.endedAt ? { endedAt: options.node.endedAt } : {}),
+    ...terminalRunFields(options.node, options.observeTerminalRun),
+  }
+}
+
+function toWebsiteData(task: unknown): Extract<CanvasNodeDetailDataDto, { kind: 'website' }> {
+  const website = isRecord(task) ? task : {}
+  const sessionMode: 'shared' | 'incognito' | 'profile' =
+    website.sessionMode === 'incognito' || website.sessionMode === 'profile'
+      ? website.sessionMode
+      : 'shared'
+  const profileId = sessionMode === 'profile' ? normalizeOptionalString(website.profileId) : null
+  return {
+    kind: 'website',
+    url: normalizeString(website.url),
+    pinned: website.pinned === true,
+    sessionMode: profileId ? sessionMode : sessionMode === 'profile' ? 'shared' : sessionMode,
+    profileId,
+  }
+}
+
+/** A document or folder window: the path agents can read, never the raw payload. */
+function toFilesystemNodeData(kind: FilesystemNodeKind, payload: unknown): CanvasNodeDetailDataDto {
+  const located = filesystemNodePath(payload)
+  const window = { kind, path: located?.path ?? null, uri: located?.uri ?? null }
+  switch (kind) {
+    case 'document':
+      return window
+    case 'folder':
+      return {
+        ...window,
+        rootPath: isRecord(payload)
+          ? (filesystemNodePath({ uri: payload.rootUri })?.path ?? null)
+          : null,
+      }
+    default:
+      return assertNever(kind)
   }
 }
 
 function toNodeData(node: NodeControlNode): CanvasNodeDetailDataDto {
-  if (
-    node.kind === 'plugin' ||
-    node.kind === 'document' ||
-    node.kind === 'folder' ||
-    node.kind === 'image' ||
-    node.kind === 'role'
-  ) {
+  if (node.kind === 'plugin' || node.kind === 'image' || node.kind === 'role') {
     return { kind: node.kind, content: node.task }
+  }
+  if (isFilesystemNodeKind(node.kind)) {
+    return toFilesystemNodeData(node.kind, node.task)
   }
   if (node.kind === 'note') {
     const note = isRecord(node.task) ? node.task : {}
@@ -155,23 +239,12 @@ function toNodeData(node: NodeControlNode): CanvasNodeDetailDataDto {
       priority: normalizeTaskPriority(task.priority),
       tags: normalizeStringArray(task.tags),
       linkedAgentNodeId: normalizeOptionalString(task.linkedAgentNodeId),
+      agentSessions: toTaskAgentSessions(task.agentSessions),
     }
   }
 
   if (node.kind === 'website') {
-    const website = isRecord(node.task) ? node.task : {}
-    const sessionMode =
-      website.sessionMode === 'incognito' || website.sessionMode === 'profile'
-        ? website.sessionMode
-        : 'shared'
-    const profileId = sessionMode === 'profile' ? normalizeOptionalString(website.profileId) : null
-    return {
-      kind: 'website',
-      url: normalizeString(website.url),
-      pinned: website.pinned === true,
-      sessionMode: profileId ? sessionMode : sessionMode === 'profile' ? 'shared' : sessionMode,
-      profileId,
-    }
+    return toWebsiteData(node.task)
   }
 
   if (node.kind === 'agent') {
@@ -202,22 +275,16 @@ function toNodeData(node: NodeControlNode): CanvasNodeDetailDataDto {
   }
 }
 
-export function toCanvasNodeSummary(options: {
-  node: NodeControlNode
-  workspace: NodeControlWorkspace
-  spaceId?: string | null
-}): CanvasNodeSummaryDto {
+export function toCanvasNodeSummary(options: NodeDtoOptions): CanvasNodeSummaryDto {
   return toNodeSummaryBase(options)
 }
 
-export function toCanvasNodeDetail(options: {
-  node: NodeControlNode
-  workspace: NodeControlWorkspace
-  spaceId?: string | null
-}): CanvasNodeDetailDto {
+export function toCanvasNodeDetail(options: NodeDtoOptions): CanvasNodeDetailDto {
   return {
     ...toNodeSummaryBase(options),
     data: toNodeData(options.node),
+    // Present only when the node overrides its Space's label color.
+    ...(options.node.labelColorOverride ? { labelColor: options.node.labelColorOverride } : {}),
   }
 }
 

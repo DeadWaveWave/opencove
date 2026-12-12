@@ -23,7 +23,9 @@ test('a coordinator assigns and releases descendant agents while siblings and un
   const root = await mkdtemp(join(tmpdir(), 'opencove-cli-task-delegation-'))
   let app: ElectronApplication | undefined
   try {
-    const launched = await taskNotesApp(root)
+    // Whose task an agent may claim for is a Collaborator rule; an Operator-level agent may
+    // assign a task to any agent.
+    const launched = await taskNotesApp(root, { agentControlLevel: 'collaborator' })
     app = launched.electronApp
     const page = launched.window
     const leader = (await createLineageAgent(page, projectId)).node
@@ -101,7 +103,7 @@ test('a coordinator assigns and releases descendant agents while siblings and un
     expect(siblingClaim.code).toBe(4)
     expect(siblingClaim.stdout).toBe('')
     expect(JSON.parse(siblingClaim.stderr).error.message).toContain(
-      'your own agents or agents you started',
+      'would claim a task for an agent that is neither you nor an agent you started',
     )
     const unrelatedClaim = await grantedAgentCli(root, leader.id, [
       'task',
@@ -126,7 +128,7 @@ test('a coordinator assigns and releases descendant agents while siblings and un
     ])
     expect(unrelatedRelease.code).toBe(4)
     expect(JSON.parse(unrelatedRelease.stderr).error.message).toContain(
-      'your own agents or agents you started',
+      'held by an agent that is neither you nor an agent you started',
     )
     expect((await getNode(page, taskId)).node.data).toMatchObject({
       linkedAgentNodeId: unrelated.id,

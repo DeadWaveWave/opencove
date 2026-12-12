@@ -46,24 +46,44 @@ it.each(['api schema', 'api call'])('suggests unknown operations for %s before I
   const f = identityFixture(false)
   expect(await run([...path.split(' '), 'node.gte'], f.io)).toBe(2)
   expect(f.error().hint).toContain('node.get')
-  expect(f.error().hint).toContain('opencove api ops --prefix node')
+  expect(f.error().next).toEqual(['opencove api ops --prefix node'])
   expect(f.fetch).not.toHaveBeenCalled()
 })
 
+// fs commands take a path (tests/unit/app/cliFilesystemPaths.spec.ts); a generic call still needs a URI.
+const readFileCall = (uri: string) => [
+  'api',
+  'call',
+  'filesystem.readFileText',
+  '--input',
+  JSON.stringify({ uri }),
+]
+
 it('gives actionable URI errors before IO', async () => {
   const f = identityFixture(false)
-  expect(await run(['fs', 'read', '--uri', 'README.md'], f.io)).toBe(2)
+  expect(await run(readFileCall('README.md'), f.io)).toBe(2)
   expect(f.error().message).toContain('absolute file:// URI')
   expect(f.error().hint).toContain('README.md')
-  expect(f.error().hint).toContain('opencove mount list --project "@self" --fields mountId,rootUri')
+  expect(f.error().next).toEqual(['opencove mount list --fields mountId,rootUri'])
   expect(f.fetch).not.toHaveBeenCalled()
 })
 
 it('suggests close names only and reports the search scope', async () => {
   const f = identityFixture()
   expect(await run(['node', 'delete', '--node', 'shell'], f.io)).toBe(1)
-  expect(f.error().message).toContain(project.id)
-  expect(f.error().hint).toContain('Shell')
+  // The scope is named, not shown as an ID; the one close name is read first and the delete is
+  // offered only as a dry run, never guessed.
+  expect(f.error().message).toBe(
+    `No node titled "shell" in project "${project.name}". Nothing was changed.`,
+  )
+  expect(f.error().candidates).toEqual([
+    { id: node.id, kind: 'terminal', title: 'Shell', space: space.name },
+  ])
+  expect(f.error().next).toEqual([
+    `opencove node get --node ${node.id}`,
+    `opencove node delete --node ${node.id} --dry-run`,
+    'opencove tree',
+  ])
   expect(f.requests.some(r => r.id === 'node.delete')).toBe(false)
 })
 
@@ -75,7 +95,7 @@ it('renames context directory and catalog fields', async () => {
   expect(await run(['api', 'ops', '--domains', '--fields', 'domain,commandOperations'], g.io)).toBe(
     0,
   )
-  expect(JSON.parse(g.out())).toContainEqual({ domain: 'node', commandOperations: 3 })
+  expect(JSON.parse(g.out())).toContainEqual({ domain: 'node', commandOperations: 5 })
 })
 
 it.each(['read', 'interact', 'admin'])(
@@ -104,8 +124,8 @@ it.each(['read', 'interact', 'admin'])(
 )
 
 it.each([
-  ['fs', 'write', '--uri', 'notes.txt', '--content', 'hello'],
-  ['fs', 'stat', '--uri', '/tmp/path with spaces.txt'],
+  ['api', 'call', 'filesystem.writeFileText', '--input', '{"uri":"notes.txt","content":"hello"}'],
+  ['api', 'call', 'filesystem.stat', '--input', '{"uri":"/tmp/path with spaces.txt"}'],
   ['fs', 'ls', '--uri', 'file:relative'],
   ['fs', 'read', '--uri', 'https://example.com/file'],
   ['fs', 'read', '--mount', 'm', '--uri', 'README.md'],
@@ -130,7 +150,7 @@ it.each([
   ['/repo/a#b.txt', 'file:///repo/a%23b.txt'],
 ])('builds portable file URI examples: %s', async (input, example) => {
   const f = identityFixture(false)
-  expect(await run(['fs', 'read', '--uri', input], f.io)).toBe(2)
+  expect(await run(readFileCall(input), f.io)).toBe(2)
   expect(f.error().hint).toContain(example)
 })
 
@@ -158,5 +178,5 @@ it('suggests same-domain operation IDs when edit distance is large', async () =>
   const f = identityFixture(false)
   expect(await run(['api', 'schema', 'node.missing'], f.io)).toBe(2)
   expect(f.error().hint).toContain('node.')
-  expect(f.error().hint).toContain('opencove api ops --prefix node')
+  expect(f.error().next).toEqual(['opencove api ops --prefix node'])
 })

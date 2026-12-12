@@ -1,7 +1,9 @@
 import * as z from 'zod'
+import { canvasCoordinate, canvasOffset } from '../canvasDomain'
 import { normalizeCreatePayload } from '../nodeNormalize'
 import { createAppError } from '../../../../errors/appError'
 import { AGENT_PROVIDER_IDS } from '../../../dto/agent'
+import { LABEL_COLORS } from '../../../../types/labelColor'
 
 const optionalText = (description: string) => z.string().describe(description).nullish()
 const priority = z
@@ -37,12 +39,16 @@ const task = {
 }
 const frame = z
   .strictObject({
-    x: z.number().nullish().describe('Canvas x coordinate'),
-    y: z.number().nullish().describe('Canvas y coordinate'),
-    width: z.number().nullish().describe('Width in canvas units; clamped to node limits'),
-    height: z.number().nullish().describe('Height in canvas units; clamped to node limits'),
+    x: canvasCoordinate().nullish().describe('Canvas x coordinate'),
+    y: canvasCoordinate().nullish().describe('Canvas y coordinate'),
+    width: canvasOffset().nullish().describe('Width in canvas units; clamped to node limits'),
+    height: canvasOffset().nullish().describe('Height in canvas units; clamped to node limits'),
   })
   .nullish()
+const allowOverlap = z
+  .boolean()
+  .optional()
+  .describe('Accept explicit coordinates that make sibling Spaces overlap')
 export const nodeSpaceLocator = z
   .discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('spaceId'), spaceId: z.string() }),
@@ -77,11 +83,19 @@ const create = {
   projectId: optionalText('Owning project ID'),
   title: optionalText('Node title; omitted or blank uses a kind-specific title'),
   frame,
+  allowOverlap,
 }
 const update = {
   nodeId: z.string().min(1).describe('Existing node ID'),
   title: optionalText('Replacement title'),
   frame,
+  labelColorOverride: z
+    .enum([...LABEL_COLORS, 'none'])
+    .nullable()
+    .optional()
+    .describe("Node label color; 'none' shows no color, null follows the Space color"),
+  allowOverlap,
+  dryRun: z.boolean().optional().describe('Report the planned result without writing'),
 }
 export const nodeCreateInput = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -128,6 +142,23 @@ export const nodeCreateInput = z.discriminatedUnion('kind', [
       })
       .nullish(),
   }),
+  ...(
+    [
+      ['document', 'file'],
+      ['folder', 'directory'],
+    ] as const
+  ).map(([kind, entry]) =>
+    z.strictObject({
+      ...create,
+      kind: z.literal(kind),
+      data: z.strictObject({
+        path: z
+          .string()
+          .regex(/\S/)
+          .describe(`Absolute path of an existing ${entry} inside an approved folder`),
+      }),
+    }),
+  ),
 ])
 export const nodeUpdateInput = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -166,6 +197,8 @@ export const nodeUpdateInput = z.discriminatedUnion('kind', [
     kind: z.literal('website'),
     data: z.strictObject(website).partial().nullish(),
   }),
+  z.strictObject({ ...update, kind: z.literal('document') }),
+  z.strictObject({ ...update, kind: z.literal('folder') }),
 ])
 
 export function normalizeNodeCreateInput(wire: z.output<typeof nodeCreateInput>) {

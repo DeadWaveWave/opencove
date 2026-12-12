@@ -2,7 +2,6 @@ import { createAppError } from '../../../errors/appError'
 import type {
   CanvasFocusInput,
   CreateNodeInput,
-  DeleteNodeInput,
   GetNodeInput,
   ListNodesInput,
   ManagedCanvasNodeKind,
@@ -11,21 +10,12 @@ import type {
   UpdatableCanvasNodeKind,
 } from '../../dto'
 import { normalizeSpaceLocator } from './spaceLocator'
-function isManagedNodeKind(value: unknown): value is ManagedCanvasNodeKind {
-  return (
-    value === 'note' ||
-    value === 'task' ||
-    value === 'website' ||
-    value === 'agent' ||
-    value === 'terminal'
-  )
-}
+import { isManagedCanvasNodeKind } from '../../dto/nodeControl'
+import { isLabelColor } from '../../../types/labelColor'
+const isManagedNodeKind = isManagedCanvasNodeKind
 
 function isReadableNodeKind(value: unknown): value is ReadableCanvasNodeKind {
-  return (
-    isManagedNodeKind(value) ||
-    ['plugin', 'document', 'folder', 'image', 'role'].includes(String(value))
-  )
+  return isManagedNodeKind(value) || ['plugin', 'image', 'role'].includes(String(value))
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -49,13 +39,7 @@ function requiredString(value: unknown, debugName: string): string {
 }
 
 function managedKind(value: unknown): ManagedCanvasNodeKind {
-  if (
-    value === 'note' ||
-    value === 'task' ||
-    value === 'website' ||
-    value === 'agent' ||
-    value === 'terminal'
-  ) {
+  if (isManagedNodeKind(value)) {
     return value
   }
   throw createAppError('common.invalid_input', { debugMessage: 'Invalid node kind.' })
@@ -132,11 +116,19 @@ export function normalizeUpdatePayload(payload: unknown): UpdateNodeInput {
     title: optionalString(payload.title),
     frame: normalizeFrame(payload.frame),
     data: payload.data ?? null,
+    ...(payload.labelColorOverride !== undefined
+      ? { labelColorOverride: normalizeLabelColorOverride(payload.labelColorOverride) }
+      : {}),
+    ...(payload.allowOverlap === true ? { allowOverlap: true } : {}),
+    ...(payload.dryRun === true ? { dryRun: true } : {}),
   }
 }
 
-export function normalizeDeletePayload(payload: unknown): DeleteNodeInput {
-  return { nodeId: requiredString(isRecord(payload) ? payload.nodeId : null, 'nodeId') }
+function normalizeLabelColorOverride(value: unknown): UpdateNodeInput['labelColorOverride'] {
+  if (value === null || value === 'none' || isLabelColor(value)) {
+    return value
+  }
+  throw createAppError('common.invalid_input', { debugMessage: 'Invalid node label color.' })
 }
 
 export function normalizeFocusPayload(payload: unknown): CanvasFocusInput {

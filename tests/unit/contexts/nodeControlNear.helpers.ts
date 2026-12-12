@@ -65,6 +65,7 @@ export function fixture() {
     killSession: vi.fn(),
   }
   const locatorDeps: SpaceLocatorResolverDeps = {
+    caller: { operationId: 'node.create', authority: null },
     listEndpoints: async () => [],
     listMounts: async () => [],
     listWorktreesForMount: async () => [],

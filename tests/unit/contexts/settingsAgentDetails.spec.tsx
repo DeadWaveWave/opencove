@@ -33,6 +33,7 @@ function createProps(): Props {
     onChangeAgentProviderOrder: vi.fn(),
     onChangeAgentFullAccess: vi.fn(),
     onChangeAgentResidentContext: vi.fn(),
+    onChangeAgentControlLevel: vi.fn(),
     onChangeCodexReuseRunningAppServer: vi.fn(),
     onToggleCustomModelEnabled: vi.fn(),
     onSelectProviderModel: vi.fn(),
@@ -81,6 +82,38 @@ describe('Agent list and provider detail', () => {
       expect(props.onChangeAgentFullAccess).not.toHaveBeenCalled()
     },
   )
+
+  it.each([
+    ['en', 'operator', 'Collaborator', 'collaborator'],
+    ['zh-CN', 'operator', '协作者', 'collaborator'],
+    ['en', 'collaborator', 'Operator', 'operator'],
+  ] as const)(
+    'changes the agent control level in %s from %s without changing other settings',
+    async (language, from, option, to) => {
+      await applyUiLanguage(language)
+      const props = createProps()
+      props.settings = { ...props.settings, agentControlLevel: from }
+      render(<AgentSettingsPage {...props} />)
+      fireEvent.click(screen.getByTestId('settings-agent-control-level-trigger'))
+      fireEvent.click(screen.getByRole('option', { name: option }))
+      expect(props.onChangeAgentControlLevel).toHaveBeenCalledExactlyOnceWith(to)
+      expect(props.onChangeAgentResidentContext).not.toHaveBeenCalled()
+      expect(props.onChangeAgentFullAccess).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    ['operator', /can do everything you can do in OpenCove/],
+    ['collaborator', /cannot change plugins or settings, add projects or connections/],
+  ] as const)('describes the %s level next to its control', (level, help) => {
+    const props = createProps()
+    props.settings = { ...props.settings, agentControlLevel: level }
+    render(<AgentSettingsPage {...props} />)
+    expect(screen.getByTestId('settings-agent-control-level-help')).toHaveTextContent(help)
+    expect(screen.getByTestId('settings-agent-control-level-trigger')).toHaveAccessibleDescription(
+      screen.getByTestId('settings-agent-control-level-help').textContent!,
+    )
+  })
 
   it.each([false, true])(
     'toggles Codex daemon reuse with an accessible warning when enabled=%s',

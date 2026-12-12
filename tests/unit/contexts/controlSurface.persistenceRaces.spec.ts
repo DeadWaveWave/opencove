@@ -143,6 +143,7 @@ describe('control surface full-state mutation races', () => {
     const created = await createNodeForNodeControl({
       store: f.store,
       locatorDeps: {
+        caller: { operationId: 'node.create', authority: null },
         listEndpoints: async () => [],
         listMounts: async () => [],
         listWorktreesForMount: async () => [],
@@ -197,7 +198,7 @@ describe('control surface full-state mutation races', () => {
     },
   )
 
-  it.each(['space.createChild', 'note.create'])(
+  it.each(['note.create'])(
     'rejects %s when a newer write commits during the snapshot read',
     async id => {
       const f = fixture()
@@ -216,41 +217,94 @@ describe('control surface full-state mutation races', () => {
     },
   )
 
-  it.each(['worktree.create', 'worktree.archive'])(
-    'does not replay %s or overwrite a concurrent node after Git completes',
-    async id => {
-      const f = fixture()
-      if (id === 'worktree.archive') {
-        f.state().workspaces[0].spaces[0].directoryPath = '/worktrees/feature'
-      }
-      const createWorktree = vi.fn(async () => {
-        f.advance()
-        return { path: '/worktrees/feature', branch: 'feature', head: null }
-      })
-      const removeWorktree = vi.fn(async () => {
-        f.advance()
-        return { deletedBranchName: null, branchDeleteError: null, directoryCleanupError: null }
-      })
-      const port = { createWorktree, removeWorktree } as unknown as GitWorktreePort
-      const control = createControlSurface()
-      registerWorktreeHandlers(control, {
-        getPersistenceStore: async () => f.persistence,
-        approvedWorkspaces: {
-          isPathApproved: async () => true,
-          registerRoot: async () => undefined,
-        },
-        topology: { listMounts: async () => ({ projectId: 'ws', mounts: [] }) },
-        gitWorktreePort: port,
-      })
-      const result = await control.invoke(ctx, {
-        kind: 'command',
-        id,
-        payload: { spaceId: 'space' },
-      })
-      expect(result).toMatchObject({ ok: false, error: { code: 'persistence.invalid_state' } })
-      expect(createWorktree).toHaveBeenCalledTimes(id === 'worktree.create' ? 1 : 0)
-      expect(removeWorktree).toHaveBeenCalledTimes(id === 'worktree.archive' ? 1 : 0)
-      expectPreserved(f)
-    },
-  )
+  // space.createChild commits through `commitNodeMutation`, whose contract is that a definite CAS
+  // conflict replays the pure plan on the new snapshot (as node move, space move and canvas
+  // arrange do: nodeMutationCommit.replay.spec). The plan has no side effect to undo, so the
+  // replay cannot lose the concurrent write; it is not a stale write to reject.
+  it('replays space.createChild on the newer state when a write commits during the snapshot read', async () => {
+    const f = fixture()
+    f.conflictDuringRead()
+    const control = createControlSurface()
+    registerSpaceHandlers(control, async () => f.persistence)
+    const result = await control.invoke(ctx, {
+      kind: 'command',
+      id: 'space.createChild',
+      payload: { parentSpaceId: 'space' },
+    })
+    expect(result.ok, JSON.stringify(result)).toBe(true)
+    const childId = (result as { value: { childSpace: { id: string } } }).value.childSpace.id
+    // The concurrent node is preserved: the first write lost the CAS, the replay wrote on top.
+    expect(f.state().workspaces[0].nodes.map(item => item.id)).toEqual([
+      'original',
+      'concurrent-plugin',
+    ])
+    expect(f.store.writeAppState.mock.calls.map(call => call[1])).toEqual([
+      { expectedRevision: 1 },
+      { expectedRevision: 2 },
+    ])
+    const spaces = f.state().workspaces[0].spaces
+    expect(spaces.filter(space => space.id !== 'space').map(space => space.id)).toEqual([childId])
+  })
+
+  // Git cannot be undone by a failed write: the Space follows by CAS onto the concurrent write.
+  it('rebases worktree.archive onto a concurrent node after Git completes, Git once', async () => {
+    const f = fixture()
+    f.state().workspaces[0].spaces[0].directoryPath = '/worktrees/feature'
+    const removeWorktree = vi.fn(async () => {
+      f.advance()
+      return { deletedBranchName: null, branchDeleteError: null, directoryCleanupError: null }
+    })
+    const control = createControlSurface()
+    registerWorktreeHandlers(control, {
+      getPersistenceStore: async () => f.persistence,
+      approvedWorkspaces: { isPathApproved: async () => true, registerRoot: async () => undefined },
+      topology: { listMounts: async () => ({ projectId: 'ws', mounts: [] }) },
+      gitWorktreePort: { removeWorktree } as unknown as GitWorktreePort,
+    })
+    const result = await control.invoke(ctx, {
+      kind: 'command',
+      id: 'worktree.archive',
+      payload: { spaceId: 'space' },
+    })
+    expect(result).toMatchObject({ ok: true, value: { spaceDirectoryPath: '/repo' } })
+    expect(removeWorktree).toHaveBeenCalledTimes(1)
+    expect(f.state().workspaces[0].nodes.map(item => item.id)).toEqual([
+      'original',
+      'concurrent-plugin',
+    ])
+    expect(f.state().workspaces[0].spaces[0].directoryPath).toBe('/repo')
+    expect(f.store.writeAppState).toHaveBeenCalledTimes(1)
+    expect(f.store.writeAppState.mock.calls[0]?.[1]).toEqual({ expectedRevision: 2 })
+  })
+
+  // Git cannot be undone by a failed write: the Space update is rebased onto the concurrent
+  // write (one Git call, a second CAS write) instead of leaving a half-made worktree.
+  it('rebases worktree.create onto a concurrent node after Git completes, Git once', async () => {
+    const f = fixture()
+    const createWorktree = vi.fn(async () => {
+      f.advance()
+      return { path: '/worktrees/feature', branch: 'feature', head: null }
+    })
+    const control = createControlSurface()
+    registerWorktreeHandlers(control, {
+      getPersistenceStore: async () => f.persistence,
+      approvedWorkspaces: { isPathApproved: async () => true, registerRoot: async () => undefined },
+      topology: { listMounts: async () => ({ projectId: 'ws', mounts: [] }) },
+      gitWorktreePort: { createWorktree } as unknown as GitWorktreePort,
+    })
+    const result = await control.invoke(ctx, {
+      kind: 'command',
+      id: 'worktree.create',
+      payload: { spaceId: 'space' },
+    })
+    expect(result).toMatchObject({ ok: true, value: { spaceDirectoryPath: '/worktrees/feature' } })
+    expect(createWorktree).toHaveBeenCalledTimes(1)
+    expect(f.state().workspaces[0].nodes.map(item => item.id)).toEqual([
+      'original',
+      'concurrent-plugin',
+    ])
+    expect(f.state().workspaces[0].spaces[0].directoryPath).toBe('/worktrees/feature')
+    expect(f.store.writeAppState).toHaveBeenCalledTimes(1)
+    expect(f.store.writeAppState.mock.calls[0]?.[1]).toEqual({ expectedRevision: 2 })
+  })
 })

@@ -1,0 +1,736 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest'
+import { grantTargetRefusalDetails } from '../../../src/shared/errors/grantTargetRefusal'
+import { run } from '../../../src/app/cli/core/run'
+import { identityFixture, who } from './cliIdentity.helpers'
+import { restartCarriesForTests } from '../../../src/app/cli/commands/terminalRestart'
+
+const OLD = '11111111-2222-4333-8444-555555555555'
+const NEW = '66666666-7777-4888-8999-aaaaaaaaaaaa'
+const STARTED = '2026-01-01T10:00:00.000Z'
+const ENDED = '2026-01-01T10:00:04.000Z'
+const OLD_FRAME = { x: 100, y: 200, width: 520, height: 360 }
+const NEAR_FRAME = { x: 640, y: 200, width: 520, height: 360 }
+
+function terminalNode(id: string, frame: object, record: Record<string, unknown>) {
+  const sessionId = id === OLD ? 'session-old' : 'session-new'
+  return {
+    id,
+    kind: 'terminal',
+    title: 'Dev server',
+    projectId: who.projectId,
+    spaceId: who.spaceId,
+    frame,
+    data: { kind: 'terminal', profileId: 'bash', executionDirectory: '/repo' },
+    sessionId,
+    ...(id === OLD ? { labelColor: 'blue' } : {}),
+    terminal: {
+      state: 'running',
+      sessionId,
+      exitCode: null,
+      startedAt: STARTED,
+      endedAt: null,
+      command: 'npm run dev',
+      ...(id === OLD ? { shell: '/bin/sh' } : {}),
+      ...record,
+    },
+  }
+}
+const snapshot = (sessionId: string, text: string) => ({
+  sessionId,
+  cols: 80,
+  rows: 5,
+  bufferKind: 'normal',
+  serializedScreen: text,
+})
+const failure = (status: number, error: Record<string, unknown>) =>
+  new Response(JSON.stringify({ __opencoveControlEnvelope: true, ok: false, error }), { status })
+
+type Handler = (payload: Record<string, unknown>) => unknown
+
+/**
+ * A Worker holding one terminal (`old`): a stop ends it, a create starts the new one next to
+ * it, a delete removes the old one. `handlers` replace single operations.
+ */
+function fixture(
+  options: {
+    old?: Record<string, unknown>
+    handlers?: Record<string, Handler>
+    newScreen?: string
+  } = {},
+) {
+  const f = identityFixture(true)
+  const world = { stopped: false, deleted: false, created: false }
+  const oldNode = () =>
+    terminalNode(
+      OLD,
+      OLD_FRAME,
+      world.stopped
+        ? { state: 'exited', stopped: true, exitCode: null, endedAt: ENDED }
+        : (options.old ?? {}),
+    )
+  const newNode = terminalNode(NEW, NEAR_FRAME, {})
+  const defaults: Record<string, Handler> = {
+    'node.get': payload => {
+      if (payload.nodeId === OLD && !world.deleted) {
+        return { node: oldNode() }
+      }
+      if (payload.nodeId === NEW && world.created) {
+        return { node: newNode }
+      }
+      if (payload.nodeId === who.nodeId) {
+        return { node: { ...newNode, id: who.nodeId, kind: 'agent' } }
+      }
+      return failure(404, { code: 'node.not_found', debugMessage: 'not found' })
+    },
+    'session.stopNode': () => {
+      world.stopped = true
+      return { ok: true }
+    },
+    'session.presentationSnapshot': payload =>
+      payload.sessionId === 'session-old'
+        ? snapshot('session-old', 'up 101\r\n')
+        : snapshot('session-new', options.newScreen ?? 'up 202\r\n'),
+    'node.create': () => {
+      world.created = true
+      return { revision: 8, projectId: who.projectId, spaceId: who.spaceId, node: newNode }
+    },
+    'node.delete': payload => {
+      if (!payload.dryRun) {
+        world.deleted = true
+      }
+      return {
+        changed: 1,
+        failed: 0,
+        dryRun: payload.dryRun === true,
+        requiresIncludingSelf: false,
+        revision: 9,
+        results: [{ target: OLD, ok: true, changed: true }],
+        warnings: [],
+      }
+    },
+    'node.update': payload => ({
+      changed: true,
+      revision: 10,
+      node: { ...newNode, frame: payload.frame },
+    }),
+  }
+  const base = f.io.fetch
+  f.io.fetch = async (url, init) => {
+    if (new URL(String(url)).pathname !== '/invoke') {
+      return base(url, init)
+    }
+    const request = JSON.parse(String(init?.body))
+    f.requests.push(request)
+    const handler = options.handlers?.[request.id] ?? defaults[request.id]
+    const value = handler
+      ? handler(request.payload)
+      : Object.hasOwn(f.values, request.id)
+        ? f.values[request.id]
+        : {}
+    if (value instanceof Response) {
+      return value
+    }
+    return new Response(JSON.stringify({ __opencoveControlEnvelope: true, ok: true, value }))
+  }
+  /** The writes and the delete preview, in the order they were sent. */
+  const steps = () =>
+    f.requests
+      .filter(r =>
+        ['session.stopNode', 'node.create', 'node.delete', 'node.update', 'terminal.send'].includes(
+          r.id,
+        ),
+      )
+      .map(r => (r.id === 'node.delete' && r.payload.dryRun ? 'node.delete(dryRun)' : r.id))
+  return Object.assign(f, { world, steps })
+}
+
+describe('terminal restart', () => {
+  it('stops, starts the same command next to it, deletes the old one and takes its frame', async () => {
+    const f = fixture()
+    expect(await run(['terminal', 'restart', '--node', OLD], f.io)).toBe(0)
+    expect(f.steps()).toEqual([
+      'node.delete(dryRun)',
+      'session.stopNode',
+      'node.create',
+      'node.delete',
+      'node.update',
+    ])
+    const payload = (id: string, real = true) =>
+      f.requests.find(r => r.id === id && (!real || !r.payload.dryRun))?.payload
+    expect(payload('session.stopNode')).toEqual({ nodeId: OLD, sessionId: 'session-old' })
+    expect(payload('node.create')).toEqual({
+      kind: 'terminal',
+      near: { nodeId: OLD, target: 'reference-container' },
+      title: 'Dev server',
+      data: { shell: '/bin/sh', command: 'npm run dev', profileId: 'bash' },
+    })
+    expect(payload('node.delete')).toEqual({ nodeId: OLD })
+    expect(payload('node.update')).toEqual({
+      kind: 'terminal',
+      nodeId: NEW,
+      frame: OLD_FRAME,
+      labelColorOverride: 'blue',
+    })
+    // The shape terminal run returns, plus replaced.
+    expect(JSON.parse(f.out())).toEqual({
+      changed: true,
+      revision: 10,
+      node: { id: NEW, title: 'Dev server', projectId: who.projectId, spaceId: who.spaceId },
+      sessionId: 'session-new',
+      state: 'running',
+      exitCode: null,
+      startedAt: STARTED,
+      endedAt: null,
+      command: 'npm run dev',
+      shell: '/bin/sh',
+      profile: 'bash',
+      cwd: '/repo',
+      pushed: [],
+      replaced: {
+        nodeId: OLD,
+        state: 'exited',
+        stopped: true,
+        exitCode: null,
+        outputTail: ['up 101'],
+      },
+      warnings: [],
+    })
+    expect(f.err()).toContain(
+      `Restarted "Dev server": "npm run dev" runs again in new terminal ${NEW}, which took the place of ${OLD}.`,
+    )
+  })
+
+  it('does not stop a terminal that already exited and reports its exit code', async () => {
+    const f = fixture({ old: { state: 'exited', exitCode: 3, endedAt: ENDED } })
+    expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(0)
+    expect(f.steps()).toEqual(['node.delete(dryRun)', 'node.create', 'node.delete', 'node.update'])
+    expect(JSON.parse(f.out()).replaced).toMatchObject({ state: 'exited', exitCode: 3 })
+  })
+
+  it('prints only the new node ID with -q', async () => {
+    const f = fixture()
+    expect(await run(['terminal', 'restart', OLD, '-q'], f.io)).toBe(0)
+    expect(f.out()).toBe(`${NEW}\n`)
+    expect(f.err()).not.toContain('Restarted')
+  })
+
+  it('--until waits on the new terminal, as terminal run does', async () => {
+    const f = fixture()
+    expect(
+      await run(['terminal', 'restart', OLD, '--until', 'output:up', '-o', 'json'], f.io),
+    ).toBe(0)
+    expect(JSON.parse(f.out())).toMatchObject({
+      node: { id: NEW },
+      state: 'running',
+      matched: 'up 202',
+      replaced: { outputTail: ['up 101'] },
+    })
+  })
+
+  it('--until times out with exit 124 and a wait on the new terminal in next', async () => {
+    const f = fixture({ newScreen: 'starting\r\n' })
+    expect(
+      await run(
+        ['terminal', 'restart', OLD, '--until', 'output:ready', '--timeout', '300ms', '-o', 'json'],
+        f.io,
+      ),
+    ).toBe(124)
+    expect(f.error()).toMatchObject({
+      code: 'terminal.wait_timeout',
+      next: [`opencove terminal wait --node ${NEW} --until output:ready`],
+    })
+  })
+
+  it('keeps a quiet condition in the printed continuation and in next', async () => {
+    const f = fixture({ newScreen: 'starting\r\n' })
+    expect(
+      await run(
+        ['terminal', 'restart', OLD, '--until', 'quiet:2s', '--timeout', '300ms', '-o', 'json'],
+        f.io,
+      ),
+    ).toBe(124)
+    const resume = `opencove terminal wait --node ${NEW} --until quiet:2s`
+    expect(f.error()).toMatchObject({ code: 'terminal.wait_timeout', next: [resume] })
+    expect(f.err()).toContain(`continue with: ${resume} (`)
+  })
+
+  it('--dry-run sends only reads and the delete preview, and reports the old terminal', async () => {
+    const f = fixture()
+    expect(await run(['terminal', 'restart', OLD, '--dry-run', '-o', 'json'], f.io)).toBe(0)
+    expect(f.steps()).toEqual(['node.delete(dryRun)'])
+    expect(JSON.parse(f.out())).toEqual({
+      dryRun: true,
+      changed: true,
+      node: { id: OLD, title: 'Dev server', projectId: who.projectId, spaceId: who.spaceId },
+      sessionId: 'session-old',
+      state: 'running',
+      exitCode: null,
+      startedAt: STARTED,
+      endedAt: null,
+      command: 'npm run dev',
+      // Recorded, not typed by the caller: shown before they run again.
+      shell: '/bin/sh',
+      profile: 'bash',
+      cwd: '/repo',
+      replaced: { nodeId: OLD, state: 'running', exitCode: null, outputTail: ['up 101'] },
+      warnings: [],
+    })
+    // The one dry-run sentence names the command that would run again and what happens first.
+    expect(f.err()).toBe(
+      'Dry run: would stop terminal "Dev server" and run "npm run dev" in shell "/bin/sh" again in a new terminal that takes its place. Nothing was changed.\n',
+    )
+  })
+
+  it('--dry-run on an ended terminal says only that its command would run again', async () => {
+    // No recorded shell (the default one): the sentence names none.
+    const f = fixture({ old: { state: 'exited', exitCode: 3, endedAt: ENDED, shell: undefined } })
+    expect(await run(['terminal', 'restart', OLD, '--dry-run'], f.io)).toBe(0)
+    expect(f.err()).toBe(
+      'Dry run: would run "npm run dev" again in a new terminal that takes the place of terminal "Dev server". Nothing was changed.\n',
+    )
+  })
+
+  it('names, for every fact node get reports about a terminal, whether a restart carries it', () => {
+    const old = terminalNode(OLD, OLD_FRAME, {})
+    const full = {
+      ...old,
+      status: 'running',
+      exitCode: 0,
+      endedAt: ENDED,
+      spawnedBy: null,
+      lineageDepth: 1,
+      lineageStatus: 'root',
+      data: { ...old.data, runtimeKind: 'posix', expectedDirectory: '/repo' },
+      terminal: { ...old.terminal, stopped: true },
+    }
+    const facts = Object.keys(full).flatMap(key =>
+      key === 'data' || key === 'terminal'
+        ? Object.keys(full[key]).map(field => `${key}.${field}`)
+        : [key],
+    )
+    const listed = Object.keys(restartCarriesForTests)
+    expect(facts.filter(fact => !listed.includes(fact))).toEqual([])
+    for (const reason of Object.values(restartCarriesForTests)) {
+      expect(reason).toMatch(/^(carried|not carried): \S/u)
+    }
+  })
+
+  it('refuses a shell without a command before anything changes', async () => {
+    const f = fixture({ old: { command: null } })
+    expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(2)
+    expect(f.error()).toMatchObject({
+      code: 'terminal.no_command',
+      message: expect.stringContaining(
+        'is a shell without a command: there is nothing to run again',
+      ),
+    })
+    expect(f.error().next).toBeUndefined()
+    expect(f.steps()).toEqual([])
+  })
+
+  it('a creation-tree refusal names terminal restart, keeps its reason and changes nothing', async () => {
+    const details = grantTargetRefusalDetails('end_session', 'node.delete')
+    const f = fixture({
+      handlers: {
+        'node.delete': () =>
+          failure(403, { code: 'common.forbidden', details, debugMessage: details.message }),
+      },
+    })
+    expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(4)
+    const error = f.error()
+    expect(error).toMatchObject({ code: 'common.forbidden', details: { reason: details.reason } })
+    expect(error.message).toMatch(/^terminal restart would end a session that neither you/u)
+    expect(error.message).toContain(
+      'a person can also restart it in OpenCove (stop it there, then run its command again)',
+    )
+    expect(error.message).toMatch(/Nothing was changed\.$/u)
+    expect(f.steps()).toEqual(['node.delete(dryRun)'])
+  })
+
+  it('refuses your own terminal outright before any change, saying to run it from another', async () => {
+    const f = fixture({
+      handlers: {
+        'node.delete': payload => ({
+          changed: 1,
+          failed: 0,
+          dryRun: true,
+          requiresIncludingSelf: true,
+          revision: 9,
+          results: [{ target: OLD, ok: true, changed: true }],
+          warnings: [],
+          ...(payload.dryRun ? {} : { unexpected: true }),
+        }),
+      },
+    })
+    expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(2)
+    expect(f.error()).toMatchObject({
+      code: 'common.invalid_input',
+      details: { reason: 'restart_self' },
+      message: expect.stringContaining('Run terminal restart from another terminal.'),
+    })
+    expect(f.error().next).toBeUndefined()
+    expect(f.steps()).toEqual(['node.delete(dryRun)'])
+    // The option that allowed it is gone.
+    expect(await run(['terminal', 'restart', OLD, '--including-self'], fixture().io)).toBe(2)
+  })
+
+  it('a failed stop tries nothing else and returns the stop’s own error', async () => {
+    const f = fixture({
+      handlers: {
+        'session.stopNode': () =>
+          failure(500, { code: 'session.stop_failed', debugMessage: 'stop failed' }),
+      },
+    })
+    expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).not.toBe(0)
+    expect(f.steps()).toEqual(['node.delete(dryRun)', 'session.stopNode'])
+  })
+
+  it('a failed create says the old terminal was stopped and is still there', async () => {
+    const f = fixture({
+      handlers: {
+        'node.create': () =>
+          failure(400, { code: 'common.invalid_input', debugMessage: 'no slot' }),
+      },
+    })
+    expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).not.toBe(0)
+    expect(f.error()).toMatchObject({
+      message: expect.stringContaining(`The old terminal ${OLD} was stopped and is still there`),
+      next: [
+        `opencove terminal run 'npm run dev' --near ${OLD} --title 'Dev server' --shell /bin/sh --profile bash`,
+      ],
+    })
+    expect(f.steps()).toEqual(['node.delete(dryRun)', 'session.stopNode', 'node.create'])
+  })
+
+  it('when another restart removed the old terminal first, says so and points at what exists now', async () => {
+    const winner = { ...terminalNode(NEW, OLD_FRAME, {}), id: 'node-winner' }
+    const f = fixture({
+      handlers: {
+        // The other restart deleted the old terminal between this one's preflight and its create.
+        'node.create': () => {
+          f.world.deleted = true
+          return failure(404, { code: 'node.not_found', debugMessage: 'Node not found.' })
+        },
+        'node.list': () => ({ projectId: who.projectId, spaceId: who.spaceId, nodes: [winner] }),
+      },
+    })
+    expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(1)
+    const error = f.error()
+    expect(error).toMatchObject({
+      code: 'terminal.restart_superseded',
+      retryable: false,
+      details: { reason: 'old_terminal_gone', replacedNodeId: OLD, nodeId: 'node-winner' },
+      next: ['opencove terminal get --node node-winner'],
+    })
+    expect(error.message).toContain(
+      'terminal node-winner in its Space has its title "Dev server" and runs the same command',
+    )
+    expect(error.message).not.toContain('still there')
+    expect(JSON.stringify(error.next)).not.toContain(OLD)
+  })
+
+  it('when the old terminal is gone and nothing took its place, points at the Space listing', async () => {
+    const f = fixture({
+      handlers: {
+        'node.create': () => {
+          f.world.deleted = true
+          return failure(404, { code: 'node.not_found', debugMessage: 'Node not found.' })
+        },
+        'node.list': () => ({ projectId: who.projectId, spaceId: who.spaceId, nodes: [] }),
+      },
+    })
+    expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(1)
+    expect(f.error()).toMatchObject({
+      code: 'terminal.restart_superseded',
+      next: [`opencove terminal list --space ${who.spaceId}`],
+    })
+  })
+
+  describe('two restarts of one terminal: both create before either deletes', () => {
+    const winner = { ...terminalNode(NEW, OLD_FRAME, {}), id: 'node-winner' }
+    /** The other restart deleted the old terminal after this one created its own. */
+    const raced = (cleanup: 'ok' | 'fails') =>
+      fixture({
+        handlers: {
+          'node.delete': payload => {
+            if (payload.dryRun) {
+              return {
+                changed: 1,
+                failed: 0,
+                dryRun: true,
+                requiresIncludingSelf: false,
+                revision: 9,
+                results: [{ target: OLD, ok: true, changed: true }],
+                warnings: [],
+              }
+            }
+            if (payload.nodeId === OLD) {
+              return failure(404, { code: 'node.not_found', debugMessage: 'Node not found.' })
+            }
+            return cleanup === 'ok'
+              ? { changed: 1, failed: 0, dryRun: false, revision: 10, results: [], warnings: [] }
+              : failure(500, { code: 'common.internal', debugMessage: 'busy' })
+          },
+          'node.list': () => ({
+            projectId: who.projectId,
+            spaceId: who.spaceId,
+            nodes: [winner, terminalNode(NEW, NEAR_FRAME, {})],
+          }),
+        },
+      })
+    const deletes = (f: ReturnType<typeof fixture>) =>
+      f.requests.filter(r => r.id === 'node.delete' && !r.payload.dryRun).map(r => r.payload.nodeId)
+
+    it('the loser removes the terminal it started and answers superseded, naming the winner', async () => {
+      const f = raced('ok')
+      expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(1)
+      expect(deletes(f)).toEqual([OLD, NEW])
+      const error = f.error()
+      expect(error).toMatchObject({
+        code: 'terminal.restart_superseded',
+        retryable: false,
+        details: { reason: 'old_terminal_gone', replacedNodeId: OLD, nodeId: 'node-winner' },
+        next: ['opencove terminal get --node node-winner'],
+      })
+      expect(error.message).toContain(`this restart removed the terminal it had started (${NEW})`)
+      expect(error.message).not.toContain('both exist')
+      // No next names a node known to be gone (the old one, or this restart's own).
+      expect(JSON.stringify(error.next)).not.toContain(OLD)
+      expect(JSON.stringify(error.next)).not.toContain(NEW)
+      expect(f.requests.filter(r => r.id === 'node.update')).toEqual([])
+    })
+
+    it('when removing its own terminal fails, says both copies run and deletes only its own', async () => {
+      const f = raced('fails')
+      expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(1)
+      const error = f.error()
+      expect(error).toMatchObject({
+        code: 'terminal.restart_superseded',
+        details: { replacedNodeId: OLD, nodeId: NEW, duplicate: true },
+        next: [`opencove node delete --node ${NEW}`],
+      })
+      expect(error.message).toContain(
+        `Terminal ${OLD} is gone and terminal node-winner in its Space has its title "Dev server" and runs the same command; this restart's terminal ${NEW} also runs "npm run dev"`,
+      )
+      expect(JSON.stringify(error.next)).not.toContain(OLD)
+    })
+
+    it('the superseded message states no cause it does not know', async () => {
+      const f = raced('ok')
+      expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(1)
+      expect(f.error().message).toContain(
+        `Terminal ${OLD} was removed before this restart could replace it: terminal node-winner in its Space has its title "Dev server" and runs the same command;`,
+      )
+      // The holder may be a twin that was there before: nothing says a restart made it.
+      expect(f.error().message).not.toMatch(/another restart|is now terminal/u)
+    })
+  })
+
+  describe('the old terminal is gone when this restart deletes it', () => {
+    /** The real delete of the old terminal answers `deleteOld`; the list holds `others` and this restart's own. */
+    const gone = (deleteOld: () => unknown, others: object[] = []) => {
+      const f = fixture({
+        handlers: {
+          'node.delete': payload => {
+            if (payload.dryRun) {
+              return {
+                changed: 1,
+                failed: 0,
+                dryRun: true,
+                requiresIncludingSelf: false,
+                revision: 9,
+                results: [{ target: OLD, ok: true, changed: true }],
+                warnings: [],
+              }
+            }
+            return payload.nodeId === OLD
+              ? deleteOld()
+              : { changed: 1, failed: 0, dryRun: false, revision: 10, results: [], warnings: [] }
+          },
+          'node.list': () => ({
+            projectId: who.projectId,
+            spaceId: who.spaceId,
+            nodes: [...others, terminalNode(NEW, NEAR_FRAME, {})],
+          }),
+        },
+      })
+      return f
+    }
+    const ownDeletes = (f: ReturnType<typeof fixture>) =>
+      f.requests.filter(r => r.id === 'node.delete' && r.payload.nodeId === NEW)
+
+    it('a person deleted the old terminal: keeps the new one, takes the place and warns', async () => {
+      const f = gone(() => {
+        f.world.deleted = true
+        return failure(404, { code: 'node.not_found', debugMessage: 'Node not found.' })
+      })
+      expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(0)
+      expect(ownDeletes(f)).toEqual([])
+      expect(f.requests.find(r => r.id === 'node.update')?.payload).toMatchObject({
+        nodeId: NEW,
+        frame: OLD_FRAME,
+      })
+      expect(JSON.parse(f.out())).toMatchObject({
+        node: { id: NEW },
+        warnings: ['old_removed_meanwhile'],
+      })
+      expect(f.err()).toContain(
+        `Notice: the old terminal ${OLD} was removed by someone else meanwhile; ${NEW} took its place.`,
+      )
+      expect(f.err()).not.toMatch(/another restart/u)
+    })
+
+    it('a terminal with the same title but another command is not the holder', async () => {
+      const unrelated = {
+        ...terminalNode(NEW, OLD_FRAME, { command: 'npm test' }),
+        id: 'node-unrelated',
+      }
+      const f = gone(() => {
+        f.world.deleted = true
+        return failure(404, { code: 'node.not_found', debugMessage: 'Node not found.' })
+      }, [unrelated])
+      expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(0)
+      expect(ownDeletes(f)).toEqual([])
+      expect(JSON.parse(f.out())).toMatchObject({
+        node: { id: NEW },
+        warnings: ['old_removed_meanwhile'],
+      })
+      expect(f.out()).not.toContain('node-unrelated')
+    })
+
+    it('a list row without its run record is read to compare the command', async () => {
+      const { terminal: _terminal, ...bare } = {
+        ...terminalNode(NEW, OLD_FRAME, {}),
+        id: 'node-winner',
+      }
+      const f = gone(() => {
+        f.world.deleted = true
+        return failure(404, { code: 'node.not_found', debugMessage: 'Node not found.' })
+      }, [bare])
+      const get = f.io.fetch
+      f.io.fetch = async (url, init) => {
+        const body = init?.body ? JSON.parse(String(init.body)) : null
+        if (body?.id === 'node.get' && body.payload.nodeId === 'node-winner') {
+          f.requests.push(body)
+          return new Response(
+            JSON.stringify({
+              __opencoveControlEnvelope: true,
+              ok: true,
+              value: { node: { ...terminalNode(NEW, OLD_FRAME, {}), id: 'node-winner' } },
+            }),
+          )
+        }
+        return get(url, init)
+      }
+      expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(1)
+      expect(f.error()).toMatchObject({
+        code: 'terminal.restart_superseded',
+        details: { nodeId: 'node-winner' },
+      })
+      expect(ownDeletes(f)).toHaveLength(1)
+    })
+
+    it('the delete reply was lost but the old terminal is gone: success, the new one takes its place', async () => {
+      const f = gone(() => {
+        f.world.deleted = true
+        return failure(503, { code: 'worker.unavailable', debugMessage: 'connection reset' })
+      })
+      expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(0)
+      expect(ownDeletes(f)).toEqual([])
+      expect(f.requests.find(r => r.id === 'node.update')?.payload).toMatchObject({
+        nodeId: NEW,
+        frame: OLD_FRAME,
+      })
+      expect(JSON.parse(f.out())).toMatchObject({ node: { id: NEW }, warnings: [] })
+    })
+  })
+
+  it('a failed delete exits 1 naming both terminals; the new one keeps running', async () => {
+    const f = fixture({
+      handlers: {
+        'node.delete': payload =>
+          payload.dryRun
+            ? {
+                changed: 1,
+                failed: 0,
+                dryRun: true,
+                requiresIncludingSelf: false,
+                revision: 9,
+                results: [{ target: OLD, ok: true, changed: true }],
+                warnings: [],
+              }
+            : failure(409, { code: 'common.conflict', debugMessage: 'changed meanwhile' }),
+      },
+    })
+    expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(1)
+    expect(f.error()).toMatchObject({
+      code: 'terminal.restart_incomplete',
+      message: expect.stringContaining(NEW),
+      next: [`opencove node delete --node ${OLD}`],
+    })
+    expect(f.error().message).toContain(OLD)
+    expect(f.steps()).toEqual([
+      'node.delete(dryRun)',
+      'session.stopNode',
+      'node.create',
+      'node.delete',
+    ])
+  })
+
+  it('keeps the new terminal where --near put it when the layout guard refuses the move', async () => {
+    const f = fixture({
+      handlers: {
+        'node.update': payload =>
+          payload.frame
+            ? failure(409, { code: 'layout.would_overlap', debugMessage: 'overlap' })
+            : { changed: true, revision: 11, node: {} },
+      },
+    })
+    expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(0)
+    expect(JSON.parse(f.out())).toMatchObject({ warnings: ['kept_near'] })
+    // The label color still follows, set alone.
+    expect(f.requests.filter(r => r.id === 'node.update').at(-1)?.payload).toEqual({
+      kind: 'terminal',
+      nodeId: NEW,
+      labelColorOverride: 'blue',
+    })
+  })
+
+  it('fails with exit 5 before anything changes on a Worker without terminal run records', async () => {
+    const f = fixture()
+    f.values['system.operations'] = { operations: [{ id: 'node.get' }] }
+    expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(5)
+    expect(f.steps()).toEqual([])
+  })
+})
+
+describe('terminal restart: what placing the new window pushed aside', () => {
+  it('says it in exactly one stderr line (cliMadeRoom.spec covers the other commands)', async () => {
+    const docs = {
+      id: 'web-1',
+      kind: 'node',
+      title: 'Docs',
+      from: { x: 0, y: 0 },
+      to: { x: 9, y: 0 },
+    }
+    const f = fixture({
+      handlers: {
+        'node.create': () => ({
+          revision: 8,
+          projectId: who.projectId,
+          spaceId: who.spaceId,
+          node: terminalNode(NEW, NEAR_FRAME, {}),
+          pushed: [docs],
+        }),
+      },
+    })
+    expect(await run(['terminal', 'restart', OLD], f.io)).toBe(0)
+    expect(
+      f
+        .err()
+        .split('\n')
+        .filter(line => line.includes('Docs')),
+    ).toEqual(['Notice: made room: moved "Docs" aside.'])
+  })
+})

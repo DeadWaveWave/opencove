@@ -125,6 +125,7 @@ export function normalizeCreateChildPayload(payload: unknown): CreateChildSpaceD
     initialNodeIds: normalizeOptionalIdArray(payload.initialNodeIds, operationId),
     rect: normalizeRect(payload.rect, operationId),
     anchor: normalizeAnchor(payload.anchor, operationId),
+    ...(payload.dryRun === true ? { dryRun: true } : {}),
   }
 }
 function isRecord(value: unknown): value is Record<string, unknown> {
