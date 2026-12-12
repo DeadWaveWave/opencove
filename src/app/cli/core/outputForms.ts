@@ -4,10 +4,10 @@ import { shellWord } from './shellWord'
 import { visibleText } from './visibleText'
 
 /** The -o values besides the default JSON; a command offers one by declaring it on its render. */
-type OutputForm = 'table' | 'text'
+export type OutputForm = 'table' | 'text'
 
 /** -o table needs declared columns, -o text a declared text: one rule for every output form. */
-function offersOutputForm(spec: RenderSpec | undefined, form: OutputForm): boolean {
+export function offersOutputForm(spec: RenderSpec | undefined, form: OutputForm): boolean {
   return form === 'table' ? !!spec?.columns?.length : !!spec?.text
 }
 

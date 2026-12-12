@@ -81,14 +81,16 @@ async function invokeSettings(
   }
 }
 
-/** For `settings set` with an unknown key: the same command with the nearest key. */
-function setWithBestCandidate(valueArgument: readonly string[]) {
-  return (details: Record<string, unknown> | null) => {
-    const best = Array.isArray(details?.candidates) ? details.candidates[0] : undefined
-    return details?.reason === 'unknown_setting' && typeof best === 'string'
-      ? [commandLine('opencove', 'settings', 'set', best, ...valueArgument)]
+/**
+ * For an unknown key the Worker says is one key written another way (`details.closest`): the
+ * caller's command with that key. A key that only resembles others gets no such command — the
+ * Worker's reads follow instead, so a resemblance never becomes a write.
+ */
+function withClosestKey(words: (closest: string) => readonly string[]) {
+  return (details: Record<string, unknown> | null) =>
+    details?.reason === 'unknown_setting' && typeof details.closest === 'string'
+      ? [commandLine('opencove', 'settings', ...words(details.closest))]
       : []
-  }
 }
 
 /** The value's words, unquoted: a value that starts with a dash goes after --value. */
@@ -360,11 +362,14 @@ export const settingsCommands = [
     buildInput: settingValueInput,
     async execute(ctx) {
       const input = ctx.input as { key: string; value: unknown; dryRun?: true }
-      const best = setWithBestCandidate(
-        ctx.options.json === true
+      const best = withClosestKey(closest => [
+        'set',
+        closest,
+        ...(ctx.options.json === true
           ? ['--json', JSON.stringify(input.value)]
-          : valueWords(String(input.value)),
-      )
+          : valueWords(String(input.value))),
+        ...(input.dryRun ? ['--dry-run'] : []),
+      ])
       if (ctx.options.json === true) {
         return invokeSettings(ctx, 'settings.set', input, best)
       }
@@ -398,7 +403,12 @@ export const settingsCommands = [
     positionals: [key],
     buildInput: ({ positionals }) => ({ key: positionals[0] }),
     async execute(ctx) {
-      return invokeSettings(ctx, 'settings.reset', ctx.input)
+      return invokeSettings(
+        ctx,
+        'settings.reset',
+        ctx.input,
+        withClosestKey(closest => ['reset', closest]),
+      )
     },
     render: writeOutput,
     examples: ['opencove settings reset uiFontSize'],

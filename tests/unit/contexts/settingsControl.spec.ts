@@ -186,6 +186,52 @@ describe('settings set', () => {
     expect(error.details).not.toHaveProperty('hint')
   })
 
+  it("names one key as the caller's only when the text spells that key", async () => {
+    const advice = async (key: string) => {
+      const store = memoryStore({ ...DEFAULT_AGENT_SETTINGS })
+      const error = await failure(() => setSettings(store, person, { key, value: 16 }))
+      expect(store.writes).toBe(0)
+      const details = error.details as { candidates: string[]; closest?: string; next: string[] }
+      // The Worker's own next commands only read, whatever the text resembles.
+      expect(details.next.every(line => /^opencove settings (get|list) /.test(line))).toBe(true)
+      return details
+    }
+
+    // The same words written another way, or one small typo of exactly one key.
+    for (const text of [
+      'terminal.fontSize',
+      'terminal-font-size',
+      'terminal_font_size',
+      'TerminalFontSize',
+      'terminalfontsize',
+      'terminalFontSiz',
+      'termnalFontSize',
+    ]) {
+      const details = await advice(text)
+      expect(details, text).toMatchObject({ closest: 'terminalFontSize' })
+      expect(details.candidates[0], text).toBe('terminalFontSize')
+      expect(details.next[0], text).toBe('opencove settings get terminalFontSize')
+    }
+    expect(await advice('uiFontSise')).toMatchObject({ closest: 'uiFontSize' })
+    expect((await advice('terminal.fontSize')).candidates).toEqual(['terminalFontSize'])
+
+    // A resemblance is listed and never named as the caller's key: two keys hold both words of
+    // "fontSize", and "terminal.font" is short of several keys.
+    const both = await advice('fontSize')
+    expect(both.candidates.slice(0, 2).sort()).toEqual(['terminalFontSize', 'uiFontSize'])
+    expect(both).not.toHaveProperty('closest')
+    const part = await advice('terminal.font')
+    expect(part.candidates).toContain('terminalFontSize')
+    expect(part).not.toHaveProperty('closest')
+    expect(await advice('terminal')).not.toHaveProperty('closest')
+    expect(await advice('zzz')).toEqual({
+      reason: 'unknown_setting',
+      key: 'zzz',
+      candidates: [],
+      next: ['opencove settings list zzz'],
+    })
+  })
+
   it('replays a definite revision conflict and keeps the concurrent change', async () => {
     const store = memoryStore({ ...DEFAULT_AGENT_SETTINGS }, concurrent => {
       concurrent.state = {

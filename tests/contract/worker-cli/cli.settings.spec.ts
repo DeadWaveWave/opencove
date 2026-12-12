@@ -100,6 +100,21 @@ test('settings commands read and change settings on a real Worker', async () => 
       expect(typoError.candidates).toContain('uiFontSize')
       expect(typoError.details?.candidates).toBeUndefined()
 
+      // The same key written another way gets the caller's write back with the real key; a
+      // text that only resembles keys gets reads, never a write to one of them.
+      const dotted = personCli(worker, 'set', 'terminal.fontSize', '16')
+      expect(dotted.status).toBe(2)
+      expect(JSON.parse(dotted.stderr).error.next).toEqual([
+        'opencove settings set terminalFontSize 16',
+        'opencove settings get terminalFontSize',
+        'opencove settings list terminal',
+      ])
+      const vague = personCli(worker, 'set', 'fontSize', '16')
+      expect(vague.status).toBe(2)
+      const vagueNext: string[] = JSON.parse(vague.stderr).error.next
+      expect(vagueNext.length).toBeGreaterThan(0)
+      expect(vagueNext.filter(line => !/^opencove settings (get|list) /.test(line))).toEqual([])
+
       const range = personCli(worker, 'set', 'uiFontSize', '99')
       expect(range.status).toBe(2)
       expect(JSON.parse(range.stderr).error.message).toBe(

@@ -150,7 +150,9 @@ Progress`, several candidates, words that do not carry over) is not run: it exit
 first as its `--dry-run` form). `api call` is never run from a guess.
 A wrong value or a near option name is answered the same way, with the corrected command in
 `next` and nothing run: `--status in_progress` → `"in_progress" is "doing"`; `--label red`,
-`--label-color` or `--colour` → `use --color`. Several mistakes in one line are answered
+`--label-color` or `--colour` → `use --color`; an output form written as a flag (`--text`,
+`--plain`, `--raw`, `--table`) on a command that has that form → `use -o text` or
+`use -o table`. Several mistakes in one line are answered
 together, in one `next` that parses. When the corrected line would still be refused
 (`node list --spaec` lacks a value), the answer is that refusal, its hint names the corrections
 already made, and no failing command is printed. A plural (`opencove tasks --status todo`) runs as its list

@@ -5,6 +5,7 @@ import { projectWideCommand } from '../commands/listScope'
 import { primaryTarget } from './positionalTarget'
 import { editDistance } from './suggestions'
 import { opencoveLine, correcting } from './choiceCorrections'
+import { offersOutputForm, type OutputForm } from './outputForms'
 
 /** Option names agents reach for on another noun, and what they mean here. */
 const crossNoun: Readonly<Record<string, readonly string[]>> = {
@@ -42,6 +43,13 @@ const crossNoun: Readonly<Record<string, readonly string[]>> = {
   website: ['node'],
 }
 const confirmations = new Set(['force', 'yes', 'y'])
+/** An output form written as a flag of its own; the form is a value of -o. */
+const outputFlags: Readonly<Record<string, OutputForm>> = {
+  text: 'text',
+  plain: 'text',
+  raw: 'text',
+  table: 'table',
+}
 /** Options that mean another option with a value on one command (--mine: "made by me"). */
 const impliedOptions: Readonly<
   Record<string, Readonly<Record<string, readonly [string, string]>>>
@@ -162,8 +170,29 @@ export function unknownOptionError(
     )
   }
   const candidates = flag.startsWith('--') ? declaredFor(name, declared, command) : []
-  // Among several near options, a value from one's fixed list says which was meant.
   const value = valueOf(argv, flag)
+  const form = Object.hasOwn(outputFlags, name) ? outputFlags[name] : undefined
+  // Asked before the near options: --table is two letters from --title and means neither. Only
+  // --text can also be content for another option, when a value follows and one is declared.
+  if (
+    form &&
+    flag.startsWith('--') &&
+    offersOutputForm(command?.render, form) &&
+    (name !== 'text' || value === undefined || !candidates.length)
+  ) {
+    // Beside an -o of the caller's own, which form was meant is theirs to say.
+    const chosen = argv.some(arg => /^(-o|--output)(=|$)|^-o\w/.test(arg))
+    const words = chosen ? undefined : correctedWords(argv, flag, '-o', form)
+    const note = `use -o ${form}`
+    correcting(words && { words, note }, () =>
+      usage(
+        `Unknown option ${flag} for ${context}: ${note}.`,
+        words ? 'The next command uses it.' : hint,
+        words ? [opencoveLine(words)] : help,
+      ),
+    )
+  }
+  // Among several near options, a value from one's fixed list says which was meant.
   const holding = candidates.filter(candidate => {
     const choices = command?.options?.[candidate]?.choices
     return value !== undefined && Array.isArray(choices) && choices.includes(value)
