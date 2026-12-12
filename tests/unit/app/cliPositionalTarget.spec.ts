@@ -87,8 +87,10 @@ it('reads bare words as the primary target on every command that has one', async
 it('never takes a positional target beside the option, or more words than it accepts', async () => {
   const both = fixture()
   expect(await run(['node', 'get', '--node', 'a', '--pretty', 'b'], both.io)).toBe(2)
-  // A word right after a flag may be that flag's mistaken value: not read as a second target.
-  expect(both.error().message).toContain('Invalid positional arguments')
+  // A word right after a flag may be that flag's mistaken value: not read as a second target,
+  // named as extra instead.
+  expect(both.error().message).toContain('"b" is extra')
+  expect(both.error().next).toEqual(['opencove node get --node a --pretty'])
   // Right after the option's value, the word more likely belongs to an unquoted title.
   const unquoted = fixture()
   expect(await run(['node', 'get', '--node', 'My', 'Note'], unquoted.io)).toBe(2)
@@ -158,18 +160,17 @@ it('runs target then content: the first word is the target, the rest fill the sl
   expect(one.error().message).toBe('Missing required option --node for "opencove agent prompt".')
   const extra = fixture()
   expect(await run(['website', 'navigate', 'a', 'b', 'c'], extra.io)).toBe(2)
-  // The help command moved out of the hint into next.
-  expect(extra.error().next).toEqual(['opencove website navigate --help'])
+  // Nothing there is free text: the extra word is named, and next is the line without it.
+  expect(extra.error().message).toContain('"c" is one too many')
+  expect(extra.error().next).toEqual(['opencove website navigate a b'])
 })
 
-it('offers both readings when the target word follows an unquoted text value', async () => {
+it('offers the runnable reading when the target word follows an unquoted text value', async () => {
   const f = fixture()
   expect(await run(['agent', 'prompt', '--text', 'hello', 'world'], f.io)).toBe(2)
   expect(f.io.fetch).not.toHaveBeenCalled()
-  expect(f.error().next).toEqual([
-    "opencove agent prompt --text 'hello world'",
-    'opencove agent prompt --node world --text hello',
-  ])
+  // The quoted reading has no target, which agent prompt requires: only the runnable one.
+  expect(f.error().next).toEqual(['opencove agent prompt --node world --text hello'])
   // A value from a fixed list cannot have lost a word: the word after it is the target.
   expect(await outcome(['node', 'update', '--status', 'done', 'Fix login'], {})).toEqual(
     await outcome(['node', 'update', '--node', 'Fix login', '--status', 'done'], {}),
@@ -270,14 +271,11 @@ it('names unquoted words after a value and offers the quoted command', async () 
   expect(await outcome(words, { OPENCOVE_ENV: '1' })).toMatchObject({
     options: { title: 'README reader', prompt: 'Read it' },
   })
-  // On a command with a positional target both readings are offered; neither runs.
+  // On a command whose target is required only the target reading runs; nothing is sent.
   const both = fixture()
   expect(await run(['terminal', 'send', '--text', 'hi', 'there'], both.io)).toBe(2)
   expect(both.io.fetch).not.toHaveBeenCalled()
-  expect(both.error().next).toEqual([
-    "opencove terminal send --text 'hi there'",
-    'opencove terminal send --node there --text hi',
-  ])
+  expect(both.error().next).toEqual(['opencove terminal send --node there --text hi'])
 })
 
 it.each([

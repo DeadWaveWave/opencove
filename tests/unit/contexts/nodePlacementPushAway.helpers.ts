@@ -11,6 +11,7 @@ import {
 } from '../../../src/contexts/workspace/application/nodeControl/nodeLayoutGuard'
 import { nodeNearSpaceRects } from '../../../src/contexts/workspace/application/nodeControl/nodeNearSpaceRects'
 import { isRectInsideRect } from '../../../src/contexts/space/application/spaceContainment'
+import { SPACE_MIN_SIZE } from '../../../src/contexts/workspace/domain/workspaceSpaceLayout'
 import { concurrentNote } from './nodeControlNear.helpers'
 
 type Rect = { x: number; y: number; width: number; height: number }
@@ -129,4 +130,245 @@ export function expectBesideSpace(rectBefore: Rect, node: NodeControlNode) {
     height: rectBefore.height + 2 * reach,
   }
   expect(isRectInsideRect(frameOf(node), area)).toBe(true)
+}
+
+// ---------------------------------------------------------------------------------------------
+// An independent geometric oracle: plain rectangle arithmetic, nothing imported from the planner
+// or the layout guard. A Space without a stored rectangle is shown around its content (members
+// and child Spaces) with a 24 px margin and at least the canvas's minimum Space size.
+// ---------------------------------------------------------------------------------------------
+
+type Point = { x: number; y: number }
+type OracleBystander = { id: string; kind: 'space' | 'node'; from: Point; to: Point }
+
+const MARGIN = 24
+
+const rectOfNode = (node: NodeControlNode): Rect => ({
+  x: node.position.x,
+  y: node.position.y,
+  width: node.width,
+  height: node.height,
+})
+
+/** Positive-area intersection; touching edges do not overlap. */
+export const oracleOverlap = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+const oracleInside = (inner: Rect, outer: Rect) =>
+  inner.x >= outer.x &&
+  inner.y >= outer.y &&
+  inner.x + inner.width <= outer.x + outer.width &&
+  inner.y + inner.height <= outer.y + outer.height
+
+/**
+ * Shown rectangles. `members(space)` picks the node ids a rect-less Space is drawn around (all of
+ * them by default); `children(space)` the child Spaces it is drawn around.
+ */
+function oracleShown(
+  workspace: NodeControlWorkspace,
+  members: (space: NodeControlSpace) => string[] = space => space.nodeIds,
+  children: (space: NodeControlSpace) => NodeControlSpace[] = space =>
+    workspace.spaces.filter(child => child.parentSpaceId === space.id),
+): Map<string, Rect | null> {
+  const nodes = new Map(workspace.nodes.map(node => [node.id, node]))
+  const shown = new Map<string, Rect | null>()
+  const resolve = (space: NodeControlSpace, depth: number): Rect | null => {
+    if (shown.has(space.id)) {
+      return shown.get(space.id)!
+    }
+    if (space.rect || depth > 16) {
+      shown.set(space.id, space.rect ?? null)
+      return space.rect ?? null
+    }
+    const content = [
+      ...members(space).flatMap(id => (nodes.get(id) ? [rectOfNode(nodes.get(id)!)] : [])),
+      ...children(space).flatMap(child => {
+        const rect = resolve(child, depth + 1)
+        return rect ? [rect] : []
+      }),
+    ]
+    const rect = content.length
+      ? {
+          x: Math.min(...content.map(r => r.x)) - MARGIN,
+          y: Math.min(...content.map(r => r.y)) - MARGIN,
+          width: Math.max(
+            SPACE_MIN_SIZE.width,
+            Math.max(...content.map(r => r.x + r.width)) -
+              Math.min(...content.map(r => r.x)) +
+              2 * MARGIN,
+          ),
+          height: Math.max(
+            SPACE_MIN_SIZE.height,
+            Math.max(...content.map(r => r.y + r.height)) -
+              Math.min(...content.map(r => r.y)) +
+              2 * MARGIN,
+          ),
+        }
+      : null
+    shown.set(space.id, rect)
+    return rect
+  }
+  workspace.spaces.forEach(space => resolve(space, 0))
+  return shown
+}
+
+/**
+ * What a command pushed, from the canvas before and after: every Space outside `fixedSpaceIds`
+ * whose shown position changed (a Space without a stored rectangle on either side is compared
+ * over the members and child Spaces it has on both sides, so a member leaving or arriving does
+ * not count),
+ * and every other node that moved and is not a member of a Space listed as pushed.
+ */
+export function oracleExpectedPushed(
+  before: NodeControlWorkspace,
+  after: NodeControlWorkspace,
+  fixedSpaceIds: ReadonlySet<string>,
+  placedNodeIds: ReadonlySet<string>,
+): OracleBystander[] {
+  const beforeSpace = new Map(before.spaces.map(space => [space.id, space]))
+  const afterSpace = new Map(after.spaces.map(space => [space.id, space]))
+  // Drawn around its content on both sides: compare over the members it has on both sides.
+  const commonMembers = (space: NodeControlSpace) => {
+    const a = beforeSpace.get(space.id)
+    const b = afterSpace.get(space.id)
+    if (!a || !b || a.rect || b.rect) {
+      return space.nodeIds
+    }
+    return a.nodeIds.filter(id => b.nodeIds.includes(id))
+  }
+  const commonChildren = (workspace: NodeControlWorkspace) => (space: NodeControlSpace) =>
+    workspace.spaces.filter(
+      child =>
+        child.parentSpaceId === space.id &&
+        beforeSpace.get(child.id)?.parentSpaceId === space.id &&
+        afterSpace.get(child.id)?.parentSpaceId === space.id,
+    )
+  const shownBefore = oracleShown(before, commonMembers, commonChildren(before))
+  const shownAfter = oracleShown(after, commonMembers, commonChildren(after))
+  const result: OracleBystander[] = []
+  const movedSpaces = new Set<string>()
+  for (const space of after.spaces) {
+    const from = shownBefore.get(space.id)
+    const to = shownAfter.get(space.id)
+    if (fixedSpaceIds.has(space.id) || !from || !to || (from.x === to.x && from.y === to.y)) {
+      continue
+    }
+    movedSpaces.add(space.id)
+    result.push({
+      id: space.id,
+      kind: 'space',
+      from: { x: from.x, y: from.y },
+      to: { x: to.x, y: to.y },
+    })
+  }
+  const ownerAfter = new Map(after.spaces.flatMap(space => space.nodeIds.map(id => [id, space.id])))
+  const nodeBefore = new Map(before.nodes.map(node => [node.id, node]))
+  for (const node of after.nodes) {
+    const previous = nodeBefore.get(node.id)
+    const owner = ownerAfter.get(node.id)
+    if (
+      placedNodeIds.has(node.id) ||
+      !previous ||
+      (previous.position.x === node.position.x && previous.position.y === node.position.y) ||
+      (owner && movedSpaces.has(owner))
+    ) {
+      continue
+    }
+    result.push({
+      id: node.id,
+      kind: 'node',
+      from: { ...previous.position },
+      to: { ...node.position },
+    })
+  }
+  return result.toSorted((a, b) => a.id.localeCompare(b.id))
+}
+
+/** `pushed` as the oracle compares it: ids, kinds and positions, in id order. */
+export const comparablePushed = (pushed: ReadonlyArray<OracleBystander & { title?: string }>) =>
+  pushed
+    .map(({ id, kind, from, to }) => ({ id, kind, from: { ...from }, to: { ...to } }))
+    .toSorted((a, b) => a.id.localeCompare(b.id))
+
+/** The destination Space and its ancestors: they grow, they are never bystanders. */
+export function oracleBranch(workspace: NodeControlWorkspace, spaceId: string | null): Set<string> {
+  const branch = new Set<string>()
+  for (let id = spaceId; id && !branch.has(id); ) {
+    branch.add(id)
+    id = workspace.spaces.find(space => space.id === id)?.parentSpaceId ?? null
+  }
+  return branch
+}
+
+/**
+ * Layout violations by plain geometry: overlapping placed nodes, nodes inside a Space they are not
+ * a member of (nor of a descendant), members outside their Space, and overlapping sibling Spaces.
+ */
+export function oracleViolations(
+  workspace: NodeControlWorkspace,
+  placedNodeIds: ReadonlySet<string>,
+): string[] {
+  const shown = oracleShown(workspace)
+  const parentOf = new Map(workspace.spaces.map(space => [space.id, space.parentSpaceId ?? null]))
+  const ownerOf = new Map(
+    workspace.spaces.flatMap(space => space.nodeIds.map(id => [id, space.id])),
+  )
+  const within = (spaceId: string | null, ancestorId: string) => {
+    for (let id = spaceId, hops = 0; id && hops < 32; id = parentOf.get(id) ?? null, hops++) {
+      if (id === ancestorId) {
+        return true
+      }
+    }
+    return false
+  }
+  const out: string[] = []
+  for (const node of workspace.nodes) {
+    const rect = rectOfNode(node)
+    if (placedNodeIds.has(node.id)) {
+      for (const other of workspace.nodes) {
+        if (other.id !== node.id && oracleOverlap(rect, rectOfNode(other))) {
+          out.push(`node ${node.id} overlaps node ${other.id}`)
+        }
+      }
+    }
+    const owner = ownerOf.get(node.id) ?? null
+    for (const space of workspace.spaces) {
+      const box = shown.get(space.id)
+      if (!box) {
+        continue
+      }
+      if (oracleInside(rect, box) && !within(owner, space.id)) {
+        out.push(`node ${node.id} inside non-member space ${space.id}`)
+      }
+      if (owner === space.id && !oracleInside(rect, box)) {
+        out.push(`member ${node.id} outside space ${space.id}`)
+      }
+    }
+  }
+  for (const a of workspace.spaces) {
+    for (const b of workspace.spaces) {
+      const ra = shown.get(a.id)
+      const rb = shown.get(b.id)
+      if (
+        a.id < b.id &&
+        (a.parentSpaceId ?? null) === (b.parentSpaceId ?? null) &&
+        ra &&
+        rb &&
+        oracleOverlap(ra, rb)
+      ) {
+        out.push(`spaces ${a.id} and ${b.id} overlap`)
+      }
+    }
+  }
+  return out
+}
+
+/** Violations present after that were not present before (a generated layout may start imperfect). */
+export function oracleNewViolations(
+  before: NodeControlWorkspace,
+  after: NodeControlWorkspace,
+  placedNodeIds: ReadonlySet<string>,
+): string[] {
+  const old = new Set(oracleViolations(before, new Set()))
+  return oracleViolations(after, placedNodeIds).filter(item => !old.has(item))
 }

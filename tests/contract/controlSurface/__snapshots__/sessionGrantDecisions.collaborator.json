@@ -148,7 +148,7 @@
     "local": "allowed",
     "delegated": "denied",
     "read": "denied",
-    "projectTargets": "none: its target is a file or folder, governed by the approved folders, not a project"
+    "projectTargets": "mount: mountId"
   },
   "filesystem.createDirectory": {
     "local": "allowed",
@@ -160,7 +160,7 @@
     "local": "allowed",
     "delegated": "denied",
     "read": "denied",
-    "projectTargets": "none: its target is a file or folder, governed by the approved folders, not a project"
+    "projectTargets": "mount: mountId"
   },
   "filesystem.deleteEntry": {
     "local": "allowed",
@@ -172,7 +172,7 @@
     "local": "allowed",
     "delegated": "denied",
     "read": "denied",
-    "projectTargets": "none: its target is a file or folder, governed by the approved folders, not a project"
+    "projectTargets": "mount: mountId"
   },
   "filesystem.moveEntry": {
     "local": "allowed",
@@ -184,7 +184,7 @@
     "local": "allowed",
     "delegated": "denied",
     "read": "denied",
-    "projectTargets": "none: its target is a file or folder, governed by the approved folders, not a project"
+    "projectTargets": "mount: mountId"
   },
   "filesystem.mutationCapabilities": {
     "local": "allowed",
@@ -231,7 +231,7 @@
     "local": "allowed",
     "delegated": "denied",
     "read": "denied",
-    "projectTargets": "none: its target is a file or folder, governed by the approved folders, not a project"
+    "projectTargets": "mount: mountId"
   },
   "filesystem.stat": {
     "local": "allowed",
@@ -253,7 +253,7 @@
     "local": "allowed",
     "delegated": "denied",
     "read": "denied",
-    "projectTargets": "none: its target is a file or folder, governed by the approved folders, not a project"
+    "projectTargets": "mount: mountId"
   },
   "gitWorktree.create": {
     "local": "allowed",
@@ -265,7 +265,7 @@
     "local": "allowed",
     "delegated": "denied",
     "read": "denied",
-    "projectTargets": "none: its target is a file or folder, governed by the approved folders, not a project"
+    "projectTargets": "mount: mountId"
   },
   "gitWorktree.getDefaultBranch": {
     "local": "allowed",
@@ -317,7 +317,7 @@
     "local": "allowed",
     "delegated": "denied",
     "read": "denied",
-    "projectTargets": "none: its target is a file or folder, governed by the approved folders, not a project"
+    "projectTargets": "mount: mountId"
   },
   "gitWorktree.renameBranch": {
     "local": "allowed",
@@ -329,7 +329,7 @@
     "local": "allowed",
     "delegated": "denied",
     "read": "denied",
-    "projectTargets": "none: its target is a file or folder, governed by the approved folders, not a project"
+    "projectTargets": "mount: mountId"
   },
   "gitWorktree.statusSummary": {
     "local": "allowed",

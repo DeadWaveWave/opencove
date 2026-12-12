@@ -22,7 +22,10 @@ type NodeControlNode = NodeControlAppState['workspaces'][number]['nodes'][number
 type GuardStore = Pick<
   NodeControlAppStateStore,
   'readAppState' | 'nodeLineage' | 'observeTerminalRun'
->
+> & {
+  /** The project a mount belongs to; null for a mount the Worker does not know. */
+  resolveMountProject?: (mountId: string) => Promise<string | null>
+}
 const stores = new WeakMap<ControlSurface, () => Promise<GuardStore>>()
 
 /** Give the surface the state the collaborator target rules read (installed with the handlers). */
@@ -123,13 +126,35 @@ function sessionNode(
   return null
 }
 
+/**
+ * The projects the addressed mounts belong to. A mount the Worker does not know passes (the
+ * handler answers it as for anyone); without a resolver the mount cannot be checked and is
+ * refused as another project's.
+ */
+async function mountProjects(store: GuardStore, mountIds: readonly string[]): Promise<string[]> {
+  if (mountIds.length === 0) {
+    return []
+  }
+  const resolve = store.resolveMountProject
+  if (!resolve) {
+    return [UNRESOLVED_PROJECT]
+  }
+  const projects = await Promise.all(mountIds.map(mountId => resolve(mountId)))
+  return projects.filter((projectId): projectId is string => projectId !== null)
+}
+
+/** Stands for a project that could not be resolved: never the grant's own. */
+const UNRESOLVED_PROJECT = '\u0000unresolved'
+
 /** Operations that may address a session by its id alone (no node): their handlers act on it. */
 const SESSION_ADDRESSED_OPERATIONS: ReadonlySet<string> = new Set(['session.kill', 'agent.prompt'])
 
 /**
- * A session addressed by id alone that no saved window owns: its project and its creator cannot be
- * known (a session between spawn and save, a stale id, a remote or windowless session), so a grant
- * below the Operator level may not act on it. The grant's own session is its own, window or not.
+ * A session addressed (by session id, or by the node id of its window) that no saved agent or
+ * terminal window owns: its project and its creator cannot be known (a window between spawn and
+ * save, a stale id, a remote or windowless session, an id the run registry still binds), so a
+ * grant below the Operator level may not act on it. The grant's own session and node are its own,
+ * window or not.
  */
 function addressesUnownedSession(
   state: NodeControlAppState,
@@ -137,15 +162,23 @@ function addressesUnownedSession(
   ids: ReturnType<typeof grantTargetIds>,
   grant: NonNullable<ReturnType<typeof collaboratorGrant>>,
 ): boolean {
-  if (!SESSION_ADDRESSED_OPERATIONS.has(operationId) || ids.node.length > 0) {
+  if (!SESSION_ADDRESSED_OPERATIONS.has(operationId)) {
     return false
   }
-  return ids.session.some(
-    sessionId =>
-      sessionId !== grant.sessionId &&
-      !state.workspaces.some(workspace =>
-        workspace.nodes.some(node => ownsNodeSession(node) && node.sessionId === sessionId),
-      ),
+  const windows = state.workspaces.flatMap(workspace => workspace.nodes.filter(ownsNodeSession))
+  const unownedNode = ids.node.some(
+    nodeId => nodeId !== grant.nodeId && !windows.some(node => node.id === nodeId),
+  )
+  if (unownedNode) {
+    return true
+  }
+  // A node id names the session; a session id next to it is checked against that window.
+  return (
+    ids.node.length === 0 &&
+    ids.session.some(
+      sessionId =>
+        sessionId !== grant.sessionId && !windows.some(node => node.sessionId === sessionId),
+    )
   )
 }
 
@@ -198,8 +231,29 @@ export async function assertGrantNodeTarget(
     ctx,
     operationId,
     grant,
-    { node: [nodeId], space: [], project: [], session: [] },
+    { node: [nodeId], space: [], project: [], session: [], mount: [] },
     readStore,
+  )
+}
+
+/**
+ * The project rule for a target that belongs to a project and no canvas node (a plugin sidebar or
+ * preview view): below the Operator level it must be the grant's own project; a target whose
+ * project is not known (null) is refused, since it cannot be shown to be the caller's.
+ */
+export function assertGrantProjectTarget(
+  ctx: ControlSurfaceContext,
+  operationId: string,
+  projectId: string | null,
+): void {
+  const grant = collaboratorGrant(ctx)
+  if (!grant || projectId === grant.projectId) {
+    return
+  }
+  const auth = ctx.requestAuth
+  throw grantTargetRefusal(
+    otherProjectRefusalKind(auth?.kind === 'session-grant' ? auth.control?.hostsAgent : undefined),
+    operationId,
   )
 }
 
@@ -218,7 +272,11 @@ async function checkGrantTarget(
       debugMessage: `${operationId}: app state is not available to check its targets. Nothing was changed.`,
     })
   }
-  if ([...projectsOf(state, ids)].some(projectId => projectId !== grant.projectId)) {
+  const projects = projectsOf(state, ids)
+  for (const projectId of await mountProjects(store, ids.mount)) {
+    projects.add(projectId)
+  }
+  if ([...projects].some(projectId => projectId !== grant.projectId)) {
     const auth = ctx.requestAuth
     throw grantTargetRefusal(
       otherProjectRefusalKind(

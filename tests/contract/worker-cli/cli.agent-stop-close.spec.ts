@@ -25,7 +25,8 @@ test('agent stop closes an agent window like Close, refuses a terminal, and reco
   await withWorker(
     async worker => {
       await worker.seed(projectId)
-      const runner = await worker.createTerminal(projectId)
+      // The person's shell: an interactive bash, whose agent activity the Worker observes.
+      const runner = await worker.createTerminal(projectId, 'terminal', undefined, '/bin/bash')
       const victim = await worker.createTerminal(projectId)
       const before = new Set(await worker.liveProcesses())
       const agent = await worker.createTerminal(projectId, 'agent')

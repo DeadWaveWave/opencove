@@ -16,6 +16,7 @@ import { fakeGit } from './spaceLifecycle.testUtils'
 import { registerOperation } from '../../../src/app/main/controlSurface/registerOperation'
 import { sessionKillOperation } from '../../../src/shared/contracts/controlSurface/operations/domains/session'
 import { agentPromptOperation } from '../../../src/shared/contracts/controlSurface/operations/domains/agent'
+import { getControlSurfaceOperation } from '../../../src/shared/contracts/controlSurface/operations'
 
 type Caller = 'person' | 'collaborator' | 'operator' | 'shell' | 'startedTerminal' | 'standalone'
 
@@ -30,6 +31,8 @@ function setup(
     stale?: boolean
     /** `elsewhere`: a person's agent whose session this runtime does not hold (managed, remote). */
     elsewhere?: boolean
+    /** `stopped`: a person's terminal stopped before a Worker restart; the runtime forgot it. */
+    stopped?: boolean
   } = {},
 ) {
   const f = fixture()
@@ -78,6 +81,10 @@ function setup(
     if (extra.elsewhere) {
       add('elsewhere', 'agent', { status: 'running' })
     }
+    if (extra.stopped) {
+      // A recorded stop: ended, no exit code of its own (terminalRun.ts).
+      add('stopped', 'terminal', { endedAt: now.toISOString(), exitCode: null })
+    }
   })
   if (extra.stale) {
     running.add('stale-session')
@@ -85,7 +92,7 @@ function setup(
   const observe: NodeControlTerminalRunObserver = (_nodeId, sessionId) => ({
     session: running.has(sessionId)
       ? { status: 'running', exitCode: null }
-      : sessionId === 'elsewhere-session'
+      : sessionId === 'elsewhere-session' || sessionId === 'stopped-session'
         ? { status: 'absent', exitCode: null }
         : { status: 'exited', exitCode: 0 },
     command: null,
@@ -359,6 +366,37 @@ describe('a session id that no window owns', () => {
     ).toMatchObject({ ok: true })
   })
 
+  it('a node id that no saved agent or terminal window owns is refused like an unowned session id', async () => {
+    const t = setup()
+    // A window between spawn and save, or any id the run registry may still bind.
+    expectEndSessionRefusal(
+      await t.invoke('session.kill', { nodeId: 'unsaved-agent' }, 'collaborator'),
+      'session.kill',
+    )
+    expect(
+      await t.invoke('agent.prompt', { nodeId: 'unsaved-agent', text: 'Review' }, 'collaborator'),
+    ).toMatchObject({
+      ok: false,
+      error: {
+        code: 'common.forbidden',
+        details: { reason: 'project_mismatch', operationId: 'agent.prompt' },
+      },
+    })
+    // A note is no window that owns a session either.
+    expect(
+      await t.invoke('agent.prompt', { nodeId: 'note', text: 'Review' }, 'collaborator'),
+    ).toMatchObject({ ok: false, error: { code: 'common.forbidden' } })
+    expect(t.prompted).not.toHaveBeenCalled()
+    expect(t.killExactSession).not.toHaveBeenCalled()
+    // A saved window in the caller's project is reached as before; Operator reaches any id.
+    expect(
+      await t.invoke('agent.prompt', { nodeId: 'theirs', text: 'Review' }, 'collaborator'),
+    ).toMatchObject({ ok: true })
+    expect(
+      await t.invoke('agent.prompt', { nodeId: 'unsaved-agent', text: 'Review' }, 'operator'),
+    ).toMatchObject({ ok: true })
+  })
+
   it('an id the Worker does not know is refused the same way, so ids are not probed', async () => {
     const t = setup()
     expectEndSessionRefusal(
@@ -414,6 +452,28 @@ describe('a session counts as live unless the runtime shows it ended', () => {
     expect(await t.invoke('node.delete', { nodeId: 'elsewhere' }, 'operator')).toMatchObject({
       ok: true,
     })
+  })
+})
+
+describe('a recorded stop after the runtime forgot the session', () => {
+  it('lets a Collaborator close a stopped terminal it did not start', async () => {
+    const t = setup({ stopped: true })
+    expect(await t.invoke('node.delete', { nodeId: 'stopped' }, 'collaborator')).toMatchObject({
+      ok: true,
+      value: { session: 'none' },
+    })
+    expect(t.nodeIds()).not.toContain('stopped')
+  })
+
+  it('does not list it among the live sessions an archive would end', async () => {
+    const t = setup({ stopped: true })
+    const archive = await t.invoke(
+      'space.archive',
+      { spaceId: 'space', includingSelf: true },
+      'collaborator',
+    )
+    expectEndSessionRefusal(archive, 'space.archive')
+    expect(archive).toMatchObject({ error: { details: { nodeIds: ['theirs', 'shell'] } } })
   })
 })
 
@@ -532,6 +592,32 @@ describe('node.delete', () => {
     ).toMatch(/^node\.delete would end a session this terminal did not start;/)
   })
 
+  it('closes the window but reports stop_failed when the kill is not confirmed, as agent stop does', async () => {
+    const t = setup()
+    t.killExactSession.mockImplementation(async () => {
+      throw new Error('remote Worker unreachable')
+    })
+    const result = await t.invoke('node.delete', { nodeIds: ['theirs', 'note'] }, 'operator')
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        changed: 2,
+        failed: 0,
+        warnings: ['runtime_stop_failed'],
+        results: [
+          {
+            target: 'theirs',
+            ok: true,
+            session: 'stop_failed',
+            runtimeCleanup: { attempted: true, ok: false },
+          },
+          { target: 'note', ok: true, session: 'none' },
+        ],
+      },
+    })
+    expect(t.nodeIds()).not.toContain('theirs')
+  })
+
   it("closes the person's running terminal at Operator", async () => {
     const t = setup()
     expect(await t.invoke('node.delete', { nodeId: 'theirs' }, 'operator')).toMatchObject({
@@ -609,5 +695,30 @@ describe('space.archive', () => {
       'theirs-exited': 'none',
       shell: 'stopped',
     })
+  })
+})
+
+describe('the declared errors of the stop operations', () => {
+  it('include every code their refusals throw', async () => {
+    const t = setup()
+    const refusals = [
+      ['session.stopNode', { nodeId: 'theirs', sessionId: 'theirs-session' }],
+      ['session.kill', { sessionId: 'theirs-session' }],
+      ['session.kill', { sessionId: 'loose-session' }],
+      // The caller's own session without includingSelf (assertNotCallerUnlessIncluded).
+      ['session.stopNode', { nodeId: 'self', sessionId: 'self-session' }],
+    ] as const
+    for (const [id, payload] of refusals) {
+      // eslint-disable-next-line no-await-in-loop -- One refusal after another.
+      const result = await t.invoke(id, payload, 'collaborator')
+      expect(result.ok, `${id} ${JSON.stringify(payload)}`).toBe(false)
+      const code = (result as { error: { code: string } }).error.code
+      const operation = getControlSurfaceOperation(id)
+      expect(operation?.contract).toBe('schema')
+      expect(
+        operation?.contract === 'schema' ? operation.errors : [],
+        `${id} throws ${code}`,
+      ).toContain(code)
+    }
   })
 })

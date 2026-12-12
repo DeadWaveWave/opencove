@@ -190,3 +190,19 @@ it.each([
 ] as const)('erases characters in place with ECH: %j', (serializedScreen, expected) => {
   expect(replay(serializedScreen, 6, 3)).toEqual(expected)
 })
+
+it('forgets a wide-character pad when the row is redrawn and then wraps at the margin', () => {
+  // "日" did not fit after "abc": row 0 ended in padding. The progress line is then redrawn
+  // over it (up, return, erase line) with text that wraps at the margin itself.
+  const snapshot = {
+    serializedScreen: 'abc日\x1b[1A\r\x1b[2Kwxyz12',
+    cols: 4,
+    rows: 3,
+    bufferKind: 'normal' as const,
+  }
+  expect(replayOutput(snapshot).lines).toEqual(['wxyz12'])
+  // Written over without an erase, the last cell is output again.
+  expect(replayOutput({ ...snapshot, serializedScreen: 'abc日\x1b[1A\rwxyz12' }).lines).toEqual([
+    'wxyz12',
+  ])
+})

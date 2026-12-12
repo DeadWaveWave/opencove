@@ -52,7 +52,6 @@ it('reproduces Trial 2 and chooses safe horizontal growth instead of growing Mai
     w,
     { ...template, id: 'created-agent', position: placed.placement, ...placed.size },
     w.spaces[0].id,
-    true,
   )
   expect(intersects(committed.spaces[0].rect!, docs)).toBe(false)
   expect(isRectInsideRect({ ...placed.placement, ...placed.size }, committed.spaces[0].rect!)).toBe(

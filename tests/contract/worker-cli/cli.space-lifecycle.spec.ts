@@ -78,7 +78,13 @@ test('space move and space archive keep the canvas consistent from a real termin
         },
       ],
     )
-    const runner = await worker.createTerminal(projectId, 'terminal', 'space-runner')
+    // The person's shell: an interactive bash, whose agent activity the Worker observes.
+    const runner = await worker.createTerminal(
+      projectId,
+      'terminal',
+      'space-runner',
+      process.platform === 'win32' ? undefined : '/bin/bash',
+    )
     const before = new Set(await worker.liveProcesses())
     const created = await worker.invoke<CreateNodeResult>('node.create', {
       projectId,

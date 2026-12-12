@@ -156,9 +156,11 @@ function leafHelp(exact: Command, path: string[]) {
   }
   const result =
     resultLine(exact.render, Boolean(exact.rawQueryFields)) ??
-    (exact.render?.unavailable
-      ? `Result: JSON; --fields is not supported. ${exact.render.unavailable}`
-      : undefined)
+    (exact.render?.empty
+      ? 'Result: none; exit code 0 means done. --fields is not supported.'
+      : exact.render?.unavailable
+        ? `Result: JSON; --fields is not supported. ${exact.render.unavailable}`
+        : undefined)
   if (result) {
     lines.push('', result)
   }

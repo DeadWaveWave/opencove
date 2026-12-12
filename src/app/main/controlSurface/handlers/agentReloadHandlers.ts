@@ -110,15 +110,23 @@ export function registerAgentReloadHandlers(
         throw error
       }
       if (!request.joined) {
-        const notified =
-          deps.publishSyncEvent?.({
-            type: 'agent.reload_requested',
-            revision,
-            requestId: request.requestId,
-            projectId: result.projectId,
-            nodeId: result.nodeId,
-            createdAt: ctx.now().toISOString(),
-          }) ?? 0
+        let notified: number
+        try {
+          notified =
+            deps.publishSyncEvent?.({
+              type: 'agent.reload_requested',
+              revision,
+              requestId: request.requestId,
+              projectId: result.projectId,
+              nodeId: result.nodeId,
+              createdAt: ctx.now().toISOString(),
+            }) ?? 0
+        } catch (error) {
+          // A request that was never broadcast never settles: release it (and the caller's slot)
+          // so the next restart of this agent is broadcast again instead of joining it.
+          request.expire()
+          throw error
+        }
         request.notified(notified)
       }
       const report = await request.settle({

@@ -1,4 +1,4 @@
-import { createAppError } from '../../../../shared/errors/appError'
+import { createAppError, OpenCoveAppError } from '../../../../shared/errors/appError'
 import type { ControlSurfaceContext } from '../types'
 import type { MultiEndpointPtyRuntime } from '../ptyStream/multiEndpointPtyRuntime'
 import type { PtyStreamHub } from '../ptyStream/ptyStreamHub'
@@ -34,31 +34,67 @@ export function assertNotCallerUnlessIncluded(
 /** What a requested stop did: `stop_failed` when a remote Worker did not confirm the kill. */
 export type SessionStopOutcome = 'stopped' | 'stop_failed'
 
+function isSessionNotFound(error: unknown): boolean {
+  return error instanceof OpenCoveAppError && error.code === 'session.not_found'
+}
+
+type StopRuntime = Pick<MultiEndpointPtyRuntime, 'kill'> &
+  Partial<Pick<MultiEndpointPtyRuntime, 'killConfirmed' | 'getSessionRoute'>>
+
+/**
+ * A kill that says whether it happened: a remote route is awaited until the remote Worker confirms
+ * it (rejects when it does not), a local kill throws as it does. A remote Worker that no longer
+ * knows the session (`session.not_found`) means it is gone, which is what the kill wanted. Every
+ * close path (session.stopNode, session.kill, node.delete, space.archive) kills through this.
+ */
+export async function killSessionConfirmed(
+  ptyRuntime: StopRuntime,
+  sessionId: string,
+): Promise<void> {
+  const route = ptyRuntime.getSessionRoute?.(sessionId)
+  if (!ptyRuntime.killConfirmed || !route || route.kind === 'local') {
+    ptyRuntime.kill(sessionId)
+    return
+  }
+  try {
+    await ptyRuntime.killConfirmed(sessionId)
+  } catch (error) {
+    if (!isSessionNotFound(error)) {
+      throw error
+    }
+  }
+}
+
 /**
  * Ends a session on request: its exit is not the process's own (terminal run `stopped`). The stop
- * mark is written only once the kill was done: a local kill that throws stopped nothing (it
- * propagates), and a remote kill is awaited (where the runtime can answer it) and, when the remote
- * Worker does not confirm it, is reported `stop_failed` without the mark. The exit it causes
- * arrives asynchronously, after this mark.
+ * mark is set before the kill, because the exit the kill causes can reach the hub before the kill
+ * is answered (a remote exit travels on the stream connection). When the kill did not happen the
+ * mark is cleared again: a local kill that throws propagates, and a remote kill the remote Worker
+ * did not confirm is `stop_failed`. A session the hub already shows exited is a no-op success, and
+ * a remote Worker that no longer knows the session (`session.not_found`) means it is gone: stopped.
  */
 export async function stopSessionProcess(
   deps: {
-    ptyStreamHub: Pick<PtyStreamHub, 'noteStopRequested'>
-    ptyRuntime: Pick<MultiEndpointPtyRuntime, 'kill'> &
-      Partial<Pick<MultiEndpointPtyRuntime, 'killConfirmed' | 'getSessionRoute'>>
+    ptyStreamHub: Pick<PtyStreamHub, 'noteStopRequested'> &
+      Partial<Pick<PtyStreamHub, 'clearStopRequested' | 'observeSessionProcess'>>
+    ptyRuntime: StopRuntime
   },
   sessionId: string,
 ): Promise<SessionStopOutcome> {
+  if (deps.ptyStreamHub.observeSessionProcess?.(sessionId)?.status === 'exited') {
+    return 'stopped'
+  }
   const route = deps.ptyRuntime.getSessionRoute?.(sessionId)
-  if (deps.ptyRuntime.killConfirmed && route && route.kind !== 'local') {
-    try {
-      await deps.ptyRuntime.killConfirmed(sessionId)
-    } catch {
+  const remote = !!deps.ptyRuntime.killConfirmed && !!route && route.kind !== 'local'
+  deps.ptyStreamHub.noteStopRequested?.(sessionId)
+  try {
+    await killSessionConfirmed(deps.ptyRuntime, sessionId)
+  } catch (error) {
+    deps.ptyStreamHub.clearStopRequested?.(sessionId)
+    if (remote) {
       return 'stop_failed'
     }
-  } else {
-    deps.ptyRuntime.kill(sessionId)
+    throw error
   }
-  deps.ptyStreamHub.noteStopRequested?.(sessionId)
   return 'stopped'
 }

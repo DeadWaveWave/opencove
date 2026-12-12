@@ -15,5 +15,6 @@ export function declaredOutput(
 }
 
 export const noResultOutput: RenderSpec = {
+  empty: true,
   unavailable: 'This command returns no result fields. Omit --fields.',
 }

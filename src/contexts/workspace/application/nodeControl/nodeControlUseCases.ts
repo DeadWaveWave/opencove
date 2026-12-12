@@ -251,7 +251,6 @@ export async function createNodeForNodeControl(options: {
         id: '',
       },
       resolved.space?.id ?? null,
-      Boolean(options.input.near),
       !hasExplicitPosition(options.input),
     ),
     options.input,

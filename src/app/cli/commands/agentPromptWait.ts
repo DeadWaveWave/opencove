@@ -43,7 +43,7 @@ export async function promptAndWait(ctx: CommandContext): Promise<unknown> {
     ...(delivery.promptId ? { promptId: delivery.promptId } : {}),
   }
   const recovery = `Never resend. Check opencove agent delivery ${shellWord(deliveryId)}; once confirmed, ${turnContinuation({ nodeId, turnId })}`
-  ctx.io.stderr.write(turnWaitProgress({ nodeId, turnId }))
+  ctx.io.stderr.write(turnWaitProgress({ nodeId, turnId }, ctx.io.env ?? {}))
   // The send operation has its own short budget; this deadline is shared by both observers.
   const deadline = ctx.io.now() + Number(ctx.options.timeout ?? 20000)
   try {

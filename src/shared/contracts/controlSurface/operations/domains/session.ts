@@ -109,6 +109,7 @@ export const sessionKillOperation = defineOperation({
   }),
   errors: [
     'common.invalid_input',
+    'common.forbidden',
     'session.not_found',
     'worker.unavailable',
     'persistence.unavailable',
@@ -326,6 +327,8 @@ export const sessionStopNodeOperation = defineOperation({
   compat: 'control-surface-legacy-validation',
   legacyNormalize: normalizeStopNode,
   errors: [
+    'common.invalid_input',
+    'common.forbidden',
     'session.not_found',
     'terminal.kill_failed',
     'persistence.unavailable',

@@ -7,6 +7,9 @@ import { MAIN, note, personCli, projectId, withAgentRequest } from './agent-requ
 
 test.setTimeout(120_000)
 
+/** A person's shell is exempt only where the Worker observes agent activity: bash or zsh. */
+const OBSERVED_SHELL = process.platform === 'win32' ? undefined : '/bin/bash'
+
 test("a Collaborator agent ends only sessions its tree started; the person's own shell ends any", async () => {
   await withAgentRequest(
     {
@@ -73,8 +76,9 @@ test("a Collaborator agent ends only sessions its tree started; the person's own
       expect(fromStarted).not.toContain('Operator')
       expect(JSON.parse(await state(theirs.nodeId)).state).toBe('running')
 
-      // The person's own shell (a plain terminal no session started) keeps the power to stop it.
-      const shell = await worker.createTerminal(projectId, 'terminal', MAIN)
+      // The person's own shell (a plain terminal no session started, an interactive shell whose
+      // agent activity the Worker observes) keeps the power to stop it.
+      const shell = await worker.createTerminal(projectId, 'terminal', MAIN, OBSERVED_SHELL)
       expect(await stopTheirs(shell, 'STOP_FROM_SHELL')).toMatch(/\bexit=0\b/)
       await expect.poll(async () => JSON.parse(await state(theirs.nodeId)).state).toBe('exited')
       const closed = await cli.run(['node', 'delete', '--node', theirs.nodeId])

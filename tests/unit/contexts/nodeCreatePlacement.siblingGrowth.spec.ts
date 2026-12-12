@@ -42,7 +42,7 @@ function create(w: NodeControlWorkspace, spaceId: string, kind: ManagedCanvasNod
   const target = w.spaces.find(item => item.id === spaceId)!
   const placed = resolvePlacement({ workspace: w, space: target, kind, bucket: 'regular' })
   const created = { ...node(id, 0, 0), kind, position: placed.placement, ...placed.size }
-  const next = workspaceWithNode(w, created as NodeControlNode, spaceId, false, true)
+  const next = workspaceWithNode(w, created as NodeControlNode, spaceId, true)
   return {
     next,
     rect: { ...placed.placement, ...placed.size },

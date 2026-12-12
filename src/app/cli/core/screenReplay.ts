@@ -118,9 +118,16 @@ function replayRows(
     for (let x = start; x <= end; x++) {
       clearCell(active.cells[y], x)
     }
+    if (end === cols - 1) {
+      // The padding a wide character left in the last cell is erased with it.
+      padded.delete(active.cells[y])
+    }
   }
   /** An erased row starts a new line, as in the terminal that produced the snapshot. */
-  const startsLine = (y: number) => wrapped.delete(active.cells[y])
+  const startsLine = (y: number) => {
+    wrapped.delete(active.cells[y])
+    padded.delete(active.cells[y])
+  }
   const print = (text: string) => {
     const width = cellWidth(text)
     if (!width) {
@@ -145,6 +152,10 @@ function replayRows(
       wrapped.add(active.cells[active.y])
     }
     const row = active.cells[active.y]
+    if (active.x + width === cols) {
+      // The last cell holds output now, not padding.
+      padded.delete(row)
+    }
     for (let i = 0; i < width; i++) {
       clearCell(row, active.x + i)
     }

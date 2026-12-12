@@ -133,9 +133,23 @@ it('lists archive records with space list --archived, in the caller project by d
   expect(table.out()).toContain('record-1')
 })
 
-it('refuses space list --archived without a project outside OpenCove, before connecting', async () => {
+it('space list --archived outside OpenCove reads the only project, as space list does', async () => {
   const f = identityFixture(false)
-  expect(await run(['space', 'list', '--archived'], f.io)).toBe(2)
-  expect(f.error().next).toEqual(['opencove project list'])
-  expect(f.fetch).not.toHaveBeenCalled()
+  f.values['space.listArchived'] = { projectId: project.id, records: [] }
+  expect(await run(['space', 'list', '--archived'], f.io)).toBe(0)
+  expect(payload(f, 'space.listArchived')).toEqual({ projectId: project.id })
+})
+
+it('space list --archived outside OpenCove names the projects when several exist', async () => {
+  const f = identityFixture(false)
+  f.values['project.list'] = {
+    projects: [project, { ...project, id: 'project-docs-1', name: 'Docs', path: '/docs' }],
+  }
+  expect(await run(['space', 'list', '--archived'], f.io)).toBe(6)
+  expect(f.error().next).toEqual([
+    `opencove space list --archived --project ${project.id}`,
+    'opencove space list --archived --project project-docs-1',
+    'opencove project list',
+  ])
+  expect(f.requests.some(request => request.id === 'space.listArchived')).toBe(false)
 })

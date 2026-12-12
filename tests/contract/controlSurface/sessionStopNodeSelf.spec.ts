@@ -37,12 +37,20 @@ async function setup() {
   }))
   await store.writeAppState(state)
   const kill = vi.fn()
-  const noteStopRequested = vi.fn()
+  // The stop marks the hub holds (PtyStreamHub keeps a set): set before the kill, cleared when it fails.
+  const marks = new Set<string>()
+  const noteStopRequested = vi.fn((sessionId: string) => {
+    marks.add(sessionId)
+  })
+  const clearStopRequested = vi.fn((sessionId: string) => {
+    marks.delete(sessionId)
+  })
   const surface = createControlSurface()
   const ptyStreamHub = {
     isSessionActive: () => true,
     hasSession: () => true,
     noteStopRequested,
+    clearStopRequested,
   } as unknown as PtyStreamHub
   registerSessionInputHandlers(surface, {
     getPersistenceStore: async () => store,
@@ -86,7 +94,7 @@ async function setup() {
       { now: () => new Date(), ...(asGrant ? { requestAuth: grant } : {}) },
       { kind: 'command', id: 'session.kill', payload },
     )
-  return { kill, noteStopRequested, stop, killSession }
+  return { kill, noteStopRequested, marks, stop, killSession }
 }
 
 it('refuses the caller’s own terminal without includingSelf; nothing is killed', async () => {
@@ -103,21 +111,23 @@ it('refuses the caller’s own terminal without includingSelf; nothing is killed
   expect(kill).not.toHaveBeenCalled()
 })
 
-it('stops the caller’s own terminal with includingSelf and records the stop once the kill returned', async () => {
-  const { kill, noteStopRequested, stop } = await setup()
+it('stops the caller’s own terminal with includingSelf, marking the stop before the kill', async () => {
+  const { kill, noteStopRequested, marks, stop } = await setup()
   const stopped = await stop({ nodeId: 'shell', sessionId: 'shell-session', includingSelf: true })
   expect(stopped).toMatchObject({ ok: true, value: { requested: true, stopped: true } })
   expect(noteStopRequested).toHaveBeenCalledWith('shell-session')
   expect(kill).toHaveBeenCalledExactlyOnceWith('shell-session')
-  expect(kill.mock.invocationCallOrder[0]).toBeLessThan(
-    noteStopRequested.mock.invocationCallOrder[0],
+  // The exit the kill causes can arrive before the kill returns: it must already read as a stop.
+  expect(noteStopRequested.mock.invocationCallOrder[0]).toBeLessThan(
+    kill.mock.invocationCallOrder[0],
   )
+  expect(marks.has('shell-session')).toBe(true)
 })
 
 it.each(['session.stopNode', 'session.kill'])(
-  '%s does not mark a session stopped when the kill throws',
+  '%s leaves no stop mark when the kill throws',
   async id => {
-    const { kill, noteStopRequested, stop, killSession } = await setup()
+    const { kill, marks, stop, killSession } = await setup()
     kill.mockImplementation(() => {
       throw new Error('endpoint gone')
     })
@@ -125,7 +135,7 @@ it.each(['session.stopNode', 'session.kill'])(
     const result =
       id === 'session.stopNode' ? await stop(payload) : await killSession({ nodeId: 'child' })
     expect(result).toMatchObject({ ok: false })
-    expect(noteStopRequested).not.toHaveBeenCalled()
+    expect(marks.size).toBe(0)
   },
 )
 

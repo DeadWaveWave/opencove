@@ -79,6 +79,31 @@ export function growSpaceAndPushAway(
 }
 
 /**
+ * The placement cost ceiling. Ranking growth and planning push-away cost O(G) per candidate slot
+ * and up to O(G³) per push plan (G = Spaces plus loose nodes), on the Worker inside the mutation
+ * queue. Up to this many groups placement ranks and pushes as the canvas does; beyond it, a
+ * create or move takes the plain slot (the Space grows toward free canvas) and the layout guard
+ * reports what it could not avoid (`space_overlap`, `space_covers_node`), as when no safe slot
+ * exists. Measured: about 100–200 ms per automatic create at 200 groups on a 4-core machine.
+ */
+const PLACEMENT_PLANNING_GROUP_LIMIT = 200
+
+/** Whether ranking and push-away planning stay within the cost ceiling for this canvas. */
+export function placementPlanningAffordable(workspace: NodeControlWorkspace): boolean {
+  let groups = workspace.spaces.length
+  if (groups > PLACEMENT_PLANNING_GROUP_LIMIT) {
+    return false
+  }
+  const members = new Set(workspace.spaces.flatMap(space => space.nodeIds))
+  for (const node of workspace.nodes) {
+    if (!members.has(node.id) && ++groups > PLACEMENT_PLANNING_GROUP_LIMIT) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
  * Grows the Space that received automatically placed nodes. Growth that stays clear keeps the
  * Space's shape rule (only the edges needed, ancestors after). Growth that would newly overlap a
  * sibling Space or newly cover a node outside the Space's subtree is replaced by the canvas's
@@ -107,7 +132,12 @@ export function growPlacementSpaces(options: {
   }
   // Growth is the only way a placement can newly reach a neighbour: no grown Space, no check.
   const grew = grown.spaces.some((space, index) => space.rect !== options.placed.spaces[index].rect)
-  if (!options.pushAway || !grew || !growthIntrudes(options.before, grown)) {
+  if (
+    !options.pushAway ||
+    !grew ||
+    !placementPlanningAffordable(options.before) ||
+    !growthIntrudes(options.before, grown)
+  ) {
     return grown
   }
   const seed = options.seedRects ?? nodeNearSpaceRects(options.before)
@@ -123,9 +153,36 @@ export function growPlacementSpaces(options: {
 }
 
 /**
- * What a placement pushed aside: Spaces outside the grown branch whose shown rectangle moved
- * (descendants of a pushed Space included), and nodes that moved on their own (not with their
- * Space, not the placed ones). The shape `space create --move` reports.
+ * The membership both canvases share, for Spaces drawn around their content on both sides: such a
+ * Space keeps only the members it has before and after, so it is compared over the same content
+ * and a member leaving or arriving never reads as the Space being pushed. A Space with a stored
+ * rectangle on either side is shown by that rectangle and keeps its members.
+ */
+function sharedMembership(
+  workspace: NodeControlWorkspace,
+  other: NodeControlWorkspace,
+): NodeControlWorkspace {
+  const otherById = new Map(other.spaces.map(space => [space.id, space]))
+  return {
+    ...workspace,
+    spaces: workspace.spaces.map(space => {
+      const counterpart = otherById.get(space.id)
+      if (space.rect || !counterpart || counterpart.rect) {
+        return space
+      }
+      const kept = new Set(counterpart.nodeIds)
+      return { ...space, nodeIds: space.nodeIds.filter(id => kept.has(id)) }
+    }),
+  }
+}
+
+/**
+ * What a command pushed aside, from the canvas before and after the whole command (one function
+ * for every command that reports `pushed`): Spaces outside the grown branch whose shown position
+ * moved (descendants of a pushed Space included; a Space without a stored rectangle is compared
+ * over the members it has on both sides), and nodes that moved on their own (not with their
+ * Space, not the placed ones). `spaceId` is the destination; it and its ancestors grow, they are
+ * not bystanders. Each entry's `from` is the position before the command, `to` the one after.
  */
 export function pushedBystanders(
   before: NodeControlWorkspace,
@@ -148,8 +205,8 @@ export function pushedBystanders(
   ) {
     return []
   }
-  const shownBefore = nodeNearSpaceRects(before)
-  const shownAfter = nodeNearSpaceRects(after)
+  const shownBefore = nodeNearSpaceRects(sharedMembership(before, after))
+  const shownAfter = nodeNearSpaceRects(sharedMembership(after, before))
   const movedSpaces = new Set<string>()
   const pushed: PushedBystander[] = []
   for (const space of after.spaces) {

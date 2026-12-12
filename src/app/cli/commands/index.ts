@@ -14,7 +14,7 @@ import {
   projectRenameCommand,
 } from './projects'
 import { spaceArchiveCommand, spaceMoveCommand } from './spaceLifecycle'
-import { archivedInput, archivedOption, archivedRender, listArchived } from './spaceArchives'
+import { archivedOption, archivedRender, listArchived } from './spaceArchives'
 import { agentStopCommand } from './agentStop'
 import { agentRestartCommand } from './agentRestart'
 import { activityListCommand } from './activity'
@@ -139,10 +139,11 @@ export const commands: Command[] = [
     connect: true,
     operation: 'space.list',
     operationAliases: ['space.listArchived'],
-    selectOperation: ({ options: o }) => (o.archived ? 'space.listArchived' : 'space.list'),
+    // Without --project the archive read finds its project first, as the plain list does.
+    selectOperation: ({ options: o }) =>
+      o.archived && o.project !== undefined ? 'space.listArchived' : 'space.list',
     options: { project: stringOption('Project ID'), archived: archivedOption },
-    buildInput: ({ options: o }) =>
-      o.archived ? archivedInput(o) : o.project ? { projectId: o.project } : null,
+    buildInput: ({ options: o }) => (o.project ? { projectId: o.project } : null),
     render: spaceListOutput,
     selectRender: ({ options: o }) => (o.archived ? archivedRender : spaceListOutput),
     description:

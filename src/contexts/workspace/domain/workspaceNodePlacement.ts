@@ -24,6 +24,7 @@ export type { NodePlacementDirection, Point, Rect, Size, WorkspacePlacementNode 
 export function resolveWorkspaceNodesPlacement({
   anchor,
   preferredAnchors,
+  rankPreferredAnchor,
   size,
   nodes,
   spaceRects,
@@ -37,6 +38,13 @@ export function resolveWorkspaceNodesPlacement({
   anchor: Point
   /** Explicit creation anchors, ordered by reference-edge distance; growth may beat distant interior slots. */
   preferredAnchors?: Point[]
+  /**
+   * Ranks a preferred anchor (lower is better; 0 is best). The first available anchor of the
+   * lowest rank wins, `preferredAnchors` order breaking ties: the same choice as sorting by rank
+   * first, but ranks are computed lazily, in order, for available anchors only, and the search
+   * stops at the first available anchor of rank 0.
+   */
+  rankPreferredAnchor?: (point: Point) => number
   size: Size
   nodes: WorkspacePlacementNode[]
   spaceRects?: Array<{ x: number; y: number; width: number; height: number }>
@@ -83,9 +91,21 @@ export function resolveWorkspaceNodesPlacement({
     ? [...obstaclesExceptTarget, ...avoidObstacles]
     : obstaclesExceptTarget
 
-  const preferred = preferredAnchors?.find(candidate =>
-    isPositionAvailable(candidate, size, nodes, undefined, combinedObstaclesExceptTarget),
-  )
+  let preferred: Point | undefined
+  let preferredRank = Number.POSITIVE_INFINITY
+  for (const candidate of preferredAnchors ?? []) {
+    if (!isPositionAvailable(candidate, size, nodes, undefined, combinedObstaclesExceptTarget)) {
+      continue
+    }
+    const rank = rankPreferredAnchor ? rankPreferredAnchor(candidate) : 0
+    if (rank < preferredRank) {
+      preferred = candidate
+      preferredRank = rank
+    }
+    if (rank <= 0) {
+      break
+    }
+  }
   if (preferred) {
     return { placement: preferred, canPlace: true }
   }

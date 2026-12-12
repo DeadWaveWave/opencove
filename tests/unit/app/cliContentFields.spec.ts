@@ -113,6 +113,15 @@ describe('I2: a row that has the field keeps it; nothing is answered with anothe
     expect(err).not.toContain('(task)')
   })
 
+  it('node list --fields title,status -o table answers each row as JSON does', async () => {
+    const { code, out } = await outcome(['node', 'list', '--fields', 'title,status', '-o', 'table'])
+    expect(code).toBe(0)
+    const rows = out.split('\n')
+    expect(rows.find(row => row.startsWith('Fix login'))).toMatch(/\btodo$/)
+    expect(rows.find(row => row.startsWith('Write docs'))).toMatch(/\bdoing$/)
+    expect(rows.find(row => row.startsWith('codex · Fix login'))).toMatch(/\brunning$/)
+  })
+
   it('a row with the requested top-level field projects byte-identically to data-less rows', () => {
     const spec = commands.find(c => c.path.join(' ') === 'node list')!.render!
     const agent = nodes[3]

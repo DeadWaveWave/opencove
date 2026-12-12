@@ -17,7 +17,7 @@ import {
   pluginSetEnabledOperation,
 } from '@shared/contracts/controlSurface/operations/domains/plugin'
 import { registerOperation } from '../registerOperation'
-import { assertGrantNodeTarget } from '../grantTargetGuard'
+import { assertGrantNodeTarget, assertGrantProjectTarget } from '../grantTargetGuard'
 import { registerPluginPreferenceHandlers } from './pluginPreferenceHandlers'
 import type { PluginDistributionService } from '@contexts/plugins/application/PluginDistributionService'
 import type { ControlSurface } from '../controlSurface'
@@ -69,14 +69,20 @@ export function registerPluginHandlers(
       },
     })
   }
-  // A view belongs to its plugin node: below the Operator level only in the caller's project.
+  // A view belongs to its plugin node, or (a sidebar or preview view) to its project: below the
+  // Operator level only in the caller's project. An unknown view is answered as for anyone.
   const assertViewProject = async (
     ctx: Parameters<ControlSurfaceHandler<unknown, unknown>['handle']>[0],
     operationId: string,
     viewId: string,
   ) => {
     try {
-      await assertGrantNodeTarget(controlSurface, ctx, operationId, manager.viewNodeId(viewId))
+      const target = manager.viewTarget(viewId)
+      if (target?.nodeId) {
+        await assertGrantNodeTarget(controlSurface, ctx, operationId, target.nodeId)
+      } else if (target) {
+        assertGrantProjectTarget(ctx, operationId, target.projectId)
+      }
     } catch (error) {
       if (error instanceof Error) {
         refusals.add(error)

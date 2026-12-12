@@ -8,20 +8,25 @@ import {
 } from '../../domain/workspaceNodeSizing'
 import { computeSpaceRectFromNodes, SPACE_NODE_PADDING } from '../../domain/workspaceSpaceLayout'
 import { spaceGrowthRanker } from './nodeCreateSpaceGrowth'
-import { choosePushAwaySlot, growPlacementSpaces } from './nodePlacementPushAway'
+import {
+  choosePushAwaySlot,
+  growPlacementSpaces,
+  placementPlanningAffordable,
+} from './nodePlacementPushAway'
 import { nodeNearSpaceRects } from './nodeNearSpaceRects'
 import { resolveWorkspaceNodesPlacement } from '../../domain/workspaceNodePlacement'
 import { isDirectoryWindowKind } from '../../domain/filesystemCanvasNode'
 
 /**
  * Inserts a created node and grows its Space. With `pushAway` (automatic placement), growth that
- * would run into a neighbour pushes the neighbours aside as the canvas does instead.
+ * would run into a neighbour pushes the neighbours aside as the canvas does instead. A Space
+ * without a stored rectangle grows from its shown bounds (its members and child Spaces), never
+ * from the new node alone: that would leave its existing content outside it.
  */
 export function workspaceWithNode(
   workspace: NodeControlWorkspace,
   node: NodeControlNode,
   spaceId: string | null,
-  near = false,
   pushAway = false,
 ): NodeControlWorkspace {
   const placed: NodeControlWorkspace = {
@@ -44,7 +49,7 @@ export function workspaceWithNode(
         placed,
         spaceId,
         rect: { x: node.position.x, y: node.position.y, width: node.width, height: node.height },
-        seedRects: near ? nodeNearSpaceRects(workspace) : null,
+        seedRects: nodeNearSpaceRects(workspace),
         pushAway,
       })
     : placed
@@ -94,12 +99,15 @@ function rootCreationAnchor(
   }
 }
 
-/** Candidate anchors only; the shared solver owns collision checks and fallback. */
+/**
+ * Candidate anchors only, nearest first; the shared solver owns collision checks and fallback and
+ * ranks them by growth tier lazily (`rankPreferredAnchor`), so the tier of a far candidate is
+ * never computed once a near one is free and needs no growth.
+ */
 function nearCreationAnchors(
   reference: NodeControlNode,
   size: { width: number; height: number },
   nodes: NodeControlNode[],
-  tier: (rect: { x: number; y: number; width: number; height: number }) => number,
 ) {
   const { x, y } = reference.position
   const right = x + reference.width,
@@ -135,17 +143,13 @@ function nearCreationAnchors(
     ...xs.map(left => ({ x: left, y, side: 3, offset: Math.abs(left - x) })),
   ].map(point => ({
     ...point,
-    tier: tier({ ...point, ...size }),
     distance: Math.hypot(
       Math.max(x - point.x - size.width, point.x - right, 0),
       Math.max(y - point.y - size.height, point.y - bottom, 0),
     ),
   }))
   return candidates
-    .sort(
-      (a, b) =>
-        a.tier - b.tier || a.distance - b.distance || a.side - b.side || a.offset - b.offset,
-    )
+    .sort((a, b) => a.distance - b.distance || a.side - b.side || a.offset - b.offset)
     .map(point => ({ x: point.x, y: point.y }))
 }
 
@@ -218,10 +222,13 @@ export function resolvePlacement(options: {
   // growth keeps the Space (and its ancestors) clear of Spaces outside its branch and of nodes
   // outside its subtree. When it finds none, the node goes right beside the Space's content and
   // the caller's growth step pushes the neighbours aside (`choosePushAwaySlot`).
-  const growthTier = options.space
+  // Beyond the cost ceiling the plain slot is taken: no ranking, no push (the guard warns).
+  const planned =
+    options.space && placementPlanningAffordable(options.workspace) ? options.space : null
+  const growthTier = planned
     ? spaceGrowthRanker(
         options.workspace,
-        options.space.id,
+        planned.id,
         effectiveRects ?? nodeNearSpaceRects(options.workspace),
         options.excludeNodeIds,
       )
@@ -237,7 +244,7 @@ export function resolvePlacement(options: {
     spaceRects,
     targetSpaceRect,
     overflowDirections: targetSpaceRect ? ['right', 'down', 'left', 'up'] : undefined,
-    acceptGrowth: options.space ? rect => growthTier(rect) < 2 : undefined,
+    acceptGrowth: planned ? rect => growthTier(rect) < 2 : undefined,
     // Compact, balanced growth for automatic placement; `--near` keeps its own anchor order.
     compactGrowth: !options.reference,
   }
@@ -247,8 +254,9 @@ export function resolvePlacement(options: {
       options.reference &&
       (options.space ||
         !options.workspace.spaces.some(space => space.nodeIds.includes(options.reference!.id)))
-        ? nearCreationAnchors(options.reference, size, obstacles, growthTier)
+        ? nearCreationAnchors(options.reference, size, obstacles)
         : undefined,
+    rankPreferredAnchor: planned ? point => growthTier({ ...point, ...size }) : undefined,
   })
   const compactTier = growthTier({ ...resolved.placement, ...size })
   if (options.reference && options.space && resolved.canPlace && compactTier > 0) {
@@ -266,14 +274,19 @@ export function resolvePlacement(options: {
     (!resolved.canPlace || growthTier({ ...resolved.placement, ...size }) === 2)
   ) {
     return {
-      placement: choosePushAwaySlot({
-        workspace: options.workspace,
-        spaceId: options.space.id,
-        spaceRect: targetSpaceRect,
-        size,
-        reference: options.reference,
-        excludeNodeIds: options.excludeNodeIds,
-      }),
+      placement: !planned
+        ? {
+            x: targetSpaceRect.x + targetSpaceRect.width + SPACE_NODE_PADDING,
+            y: targetSpaceRect.y + SPACE_NODE_PADDING,
+          }
+        : choosePushAwaySlot({
+            workspace: options.workspace,
+            spaceId: options.space.id,
+            spaceRect: targetSpaceRect,
+            size,
+            reference: options.reference,
+            excludeNodeIds: options.excludeNodeIds,
+          }),
       size,
     }
   }

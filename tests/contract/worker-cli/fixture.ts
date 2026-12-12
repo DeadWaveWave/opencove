@@ -144,6 +144,8 @@ export async function startWorkerFixture(
       projectId: string,
       kind: 'terminal' | 'agent' = 'terminal',
       spaceId?: string,
+      /** A terminal's shell; `/bin/bash` is one whose agent activity the Worker observes. */
+      shell?: string,
     ): Promise<Binding> {
       const result = await invoke<CreateNodeResult>('node.create', {
         projectId,
@@ -155,7 +157,7 @@ export async function startWorkerFixture(
         data:
           kind === 'agent'
             ? { provider: 'codex', prompt: '' }
-            : { shell: process.platform === 'win32' ? 'powershell.exe' : '/bin/sh' },
+            : { shell: shell ?? (process.platform === 'win32' ? 'powershell.exe' : '/bin/sh') },
       })
       expect(result.node.sessionId, 'Created node owns a real PTY').toBeTruthy()
       return { nodeId: result.node.id, sessionId: result.node.sessionId! }

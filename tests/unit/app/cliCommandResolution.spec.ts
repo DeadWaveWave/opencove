@@ -104,13 +104,14 @@ it('moves one stray positional into a required selector that is not the primary 
     next: ['opencove worktree create --space Review --pretty'],
   })
   expect(f.io.fetch).not.toHaveBeenCalled()
-  // Two positionals, or an explicit selector, keep the ordinary diagnostics.
+  // Two positionals, or an explicit selector: the word nothing reads is named and left out.
   const two = fixture()
   expect(await run(['worktree', 'create', 'a', 'b'], two.io)).toBe(2)
-  expect(two.error().next).toEqual(['opencove worktree create --help'])
+  expect(two.error().message).toContain('"b" is extra')
+  expect(two.error().next).toEqual(['opencove worktree create --space a'])
   const explicit = fixture()
   expect(await run(['node', 'get', '--node', 'a', '--pretty', 'b'], explicit.io)).toBe(2)
-  expect(explicit.error().message).toContain('Invalid positional arguments')
+  expect(explicit.error().message).toContain('"b" is extra')
 })
 
 it('renders next commands on a TTY after the hint', async () => {
@@ -174,7 +175,7 @@ it('accepts --flag, --no-flag and --flag true|false for every boolean option', a
   }
   // --pinned is a boolean on update too: a non-boolean word is a stray positional.
   await expect(parseCommand([...updateBase, '--pinned', 'yes'], update, io)).rejects.toThrow(
-    'Invalid positional arguments',
+    '"yes" is extra',
   )
   await expect(
     parseCommand([...updateBase, '--pinned', '--no-pinned'], update, io),

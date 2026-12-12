@@ -43,8 +43,8 @@ export function isNodeSessionLive(
   if (owner === null || !node.sessionId) {
     return false
   }
-  if (owner === 'terminal' && node.endedAt && typeof node.exitCode === 'number') {
-    // The recorded exit wins, as the terminal's run record shows it.
+  if (owner === 'terminal' && hasRecordedExit(node, owner)) {
+    // The recorded end wins, as the terminal's run record shows it.
     return false
   }
   if (observe) {
@@ -56,13 +56,17 @@ export function isNodeSessionLive(
   return node.status === null ? !node.endedAt : LIVE_AGENT_STATUSES.has(node.status)
 }
 
-/** The saved record says the session ended (a terminal's exit, an agent's final status). */
+/**
+ * The saved record says the session ended (a terminal's end, an agent's final status). One reading
+ * of the terminal run record (`terminalRun.ts`): `endedAt` set is an end whatever the exit code; a
+ * stop has none of its own and is recorded as `exitCode: null`.
+ */
 function hasRecordedExit(
   node: Pick<NodeControlNode, 'status' | 'endedAt' | 'exitCode'>,
   owner: 'agent' | 'terminal',
 ): boolean {
   if (owner === 'terminal') {
-    return !!node.endedAt && typeof node.exitCode === 'number'
+    return !!node.endedAt
   }
   return node.status === null ? !!node.endedAt : !LIVE_AGENT_STATUSES.has(node.status)
 }

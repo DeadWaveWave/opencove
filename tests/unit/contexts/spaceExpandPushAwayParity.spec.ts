@@ -42,7 +42,7 @@ function bothSides(before: NodeControlWorkspace, spaceId: string) {
     bucket: 'regular',
   })
   const node = boxNote('new', { ...placement, ...size })
-  const worker = workspaceWithNode(before, node, spaceId, false, true)
+  const worker = workspaceWithNode(before, node, spaceId, true)
   const nodes = [...before.nodes, node]
   const app = rendererExpand({
     targetSpaceId: spaceId,

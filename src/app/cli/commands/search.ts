@@ -74,7 +74,7 @@ export const searchCommand = defineCommand({
   description:
     'Matches any word (a "quoted phrase" is one word) in titles, note text, task requirements and tags, URLs, commands, file paths and Space names; best matches first, a partial match lists its "terms". No match is success and names what was searched.',
   connect: true,
-  positionals: [{ name: 'text', required: true }],
+  positionals: [{ name: 'text', required: true, freeText: true }],
   options: {
     kind: {
       type: 'string',

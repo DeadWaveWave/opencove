@@ -33,9 +33,14 @@ export interface PreparedTerminalAgentActivityEnvironment {
   dispose: () => Promise<void>
 }
 
+/** A shell whose rc wrappers keep the activity shim first on PATH: its activity is observed. */
+export type ObservedTerminalShell = 'bash' | 'zsh'
+
 export class TerminalAgentActivityEnvironmentService {
   private readonly inheritedPath: string
   private readonly path: PlatformPath
+  /** Sessions whose activity this Worker observes, by session id, until their artifacts go. */
+  private readonly observed = new Map<string, ObservedTerminalShell>()
 
   public constructor(
     private readonly options: {
@@ -78,6 +83,16 @@ export class TerminalAgentActivityEnvironmentService {
     }
   }
 
+  /**
+   * The shell whose activity this Worker observes in the session, or null when it cannot: a WSL
+   * spawn, a failed preparation, a shell other than an interactive bash or zsh (its rc may put
+   * another directory before the shim), or a session this Worker did not spawn. Only an observed
+   * session's empty activity list means "no agent".
+   */
+  public observedShell(sessionId: string): ObservedTerminalShell | null {
+    return this.observed.get(sessionId) ?? null
+  }
+
   private isWslSpawn(command: PrepareTerminalAgentActivityCommand): boolean {
     if (this.options.platform !== 'win32') {
       return false
@@ -112,12 +127,25 @@ export class TerminalAgentActivityEnvironmentService {
       environment[terminalEnvironment.terminalAgentZshDotDirectory] = assets.zshDotDirectory
     }
 
+    const observedShell = isSupportedShell ? supportedShellName(command.command, this.path) : null
+    let committed: string | null = null
     return {
       args: command.args,
       command: isSupportedShell ? assets.shellLauncherPath : command.command,
       environment,
-      commit: reservation.commit,
-      dispose: reservation.dispose,
+      commit: sessionId => {
+        reservation.commit(sessionId)
+        if (observedShell && committed === null) {
+          committed = sessionId
+          this.observed.set(sessionId, observedShell)
+        }
+      },
+      dispose: async () => {
+        if (committed !== null) {
+          this.observed.delete(committed)
+        }
+        await reservation.dispose()
+      },
     }
   }
 }
@@ -134,9 +162,13 @@ function unchanged(
   }
 }
 
-function isSupportedPosixInteractiveShell(shell: string, path: PlatformPath): boolean {
+function supportedShellName(shell: string, path: PlatformPath): ObservedTerminalShell | null {
   const name = path.basename(shell).toLowerCase()
-  return name === 'bash' || name === 'zsh'
+  return name === 'bash' || name === 'zsh' ? name : null
+}
+
+function isSupportedPosixInteractiveShell(shell: string, path: PlatformPath): boolean {
+  return supportedShellName(shell, path) !== null
 }
 
 function prependUniquePath(currentPath: string, directory: string, path: PlatformPath): string {

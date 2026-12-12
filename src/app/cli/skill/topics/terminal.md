@@ -12,7 +12,7 @@ opencove terminal run "pnpm build" --near @self -q
 ```
 
 `terminal run` starts the command in your shell (`-lc`) in a new window and returns once it has
-started. `--wait` blocks until it exits and adds `outputTail` (the last lines); `--until
+started. Quote the command, or put it after `--` (`terminal run --wait -- npm test --watch`). `--wait` blocks until it exits and adds `outputTail` (the last lines); `--until
 "output:<regex>"` returns at the first matching line (`matched`). The exit status follows the
 command: 0 when it exited 0 or the output matched, 1 otherwise (the JSON is still on stdout), 124
 when the wait timed out; the command keeps running and `next` holds the wait to repeat. The

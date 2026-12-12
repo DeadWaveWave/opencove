@@ -27,6 +27,8 @@ export interface OptionSpec {
 export interface PositionalSpec {
   name: string
   required?: boolean
+  /** Free text: several words are one value, quoted ("terminal run 'npm test'"). */
+  freeText?: true
 }
 export interface RenderSpec {
   /** Presentation-only cap for the declared list; never sent to the Worker. */
@@ -37,6 +39,8 @@ export interface RenderSpec {
   /** The same declared item can be returned at the root or inside itemKey. */
   itemAtRoot?: boolean
   unavailable?: string
+  /** The command returns no result fields: its exit code is the result. */
+  empty?: boolean
   itemKey?: string
   /** Declared envelope fields to project alongside the item while retaining other metadata. */
   projectedEnvelopeFields?: string[]

@@ -20,7 +20,7 @@ Arrange the canvas
 
 Run things
   terminal run "<command>" --wait    Run in a visible terminal; returns the exit code
-  terminal list|get|read|wait|send|stop      worktree list|create|rename-branch|archive
+  terminal list|get|read|wait|send|stop|restart   worktree list|create|rename-branch|archive
   website list|get|update|navigate|reload|back|forward|stop
 
 Work with agents
@@ -49,7 +49,7 @@ Commands:
   list                      List nodes of every kind; for one kind use task|note|terminal|website list
   get                       Read one node with its content
   create <note|task|website|agent|terminal|document|folder>  Create a node of one kind
-  update                    Change any node: title, content, geometry or color
+  update                    Change a node: title, content, geometry or color
   update <note|task|website|agent|terminal>  Update kind-specific fields of one node
   move                      Move nodes into another Space or onto the root canvas
   delete                    Delete canvas nodes, one by one or every match of a filter
@@ -180,7 +180,7 @@ Arrange the canvas
 
 Run things
   terminal run "<command>" --wait    Run in a visible terminal; returns the exit code
-  terminal list|get|read|wait|send|stop      worktree list|create|rename-branch|archive
+  terminal list|get|read|wait|send|stop|restart   worktree list|create|rename-branch|archive
   website list|get|update|navigate|reload|back|forward|stop
 
 Work with agents
