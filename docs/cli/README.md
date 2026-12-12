@@ -152,7 +152,8 @@ A wrong value or a near option name is answered the same way, with the corrected
 `next` and nothing run: `--status in_progress` → `"in_progress" is "doing"`; `--label red`,
 `--label-color` or `--colour` → `use --color`; an output form written as a flag (`--text`,
 `--plain`, `--raw`, `--table`) on a command that has that form → `use -o text` or
-`use -o table`. Several mistakes in one line are answered
+`use -o table` (a word after `--text` is content you are giving, so that line is answered as
+any unknown option, never with the word read as a target). Several mistakes in one line are answered
 together, in one `next` that parses. When the corrected line would still be refused
 (`node list --spaec` lacks a value), the answer is that refusal, its hint names the corrections
 already made, and no failing command is printed. A plural (`opencove tasks --status todo`) runs as its list

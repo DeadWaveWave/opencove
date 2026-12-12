@@ -66,8 +66,9 @@ descriptor per key; a new key without one fails to compile) and
   `Unknown setting "uiFontSise". Did you mean: uiFontSize? Nothing was changed.`. When the text
   spells exactly one key (the same words written another way, such as `terminal.fontSize` or
   `terminal-font-size` for `terminalFontSize`, or a small typo of one key), `settings set` and
-  `settings reset` put your command with that key first in `next`, keeping `--dry-run`. A text
-  that only resembles keys (`fontSize` is short for two of them) gets the reads alone: a
+  `settings reset` put your own command with that key first in `next` (every other word you typed is kept). An
+  entry keeps its name when the key before the dot is the typo (`customModelByProvide.codex` →
+  `customModelByProvider.codex`). A text that only resembles keys (`fontSize` is short for two of them) gets the reads alone: a
   resemblance is never offered as a write.
 
 Several changes can be applied atomically with `opencove api call settings.set --input

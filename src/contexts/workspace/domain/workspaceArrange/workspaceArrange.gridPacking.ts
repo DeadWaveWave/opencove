@@ -41,6 +41,25 @@ export const MAX_GRID_COLUMNS = 64
  */
 export const MAX_GRID_CELLS = 4_000_000
 
+/**
+ * The grid refusal. `cells` is a worst case (every item stacked), so it is stated as a bound. An
+ * arrange inside a Space names it (`arrangeWorkspaceInSpace` restates the refusal).
+ */
+export function arrangeTooLargeError(cells: number, space?: { id: string; name: string }) {
+  return createAppError('common.invalid_input', {
+    debugMessage:
+      `${space ? `Space ${JSON.stringify(space.name)}` : 'The canvas'} is too large to arrange: ` +
+      `its grid could need up to ${cells} cells, more than the limit of ${MAX_GRID_CELLS}. ` +
+      'Nothing was changed.',
+    details: {
+      reason: 'arrange_too_large',
+      cells,
+      limit: MAX_GRID_CELLS,
+      ...(space ? { spaceId: space.id } : {}),
+    },
+  })
+}
+
 function createEmptyGridRow(columnCount: number): boolean[] {
   return Array.from({ length: columnCount }, () => false)
 }
@@ -131,12 +150,7 @@ export function resolveDenseGridAutoPlacement({
     ) + items.reduce((sum, item) => sum + Math.max(1, item.rowSpan), 0)
   const allocatedCells = safeColumnCount * rowBound
   if (!(allocatedCells <= MAX_GRID_CELLS)) {
-    throw createAppError('common.invalid_input', {
-      debugMessage:
-        `The canvas is too large to arrange: its grid would need ${allocatedCells} cells, ` +
-        `more than the limit of ${MAX_GRID_CELLS}. Nothing was changed.`,
-      details: { reason: 'arrange_too_large', cells: allocatedCells, limit: MAX_GRID_CELLS },
-    })
+    throw arrangeTooLargeError(allocatedCells)
   }
 
   let columnsUsed = 0

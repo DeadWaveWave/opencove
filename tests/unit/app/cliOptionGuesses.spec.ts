@@ -57,7 +57,6 @@ it.each([
 it.each([
   // An output form written as a flag of its own is a value of -o.
   [['note', 'get', 'Progress', '--text'], '--text', 'opencove note get Progress -o text'],
-  [['note', 'get', '--text', 'Progress'], '--text', 'opencove note get -o text Progress'],
   [['note', 'get', '--plain', 'Progress'], '--plain', 'opencove note get -o text Progress'],
   [['note', 'get', 'Progress', '--raw'], '--raw', 'opencove note get Progress -o text'],
   // --table is two letters from --title and means neither.
@@ -95,6 +94,35 @@ it('leaves an output form flag to the usual answer where it cannot be the -o for
   expect(both.error()).toMatchObject({
     message: 'Unknown option --table for "opencove node list": use -o table.',
     next: ['opencove node list --help'],
+  })
+  // A word after --text is content the caller is giving, never a target: no -o correction, so
+  // the word is not read as a node to act on.
+  for (const argv of [
+    ['node', 'get', 'Ideas', '--text', 'hello'],
+    ['note', 'get', '--text', 'Progress'],
+    ['note', 'get', 'Progress', '--text=short'],
+    ['terminal', 'read', '--node', 'Shell', '--text', 'foo'],
+  ]) {
+    const given = fixture()
+    expect(await run(argv, given.io)).toBe(2)
+    expect(given.error().message, argv.join(' ')).toBe(
+      `Unknown option --text for "opencove ${argv.slice(0, 2).join(' ')}".`,
+    )
+    expect(given.error().next, argv.join(' ')).toEqual([
+      `opencove ${argv.slice(0, 2).join(' ')} --help`,
+    ])
+  }
+  // "false" asks for the opposite of the form: not corrected into it.
+  const negated = fixture()
+  expect(await run(['terminal', 'read', '--node', 'Shell', '--raw', 'false'], negated.io)).toBe(2)
+  expect(negated.error().message).not.toContain('-o text')
+  expect(negated.error().next?.join(' ')).not.toContain('-o text')
+  // A value attached to the flag is the caller's: the form is named, their words are not cut.
+  const attached = fixture()
+  expect(await run(['note', 'get', 'Progress', '--raw=short'], attached.io)).toBe(2)
+  expect(attached.error()).toMatchObject({
+    message: 'Unknown option --raw for "opencove note get": use -o text.',
+    next: ['opencove note get --help'],
   })
   // --text with a value, where an option for content is declared, is that content.
   const command = {
@@ -214,3 +242,22 @@ async function withRequiredOptions(command: Command, tail: string[]): Promise<st
   }
   return words
 }
+
+it.each([
+  [
+    ['terminal', 'run', 'ls', '--node', 'Shell', '--wait'],
+    'Unknown option --node for "opencove terminal run": it always starts a new terminal; "opencove terminal send" types into one you started.',
+    'opencove terminal send --help',
+  ],
+  [
+    ['space', 'list', '--git'],
+    'Unknown option --git for "opencove space list": "opencove worktree list" shows the branch of every Space; "opencove space get --git" shows one Space\'s changes.',
+    'opencove worktree list',
+  ],
+])('answers %j with what the command does instead', async (argv, message, next) => {
+  const f = fixture()
+  expect(await run(argv, f.io)).toBe(2)
+  expect(f.io.fetch).not.toHaveBeenCalled()
+  expect(f.error()).toEqual({ code: 'cli.usage', retryable: false, message, next: [next] })
+  await expectNextParses(f.error().next!)
+})

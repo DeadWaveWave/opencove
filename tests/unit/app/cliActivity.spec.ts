@@ -61,9 +61,37 @@ it('marks previews in the table and keeps dryRun in JSON', async () => {
   expect(await run(['activity', 'list', '-o', 'table'], f.io)).toBe(0)
   const [header, preview, real] = f.out().trimEnd().split('\n')
   // A dry run is not an ordinary write: its OUTCOME reads "dry run".
-  expect(header).toMatch(/DECISION\s+OUTCOME\s+NODEID/)
+  expect(header).toMatch(/DECISION\s+OUTCOME\s+REASON\s+NODEID/)
   expect(preview).toMatch(/allowed\s+dry run\s+/)
   expect(real).toMatch(/allowed\s+ok\s+/)
+})
+
+it('says in the table why a call was refused', async () => {
+  const f = identityFixture()
+  f.values['activity.list'] = {
+    entries: [
+      {
+        ...entry,
+        operationId: 'terminal.send',
+        decision: 'denied',
+        reason: 'not_created_by_caller',
+      },
+      {
+        ...entry,
+        operationId: 'node.update',
+        decision: 'allowed',
+        outcome: 'ok',
+        reason: undefined,
+      },
+    ],
+  }
+  expect(await run(['activity', 'list', '-o', 'table'], f.io)).toBe(0)
+  const [header, refused, done] = f.out().trimEnd().split('\n')
+  const at = header.indexOf('REASON')
+  expect(refused.slice(at)).toMatch(/^not_created_by_caller\s/)
+  expect(refused).toMatch(/denied\s+not_created_by_caller/)
+  // An allowed call has no reason: the cell is empty, the columns stay aligned.
+  expect(done.slice(at, at + 'not_created_by_caller'.length).trim()).toBe('')
 })
 
 it('shows what each write changed: from→to for a status or title, field names otherwise', async () => {

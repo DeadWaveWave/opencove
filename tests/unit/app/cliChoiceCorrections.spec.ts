@@ -134,3 +134,38 @@ it('corrects the occurrence of a repeated option that holds the wrong value', as
   const inline = await refused(['search', 'login', '--kind=note', '--kind=TASK'])
   expect(inline.next).toEqual(['opencove search login --kind=note --kind=task'])
 })
+
+it('the same mistake twice in a line is corrected twice, in one next that parses', async () => {
+  const twice = await refused(['search', 'login', '--kind', 'NOTE', '--kind', 'NOTE'])
+  expect(twice.next).toEqual(['opencove search login --kind note --kind note'])
+  expect(twice.hint).toBe('The next command is yours with these corrections.')
+  await expectNextParses(twice.next)
+  // A third, different mistake after the repeated one is folded in too: no command that would
+  // be refused again is printed.
+  const three = await refused([
+    'search',
+    'x',
+    '--kind',
+    'NOTE',
+    '--kind',
+    'NOTE',
+    '--kind',
+    'Space',
+  ])
+  expect(three.next).toEqual(['opencove search x --kind note --kind note --kind space'])
+  expect(three.message).toContain('"NOTE" is "note"; "Space" is "space"')
+  expect(three.hint).toBe('The next command is yours with these corrections.')
+  await expectNextParses(three.next)
+})
+
+it('a correction round does not judge a file it did not read', async () => {
+  // --input-file holds JSON: the round that checks the corrected words has no file content, so
+  // it must not answer "Invalid JSON" for a file that is valid.
+  const f = identityFixture()
+  expect(await run(['api', 'call', 'node.list', '--inpt-file', 'input.json'], f.io)).toBe(2)
+  expect(f.io.readTextFile).not.toHaveBeenCalled()
+  expect(f.error()).toMatchObject({
+    message: 'Unknown option --inpt-file for "opencove api call": use --input-file.',
+    next: ['opencove api call node.list --input-file input.json'],
+  })
+})

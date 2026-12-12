@@ -61,23 +61,48 @@ export const activityTargetFieldsForTests: ReadonlySet<string> = new Set([
 export const nestedTargetOperationsForTests: ReadonlySet<string> = new Set(['canvas.focus'])
 
 /**
+ * What a URL parser drops before it reads a value: tabs and line breaks anywhere, and controls,
+ * spaces and invisible format characters at the start. The record matches on the same text.
+ */
+const UNREAD_ANYWHERE = /[\t\n\r]/g
+// eslint-disable-next-line no-control-regex -- the characters a URL parser skips at the start
+const UNREAD_LEAD = /^[\u0000-\u0020\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u2069\ufeff]+/u
+
+/**
+ * Text that is not a URL the parser accepts, without what could hold a credential: everything up
+ * to the last "@" of `within` (all of the text, or its first segment), and a query or fragment.
+ */
+function withoutCredentialSlots(
+  prefix: string,
+  rest: string,
+  within: 'all' | 'firstSegment',
+): string {
+  const bare = rest.replace(/[?#].*$/, '')
+  const end = within === 'all' ? -1 : bare.search(/[\\/]/)
+  const scope = end === -1 ? bare : bare.slice(0, end)
+  const at = scope.lastIndexOf('@')
+  return prefix + (at > 0 ? bare.slice(at + 1) : bare)
+}
+
+/**
  * A source value as the record keeps it: a URL without userinfo, query or fragment (they can hold
  * credentials), a `data:`/`blob:` URI by its scheme only (the rest is content), a path as typed.
  */
 function sourceValue(raw: string): string {
-  // The Worker trims what it parses, so the record reads the same value.
-  const value = raw.trim()
+  const value = raw.replace(UNREAD_ANYWHERE, '').replace(UNREAD_LEAD, '').trimEnd()
   const inline = /^(data|blob):/i.exec(value)
   if (inline) {
     return `${inline[1].toLowerCase()}:…`
   }
-  // A drive letter is a Windows path, not a one-letter scheme.
-  if (/^[a-z]:[\\/]/i.test(value)) {
+  // A drive letter is a Windows path ("C:\dir", "C:/dir"), not a one-letter scheme ("a://host").
+  if (/^[a-z]:[\\/](?!\/)/i.test(value)) {
     return value
   }
   // A URL: "scheme://…", or a special scheme without "//" (WHATWG reads "https:u:p@h" as
   // "https://u:p@h"). "u:pw@host/x" is not one: its "u:" is a user name, handled below.
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value) || /^(https?|wss?|ftp|file):/i.test(value)) {
+  const scheme =
+    /^[a-z][a-z0-9+.-]*:\/\//i.exec(value) ?? /^(?:https?|wss?|ftp|file):[\\/]*/i.exec(value)
+  if (scheme) {
     try {
       const url = new URL(value)
       url.username = ''
@@ -86,11 +111,20 @@ function sourceValue(raw: string): string {
       url.hash = ''
       return url.toString()
     } catch {
-      return value.replace(/^([a-z][a-z0-9+.-]*:\/*)[^/@]*@/i, '$1').replace(/[?#].*$/, '')
+      // Not a URL any parser reads, so where its userinfo ends is unknown: drop up to the last "@".
+      return withoutCredentialSlots(scheme[0], value.slice(scheme[0].length), 'all')
     }
   }
-  // No scheme: "user:pw@host/x" and "git@host:path" lose their userinfo.
-  return value.replace(/^[^/@\s]+@/, '')
+  // "//user:pw@host/x" names a host with no scheme of its own.
+  if (value.startsWith('//')) {
+    return withoutCredentialSlots('//', value.slice(2), 'firstSegment')
+  }
+  // A path keeps what was typed: "?" and "#" are characters of a name there.
+  if (/^[\\/.~]/.test(value)) {
+    return value
+  }
+  // No scheme: "user:pw@host/x" and "git@host:path" lose their userinfo, "host/x?token" its query.
+  return withoutCredentialSlots('', value, 'firstSegment')
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

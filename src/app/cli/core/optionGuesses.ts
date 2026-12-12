@@ -50,6 +50,26 @@ const outputFlags: Readonly<Record<string, OutputForm>> = {
   raw: 'text',
   table: 'table',
 }
+/**
+ * An option agents expect of a command that works another way: the fact, and the command that
+ * does what the option asked for.
+ */
+const optionFacts: Readonly<
+  Record<string, Readonly<Record<string, readonly [fact: string, next: string]>>>
+> = {
+  'terminal run': {
+    node: [
+      'it always starts a new terminal; "opencove terminal send" types into one you started',
+      'opencove terminal send --help',
+    ],
+  },
+  'space list': {
+    git: [
+      '"opencove worktree list" shows the branch of every Space; "opencove space get --git" shows one Space\'s changes',
+      'opencove worktree list',
+    ],
+  },
+}
 /** Options that mean another option with a value on one command (--mine: "made by me"). */
 const impliedOptions: Readonly<
   Record<string, Readonly<Record<string, readonly [string, string]>>>
@@ -169,19 +189,27 @@ export function unknownOptionError(
       next ? [next] : help,
     )
   }
+  const fact = optionFacts[path.join(' ')]?.[name]
+  if (fact && flag.startsWith('--')) {
+    usage(`Unknown option ${flag} for ${context}: ${fact[0]}.`, undefined, [fact[1]])
+  }
   const candidates = flag.startsWith('--') ? declaredFor(name, declared, command) : []
   const value = valueOf(argv, flag)
   const form = Object.hasOwn(outputFlags, name) ? outputFlags[name] : undefined
-  // Asked before the near options: --table is two letters from --title and means neither. Only
-  // --text can also be content for another option, when a value follows and one is declared.
+  // Asked before the near options: --table is two letters from --title and means neither. A
+  // word after --text is content the caller is giving, and "false" asks for the opposite.
   if (
     form &&
     flag.startsWith('--') &&
     offersOutputForm(command?.render, form) &&
-    (name !== 'text' || value === undefined || !candidates.length)
+    value !== 'false' &&
+    (name !== 'text' || value === undefined)
   ) {
-    // Beside an -o of the caller's own, which form was meant is theirs to say.
-    const chosen = argv.some(arg => /^(-o|--output)(=|$)|^-o\w/.test(arg))
+    // Beside an -o of the caller's own, which form was meant is theirs to say; a value attached
+    // to the flag (--text=…) is theirs too, and a corrected command would drop it.
+    const chosen = argv.some(
+      arg => /^(-o|--output)(=|$)|^-o\w/.test(arg) || arg.startsWith(`${flag}=`),
+    )
     const words = chosen ? undefined : correctedWords(argv, flag, '-o', form)
     const note = `use -o ${form}`
     correcting(words && { words, note }, () =>

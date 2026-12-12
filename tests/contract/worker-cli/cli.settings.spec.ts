@@ -104,8 +104,10 @@ test('settings commands read and change settings on a real Worker', async () => 
       // text that only resembles keys gets reads, never a write to one of them.
       const dotted = personCli(worker, 'set', 'terminal.fontSize', '16')
       expect(dotted.status).toBe(2)
-      expect(JSON.parse(dotted.stderr).error.next).toEqual([
-        'opencove settings set terminalFontSize 16',
+      // The corrected command is the caller's own words (here with --user-data) and the real key.
+      const dottedNext: string[] = JSON.parse(dotted.stderr).error.next
+      expect(dottedNext[0]).toMatch(/^opencove --user-data \S+ settings set terminalFontSize 16$/)
+      expect(dottedNext.slice(1)).toEqual([
         'opencove settings get terminalFontSize',
         'opencove settings list terminal',
       ])

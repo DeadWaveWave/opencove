@@ -24,6 +24,7 @@ import {
 import { findArrangeOverlaps } from './nodeControlArrangeOverlaps'
 import { drawsOverNeighbours, makeRoomForArrangedChildSpace } from './nodeControlArrangeRoom'
 import { commitNodeMutation, nodePayload } from './nodeMutationCommit'
+import { assertInCanvasDomain } from './nodeLayoutGuard'
 import {
   replaceNodeControlWorkspace,
   requireNodeControlState,
@@ -204,6 +205,8 @@ function planCanvasArrange(state: NodeControlAppState, input: CanvasArrangeInput
     { nodes, spaces: workspace.spaces },
     { nodes: toArrangeNodes(nextWorkspace), spaces: nextWorkspace.spaces },
   )
+  // Like every other write: no frame the arrange changes may end outside the canvas domain.
+  assertInCanvasDomain(workspace, nextWorkspace)
   // Growing over a neighbour is allowed, as in the app; the result says so.
   const grown = findArrangeOverlaps(workspace, nextWorkspace)
 
