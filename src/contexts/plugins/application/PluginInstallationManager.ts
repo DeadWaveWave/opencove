@@ -307,6 +307,8 @@ export class PluginInstallationManager {
       retire: item => this.retire(item),
       closed: () => this.closed,
     })
+    // Code that just fell out of the history is garbage now, not only at the next Worker start.
+    await this.options.files.prune()
     return this.manifest(runtime)
   }
 
@@ -435,6 +437,12 @@ export class PluginInstallationManager {
       this.views.values().filter(view => view.runtime === runtime),
       this.windowCommands,
     )
+  }
+
+  /** The canvas node an open view belongs to; null for an unknown or closed view. */
+  viewNodeId(viewId: string): string | null {
+    const nodeId = this.views.get(viewId)?.context.nodeId
+    return typeof nodeId === 'string' && nodeId.length > 0 ? nodeId : null
   }
 
   setViewTitle(viewId: string, title: string): void {

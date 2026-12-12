@@ -13,9 +13,9 @@ const selfSelector = shellWord('@self')
 export const identityCommands = [
   defineCommand({
     path: ['whoami'],
-    summary: 'Show your caller identity and permission scope',
+    summary: 'Show who you are to OpenCove: node, Space, project and access',
     description:
-      'Inside an OpenCove terminal, caller is session-grant and scope is interact. With a desktop token, caller is bearer and scope is admin. projectId, spaceId, nodeId and sessionId are null when the caller has no session identity; spaceId is also null outside any Space. Standalone sessions keep their interact grant and project/Space identity, with nodeId: null. Credentials are never printed. lineageQuota shows {depth, maxDepth, liveInTree, maxLiveInTree, remainingLiveInTree} from the Worker admission census; the user root has depth 1 and does not consume a descendant slot. Older Workers omit it. Use --tree before delegating to see every slot occupant and its work state. Idle agents still occupy slots; check before stopping. Tree view requires an updated Worker. Without a canvas session identity, --tree returns the ordinary identity without a tree. canvasReachable is false in a terminal that runs on another Worker than the one that owns its canvas: canvas and agent commands are refused there with common.forbidden and details.reason canvas_unreachable, while files and Git on that machine stay available. Older Workers omit canvasReachable. controlLevel is collaborator, or operator (adds plugins and settings) for an agent on this Worker’s canvas when a person set controlLevelSetting to operator in Settings → Agent → Permissions → Agent control.',
+      'In an OpenCove terminal caller is session-grant (scope interact); with a desktop token, bearer (admin). IDs are null without a session identity. controlLevel is collaborator or operator (opencove help errors). canvasReachable: false means this terminal runs on another Worker than its canvas: canvas and agent commands are refused there, files and Git work. lineageQuota is how many more agents your tree may start; idle agents count.',
     connect: true,
     textOutput: whoamiTreeText,
     operation: 'system.whoami',
@@ -23,7 +23,7 @@ export const identityCommands = [
     options: {
       tree: {
         type: 'boolean',
-        description: 'Show quota occupants, work states and commands to stop them',
+        description: 'Show who holds each agent slot, its work state and how to stop it',
       },
     },
     execute: whoamiTree,
@@ -42,19 +42,23 @@ export const identityCommands = [
   }),
   defineCommand({
     path: ['context'],
-    summary: 'Show your project, space and neighboring nodes',
+    summary: 'Show your Space, its project and the nodes around you',
     description:
-      'With no explicit target, inside OpenCove defaults to your own space. Terminals outside any space show their project with space: null and no neighbors. Outside OpenCove, provide --space or --project. An explicit project selects its active space. self contains your caller identity and node summary in self.node (null without a canvas node); project and space describe the target you asked about, which may differ from self. For agent nodes, state is the Worker run state (idle, working, waiting, exited or unknown) from agent.list; missing observations are unknown, never inferred from lifecycle. sessionStatus preserves the lifecycle of the agent window, recorded by the Worker (running or standby while its process runs, exited or failed after it ends, stopped when recovery could not resume it); terminal windows report none. For tasks, state is task status; for terminals, state remains session lifecycle; for other nodes it is null. agentState {state, quality, turnId} exposes work state for agent nodes and observed agents in terminals: working means the agent is working. taskNodeId is the reverse task link, or null when absent or ambiguous. self.lineageQuota shows the caller’s depth and live descendant budget from the same Worker census as admission; older Workers omit it.',
+      'Inside OpenCove it shows your own Space (space: null outside every Space); outside, pass --space or --project. self is you; project and space are what you asked about. A node state is the task status, an agent work state (unknown when not observed) or a terminal session lifecycle. For the whole project use tree.',
     connect: true,
     textOutput: identityText,
     options: {
       space: {
         type: 'string',
         valueName: 'id',
-        description: 'Orient yourself in this space',
+        description: 'Show this Space instead of yours',
         defaultSelf: false,
       },
-      project: { type: 'string', valueName: 'id', description: 'Orient yourself in this project' },
+      project: {
+        type: 'string',
+        valueName: 'id',
+        description: 'Show this project (its active Space)',
+      },
     },
     buildInput: ({ options }) => {
       if (options.space === undefined && options.project === undefined) {
@@ -108,7 +112,8 @@ export const identityCommands = [
       ),
     },
     examples: [
-      `opencove context --space ${selfSelector}`,
+      'opencove context',
+      `opencove context --space ${selfSelector} --fields space,nodes`,
       'opencove context --project project-123 --fields project,space,next',
     ],
     async execute({ options, explicitOptions, io, invoke, selfSelected, whoami }) {

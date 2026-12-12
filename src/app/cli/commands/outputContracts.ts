@@ -137,10 +137,25 @@ const kindDataFields: Record<string, string[]> = {
   document: ['path', 'uri'],
   folder: ['path', 'uri', 'rootPath'],
 }
+/**
+ * Spaces and loose nodes an automatic placement pushed aside, and the warnings a create carries
+ * only when a push could not clear the overlap (top level of a create result).
+ */
+const pushedFields = [
+  'pushed',
+  'pushed.id',
+  'pushed.kind',
+  'pushed.title',
+  'pushed.from',
+  'pushed.to',
+  'warnings',
+]
 export function nodeKindOutput(kind: string, create: boolean): RenderSpec {
   return {
     itemKey: 'node',
-    ...(create ? { fieldDescriptions: lineageFieldDescriptions } : {}),
+    ...(create
+      ? { fieldDescriptions: lineageFieldDescriptions, projectedEnvelopeFields: pushedFields }
+      : {}),
     fields: [
       ...nodeFields,
       ...(create ? lineageFields : []),
@@ -148,12 +163,14 @@ export function nodeKindOutput(kind: string, create: boolean): RenderSpec {
       'data.kind',
       ...(create && kind === 'agent' ? turnReplyFields : []),
       ...kindDataFields[kind].map(field => `data.${field}`),
+      ...(create ? pushedFields : []),
     ],
     examples: [
       '--fields id,title',
       JSON.stringify({
+        ...(create ? { changed: true } : {}),
         revision: 1,
-        ...(create ? { projectId: 'p', spaceId: 'space-123' } : {}),
+        ...(create ? { projectId: 'p', spaceId: 'space-123', pushed: [] } : {}),
         node: { id: 'n', title: kind[0].toUpperCase() + kind.slice(1) },
       }),
     ],
@@ -265,6 +282,7 @@ export const remoteOutputs: Record<string, RenderSpec> = {
       'profileId',
       'runtimeKind',
       'resumeSessionId',
+      'resumable',
       'effectiveModel',
       'command',
       'args',
@@ -308,13 +326,22 @@ export const remoteOutputs: Record<string, RenderSpec> = {
       'effectiveModel',
       'executionContext',
       'resumeSessionId',
+      'resumable',
       'command',
       'args',
     ],
     examples: ['opencove session get --session s --fields sessionId', '{"sessionId":"s"}'],
   },
   'session.finalMessage': {
-    fields: ['sessionId', 'provider', 'startedAt', 'cwd', 'resumeSessionId', 'message'],
+    fields: [
+      'sessionId',
+      'provider',
+      'startedAt',
+      'cwd',
+      'resumeSessionId',
+      'resumable',
+      'message',
+    ],
     examples: ['opencove session final --session s --fields message', '{"message":"Done"}'],
   },
 }
@@ -328,5 +355,8 @@ export const canvasFocusOutput = (kind: 'node' | 'space') =>
 
 /** Creation keeps node-relative selectors; composed turn fields select the result envelope. */
 export function createdAgentWaitOutput(): RenderSpec {
-  return { ...nodeKindOutput('agent', true), projectedEnvelopeFields: turnReplyFields }
+  return {
+    ...nodeKindOutput('agent', true),
+    projectedEnvelopeFields: [...turnReplyFields, ...pushedFields],
+  }
 }

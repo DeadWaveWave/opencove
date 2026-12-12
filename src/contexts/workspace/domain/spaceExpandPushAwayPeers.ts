@@ -1,5 +1,6 @@
-import type { WorkspaceSpaceRect, WorkspaceSpaceState } from '../types'
-import { pushAwayLayout, type LayoutDirection, type LayoutItem } from './spaceLayout'
+import { pushAwayLayout, type LayoutDirection, type LayoutItem } from './spaceLayoutPushAway'
+import type { SpaceTreeSpace } from './spaceTreeLayout'
+import type { WorkspaceSpaceRect } from './workspaceSpaceLayout'
 
 /** Push peer regions before measuring the next ancestor; move each sibling subtree as one unit. */
 export function pushExpandedSpacePeers({
@@ -14,7 +15,7 @@ export function pushExpandedSpacePeers({
   gap,
 }: {
   spaceId: string
-  spaces: WorkspaceSpaceState[]
+  spaces: readonly SpaceTreeSpace[]
   spaceRectById: Map<string, WorkspaceSpaceRect>
   nodeRectById: Map<string, WorkspaceSpaceRect>
   owningSpaceIdByNodeId: Map<string, string>

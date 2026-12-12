@@ -206,3 +206,54 @@ it.each([
   expect(f.received.map(r => r.id)).toContain(id)
   expect(f.unrecognized).toEqual([])
 })
+
+const exited = (id: string) => ({
+  ...node,
+  id,
+  title: `Terminal ${id}`,
+  frame: { x: 0, y: 0, width: 200, height: 160 },
+  terminal: { state: 'exited', sessionId: null, exitCode: 0, startedAt: null, endedAt: null },
+})
+
+it('node delete with a filter that matches one node sends the one-node form a released Worker takes', async () => {
+  const f = oldWorker()
+  f.values['node.list'] = {
+    projectId: who.projectId,
+    spaceId: who.spaceId,
+    revision: 4,
+    nodes: [exited('node-term001')],
+  }
+  f.values['node.delete'] = {
+    projectId: who.projectId,
+    spaceId: who.spaceId,
+    nodeId: 'node-term001',
+    runtimeCleanup: { attempted: true, ok: true },
+  }
+  expect(
+    await run(['node', 'delete', '--kind', 'terminal', '--state', 'exited', '--all'], f.io),
+  ).toBe(0)
+  expect(f.received.filter(r => r.id === 'node.delete').map(r => r.payload)).toEqual([
+    { nodeId: 'node-term001' },
+  ])
+  expect(JSON.parse(f.out())).toMatchObject({
+    changed: 1,
+    failed: 0,
+    dryRun: false,
+    results: [{ target: 'node-term001', ok: true, changed: true }],
+  })
+})
+
+it('node delete of a real set on a released Worker names the repeated or filter form', async () => {
+  const f = oldWorker()
+  f.values['node.list'] = {
+    projectId: who.projectId,
+    spaceId: who.spaceId,
+    revision: 4,
+    nodes: [exited('node-term001'), exited('node-term002')],
+  }
+  expect(
+    await run(['node', 'delete', '--kind', 'terminal', '--state', 'exited', '--all'], f.io),
+  ).toBe(5)
+  expect(f.error().message).toContain('does not support several --node or a filter on node delete')
+  expect(f.received.some(r => r.id === 'node.delete')).toBe(false)
+})

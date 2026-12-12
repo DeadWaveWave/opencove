@@ -6,13 +6,18 @@
  * src/contexts and src/app/main: `new CliError(…)` (hint = 4th, next = 7th argument),
  * `usage(message, hint, next)`, `withMessage(error, message, hint, next)` and `hint:` / `next:`
  * properties. Allowlists name today's exceptions with their reason and may only shrink.
+ *
+ * Quoting ratchet: every command string (a template or concatenation starting with "opencove ")
+ * quotes its values with `shellWord`, the one canonical form the CLI renders for the caller's
+ * shell; `JSON.stringify` (bash still expands `$(…)` inside its double quotes) or a local quoting
+ * helper would bypass it.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript6'
 import { beforeAll, expect, it } from 'vitest'
 
-type Site = { at: string; kind: 'hint' | 'next'; text: string }
+type Site = { at: string; kind: 'hint' | 'next' | 'quoting'; text: string }
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap(name => {
@@ -39,7 +44,25 @@ function literalText(node: ts.Node): string {
 }
 
 /** A file with none of these words (in any case, also inside a name) has no error site. */
-const SITE_WORDS = /hint|next|CliError|usage|withMessage/i
+const SITE_WORDS = /hint|next|CliError|usage|withMessage|opencove /i
+
+/** A call that quotes a value other than `shellWord`: JSON.stringify or a local helper. */
+const OTHER_QUOTING = /JSON\.stringify\(|\b(?!shellWord\b)\w*(?:quote|escape|shell)\w*\(/i
+
+function commandValues(node: ts.Node): ts.Node[] {
+  if (ts.isTemplateExpression(node) && node.head.text.startsWith('opencove ')) {
+    return node.templateSpans.map(span => span.expression)
+  }
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.PlusToken &&
+    ts.isStringLiteralLike(node.left) &&
+    node.left.text.startsWith('opencove ')
+  ) {
+    return [node.right]
+  }
+  return []
+}
 
 function scanErrorSites(): Site[] {
   const sites: Site[] = []
@@ -83,6 +106,20 @@ function scanErrorSites(): Site[] {
       ) {
         // A helper named …Hint (or a `hint` variable) builds hint text wherever it is passed.
         add('hint', ts.isFunctionDeclaration(node) ? node.body : node.initializer)
+      } else if (
+        ts.isFunctionDeclaration(node) &&
+        node.name &&
+        /(?:Next|RecoveryCommand)$/.test(node.name.getText(source))
+      ) {
+        // A helper named …Next or …RecoveryCommand (whoami --tree prints one per occupant)
+        // builds a suggested command: the same rules as next.
+        add('next', node.body)
+      }
+      for (const value of commandValues(node)) {
+        if (OTHER_QUOTING.test(value.getText(source))) {
+          add('quoting', value)
+          sites[sites.length - 1].text = value.getText(source)
+        }
       }
       ts.forEachChild(node, visit)
     }
@@ -124,5 +161,12 @@ it('never puts a <placeholder> in next', () => {
   const offenders = errorSites().filter(
     site => site.kind === 'next' && /<[a-z][^<>]*>/i.test(site.text),
   )
+  expect(offenders).toEqual([])
+})
+
+it('quotes every value of a command string with shellWord', () => {
+  const offenders = errorSites()
+    .filter(site => site.kind === 'quoting')
+    .map(site => `${site.at}: ${site.text}`)
   expect(offenders).toEqual([])
 })

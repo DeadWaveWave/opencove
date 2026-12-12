@@ -18,7 +18,7 @@ import {
   nodePayload,
   type NodeMutationAuthority,
 } from './nodeMutationCommit'
-import { growNodeCreationSpaces } from './nodeCreateSpaceGrowth'
+import { growPlacementSpaces, pushedBystanders } from './nodePlacementPushAway'
 import { nodeNearSpaceRects } from './nodeNearSpaceRects'
 import { guardNodeLayout } from './nodeLayoutGuard'
 import { shellWord } from '../../../../shared/utils/shellWord'
@@ -126,7 +126,7 @@ export async function convertNodeForNodeControl(options: {
       if (!target) {
         throw createAppError('node.not_found')
       }
-      assertMutationProject(target.workspace.id, options.authority)
+      assertMutationProject(target.workspace.id, options.authority, 'node.convert')
       const detail = (node: NodeControlNode, workspace = target.workspace) =>
         toCanvasNodeDetail({
           node,
@@ -143,6 +143,7 @@ export async function convertNodeForNodeControl(options: {
             changed: false,
             from: target.node.kind,
             node: detail(target.node),
+            pushed: [] as ConvertNodeResult['pushed'],
             warnings: [] as ConvertNodeResult['warnings'],
           },
         }
@@ -160,20 +161,21 @@ export async function convertNodeForNodeControl(options: {
         status: input.status,
         title: input.title,
       })
-      const workspace = {
+      const placed = {
         ...target.workspace,
         nodes: target.workspace.nodes.map(node => (node.id === converted.id ? converted : node)),
-        ...(target.spaceId
-          ? {
-              spaces: growNodeCreationSpaces(
-                target.workspace,
-                target.spaceId,
-                { ...converted.position, width: converted.width, height: converted.height },
-                nodeNearSpaceRects(target.workspace),
-              ),
-            }
-          : {}),
       }
+      // The task is larger than the note: its Space grows, pushing neighbours aside if needed.
+      const workspace = target.spaceId
+        ? growPlacementSpaces({
+            before: target.workspace,
+            placed,
+            spaceId: target.spaceId,
+            rect: { ...converted.position, width: converted.width, height: converted.height },
+            seedRects: nodeNearSpaceRects(target.workspace),
+            pushAway: true,
+          })
+        : placed
       // The new size is not the caller's coordinate: report an overlap instead of refusing.
       const warnings = guardNodeLayout({
         before: target.workspace,
@@ -187,6 +189,12 @@ export async function convertNodeForNodeControl(options: {
           changed: true,
           from: target.node.kind,
           node: detail(converted, workspace),
+          pushed: pushedBystanders(
+            target.workspace,
+            workspace,
+            target.spaceId,
+            new Set([converted.id]),
+          ),
           warnings,
         },
       }

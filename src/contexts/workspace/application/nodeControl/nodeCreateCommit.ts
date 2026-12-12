@@ -17,6 +17,7 @@ import {
 import { guardNodeLayout } from './nodeLayoutGuard'
 import { refusedCreate } from './nodeCreateRefusal'
 import { resolvePlacement, workspaceWithNode } from './nodeCreatePlacement'
+import { pushedBystanders } from './nodePlacementPushAway'
 import { resolveCreateFrame } from './nodeDataFactory'
 import { toCanvasNodeDetail } from './nodeDtos'
 import { assertTaskCanTakeAgent, linkAgentToTask } from './nodeTaskLink'
@@ -45,6 +46,8 @@ export async function commitCreatedNode(options: {
   now: Date
   lineage?: NodeLineageRecord | null
   callerNodeId?: string | null
+  /** The placement planned on `revision`; reused while the stored revision is unchanged. */
+  planned?: { revision: number; placement: ReturnType<typeof resolvePlacement> }
 }): Promise<CreateNodeResult> {
   for (let attempt = 0; attempt < 3; attempt++) {
     options.runtime.assertActive?.()
@@ -65,15 +68,18 @@ export async function commitCreatedNode(options: {
         debugMessage: 'New node identity already exists; creation was not replayed.',
       })
     }
-    const placement = resolvePlacement({
-      workspace: current.workspace,
-      space: current.space,
-      kind: options.input.kind,
-      bucket: normalizeAgentSettings(state.settings).standardWindowSizeBucket,
-      frame: options.input.frame,
-      callerNodeId: options.callerNodeId,
-      reference: current.reference,
-    })
+    const placement =
+      options.planned?.revision === expectedRevision
+        ? options.planned.placement
+        : resolvePlacement({
+            workspace: current.workspace,
+            space: current.space,
+            kind: options.input.kind,
+            bucket: normalizeAgentSettings(state.settings).standardWindowSizeBucket,
+            frame: options.input.frame,
+            callerNodeId: options.callerNodeId,
+            reference: current.reference,
+          })
     const frame = resolveCreateFrame({
       kind: options.input.kind,
       size: placement.size,
@@ -99,6 +105,7 @@ export async function commitCreatedNode(options: {
       node,
       spaceId,
       Boolean(options.input.near),
+      !hasExplicitPosition(options.input),
     )
     const warnings = guardCreatedNodeLayout(current.workspace, inserted, options.input, node)
     const workspace =
@@ -132,6 +139,7 @@ export async function commitCreatedNode(options: {
             }),
           ])
         )[0],
+        pushed: pushedBystanders(current.workspace, inserted, spaceId, new Set([node.id])),
         ...(warnings.length ? { warnings } : {}),
       }
     }
@@ -143,6 +151,10 @@ export async function commitCreatedNode(options: {
 }
 
 const finite = (value: unknown) => typeof value === 'number' && Number.isFinite(value)
+
+/** Explicit x or y is the caller's geometry; without both, placement is automatic. */
+export const hasExplicitPosition = (input: CreateNodeInput) =>
+  finite(input.frame?.x) || finite(input.frame?.y)
 const spaceIdOf = (workspace: NodeControlWorkspace, nodeId: string) =>
   workspace.spaces.find(space => space.nodeIds.includes(nodeId))?.id ?? null
 
@@ -157,7 +169,7 @@ export function guardCreatedNodeLayout(
     return guardNodeLayout({
       before,
       after,
-      explicit: finite(input.frame?.x) || finite(input.frame?.y),
+      explicit: hasExplicitPosition(input),
       allowOverlap: input.allowOverlap,
       placed: { nodeIds: [node.id], destinationId: spaceIdOf(after, node.id) },
     })

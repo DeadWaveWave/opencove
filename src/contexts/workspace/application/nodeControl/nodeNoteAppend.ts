@@ -36,7 +36,7 @@ export async function appendNote(options: {
       if (!target) {
         throw createAppError('node.not_found')
       }
-      assertMutationProject(target.workspace.id, options.authority)
+      assertMutationProject(target.workspace.id, options.authority, 'note.append')
       if (target.node.kind !== 'note') {
         throw createAppError('common.invalid_input', {
           debugMessage: 'Choose a note node to append text.',

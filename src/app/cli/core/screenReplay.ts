@@ -9,8 +9,61 @@ type Snapshot = Pick<
   'cols' | 'rows' | 'bufferKind' | 'serializedScreen'
 >
 
+type Row = (string | null)[]
+
+const rowText = (row: Row) => row.map(cell => cell ?? '').join('')
+const withoutPadding = (text: string) => text.replace(/ +$/, '')
+
 /** A disposable text projection of the canonical snapshot, never a PTY or run-state owner. */
 export function replayScreen(snapshot: Snapshot, scrollbackLines = 0): string[] {
+  const lines = replayRows(snapshot, scrollbackLines).rows.map(row => withoutPadding(rowText(row)))
+  while (lines.length && !lines.at(-1)) {
+    lines.pop()
+  }
+  return lines
+}
+
+/**
+ * The output as the program printed it: rows that only wrapped at the right margin are one line
+ * (what `tmux capture-pane -J` does), so a path or URL is never cut by the window's width. The
+ * alternate buffer is a drawn screen and keeps its rows. `rows` counts the rows the lines came
+ * from, which is what a capped history fills up with.
+ */
+export function replayOutput(
+  snapshot: Snapshot,
+  scrollbackLines = 0,
+): { lines: string[]; rows: number } {
+  const { rows, wrapped, padded, drawn } = replayRows(snapshot, scrollbackLines)
+  const lines: string[] = []
+  let last = 0
+  rows.forEach((row, index) => {
+    const text = rowText(row)
+    if (!drawn && wrapped.has(row) && lines.length) {
+      // The cell a wide character could not fit is the window's padding, not output.
+      const before = padded.has(rows[index - 1]) ? lines.at(-1)!.slice(0, -1) : lines.at(-1)!
+      lines[lines.length - 1] = before + text
+    } else {
+      lines.push(text)
+    }
+    if (withoutPadding(text)) {
+      last = index + 1
+    }
+  })
+  const trimmed = lines.map(withoutPadding)
+  while (trimmed.length && !trimmed.at(-1)) {
+    trimmed.pop()
+  }
+  return { lines: trimmed, rows: last }
+}
+
+/**
+ * Replays the snapshot: its rows, the rows the right margin continued, the rows whose last cell
+ * was left empty by a wide character that wrapped whole, and whether the buffer is a drawn screen.
+ */
+function replayRows(
+  snapshot: Snapshot,
+  scrollbackLines: number,
+): { rows: Row[]; wrapped: WeakSet<Row>; padded: WeakSet<Row>; drawn: boolean } {
   const { cols, rows } = snapshot
   if (
     !Number.isSafeInteger(cols) ||
@@ -21,14 +74,17 @@ export function replayScreen(snapshot: Snapshot, scrollbackLines = 0): string[] 
   ) {
     throw new CliError('agent.screen_invalid', 5, 'Invalid terminal snapshot geometry.')
   }
-  const blank = (): (string | null)[] => Array<string | null>(cols).fill(' ')
+  const blank = (): Row => Array<string | null>(cols).fill(' ')
+  /** Rows the cursor reached by running off the right margin: each continues the row above. */
+  const wrapped = new WeakSet<Row>()
+  const padded = new WeakSet<Row>()
   const create = (): Screen => ({
     cells: Array.from({ length: rows }, blank),
     x: 0,
     y: 0,
     wrap: false,
   })
-  const history: (string | null)[][] = []
+  const history: Row[] = []
   const normal = create()
   let alternate: Screen | undefined
   let active = normal
@@ -49,7 +105,7 @@ export function replayScreen(snapshot: Snapshot, scrollbackLines = 0): string[] 
       active.cells.push(blank())
     }
   }
-  const clearCell = (row: (string | null)[], x: number) => {
+  const clearCell = (row: Row, x: number) => {
     if (row[x] === null && x > 0) {
       row[x - 1] = ' '
     }
@@ -63,6 +119,8 @@ export function replayScreen(snapshot: Snapshot, scrollbackLines = 0): string[] 
       clearCell(active.cells[y], x)
     }
   }
+  /** An erased row starts a new line, as in the terminal that produced the snapshot. */
+  const startsLine = (y: number) => wrapped.delete(active.cells[y])
   const print = (text: string) => {
     const width = cellWidth(text)
     if (!width) {
@@ -79,8 +137,12 @@ export function replayScreen(snapshot: Snapshot, scrollbackLines = 0): string[] 
       return
     }
     if (active.wrap || active.x + width > cols) {
+      if (!active.wrap) {
+        padded.add(active.cells[active.y])
+      }
       active.x = 0
       lineFeed()
+      wrapped.add(active.cells[active.y])
     }
     const row = active.cells[active.y]
     for (let i = 0; i < width; i++) {
@@ -178,6 +240,9 @@ export function replayScreen(snapshot: Snapshot, scrollbackLines = 0): string[] 
           const mode = n(0, 0)
           if ([0, 1, 2].includes(mode)) {
             erase(active.y, mode === 0 ? active.x : 0, mode === 1 ? active.x : cols - 1)
+            if (mode === 2 || (mode === 0 && active.x === 0)) {
+              startsLine(active.y)
+            }
           }
           break
         }
@@ -185,8 +250,12 @@ export function replayScreen(snapshot: Snapshot, scrollbackLines = 0): string[] 
           const mode = n(0, 0)
           if (mode === 0 || mode === 1) {
             erase(active.y, mode === 0 ? active.x : 0, mode === 1 ? active.x : cols - 1)
+            if (mode === 1 || active.x === 0) {
+              startsLine(active.y)
+            }
             for (let y = mode === 0 ? active.y + 1 : 0; y < (mode === 0 ? rows : active.y); y++) {
               erase(y, 0, cols - 1)
+              startsLine(y)
             }
           } else if (mode === 3) {
             history.length = 0
@@ -204,14 +273,10 @@ export function replayScreen(snapshot: Snapshot, scrollbackLines = 0): string[] 
       : snapshot.bufferKind === 'alternate'
         ? (alternate ?? normal)
         : active
-  const lines = [...(selected === normal ? history : []), ...selected.cells].map(row =>
-    row
-      .map(cell => cell ?? '')
-      .join('')
-      .replace(/ +$/, ''),
-  )
-  while (lines.length && !lines.at(-1)) {
-    lines.pop()
+  return {
+    rows: [...(selected === normal ? history : []), ...selected.cells],
+    wrapped,
+    padded,
+    drawn: selected !== normal,
   }
-  return lines
 }

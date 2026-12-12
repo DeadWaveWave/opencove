@@ -1,7 +1,7 @@
 import type { RenderSpec } from './command'
 import { get } from './render'
 import { outputPaths } from './projection'
-import { aliasNote } from './fieldAliases'
+import { aliasNote, contentField } from './fieldAliases'
 
 const SHOWN_FIELDS = 12
 
@@ -51,6 +51,7 @@ export function listFieldNotice(
     .map(field => field.trim())
     .map(field => (field.startsWith(`${listKey}.`) ? field.slice(listKey.length + 1) : field))
     .filter(field => field && !envelope.has(field))
+    .map(field => contentField(field, spec?.fields ?? []))
     .map(field => spec?.aliases?.[field] ?? field)
     .filter(field => rows.every(row => get(row, field) === undefined))
   return missing.length

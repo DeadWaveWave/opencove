@@ -79,7 +79,10 @@ it('uses an available complete internal slot first', () => {
   w.nodes = []
   expect(place(w).placement).toEqual({ x: 86, y: 96 })
 })
-it('tries below when the entire right search is blocked instead of choosing the nearby left', () => {
+// PLACE2 (G2): with the right side blocked, the free side that keeps the 420×336 child closest
+// to 3:2 wins; the child is wider than tall already short of 3:2, so it grows sideways (left),
+// touching its old box. Before PLACE2 the fixed order tried below first.
+it('grows on the balanced free side, touching the child, when the entire right is blocked', () => {
   const w = fixture()
   w.spaces.push({
     id: 'obstacle',
@@ -87,10 +90,12 @@ it('tries below when the entire right search is blocked instead of choosing the 
     rect: { x: 482, y: -5000, width: 5000, height: 10000 },
   } as NodeControlSpace)
   const result = place(w)
-  expect(result.placement.x).toBeGreaterThanOrEqual(childRect.x)
-  expect(result.placement.y).toBeGreaterThanOrEqual(childRect.y + childRect.height)
+  expect(result.placement.x + result.size.width + padding).toBe(childRect.x)
+  expect(result.placement.y).toBeGreaterThanOrEqual(childRect.y)
 })
-it('continues searching right when only the nearest right slot is blocked', () => {
+// PLACE2 (G1): a slot touching the child beats stepping past the blocker; before PLACE2 the scan
+// stepped farther right (x ≥ 536), leaving an empty band.
+it('takes a slot touching the child when the nearest right slot is blocked', () => {
   const w = fixture()
   w.nodes.push({
     id: 'block',
@@ -98,5 +103,8 @@ it('continues searching right when only the nearest right slot is blocked', () =
     width: 30,
     height: 5000,
   } as NodeControlNode)
-  expect(place(w).placement.x).toBeGreaterThanOrEqual(536)
+  const { placement, size } = place(w)
+  const touchesLeft = placement.x + size.width + padding === childRect.x
+  const touchesBelow = placement.y === childRect.y + childRect.height + padding
+  expect(touchesLeft || touchesBelow).toBe(true)
 })

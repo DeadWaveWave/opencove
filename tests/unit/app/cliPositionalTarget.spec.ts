@@ -118,19 +118,142 @@ it('reads "node move A B" as source and destination, but never runs it', async (
   })
 })
 
-it('reads the first free word as the target on a command with positional slots', async () => {
-  const f = fixture()
-  expect(await run(['website', 'navigate', 'Preview', 'http://localhost:5173/'], f.io)).toBe(2)
-  expect(f.error().next).toEqual([
-    'opencove website navigate --node Preview http://localhost:5173/',
-  ])
-  const words = shellSplit(f.error().next![0]).slice(1)
-  expect(await outcome(words, {})).toMatchObject({ positionals: ['http://localhost:5173/'] })
+it('runs target then content: the first word is the target, the rest fill the slots', async () => {
+  const same = async (short: string[], full: string[], env: Record<string, string> = {}) =>
+    expect(await outcome(short, env), short.join(' ')).toEqual(await outcome(full, env))
+  await same(
+    ['website', 'navigate', 'Preview', 'http://localhost:5173/'],
+    ['website', 'navigate', '--node', 'Preview', 'http://localhost:5173/'],
+  )
+  await same(
+    ['agent', 'prompt', 'Helper', 'Review the changes', '--wait', '--read'],
+    ['agent', 'prompt', '--node', 'Helper', 'Review the changes', '--wait', '--read'],
+  )
+  // A value between the two words belongs to its option.
+  await same(
+    ['agent', 'prompt', 'Helper', '--expect-turn', 'turn-123', 'Include refunds'],
+    ['agent', 'prompt', '--node', 'Helper', '--expect-turn', 'turn-123', 'Include refunds'],
+  )
+  // The text given as its option leaves the one word for the target.
+  await same(
+    ['agent', 'prompt', 'Helper', '--text', 'hi'],
+    ['agent', 'prompt', '--node', 'Helper', '--text', 'hi'],
+  )
+  await same(
+    ['agent', 'prompt', 'Helper', '--text-file', '-'],
+    ['agent', 'prompt', '--node', 'Helper', '--text-file', '-'],
+  )
+  await same(
+    ['worktree', 'rename-branch', 'Review', 'fix-login'],
+    ['worktree', 'rename-branch', '--space', 'Review', 'fix-login'],
+    { OPENCOVE_ENV: '1' },
+  )
+  expect(await outcome(['agent', 'prompt', 'Helper', 'Review the changes'], {})).toMatchObject({
+    options: { node: 'Helper' },
+    positionals: ['Review the changes'],
+  })
+  // One word stays the text: the missing target is named, never guessed.
+  const one = fixture()
+  expect(await run(['agent', 'prompt', 'Review the changes'], one.io)).toBe(2)
+  expect(one.error().message).toBe('Missing required option --node for "opencove agent prompt".')
   const extra = fixture()
   expect(await run(['website', 'navigate', 'a', 'b', 'c'], extra.io)).toBe(2)
   // The help command moved out of the hint into next.
   expect(extra.error().next).toEqual(['opencove website navigate --help'])
 })
+
+it('offers both readings when the target word follows an unquoted text value', async () => {
+  const f = fixture()
+  expect(await run(['agent', 'prompt', '--text', 'hello', 'world'], f.io)).toBe(2)
+  expect(f.io.fetch).not.toHaveBeenCalled()
+  expect(f.error().next).toEqual([
+    "opencove agent prompt --text 'hello world'",
+    'opencove agent prompt --node world --text hello',
+  ])
+  // A value from a fixed list cannot have lost a word: the word after it is the target.
+  expect(await outcome(['node', 'update', '--status', 'done', 'Fix login'], {})).toEqual(
+    await outcome(['node', 'update', '--node', 'Fix login', '--status', 'done'], {}),
+  )
+})
+
+it('reads a second word as the one value the command still requires', async () => {
+  expect(await outcome(['note', 'append', 'Progress', 'Review complete'], {})).toEqual(
+    await outcome(['note', 'append', '--node', 'Progress', '--text', 'Review complete'], {}),
+  )
+  expect(await outcome(['note', 'append', 'Progress', 'Review complete'], {})).toMatchObject({
+    options: { node: 'Progress', text: 'Review complete' },
+    positionals: [],
+  })
+  expect(await outcome(['project', 'rename', 'Lab', 'Lab 2'], {})).toEqual(
+    await outcome(['project', 'rename', '--project', 'Lab', '--name', 'Lab 2'], {}),
+  )
+  // With the value given as its option, two words are two targets again.
+  for (const text of [
+    ['--text', 'x'],
+    ['--text-file', '-'],
+  ]) {
+    const given = fixture()
+    expect(await run(['note', 'append', 'Progress', 'Notes', ...text], given.io)).toBe(2)
+    expect(given.io.fetch).not.toHaveBeenCalled()
+    expect(given.error().message).toBe(
+      'note append takes one target; got 2: Progress, Notes. Nothing was changed.',
+    )
+  }
+})
+
+it.each([
+  {
+    argv: ['note', 'update', 'Progress', 'new text', '--dry-run'],
+    message:
+      '"opencove note update" reads one bare word, its target; "new text" needs its option. Nothing was changed.',
+    next: [
+      "opencove note update --node Progress --text 'new text' --dry-run",
+      "opencove note update --node Progress --title 'new text' --dry-run",
+    ],
+  },
+  {
+    argv: ['task', 'update', 'Fix login', 'Use OAuth'],
+    message:
+      '"opencove task update" reads one bare word, its target; "Use OAuth" needs its option. Nothing was changed.',
+    next: [
+      "opencove task update --node 'Fix login' --requirement 'Use OAuth'",
+      "opencove task update --node 'Fix login' --title 'Use OAuth'",
+    ],
+  },
+  {
+    argv: ['terminal', 'send', 'Shell', 'pnpm test', '--enter'],
+    message:
+      '"opencove terminal send" reads one bare word, its target; "pnpm test" needs its option. Nothing was changed.',
+    next: ["opencove terminal send --node Shell --text 'pnpm test' --enter"],
+  },
+  {
+    // A word from an option's fixed list goes to that option alone.
+    argv: ['node', 'convert', 'Idea', 'task'],
+    message:
+      '"opencove node convert" reads one bare word, its target; "task" needs its option. Nothing was changed.',
+    next: ['opencove node convert --node Idea --kind task'],
+  },
+  {
+    argv: ['space', 'update', 'Review', 'Code review'],
+    message:
+      '"opencove space update" reads one bare word, its target; "Code review" needs its option. Nothing was changed.',
+    next: ["opencove space update --space Review --name 'Code review'"],
+  },
+])(
+  'keeps a second word under each option it may have meant: $argv',
+  async ({ argv, message, next }) => {
+    const f = fixture()
+    expect(await run(argv, f.io)).toBe(2)
+    expect(f.io.fetch).not.toHaveBeenCalled()
+    expect(f.error().message).toBe(message)
+    expect(f.error().hint).not.toMatch(/opencove/)
+    expect(f.error().next).toEqual(next)
+    for (const line of next) {
+      const parsed = await outcome(shellSplit(line).slice(1), {})
+      expect(parsed.error, line).toBeUndefined()
+    }
+  },
+)
 
 it('names unquoted words after a value and offers the quoted command', async () => {
   const f = fixture()

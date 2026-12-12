@@ -6,6 +6,7 @@ import {
 import type { SyncEventPayload } from '../../../../shared/contracts/dto'
 import type { AgentReloadResult } from '../../../../shared/contracts/dto/agentReload'
 import { createAppError } from '../../../../shared/errors/appError'
+import { grantTargetRefusal } from '../../../../shared/errors/grantTargetRefusal'
 import {
   findNodeForNodeControl,
   isSelfOrRecordedDescendant,
@@ -13,10 +14,12 @@ import {
 } from '../../../../contexts/workspace/application'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
 import { WindowIntentRequests } from '../windowIntentRequests'
+import { windowIntentCaller } from '../windowIntentCaller'
 import type { ControlSurface } from '../controlSurface'
 import { registerOperation } from '../registerOperation'
 import type { ControlSurfaceContext } from '../types'
 import { toNodeControlStateStore } from './nodeControlStateStore'
+import { creationTreeBoundGrant, restartRefusalKind } from '../grantTargetGuard'
 
 /** How long a connected window has to claim a request before it expires unexecuted. */
 const CLAIM_WINDOW_MS = 3_000
@@ -48,7 +51,7 @@ async function assertGrantMayReload(
       details: { reason: 'including_self_required', nodeId },
     })
   }
-  if (auth.control?.level === 'operator') {
+  if (!creationTreeBoundGrant(ctx)) {
     return
   }
   // Creation records decide, never canvas membership: lineage survives moves.
@@ -56,11 +59,7 @@ async function assertGrantMayReload(
     !callerNodeId ||
     !(await isSelfOrRecordedDescendant(store.nodeLineage, callerNodeId, nodeId))
   ) {
-    throw createAppError('common.forbidden', {
-      debugMessage:
-        'You can restart only agents that you or agents you started created. Nothing was changed.',
-      details: { reason: 'not_created_by_caller', nodeId },
-    })
+    throw grantTargetRefusal(restartRefusalKind(ctx), 'agent.reload', { nodeId })
   }
 }
 
@@ -103,7 +102,7 @@ export function registerAgentReloadHandlers(
       }
       const revision = await store.readAppStateRevision()
       // A restart already pending for this agent is joined: the window reloads it once.
-      const request = requests.open(found.node.id, 'one')
+      const request = requests.open(found.node.id, 'one', windowIntentCaller(ctx))
       try {
         ctx.assertActive?.()
       } catch (error) {

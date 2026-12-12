@@ -27,6 +27,7 @@ import { createLazyPersistenceStore } from './http/lazyPersistenceStore'
 import { publishLiveSyncEvent } from './http/publishSyncEvent'
 import type { SyncEventPayload } from './http/syncSse'
 import { createPtyStreamService, PTY_STREAM_PROTOCOL_VERSION } from './ptyStream/ptyStreamService'
+import { observeSessionAgent } from './sessionAgentHosting'
 import { createMultiEndpointPtyRuntime } from './ptyStream/multiEndpointPtyRuntime'
 import type { RegisterControlSurfaceHttpServerOptions } from './controlSurfaceHttpServerOptions'
 import { createWorkerTopologyStore } from './topology/topologyStore'
@@ -213,7 +214,9 @@ export function createControlSurfaceHttpRuntime(
     },
   })
   const disposeExitRecording = ptyRuntime.onExit(event => {
-    exitRecorder.observe(event)
+    // A stop requested on this Worker is part of the durable exit record (terminal `stopped`).
+    const stopped = ptyStreamService.hub.observeSessionProcess(event.sessionId)?.stopped === true
+    exitRecorder.observe({ ...event, ...(stopped ? { stopped: true } : {}) })
     geometryRecorder.onExit(event.sessionId)
   })
   // The recovery runtime is built after the store it observes. Until then, only the latest
@@ -420,6 +423,12 @@ export function createControlSurfaceHttpRuntime(
       readGrantControl(grant, {
         readAppState: async () => await (await persistence.getPersistenceStore()).readAppState(),
         readAgentState: sessionId => agentRuns.registry.get({ sessionId })?.state ?? null,
+        readAgentActivity: sessionId =>
+          observeSessionAgent(ptyStreamService.hub, sessionId).activity === true,
+        readLineageRoot: async nodeId => {
+          const lineage = (await persistence.getPersistenceStore()).nodeLineage
+          return lineage ? !(await lineage.readMany([nodeId])).has(nodeId) : false
+        },
       }),
     grantActivity,
     plugins,

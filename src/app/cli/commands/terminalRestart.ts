@@ -11,9 +11,9 @@ import { readTerminalNode } from './terminalRun'
  */
 export const terminalRestartCommand = defineCommand({
   path: ['terminal', 'restart'],
-  summary: "Say how to start a terminal's command again",
+  summary: 'Never restarts in place: answers with the commands to run instead',
   description:
-    'The OpenCove window showing a terminal binds its session, so the CLI cannot restart it in place. Refuses (exit 1, nothing changed); next stops it if running, then runs its recorded command next to it.',
+    'The window showing a terminal owns its session. Exit 1, nothing changed; next stops it if it runs, then runs its recorded command beside it.',
   connect: true,
   operation: 'node.get',
   options: {
@@ -21,7 +21,7 @@ export const terminalRestartCommand = defineCommand({
       type: 'string',
       valueName: 'selector',
       required: true,
-      description: 'Select the terminal',
+      description: 'Target terminal',
     },
   },
   examples: ['opencove terminal restart --node "Dev server"'],

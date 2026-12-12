@@ -17,6 +17,7 @@ import {
   pluginSetEnabledOperation,
 } from '@shared/contracts/controlSurface/operations/domains/plugin'
 import { registerOperation } from '../registerOperation'
+import { assertGrantNodeTarget } from '../grantTargetGuard'
 import { registerPluginPreferenceHandlers } from './pluginPreferenceHandlers'
 import type { PluginDistributionService } from '@contexts/plugins/application/PluginDistributionService'
 import type { ControlSurface } from '../controlSurface'
@@ -67,6 +68,21 @@ export function registerPluginHandlers(
         }
       },
     })
+  }
+  // A view belongs to its plugin node: below the Operator level only in the caller's project.
+  const assertViewProject = async (
+    ctx: Parameters<ControlSurfaceHandler<unknown, unknown>['handle']>[0],
+    operationId: string,
+    viewId: string,
+  ) => {
+    try {
+      await assertGrantNodeTarget(controlSurface, ctx, operationId, manager.viewNodeId(viewId))
+    } catch (error) {
+      if (error instanceof Error) {
+        refusals.add(error)
+      }
+      throw error
+    }
   }
   registerPluginPreferenceHandlers(controlSurface, manager)
   registerSchema(pluginListOperation, {
@@ -128,14 +144,16 @@ export function registerPluginHandlers(
     defaultErrorCode: 'common.invalid_input',
   })
   registerSchema(pluginViewCloseOperation, {
-    handle: async (_ctx, input) => {
+    handle: async (ctx, input) => {
+      await assertViewProject(ctx, 'plugin.view.close', input.viewId)
       await manager.closeView(input.viewId)
       return { ok: true }
     },
     defaultErrorCode: 'common.invalid_input',
   })
   registerSchema(pluginViewSetTitleOperation, {
-    handle: async (_ctx, input) => {
+    handle: async (ctx, input) => {
+      await assertViewProject(ctx, 'plugin.view.setTitle', input.viewId)
       manager.setViewTitle(input.viewId, input.title)
       return { ok: true }
     },

@@ -60,7 +60,7 @@ it('marks previews in the table and keeps dryRun in JSON', async () => {
   }
   expect(await run(['activity', 'list', '-o', 'table'], f.io)).toBe(0)
   const [header, preview, real] = f.out().trimEnd().split('\n')
-  expect(header).toMatch(/DECISION\s+PREVIEW\s+NODEID/)
+  expect(header).toMatch(/DECISION\s+DRY RUN\s+NODEID/)
   expect(preview).toMatch(/allowed\s+true\s+/)
   expect(real).not.toContain('true')
 })

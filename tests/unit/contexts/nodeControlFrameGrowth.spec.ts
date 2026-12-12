@@ -187,6 +187,16 @@ it('refuses a frame inside the sibling Space even with allowOverlap', async () =
   expect(f.state()).toEqual(before)
 })
 
+it('the inside_other_space refusal offers only the move into the other Space, never a no-op', async () => {
+  const f = fixture()
+  await expect(f.update({ frame: { x: 3600, y: 2100 } })).rejects.toMatchObject({
+    details: {
+      reason: 'inside_other_space',
+      next: ['opencove node move --node reference --to sibling'],
+    },
+  })
+})
+
 it('keeps root membership and all Space geometry unchanged: moving over a Space is refused', async () => {
   const f = fixture(),
     w = f.state().workspaces[0]
@@ -228,6 +238,9 @@ it('recomputes both the node patch and growth from a fresh CAS snapshot', async 
       w.nodes[0].position.y = 4000
       w.nodes[0].height = 240
       w.nodes.push(concurrentNote('concurrent'))
+      // Space "parent" stays clear of the root node "other" at (-2000, -1000): growing "grand"
+      // around a "parent" that reaches it would newly cover a non-member, which the layout guard
+      // refuses (covers_node, never waived; the case below). This case is about the CAS retry.
       w.spaces[1].rect = { x: 2000, y: 1500, width: 3000, height: 3000 }
     })
     expect(f.state().workspaces[0].nodes[0].position.x).toBe(3000)
@@ -246,6 +259,25 @@ it('recomputes both the node patch and growth from a fresh CAS snapshot', async 
   expect(f.state().workspaces[0].nodes.at(-1)!.id).toBe('concurrent')
   expect(f.state().workspaces[0].spaces[1].rect!.x).toBe(2000)
   expect(f.writeAppState.mock.calls.map(([, options]) => options!.expectedRevision)).toEqual([1, 2])
+})
+
+it('refuses, on the fresh CAS snapshot, growth that would cover a node outside the branch', async () => {
+  const f = fixture(),
+    write = f.writeAppState.getMockImplementation()!
+  f.writeAppState.mockImplementationOnce(async (next, options) => {
+    f.advance(state => {
+      // A concurrent writer stretches "parent" over the root node "other".
+      state.workspaces[0].spaces[1].rect = { x: -5000, y: -5000, width: 11000, height: 11000 }
+    })
+    return write(next, options)
+  })
+  await expect(f.update({ frame: { x: 10000 } })).rejects.toMatchObject({
+    code: 'layout.would_overlap',
+    details: { reason: 'covers_node', nodeIds: expect.arrayContaining(['other']) },
+  })
+  // Only the refused first attempt was sent; the retry wrote nothing.
+  expect(f.writeAppState).toHaveBeenCalledTimes(1)
+  expect(f.state().workspaces[0].nodes[0].position.x).toBe(3000)
 })
 
 it('uses current membership after a conflicting transfer without growing the old Space', async () => {

@@ -128,21 +128,8 @@ it('checks the Worker catalog before any operation newer than the protocol basel
 
 /** Leaf help above 2,000 characters today, by command. */
 const longHelpExceptions: Record<string, string> = {
-  'agent prompt':
-    'Documents delivery guarantees and non-guarantees (pinned by cliAgentPrompt.spec.ts).',
-  'agent read': 'Documents reply, screen and turn modes.',
-  'agent wait': 'Documents wait conditions, evidence and exit codes.',
-  events: 'Documents the event stream, cursors and resume.',
-  'node create agent': 'Provider prompt rules and batch launch; owned by the node workstream.',
-  'node create note': 'Shared placement paragraphs; owned by the node workstream.',
-  'node create task': 'Shared placement paragraphs; owned by the node workstream.',
-  'node create terminal': 'Shared placement paragraphs; owned by the node workstream.',
-  'node create website': 'Shared placement paragraphs; owned by the node workstream.',
-  'node list': 'Per-kind summaries and filters; owned by the node workstream.',
-  'node update': 'Kind-agnostic options for every kind; owned by the node workstream.',
-  'space create': 'Top-level and child Space modes.',
-  'space move': 'Membership and layout rules.',
-  'terminal run': 'Placement, wait and exit-code rules.',
+  'node create agent': 'Twenty-three options: placement, prompt, batch launch, provider and wait.',
+  'node update': 'One verb for every kind: kind options, geometry, color and the bulk filter form.',
 }
 
 it('keeps every leaf help under 2,000 characters', () => {

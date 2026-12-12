@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
+import { grantTargetRefusalDetails } from '../../../src/shared/errors/grantTargetRefusal'
 import { run } from '../../../src/app/cli/core/run'
 import { identityFixture, who } from './cliIdentity.helpers'
 
@@ -112,8 +113,22 @@ describe('terminal run', () => {
       startedAt: STARTED,
       endedAt: null,
       command: 'npm test',
+      pushed: [],
       warnings: [],
     })
+  })
+
+  it('reports what automatic placement pushed aside and could not clear', async () => {
+    const pushed = [
+      { id: 'node-456', kind: 'node', title: 'Notes', from: { x: 0, y: 0 }, to: { x: 480, y: 0 } },
+    ]
+    const warnings = ['space_overlap']
+    const f = fixture({
+      handlers: { 'node.create': () => ({ revision: 7, node: running, pushed, warnings }) },
+      nodeGets: [{ ...running, id: who.nodeId, kind: 'agent' }],
+    })
+    expect(await run(['terminal', 'run', 'npm test'], f.io)).toBe(0)
+    expect(JSON.parse(f.out())).toMatchObject({ pushed, warnings })
   })
 
   it('titles the terminal after its command unless --title is given', async () => {
@@ -201,6 +216,7 @@ describe('terminal run', () => {
       endedAt: null,
       command: 'npm test',
       matched: 'Listening on 3000',
+      pushed: [],
       warnings: [],
     })
     expect(f.calls('session.stopNode') + f.calls('terminal.send')).toBe(0)
@@ -430,25 +446,21 @@ describe('terminal send', () => {
     expect(f.requests.find(r => r.id === 'terminal.send')?.payload.data).toBe('ls\r')
   })
 
-  it('presents a lineage refusal with exit 4 and says nothing was sent', async () => {
+  it('presents a lineage refusal as the Worker states it: a fact as hint, no other action', async () => {
+    const details = grantTargetRefusalDetails('type_terminal', 'terminal.send', {
+      refusal: 'not_created_by_caller',
+    })
     const f = fixture({
       nodeGets: [running],
       handlers: {
-        'terminal.send': () =>
-          failure(200, {
-            code: 'common.forbidden',
-            details: {
-              reason: 'operation_denied',
-              refusal: 'not_created_by_caller',
-              message: 'You can type only into terminals that you or agents you started created.',
-            },
-          }),
+        'terminal.send': () => failure(200, { code: 'common.forbidden', details }),
       },
     })
     expect(await run(['terminal', 'send', '--node', ID, '--text', 'x', '-o', 'json'], f.io)).toBe(4)
-    expect(f.error().message).toContain('Nothing was sent.')
-    expect(f.error().hint).toContain('terminal run')
-    expect(f.error().next).toEqual(['opencove terminal list'])
+    expect(f.error().message).toBe(details.message)
+    expect(f.error().message).toMatch(/Nothing was changed\.$/)
+    expect(f.error().hint).toBe('Terminals you start accept your input.')
+    expect(f.error().next).toBeUndefined()
   })
 
   it('points to agent prompt when the terminal runs an agent', async () => {

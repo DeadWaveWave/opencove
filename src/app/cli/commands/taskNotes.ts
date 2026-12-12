@@ -53,10 +53,10 @@ function kindList(kind: 'task' | 'note') {
     ...nodeList,
     path: [kind, 'list'],
     summary: `List the ${kind}s on the canvas`,
-    description: `Lists ${kind} nodes, one compact row each: id, title, space (name), ${
+    description: `One row per ${kind}: id, title, space, ${
       isTask
-        ? 'status, priority, tags and agent (the linked agent node) when set. --status keeps one status; --full adds data.agentSessions.'
-        : 'preview (first line, at most 80 characters) and chars. Read the text with node get.'
+        ? 'status, priority, tags, agent (the linked agent). --full also adds data.agentSessions.'
+        : 'preview (first line, at most 80 characters), chars; note get reads the text.'
     } ${FULL_ROWS_HELP}`,
     options: {
       ...options,
@@ -66,7 +66,7 @@ function kindList(kind: 'task' | 'note') {
               type: 'string' as const,
               valueName: 'todo|doing|ai_done|done',
               choices: ['todo', 'doing', 'ai_done', 'done'],
-              description: 'Keep tasks with this status',
+              description: 'Only tasks with this status',
             },
           }
         : {}),
@@ -108,10 +108,16 @@ function kindList(kind: 'task' | 'note') {
     examples: isTask
       ? [
           'opencove task list',
-          'opencove task list --status todo --space "Review"',
-          'opencove task list --project @self -o table',
+          'opencove task list --status todo',
+          'opencove task list --fields id,title,status',
+          'opencove task list -o table',
         ]
-      : ['opencove note list', 'opencove note list --space "Review" --full'],
+      : [
+          'opencove note list',
+          'opencove note list --project @self',
+          'opencove note list --fields id,title',
+          'opencove note list -o table',
+        ],
   })
 }
 export const taskNoteCommands = [
@@ -119,19 +125,22 @@ export const taskNoteCommands = [
   kindList('note'),
   kindGetCommand('task', {
     summary: 'Read one task with its requirement and status',
-    description: 'Same as node get, for tasks only.',
-    examples: ['opencove task get Review', 'opencove task get node-123 --fields node.data.status'],
+    description: 'node get for one task.',
+    examples: [
+      'opencove task get "Fix login"',
+      'opencove task get node-123 --fields node.data.status',
+    ],
   }),
   kindGetCommand('note', {
     summary: "Read one note's full text",
-    description: 'Same as node get, for notes only; the text is node.data.text.',
+    description: 'node get for one note; the text is node.data.text.',
     examples: ['opencove note get Progress', 'opencove note get node-123 --fields node.data.text'],
   }),
   kindUpdateCommand('task', {
     summary: "Change a task's title, requirement, status, priority or tags",
-    description: 'Same as node update, for one task.',
+    description: 'node update for one task; ai_done means ready for review.',
     examples: [
-      'opencove task update Review --status doing --priority high',
+      'opencove task update "Fix login" --status doing --priority high',
       'opencove task update node-123 --requirement-file ./spec.md',
     ],
   }),
@@ -139,13 +148,12 @@ export const taskNoteCommands = [
     path: ['task', 'done'],
     fixed: { status: 'done' },
     summary: 'Mark a task done, as its status steps in the app do',
-    description:
-      'Same as task update --status done: sets the status only; a linked agent keeps running.',
-    examples: ['opencove task done Review', 'opencove task done node-123 --dry-run'],
+    description: 'task update --status done: sets the status only; a linked agent keeps running.',
+    examples: ['opencove task done "Fix login"', 'opencove task done node-123 --dry-run'],
   }),
   kindUpdateCommand('note', {
     summary: "Replace a note's text or title",
-    description: 'Same as node update, for one note; note append adds text instead.',
+    description: 'node update for one note; note append adds text instead.',
     examples: [
       'opencove note update Progress --text "Build green"',
       'opencove note update node-123 --text-file ./notes.md',
@@ -154,17 +162,15 @@ export const taskNoteCommands = [
   taskRunCommand,
   defineCommand({
     path: ['task', 'claim'],
-    summary: 'Claim a task for an existing agent',
+    summary: 'Claim a task for an existing agent; starts nothing',
     description:
-      'Defaults to your authenticated agent. With a user credential, supply --agent. You can select your own agent or any agent you started, including their descendants. Task and selected agent must share a project and Space. An existing holder must release the task before another agent can claim it. Claiming does not start an agent.',
+      'The agent is yours unless --agent names one your tree started (a person must pass --agent). Task and agent share a Space. A held task must be released first.',
     connect: true,
     operation: 'task.claim',
     requireOperationDiscovery: true,
     options: {
-      task: { ...selector('Select the task to claim'), required: true },
-      agent: selector(
-        'Select an existing agent; session grants can select their own agent or agents they started',
-      ),
+      task: { ...selector('Task to claim'), required: true },
+      agent: selector('Agent that takes the task (default: yours)'),
     },
     buildInput: ({ options: o }) => ({
       taskNodeId: o.task,
@@ -172,25 +178,25 @@ export const taskNoteCommands = [
     }),
     render: taskOutput,
     examples: [
-      'opencove task claim --task "Review"',
-      'opencove task claim --task task-123 --agent "Reviewer" --pretty',
+      'opencove task claim --task "Fix login"',
+      'opencove task claim --task node-123 --agent Reviewer',
     ],
   }),
   defineCommand({
     path: ['task', 'release'],
     summary: 'Release a task without stopping its agent',
     description:
-      'The current holder, a coordinator that started the holder, or an authenticated user can release a task. Defaults to todo; use ai_done when the work is ready for review, or done when finished. Release preserves task history and does not stop the agent.',
+      'The holder, an agent that started it, or a person may release it. Use ai_done when the work is ready for review, done when finished.',
     connect: true,
     operation: 'task.release',
     requireOperationDiscovery: true,
     options: {
-      task: { ...selector('Select the task to release'), required: true },
+      task: { ...selector('Task to release'), required: true },
       status: {
         type: 'string',
         valueName: 'todo|ai_done|done',
         choices: ['todo', 'ai_done', 'done'],
-        description: 'Set the task status after release; defaults to todo',
+        description: 'Status after release (default: todo)',
       },
     },
     buildInput: ({ options: o }) => ({
@@ -198,32 +204,37 @@ export const taskNoteCommands = [
       ...(o.status !== undefined ? { status: o.status } : {}),
     }),
     render: taskOutput,
-    examples: ['opencove task release --task "Review" --status ai_done'],
+    examples: ['opencove task release --task "Fix login" --status ai_done'],
   }),
   defineCommand({
     path: ['note', 'append'],
     summary: 'Append text to a shared note',
     description:
-      'Provide exactly one of --text or --text-file; use --text-file - for stdin. Preserves whitespace and separates entries with a blank line. Each append is limited to 64 KiB of UTF-8 text; the resulting note must fit within 1 MiB. Concurrent appends preserve commit order. Repeating a request may duplicate text; inspect the note after an uncertain outcome.',
+      'Keeps whitespace and separates entries with a blank line; at most 64 KiB per append and 1 MiB per note. Repeating an uncertain append may duplicate text: read the note first.',
     connect: true,
     operation: 'note.append',
     requireOperationDiscovery: true,
     options: {
-      node: { ...selector('Select a note to append to'), required: true },
+      node: { ...selector('Note to append to'), required: true },
       text: {
         type: 'string',
         valueName: 'text',
         required: true,
         fileVariant: true,
-        description: 'Append literal text without trimming whitespace',
+        description: 'Text to append, as written',
       },
     },
     buildInput: ({ options: o }) => ({ nodeId: o.node, text: o.text }),
-    render: declaredOutput(['revision', 'nodeId', 'appendedBytes', 'totalBytes'], { revision: 2 }),
+    async execute(ctx) {
+      const result = (await ctx.invoke('note.append', ctx.input)) as { appendedBytes: number }
+      return { changed: result.appendedBytes > 0, ...result }
+    },
+    render: declaredOutput(['revision', 'changed', 'nodeId', 'appendedBytes', 'totalBytes'], {
+      revision: 2,
+    }),
     examples: [
-      'opencove note append --node "Progress" --text "Review complete"',
-      'opencove note append --node "Progress" --text-file ./result.txt',
-      'opencove note append --node "Progress" --text-file -',
+      'opencove note append Progress "Review complete"',
+      'opencove note append --node Progress --text-file ./result.txt',
     ],
   }),
 ]

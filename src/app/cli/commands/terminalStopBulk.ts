@@ -11,23 +11,23 @@ import {
   validateBulkFilter,
   type BulkRow,
 } from './bulkSelection'
-import { readTerminalNode, type TerminalNode } from './terminalRun'
+import { readTerminalNode, terminalResult, type TerminalNode } from './terminalRun'
 
 /** Options terminal stop adds for several terminals or a filter. */
 export const terminalStopBulkOptions: Record<string, OptionSpec> = {
   ...kindFilterOptions('terminal'),
-  'dry-run': { type: 'boolean', description: 'Report without stopping' },
+  'dry-run': { type: 'boolean', description: 'Report what would change without writing' },
   'including-self': {
     type: 'boolean',
-    description: 'Allow your own terminal',
+    description: 'Allow it to include your own node (ends your session)',
   },
 }
 
 export const terminalStopBulkRender = bulkOutput(['state', 'stopped', 'exitCode'])
 
-/** Several terminals, a filter or a dry run: one row per terminal. */
+/** Several terminals or a filter: one row per terminal; --dry-run never decides the shape. */
 export const isBulkTerminalStop = (o: Record<string, unknown>) =>
-  usesKindFilter(o) || o['dry-run'] === true || [o.node ?? []].flat().length !== 1
+  usesKindFilter(o) || [o.node ?? []].flat().length !== 1
 
 export function validateBulkTerminalStop(o: Record<string, unknown>): void {
   if (o.node === undefined && !usesKindFilter(o)) {
@@ -101,6 +101,25 @@ async function callerNode(ctx: CommandContext): Promise<string | null> {
     : ((await ctx.whoami()).nodeId ?? null)
 }
 
+const isRunning = (node: TerminalNode) =>
+  node.terminal.state === 'running' && !!node.terminal.sessionId
+
+/**
+ * `terminal stop --node X --dry-run`: the single result, nothing stopped. changed is what the
+ * real run would do (stop a running terminal); requiresIncludingSelf says the real run on your
+ * own terminal needs --including-self.
+ */
+export async function previewTerminalStop(ctx: CommandContext, node: TerminalNode) {
+  const running = isRunning(node)
+  return {
+    changed: running,
+    dryRun: true,
+    ...terminalResult(node),
+    requiresIncludingSelf: running && (await callerNode(ctx)) === node.id,
+    warnings: node.terminal.state === 'unknown' ? ['session_not_observed'] : [],
+  }
+}
+
 /**
  * Read every target first, refuse a set holding the caller's own terminal before any stop
  * (same refusal as node delete; the Worker also refuses each request for it), then stop the
@@ -122,8 +141,7 @@ export async function executeBulkTerminalStop(ctx: CommandContext) {
     }
   }
   const nodes = read.flatMap(item => ('node' in item ? [item.node] : []))
-  const running = (node: TerminalNode) =>
-    node.terminal.state === 'running' && !!node.terminal.sessionId
+  const running = isRunning
   const me = await callerNode(ctx)
   const mine = nodes.find(node => node.id === me && running(node))
   if (mine && !dryRun && !includingSelf) {

@@ -1,3 +1,4 @@
+import type { CliIo } from './io'
 import type { Command } from './command'
 import { usage } from './errors'
 import { projectWideCommand } from '../commands/listScope'
@@ -16,6 +17,12 @@ const crossNoun: Readonly<Record<string, readonly string[]>> = {
   dir: ['path', 'directory'],
   directory: ['path'],
   folder: ['path', 'directory'],
+  // A kind's own name for a node target, used on a command whose target is --node.
+  task: ['node'],
+  note: ['node'],
+  agent: ['node'],
+  terminal: ['node'],
+  website: ['node'],
 }
 const confirmations = new Set(['force', 'yes', 'y'])
 
@@ -60,6 +67,7 @@ export function unknownOptionError(
   declared: readonly string[],
   path: readonly string[],
   command?: Command,
+  env: CliIo['env'] = {},
 ): never {
   const context = `"opencove${path.length ? ' ' + path.join(' ') : ''}"`
   const hint = 'The next command lists its options.'
@@ -67,7 +75,8 @@ export function unknownOptionError(
   const name = flag.replace(/^--?/, '')
   if (flag === '--all' && command?.scopedList) {
     usage('Lists take no --all: they show every match in scope.', undefined, [
-      projectWideCommand(argv, ['all']),
+      // Inside OpenCove the caller's project is @self; outside, the project is not known yet.
+      projectWideCommand(argv, ['all'], env.OPENCOVE_ENV === '1' ? '@self' : null),
     ])
   }
   if (path.length && confirmations.has(name)) {

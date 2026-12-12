@@ -3,7 +3,7 @@ import { shellWord } from './shellWord'
 import type { Command, OptionSpec, RenderSpec } from './command'
 import { commandExamples, groupExamples, groupLabels } from './helpCatalog'
 import { rootHelp } from './rootHelp'
-import { helpTopics, leafTopics, optionName as option, rows } from './helpTopics'
+import { GUIDES, helpTopics, leafTopics, optionName as option, rows } from './helpTopics'
 
 const topicOrder = Object.keys(helpTopics)
 
@@ -73,12 +73,15 @@ function resultLine(render: RenderSpec | undefined, raw: boolean): string | unde
   const key = render.listKey ?? render.itemKey
   // Fields with a glossary entry in "help output" survive the cut: they come right after the first three.
   const glossary = new Set(Object.keys(render.fieldDescriptions ?? {}))
-  const described = render.fields.filter(field => glossary.has(field))
+  // A field of the envelope (pushed, a waited turn) is named once, at the top level.
+  const projected = new Set(key ? (render.projectedEnvelopeFields ?? []) : [])
+  const itemFields = render.fields.filter(field => !projected.has(field))
+  const described = itemFields.filter(field => glossary.has(field))
   const item = fieldTree(
     [
-      ...render.fields.slice(0, 3),
+      ...itemFields.slice(0, 3),
       ...described,
-      ...render.fields.slice(3).filter(field => !described.includes(field)),
+      ...itemFields.slice(3).filter(field => !described.includes(field)),
     ],
     glossary,
   )
@@ -200,8 +203,12 @@ function describe(exact: Command, name: string, spec: OptionSpec) {
         ? ' (default: your current Space)'
         : ' (default: @self)'
       : ''
-  // A command's own --timeout is its wait budget, never the transport timeout.
-  const budget = name === 'timeout' ? ' (wait budget; --request-timeout limits each request)' : ''
+  // A command's own --timeout is its wait budget, never the transport timeout: said once, and
+  // not again where the option's own text already names its budget.
+  const budget =
+    name === 'timeout' && !/budget/i.test(spec.description)
+      ? ' (wait budget; --request-timeout limits each request)'
+      : ''
   return `${spec.description}${suffix}${budget}`
 }
 
@@ -284,6 +291,10 @@ function groupHelp(commands: Command[], path: string[]) {
     '',
     `Leaf help: ${prefix} <command> --help. More: opencove help ${(topics.length ? topics : ['errors', 'options']).join(' | ')}`,
   )
+  // A noun with its own guide points to it ("opencove help terminal" is this group help).
+  if (path.length === 1 && (GUIDES as readonly string[]).includes(path[0])) {
+    lines.push(`Guide: opencove skill ${path[0]}`)
+  }
   return lines.join('\n') + '\n'
 }
 

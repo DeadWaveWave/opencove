@@ -22,13 +22,27 @@ import {
 import { findNodeForNodeControl, toCanvasNodeSummary } from './nodeDtos'
 import { planNodeRemoval, type NodeRemovalShape } from '../../domain/nodeRemovalPlan'
 import type { NodeControlRuntimeDeps } from './nodeControlUseCases'
+import { isNodeSessionLive, sessionMayBeLive } from './nodeSessionLive'
+import {
+  grantTargetRefusal,
+  grantTargetRefusalDetails,
+  type EndSessionRule,
+} from '../../../../shared/errors/grantTargetRefusal'
 
 type DeleteRuntime = Pick<
   NodeControlRuntimeDeps,
-  'killSession' | 'closeWebsiteNode' | 'closePluginNode'
+  'killSession' | 'cleanupManagedSession' | 'closeWebsiteNode' | 'closePluginNode'
 >
 
-const LIVE_AGENT_STATUSES = new Set(['running', 'standby', 'waiting', 'restoring'])
+/** What happened to a closed node's session: none was running, it was stopped, or stopping failed. */
+export type ClosedNodeSession = 'stopped' | 'none' | 'stop_failed'
+
+export function closedNodeSession(live: boolean, cleanup: { ok: boolean }): ClosedNodeSession {
+  if (!live) {
+    return 'none'
+  }
+  return cleanup.ok ? 'stopped' : 'stop_failed'
+}
 
 /**
  * Delete 1–50 nodes in one document write, with the same relation clean-up as the app's Close.
@@ -41,6 +55,11 @@ export async function deleteNodeForNodeControl(options: {
   input: DeleteNodeInput
   /** The session grant's own node, when the caller is a canvas session. */
   callerNodeId?: string | null
+  /**
+   * Whether the caller may end this node's live session; absent means it may (people, Operator
+   * level). A refused node is a failed row (the single-node form throws), never written.
+   */
+  mayEndSession?: EndSessionRule
   assertActive?: () => void
   now: Date
 }): Promise<DeleteNodeResult> {
@@ -51,9 +70,18 @@ export async function deleteNodeForNodeControl(options: {
   // replay, so nothing is stopped for a node another writer still holds.
   const expectedRevision = await options.store.readAppStateRevision()
   const state = requireNodeControlState(await options.store.readAppState())
-  const planned = describeTargets(state, targets, options.store)
-  if (single && !planned[0].node) {
+  const described = describeTargets(state, targets, options.store)
+  if (single && !described[0].node) {
     throw createAppError('node.not_found')
+  }
+  const planned = await refuseForeignSessions(described, options.mayEndSession, nodeId => {
+    const found = findNodeForNodeControl(state.workspaces, nodeId)
+    return !!found && sessionMayBeLive(found.node, options.store.observeTerminalRun)
+  })
+  if (single && !planned[0].ok) {
+    throw grantTargetRefusal(options.mayEndSession?.refusal ?? 'end_session', 'node.delete', {
+      nodeId: planned[0].node?.id,
+    })
   }
   const callerNodeId = options.callerNodeId ?? null
   const requiresIncludingSelf =
@@ -77,9 +105,10 @@ export async function deleteNodeForNodeControl(options: {
   }
 
   let next = state
-  const removed: { node: NodeControlNode; managed: boolean }[] = []
+  const removed: { node: NodeControlNode; managed: boolean; live: boolean }[] = []
   for (const result of planned) {
-    const found = result.node ? findNodeForNodeControl(next.workspaces, result.node.id) : null
+    const found =
+      result.ok && result.node ? findNodeForNodeControl(next.workspaces, result.node.id) : null
     if (!found) {
       continue
     }
@@ -87,6 +116,7 @@ export async function deleteNodeForNodeControl(options: {
     removed.push({
       node: found.node,
       managed: options.store.isManagedNode?.(found.node.id) ?? false,
+      live: result.node?.runningSession ?? false,
     })
     next = replaceNodeControlWorkspace(
       next,
@@ -98,24 +128,30 @@ export async function deleteNodeForNodeControl(options: {
   const committed = { results: planned, removed, revision }
 
   const warnings: string[] = []
-  const cleanupById = new Map<string, { attempted: boolean; ok: boolean }>()
-  for (const { node, managed } of committed.removed) {
+  const cleanupById = new Map<
+    string,
+    { cleanup: { attempted: boolean; ok: boolean }; session: ClosedNodeSession }
+  >()
+  for (const { node, managed, live } of committed.removed) {
     // eslint-disable-next-line no-await-in-loop -- Stop runtimes one at a time, as Close does.
     const cleanup = await stopRemovedNodeRuntime(node, managed, options.runtime)
-    cleanupById.set(node.id, cleanup)
+    cleanupById.set(node.id, { cleanup, session: closedNodeSession(live, cleanup) })
     if (!cleanup.ok && !warnings.includes('runtime_stop_failed')) {
       warnings.push('runtime_stop_failed')
     }
   }
-  const results = committed.results.map(result =>
-    result.ok
-      ? {
-          ...result,
-          changed: true,
-          runtimeCleanup: cleanupById.get(result.target) ?? { attempted: false, ok: true },
-        }
-      : result,
-  )
+  const results = committed.results.map(result => {
+    if (!result.ok) {
+      return result
+    }
+    const closed = result.node ? cleanupById.get(result.node.id) : undefined
+    return {
+      ...result,
+      changed: true,
+      runtimeCleanup: closed?.cleanup ?? { attempted: false, ok: true },
+      session: closed?.session ?? 'none',
+    }
+  })
   return withSingleFields(single, {
     changed: results.filter(result => result.changed).length,
     failed: results.filter(result => !result.ok).length,
@@ -138,7 +174,38 @@ function withSingleFields(single: boolean, result: DeleteNodeResult): DeleteNode
     spaceId: first.node.spaceId,
     nodeId: first.node.id,
     runtimeCleanup: first.runtimeCleanup ?? { attempted: false, ok: true },
+    ...(first.session ? { session: first.session } : {}),
   }
+}
+
+/** Rows whose live session the caller may not end become failed rows, nothing else changes. */
+async function refuseForeignSessions(
+  rows: DeleteNodeTargetResult[],
+  mayEndSession: EndSessionRule | undefined,
+  /** For authorization: a session the runtime cannot show ended counts as live. */
+  mayBeLive: (nodeId: string) => boolean,
+): Promise<DeleteNodeTargetResult[]> {
+  if (!mayEndSession) {
+    return rows
+  }
+  return await Promise.all(
+    rows.map(async row => {
+      if (
+        !row.ok ||
+        !row.node ||
+        !mayBeLive(row.node.id) ||
+        (await mayEndSession.allows(row.node.id))
+      ) {
+        return row
+      }
+      const details = grantTargetRefusalDetails(mayEndSession.refusal, 'node.delete')
+      return {
+        ...row,
+        ok: false,
+        error: { code: 'common.forbidden', reason: details.reason, message: details.message },
+      }
+    }),
+  )
 }
 
 function describeTargets(
@@ -170,12 +237,9 @@ function describeNode(
     spaceId: found.spaceId,
     observeTerminalRun: store.observeTerminalRun,
   })
-  // Terminals carry their observed run; agent windows a lifecycle status; other kinds no session.
-  const status = found.node.status
-  const runningSession = summary.terminal
-    ? summary.terminal.state === 'running'
-    : !!found.node.sessionId &&
-      (status === null ? !found.node.endedAt : LIVE_AGENT_STATUSES.has(status))
+  // The same truth the real run's session report reads (authority uses sessionMayBeLive, which
+  // also counts a session the runtime cannot show ended).
+  const runningSession = isNodeSessionLive(found.node, store.observeTerminalRun)
   return {
     id: found.node.id,
     kind: summary.kind,
@@ -210,6 +274,13 @@ export async function stopRemovedNodeRuntime(
   if (node.sessionId && !managed) {
     cleanup.attempted = true
     await Promise.resolve(runtime.killSession(node.sessionId)).catch(() => {
+      cleanup.ok = false
+    })
+  } else if (node.sessionId && runtime.cleanupManagedSession) {
+    // A managed Claude runtime is stopped by its owner once no node references it; wait for it
+    // so the result says what happened to the session.
+    cleanup.attempted = true
+    await Promise.resolve(runtime.cleanupManagedSession(node.sessionId)).catch(() => {
       cleanup.ok = false
     })
   }

@@ -10,8 +10,8 @@ import { sessionGrantRule } from '../../../src/app/main/controlSurface/http/sess
 import { SESSION_GRANT_CONTROL_LEVEL_PATH } from '../../../src/app/main/controlSurface/http/sessionGrantLaunchPolicy'
 
 const levels = [
-  { level: 'collaborator', setting: 'collaborator' },
-  { level: 'operator', setting: 'operator' },
+  { level: 'collaborator', setting: 'collaborator', hostsAgent: true },
+  { level: 'operator', setting: 'operator', hostsAgent: true },
 ] as const
 const ids = CONTROL_SURFACE_OPERATIONS.map(op => op.id)
 const grant = { tier: 'interact' } as const
@@ -41,7 +41,7 @@ describe.each(levels)('session-grant refusal text at the $level level', control 
 })
 
 it.each(ids.filter(id => operationClass(id) === 'configure'))(
-  '%s (configure) at collaborator names the Operator level and its GUI place',
+  '%s (configure) at collaborator names the Operator level and its GUI place to an agent',
   id => {
     const message = deniedMessage(id, levels[0])
     expect(message).toContain('needs the Operator agent control level')
@@ -53,7 +53,15 @@ it.each(ids.filter(id => operationClass(id) === 'configure'))(
 const CONSTRAINT_SENTENCES: Record<string, string> = {
   'agent.prompt': 'agent terminals can send messages but cannot run provider commands',
   'agent.reload':
-    'reload only agents your own creation tree started (any agent at the Operator level); your own agent only with includingSelf',
+    'reload only agents your own creation tree started (any agent at the Operator level, or from a terminal the user opened); your own agent only with includingSelf',
+  'node.delete':
+    'closing a window ends its running session only when your own creation tree started it (any at the Operator level, or from a terminal the user opened); your own node only with includingSelf',
+  'space.archive':
+    'archiving ends running sessions only when your own creation tree started them (any at the Operator level, or from a terminal the user opened); a Space holding your own node only with includingSelf',
+  'session.stopNode':
+    'stop only sessions your own creation tree started (any session at the Operator level, or from a terminal the user opened)',
+  'session.kill':
+    'stop only sessions your own creation tree started (any session at the Operator level, or from a terminal the user opened)',
   'node.create':
     'agent and terminal creation requires a current local canvas session, depth at most 3 and at most 6 live descendants per tree',
   'note.append': 'append text only to notes in your project',

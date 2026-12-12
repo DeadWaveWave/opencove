@@ -118,6 +118,7 @@ function createLocatorDeps(
   overrides: Partial<SpaceLocatorResolverDeps> = {},
 ): SpaceLocatorResolverDeps {
   return {
+    caller: { operationId: 'node.create', authority: null },
     listEndpoints: async () => [localEndpoint],
     listMounts: async () => [],
     listWorktreesForMount: async () => [],
@@ -253,6 +254,7 @@ describe('node control application use cases', () => {
     const resolved = await resolveSpaceLocatorForNodeControl(
       state,
       createLocatorDeps({
+        caller: { operationId: 'node.create', authority: null },
         listEndpoints: async () => [localEndpoint, remoteEndpoint],
         listMounts: async () => [
           {
@@ -297,6 +299,7 @@ describe('node control application use cases', () => {
     const resolved = await resolveSpaceLocatorForNodeControl(
       state,
       createLocatorDeps({
+        caller: { operationId: 'node.create', authority: null },
         listEndpoints: async () => [localEndpoint, remoteEndpoint],
         listMounts: async () => [
           {
@@ -421,6 +424,7 @@ describe('node control application use cases', () => {
       throw new Error('unexpected agent launch')
     })
     const locatorDeps = createLocatorDeps({
+      caller: { operationId: 'node.create', authority: null },
       listEndpoints: async () => [localEndpoint, remoteEndpoint],
       listMounts: async () => [
         {

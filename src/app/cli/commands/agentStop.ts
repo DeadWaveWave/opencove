@@ -20,20 +20,23 @@ import {
 
 const AGENT_STOP_MAX_TARGETS = 50
 
-/** Several agents, a filter or a dry run: one close for every agent, one row per target. */
+/** Several agents or a filter: one close for every agent, one row per target; --dry-run never decides. */
 const bulkForm = (o: Record<string, unknown>) =>
-  usesKindFilter(o) || o['dry-run'] === true || [o.node ?? []].flat().length !== 1
+  usesKindFilter(o) || [o.node ?? []].flat().length !== 1
 
 function notAnAgent(node: GetNodeResult['node'], nodeId: string): CliError {
   if (node.kind === 'terminal') {
     return new CliError(
       'node.unsupported_operation',
       1,
-      `${JSON.stringify(node.title)} is a terminal window; agent stop closes agent windows only, and closing a terminal also ends its shell.`,
-      'To close it anyway, delete the node.',
+      `${JSON.stringify(node.title)} is a terminal window; agent stop closes agent windows only. Nothing was changed.`,
+      'The first next command ends its process and keeps the window; the second removes the window.',
       undefined,
       undefined,
-      [`opencove node delete --node ${shellWord(nodeId)}`],
+      [
+        `opencove terminal stop --node ${shellWord(nodeId)}`,
+        `opencove node delete --node ${shellWord(nodeId)}`,
+      ],
     )
   }
   return new CliError(
@@ -111,6 +114,7 @@ async function executeBulkStop(ctx: CommandContext) {
         changed: result.changed,
         ...(node ? { node: { id: node.id, kind: node.kind, title: node.title } } : {}),
         ...(result.error ? { error: result.error } : {}),
+        ...(result.session ? { session: result.session } : {}),
         // eslint-disable-next-line no-await-in-loop -- One read per closed agent's task.
         task: result.ok ? await linkedTaskAfterClose(ctx, deleted, index) : null,
       })
@@ -171,7 +175,10 @@ const singleStopRender = declaredOutput(
     'runtimeCleanup',
     'runtimeCleanup.attempted',
     'runtimeCleanup.ok',
+    'session',
     'task',
+    'dryRun',
+    'requiresIncludingSelf',
   ],
   {
     changed: true,
@@ -183,33 +190,32 @@ const singleStopRender = declaredOutput(
   },
 )
 
-const bulkStopRender = bulkOutput(['task', 'task.id', 'task.title', 'task.status'])
+const bulkStopRender = bulkOutput(['session', 'task', 'task.id', 'task.title', 'task.status'])
 
 export const agentStopCommand = defineCommand({
   path: ['agent', 'stop'],
   connect: true,
   mutation: true,
-  summary: 'Close an agent window',
-  description: [
-    'Close an agent window, the same as Close in the app: the node and its process end and the next start does not resume it. Its replies stay readable by full node ID for 30 days each (opencove agent read --node <id>). Terminals are refused: closing a terminal also ends its shell, so run opencove node delete --node <id> to do that on purpose.',
-    'task is the linked task after the close ({id, title, status}: one in progress goes back to todo) or null. An exited agent is closed too. An unconfirmed process stop: stderr notice, exit 0. Several agents (repeat --node, or filters with --all, in your Space) close in one write, one row each. Close only agents you started or were asked to.',
-  ].join('\n\n'),
+  summary: 'Close agent windows; their sessions end and are not resumed',
+  description:
+    'Closes the window, the same as Close in the app; an exited agent is closed too. Terminals are refused: terminal stop ends one. A linked task in progress goes back to todo (task in the result). Replies stay readable by full node ID for 30 days. Close only agents you started or were asked to.',
   options: {
     node: {
       ...stringOption('Node ID'),
       multiple: true,
-      description: 'Select an agent; repeat for several',
+      description: 'Agent to close; repeat for several',
       conflicts: ['state', 'title', 'spawned-by', 'root-canvas', 'all'],
     },
     ...kindFilterOptions('agent'),
-    'dry-run': { type: 'boolean', description: 'Report without closing' },
+    'dry-run': { type: 'boolean', description: 'Report what would change without writing' },
     'including-self': {
       type: 'boolean',
-      description: 'Allow closing your own agent window',
+      description: 'Allow it to include your own node (ends your session)',
     },
   },
   examples: [
-    'opencove agent stop --node "Lead"',
+    'opencove agent stop --node Lead',
+    'opencove agent stop --node node-123 --node node-456',
     'opencove agent stop --spawned-by @self --all --dry-run',
   ],
   selectRender: ({ options: o }) => (bulkForm(o) ? bulkStopRender : singleStopRender),
@@ -235,11 +241,26 @@ export const agentStopCommand = defineCommand({
     if (node.kind !== 'agent') {
       throw notAnAgent(node, nodeId)
     }
+    const dryRun = ctx.options['dry-run'] === true
     // One close path: the Worker's node.delete, shared with every other way a window is removed.
     const deleted = (await ctx.invoke('node.delete', {
       nodeId,
+      ...(dryRun ? { dryRun: true } : {}),
       ...(ctx.options['including-self'] ? { includingSelf: true } : {}),
     })) as DeleteNodeResult
+    if (dryRun) {
+      // The single result, nothing closed: changed and requiresIncludingSelf are the Worker's.
+      return {
+        changed: deleted.results?.[0]?.changed ?? true,
+        dryRun: true,
+        nodeId,
+        sessionId: node.sessionId ?? null,
+        closed: false,
+        requiresIncludingSelf: deleted.requiresIncludingSelf === true,
+        task: await linkedTaskAfterClose(ctx, deleted),
+        warnings: deleted.warnings ?? [],
+      }
+    }
     const { runtimeCleanup } = deleted
     if (runtimeCleanup?.attempted && !runtimeCleanup.ok) {
       ctx.io.stderr.write(
@@ -259,6 +280,7 @@ export const agentStopCommand = defineCommand({
       sessionId: node.sessionId ?? null,
       closed: true,
       runtimeCleanup,
+      ...(deleted.session ? { session: deleted.session } : {}),
       task,
       ...(deleted.warnings?.length ? { warnings: deleted.warnings } : {}),
     }

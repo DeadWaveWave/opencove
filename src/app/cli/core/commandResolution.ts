@@ -1,8 +1,8 @@
 import type { Command, OptionSpec } from './command'
 import { CliError } from './errors'
-import { redirectFor, type RedirectTarget } from './commandRedirects'
+import { pluralOf, positionalSelector, redirectFor, type RedirectTarget } from './commandRedirects'
 import { shellWord } from './shellWord'
-import { editDistance } from './suggestions'
+import { plausibleNames } from './suggestions'
 import { globals } from './args'
 
 /**
@@ -137,7 +137,7 @@ function commandLine(words: readonly string[]) {
 export function targetCommand(
   command: Command,
   args: LooseArgs,
-  target: Pick<RedirectTarget, 'from' | 'needs' | 'fixed'> = {},
+  target: Pick<RedirectTarget, 'from' | 'needs' | 'fixed' | 'joinWords' | 'keepAccepted'> = {},
 ): string | undefined {
   if (args.unreadable) {
     return undefined
@@ -202,11 +202,15 @@ export function targetCommand(
       )
     }
   }
-  if ([...Object.keys(args.options), ...args.negated].some(name => !usedOptions.has(name))) {
+  if (
+    !target.keepAccepted &&
+    [...Object.keys(args.options), ...args.negated].some(name => !usedOptions.has(name))
+  ) {
     return undefined
   }
   // The caller's positional words that no option took fill the target's positional slots.
-  const free = args.positionals.filter((_, index) => !usedWords.has(index))
+  const words = args.positionals.filter((_, index) => !usedWords.has(index))
+  const free = target.joinWords && words.length > 1 ? [words.join(' ')] : words
   const slots = command.positionals ?? []
   if (
     free.length > slots.length ||
@@ -223,6 +227,24 @@ export function targetCommand(
   )
 }
 
+/**
+ * The Advanced group of the root help: rarely the command a guess meant, so one is suggested
+ * only within one edit (tests/unit/app/cliCommandRedirects.spec.ts walks the help's list).
+ */
+const advancedCommands: ReadonlySet<string> = new Set([
+  'api',
+  'events',
+  'fs',
+  'session',
+  'pty',
+  'mount',
+  'endpoint',
+  'worker',
+  'runtime',
+  'ping',
+  'status',
+])
+
 function nearestCommand(
   commands: readonly Command[],
   words: readonly string[],
@@ -233,13 +255,13 @@ function nearestCommand(
   ]
   for (let length = words.length; length > depth; length--) {
     const typed = words.slice(0, length).join(' ')
-    const nearest = paths
-      .filter(path => path.split(' ').length === length)
-      .map(path => ({ path, distance: editDistance(typed, path) }))
-      .filter(({ path, distance }) => distance <= 2 || path.startsWith(typed))
-      .sort((a, b) => a.distance - b.distance || a.path.localeCompare(b.path))[0]
+    const [nearest] = plausibleNames(
+      typed,
+      paths.filter(path => path.split(' ').length === length),
+      path => advancedCommands.has(path.split(' ')[0]),
+    )
     if (nearest) {
-      return nearest.path
+      return nearest
     }
   }
   return undefined
@@ -253,22 +275,75 @@ function removesWithPreview(command: Command): boolean {
   return Boolean(command.options?.['dry-run'] && command.options['including-self'])
 }
 
-/**
- * The error for words that name no command: a curated redirect when the intent exists under
- * another name, the missing verb of a known group, or the unknown word with its siblings.
- */
-export function unknownCommandError(
+const verbFirstRule = 'Commands are "opencove <noun> <verb>":'
+
+/** The words with a plural first noun read as its singular: "tasks" → "task". */
+export function singularFirstNoun(
   commands: readonly Command[],
   words: readonly string[],
-  args: (pathLength: number) => LooseArgs,
-  globalNames: ReadonlySet<string>,
-): CliError {
-  const find = (path: readonly string[]) => commands.find(c => c.path.join(' ') === path.join(' '))
-  const match = redirectFor(commands, words)
-  if (match) {
-    const loose = args(match.guess.length)
-    const next = match.redirect.targets.flatMap(target => {
-      const command = find(target.path)
+): string[] {
+  const noun = nounOf(commands, words[0])
+  return noun ? [noun, ...words.slice(1)] : [...words]
+}
+
+/** The registry noun a word names, singular or plural (tasks, activities). */
+function nounOf(commands: readonly Command[], word: string | undefined): string | undefined {
+  return [...new Set(commands.filter(c => c.path.length > 1).map(c => c.path[0]))].find(
+    noun => word !== undefined && (word === noun || word === pluralOf(noun)),
+  )
+}
+
+/**
+ * The words reordered into "<noun> <verb>" when the caller put the verb first or the noun in
+ * the plural ("delete node X", "nodes list"), with the sentence that names the rule; only when
+ * the reordered words name a command, a command group or a redirect.
+ */
+function reorderedGuess(
+  commands: readonly Command[],
+  words: readonly string[],
+): { words: string[]; rule: string } | undefined {
+  if (words.length < 2 || knownGroupDepth(commands, words) > 0) {
+    return undefined
+  }
+  const plural = nounOf(commands, words[0])
+  const object = nounOf(commands, words[1])
+  const guesses = [
+    ...(plural && plural !== words[0]
+      ? [{ words: [plural, ...words.slice(1)], rule: 'Nouns are singular:' }]
+      : []),
+    ...(object
+      ? [
+          {
+            words: [object, words[0], ...words.slice(2)],
+            rule: verbFirstRule,
+          },
+        ]
+      : []),
+  ]
+  return guesses.find(
+    guess =>
+      knownGroupDepth(commands, guess.words) >= 2 ||
+      (redirectFor(commands, guess.words)?.guess.length ?? 0) >= 2,
+  )
+}
+
+/** The command a redirect target names; the root (path []) carries global flags like --version. */
+function targetOf(commands: readonly Command[], path: readonly string[]): Command | undefined {
+  return path.length
+    ? commands.find(c => c.path.join(' ') === path.join(' '))
+    : { path: [], summary: '', connect: false }
+}
+
+/** The next commands for redirect targets: built from the caller's words, removals previewed. */
+function nextLines(
+  commands: readonly Command[],
+  targets: readonly RedirectTarget[],
+  loose: LooseArgs,
+): string[] {
+  return targets
+    .filter(target => target.when?.(loose) ?? true)
+    .flatMap(target => {
+      const command = targetOf(commands, target.path)
       const help = `${commandLine(target.path)} --help`
       if (!command) {
         return [help]
@@ -282,14 +357,189 @@ export function unknownCommandError(
       const plain = targetCommand(command, loose, { ...target, fixed })
       return preview && plain ? [preview, plain] : [help]
     })
-    return new CliError(
-      'cli.usage',
-      2,
-      `"opencove ${match.guess.join(' ')}" is not a command. ${match.redirect.message} Nothing was changed.`,
-      next[0]?.endsWith(' --help') ? 'The next command shows its options.' : undefined,
-      undefined,
-      undefined,
-      [...new Set(next)],
+}
+
+function redirectError(
+  commands: readonly Command[],
+  guess: readonly string[],
+  message: string,
+  targets: readonly RedirectTarget[],
+  loose: LooseArgs,
+): CliError {
+  return usageRedirect(guess, message, nextLines(commands, targets, loose))
+}
+
+function usageRedirect(guess: readonly string[], message: string, next: readonly string[]) {
+  return new CliError(
+    'cli.usage',
+    2,
+    `"opencove ${guess.join(' ')}" is not a command. ${message} Nothing was changed.`,
+    next[0]?.endsWith(' --help') ? 'The next command shows its options.' : undefined,
+    undefined,
+    undefined,
+    [...new Set(next)],
+  )
+}
+
+/**
+ * The commands of a group when each is named after the kind of target it takes ("canvas focus
+ * node", "canvas focus space"); none for any other group.
+ */
+function targetKinds(commands: readonly Command[], group: readonly string[]): string[] {
+  const children = commands.filter(
+    c => c.path.length === group.length + 1 && group.every((word, i) => c.path[i] === word),
+  )
+  const kinds = children.map(c => c.path[group.length])
+  return group.length && children.every((c, i) => c.options?.[kinds[i]]?.selector) ? kinds : []
+}
+
+/** A redirect's sentence continuing the rule after its colon. */
+function continued(message: string): string {
+  return message.replace(/^[A-Z](?=[a-z])/, letter => letter.toLowerCase())
+}
+
+/** Nouns a bare verb is tried under first, in this order; every window is a node. */
+const bareVerbNouns = ['node', 'agent', 'terminal', 'task', 'note', 'space']
+
+/**
+ * A verb typed without its noun ("get Progress", "wait Helper"): the commands and redirects it
+ * names under each noun. "node <verb>" alone when it is a command; when it is only another name
+ * for one ("read" for "node get"), the nouns that have the verb itself answer beside it
+ * ("agent read", "terminal read"); otherwise one answer per noun.
+ */
+function bareVerbAnswers(
+  commands: readonly Command[],
+  words: readonly string[],
+): { noun: string; real: boolean; message: string; targets: readonly RedirectTarget[] }[] {
+  const verb = words[0]
+  if (!verb || knownGroupDepth(commands, words) > 0 || nounOf(commands, verb)) {
+    return []
+  }
+  const nouns = [...new Set(commands.filter(c => c.path.length > 1).map(c => c.path[0]))]
+  const answersUnder = (candidates: readonly string[]) =>
+    candidates.flatMap(noun => {
+      const path = [noun, verb]
+      const command = commands.find(c => c.path.join(' ') === path.join(' '))
+      if (command) {
+        return [
+          {
+            noun,
+            real: true,
+            message: `the command is "${commandLine(path)}".`,
+            targets: [{ path, ...positionalSelector(command) }],
+          },
+        ]
+      }
+      const match = redirectFor(commands, [...path, ...words.slice(1)])
+      if (match?.guess.length === 2) {
+        return [
+          {
+            noun,
+            real: false,
+            message: continued(match.redirect.message),
+            targets: match.redirect.targets,
+          },
+        ]
+      }
+      if (knownGroupDepth(commands, path) === 2) {
+        return [
+          {
+            noun,
+            real: true,
+            message: `"${commandLine(path)}" needs one more word: ${groupChildren(commands, path).sort().join(', ')}.`,
+            targets: [{ path }],
+          },
+        ]
+      }
+      return []
+    })
+  // The other nouns (plugin install, settings reset) answer only when none of these does.
+  const preferred = answersUnder(bareVerbNouns.filter(noun => nouns.includes(noun)))
+  const answers = preferred.length
+    ? preferred
+    : answersUnder(nouns.filter(noun => !bareVerbNouns.includes(noun)))
+  const [first, ...others] = answers
+  if (first?.noun !== 'node') {
+    return answers
+  }
+  return first.real ? [first] : [first, ...others.filter(answer => answer.real)]
+}
+
+/**
+ * The error for words that name no command: the same words in "<noun> <verb>" order, a curated
+ * redirect when the intent exists under another name, the missing verb of a known group, or the
+ * unknown word with its siblings.
+ */
+export function unknownCommandError(
+  commands: readonly Command[],
+  words: readonly string[],
+  args: (pathLength: number) => LooseArgs,
+  globalNames: ReadonlySet<string>,
+): CliError {
+  const reordered = reorderedGuess(commands, words)
+  if (reordered) {
+    const command = resolveCommandPath(commands, reordered.words)
+    const match = redirectFor(commands, reordered.words)
+    const length = command?.path.length ?? match?.guess.length ?? 2
+    const guess = words.slice(0, length)
+    if (command) {
+      return redirectError(
+        commands,
+        guess,
+        `${reordered.rule} the command is "${commandLine(command.path)}".`,
+        [{ path: command.path, ...positionalSelector(command) }],
+        args(length),
+      )
+    }
+    if (match) {
+      return redirectError(
+        commands,
+        guess,
+        `${reordered.rule} ${continued(match.redirect.message)}`,
+        match.redirect.targets,
+        args(length),
+      )
+    }
+    const group = reordered.words.slice(0, 2)
+    return redirectError(
+      commands,
+      guess,
+      `${reordered.rule} "${commandLine(group)}" needs one more word: ${groupChildren(commands, group).sort().join(', ')}.`,
+      [{ path: group }],
+      args(length),
+    )
+  }
+  const match = redirectFor(commands, words)
+  if (match) {
+    return redirectError(
+      commands,
+      match.guess,
+      match.redirect.message,
+      match.redirect.targets,
+      args(match.guess.length),
+    )
+  }
+  const answers = bareVerbAnswers(commands, words)
+  if (answers.length) {
+    const loose = args(1)
+    const lines = answers.map(answer => nextLines(commands, answer.targets, loose))
+    // Two nouns whose answers build the same commands are one answer.
+    const distinct = answers.filter(
+      (_, i) => !lines.slice(0, i).some(seen => seen.join('\n') === lines[i].join('\n')),
+    )
+    const message =
+      distinct.length === 1
+        ? distinct[0].message
+        : `${distinct
+            .map(
+              answer =>
+                `${pluralOf(answer.noun) ?? answer.noun}: "${commandLine(answer.targets[0].path)}"`,
+            )
+            .join('; ')}.`
+    return usageRedirect(
+      words.slice(0, 1),
+      `${verbFirstRule} ${message}`,
+      distinct.flatMap(answer => lines[answers.indexOf(answer)]),
     )
   }
   const depth = knownGroupDepth(commands, words)
@@ -325,6 +575,20 @@ export function unknownCommandError(
     )
   }
   const nearest = nearestCommand(commands, words, depth)
+  const kinds = nearest || words.length !== depth + 1 ? [] : targetKinds(commands, group)
+  if (kinds.length) {
+    // "canvas focus Docs": the word is the target, and which kind it is is not guessed.
+    const targets = kinds.map(kind => ({ path: [...group, kind], from: { [kind]: [0] } }))
+    return new CliError(
+      'cli.usage',
+      2,
+      `"${groupLine}" takes the kind of target next: ${kinds.join(' or ')}. Nothing was changed.`,
+      undefined,
+      undefined,
+      undefined,
+      nextLines(commands, targets, args(depth)),
+    )
+  }
   const unknown = words.slice(0, depth + 1).join(' ')
   return new CliError(
     'cli.usage',

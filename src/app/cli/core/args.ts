@@ -1,10 +1,12 @@
+import { callerWords } from './callerWords'
 import { jsonErrorOffset } from './jsonLocation'
 import { parseArgs, type ParseArgsConfig } from 'node:util'
 import type { Command, OptionSpec } from './command'
 import type { CliIo } from './io'
 import { choiceMessage, CliError, usage } from './errors'
 import { applySelfDefaults, spaceLocatorGiven } from './selectors'
-import { primaryTarget, takePositionalTarget } from './positionalTarget'
+import { takePositionalTarget, targetAliases } from './positionalTarget'
+import { shellWord } from './shellWord'
 import { unknownOptionError } from './optionGuesses'
 export const globals: Record<string, OptionSpec> = {
   endpoint: {
@@ -66,6 +68,7 @@ export function parse(
   specs: Record<string, OptionSpec>,
   path: string[] = [],
   command?: Command,
+  env: CliIo['env'] = {},
 ) {
   // A command's own --json before a positional value keeps "true"/"false" as that value.
   const literalBooleans = new Set(
@@ -100,14 +103,21 @@ export function parse(
     literalArgs.push(literal)
     origin.push(from)
   }
+  const aliases = command ? targetAliases(command) : new Map<string, string>()
   for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i]
-    if (arg === '--') {
+    const given = argv[i]
+    if (given === '--') {
       for (const rest of argv.slice(i)) {
         push(rest, [rest])
       }
       break
     }
+    // "task done --task Progress": the kind's own name for the target option.
+    const alias = /^--([^=]+)/.exec(given)?.[1]
+    const arg =
+      alias !== undefined && aliases.has(alias)
+        ? `--${aliases.get(alias)}${given.slice(2 + alias.length)}`
+        : given
     const equals = arg.startsWith('--') ? arg.indexOf('=') : -1
     const inline = equals === -1 ? undefined : arg.slice(equals + 1)
     const key = arg.startsWith('--')
@@ -119,7 +129,7 @@ export function parse(
     const option = key === undefined ? undefined : options[key]
     const next = argv[i + 1]
     if (negativeNumber.test(arg)) {
-      push(valueMark + arg, [arg])
+      push(valueMark + arg, [given])
       continue
     }
     if (
@@ -127,7 +137,7 @@ export function parse(
       isBooleanWord(inline ?? (equals === -1 && !literalBooleans.has(key!) ? next : undefined))
     ) {
       const value = inline ?? next
-      push(`--${key}`, inline === undefined ? [arg, argv[++i]] : [arg])
+      push(`--${key}`, inline === undefined ? [given, argv[++i]] : [given])
       if (value === 'false') {
         negated.add(key!)
       }
@@ -136,12 +146,12 @@ export function parse(
     if (key?.startsWith('no-') && inline === undefined && !option) {
       const base = key.slice(3)
       if (specs[base]?.type === 'boolean') {
-        push(`--${base}`, [arg])
+        push(`--${base}`, [given])
         negated.add(base)
         continue
       }
       if (isBooleanText(specs[base])) {
-        push(`--${base}=false`, [arg])
+        push(`--${base}=false`, [given])
         continue
       }
     }
@@ -150,13 +160,13 @@ export function parse(
       inline === undefined &&
       (next === undefined || next.startsWith('-'))
     ) {
-      push(`--${key}=true`, [arg])
+      push(`--${key}=true`, [given])
       continue
     }
     if (option?.type === 'string' && inline === undefined && next !== undefined) {
-      push(`--${key}=${next}`, [arg, argv[++i]])
+      push(`--${key}=${next}`, [given, argv[++i]])
     } else {
-      push(arg, [arg])
+      push(arg, [given])
     }
   }
   try {
@@ -167,12 +177,13 @@ export function parse(
       allowPositionals: true,
       tokens: true,
     })
+    const twice = oneTargetTwice(result, origin, aliases, path)
     const seen = new Set<string>()
     for (const token of result.tokens) {
       if (token.kind !== 'option') {
         continue
       }
-      if (seen.has(token.name) && !specs[token.name]?.multiple) {
+      if (seen.has(token.name) && !specs[token.name]?.multiple && !twice.has(token.name)) {
         usage(
           `Option --${token.name} may only be specified once.`,
           HELP_HINT,
@@ -202,7 +213,7 @@ export function parse(
     const context = `"opencove${path.length ? ' ' + path.join(' ') : ''}"`
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION') {
-      unknownOptionError(flag, argv, Object.keys(options), path, command)
+      unknownOptionError(flag, callerWords(argv), Object.keys(options), path, command, env)
     }
     if (message.includes('ambiguous')) {
       usage(
@@ -213,6 +224,59 @@ export function parse(
     }
     usage(`Invalid or missing value for option ${flag} for ${context}.`, hint, helpNext)
   }
+}
+/**
+ * The target given under both of its names ("--task Progress --node Progress"): the same value
+ * runs once; different values are refused, naming both. Returns the options read that way.
+ */
+function oneTargetTwice(
+  result: {
+    values: Record<string, unknown>
+    tokens: NonNullable<ReturnType<typeof parseArgs>['tokens']>
+  },
+  origin: readonly (readonly string[])[],
+  aliases: ReadonlyMap<string, string>,
+  path: readonly string[],
+): Set<string> {
+  const twice = new Set<string>()
+  for (const target of new Set(aliases.values())) {
+    const bySpelling = new Map<string, { values: string[]; at: number[] }>()
+    for (const token of result.tokens) {
+      if (token.kind === 'option' && token.name === target) {
+        const spelled = /^--([^=]+)/.exec(origin[token.index][0])![1]
+        const entry = bySpelling.get(spelled) ?? { values: [], at: [] }
+        entry.values.push(String(token.value))
+        entry.at.push(token.index)
+        bySpelling.set(spelled, entry)
+      }
+    }
+    if (bySpelling.size < 2) {
+      continue
+    }
+    const sets = [...bySpelling.values()].map(entry => [...new Set(entry.values)].sort().join('\0'))
+    if (sets.some(set => set !== sets[0])) {
+      const names = [...bySpelling.keys()].map(name => `--${name}`)
+      const given = [...bySpelling.values()].flatMap(entry => entry.values)
+      const next = [...bySpelling.keys()].map(keep => {
+        const drop = new Set(
+          [...bySpelling].filter(([name]) => name !== keep).flatMap(([, entry]) => entry.at),
+        )
+        const words = callerWords(origin.filter((_, index) => !drop.has(index)).flat())
+        return ['opencove', ...words.map(shellWord)].join(' ')
+      })
+      usage(
+        `${names.join(' and ')} both name the target of "opencove ${path.join(' ')}" but differ: ${[...new Set(given)].join(', ')}. Nothing was changed.`,
+        'Name the target once; each next command keeps one of them.',
+        next,
+      )
+    }
+    const value = result.values[target]
+    if (Array.isArray(value)) {
+      result.values[target] = [...new Set(value)]
+    }
+    twice.add(target)
+  }
+  return twice
 }
 function isBooleanWord(value: string | undefined): boolean {
   return value === 'true' || value === 'false'
@@ -257,7 +321,7 @@ export function commandWords(argv: string[], specs: Record<string, OptionSpec>):
 const durationKeys = new Set(['timeout', 'request-timeout'])
 export async function parseCommand(argv: string[], command: Command, io: CliIo) {
   const specs = { ...globals, ...command.options }
-  const parsed = parse(argv, specs, command.path, command)
+  const parsed = parse(argv, specs, command.path, command, io.env)
   const values: Record<string, unknown> = { ...parsed.values }
   if (!command.options?.json && values.json !== undefined) {
     // Global --json is -o json, unless the command declares a --json of its own.
@@ -271,8 +335,8 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
     delete values.json
   }
   // "node get Progress" is "node get --node Progress"; the word counts as an explicit option.
-  const tookTarget = !values.help && takePositionalTarget(command, parsed, values)
-  const positionals = tookTarget ? [] : parsed.positionals.slice(command.path.length)
+  const taken = values.help ? undefined : takePositionalTarget(command, parsed, values)
+  const positionals = parsed.positionals.slice(command.path.length + (taken?.words ?? 0))
   if (!values.help) {
     applySelfDefaults(values, command, io.env)
   }
@@ -462,10 +526,7 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
   return {
     options: values,
     positionals,
-    explicitOptions: new Set([
-      ...Object.keys(parsed.values),
-      ...(tookTarget ? [primaryTarget(command)!] : []),
-    ]),
+    explicitOptions: new Set([...Object.keys(parsed.values), ...(taken?.options ?? [])]),
   }
 }
 

@@ -76,7 +76,7 @@ export interface SearchOutcome {
   /** The terms the query was read as (lower case). */
   terms: string[]
   /** How many matches contain every term. */
-  matchedAll: number
+  fullMatches: number
   matches: SearchMatch[]
   total: number
   truncated: false
@@ -163,7 +163,8 @@ export function snippetAround(value: string, terms: string | readonly string[]):
   return `${start > 0 ? '…' : ''}${chars.slice(start, end).join('')}${end < chars.length ? '…' : ''}`
 }
 
-function descendants(spaces: SearchSpace[], rootId: string): Set<string> {
+/** A Space and every Space nested in it, by ID. */
+export function spaceSubtree(spaces: readonly SearchSpace[], rootId: string): Set<string> {
   const found = new Set([rootId])
   let grew = true
   while (grew) {
@@ -236,7 +237,7 @@ export function searchCanvas(input: SearchInput): SearchOutcome {
   const { terms, phrase } = parseSearchQuery(input.query)
   const wants = (kind: string) => !input.kinds?.length || input.kinds.includes(kind)
   const names = new Map(input.spaces.map(space => [space.id, space.name]))
-  const inScope = input.spaceId ? descendants(input.spaces, input.spaceId) : undefined
+  const inScope = input.spaceId ? spaceSubtree(input.spaces, input.spaceId) : undefined
   const location = (spaceId: string | null | undefined) => {
     const id = spaceId && names.has(spaceId) ? spaceId : null
     return { spaceId: id, spaceName: id ? (names.get(id) ?? null) : null }
@@ -292,7 +293,7 @@ export function searchCanvas(input: SearchInput): SearchOutcome {
   const matches = candidates.map(candidate => candidate.match)
   return {
     terms,
-    matchedAll: candidates.filter(candidate => candidate.matched === terms.length).length,
+    fullMatches: candidates.filter(candidate => candidate.matched === terms.length).length,
     matches,
     total: matches.length,
     truncated: false,

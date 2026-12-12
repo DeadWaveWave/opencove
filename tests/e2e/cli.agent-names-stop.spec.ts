@@ -198,6 +198,7 @@ test('CLI names survive session titles, rename by name and close it with agent s
       nodeId: named.id,
       sessionId: named.sessionId,
       closed: true,
+      session: 'stopped',
       runtimeCleanup: { attempted: true, ok: true },
       task: null,
     })

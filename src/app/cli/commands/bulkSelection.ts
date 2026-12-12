@@ -49,7 +49,7 @@ export function bulkFilterOptions(
       type: 'string',
       valueName: 'kind',
       choices: kinds,
-      description: `${verb[0].toUpperCase()}${verb.slice(1)} nodes of this kind (filter form; needs --all)`,
+      description: `${verb[0].toUpperCase()}${verb.slice(1)} only this kind (a filter; needs --all)`,
     },
     state: { type: 'string', valueName: 'state', description: stateOptionDescription },
     ...(title ? { title: titleFilterOption } : {}),
@@ -61,14 +61,14 @@ export function bulkFilterOptions(
       ? {
           'root-canvas': {
             type: 'boolean' as const,
-            description: 'Only the root canvas, outside every Space',
+            description: 'Only nodes outside every Space',
             conflicts: ['space'],
           },
         }
       : {}),
     all: {
       type: 'boolean',
-      description: 'Apply to every node that matches the filters and the scope',
+      description: 'Confirm a filter: every match in scope',
     },
   }
 }
@@ -129,10 +129,14 @@ export function kindFilterOptions(
       valueName: 'state',
       description: `Only ${kind}s in this state: ${NODE_STATES_BY_KIND[kind].join('|')}`,
     },
-    title: { ...titleFilterOption, description: 'Only these exact titles (repeatable)' },
-    'spawned-by': { ...spawnedByOption, description: 'Only ones this node created' },
-    'root-canvas': { type: 'boolean', description: 'Only the root canvas', conflicts: ['space'] },
-    all: { type: 'boolean', description: 'Confirm: every match in scope' },
+    title: titleFilterOption,
+    'spawned-by': { ...spawnedByOption, description: 'Only nodes this node created directly' },
+    'root-canvas': {
+      type: 'boolean',
+      description: 'Only nodes outside every Space',
+      conflicts: ['space'],
+    },
+    all: { type: 'boolean', description: 'Confirm a filter: every match in scope' },
   }
 }
 

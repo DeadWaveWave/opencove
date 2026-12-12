@@ -3,6 +3,7 @@ import { readFinalMessage } from '../core/finalMessage'
 import { defineCommand, type Command, type OptionSpec, type OperationId } from '../core/command'
 import { usage } from '../core/errors'
 import { AGENT_PROVIDER_IDS } from '../../../shared/contracts/dto'
+import { projectForRead } from './tree'
 
 export function option(
   description: string,
@@ -72,21 +73,26 @@ export const remoteCommands: Command[] = [
   mapped('mount remove', 'mount.remove', 'Remove a project mount', {
     mount: ['mountId', id('mount')],
   }),
-  mapped(
-    'worktree list',
-    'worktree.list',
-    'List Git worktrees',
-    { project: ['projectId', id('project', false)] },
-    true,
-  ),
+  {
+    ...mapped(
+      'worktree list',
+      'worktree.list',
+      'List Git worktrees',
+      { project: ['projectId', id('project', false)] },
+      true,
+    ),
+    // One project, as space list reads it: never the Worker's "active" project.
+    execute: async ctx =>
+      ctx.invoke('worktree.list', { projectId: await projectForRead(ctx, 'worktree list') }),
+  },
   mapped('worktree create', 'worktree.create', 'Create a worktree for a space', {
     space: ['spaceId', id('space')],
-    name: ['name', option('Name the new branch', 'branch')],
-    base: ['base', option('Start the new branch at this branch or ref; default HEAD', 'ref')],
+    name: ['name', option('Name of the new branch', 'branch')],
+    base: ['base', option('Branch, tag or commit to start from (default: HEAD)', 'ref')],
     branch: [
       'branch',
       {
-        ...option('Check out this existing branch instead of creating one', 'branch'),
+        ...option('Check out this existing branch instead', 'branch'),
         conflicts: ['name', 'base'],
       },
     ],
@@ -95,7 +101,7 @@ export const remoteCommands: Command[] = [
     ...mapped(
       'worktree archive',
       'worktree.archive',
-      'Remove a space’s Git worktree and point the space back at the project folder',
+      'Remove a Space’s Git worktree; the Space stays and uses the project folder',
       {
         space: ['spaceId', id('space')],
         force: ['force', option('Remove despite uncommitted changes', '', false, 'boolean')],
@@ -106,10 +112,10 @@ export const remoteCommands: Command[] = [
       },
     ),
     description:
-      'Removes the Git worktree the space is bound to and rebinds the space to the project folder. The space, its nodes and their sessions stay on the canvas, and no archive record is written; this is not Archive in OpenCove. Uncommitted changes refuse the removal unless --force is given. To archive a space (remove it with its contents and keep a record), use opencove space archive --space <selector> --dry-run first.',
+      'Not Archive in the app: the Space, its nodes and sessions stay and no record is written. Uncommitted changes refuse it unless --force. To archive the Space itself: space archive --dry-run.',
     examples: [
-      'opencove worktree archive --space space-123',
-      'opencove worktree archive --space space-123 --delete-branch',
+      'opencove worktree archive --space Review',
+      'opencove worktree archive --space Review --delete-branch',
     ],
   },
   mapped(
@@ -127,23 +133,31 @@ export const remoteCommands: Command[] = [
           normalize: value => value.trim(),
         },
       ],
-      model: ['model', option('Select the agent model', 'model')],
+      model: ['model', option('Agent model', 'model')],
     },
   ),
   ...(
     [
       ['get', 'session.get', 'Inspect an agent session'],
       ['final', 'session.finalMessage', 'Read the final agent message'],
-      ['kill', 'session.kill', 'Stop an agent session'],
+      ['kill', 'session.kill', 'Stop the process of an agent or terminal session'],
     ] as const
   ).map(([name, operation, summary]) => {
     const command = mapped(`session ${name}`, operation, summary, {
       session: ['sessionId', id('session')],
+      ...(name === 'kill'
+        ? {
+            'including-self': [
+              'includingSelf',
+              { type: 'boolean', description: 'Allow your own session' },
+            ] as [string, OptionSpec],
+          }
+        : {}),
     })
     if (name === 'final') {
       command.execute = readFinalMessage
       command.description =
-        'Returns the final message as JSON. A null, empty or whitespace-only message is no readable final message: exits 1 with session.transcript_not_ready, the same state-aware recovery as agent read, and empty stdout. The server does not distinguish a genuine empty reply. Inspect agent read --screen if the provider has not written a readable transcript.'
+        'An empty or unwritten message exits 1 with session.transcript_not_ready and empty stdout; check agent read --screen.'
     }
     return command
   }),
@@ -191,11 +205,11 @@ for (const command of remoteCommands.filter(c =>
 
 const worktreeCreate = remoteCommands.find(c => c.path.join(' ') === 'worktree create')!
 worktreeCreate.description =
-  'Give a root-bound Space its own Git worktree and bind the Space to it. By default a new branch starts at HEAD. Use --base to start it at another branch, tag or commit, or --branch to check out an existing branch that no worktree has checked out; --branch cannot be combined with --name or --base. Nothing is changed when a ref or branch does not exist or the branch is already checked out.'
+  'Gives a Space its own Git worktree and binds the Space to it. A missing ref, or a branch another worktree has checked out, changes nothing.'
 worktreeCreate.examples = [
-  'opencove worktree create --space "Review" --base main',
-  'opencove worktree create --space "Review" --branch feature/login',
-  'opencove worktree create --space "Review" --name fix-login',
+  'opencove worktree create --base main',
+  'opencove worktree create --space Review --branch feature/login',
+  'opencove worktree create --space Review --name fix-login',
 ]
 const worktreeCreateInput = worktreeCreate.buildInput!
 worktreeCreate.buildInput = args => {

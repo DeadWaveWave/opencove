@@ -181,9 +181,10 @@ describe('--fields that no returned row has', () => {
     expect(JSON.parse(f.err().trim()).error.hint).toBe('"id" is "nodeId" here.')
     const g = fixture()
     expect(await run(['note', 'list', '--fields', 'text,url'], g.io)).toBe(2)
-    expect(JSON.parse(g.err().trim()).error.hint).toBe(
-      '"text" is "data.preview" here; "url" is "data.url" here.',
-    )
+    // url is a content name (data.url) and is read; text names another field and is refused.
+    const error = JSON.parse(g.err().trim()).error
+    expect(error.message).toMatch(/^Unknown fields: text\. /)
+    expect(error.hint).toBe('"text" is "data.preview" here.')
   })
 
   it('names the fields rows have, at most 12, for a declared field no row carries', async () => {
@@ -202,5 +203,22 @@ describe('--fields that no returned row has', () => {
     expect(notice).toContain('data.status (note)')
     expect(notice).toMatch(/Rows have: id, [^"]*\.$/)
     expect(notice.split('Rows have: ')[1].split(', ').length).toBeLessThanOrEqual(13)
+  })
+})
+
+describe('outside OpenCove a list never suggests @self', () => {
+  it.each(paths)('%s %s: -o table names the project by ID in the footer', async (...path) => {
+    const f = fixture(false)
+    expect(await run([...path, '--space', space.id, '-o', 'table'], f.io)).toBe(0)
+    expect(f.out().trimEnd().split('\n').at(-1)).toMatch(
+      new RegExp(` · \\d+ more elsewhere in this project \\(--project ${project.id}\\)$`),
+    )
+  })
+
+  it.each(paths)('%s %s: the --all refusal leaves the project to the list', async (...path) => {
+    const f = fixture(false)
+    expect(await run([...path, '--all', '--space', space.id], f.io)).toBe(2)
+    const error = JSON.parse(f.err().trim().split('\n').at(-1)!).error
+    expect(error.next).toEqual([`opencove ${path.join(' ')}`])
   })
 })

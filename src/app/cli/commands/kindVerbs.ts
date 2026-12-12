@@ -1,8 +1,6 @@
 import type { GetNodeResult } from '../../../shared/contracts/dto/nodeControl'
 import { defineCommand, type Command, type CommandArgs, type OptionSpec } from '../core/command'
-import { CliError } from '../core/errors'
-import { kindWithArticle } from '../core/kindWording'
-import { shellWord } from '../core/shellWord'
+import { wrongKindError } from '../core/wrongKind'
 import { nodeCommands } from './nodes'
 import { nodeUpdateCommand, nodeUpdateKeys } from './nodeUpdate'
 
@@ -20,19 +18,13 @@ function assertKind(node: GetNodeResult['node'], kind: ContentKind, writes: bool
   if (node.kind === kind) {
     return
   }
-  throw new CliError(
-    'node.unsupported_operation',
-    1,
-    `${JSON.stringify(node.title || node.id)} is ${kindWithArticle(node.kind)}, not ${kindWithArticle(kind)}.${writes ? ' Nothing was changed.' : ''}`,
-    `Pick one of the ${kind}s, or read this node with node get.`,
-    { nodeId: node.id, kind: node.kind },
-    undefined,
-    [
-      // The whole project, like the lookup that found this node.
-      `opencove ${kind} list --project ${shellWord(node.projectId)}`,
-      `opencove node get --node ${shellWord(node.id)}`,
-    ],
-  )
+  throw wrongKindError({
+    name: node.title || node.id,
+    wanted: kind,
+    nodes: [node],
+    projectId: node.projectId,
+    writes,
+  })
 }
 
 /** The node verb's options under the kind noun: "Task: set the priority" reads "Set the priority". */
@@ -73,7 +65,7 @@ export function kindGetCommand(kind: ContentKind, text: KindVerbHelp): Command {
     path: [kind, 'get'],
     ...text,
     options: {
-      node: { ...options.node, description: `Select the ${kind} (or pass it as the first word)` },
+      node: { ...options.node, description: `Target ${kind} (or give it as the first word)` },
       ...scopeOptions(options),
     },
     async execute(ctx) {
@@ -114,7 +106,7 @@ export function kindUpdateCommand(
         multiple: undefined,
         conflicts: undefined,
         required: true,
-        description: `Select the ${kind} (or pass it as the first word)`,
+        description: `Target ${kind} (or give it as the first word)`,
       },
       ...pick(source, keys),
       'dry-run': source['dry-run'],

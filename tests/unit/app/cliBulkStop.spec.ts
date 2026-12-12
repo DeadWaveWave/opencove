@@ -93,15 +93,19 @@ function fixture() {
       stopped.set(payload.nodeId, 0)
       return answer({})
     }
-    if (request.id === 'node.delete' && payload.nodeIds) {
+    if (request.id === 'node.delete' && (payload.nodeIds || payload.nodeId)) {
+      const ids: string[] = payload.nodeIds ?? [payload.nodeId]
       return answer({
-        changed: payload.dryRun ? payload.nodeIds.length : payload.nodeIds.length,
+        ...(payload.nodeId
+          ? { nodeId: payload.nodeId, runtimeCleanup: { attempted: true, ok: true } }
+          : {}),
+        changed: ids.length,
         failed: 0,
         dryRun: payload.dryRun === true,
         requiresIncludingSelf: false,
         revision: 7,
         warnings: [],
-        results: payload.nodeIds.map((id: string) => {
+        results: ids.map((id: string) => {
           const item = nodes.find(n => n.id === id)!
           return {
             target: id,
@@ -167,11 +171,61 @@ it('agent stop with several targets refuses a terminal as a failed row', async (
   })
 })
 
-it('agent stop --dry-run sends a dry-run close', async () => {
+it('agent stop --node X --dry-run sends a dry-run close and keeps the single-target shape', async () => {
   const f = fixture()
   expect(await run(['agent', 'stop', '--node', 'node-cccccc3', '--dry-run'], f.io)).toBe(0)
-  expect(f.sent('node.delete')).toEqual([{ nodeIds: ['node-cccccc3'], dryRun: true }])
-  expect(JSON.parse(f.out())).toMatchObject({ dryRun: true, changed: 1 })
+  expect(f.sent('node.delete')).toEqual([{ nodeId: 'node-cccccc3', dryRun: true }])
+  const out = JSON.parse(f.out())
+  expect(out).toMatchObject({
+    changed: true,
+    dryRun: true,
+    nodeId: 'node-cccccc3',
+    closed: false,
+    requiresIncludingSelf: false,
+    task: null,
+  })
+  expect(out).not.toHaveProperty('results')
+})
+
+it('agent stop with several --node and --dry-run keeps the set shape', async () => {
+  const f = fixture()
+  expect(
+    await run(
+      ['agent', 'stop', '--node', 'node-bbbbbb2', '--node', 'node-cccccc3', '--dry-run'],
+      f.io,
+    ),
+  ).toBe(0)
+  expect(f.sent('node.delete')).toEqual([
+    { nodeIds: ['node-bbbbbb2', 'node-cccccc3'], dryRun: true },
+  ])
+  expect(JSON.parse(f.out())).toMatchObject({ dryRun: true, changed: 2 })
+})
+
+it.each([
+  ['node-ddddd04', true],
+  ['node-eeeee05', false],
+])(
+  'terminal stop --node %s --dry-run keeps the single-target shape, changed %s',
+  async (id, changed) => {
+    const f = fixture()
+    expect(await run(['terminal', 'stop', '--node', id, '--dry-run'], f.io)).toBe(0)
+    expect(f.sent('session.stopNode')).toEqual([])
+    const out = JSON.parse(f.out())
+    expect(out).toMatchObject({ changed, dryRun: true, node: { id }, requiresIncludingSelf: false })
+    expect(out).not.toHaveProperty('results')
+    expect(out).not.toHaveProperty('stopped')
+  },
+)
+
+it('terminal stop --node @self --dry-run says the real run needs --including-self', async () => {
+  const f = fixture()
+  expect(await run(['terminal', 'stop', '--node', who.nodeId, '--dry-run'], f.io)).toBe(0)
+  expect(JSON.parse(f.out())).toMatchObject({
+    changed: true,
+    dryRun: true,
+    requiresIncludingSelf: true,
+  })
+  expect(f.sent('session.stopNode')).toEqual([])
 })
 
 it('refuses a filtered stop that holds the caller’s own terminal, before stopping any', async () => {

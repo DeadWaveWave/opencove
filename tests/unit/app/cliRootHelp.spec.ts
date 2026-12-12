@@ -104,10 +104,32 @@ it('accepts --json as -o json, refuses it with -o table, and lets -q win over it
  * lists, six-row target blocks) it was 1,553 (170,837 over 110 leaves); after it, 1,337. The rest
  * is each command's own description, option and example text; lower LEAF_HELP_MEAN when it shrinks.
  * Moving shared rules into "opencove help <topic>" and printing one Result line instead of field
- * glossaries took it to 1,029 with every command's own strings untouched.
+ * glossaries took it to 1,029 with every command's own strings untouched; rewriting those strings
+ * (topics own the shared rules) took it to 815; the document and folder windows, `space get --git`
+ * and `worktree rename-branch` that landed beside that rewrite make it 819. Printing the --timeout
+ * note only where the option's text does not name its budget, and shorter default --space and
+ * --project lookup texts, took it to 808; `pushed` in the Result line of `terminal run`,
+ * `node move` and `node convert` makes it 809.
  */
+it('says once per help what a --timeout limits, never after a line that names its budget', () => {
+  for (const command of commands) {
+    const text = help(commands, command.path)
+    const label = command.path.join(' ')
+    expect(text.split('--request-timeout limits each request').length, label).toBeLessThanOrEqual(2)
+    for (const line of text.split('\n').filter(row => /^ {2}--timeout /.test(row))) {
+      expect(/budget.*\(wait budget;/.test(line), `${label}: ${line}`).toBe(false)
+    }
+  }
+})
+
+it('keeps the default lookup-narrowing option text short', () => {
+  const get = help(commands, ['node', 'get'])
+  expect(get).toMatch(/--space <selector> +Only match in this Space\n/)
+  expect(get).toMatch(/--project <selector> +Look up in this project\n/)
+})
+
 const LEAF_HELP_MEAN_BEFORE = 1_553
-const LEAF_HELP_MEAN = 1_035
+const LEAF_HELP_MEAN = 809
 
 it('keeps the mean leaf help smaller than before the diet and ratchets it down', () => {
   const total = commands.reduce((sum, command) => sum + help(commands, command.path).length, 0)

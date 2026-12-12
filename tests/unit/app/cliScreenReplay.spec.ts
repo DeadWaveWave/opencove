@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest'
-import { replayScreen } from '../../../src/app/cli/core/screenReplay'
+import { replayOutput, replayScreen } from '../../../src/app/cli/core/screenReplay'
 import { TerminalPresentationSession } from '../../../src/platform/terminal/presentation/TerminalPresentationSession'
 
 const replay = (
@@ -64,6 +64,65 @@ it('keeps combining/emoji graphemes in one cell group and wraps at the right mar
   expect(replay('123你Z', 4, 3)).toEqual(['123', '你Z'])
   expect(replay('1234X', 4, 3)).toEqual(['1234', 'X'])
 })
+const output = (
+  serializedScreen: string,
+  cols: number,
+  rows: number,
+  scrollback = 0,
+  bufferKind: 'normal' | 'alternate' = 'normal',
+) => replayOutput({ serializedScreen, cols, rows, bufferKind }, scrollback)
+
+it('reads a line that wrapped at the right margin as the one line the program printed', () => {
+  const printed = 'src/login.spec.ts:42 expected 200'
+  expect(replay(`${printed}\r\nnext`, 10, 6)).toEqual([
+    'src/login.',
+    'spec.ts:42',
+    ' expected',
+    '200',
+    'next',
+  ])
+  expect(output(`${printed}\r\nnext`, 10, 6)).toEqual({ lines: [printed, 'next'], rows: 5 })
+  // A row that is exactly full and then ends is its own line.
+  expect(output('1234567890\r\nnext', 10, 6).lines).toEqual(['1234567890', 'next'])
+  // Wide characters that do not fit the last cell wrap whole.
+  expect(output('123你好', 4, 3).lines).toEqual(['123你好'])
+})
+
+it('joins wrapped rows across the scrolled history and counts the rows they came from', () => {
+  const lines = ['first line is long', 'second', 'third line is long too']
+  expect(output(lines.join('\r\n'), 8, 2, 100)).toEqual({ lines, rows: 7 })
+  // Without history only the visible rows remain: the tail of the last line.
+  expect(output(lines.join('\r\n'), 8, 2)).toEqual({ lines: ['ne is long too'], rows: 2 })
+})
+
+it('starts a new line on a row that was erased, and keeps a drawn screen as rows', () => {
+  expect(output('abcdefghij1234\x1b[2K\rnew', 10, 4).lines).toEqual(['abcdefghij', 'new'])
+  expect(output('abcdefghij1234\x1b[H\x1b[Jnew', 10, 4).lines).toEqual(['new'])
+  expect(output('\x1b[?1049habcdefghij1234', 10, 4, 0, 'alternate').lines).toEqual([
+    'abcdefghij',
+    '1234',
+  ])
+})
+
+it('joins the wrapped lines of a real presentation-session serialization', async () => {
+  const session = new TerminalPresentationSession({ sessionId: 'fixture', cols: 20, rows: 4 })
+  try {
+    const url = 'Dev server running at http://127.0.0.1:5173/'
+    await session.applyOutput(1, `$ npm run dev\r\n${url}\r\n${'x'.repeat(45)}\r\nready\r\n$ `)
+    const snapshot = await session.snapshot()
+    expect(replayScreen(snapshot, 100)).toContain('Dev server running a')
+    expect(replayOutput(snapshot, 100).lines).toEqual([
+      '$ npm run dev',
+      url,
+      'x'.repeat(45),
+      'ready',
+      '$',
+    ])
+  } finally {
+    session.dispose()
+  }
+})
+
 it('scrolls LF at the bottom but cursor positioning never scrolls', () => {
   expect(replay('one\r\ntwo\r\nthree', 10, 2)).toEqual(['two', 'three'])
   expect(replay('a\x1b[999Bb', 10, 2)).toEqual(['a', ' b'])

@@ -76,9 +76,38 @@ const SESSION_GRANT_CONSTRAINTS = {
   'agent.reload': {
     access: 'constrained',
     reason:
-      'reload only agents your own creation tree started (any agent at the Operator level); your own agent only with includingSelf',
+      'reload only agents your own creation tree started (any agent at the Operator level, or from a terminal the user opened); your own agent only with includingSelf',
     rejectedFields: {},
     // The lineage check needs the durable creation records, so the handler enforces it.
+    check: () => {},
+  },
+  'node.delete': {
+    access: 'constrained',
+    reason:
+      'closing a window ends its running session only when your own creation tree started it (any at the Operator level, or from a terminal the user opened); your own node only with includingSelf',
+    rejectedFields: {},
+    // The lineage and live-session checks need durable records, so the use case enforces them.
+    check: () => {},
+  },
+  'space.archive': {
+    access: 'constrained',
+    reason:
+      'archiving ends running sessions only when your own creation tree started them (any at the Operator level, or from a terminal the user opened); a Space holding your own node only with includingSelf',
+    rejectedFields: {},
+    check: () => {},
+  },
+  'session.stopNode': {
+    access: 'constrained',
+    reason:
+      'stop only sessions your own creation tree started (any session at the Operator level, or from a terminal the user opened)',
+    rejectedFields: {},
+    check: () => {},
+  },
+  'session.kill': {
+    access: 'constrained',
+    reason:
+      'stop only sessions your own creation tree started (any session at the Operator level, or from a terminal the user opened)',
+    rejectedFields: {},
     check: () => {},
   },
   'node.create': {

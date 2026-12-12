@@ -156,6 +156,77 @@ describe('space update --grow grows each side as far as it can', () => {
     expect(grown.space.rect).toEqual({ x: 2424, y: -100, width: 1200, height: 1000 })
   })
 
+  /** Root Spaces P (0,0,1000,1000) and S (1030,0,500,500); child C fills P (12 padding). */
+  function nested() {
+    const w = fixture().workspace()
+    w.nodes = []
+    w.spaces = [
+      {
+        ...w.spaces[0],
+        id: 'p',
+        name: 'P',
+        nodeIds: [],
+        rect: { x: 0, y: 0, width: 1000, height: 1000 },
+      },
+      {
+        ...w.spaces[0],
+        id: 's',
+        name: 'S',
+        nodeIds: [],
+        rect: { x: 1030, y: 0, width: 500, height: 500 },
+      },
+      {
+        ...w.spaces[0],
+        id: 'c',
+        name: 'C',
+        parentSpaceId: 'p',
+        nodeIds: [],
+        rect: { x: 12, y: 12, width: 976, height: 976 },
+      },
+    ]
+    return w
+  }
+
+  it('grow a full child next to the parent’s sibling → grow_limited, P does not overlap S', () => {
+    const plan = planSpaceUpdate(nested(), { spaceId: 'c', grow: 100 })
+    expect(plan.grown).toEqual({ left: 100, top: 100, right: 6, bottom: 100 })
+    expect(plan.growLimitedBy).toEqual([{ side: 'right', kind: 'space', id: 's', name: 'S' }])
+    expect(plan.warnings).toEqual(['grow_limited'])
+    const p = plan.workspace.spaces.find(space => space.id === 'p')!.rect!
+    expect(p.x + p.width).toBe(1006)
+  })
+
+  it('limits a grandchild by a root node its grandparent would cover', () => {
+    const w = nested()
+    w.spaces.push({
+      ...w.spaces[2],
+      id: 'g',
+      name: 'G',
+      parentSpaceId: 'c',
+      rect: { x: 24, y: 24, width: 952, height: 952 },
+    })
+    w.spaces = w.spaces.filter(space => space.id !== 's')
+    w.nodes.push({ ...note('loose', 1050, 300), title: 'Loose' })
+    const plan = planSpaceUpdate(w, { spaceId: 'g', grow: 100 })
+    // P may reach 1050 - 24 = 1026; G's edge stays 2 * 12 inside it.
+    expect(plan.grown!.right).toBe(26)
+    expect(plan.growLimitedBy).toEqual([
+      { side: 'right', kind: 'node', id: 'loose', name: 'Loose' },
+    ])
+    expect(plan.warnings).toEqual(['grow_limited'])
+  })
+
+  it('never suggests --near an ancestor of the Space, nor a Space at another level', () => {
+    let next: string[] = []
+    try {
+      planSpaceUpdate(nested(), { spaceId: 'c', frame: { width: 1100 } })
+    } catch (caught) {
+      next = (caught as { details: { next: string[] } }).details.next
+    }
+    expect(next.length).toBeGreaterThan(0)
+    expect(next).toEqual(['opencove space update --space c --width 1100 --allow-overlap'])
+  })
+
   it('puts --allow-overlap last, and only when a sibling Space blocks', () => {
     const f = fixture()
     const w = f.workspace()
@@ -236,10 +307,8 @@ describe('layout refusals name things the way the canvas does', () => {
       'The requested position puts node "Progress" inside Space "Review", but it belongs to the root canvas. Coordinates never change membership; --allow-overlap does not apply. Nothing was changed.',
     )
     expect(error.details).toMatchObject({ spaceId: 'other', nodeId: 'r1', destinationId: null })
-    expect(error.details.next).toEqual([
-      'opencove node move --node r1 --to other',
-      'opencove node move --node r1 --root-canvas',
-    ])
+    // r1 is already on the root canvas: moving it there would be a no-op, so it is not offered.
+    expect(error.details.next).toEqual(['opencove node move --node r1 --to other'])
   })
 
   it('outside_destination: names the Space only', async () => {

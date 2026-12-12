@@ -2,6 +2,7 @@ import type { UpdateSpaceResult } from '../../../shared/contracts/dto/spaceUpdat
 import { defineCommand } from '../core/command'
 import { usage } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
+import { frameNotice } from './nodeFrame'
 import { allowOverlapOption, geometryOptions, requestedFrame } from './nodeGeometry'
 import { LABEL_COLORS } from '../../../shared/types/labelColor'
 
@@ -9,11 +10,11 @@ const frameFields = ['x', 'y', 'width', 'height'] as const
 
 export const spaceUpdateCommand = defineCommand({
   path: ['space', 'update'],
-  summary: 'Rename, recolor or resize a space',
+  summary: 'Rename, recolor or resize a Space without moving what is in it',
   usage:
     '--space <selector> [--name <text>] [--color <label|none>] [--x|--y|--width|--height <n> | --grow <n>] [--dry-run]',
   description:
-    'Changes the boundary without moving any member node or child space: requested x and y may also be adjusted to keep contents inside; ancestors grow. A new sibling overlap is refused (layout.would_overlap) unless --allow-overlap; covering a non-member node always is. --grow stops each side short of both (grow_limited, grown); a space also grows by itself as nodes are added. To move a space together with its contents, use opencove space move.',
+    'Changes the frame without moving any member node or child space: it is kept around them (requested x and y may also be adjusted); it grows by itself to fit what moves in, as do its ancestors. Covering a node that is not a member is refused. --grow stops short of a sibling or a node (grow_limited). To move a space together with its contents, use opencove space move.',
   connect: true,
   operation: 'space.update',
   options: {
@@ -22,33 +23,32 @@ export const spaceUpdateCommand = defineCommand({
       valueName: 'selector',
       required: true,
       defaultSelf: false,
-      description: 'Select the space',
+      description: 'Space to change',
     },
     name: {
       type: 'string',
       valueName: 'text',
-      description: 'Set a nonblank name',
+      description: 'New name',
     },
     color: {
       type: 'string',
       valueName: 'label|none',
       choices: [...LABEL_COLORS, 'none'],
-      description: 'Set the label color, or none to clear it',
+      description: 'Label color, or none to clear it',
     },
     ...geometryOptions,
     frame: {
       type: 'json',
       valueName: 'json',
-      description:
-        'Set x, y, width and height as one JSON object; prefer --x, --y, --width, --height',
+      description: '--x --y --width --height as one JSON object',
     },
     grow: {
       type: 'number',
       valueName: 'n',
-      description: 'Move each side out by up to n',
+      description: 'Move each side out by up to n canvas units',
     },
     'allow-overlap': allowOverlapOption,
-    'dry-run': { type: 'boolean', description: 'Report without saving' },
+    'dry-run': { type: 'boolean', description: 'Report what would change without writing' },
   },
   render: declaredOutput(
     [
@@ -76,9 +76,9 @@ export const spaceUpdateCommand = defineCommand({
     { id: 'space-123' },
   ),
   examples: [
-    'opencove space update --space @self --name "Review"',
-    'opencove space update --space "Review" --width 1200 --height 800',
-    'opencove space update --space "Review" --grow 100 --dry-run',
+    'opencove space update --space @self --name Review',
+    'opencove space update --space Review --width 1200 --height 800',
+    'opencove space update --space Review --grow 100 --dry-run',
   ],
   buildInput({ options: o }) {
     const frame = requestedFrame(o)
@@ -110,16 +110,19 @@ export const spaceUpdateCommand = defineCommand({
   },
   async execute(ctx) {
     const result = (await ctx.invoke('space.update', ctx.input)) as UpdateSpaceResult
+    const dryRun = ctx.options['dry-run'] === true
     if (result.frameAdjusted) {
-      ctx.io.stderr.write(
-        `Notice: space frame adjusted; applied frame: ${JSON.stringify(result.appliedFrame)}.\n`,
-      )
+      ctx.io.stderr.write(frameNotice('space', result.appliedFrame, dryRun))
     }
     if (result.growLimitedBy?.length) {
       const sides = result.growLimitedBy
         .map(item => `${item.side} ${result.grown?.[item.side]} (${item.kind} "${item.name}")`)
         .join(', ')
-      ctx.io.stderr.write(`Notice: --grow limited; grew ${sides}.\n`)
+      ctx.io.stderr.write(
+        dryRun
+          ? `Notice: dry run; --grow would be limited and would grow ${sides}. Nothing was changed.\n`
+          : `Notice: --grow limited; grew ${sides}.\n`,
+      )
     }
     return result
   },

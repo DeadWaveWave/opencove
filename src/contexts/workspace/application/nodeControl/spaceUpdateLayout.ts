@@ -12,9 +12,13 @@ import { getCollapsedNodeSize } from '../../domain/collapsedNodeGeometry'
 import { SPACE_NODE_PADDING } from '../../domain/workspaceSpaceLayout'
 import type { NodeControlWorkspace } from './nodeControlState'
 import { guardNodeLayout } from './nodeLayoutGuard'
-import { GROW_LIMITED_WARNING, growBlockedError, planSpaceGrow, sidesSum } from './spaceGrowLimits'
-
-const CHILD_PADDING = 12
+import {
+  CHILD_PADDING,
+  GROW_LIMITED_WARNING,
+  growBlockedError,
+  planSpaceGrow,
+  sidesSum,
+} from './spaceGrowLimits'
 
 function assertFiniteRect(rect: SpaceUpdateFrame): void {
   if (
@@ -120,6 +124,13 @@ export function planSpaceUpdate(workspace: NodeControlWorkspace, input: UpdateSp
     }
   }
   const after = { ...workspace, spaces }
+  // `--near` only a sibling of the Space: an ancestor already contains it, and a Space at another
+  // level is not where a move keeps it.
+  const siblingIds = new Set(
+    workspace.spaces
+      .filter(space => (space.parentSpaceId ?? null) === (target.parentSpaceId ?? null))
+      .map(space => space.id),
+  )
   const space = spaces.find(candidate => candidate.id === target.id)!
   const warnings: string[] = frame
     ? guardNodeLayout({
@@ -128,7 +139,12 @@ export function planSpaceUpdate(workspace: NodeControlWorkspace, input: UpdateSp
         // Every frame value is the caller's: a boundary update has no automatic placement.
         explicit: true,
         allowOverlap: input.allowOverlap,
-        next: spaceIds => spaceUpdateOverlapNext(target.id, input, spaceIds),
+        next: spaceIds =>
+          spaceUpdateOverlapNext(
+            target.id,
+            input,
+            spaceIds.filter(id => siblingIds.has(id)),
+          ),
       })
     : []
   const limited = growth && growth.limitedBy.length > 0

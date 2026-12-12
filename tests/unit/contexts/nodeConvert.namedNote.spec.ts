@@ -17,6 +17,7 @@ it('a note created with a title keeps that title when it becomes a task', async 
     runtime: { launchAgent: vi.fn(), spawnTerminal: vi.fn(), killSession: vi.fn() },
     locatorDeps: {
       listMounts: async () => [],
+      caller: { operationId: 'node.create', authority: null },
       listEndpoints: async () => [
         {
           endpointId: 'local',

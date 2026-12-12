@@ -55,7 +55,7 @@ it.each([
     args: ['node', 'create', 'note', '--space', 's'],
     fields: 'node.id',
     value: { revision: 4, node: { id: 'n', title: 'N' } },
-    expected: { revision: 4, node: { id: 'n' } },
+    expected: { changed: true, revision: 4, node: { id: 'n' } },
   },
   {
     args: ['node', 'update', 'note', '--node', 'n', '--text', 'hi'],

@@ -1,5 +1,6 @@
 import { createAppError } from '../../../../shared/errors/appError'
 import type { PushedBystander } from '../../../../shared/contracts/dto/workspaceBootstrap'
+import { shellWord } from '../../../../shared/utils/shellWord'
 import { planCreateSpacePushAway } from '../../domain/spaceCreatePushAway'
 import { computeSpaceRectFromNodes } from '../../domain/workspaceSpaceLayout'
 import { planNodeMove } from './nodeControlMove'
@@ -83,7 +84,7 @@ export function planSpaceGroup(options: {
   const { workspace: after, pushed } = pushAwayFromNewSpace(grouped, space.id)
   state = replaceNodeControlWorkspace(state, after)
   const command = [
-    `opencove space create --name ${JSON.stringify(space.name)}`,
+    `opencove space create --name ${shellWord(space.name)}`,
     ...nodeIds.map(id => `--move ${id}`),
   ].join(' ')
   const warnings = guardNodeLayout({

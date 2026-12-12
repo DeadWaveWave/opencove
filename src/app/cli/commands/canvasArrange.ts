@@ -4,10 +4,10 @@ import { declaredOutput } from './declaredOutput'
 
 export const canvasArrangeCommand = defineCommand({
   path: ['canvas', 'arrange'],
-  summary: "Tidy a project's canvas or one space, like Arrange in OpenCove",
+  summary: "Tidy a project's canvas or one Space, like Arrange in the app",
   usage: '[--space <selector>] [--project <selector>] [--dry-run]',
   description:
-    'Runs the layout of Arrange in OpenCove. Without --space, spaces move as blocks and loose windows are packed below them; with --space, only that space’s windows move and the space fits around them. Windows snap to standard sizes unless "Preserve window sizes" is on. Space membership never changes.',
+    'Moves windows at once; --dry-run previews the moves. Without --space, Spaces move as blocks and loose windows are packed below them; with --space only its windows move and it fits around them. Windows snap to standard sizes unless "Preserve window sizes" is on; membership never changes.',
   connect: true,
   operation: 'canvas.arrange',
   requireOperationDiscovery: true,
@@ -16,7 +16,7 @@ export const canvasArrangeCommand = defineCommand({
       type: 'string',
       valueName: 'selector',
       defaultSelf: false,
-      description: 'Arrange the windows inside this space instead of the root canvas',
+      description: 'Arrange inside this Space instead of the root canvas',
     },
     project: {
       type: 'string',
@@ -25,7 +25,7 @@ export const canvasArrangeCommand = defineCommand({
     },
     'dry-run': {
       type: 'boolean',
-      description: 'Report the planned moves without writing them',
+      description: 'Report what would change without writing',
     },
   },
   render: declaredOutput(
@@ -51,8 +51,8 @@ export const canvasArrangeCommand = defineCommand({
   ),
   examples: [
     'opencove canvas arrange',
-    'opencove canvas arrange --space "Review"',
-    'opencove canvas arrange --project project-123 --dry-run',
+    'opencove canvas arrange --dry-run',
+    'opencove canvas arrange --space Review',
   ],
   buildInput({ options: o }) {
     if (o.space === undefined && o.project === undefined) {

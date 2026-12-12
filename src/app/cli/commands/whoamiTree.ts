@@ -82,12 +82,18 @@ type TreeIdentity = CallerIdentity & {
   }
 }
 
+/** The command that closes a window holding a slot in the tree, per kind: its own stop verb. */
+const STOP_COMMAND: Record<string, string | undefined> = {
+  agent: 'opencove agent stop',
+  terminal: 'opencove terminal stop',
+}
+
+/** One complete command that frees the occupant's slot: its own kind's stop verb. */
 function treeRecoveryCommand(row: NonNullable<TreeIdentity['tree']>['occupants'][number]) {
-  const command = row.actions.map(action => action.command).join('; ')
-  if (row.kind !== 'terminal') {
-    return command
-  }
-  return `opencove node get --node ${shellWord(row.nodeId)} --fields sessionId; then opencove session kill --session <sessionId>`
+  const stop = STOP_COMMAND[row.kind]
+  return stop
+    ? `${stop} --node ${shellWord(row.nodeId)}`
+    : row.actions.map(action => action.command).join('; ')
 }
 
 export function whoamiTreeText(value: unknown, context: TextOutputContext) {

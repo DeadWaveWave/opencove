@@ -2,6 +2,7 @@ import { assertNodeRuntimeBindingCurrent } from '../managedClaudeCompatibility'
 import { registerOperation } from '../registerOperation'
 import { terminalSendOperation } from '../../../../shared/contracts/controlSurface/operations/domains/terminal'
 import { createAppError } from '../../../../shared/errors/appError'
+import { grantTargetRefusal } from '../../../../shared/errors/grantTargetRefusal'
 import { normalizePersistedAppState } from '../../../../platform/persistence/sqlite/normalize'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
 import {
@@ -12,6 +13,7 @@ import {
 import { decideTerminalSend, type TerminalSendRefusal } from '../../../../contexts/terminal/domain'
 import type { ControlSurface } from '../controlSurface'
 import type { PtyStreamHub } from '../ptyStream/ptyStreamHub'
+import { observeSessionAgent, sessionAgentHosting } from '../sessionAgentHosting'
 
 const MAX_REMEMBERED_COMMANDS = 512
 
@@ -58,18 +60,12 @@ export function createTerminalRunRegistry(hub: Pick<TerminalHub, 'observeSession
 }
 
 function hostsObservedAgent(hub: TerminalHub, sessionId: string): boolean {
-  const run = hub.observeAgentState(sessionId)
-  if (run && run.state !== 'exited') {
-    return true
-  }
-  return hub
-    .listTerminalAgentActivityMetadata()
-    .entries.some(entry => entry.sessionId === sessionId)
+  return sessionAgentHosting(observeSessionAgent(hub, sessionId)) === 'agent'
 }
 
 const REFUSALS: Record<
-  TerminalSendRefusal,
-  { code: 'node.unsupported_operation' | 'common.forbidden' | 'session.not_found'; text: string }
+  Exclude<TerminalSendRefusal, 'not_created_by_caller'>,
+  { code: 'node.unsupported_operation' | 'session.not_found'; text: string }
 > = {
   not_terminal: {
     code: 'node.unsupported_operation',
@@ -83,22 +79,17 @@ const REFUSALS: Record<
     code: 'session.not_found',
     text: 'This terminal has no running session, so there is nothing to type into. Inspect it with opencove terminal get --node <id>.',
   },
-  not_created_by_caller: {
-    code: 'common.forbidden',
-    text: 'You can type only into terminals that you or agents you started created. Ask the user to type into this terminal in OpenCove.',
-  },
 }
 
 function refuse(reason: TerminalSendRefusal): never {
+  if (reason === 'not_created_by_caller') {
+    // Whose terminal it is: the shared target-refusal family (a fact as hint, no alternative).
+    throw grantTargetRefusal('type_terminal', 'terminal.send', { refusal: reason })
+  }
   const refusal = REFUSALS[reason]
   throw createAppError(refusal.code, {
     debugMessage: refusal.text,
-    // `operation_denied` lets clients show the message of an authority refusal as written.
-    details: {
-      reason: refusal.code === 'common.forbidden' ? 'operation_denied' : reason,
-      refusal: reason,
-      message: refusal.text,
-    },
+    details: { reason, refusal: reason, message: refusal.text },
   })
 }
 

@@ -76,7 +76,7 @@ export const worktreeRenameBranchCommand = defineCommand({
   path: ['worktree', 'rename-branch'],
   summary: 'Rename the branch of a Space’s worktree',
   description:
-    'Does what Rename branch in the Space header does: renames the branch checked out in the Space’s own worktree; nothing else changes. The repository’s main folder and a detached head are refused.',
+    'Like Rename branch in the Space header: renames the branch of the Space’s own worktree and nothing else. The repository’s main folder and a detached head are refused.',
   connect: true,
   mutation: true,
   operation: 'gitWorktree.renameBranch',

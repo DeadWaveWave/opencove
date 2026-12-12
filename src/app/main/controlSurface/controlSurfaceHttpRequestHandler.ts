@@ -29,6 +29,7 @@ import { tryResolveWebUiResponse } from './webUiAssets'
 import type { WebSessionManager } from './http/webSessionManager'
 import { readJsonBody, sendJson } from './http/httpJson'
 import { resolveRequestAuth, type RequestAuth } from './http/requestAuth'
+import { responseForCaller } from './http/sessionGrantResultRedaction'
 import { type SyncEventPayload } from './http/syncSse'
 import { tryHandleWebAuthRoutes } from './http/webAuthRoutes'
 import { gateWebUiEntrypoint } from './http/webUiEntryGate'
@@ -452,8 +453,10 @@ export function createControlSurfaceHttpRequestHandler(
       } finally {
         caller.dispose()
       }
-      recordGrantActivity(deps, requestAuth, request, result, titles)
-      sendJson(res, 200, result)
+      // The one place a result leaves to its caller: a grant never reads a provider resume id.
+      const sent = responseForCaller(requestAuth, request.id, result)
+      recordGrantActivity(deps, requestAuth, request, sent, titles)
+      sendJson(res, 200, sent)
     } catch (error) {
       sendJson(res, 400, {
         __opencoveControlEnvelope: true,

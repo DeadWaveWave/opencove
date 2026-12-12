@@ -23,6 +23,7 @@ describe('node.move', () => {
       projectId: 'project',
       spaceId: 'other',
       nodes: [{ id: 'n1', fromSpaceId: 'space', spaceId: 'other', changed: true }],
+      pushed: [],
       warnings: [],
     })
     expect(Object.keys(result)).toEqual([
@@ -33,6 +34,7 @@ describe('node.move', () => {
       'spaceId',
       'nodes',
       'spaces',
+      'pushed',
       'warnings',
     ])
     expect(w.spaces.map(space => space.nodeIds)).toEqual([[], ['n2', 'n1'], []])

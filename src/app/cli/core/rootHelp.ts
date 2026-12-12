@@ -1,4 +1,4 @@
-import { exitLine, helpTopics } from './helpTopics'
+import { GUIDES, exitLine, helpTopics } from './helpTopics'
 
 const topicLine = Object.entries(helpTopics)
   .map(([name, topic]) => `${name} (${topic.purpose})`)
@@ -27,7 +27,7 @@ Arrange the canvas
 
 Run things
   terminal run "<command>" --wait    Run in a visible terminal; returns the exit code
-  terminal list|get|read|wait|send|stop      worktree list|create|archive
+  terminal list|get|read|wait|send|stop      worktree list|create|rename-branch|archive
   website list|get|update|navigate|reload|back|forward|stop
 
 Work with agents
@@ -41,7 +41,7 @@ Advanced: api, events, fs, session, pty, mount, endpoint, worker, runtime, ping,
 
 Help      opencove help <command…>   or   opencove help <topic>
 Topics    ${topicLine}
-Guides    opencove help canvas | coordinate | wait | read | access | events
+Guides    opencove skill ${GUIDES.join(' | ')}
 Targets   --node/--space/--project take @self, @parent, an ID, an exact name, or a 6+ character ID prefix
 Output    JSON on stdout (--json is accepted); errors on stderr with "next": commands you can run as written
 Exit      ${exitLine}

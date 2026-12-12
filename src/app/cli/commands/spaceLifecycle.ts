@@ -111,7 +111,7 @@ export const spaceMoveCommand = defineCommand({
   usage:
     '--space <selector> [--x <n> --y <n> | --by <dx,dy> | --near <space or node>] [--to <space> | --root-canvas] [--allow-overlap] [--dry-run]',
   description:
-    'Moves the space boundary, its member nodes and the spaces inside it by the same offset; membership and running sessions are unchanged. Place it at --x/--y, shift it --by dx,dy, or put it next to a space or node with --near (@self means your node). --to nests it in another space and --root-canvas makes it top-level; a space cannot move into itself or a space inside it, and the new parent grows to contain it. Explicit coordinates (--x/--y, --by) that newly overlap a sibling space are refused (layout.would_overlap) unless --allow-overlap is given; --near and a plain --to/--root-canvas place it automatically (an un-nested space lands beside its former parent) and only warn (space_overlap). Returns {changed, revision, rect, previousRect, delta, parentSpaceId, movedSpaceIds, movedNodeIds, resizedSpaceIds, warnings}.',
+    'Everything inside moves by the same offset; membership and running sessions are unchanged. With --to the new parent grows to fit it; a Space cannot move into itself or a Space inside it. --near, --to and --root-canvas alone place it automatically (an un-nested Space lands beside its old parent).',
   connect: true,
   operation: 'space.move',
   requireOperationDiscovery: true,
@@ -121,15 +121,15 @@ export const spaceMoveCommand = defineCommand({
       valueName: 'selector',
       required: true,
       defaultSelf: false,
-      description: 'Select the space to move',
+      description: 'Space to move',
     },
-    x: { type: 'number', valueName: 'n', description: 'New left edge of the space' },
-    y: { type: 'number', valueName: 'n', description: 'New top edge of the space' },
+    x: { type: 'number', valueName: 'n', description: 'New left edge' },
+    y: { type: 'number', valueName: 'n', description: 'New top edge' },
     by: { type: 'string', valueName: 'dx,dy', description: 'Shift by an offset, e.g. 200,-50' },
     near: {
       type: 'string',
       valueName: 'selector',
-      description: 'Place next to a space or node; @self is your node',
+      description: 'Place next to this Space or node',
     },
     to: {
       type: 'string',
@@ -137,17 +137,17 @@ export const spaceMoveCommand = defineCommand({
       // Resolved like node move --to: after the Space it receives, before buildInput.
       selector: 'space',
       conflicts: ['root-canvas'],
-      description: 'Nest inside this space',
+      description: 'Destination Space (nest inside it)',
     },
     'root-canvas': {
       type: 'boolean',
-      description: 'Make the space top-level on the root canvas',
+      description: 'Destination: the root canvas (top-level)',
     },
     'allow-overlap': {
       type: 'boolean',
-      description: 'Accept a result that newly overlaps a sibling space',
+      description: 'Allow overlapping a sibling Space, never a node',
     },
-    'dry-run': { type: 'boolean', description: 'Report the move without saving it' },
+    'dry-run': { type: 'boolean', description: 'Report what would change without writing' },
   },
   render: declaredOutput(
     [
@@ -170,10 +170,10 @@ export const spaceMoveCommand = defineCommand({
     { changed: true },
   ),
   examples: [
-    'opencove space move --space "Review" --by 400,0',
-    'opencove space move --space "Review" --near "Planning"',
-    'opencove space move --space "Review" --to "Sprint" --dry-run',
-    'opencove space move --space space-123 --root-canvas --x 0 --y 1200',
+    'opencove space move --space Review --by 400,0',
+    'opencove space move --space Review --near Progress',
+    'opencove space move --space Review --to Sprint --dry-run',
+    'opencove space move --space space-123 --root-canvas',
   ],
   buildInput: moveInput,
   async execute(ctx) {
@@ -199,11 +199,11 @@ export const spaceMoveCommand = defineCommand({
 
 export const spaceArchiveCommand = defineCommand({
   path: ['space', 'archive'],
-  summary: 'Archive a space and everything inside it',
+  summary: 'Archive a Space and everything inside it, as Archive in the app does',
   usage:
     '--space <selector> [--dry-run] [--delete-worktree] [--delete-branch] [--discard-uncommitted] [--including-self]',
   description:
-    'The same as Archive in OpenCove: stops the sessions of every node in the space and the spaces inside it, removes those nodes and spaces from the canvas, and saves an archive record you can review in OpenCove. Archived spaces cannot be restored. Git worktrees and branches are kept unless --delete-worktree / --delete-branch are given; deleting work with uncommitted changes or an unmerged branch is refused unless --discard-uncommitted is given. A space that contains your own node is refused unless --including-self is given. Run with --dry-run first: it lists the spaces, nodes, sessions and worktrees in scope, what would be lost and which flags a real run needs, and changes nothing.',
+    'Archives at once; --dry-run first lists the Spaces, nodes, sessions and worktrees in scope, what would be lost and which flags the real run needs. Every session inside stops and the nodes leave the canvas; the record can be reviewed in the app but not restored. Worktrees and branches stay unless --delete-worktree / --delete-branch.',
   connect: true,
   mutation: true,
   operation: 'space.archive',
@@ -214,12 +214,12 @@ export const spaceArchiveCommand = defineCommand({
       valueName: 'selector',
       required: true,
       defaultSelf: false,
-      description: 'Select the space to archive',
+      description: 'Space to archive',
     },
-    'dry-run': { type: 'boolean', description: 'List the scope without changing anything' },
+    'dry-run': { type: 'boolean', description: 'Report what would change without writing' },
     'delete-worktree': {
       type: 'boolean',
-      description: 'Also remove the Git worktrees of spaces in scope',
+      description: 'Also remove the Git worktrees of Spaces in scope',
     },
     'delete-branch': {
       type: 'boolean',
@@ -227,11 +227,11 @@ export const spaceArchiveCommand = defineCommand({
     },
     'discard-uncommitted': {
       type: 'boolean',
-      description: 'Allow deletion to destroy uncommitted changes or unmerged branches',
+      description: 'Allow losing uncommitted changes or unmerged branches',
     },
     'including-self': {
       type: 'boolean',
-      description: 'Allow archiving the space that contains your own node',
+      description: 'Allow it to include your own node (ends your session)',
     },
   },
   render: declaredOutput(
@@ -256,8 +256,8 @@ export const spaceArchiveCommand = defineCommand({
     { changed: true },
   ),
   examples: [
-    'opencove space archive --space "Review" --dry-run',
-    'opencove space archive --space "Review"',
+    'opencove space archive --space Review --dry-run',
+    'opencove space archive --space Review',
     'opencove space archive --space space-123 --delete-worktree --delete-branch',
   ],
   buildInput({ options: o }) {

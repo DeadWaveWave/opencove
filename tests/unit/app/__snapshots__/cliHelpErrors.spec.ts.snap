@@ -2,29 +2,28 @@
 
 exports[`documents named-window commands offline: "agent" 1`] = `
 "Usage: opencove agent stop [options]
-Close an agent window
+Close agent windows; their sessions end and are not resumed
 
 Examples:
-  opencove agent stop --node "Lead"
+  opencove agent stop --node Lead
+  opencove agent stop --node node-123 --node node-456
   opencove agent stop --spawned-by @self --all --dry-run
 
 Options:
-  --node <selector>        Select an agent; repeat for several
+  --node <selector>        Agent to close; repeat for several
   --state <state>          Only agents in this state: running|standby|waiting|restoring|exited|failed|stopped
-  --title <text>           Only these exact titles (repeatable)
-  --spawned-by <selector>  Only ones this node created
-  --root-canvas            Only the root canvas
-  --all                    Confirm: every match in scope
-  --dry-run                Report without closing
-  --including-self         Allow closing your own agent window
-  --space <selector>       Only match nodes in this Space, even by full ID
-  --project <selector>     Narrow target lookup to a project
+  --title <text>           Exact title, any case; repeat for any of several
+  --spawned-by <selector>  Only nodes this node created directly
+  --root-canvas            Only nodes outside every Space
+  --all                    Confirm a filter: every match in scope
+  --dry-run                Report what would change without writing
+  --including-self         Allow it to include your own node (ends your session)
+  --space <selector>       Only match in this Space
+  --project <selector>     Look up in this project
 
-Close an agent window, the same as Close in the app: the node and its process end and the next start does not resume it. Its replies stay readable by full node ID for 30 days each (opencove agent read --node <id>). Terminals are refused: closing a terminal also ends its shell, so run opencove node delete --node <id> to do that on purpose.
+Closes the window, the same as Close in the app; an exited agent is closed too. Terminals are refused: terminal stop ends one. A linked task in progress goes back to todo (task in the result). Replies stay readable by full node ID for 30 days. Close only agents you started or were asked to.
 
-task is the linked task after the close ({id, title, status}: one in progress goes back to todo) or null. An exited agent is closed too. An unconfirmed process stop: stderr notice, exit 0. Several agents (repeat --node, or filters with --all, in your Space) close in one write, one row each. Close only agents you started or were asked to.
-
-Result: {changed, nodeId, sessionId, closed, runtimeCleanup, task}
+Result: {changed, nodeId, sessionId, closed, runtimeCleanup, session, task, dryRun, requiresIncludingSelf}
 
 More: opencove help selectors | output | dry-run | errors | options
 "
@@ -35,23 +34,23 @@ exports[`documents named-window commands offline: "node" 1`] = `
 Update an agent node
 
 Examples:
-  opencove node update agent --node node-123 --title "Lead"
-  opencove node update agent --node node-123 --title "Release review" --pretty
+  opencove node update agent node-123 --title Reviewer
+  opencove node update agent Reviewer --width 600 --height 800
 
 Options:
-  --node <selector>     Select a canvas node by its ID (required)
+  --node <selector>     Target node (required)
   --title <text>        Set a fixed window name; omit on creation to keep automatic titles
-  --frame <json>        Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; agent: width 400–720, height 520–1040; inspect appliedFrame and frameAdjusted for the actual applied size
-  --x <n>               Set the canvas x coordinate
-  --y <n>               Set the canvas y coordinate
-  --width <n>           Set the width in canvas units
-  --height <n>          Set the height in canvas units
-  --allow-overlap       Accept explicit coordinates that make two sibling Spaces overlap
-  --color <color>       Label color: gray|red|orange|yellow|green|blue|purple, none (no color) or auto (follow the Space)
-  --space <selector>    Only match nodes in this Space, even by full ID
-  --project <selector>  Narrow target lookup to a project
+  --frame <json>        x, y, width, height as JSON; agent: width 400–720, height 520–1040
+  --x <n>               Canvas x
+  --y <n>               Canvas y
+  --width <n>           Width in canvas units
+  --height <n>          Height in canvas units
+  --allow-overlap       Allow overlapping a sibling Space, never a node
+  --color <color>       Label color, none, or auto (follow the Space)
+  --space <selector>    Only match in this Space
+  --project <selector>  Look up in this project
 
-Rename this window and keep its name when the agent session changes. The name is saved as provided, with surrounding whitespace removed. Use --x, --y, --width and --height to also move or resize it within its Space.
+The title stays when the session changes.
 
 Result: {revision, node{id, kind, title, projectId, spaceId, frame, status, …, data{kind, provider, prompt, model, effectiveModel, executionDirectory, expectedDirectory, …}}}
 
@@ -64,23 +63,23 @@ exports[`documents named-window commands offline: "node" 2`] = `
 Update a terminal node
 
 Examples:
-  opencove node update terminal --node node-123 --title "Lead"
-  opencove node update terminal --node node-123 --title "Release review" --pretty
+  opencove node update terminal node-123 --title "Dev server"
+  opencove node update terminal "Dev server" --color green
 
 Options:
-  --node <selector>     Select a canvas node by its ID (required)
+  --node <selector>     Target node (required)
   --title <text>        Set a fixed window name; omit on creation to keep automatic titles
-  --frame <json>        Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; terminal: width 400–720, height 260–520; inspect appliedFrame and frameAdjusted for the actual applied size
-  --x <n>               Set the canvas x coordinate
-  --y <n>               Set the canvas y coordinate
-  --width <n>           Set the width in canvas units
-  --height <n>          Set the height in canvas units
-  --allow-overlap       Accept explicit coordinates that make two sibling Spaces overlap
-  --color <color>       Label color: gray|red|orange|yellow|green|blue|purple, none (no color) or auto (follow the Space)
-  --space <selector>    Only match nodes in this Space, even by full ID
-  --project <selector>  Narrow target lookup to a project
+  --frame <json>        x, y, width, height as JSON; terminal: width 400–720, height 260–520
+  --x <n>               Canvas x
+  --y <n>               Canvas y
+  --width <n>           Width in canvas units
+  --height <n>          Height in canvas units
+  --allow-overlap       Allow overlapping a sibling Space, never a node
+  --color <color>       Label color, none, or auto (follow the Space)
+  --space <selector>    Only match in this Space
+  --project <selector>  Look up in this project
 
-Rename this window and keep its name when the agent session changes. The name is saved as provided, with surrounding whitespace removed. Use --x, --y, --width and --height to also move or resize it within its Space.
+The title stays when the session changes.
 
 Result: {revision, node{id, kind, title, projectId, spaceId, frame, status, sessionId, exitCode, …, data{kind, profileId, runtimeKind, executionDirectory, expectedDirectory}}}
 
@@ -90,17 +89,17 @@ More: opencove help selectors | placement | output | errors | options
 
 exports[`documents named-window commands offline: "project" 1`] = `
 "Usage: opencove project add --path <dir> [options]
-Add a local directory as a project
+Add a local directory as a project (a person only)
 
 Examples:
-  opencove project add --path /workspace/app --name "App"
+  opencove project add --path /workspace/app --name App
 
 Options:
-  --path <dir>   Add this local directory (required)
-  --name <name>  Name a new project; defaults to the directory name
+  --path <dir>   Absolute directory to add (required)
+  --name <name>  Project name (default: the directory name)
   -q, --quiet    Print only the new ID
 
-The path must be an existing absolute local directory on the Worker. An existing project at the same path is reused with its saved name. Agents cannot add projects: ask the user to add the project in OpenCove.
+The path must be an existing absolute directory on the Worker; a project at the same path is reused. Agents cannot add projects: ask the user to add it in OpenCove.
 
 Result: {id, name, path, defaultSpace}
 
@@ -110,30 +109,28 @@ More: opencove help output | errors | options
 
 exports[`documents named-window commands offline: "space" 1`] = `
 "Usage: opencove space create --name <name> [--project <selector>] [--directory <path>] [--move <selector>]... [--allow-overlap] [--dry-run] | --name <name> --in <selector> [--frame <json>] [--move <selector>]... [--dry-run]
-Create a top-level or child space
+Create a Space, optionally around existing nodes or inside another Space
 
 Examples:
-  opencove space create --name "Review"
-  opencove space create --name "Migration" --project project-123 --directory /workspace/migration
-  opencove space create --name "Review notes" --in @self --move "Brief" --move "Checklist"
-  opencove space create --name "Group" --move node-123 --move node-456
+  opencove space create --name Review
+  opencove space create --name Review --move node-123 --move node-456 --dry-run
+  opencove space create --name Notes --in @self --move Progress
+  opencove space create --name Migration --directory /workspace/app/migration -q
 
 Options:
-  --name <name>         Name the new space (required)
-  --project <selector>  Select the project, or narrow the parent lookup
-  --directory <path>    Set a top-level space’s working directory
-  --in <selector>       Create inside a parent space; accepts @self, an exact ID, exact name or unique ID prefix (6+ characters)
-  --frame <json>        Set the child boundary: {"x":0,"y":0,"width":420,"height":300}; requires --in
-  --move <selector>     Make a node a member; repeat for more nodes. With --in it must belong to that parent
-  --allow-overlap       Accept a top-level wrap that overlaps a sibling space
-  --dry-run             Report the rectangle and membership changes without saving
+  --name <name>         Name of the new Space (required)
+  --project <selector>  Target project (default: yours), or narrow the --in lookup
+  --directory <path>    Working directory of a top-level Space
+  --in <selector>       Create inside this Space
+  --frame <json>        Child boundary {"x","y","width","height"} (default: fits --move); with --in
+  --move <selector>     Node to put inside; repeat for several
+  --allow-overlap       Allow wrapping that overlaps a sibling Space
+  --dry-run             Report what would change without writing
   -q, --quiet           Print only the new ID
 
-Top-level spaces use your terminal node’s current project unless --project is given; outside OpenCove, supply --project. Placement is automatic. With --move, the new space groups those nodes like Create Space in OpenCove: root-canvas nodes are wrapped where they are, nodes in other spaces are moved in (movedNodeIds); spaces and nodes in the way are pushed aside (pushed). A dry run reports the same without an id. --directory must be an existing absolute local directory within the project’s default mount; symlinks cannot escape that mount. Omit it to use the mount root.
+Placement is automatic. With --move it works like Create Space in the app: root-canvas nodes are wrapped where they are, nodes in other Spaces are moved in, and what is in the way is pushed aside (pushed). --directory must be an existing absolute directory inside the project folder (default: the folder itself). With --in the child inherits the parent directory, fits inside the parent (which grows as needed) and --move takes only members of that parent.
 
-With --in, create a child space in the selected parent and inherit its directory. --move selects direct members of that parent. Without --frame, the boundary encloses the moved nodes, or defaults to 420×300 at the parent’s center. The server fits the boundary inside the parent, preserves room for moved nodes, and grows ancestors when needed. The result reports rect as {x,y,width,height} in canvas coordinates.
-
-Result: {id, name, projectId, parentSpaceId, rect, directoryPath, movedNodeIds, wrappedNodeIds, pushed, dryRun, warnings}
+Result: {id, changed, name, projectId, parentSpaceId, rect, directoryPath, movedNodeIds, wrappedNodeIds, pushed, dryRun, warnings}
 
 More: opencove help selectors | output | dry-run | errors | options
 "
@@ -141,28 +138,28 @@ More: opencove help selectors | output | dry-run | errors | options
 
 exports[`documents named-window commands offline: "space" 2`] = `
 "Usage: opencove space update --space <selector> [--name <text>] [--color <label|none>] [--x|--y|--width|--height <n> | --grow <n>] [--dry-run]
-Rename, recolor or resize a space
+Rename, recolor or resize a Space without moving what is in it
 
 Examples:
-  opencove space update --space @self --name "Review"
-  opencove space update --space "Review" --width 1200 --height 800
-  opencove space update --space "Review" --grow 100 --dry-run
+  opencove space update --space @self --name Review
+  opencove space update --space Review --width 1200 --height 800
+  opencove space update --space Review --grow 100 --dry-run
 
 Options:
-  --space <selector>    Select the space (required)
-  --name <text>         Set a nonblank name
-  --color <label|none>  Set the label color, or none to clear it
-  --x <n>               Set the canvas x coordinate
-  --y <n>               Set the canvas y coordinate
-  --width <n>           Set the width in canvas units
-  --height <n>          Set the height in canvas units
-  --frame <json>        Set x, y, width and height as one JSON object; prefer --x, --y, --width, --height
-  --grow <n>            Move each side out by up to n
-  --allow-overlap       Accept explicit coordinates that make two sibling Spaces overlap
-  --dry-run             Report without saving
-  --project <selector>  Narrow target lookup to a project
+  --space <selector>    Space to change (required)
+  --name <text>         New name
+  --color <label|none>  Label color, or none to clear it
+  --x <n>               Canvas x
+  --y <n>               Canvas y
+  --width <n>           Width in canvas units
+  --height <n>          Height in canvas units
+  --frame <json>        --x --y --width --height as one JSON object
+  --grow <n>            Move each side out by up to n canvas units
+  --allow-overlap       Allow overlapping a sibling Space, never a node
+  --dry-run             Report what would change without writing
+  --project <selector>  Look up in this project
 
-Changes the boundary without moving any member node or child space: requested x and y may also be adjusted to keep contents inside; ancestors grow. A new sibling overlap is refused (layout.would_overlap) unless --allow-overlap; covering a non-member node always is. --grow stops each side short of both (grow_limited, grown); a space also grows by itself as nodes are added. To move a space together with its contents, use opencove space move.
+Changes the frame without moving any member node or child space: it is kept around them (requested x and y may also be adjusted); it grows by itself to fit what moves in, as do its ancestors. Covering a node that is not a member is refused. --grow stops short of a sibling or a node (grow_limited). To move a space together with its contents, use opencove space move.
 
 Result: {id, name, projectId, parentSpaceId, rect, directoryPath, movedNodeIds, labelColor, frameAdjusted, appliedFrame, changed, dryRun, revision, from, to, …}
 
@@ -176,7 +173,7 @@ exports[`error golden texts (TTY=false) 1`] = `
 ",
   "not running": "{"error":{"code":"context.unreachable","retryable":false,"message":"OpenCove is not running for profile /tmp/opencove-test/profile-a.","hint":"Start the OpenCove app, or start a Worker with the next command. Use --user-data <dir> to target another profile.","next":["opencove worker start"],"details":{"profiles":["/tmp/opencove-test/profile-a"],"running":[]}}}
 ",
-  "unknown command": "{"error":{"code":"cli.usage","retryable":false,"message":"Unknown command \\"nodes\\".","hint":"Did you mean \\"node list\\"? The next command shows it.","next":["opencove node list --help"]}}
+  "unknown command": "{"error":{"code":"cli.usage","retryable":false,"message":"\\"opencove nodes list\\" is not a command. Nouns are singular: the command is \\"opencove node list\\". Nothing was changed.","next":["opencove node list"]}}
 ",
   "unknown option": "{"error":{"code":"cli.usage","retryable":false,"message":"Unknown option --frobnicate for \\"opencove node list\\".","hint":"The next command lists its options.","next":["opencove node list --help"]}}
 ",
@@ -193,9 +190,8 @@ exports[`error golden texts (TTY=true) 1`] = `
   hint: Start the OpenCove app, or start a Worker with the next command. Use --user-data <dir> to target another profile.
   next: opencove worker start
 ",
-  "unknown command": "error[cli.usage]: Unknown command "nodes".
-  hint: Did you mean "node list"? The next command shows it.
-  next: opencove node list --help
+  "unknown command": "error[cli.usage]: "opencove nodes list" is not a command. Nouns are singular: the command is "opencove node list". Nothing was changed.
+  next: opencove node list
 ",
   "unknown option": "error[cli.usage]: Unknown option --frobnicate for "opencove node list".
   hint: The next command lists its options.
@@ -208,14 +204,14 @@ exports[`lists real agent subcommands offline 1`] = `
 "Usage: opencove agent <command> [options]
 
 Commands:
-  list             List live agent run states and node titles
-  get              Inspect an agent run-state snapshot with its node title
+  list             List running agents with their work state
+  get              Read one agent's work state, current turn and title
   prompt           Send a prompt to an agent window OpenCove launched
   wait             Wait until agents reach a state or finish a turn
-  read             Read an agent reply or inspect its current terminal screen
-  stop             Close an agent window
-  restart          Restart an agent's session, as Reload session in its header does
-  delivery         Check retained delivery evidence; never resends input
+  read             Read an agent's reply, or its terminal screen
+  stop             Close agent windows; their sessions end and are not resumed
+  restart          Restart an agent like Reload session; needs an OpenCove window showing its project
+  delivery         Check whether a prompt was delivered; never resends
   history <clear>  Clear an agent's archived turns
 
 Examples:
@@ -257,7 +253,7 @@ Commands:
   ls     List a directory
 
 Shared options:
-  --uri <uri>   Select the absolute file:// URI of the file or directory (required)
+  --uri <uri>   Absolute file:// URI (required)
   --mount <id>  Resolve the URI within this mount
 
 Examples:
@@ -293,10 +289,10 @@ exports[`lists real node subcommands offline 1`] = `
 "Usage: opencove node <command> [options]
 
 Commands:
-  list                      List canvas nodes; for everyday use: task list, note list, terminal list, website list
-  get                       Get a canvas node
+  list                      List nodes of every kind; for one kind use task|note|terminal|website list
+  get                       Read one node with its content
   create <note|task|website|agent|terminal|document|folder>  Create a node of one kind
-  update                    Update any canvas node; its kind is read from the node
+  update                    Change any node: title, content, geometry or color
   update <note|task|website|agent|terminal>  Update kind-specific fields of one node
   move                      Move nodes into another Space or onto the root canvas
   delete                    Delete canvas nodes, one by one or every match of a filter
@@ -318,25 +314,25 @@ exports[`lists real plugin subcommands offline 1`] = `
 
 Commands:
   guide                 Read the plugin development and usage guide
-  list                  List installed plugins
-  details               Inspect plugin metadata
-  install               Install a plugin from a local directory or a Git repository
-  reload                Reload a plugin
+  list                  List installed plugins with their state
+  details               Read a plugin's manifest, README and status
+  install               Install a plugin from a directory or Git; only a person can enable it
+  reload                Reload a plugin from its source
   uninstall             Uninstall a plugin
-  enable                Enable a plugin and start its code
-  disable               Disable a plugin
-  install-git           Install a plugin from a Git repository (same as install <git-url>)
-  source                Inspect the plugin source
-  check                 Check for a plugin update
-  update                Prepare a plugin update
-  apply                 Apply a prepared plugin update
+  enable                Enable a plugin: starts its code; only a person can, in Settings → Plugins
+  disable               Disable a plugin and stop its code
+  install-git           Install a plugin from a Git repository (= install <git-url>; a person only)
+  source                Show a plugin's source directory and Git history
+  check                 Check a Git plugin for an update
+  update                Prepare a plugin update for plugin apply
+  apply                 Apply a prepared update (to an enabled plugin: a person only)
   rollback              Restore a previous plugin revision
-  discover              Find available plugins
-  run                   Run a plugin command
-  skill                 Read a plugin skill
-  open                  Open a plugin window
-  windows               List plugin windows
-  get                   Inspect plugin metadata (same as details)
+  discover              Find plugins to install
+  run                   Run a command an enabled plugin declares
+  skill                 Read a skill a plugin ships
+  open                  Open or focus an enabled plugin's window
+  windows               List a plugin's windows
+  get                   Read a plugin's manifest, README and status (= details)
   commands              List the commands a plugin declares and how to run them
   logs                  Show recent backend logs of a plugin
   prefs <list|get|set>  Read or change a plugin's preferences
@@ -349,17 +345,17 @@ exports[`lists real project subcommands offline 1`] = `
 "Usage: opencove project <command> [options]
 
 Commands:
-  add     Add a local directory as a project
-  get     Show one project with its Spaces, nodes and mounts
-  rename  Rename a project
-  remove  Remove a project from OpenCove and stop its sessions
-  list    List projects
+  add     Add a local directory as a project (a person only)
+  get     Show one project: path, Space and node counts, mounts
+  rename  Rename a project in OpenCove; the folder on disk keeps its name
+  remove  Remove a project from OpenCove and stop its sessions, as Remove project does
+  list    List the projects open in OpenCove
 
 Examples:
-  opencove project add --path /workspace/app --name "App"
-  opencove project get --project "App"
-  opencove project rename --project project-123 --name "App"
-  opencove project remove --project "App" --dry-run
+  opencove project add --path /workspace/app --name App
+  opencove project get
+  opencove project rename --name App
+  opencove project remove --project App --dry-run
   opencove project list
 
 Leaf help: opencove project <command> --help. More: opencove help selectors | output | errors | dry-run | options
@@ -405,7 +401,7 @@ Commands:
   run-agent  Start a standalone agent as the user; agent sessions must use node create
   get        Inspect an agent session
   final      Read the final agent message
-  kill       Stop an agent session
+  kill       Stop the process of an agent or terminal session
 
 Examples:
   opencove session run-agent --space space-123 --prompt "Review the project"
@@ -413,7 +409,7 @@ Examples:
   opencove session final --session session-123
   opencove session kill --session session-123
 
-Leaf help: opencove session <command> --help. More: opencove help selectors | output | errors | options
+Leaf help: opencove session <command> --help. More: opencove help selectors | output | errors | dry-run | options
 "
 `;
 
@@ -421,15 +417,15 @@ exports[`lists real space subcommands offline 1`] = `
 "Usage: opencove space <command> [options]
 
 Commands:
-  create   Create a top-level or child space
-  update   Rename, recolor or resize a space
+  create   Create a Space, optionally around existing nodes or inside another Space
+  update   Rename, recolor or resize a Space without moving what is in it
   move     Move a space with everything in it, or nest or un-nest it
-  archive  Archive a space and everything inside it
-  list     List spaces
-  get      Get a space
+  archive  Archive a Space and everything inside it, as Archive in the app does
+  list     List the Spaces of a project
+  get      Read one Space with its rectangle, directory and members
 
 Shared options:
-  --project <selector>  Select the project, or narrow the parent lookup
+  --project <selector>  Target project (default: yours), or narrow the --in lookup
 
 Examples:
   opencove space list
@@ -464,7 +460,7 @@ exports[`lists real worktree subcommands offline 1`] = `
 Commands:
   list           List Git worktrees
   create         Create a worktree for a space
-  archive        Remove a space’s Git worktree and point the space back at the project folder
+  archive        Remove a Space’s Git worktree; the Space stays and uses the project folder
   rename-branch  Rename the branch of a Space’s worktree
 
 Shared options:
@@ -472,8 +468,8 @@ Shared options:
 
 Examples:
   opencove worktree list
-  opencove worktree create --space "Review" --base main
-  opencove worktree archive --space space-123
+  opencove worktree create --base main
+  opencove worktree archive --space Review
   opencove worktree rename-branch --space "Review" feature/review
 
 Leaf help: opencove worktree <command> --help. More: opencove help selectors | output | errors | dry-run | options
@@ -482,18 +478,18 @@ Leaf help: opencove worktree <command> --help. More: opencove help selectors | o
 
 exports[`shows required options and positional arguments in command usage 1`] = `
 "Usage: opencove space get [--space <selector>] [options]
-Get a space
+Read one Space with its rectangle, directory and members
 
 Examples:
-  opencove space get --space space-123
-  opencove space get --space space-123 --pretty
+  opencove space get Review
+  opencove space get --space @self --fields name,rect
 
 Options:
-  --space <selector>    Select a space by its ID (required outside OpenCove)
+  --space <selector>    Target Space (required outside OpenCove)
   --git                 Add git: branch, changed files and pull request (extra reads)
-  --project <selector>  Narrow target lookup to a project
+  --project <selector>  Look up in this project
 
-Includes rect: {x,y,width,height} in canvas coordinates, or null when no geometry is saved. boundary describes the Space’s access scope.
+rect is {x,y,width,height} in canvas coordinates, or null when no geometry is saved; boundary describes the Space’s access scope.
 
 Result: {projectId, activeSpaceId, space{id, name, directoryPath, targetMountId, parentSpaceId, boundary, rect, sortOrder, nodeIds, nodes, projectId, nodeCount, git}}; -o table
 

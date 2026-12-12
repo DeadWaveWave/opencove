@@ -162,7 +162,9 @@ it.each(['', 'canvas'])('recommends --near @self in offline skill %s', async top
 it.each(['note', 'terminal', 'agent'])('recommends --near @self in %s help', async kind => {
   const f = fixture(false)
   expect(await run(['node', 'create', kind, '--help'], f.io)).toBe(0)
-  expect(f.out()).toContain('recommend --near @self')
+  // The first example and the --near option line recommend it; "help placement" gives the rule.
+  expect(f.out()).toContain(`Examples:\n  opencove node create ${kind} --near @self`)
+  expect(f.out()).toMatch(/--near <selector> +Place next to this node \(@self for helpers\)/)
 })
 
 it.each([{}, { width: 520 }, { height: 420 }, { width: 520, height: 420 }])(

@@ -25,8 +25,8 @@ it('lists each refusal category once in the canonical rules', () => {
 })
 
 it.each([
-  ['node', 'create', 'agent', '--help'],
-  ['agent', 'prompt', '--help'],
+  ['help', 'errors'],
+  ['help', 'access'],
   ['skill', 'access'],
 ])('prints the canonical rules offline in %j', async (...args) => {
   const f = identityFixture(false)

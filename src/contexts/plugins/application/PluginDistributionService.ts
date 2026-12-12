@@ -1,5 +1,9 @@
 import type { PluginInstallationManager } from './PluginInstallationManager'
-import type { PluginFilesPort, PluginSnapshot } from './PluginRuntimePorts'
+import type {
+  PluginFilesPort,
+  PluginInstallationRecord,
+  PluginSnapshot,
+} from './PluginRuntimePorts'
 import type { PluginDistributionPort } from './PluginDistributionPort'
 import type {
   PluginDistributionResult,
@@ -36,10 +40,33 @@ export class PluginDistributionService {
     private readonly files: PluginFilesPort,
     private readonly source: PluginDistributionPort,
   ) {}
+  /** One Git operation at a time; whatever it returns, only checkouts still in use remain. */
   private serialize<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this.operations.then(operation)
+    const result = this.operations.then(async () => {
+      try {
+        return await operation()
+      } finally {
+        await this.retainReferencedSources()
+      }
+    })
     this.operations = result.catch(() => undefined)
     return result
+  }
+  private async retainReferencedSources(): Promise<void> {
+    let records: PluginInstallationRecord[]
+    try {
+      records = await this.files.readRegistry()
+    } catch {
+      return // An unreadable registry cannot prove any checkout is unused.
+    }
+    await this.source.retain(
+      records
+        .flatMap(record => [record, ...(record.history ?? [])])
+        .flatMap(item => [
+          item.sourceDirectory,
+          ...(item.distribution ? [item.distribution.directory] : []),
+        ]),
+    )
   }
   private async expected(pluginId: string) {
     const { record, manifest, runtimeEpoch } = await this.manager.installationState(pluginId)

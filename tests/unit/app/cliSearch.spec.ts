@@ -138,7 +138,7 @@ it('searches the caller project by default and states the scope', async () => {
   expect(result).toMatchObject({
     query: 'token',
     scope: { project: { id: who.projectId, name: 'Project' }, space: null },
-    matchedAll: 5,
+    fullMatches: 5,
     total: 5,
     truncated: false,
   })
@@ -177,7 +177,7 @@ it('returns an empty match list as success and skips note reads when notes are e
   expect(JSON.parse(f.out())).toEqual({
     query: 'zzz-nothing',
     scope: { project: { id: who.projectId, name: 'Project' }, space: null },
-    matchedAll: 0,
+    fullMatches: 0,
     matches: [],
     total: 0,
     truncated: false,
@@ -204,7 +204,7 @@ it('reads the query as words and names the terms a partial match has', async () 
   const f = searchFixture()
   expect(await run(['search', 'where is the token leak?'], f.io)).toBe(0)
   const result = JSON.parse(f.out())
-  expect(result.matchedAll).toBe(1)
+  expect(result.fullMatches).toBe(1)
   expect(result.matches[0]).toMatchObject({ id: 'note-1', field: 'text' })
   expect(result.matches[0]).not.toHaveProperty('terms')
   expect(result.matches[1]).toMatchObject({ id: 'note-2', field: 'title', terms: ['token'] })
@@ -244,4 +244,66 @@ it('refuses a blank query and an unknown kind before connecting', async () => {
   expect(await run(['search', '  '], f.io)).toBe(2)
   expect(await run(['search', 'x', '--kind', 'robot'], f.io)).toBe(2)
   expect(f.requests).toEqual([])
+})
+
+it.each([['""'], ['" "'], ['“ ”']])(
+  'refuses a query %j with no searchable word before connecting',
+  async query => {
+    const f = searchFixture()
+    expect(await run(['search', query], f.io)).toBe(2)
+    expect(f.error().message).toContain('a word or a "quoted phrase"')
+    expect(f.requests).toEqual([])
+  },
+)
+
+/** Outside OpenCove, with two projects; space-b belongs to the second. */
+function outsideFixture() {
+  const f = searchFixture()
+  const base = f.io.fetch!
+  f.io.env = { OPENCOVE_CONTROL_URL: 'http://fixture', OPENCOVE_CONTROL_TOKEN: 'secret' }
+  f.values['system.whoami'] = { kind: 'bearer', scopeTier: 'admin' }
+  f.values['project.list'] = {
+    projects: [
+      { id: who.projectId, name: 'Project', path: '/repo' },
+      { id: 'project-other', name: 'Other', path: '/other' },
+    ],
+  }
+  f.io.fetch = async (url, init) => {
+    const request = init?.body ? JSON.parse(String(init.body)) : undefined
+    if (request?.id === 'space.get') {
+      f.requests.push(request)
+      const space = spaces.find(s => s.id === request.payload.spaceId)
+      return new Response(
+        JSON.stringify({ ok: true, value: { projectId: 'project-other', space } }),
+      )
+    }
+    return base(url, init)
+  }
+  return f
+}
+
+it('outside OpenCove with several projects names search and offers the caller search per project', async () => {
+  const f = outsideFixture()
+  expect(await run(['search', 'token', '--kind', 'note'], f.io)).toBe(6)
+  const error = f.error()
+  expect(error.message).toMatch(/^search needs --project/)
+  expect(error.next).toEqual([
+    `opencove search token --kind note --project ${who.projectId}`,
+    'opencove search token --kind note --project project-other',
+    'opencove project list',
+  ])
+})
+
+it('the whole-project search keeps the project a --space implied, outside OpenCove', async () => {
+  const f = outsideFixture()
+  expect(await run(['search', 'login flow', '--space', 'space-b', '--kind', 'note'], f.io)).toBe(0)
+  expect(JSON.parse(f.out()).next).toEqual([
+    "opencove search 'login flow' --kind note --project project-other",
+  ])
+})
+
+it('--space reads note text only for notes in that Space and its children', async () => {
+  const f = searchFixture()
+  expect(await run(['search', 'token', '--space', 'space-a'], f.io)).toBe(0)
+  expect(f.requests.filter(r => r.id === 'node.get').map(r => r.payload.nodeId)).toEqual(['note-1'])
 })

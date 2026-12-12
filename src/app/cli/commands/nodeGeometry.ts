@@ -6,22 +6,22 @@ const geometryKeys = ['x', 'y', 'width', 'height'] as const
 
 /** Readable spelling of --frame; both spellings together are a usage error. */
 export const geometryOptions: Record<string, OptionSpec> = {
-  x: { type: 'number', valueName: 'n', description: 'Set the canvas x coordinate' },
-  y: { type: 'number', valueName: 'n', description: 'Set the canvas y coordinate' },
-  width: { type: 'number', valueName: 'n', description: 'Set the width in canvas units' },
-  height: { type: 'number', valueName: 'n', description: 'Set the height in canvas units' },
+  x: { type: 'number', valueName: 'n', description: 'Canvas x' },
+  y: { type: 'number', valueName: 'n', description: 'Canvas y' },
+  width: { type: 'number', valueName: 'n', description: 'Width in canvas units' },
+  height: { type: 'number', valueName: 'n', description: 'Height in canvas units' },
 }
 
 export const allowOverlapOption: OptionSpec = {
   type: 'boolean',
-  description: 'Accept explicit coordinates that make two sibling Spaces overlap',
+  description: 'Allow overlapping a sibling Space, never a node',
 }
 
 export const colorOption: OptionSpec = {
   type: 'string',
   valueName: 'color',
   choices: [...LABEL_COLORS, 'none', 'auto'],
-  description: `Label color: ${LABEL_COLORS.join('|')}, none (no color) or auto (follow the Space)`,
+  description: 'Label color, none, or auto (follow the Space)',
 }
 
 /** The requested frame from either spelling, validated once for every node command. */

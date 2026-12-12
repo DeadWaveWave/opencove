@@ -146,3 +146,107 @@ test('terminal run into a full Space grows it away from its neighbours', async (
     }
   }
 })
+
+test('node create into a full Space boxed in by a tidy grid grows it and pushes a neighbour', async () => {
+  test.setTimeout(90_000)
+  const root = await mkdtemp(join(tmpdir(), 'opencove-cli-enclosed-'))
+  const workspace = join(root, 'project')
+  const profile = join(root, 'profile')
+  let app: ElectronApplication | undefined
+  try {
+    await mkdir(workspace)
+    const launched = await launchApp({
+      userDataDir: profile,
+      cleanupUserDataDir: false,
+      env: { OPENCOVE_TEST_WORKSPACE: workspace, OPENCOVE_E2E_DISABLE_CRASH_FALLBACK: '1' },
+    })
+    app = launched.electronApp
+    const page = launched.window
+    // A 3 x 3 grid of full Spaces, 24 apart (as canvas arrange leaves them); the centre is Review.
+    const cells = [0, 1, 2].flatMap(row =>
+      [0, 1, 2].map(col => ({
+        id: row === 1 && col === 1 ? 'grid-review' : `grid-${row}-${col}`,
+        name: row === 1 && col === 1 ? 'Review' : `Cell ${row}-${col}`,
+        rect: { x: col * 624, y: row * 424, width: 600, height: 400 },
+      })),
+    )
+    await seedWorkspaceState(page, {
+      activeWorkspaceId: projectId,
+      settings: { language: 'en' },
+      workspaces: [
+        {
+          id: projectId,
+          name: 'CLI placement',
+          path: workspace,
+          nodes: cells.map(cell => ({
+            ...note(`${cell.id}-note`, `${cell.name} notes`, cell.rect.x + 24, cell.rect.y + 24),
+            width: 552,
+            height: 352,
+          })),
+          spaces: cells.map(cell => ({
+            id: cell.id,
+            name: cell.name,
+            directoryPath: workspace,
+            nodeIds: [`${cell.id}-note`],
+            rect: cell.rect,
+          })),
+        },
+      ],
+    })
+    await expect(page.getByTestId('workspace-space-label-grid-review')).toHaveText('Review')
+    const created = await personCli(profile, [
+      'node',
+      'create',
+      'note',
+      '--space',
+      'Review',
+      '--project',
+      projectId,
+      '--title',
+      'Follow-up',
+    ])
+    const node = created.node as { id: string }
+    const pushed = created.pushed as Array<{
+      id: string
+      kind: string
+      to: { x: number; y: number }
+    }>
+    expect(created.warnings).toBeUndefined()
+    expect(pushed.length).toBeGreaterThan(0)
+    await expect(page.locator(`[data-id="${node.id}"]`)).toBeAttached({ timeout: 15_000 })
+
+    const after = await readChildSpaceSnapshot(page)
+    const review = after.spaces['grid-review']
+    expect(contains(review, after.nodes[node.id]), 'the note is inside Review').toBe(true)
+    // Beside Review's content, never across the canvas.
+    expect(overlaps(review, { x: 624, y: 424, width: 600, height: 400 })).toBe(true)
+    expect(review.width).toBeLessThan(1200)
+    expect(review.height).toBeLessThan(1200)
+    // The canvas shows the pushed neighbours where the result says, and no Spaces overlap.
+    for (const item of pushed) {
+      expect(item.kind).toBe('space')
+      expect({ x: after.spaces[item.id].x, y: after.spaces[item.id].y }).toEqual(item.to)
+    }
+    const ids = Object.keys(after.spaces)
+    for (const [index, id] of ids.entries()) {
+      for (const other of ids.slice(index + 1)) {
+        expect(overlaps(after.spaces[id], after.spaces[other]), `${id} / ${other}`).toBe(false)
+      }
+      const member = after.nodes[`${id}-note`]
+      if (member) {
+        expect(contains(after.spaces[id], member), `${id} keeps its note`).toBe(true)
+      }
+    }
+    await page.locator('.react-flow__controls-fitview').click()
+    await test.info().attach('cli-enclosed-placement', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  } finally {
+    try {
+      await app?.close()
+    } finally {
+      await removePathWithRetry(root)
+    }
+  }
+})

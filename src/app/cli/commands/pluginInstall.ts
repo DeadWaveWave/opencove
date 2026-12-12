@@ -53,9 +53,9 @@ export function gitInstallInput(repository: string, o: CommandArgs['options']) {
 
 export const pluginInstallCommand: Command = defineCommand({
   path: ['plugin', 'install'],
-  summary: 'Install a plugin from a local directory or a Git repository',
+  summary: 'Install a plugin from a directory or Git; only a person can enable it',
   description:
-    'Installs from a Git URL (cloned and built on the Worker) or a directory the Worker reads; a relative directory is resolved against this shell. Installing the same source again changes nothing (changed: false); a changed source is refused, and plugin reload applies it. A plugin an agent installs stays disabled until a person enables it in OpenCove under Settings → Plugins.',
+    'A Git URL is cloned and built on the Worker (refused for agents); a relative directory is resolved against this shell. The same source again is changed: false; a changed source is refused (plugin reload applies it). A plugin an agent installs stays disabled until a person enables it in OpenCove under Settings → Plugins.',
   examples: [
     'opencove plugin install ./sample-clock',
     'opencove plugin install https://github.com/example/sample-clock.git --ref v1.2.0',

@@ -138,6 +138,47 @@ describe('space.create with nodeIds on the root canvas', () => {
     ])
   })
 
+  it('pushes a Space as a subtree: its child Spaces and their members travel with it', async () => {
+    const f = fixture()
+    const w0 = f.workspace()
+    // Root Space P holds member n1 and child Space C (with member c1); loose N sits next to P.
+    w0.nodes = [
+      { ...note('n1', 20, 40), width: 200 },
+      { ...note('c1', 320, 80), width: 200 },
+      { ...note('loose', 620, 0), width: 100, height: 100 },
+    ]
+    w0.spaces = [
+      {
+        ...w0.spaces[0],
+        id: 'p',
+        name: 'P',
+        nodeIds: ['n1'],
+        rect: { x: 0, y: 0, width: 600, height: 400 },
+      },
+      {
+        ...w0.spaces[0],
+        id: 'c',
+        name: 'C',
+        parentSpaceId: 'p',
+        nodeIds: ['c1'],
+        rect: { x: 300, y: 50, width: 250, height: 300 },
+      },
+    ]
+    const result = await f.create({ nodeIds: ['loose'] })
+    const w = f.workspace()
+    const p = w.spaces.find(candidate => candidate.id === 'p')!
+    const c = w.spaces.find(candidate => candidate.id === 'c')!
+    const group = w.spaces.find(candidate => candidate.id === 'group')!
+    expect(rectsOverlap(p.rect!, group.rect!)).toBe(false)
+    expect(isRectInsideRect(c.rect!, p.rect!)).toBe(true)
+    const dx = p.rect!.x - 0
+    expect(dx).not.toBe(0)
+    expect(c.rect).toEqual({ x: 300 + dx, y: 50, width: 250, height: 300 })
+    expect(w.nodes.find(node => node.id === 'c1')!.position).toEqual({ x: 320 + dx, y: 80 })
+    expect(w.nodes.find(node => node.id === 'n1')!.position).toEqual({ x: 20 + dx, y: 40 })
+    expect(result.pushed.map(item => item.id).toSorted()).toEqual(['c', 'p'])
+  })
+
   it('pushes a root node the wrap covers but does not select, and never makes it a member', async () => {
     const f = fixture()
     const w0 = f.workspace()

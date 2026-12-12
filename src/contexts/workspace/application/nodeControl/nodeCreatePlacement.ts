@@ -7,48 +7,47 @@ import {
   type WorkspaceCanonicalSizeBucket,
 } from '../../domain/workspaceNodeSizing'
 import { computeSpaceRectFromNodes, SPACE_NODE_PADDING } from '../../domain/workspaceSpaceLayout'
-import { growNodeCreationSpaces, spaceGrowthRanker } from './nodeCreateSpaceGrowth'
+import { spaceGrowthRanker } from './nodeCreateSpaceGrowth'
+import { choosePushAwaySlot, growPlacementSpaces } from './nodePlacementPushAway'
 import { nodeNearSpaceRects } from './nodeNearSpaceRects'
 import { resolveWorkspaceNodesPlacement } from '../../domain/workspaceNodePlacement'
 import { isDirectoryWindowKind } from '../../domain/filesystemCanvasNode'
 
+/**
+ * Inserts a created node and grows its Space. With `pushAway` (automatic placement), growth that
+ * would run into a neighbour pushes the neighbours aside as the canvas does instead.
+ */
 export function workspaceWithNode(
   workspace: NodeControlWorkspace,
   node: NodeControlNode,
   spaceId: string | null,
   near = false,
+  pushAway = false,
 ): NodeControlWorkspace {
-  const nodeRect = {
-    x: node.position.x,
-    y: node.position.y,
-    width: node.width,
-    height: node.height,
-  }
-
-  const grown = spaceId
-    ? growNodeCreationSpaces(
-        workspace,
-        spaceId,
-        nodeRect,
-        near ? nodeNearSpaceRects(workspace) : null,
-      )
-    : workspace.spaces
-  const nextSpaces = grown.map(space => ({
-    ...space,
-    nodeIds:
-      space.id === spaceId
-        ? [...space.nodeIds.filter(id => id !== node.id), node.id]
-        : space.nodeIds.filter(id => id !== node.id),
-  }))
-
-  return {
+  const placed: NodeControlWorkspace = {
     ...workspace,
     nodes: [...workspace.nodes, node],
-    spaces: nextSpaces,
+    spaces: workspace.spaces.map(space => ({
+      ...space,
+      nodeIds:
+        space.id === spaceId
+          ? [...space.nodeIds.filter(id => id !== node.id), node.id]
+          : space.nodeIds.filter(id => id !== node.id),
+    })),
     ...(isDirectoryWindowKind(node.kind)
       ? { collapsedNodeIds: [...(workspace.collapsedNodeIds ?? []), node.id] }
       : {}),
   }
+  return spaceId
+    ? growPlacementSpaces({
+        before: workspace,
+        placed,
+        spaceId,
+        rect: { x: node.position.x, y: node.position.y, width: node.width, height: node.height },
+        seedRects: near ? nodeNearSpaceRects(workspace) : null,
+        pushAway,
+      })
+    : placed
 }
 
 function resolveSpaceRect(
@@ -215,9 +214,10 @@ export function resolvePlacement(options: {
   const obstacles = options.excludeNodeIds
     ? options.workspace.nodes.filter(node => !options.excludeNodeIds!.has(node.id))
     : options.workspace.nodes
-  // Invariant: automatic placement in a Space never grows it (or an ancestor) into a Space
-  // outside its branch or over a root-canvas node while a slot without that exists; only then
-  // does it fall back to the nearest free slot, and the layout guard reports `space_overlap`.
+  // Never a refusal: within its scan radius, automatic placement in a Space prefers a slot whose
+  // growth keeps the Space (and its ancestors) clear of Spaces outside its branch and of nodes
+  // outside its subtree. When it finds none, the node goes right beside the Space's content and
+  // the caller's growth step pushes the neighbours aside (`choosePushAwaySlot`).
   const growthTier = options.space
     ? spaceGrowthRanker(
         options.workspace,
@@ -238,6 +238,8 @@ export function resolvePlacement(options: {
     targetSpaceRect,
     overflowDirections: targetSpaceRect ? ['right', 'down', 'left', 'up'] : undefined,
     acceptGrowth: options.space ? rect => growthTier(rect) < 2 : undefined,
+    // Compact, balanced growth for automatic placement; `--near` keeps its own anchor order.
+    compactGrowth: !options.reference,
   }
   let resolved = resolveWorkspaceNodesPlacement({
     ...placementInput,
@@ -255,6 +257,24 @@ export function resolvePlacement(options: {
     const fallback = resolveWorkspaceNodesPlacement(placementInput)
     if (fallback.canPlace && growthTier({ ...fallback.placement, ...size }) < compactTier) {
       resolved = fallback
+    }
+  }
+
+  if (
+    options.space &&
+    targetSpaceRect &&
+    (!resolved.canPlace || growthTier({ ...resolved.placement, ...size }) === 2)
+  ) {
+    return {
+      placement: choosePushAwaySlot({
+        workspace: options.workspace,
+        spaceId: options.space.id,
+        spaceRect: targetSpaceRect,
+        size,
+        reference: options.reference,
+        excludeNodeIds: options.excludeNodeIds,
+      }),
+      size,
     }
   }
 

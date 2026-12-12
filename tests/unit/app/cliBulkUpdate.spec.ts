@@ -51,6 +51,13 @@ function fixture(fail: string[] = []) {
           }),
         )
       }
+      if (request.payload.dryRun) {
+        // The Worker's preview: changed only when the colour differs; nothing written.
+        const changed = request.payload.labelColorOverride !== byId.labelColor
+        return new Response(
+          JSON.stringify({ ok: true, value: { changed, dryRun: true, revision: 4, node: byId } }),
+        )
+      }
       return new Response(
         JSON.stringify({ ok: true, value: { changed: true, revision: 9, node: byId } }),
       )
@@ -109,7 +116,7 @@ it('colours the todo tasks of the caller Space with a confirmed filter', async (
   })
 })
 
-it('a dry run writes nothing and counts only the nodes that would change', async () => {
+it('a dry run asks the Worker for each row and counts only the nodes that would change', async () => {
   const f = fixture()
   expect(
     await run(
@@ -128,7 +135,10 @@ it('a dry run writes nothing and counts only the nodes that would change', async
       f.io,
     ),
   ).toBe(0)
-  expect(f.sent('node.update')).toEqual([])
+  expect(f.sent('node.update')).toEqual([
+    { kind: 'task', nodeId: 'node-aaaaaa1', labelColorOverride: 'red', dryRun: true },
+    { kind: 'task', nodeId: 'node-cccccc3', labelColorOverride: 'red', dryRun: true },
+  ])
   expect(JSON.parse(f.out())).toMatchObject({
     changed: 1,
     dryRun: true,

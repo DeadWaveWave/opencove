@@ -1,32 +1,31 @@
 export const commandExamples: Record<string, string[]> = {
   ping: ['opencove ping', 'opencove --user-data ./profile ping'],
   status: ['opencove status', 'opencove status --pretty'],
-  'project list': ['opencove project list', 'opencove project list --fields id,name'],
-  'space list': ['opencove space list', 'opencove space list --archived -o table'],
-  'space get': [
-    'opencove space get --space space-123',
-    'opencove space get --space space-123 --pretty',
+  'project list': [
+    'opencove project list',
+    'opencove project list --fields id,name',
+    'opencove project list -o table',
   ],
+  'space list': [
+    'opencove space list',
+    'opencove space list --fields id,name,nodeCount',
+    'opencove space list -o table',
+    'opencove space list --archived',
+  ],
+  'space get': ['opencove space get Review', 'opencove space get --space @self --fields name,rect'],
   'node list': [
-    'opencove node list --space space-123',
-    'opencove node list --space space-123 --fields nodes.id,nodes.title',
+    'opencove node list',
+    'opencove node list --kind agent --state exited',
+    'opencove node list --fields id,title',
+    'opencove node list --project @self -o table',
   ],
-  'node get': [
-    'opencove node get --node node-123',
-    'opencove node get --node node-123 --fields node.id,node.title',
-  ],
+  'node get': ['opencove node get Progress', 'opencove node get node-123 --fields node.data'],
   'node delete': [
     'opencove node delete --node node-123',
     'opencove --user-data ./profile node delete --node node-123',
   ],
-  'canvas focus node': [
-    'opencove canvas focus node --node node-123',
-    'opencove --user-data ./profile canvas focus node --node node-123',
-  ],
-  'canvas focus space': [
-    'opencove canvas focus space --space space-123',
-    'opencove canvas focus space --space-name "Sprint planning" --project project-123',
-  ],
+  'canvas focus node': ['opencove canvas focus node Progress'],
+  'canvas focus space': ['opencove canvas focus space --space Review'],
   'api ops': [
     'opencove api ops --domains',
     'opencove api ops --search create',

@@ -1,5 +1,7 @@
 # Claim tasks and share results
 
+Recipes for agents: `opencove skill coordinate`.
+
 Use an existing agent to claim a task, record the result, and release it for review:
 
 ```sh
@@ -35,10 +37,16 @@ receives exit 4 with `reason: not_current_holder` and current holder details.
 `opencove task run --task <selector> [--provider <id>] [--model <id>] [--prompt <text>|--prompt-file <path|->] [--wait] [--read] [--timeout <duration>]`
 is Run in the app: it starts an agent linked to the task in the task's Space (the root canvas for a
 root task), with the task requirement as the prompt unless `--prompt` is given, and the task moves
-to `doing`. It composes `node.get` and `node.create` (`taskNodeId`). A task still linked to an agent
-window is refused with `task.already_claimed` before anything starts; `next` names
-`agent prompt` (running agent) or `agent stop` / `task release` (ended window). `--wait`, `--read`,
-`--timeout` and `-q` behave as in `node create agent`.
+to `doing`. The agent is titled like the canvas titles it: `<provider> · <task title>`. It
+composes `node.get` and `node.create` (`taskNodeId`). A task still linked to an agent window is
+refused before anything starts: `next` offers reading or prompting that agent while it runs, or
+releasing the task, running it again or restarting the agent once it ended. The app's Run reuses
+the window; the CLI cannot. `task run` has no `--dry-run`. `--wait`, `--read`, `--timeout` and `-q`
+behave as in `node create agent`.
+
+`task get|update|done` are the node verbs with the kind fixed; `task done <task>` sets the status
+to done and nothing else. `node convert <note>` turns a note into a task, keeping its title unless
+`--title` is given.
 
 `node create agent --task` accepts a task selector (name, ID prefix or ID). `--requirement-file`
 reads a task requirement on `node create task` and `node update task`.
@@ -59,10 +67,10 @@ without truncation. Append supports notes, not task requirements. Session grants
 can append to notes in their project even without an agent node identity.
 
 Claim/release return `{revision, node, changed}`; `node` is the task detail.
-Append returns `{revision, nodeId, appendedBytes, totalBytes}`; `appendedBytes`
+Append returns `{revision, changed, nodeId, appendedBytes, totalBytes}`; `appendedBytes`
 includes the separator. Output is newline-terminated JSON. `--pretty` and
 `--fields` work on all three commands. Claim/release accept node fields such as
-`id,data.status`, plus envelope fields `revision,changed`. Append accepts its four
+`id,data.status`, plus envelope fields `revision,changed`. Append accepts its five
 result fields. Failures leave stdout empty.
 
 ## Concurrency and recovery

@@ -39,6 +39,7 @@ it.each([space.id, null])(
     })
     expect(JSON.parse(f.out())).not.toHaveProperty('boundary')
     expect(JSON.parse(f.out())).toEqual({
+      changed: true,
       ...createdSpace,
       projectId: 'current-project',
       movedNodeIds: [],
@@ -184,6 +185,7 @@ it.each(['Main', 'space-', '@self', space.id])(
     })
     expect(JSON.parse(f.out())).not.toHaveProperty('boundary')
     expect(JSON.parse(f.out())).toEqual({
+      changed: true,
       ...createdSpace,
       projectId: project.id,
       parentSpaceId: space.id,
@@ -224,6 +226,34 @@ it('reports the applied child frame when the server adjusts it', async () => {
   expect(f.requests.find(r => r.id === 'space.createChild')?.payload.rect).toEqual(frame)
   expect(JSON.parse(f.out()).rect).toEqual(rect)
   expect(stderr.join('')).toContain('Notice: space frame adjusted; applied rect:')
+})
+
+it('words the frame notice of a child Space dry run as what would happen', async () => {
+  const f = fixture()
+  const stderr: string[] = []
+  f.io.stderr.write = s => {
+    stderr.push(s)
+  }
+  const frame = { ...rect, width: 900 }
+  expect(
+    await run(
+      [
+        'space',
+        'create',
+        '--name',
+        'Review',
+        '--in',
+        'Main',
+        '--frame',
+        JSON.stringify(frame),
+        '--dry-run',
+      ],
+      f.io,
+    ),
+  ).toBe(0)
+  expect(stderr.join('')).toBe(
+    `Notice: dry run; the space frame would be adjusted to ${JSON.stringify(rect)}. Nothing was changed.\n`,
+  )
 })
 
 it('rejects a node outside the selected parent before writing', async () => {
@@ -389,6 +419,7 @@ it('groups root-canvas nodes into a new top-level space in one write', async () 
   const { id: _id, ...notCreated } = createdSpace
   // A dry run creates nothing: its result carries no ID.
   expect(JSON.parse(f.out())).toEqual({
+    changed: true,
     ...notCreated,
     projectId: project.id,
     movedNodeIds: [],
@@ -476,6 +507,7 @@ it('supports --dry-run for a child space with the same result shape', async () =
   ).toBe(0)
   const { id: _id, ...notCreated } = createdSpace
   expect(JSON.parse(g.out())).toEqual({
+    changed: true,
     ...notCreated,
     parentSpaceId: space.id,
     projectId: project.id,

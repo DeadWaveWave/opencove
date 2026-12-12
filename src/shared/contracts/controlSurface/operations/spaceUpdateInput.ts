@@ -31,7 +31,9 @@ export const spaceUpdateInput = z.strictObject({
     .number()
     .positive()
     .optional()
-    .describe('Move every side of the boundary outward by this many canvas units'),
+    .describe(
+      'Move each side outward by up to this many canvas units, stopping short of loose nodes and sibling spaces',
+    ),
   allowOverlap: z
     .boolean()
     .optional()

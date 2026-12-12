@@ -112,7 +112,7 @@ test('task done, note update and search act on what the window shows', async () 
     ])
     const matches = found.matches as Array<{ id: string; kind: string; title: string }>
     // Exactly one node contains all three words.
-    expect(found).toMatchObject({ matchedAll: 1 })
+    expect(found).toMatchObject({ fullMatches: 1 })
     expect(matches[0]).toMatchObject({ id: noteId, kind: 'note', title: 'Progress' })
     // The old text is gone from the index as well as from the window.
     const stale = await personCli(profile, ['search', 'pending', '--project', projectId])

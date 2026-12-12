@@ -9,7 +9,7 @@ import type { PersistenceStore } from '../../../src/platform/persistence/sqlite/
 import type { NodeLineageRecord } from '../../../src/contexts/workspace/domain/nodeLineage'
 import type { SyncEventPayload } from '../../../src/shared/contracts/dto'
 
-type Caller = 'user' | 'collaborator' | 'operator'
+type Caller = 'user' | 'collaborator' | 'operator' | 'shell' | 'startedTerminal'
 
 function setup(options: { delivered?: number; claimWindowMs?: number } = {}) {
   const f = fixture()
@@ -51,23 +51,37 @@ function setup(options: { delivered?: number; claimWindowMs?: number } = {}) {
     ptyProtocolVersion: 1,
     replayWindowMaxBytes: 10,
   })
-  const { grant } = new SessionGrantRegistry(() => true).issue(
-    { projectId: 'project', spaceId: 'space', nodeId: 'self', sessionId: 'self-session' },
-    now,
-  )
+  const grants = new SessionGrantRegistry(() => true)
+  const grantFor = (nodeId: string) =>
+    grants.issue(
+      { projectId: 'project', spaceId: 'space', nodeId, sessionId: `${nodeId}-session` },
+      now,
+    ).grant
+  const grant = grantFor('self')
+  const auth = {
+    collaborator: {
+      grant,
+      control: { level: 'collaborator', setting: 'collaborator', hostsAgent: true },
+    },
+    operator: { grant, control: { level: 'operator', setting: 'operator', hostsAgent: true } },
+    // The person's own plain terminal (no creation record, no agent in it).
+    shell: {
+      grant: grantFor('shell'),
+      control: { level: 'collaborator', setting: null, hostsAgent: false, personShell: true },
+    },
+    // A plain terminal another session started.
+    startedTerminal: {
+      grant: grantFor('started-terminal'),
+      control: { level: 'collaborator', setting: null, hostsAgent: false, personShell: false },
+    },
+  } as const
   const invoke = (id: string, payload: unknown, caller: Caller = 'user') =>
     surface.invoke(
       {
         ...base,
         ...(caller === 'user'
           ? {}
-          : {
-              requestAuth: {
-                kind: 'session-grant' as const,
-                grant,
-                control: { level: caller, setting: caller },
-              },
-            }),
+          : { requestAuth: { kind: 'session-grant' as const, ...auth[caller] } }),
       },
       { kind: 'command', id, payload },
     )
@@ -257,6 +271,8 @@ describe('agent.reload session grants', () => {
     ['collaborator', 'child', true],
     ['collaborator', 'unrelated', false],
     ['operator', 'unrelated', true],
+    ['shell', 'unrelated', true],
+    ['startedTerminal', 'unrelated', false],
   ] as const)('%s may reload %s: %s', async (caller, nodeId, allowed) => {
     const t = setup({ delivered: 0 })
     const result = await t.invoke('agent.reload', { nodeId }, caller)
@@ -270,6 +286,24 @@ describe('agent.reload session grants', () => {
       })
       expect(t.publishSyncEvent).not.toHaveBeenCalled()
     }
+  })
+
+  it('words the refusal for a caller that hosts no agent without the Operator level', async () => {
+    const t = setup({ delivered: 0 })
+    expect(
+      await t.invoke('agent.reload', { nodeId: 'unrelated' }, 'startedTerminal'),
+    ).toMatchObject({
+      ok: false,
+      error: {
+        details: {
+          message:
+            "agent.reload would restart an agent this terminal did not start; a terminal that another session started restarts only what it started. A person can click Reload session in the agent's header. Nothing was changed.",
+        },
+      },
+    })
+    expect(await t.invoke('agent.reload', { nodeId: 'unrelated' }, 'collaborator')).toMatchObject({
+      error: { details: { message: expect.stringContaining('Operator agent control level') } },
+    })
   })
 
   it.each(['collaborator', 'operator'] as const)(

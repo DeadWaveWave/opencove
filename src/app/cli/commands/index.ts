@@ -1,5 +1,5 @@
 import { taskNoteCommands } from './taskNotes'
-import { treeCommand } from './tree'
+import { projectForRead, treeCommand } from './tree'
 import { searchCommand } from './search'
 import { eventsCommand } from './events'
 import { spaceUpdateCommand } from './spaceUpdate'
@@ -127,7 +127,7 @@ export const commands: Command[] = [
   ),
   defineCommand({
     path: ['project', 'list'],
-    summary: 'List projects',
+    summary: 'List the projects open in OpenCove',
     connect: true,
     operation: 'project.list',
     buildInput: () => null,
@@ -135,7 +135,7 @@ export const commands: Command[] = [
   }),
   defineCommand({
     path: ['space', 'list'],
-    summary: 'List spaces',
+    summary: 'List the Spaces of a project',
     connect: true,
     operation: 'space.list',
     operationAliases: ['space.listArchived'],
@@ -146,7 +146,7 @@ export const commands: Command[] = [
     render: spaceListOutput,
     selectRender: ({ options: o }) => (o.archived ? archivedRender : spaceListOutput),
     description:
-      'Lists space IDs, names, directories, nodeIds and nodeCount without full nodes. rect is {x,y,width,height} in canvas coordinates, or null when no geometry is saved. boundary describes the Space’s access scope. Use --fields nodes to include node objects.',
+      'Rows carry nodeIds and nodeCount, not the nodes (--fields nodes adds them). rect is {x,y,width,height} in canvas coordinates, or null; boundary describes the Space’s access scope.',
     async execute(ctx) {
       const { input, invoke, options } = ctx
       if (options.archived) {
@@ -154,7 +154,7 @@ export const commands: Command[] = [
       }
       const result = (await invoke(
         'space.list',
-        input,
+        input ?? { projectId: await projectForRead(ctx, 'space list') },
       )) as import('../../../shared/contracts/dto').ListSpacesResult
       const includeNodes = String(options.fields ?? '')
         .split(',')
@@ -172,9 +172,9 @@ export const commands: Command[] = [
   }),
   defineCommand({
     path: ['space', 'get'],
-    summary: 'Get a space',
+    summary: 'Read one Space with its rectangle, directory and members',
     description:
-      'Includes rect: {x,y,width,height} in canvas coordinates, or null when no geometry is saved. boundary describes the Space’s access scope.',
+      'rect is {x,y,width,height} in canvas coordinates, or null when no geometry is saved; boundary describes the Space’s access scope.',
     connect: true,
     operation: 'space.get',
     render: spaceGetOutput,
@@ -204,7 +204,7 @@ export const commands: Command[] = [
     path: ['api', 'ops'],
     summary: 'List Control Surface operations with their kind, contract and CLI command',
     get description() {
-      return `The full JSON catalog is large (about ${Math.round(Buffer.byteLength(JSON.stringify(operationCatalog())) / 1024)} KB). Start with --domains, then narrow with --prefix or --search and --fields. Each operation includes scope (read, interact or admin); inside OpenCove, access comes from the Worker policy (allowed, denied or constrained). Offline or with an older Worker, access is unknown. The allowed flag is omitted for unknown or constrained access.\n\nWith --domains, output is an array of summaries with these projectable fields:\n  domain: Operation ID prefix before the first dot\n  operations: Total operations in the domain after filtering\n  schema: Operations with a schema input contract\n  commandOperations: Command-kind operations, not dedicated CLI commands`
+      return `The full catalog is large, about ${Math.round(Buffer.byteLength(JSON.stringify(operationCatalog())) / 1024)} KB: start with --domains (rows: domain, operations, schema, commandOperations), then --prefix or --search with --fields. Inside OpenCove access is your Worker policy: allowed, denied or constrained; offline it is unknown.`
     },
     connect: false,
     options: {
@@ -330,7 +330,7 @@ export const commands: Command[] = [
     ),
     summary: 'Show the input JSON Schema for an operation',
     description:
-      'Inside OpenCove, access, reason, policyVersion and rejectedFields describe your Worker permissions; a field in the schema may still be refused. Outside OpenCove this command works offline.',
+      'Works offline. Inside OpenCove, access, reason and rejectedFields describe your permissions; a field in the schema may still be refused.',
     connect: false,
     positionals: [{ name: 'operation-id', required: true }],
     options: {
@@ -371,7 +371,7 @@ export const commands: Command[] = [
     serverValidation: true,
     summary: 'Invoke a registered operation',
     description:
-      'The input is sent as-is: IDs must be full IDs. Selectors such as @self, names and ID prefixes work only in the dedicated commands; resolve one first, for example: opencove node get --node "@self" --fields id',
+      'The input is sent as-is: IDs must be full IDs; @self, names and ID prefixes work only in the dedicated commands (node get --node "@self" --fields id resolves one).',
     connect: true,
     positionals: [{ name: 'operation-id', required: true }],
     options: {

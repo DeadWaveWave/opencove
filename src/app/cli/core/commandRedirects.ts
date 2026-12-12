@@ -1,4 +1,6 @@
+import { statSync } from 'node:fs'
 import type { Command } from './command'
+import type { LooseArgs } from './commandResolution'
 /**
  * Common wrong guesses whose intent exists under another command name. A redirect only applies
  * when the guessed path is not a command, so a real command always wins over an entry here.
@@ -17,6 +19,12 @@ export interface RedirectTarget {
   needs?: readonly string[]
   /** Fixed arguments appended to the built command. */
   fixed?: readonly string[]
+  /** The target applies only to guesses this accepts (one redirect, several meanings). */
+  when?: (args: LooseArgs) => boolean
+  /** The caller's free words become the one positional slot, joined by spaces. */
+  joinWords?: true
+  /** Options the target does not take are left out instead of falling back to its help. */
+  keepAccepted?: true
 }
 export interface CommandRedirect {
   paths: readonly (readonly string[])[]
@@ -26,6 +34,26 @@ export interface CommandRedirect {
 }
 
 const nodeTarget = ['node', 'id', 0] as const
+
+/** A URL has a scheme ("https://…") or names a host with a port, or localhost. */
+function opensAsWebsite(args: LooseArgs): boolean {
+  const word = args.positionals[0]
+  return (
+    args.options.url !== undefined ||
+    (word !== undefined &&
+      (/^[a-z][a-z\d+.-]*:\/\//i.test(word) ||
+        /^localhost(:\d+)?(\/|$)/i.test(word) ||
+        /^[\w-]+(\.[\w-]+)*:\d+(\/|$)/.test(word)))
+  )
+}
+
+function isDirectory(path: string | undefined): boolean {
+  try {
+    return path !== undefined && statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
 const settingsVerbs = ['list', 'get', 'set', 'reset'] as const
 
 const commandRedirects: readonly CommandRedirect[] = [
@@ -51,9 +79,21 @@ const commandRedirects: readonly CommandRedirect[] = [
     targets: [{ path: ['node', 'update'], from: { node: nodeTarget }, needs: ['node'] }],
   },
   {
+    paths: [
+      ['node', 'copy'],
+      ['node', 'duplicate'],
+      ['node', 'clone'],
+    ],
+    message:
+      'There is no copy: read the node with "opencove node get", then create a new one with what it holds.',
+    targets: [{ path: ['node', 'get'], from: { node: nodeTarget }, needs: ['node'] }],
+  },
+  {
     paths: [['node', 'mv']],
     message: 'Nodes are moved with "opencove node move".',
-    targets: [{ path: ['node', 'move'], from: { node: nodeTarget }, needs: ['node'] }],
+    targets: [
+      { path: ['node', 'move'], from: { node: nodeTarget, to: ['to', 1] }, needs: ['node'] },
+    ],
   },
   {
     paths: [
@@ -110,6 +150,7 @@ const commandRedirects: readonly CommandRedirect[] = [
       ['agent', 'terminate'],
       ['agent', 'delete'],
       ['agent', 'remove'],
+      ['agent', 'rm'],
     ],
     message:
       '"opencove agent stop" closes an agent window and ends its process, like Close in the app.',
@@ -126,6 +167,10 @@ const commandRedirects: readonly CommandRedirect[] = [
       ['terminal', 'create'],
       ['terminal', 'new'],
       ['terminal', 'open'],
+      ['terminal', 'add'],
+      ['terminal', 'exec'],
+      ['terminal', 'start'],
+      ['terminal', 'spawn'],
     ],
     message: 'A command runs in a new visible terminal with "opencove terminal run".',
     targets: [{ path: ['terminal', 'run'] }],
@@ -188,6 +233,9 @@ const commandRedirects: readonly CommandRedirect[] = [
       ['agent', 'send'],
       ['agent', 'message'],
       ['agent', 'tell'],
+      ['agent', 'ask'],
+      ['agent', 'msg'],
+      ['agent', 'say'],
     ],
     message: 'Agents receive text with "opencove agent prompt".',
     targets: [
@@ -219,6 +267,8 @@ const commandRedirects: readonly CommandRedirect[] = [
       ['agent', 'spawn'],
       ['agent', 'new'],
       ['agent', 'launch'],
+      ['agent', 'run'],
+      ['agent', 'add'],
     ],
     message: 'Agents are launched as canvas nodes with "opencove node create agent".',
     targets: [{ path: ['node', 'create', 'agent'], from: { prompt: ['prompt', 'text', 0] } }],
@@ -246,6 +296,11 @@ const commandRedirects: readonly CommandRedirect[] = [
     targets: [{ path: ['space', 'get'], from: { space: ['space', 'id', 0] } }],
   },
   {
+    paths: [['space', 'resize']],
+    message: 'Spaces are resized with "opencove space update --width --height".',
+    targets: [{ path: ['space', 'update'], from: { space: ['space', 'id', 0] }, needs: ['space'] }],
+  },
+  {
     paths: [['space', 'rename']],
     message: 'Spaces are renamed with "opencove space update --name".',
     targets: [
@@ -265,22 +320,21 @@ const commandRedirects: readonly CommandRedirect[] = [
     targets: [{ path: ['project', 'add'], from: { path: ['path', 'directory', 0] } }],
   },
   {
-    paths: [['node', 'focus']],
-    message: 'The canvas shows a node with "opencove canvas focus node".',
-    targets: [{ path: ['canvas', 'focus', 'node'], from: { node: nodeTarget } }],
-  },
-  {
-    paths: [['space', 'focus']],
-    message: 'The canvas shows a Space with "opencove canvas focus space".',
-    targets: [{ path: ['canvas', 'focus', 'space'], from: { space: ['space', 'id', 0] } }],
-  },
-  {
     paths: [
       ['note', 'create'],
       ['note', 'new'],
+      ['note', 'add'],
     ],
     message: 'Notes are created with "opencove node create note".',
     targets: [{ path: ['node', 'create', 'note'], from: { text: ['text', 0] } }],
+  },
+  {
+    paths: [
+      ['note', 'write'],
+      ['note', 'set'],
+    ],
+    message: 'Note text is replaced with "opencove note update --text".',
+    targets: [{ path: ['note', 'update'], from: { node: nodeTarget, text: ['text', 1] } }],
   },
   {
     paths: [['note', 'edit']],
@@ -295,6 +349,7 @@ const commandRedirects: readonly CommandRedirect[] = [
     paths: [
       ['task', 'create'],
       ['task', 'new'],
+      ['task', 'add'],
     ],
     message: 'Tasks are created with "opencove node create task".',
     targets: [
@@ -316,14 +371,104 @@ const commandRedirects: readonly CommandRedirect[] = [
     targets: [{ path: ['terminal', 'list'] }, { path: ['agent', 'list'] }],
   },
   {
-    paths: [['run']],
+    paths: [['run'], ['exec']],
     message: 'A command runs in a new visible terminal with "opencove terminal run".',
     targets: [{ path: ['terminal', 'run'] }],
   },
   {
     paths: [['open']],
+    message:
+      'Things open on the canvas as nodes: a URL with "opencove node create website --url", a folder with "opencove node create folder", a file with "opencove node create document".',
+    targets: [
+      {
+        path: ['node', 'create', 'website'],
+        from: { url: ['url', 0] },
+        needs: ['url'],
+        when: opensAsWebsite,
+      },
+      {
+        path: ['node', 'create', 'folder'],
+        when: args => !opensAsWebsite(args) && isDirectory(args.positionals[0]),
+      },
+      {
+        path: ['node', 'create', 'document'],
+        when: args => !opensAsWebsite(args) && !isDirectory(args.positionals[0]),
+      },
+    ],
+  },
+  {
+    paths: [['website', 'open'], ...['create', 'new', 'add'].map(verb => ['website', verb])],
     message: 'A web page opens on the canvas with "opencove node create website --url".',
     targets: [{ path: ['node', 'create', 'website'], from: { url: ['url', 0] }, needs: ['url'] }],
+  },
+  {
+    paths: [['rm'], ['delete'], ['del'], ['remove']],
+    message: 'Nodes are removed with "opencove node delete".',
+    targets: [{ path: ['node', 'delete'], from: { node: nodeTarget }, needs: ['node'] }],
+  },
+  {
+    paths: [['describe'], ['show'], ['cat']],
+    message: 'One node is read with "opencove node get".',
+    targets: [{ path: ['node', 'get'], from: { node: nodeTarget }, needs: ['node'] }],
+  },
+  {
+    paths: [['find'], ['grep']],
+    message: 'Nodes and Spaces are found by their words with "opencove search".',
+    targets: [{ path: ['search'], joinWords: true }],
+  },
+  {
+    paths: [['focus'], ['goto'], ['go']],
+    message: 'The canvas shows a node with "opencove canvas focus node".',
+    targets: [{ path: ['canvas', 'focus', 'node'], from: { node: nodeTarget }, needs: ['node'] }],
+  },
+  {
+    paths: [
+      ['arrange'],
+      ['tidy'],
+      ['layout'],
+      ...['tidy', 'layout', 'organize'].map(verb => ['canvas', verb]),
+    ],
+    message:
+      'The canvas is tidied with "opencove canvas arrange"; check what moves with --dry-run first.',
+    targets: [
+      { path: ['canvas', 'arrange'], fixed: ['--dry-run'] },
+      { path: ['canvas', 'arrange'] },
+    ],
+  },
+  {
+    paths: [['log'], ['logs'], ['history']],
+    message:
+      'What agents changed is "opencove activity list", a terminal\'s output is "opencove terminal read", and an agent\'s replies are "opencove agent read".',
+    targets: [{ path: ['activity', 'list'] }],
+  },
+  {
+    paths: [['undo']],
+    message:
+      'There is no undo: a write\'s result carries the previous values, and "opencove activity list" shows what was changed.',
+    targets: [{ path: ['activity', 'list'] }],
+  },
+  {
+    paths: [['version']],
+    message: 'The CLI version is printed by "opencove --version".',
+    targets: [{ path: [], fixed: ['--version'] }],
+  },
+  {
+    paths: [['task', 'start']],
+    message: 'A task gets an agent that works on it with "opencove task run".',
+    targets: [
+      { path: ['task', 'run'], from: { task: ['task', 'node', 'id', 0] }, needs: ['task'] },
+    ],
+  },
+  {
+    paths: [['task', 'assign']],
+    message: 'A task is given to an agent with "opencove task claim --agent".',
+    targets: [
+      {
+        path: ['task', 'claim'],
+        from: { task: ['task', 'node', 'id', 0], agent: ['agent', 1] },
+        needs: ['task'],
+      },
+    ],
   },
   {
     paths: [
@@ -337,6 +482,7 @@ const commandRedirects: readonly CommandRedirect[] = [
     paths: [
       ['task', 'complete'],
       ['task', 'finish'],
+      ['task', 'close'],
     ],
     message: 'A task is marked done with "opencove task done".',
     targets: [{ path: ['task', 'done'], from: { node: ['node', 'task', 'id', 0] } }],
@@ -346,50 +492,154 @@ const commandRedirects: readonly CommandRedirect[] = [
 /** Verb synonyms tried for every noun that has the canonical verb, after the curated list. */
 const synonyms: readonly (readonly [string, readonly string[]])[] = [
   ['list', ['ls']],
-  ['get', ['show', 'describe', 'info']],
+  ['get', ['show', 'describe', 'info', 'read', 'cat']],
   ['move', ['mv']],
   ['create', ['new', 'add']],
 ]
 /** A noun's removal verb, in order of preference, and the guesses that mean it. */
 const removalVerbs = ['delete', 'remove', 'archive', 'uninstall']
 const removalGuesses = ['delete', 'rm', 'remove', 'del']
+/** Guesses that mean "show it on the canvas", for every noun "canvas focus" takes. */
+const focusGuesses = ['focus', 'open', 'goto', 'go']
+
+/** The plural a caller types for a noun: tasks, activities; none for a noun ending in s. */
+export function pluralOf(noun: string): string | undefined {
+  if (noun.endsWith('s')) {
+    return undefined
+  }
+  return noun.endsWith('y') ? `${noun.slice(0, -1)}ies` : `${noun}s`
+}
+
+/**
+ * The redirect for a single-target command: its selector takes the caller's first free word; a
+ * move's destination takes the second ("node mv Progress Review" → --to Review), and so does the
+ * text of a command that sends text ("tell Helper hi" → --text hi). A command with a free-text
+ * slot gives its first word to the selector only when that selector is required.
+ */
+export function positionalSelector(command: Command): Pick<RedirectTarget, 'from'> {
+  const selector = Object.entries(command.options ?? {}).find(([, spec]) => spec.selector)
+  if (!selector) {
+    return {}
+  }
+  if (command.positionals?.length) {
+    return selector[1].required ? { from: { [selector[0]]: [selector[0], 0] } } : {}
+  }
+  const second = command.options?.to ? 'to' : command.options?.text ? 'text' : undefined
+  return {
+    from: {
+      [selector[0]]: [selector[0], 'id', 0],
+      ...(second ? { [second]: [second, 1] } : {}),
+    },
+  }
+}
+
+/** Guesses that mean "find": every node noun answers with search, kind nouns add --kind. */
+const searchGuesses = ['search', 'find', 'grep']
 
 function genericRedirects(commands: readonly Command[], curated: readonly CommandRedirect[]) {
   const exact = (path: readonly string[]) => commands.find(c => c.path.join(' ') === path.join(' '))
+  const redirects: CommandRedirect[] = []
   const taken = (path: readonly string[]) =>
     commands.some(c => path.every((word, i) => c.path[i] === word)) ||
-    curated.some(r => r.paths.some(p => p.join(' ') === path.join(' ')))
+    [...curated, ...redirects].some(r => r.paths.some(p => p.join(' ') === path.join(' ')))
+  const add = (redirect: CommandRedirect) => {
+    const paths = redirect.paths.filter(path => !taken(path))
+    if (paths.length) {
+      redirects.push({ ...redirect, paths })
+    }
+  }
   const nouns = [...new Set(commands.map(c => c.path[0]))]
-  return nouns.flatMap(noun => {
+  for (const noun of nouns) {
     const removal = removalVerbs.find(verb => exact([noun, verb]))
     const pairs: [string, string[]][] = [
       ...synonyms.map(([verb, guesses]): [string, string[]] => [verb, [...guesses]]),
       ...(removal ? [[removal, removalGuesses] as [string, string[]]] : []),
     ]
-    return pairs.flatMap(([verb, guesses]): CommandRedirect[] => {
+    for (const [verb, guesses] of pairs) {
       const target = exact([noun, verb])
-      const paths = guesses.filter(guess => !taken([noun, guess])).map(guess => [noun, guess])
-      if (!target || !paths.length) {
-        return []
-      }
-      const selector = Object.entries(target.options ?? {}).find(([, spec]) => spec.selector)
-      return [
-        {
-          paths,
+      if (target) {
+        add({
+          paths: guesses.map(guess => [noun, guess]),
           message: `The command is "opencove ${noun} ${verb}".`,
           targets: [
             {
               path: [noun, verb],
-              ...(selector && !target.positionals?.length
-                ? { from: { [selector[0]]: [selector[0], 'id', 0] } }
-                : {}),
+              ...positionalSelector(target),
               ...(verb === removal && target.options?.['dry-run'] ? { fixed: ['--dry-run'] } : {}),
             },
           ],
-        },
-      ]
+        })
+      }
+    }
+  }
+  for (const noun of nouns) {
+    const focus = exact(['canvas', 'focus', noun])
+    if (focus) {
+      add({
+        paths: focusGuesses.map(guess => [noun, guess]),
+        message: `The canvas shows a ${noun === 'space' ? 'Space' : noun} with "opencove canvas focus ${noun}".`,
+        targets: [{ path: focus.path, ...positionalSelector(focus) }],
+      })
+    }
+  }
+  // A plural noun alone is its list: "opencove tasks" is "opencove task list".
+  for (const noun of nouns) {
+    const plural = pluralOf(noun)
+    if (plural && exact([noun, 'list'])) {
+      add({
+        paths: [[plural]],
+        message: `The list is "opencove ${noun} list".`,
+        targets: [{ path: [noun, 'list'], keepAccepted: true }],
+      })
+    }
+  }
+  // Kind nouns (the nodes "node create <kind>" makes that are nouns themselves) take the node
+  // verbs they lack: "note delete" is "node delete", "task rename" is "node rename" redirected.
+  const kinds = nouns.filter(noun => exact(['node', 'create', noun]))
+  const nodeRedirects = [...curated, ...redirects].filter(r =>
+    r.targets.every(t => t.path[0] === 'node' || t.path[0] === 'canvas'),
+  )
+  for (const kind of kinds) {
+    const article = /^[aeiou]/.test(kind) ? 'An' : 'A'
+    const create = [...curated, ...redirects].find(r =>
+      r.paths.some(p => p[0] === kind && (p[1] === 'create' || p[1] === 'new')),
+    )
+    add({
+      paths: ['create', 'new', 'add'].map(verb => [kind, verb]),
+      message:
+        create?.message ?? `${article} ${kind} is created with "opencove node create ${kind}".`,
+      targets: create?.targets ?? [{ path: ['node', 'create', kind] }],
     })
-  })
+    for (const command of commands.filter(c => c.path.length === 2 && c.path[0] === 'node')) {
+      add({
+        paths: [[kind, command.path[1]]],
+        message: `${article} ${kind} is a node: the command is "opencove node ${command.path[1]}".`,
+        targets: [{ path: command.path, ...positionalSelector(command) }],
+      })
+    }
+    for (const redirect of nodeRedirects) {
+      add({
+        ...redirect,
+        paths: redirect.paths.filter(p => p.length === 2 && p[0] === 'node').map(p => [kind, p[1]]),
+      })
+    }
+  }
+  if (exact(['search'])) {
+    for (const noun of ['node', ...kinds]) {
+      add({
+        paths: searchGuesses.map(verb => [noun, verb]),
+        message: 'Nodes and Spaces are found by their words with "opencove search".',
+        targets: [
+          {
+            path: ['search'],
+            joinWords: true,
+            ...(noun === 'node' ? {} : { fixed: ['--kind', noun] }),
+          },
+        ],
+      })
+    }
+  }
+  return redirects
 }
 
 const cache = new WeakMap<readonly Command[], readonly CommandRedirect[]>()

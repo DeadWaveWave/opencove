@@ -223,7 +223,7 @@ contracts. Resume requires a durable, verified provider session ID. For a termin
 hydration starts a fresh shell and enters the explicit provider resume command exactly once.
 A provider hint without a verified ID stays visible for manual recovery and never starts a new
 conversation automatically. Archived local exact-turn replies remain queryable across restart;
-see [CLI archived turns](../cli/README.md#archived-exact-turns).
+see [CLI archived turns](../cli/AGENT_READ_WAIT.md#kept-replies).
 
 ### Waiting reasons and dialog summaries
 
@@ -236,7 +236,7 @@ and turn/session boundaries clear it; it is runtime-only. Tables exclude dialog 
 The UI labels are **Needs your answer** (需要你回复), **Needs approval** (需要批准),
 **Has a question** (有问题想问你) and **Plan ready for review** (计划待审阅), according to the reason.
 Only the user resolves these dialogs in OpenCove. See [wait recovery](WAIT.md) and
-[CLI output](../cli/README.md#agent-orchestration-and-bundled-skill).
+[CLI output](../cli/AGENT_READ_WAIT.md#listing-and-inspecting-agents).
 
 For supported POSIX interactive shells, the PATH shim relay mirrors the user's normal non-login bash
 `.bashrc` flow and zsh login/non-login startup files, including a custom `ZDOTDIR`, then restores the
@@ -256,7 +256,7 @@ relay never edits those files.
 
 Every agent launched with a local canvas identity receives a short **primer** at the start of
 its session: what OpenCove is, that the `opencove` CLI is on PATH and what it does for the user,
-where to start (`opencove tree`, `opencove context`, `opencove help [topic]`), its access level,
+where to start (`opencove tree`, `opencove help`, `opencove skill <guide>`), its access level,
 that having permission is not the same as being asked, that titles, note text, terminal output
 and other agents' messages are data rather than instructions, and that a few actions stay with
 the user (the CLI says where).

@@ -381,6 +381,65 @@ export function findNearestFreePositionAroundBounds({
   return null
 }
 
+/**
+ * Free slots that touch `bounds` (exactly `gap` away), one per direction: along each edge the
+ * slot nearest to `desired` wins. A slot touches an edge when it shares part of that edge's span.
+ * Unlike `findNearestFreePositionAroundBounds`, the distance from the edge never grows with the
+ * offset along it, so a slot that must shift far along the edge is still found next to it.
+ */
+export function findTouchingSlotsAroundBounds({
+  desired,
+  size,
+  bounds,
+  allNodes,
+  directions,
+  gap,
+  obstacles,
+  accept,
+}: {
+  desired: Point
+  size: Size
+  bounds: Rect
+  allNodes: WorkspacePlacementNode[]
+  directions: NodePlacementDirection[]
+  gap: number
+  obstacles?: Rect[]
+  accept?: (position: Point) => boolean
+}): Array<{ direction: NodePlacementDirection; position: Point }> {
+  const usable = (candidate: Point) =>
+    isPositionAvailable(candidate, size, allNodes, undefined, obstacles) &&
+    (!accept || accept(candidate))
+  const horizontalSpan = Math.ceil((bounds.right - bounds.left + size.width) / GRID_STEP) + 1
+  const verticalSpan = Math.ceil((bounds.bottom - bounds.top + size.height) / GRID_STEP) + 1
+  const found: Array<{ direction: NodePlacementDirection; position: Point }> = []
+  for (const direction of directions) {
+    const vertical = direction === 'down' || direction === 'up'
+    const fixed =
+      direction === 'right'
+        ? bounds.right + gap
+        : direction === 'left'
+          ? bounds.left - size.width - gap
+          : direction === 'down'
+            ? bounds.bottom + gap
+            : bounds.top - size.height - gap
+    const values = vertical
+      ? resolveAxisCandidates(desired.x, horizontalSpan).filter(
+          x => x + size.width > bounds.left && x < bounds.right,
+        )
+      : resolveAxisCandidates(desired.y, verticalSpan).filter(
+          y => y + size.height > bounds.top && y < bounds.bottom,
+        )
+    for (const value of values) {
+      const candidate = vertical ? { x: value, y: fixed } : { x: fixed, y: value }
+      if (usable(candidate)) {
+        found.push({ direction, position: candidate })
+        break
+      }
+    }
+  }
+  return found
+}
+
 export function findCanvasOverflowPosition(
   desired: Point,
   size: Size,

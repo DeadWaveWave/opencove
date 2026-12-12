@@ -1,3 +1,4 @@
+import { callerWords } from './callerWords'
 import { abortable } from './streamLifetime'
 import { requireWorkerOperation } from './operationDiscovery'
 import { unknownOperation } from './operationErrors'
@@ -13,6 +14,7 @@ import {
   knownGroupDepth,
   looseArgs,
   resolveCommandPath,
+  singularFirstNoun,
   unknownCommandError,
 } from './commandResolution'
 import { CliError, inputErrorMessage, printError, usage, validationError } from './errors'
@@ -33,6 +35,7 @@ import { withSelectorNext } from './selectorMisses'
 import { withScopeNext } from '../commands/listScope'
 import { wireFeatureGate } from './wireFeatures'
 import { withRefusedCreateNext } from './createRefusal'
+import { renderNextIn, shellFlavour } from './shellFlavour'
 import type { ZodType } from 'zod'
 
 /**
@@ -61,18 +64,22 @@ function commandForOperation(id: string) {
 }
 
 export async function run(argv: string[], io: CliIo): Promise<number> {
+  // Every `next` is rebuilt from these words: the caller's command without its credential.
+  const nextWords = callerWords(argv)
   let json = false,
     promptCommand = false,
     invokeStarted = false,
     mutationStarted = false,
     creates = false
   let scope: { dispose(): void } | undefined
+  let resolved: Command | undefined
   try {
     const specs = { ...globals, ...Object.assign({}, ...commands.map(c => c.options)) }
     const words = commandWords(argv, specs)
     // Resolve the command before parsing its options: an unknown command is reported as such,
     // never as an unknown option of a command that does not exist.
     const command = resolveCommandPath(commands, words)
+    resolved = command
     promptCommand = words[0] === 'agent' && words[1] === 'prompt'
     const globalOptions = await parseCommand(
       globalArgv(argv, specs),
@@ -109,7 +116,7 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
       throw unknownCommandError(
         commands,
         words,
-        pathLength => looseArgs(argv, specs, pathLength),
+        pathLength => looseArgs(nextWords, specs, pathLength),
         new Set(Object.keys(globals)),
       )
     }
@@ -331,7 +338,7 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
             invoke: call,
             connection,
             selfSelected,
-            argv,
+            argv: nextWords,
             whoami: identity.whoami,
             self: identity.self,
           })
@@ -349,7 +356,11 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
       return Number(result)
     }
     const outputValue = command.outputValue ? command.outputValue(result) : result
-    const value = command.scopedList ? withScopeNext(outputValue, argv, io.env) : outputValue
+    // Every `next` in the result leaves the process here, rendered for the caller's shell.
+    const value = renderNextIn(
+      command.scopedList ? withScopeNext(outputValue, nextWords, io.env) : outputValue,
+      shellFlavour(io.env),
+    )
     // Apply display defaults only after execution: selectors and internal reads stay complete.
     if (args.options.limit === undefined && renderSpec?.defaultLimit && !args.options.full) {
       args.options.limit = renderSpec.defaultLimit
@@ -411,9 +422,9 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
         'Retry when ready.',
       )
     }
-    cliError = withIncludingSelfNext(withSelectorNext(cliError, argv), argv)
+    cliError = withIncludingSelfNext(withSelectorNext(cliError, nextWords), nextWords, resolved)
     if (creates) {
-      cliError = withRefusedCreateNext(cliError, argv)
+      cliError = withRefusedCreateNext(cliError, nextWords)
     }
     printError(io, cliError, json, !mutationStarted)
     return cliError.exitCode
@@ -426,7 +437,9 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
  * "opencove help [words]" prints what "opencove [words] --help" prints; a single word that is a
  * bundled skill topic and not a command prints that topic, like "opencove skill <topic>".
  */
-async function helpWord(argv: string[], words: string[], io: CliIo): Promise<number> {
+async function helpWord(argv: string[], typed: string[], io: CliIo): Promise<number> {
+  // "help tasks" is "help task": a plural noun is read as its singular.
+  const words = singularFirstNoun(commands, typed)
   const command = resolveCommandPath(commands, words)
   const topic = words.length === 1 && !command ? topicHelp(words[0], commands) : undefined
   if (topic) {

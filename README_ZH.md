@@ -122,6 +122,23 @@ opencove worker start --hostname 0.0.0.0 --web-ui-password 'change-me'
 
 启动后 CLI 会打印 Web UI 地址，并启用基于密码的浏览器登录。只要 Web UI 暴露到 localhost 之外，就应始终设置密码。
 
+### 通过 CLI 使用画布
+
+每个画布终端的 `PATH` 中都有 `opencove`，并绑定到该终端节点。Agent 先阅读随 CLI 附带的指南
+（`opencove skill`）；用户也可以用同样的命令编写脚本。
+
+```sh
+opencove tree
+opencove search "login flow"
+opencove node create note --near @self --title "Progress" --text "Review started"
+opencove terminal run "pnpm test" --near @self --title Tests --wait
+opencove node create agent --near @self --title Reviewer --prompt "Review the tests in src/app" --wait --read
+```
+
+结果以 JSON 输出到 stdout；错误输出到 stderr，并在 `next` 中给出可直接运行的命令。破坏性命令支持
+`--dry-run`。Agent 的权限在 Settings → Agent → Permissions → Agent control 中设置，见
+[Agent access](docs/cli/AGENT_ACCESS.md)。全部命令见 [CLI 文档](docs/cli/README.md) 或 `opencove help`。
+
 ### 源码编译
 
 #### 环境依赖

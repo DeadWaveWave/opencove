@@ -17,7 +17,7 @@ const at = (id: string, kind: string, title: string, data: object) => ({
   lineageStatus: 'root',
   data: { kind, ...data },
 })
-const nodes = [
+const defaultNodes = [
   at('node-task01', 'task', 'Review', {
     requirement: 'Check the release notes',
     status: 'doing',
@@ -30,7 +30,7 @@ const nodes = [
 ]
 
 /** A Worker double: node.get answers per node, node.update echoes the request onto the node. */
-function fixture() {
+function fixture(nodes = defaultNodes) {
   const f = identityFixture(true)
   f.values['node.list'] = { projectId: project.id, spaceId: space.id, revision: 4, nodes }
   const original = f.io.fetch!
@@ -233,5 +233,51 @@ describe('guesses for the kind verbs', () => {
     const f = fixture()
     expect(await run(argv, f.io)).toBe(2)
     expect(f.error().next).toEqual(next)
+  })
+})
+
+describe('the task noun resolves names among tasks', () => {
+  const twins = [
+    ...defaultNodes,
+    at('node-note02', 'note', 'Review', { text: 'A note with the task title' }),
+  ]
+
+  it('task done <title> completes the task when a note has the same title', async () => {
+    const f = fixture(twins)
+    expect(await run(['task', 'done', 'Review'], f.io)).toBe(0)
+    expect(f.requests.filter(r => r.id === 'node.update').map(r => r.payload)).toEqual([
+      expect.objectContaining({ nodeId: 'node-task01', data: { status: 'done' } }),
+    ])
+  })
+
+  /** The parts of a wrong-kind answer a caller reads: everything but the names in it. */
+  const shape = (error: Record<string, unknown>) => ({
+    code: error.code,
+    keys: Object.keys(error).sort(),
+    details: Object.keys((error.details as object) ?? {}).sort(),
+    hint: String(error.hint).replace(/\b(task|note)s\b/, '<kind>s'),
+    list: String((error.next as string[])[0]).replace(/ (task|note) list /, ' <kind> list '),
+    next: (error.next as string[]).length,
+  })
+
+  it('a wrong kind has one shape by name and by ID, from either noun', async () => {
+    const answers = []
+    for (const argv of [
+      ['task', 'get', 'Progress'],
+      ['task', 'get', 'node-note01'],
+      ['note', 'get', 'Review'],
+      ['note', 'get', 'node-task01'],
+      ['note', 'get', 'Review', '--space', space.id],
+    ]) {
+      const f = fixture()
+      expect(await run(argv, f.io)).toBe(1)
+      answers.push(f.error())
+    }
+    expect(answers[0]).toEqual(answers[1])
+    expect(answers[2]).toEqual(answers[3])
+    expect(answers[4]).toEqual(answers[3])
+    expect(shape(answers[0])).toEqual(shape(answers[2]))
+    expect(answers[0].next[0]).toBe(`opencove task list --project ${project.id}`)
+    expect(answers[0].details).toMatchObject({ nodeId: 'node-note01', kind: 'note' })
   })
 })

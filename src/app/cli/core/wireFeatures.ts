@@ -10,7 +10,8 @@ export type FeatureFlag = {
 }[keyof Features]
 
 /** The flag, or the flag and the CLI option that sends the field when it is not `--<kebab-field>`. */
-type Gate = FeatureFlag | { feature: FeatureFlag; option: string }
+/** `option`: the option that sends the field; `words`: what the caller did, when no one option did. */
+type Gate = FeatureFlag | { feature: FeatureFlag; option: string; words?: string }
 
 /**
  * Input fields a released Worker's operation does not accept. A Worker that predates a field
@@ -30,13 +31,14 @@ export const GATED_INPUT_FIELDS: Partial<Record<OperationId, Record<string, Gate
   'node.delete': {
     dryRun: V2,
     includingSelf: V2,
-    nodeIds: { feature: V2, option: '--node' },
+    nodeIds: { feature: V2, option: '--node', words: 'several --node or a filter' },
   },
   'node.update': {
     allowOverlap: V2,
     dryRun: V2,
     labelColorOverride: { feature: V2, option: '--color' },
   },
+  'session.kill': { includingSelf: V2 },
   'session.stopNode': { includingSelf: V2 },
   'space.create': {
     allowOverlap: V2,
@@ -123,6 +125,7 @@ export function wireFeatureGate(invoke: Invoke, caller: WireFeatureCaller) {
 function olderWorker(id: string, input: GatedInput, caller: WireFeatureCaller): CliError {
   const { field, gate, value } = input
   const option = value === undefined ? callerOption(field, gate, caller) : undefined
+  const words = typeof gate === 'string' ? undefined : gate.words
   const what =
     value !== undefined
       ? field === 'kind'
@@ -130,9 +133,11 @@ function olderWorker(id: string, input: GatedInput, caller: WireFeatureCaller): 
         : `${field} "${value}" in ${id}`
       : !caller.commandPath
         ? `the ${field} input of ${id}`
-        : option
-          ? `${option} on ${caller.commandPath}`
-          : `the ${field} input of ${id} that ${caller.commandPath} sends`
+        : words
+          ? `${words} on ${caller.commandPath}`
+          : option
+            ? `${option} on ${caller.commandPath}`
+            : `the ${field} input of ${id} that ${caller.commandPath} sends`
   return new CliError(
     'cli.unsupported',
     5,

@@ -242,7 +242,12 @@ it('states which timeout --timeout is in the help of commands with a wait budget
   ]) {
     const f = fixture()
     expect(await run([...path, '--help'], f.io)).toBe(0)
-    expect(f.out()).toContain('(wait budget; --request-timeout limits each request)')
+    // The option's own text names its budget, or the note after it does (never both).
+    const timeout = f
+      .out()
+      .split('\n')
+      .find(line => /^ {2}--timeout /.test(line))
+    expect(timeout, path.join(' ')).toMatch(/budget/i)
     expect(f.out()).toMatch(/\nMore: opencove help .*waiting/)
   }
   // Global options moved from the root help to the "help options" topic.

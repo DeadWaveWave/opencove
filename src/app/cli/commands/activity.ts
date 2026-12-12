@@ -70,9 +70,9 @@ export const activityListCommand = defineCommand({
   connect: true,
   requireOperationDiscovery: true,
   operation: 'activity.list',
-  summary: 'List what agent terminals changed or were refused on this Worker',
+  summary: 'List what agent terminals changed or were refused through OpenCove',
   description:
-    'Lists, newest first, the calls OpenCove terminals made that changed something and every refused call: operation, class, decision, caller node and session, and what it named (TARGET: a node title or Space name as it was then, else an ID). A --dry-run call is recorded with dryRun: true. Setting keys and plugin sources are recorded; reads, prompt text, file contents and setting values never are. An agent terminal sees only its own project. About 2 MB is kept, oldest first out. A visibility aid that any program running as your user could edit, not a tamper-proof audit log.',
+    'Newest first: every write a terminal on the canvas made through OpenCove and every refused call, with the caller node and what it named. What the person does in the app is not recorded, nor are reads, prompt text, file contents or setting values. An agent terminal sees only its own project; about 2 MB is kept. A visibility aid, not a tamper-proof audit log.',
   options: {
     node: {
       type: 'string',
@@ -128,16 +128,18 @@ export const activityListCommand = defineCommand({
       { listKey: 'entries' },
     ),
     defaultLimit: 50,
-    columns: ['at', 'operationId', 'class', 'decision', 'preview', 'nodeId', 'target'],
-    tableFields: { preview: ['dryRun'] },
+    // The header reads DRY RUN, as --dry-run and dryRun do everywhere else.
+    columns: ['at', 'operationId', 'class', 'decision', 'dry run', 'nodeId', 'target'],
+    tableFields: { 'dry run': ['dryRun'] },
     tableCell: (column, row) =>
       column === 'target'
         ? activityTargetLabel((row as { target?: unknown } | null)?.target)
         : undefined,
   },
   examples: [
+    'opencove activity list',
+    'opencove activity list --decision denied',
+    'opencove activity list --node Lead --since 2h --fields at,operationId,reason',
     'opencove activity list -o table',
-    'opencove activity list --decision denied --fields at,operationId,nodeId,reason',
-    'opencove activity list --node "Lead" --since 2h',
   ],
 })

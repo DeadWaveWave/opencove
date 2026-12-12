@@ -7,6 +7,8 @@ import {
   safeTerminalText,
 } from './errorPresentation'
 import type { CliIo } from './io'
+import { shellFlavour } from './shellFlavour'
+import type { ShellFlavour } from '../../../shared/utils/shellCommand'
 import type { OptionSpec } from './command'
 /**
  * The error envelope carries exactly one retryable flag, at the top level (errorRetryable).
@@ -77,9 +79,13 @@ export function usage(message: string, hint?: string, next?: readonly string[]):
   throw new CliError('cli.usage', 2, message, hint, undefined, undefined, next)
 }
 /** The single producer of the public error envelope (stderr JSON and batch entries). */
-export function errorEnvelope(error: CliError, safeToRepeat = true) {
+export function errorEnvelope(
+  error: CliError,
+  safeToRepeat = true,
+  flavour: ShellFlavour = 'posix',
+) {
   const candidates = errorCandidates(error)
-  const { hint, next, details } = presentedError(error)
+  const { hint, next, details } = presentedError(error, flavour)
   return {
     code: error.code,
     retryable: errorRetryable(error, safeToRepeat),
@@ -113,14 +119,15 @@ export function printError(io: CliIo, error: CliError, json: boolean, safeToRepe
         ? '  delivery outcome: unknown.\n'
         : ''
   const lastKnown = flags.lastKnown ? `  lastKnown: ${JSON.stringify(flags.lastKnown)}\n` : ''
-  const presented = presentedError(error)
+  const flavour = shellFlavour(io.env)
+  const presented = presentedError(error, flavour)
   const next = (presented.next ?? [])
     .map(command => `  next: ${safeTerminalText(command)}\n`)
     .join('')
   io.stderr.write(
     io.stderr.isTTY && !json
       ? `error[${error.code}]: ${error.message}\n${searched}${dispatch}${lastKnown}${candidateText(candidates)}${presented.hint ? `  hint: ${presented.hint}\n` : ''}${next}`
-      : `${JSON.stringify({ error: errorEnvelope(error, safeToRepeat) })}\n`,
+      : `${JSON.stringify({ error: errorEnvelope(error, safeToRepeat, flavour) })}\n`,
   )
 }
 

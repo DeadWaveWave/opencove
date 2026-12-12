@@ -27,6 +27,7 @@
     "tests/e2e/cli.events.real-claude.spec.ts › a real coordinating Claude resumes child completion observations and reads the exact turn": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/cli.node-near.spec.ts › terminal-grant near creation persists and renders three helpers with nested containment and root override": "Desktop: terminal-grant --near helpers persist and render beside the creator with nested Space containment and a root override",
     "tests/e2e/cli.root-canvas.spec.ts › canvas terminals create and list nodes on the root canvas": "Desktop: pre-restructure inventory; existing assertions retained",
+    "tests/e2e/cli.space-auto-placement.spec.ts › node create into a full Space boxed in by a tidy grid grows it and pushes a neighbour": "Desktop: the canvas shows the Spaces a CLI node create pushed aside where the result's pushed says, and no Spaces overlap",
     "tests/e2e/cli.space-create.spec.ts › a terminal grant creates top-level and child spaces and leaves project decisions to the user": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/command-center.spec.ts › Command Center › finds a window by name and flies to it using only the keyboard": "Desktop: pre-restructure inventory; existing assertions retained",
     "tests/e2e/command-center.spec.ts › Command Center › focuses a space when selecting it from search": "Desktop: pre-restructure inventory; existing assertions retained",

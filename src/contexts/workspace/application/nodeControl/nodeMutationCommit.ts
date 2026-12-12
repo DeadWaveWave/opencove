@@ -1,5 +1,9 @@
 import { createAppError } from '../../../../shared/errors/appError'
 import {
+  grantTargetRefusal,
+  otherProjectRefusalKind,
+} from '../../../../shared/errors/grantTargetRefusal'
+import {
   isNodeControlRevisionConflict,
   requireNodeControlState,
   type NodeControlAppState,
@@ -9,7 +13,14 @@ import {
 /** `unchanged: true` means the plan found nothing to do: the commit writes nothing. */
 export type NodeMutationPlan<T> = { state: NodeControlAppState; value: T; unchanged?: boolean }
 
-export type NodeMutationAuthority = { projectId: string; nodeId: string | null }
+/** A session grant's identity; `anyProject` at the Operator level, which writes in any project. */
+export type NodeMutationAuthority = {
+  projectId: string
+  nodeId: string | null
+  anyProject?: boolean
+  /** Whether the grant's session hosts an agent; words a project refusal (only true offers Operator). */
+  hostsAgent?: boolean
+}
 
 /** Only a definite CAS conflict permits replay of the read-only plan, never an unknown outcome. */
 export async function commitNodeMutation<T>(options: {
@@ -59,11 +70,12 @@ export function nodePayload(value: unknown): Record<string, unknown> {
     : {}
 }
 
-export function assertMutationProject(projectId: string, authority?: NodeMutationAuthority): void {
-  if (authority && authority.projectId !== projectId) {
-    throw createAppError('common.forbidden', {
-      debugMessage: 'Choose a node in your project.',
-      details: { reason: 'project_mismatch' },
-    })
+export function assertMutationProject(
+  projectId: string,
+  authority: NodeMutationAuthority | undefined,
+  operationId: string,
+): void {
+  if (authority && !authority.anyProject && authority.projectId !== projectId) {
+    throw grantTargetRefusal(otherProjectRefusalKind(authority.hostsAgent), operationId)
   }
 }

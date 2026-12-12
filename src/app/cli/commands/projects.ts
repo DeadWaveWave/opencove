@@ -12,9 +12,9 @@ import { declaredOutput } from './declaredOutput'
 
 export const projectAddCommand = defineCommand({
   path: ['project', 'add'],
-  summary: 'Add a local directory as a project',
+  summary: 'Add a local directory as a project (a person only)',
   description:
-    'The path must be an existing absolute local directory on the Worker. An existing project at the same path is reused with its saved name. Agents cannot add projects: ask the user to add the project in OpenCove.',
+    'The path must be an existing absolute directory on the Worker; a project at the same path is reused. Agents cannot add projects: ask the user to add it in OpenCove.',
   connect: true,
   operation: 'project.add',
   quietIdPath: 'id',
@@ -22,13 +22,13 @@ export const projectAddCommand = defineCommand({
     path: {
       type: 'string',
       valueName: 'dir',
-      description: 'Add this local directory',
+      description: 'Absolute directory to add',
       required: true,
     },
     name: {
       type: 'string',
       valueName: 'name',
-      description: 'Name a new project; defaults to the directory name',
+      description: 'Project name (default: the directory name)',
     },
   },
   render: declaredOutput(
@@ -48,7 +48,7 @@ export const projectAddCommand = defineCommand({
     ],
     { id: 'project-123' },
   ),
-  examples: ['opencove project add --path /workspace/app --name "App"'],
+  examples: ['opencove project add --path /workspace/app --name App'],
   buildInput: ({ options: o }) => {
     if (typeof o.path !== 'string' || !o.path.trim()) {
       usage('--path must not be blank')
@@ -109,15 +109,14 @@ const projectOption = (description: string, defaultSelf: boolean) =>
 
 export const projectRenameCommand = defineCommand({
   path: ['project', 'rename'],
-  summary: 'Rename a project',
-  description:
-    'Change the name OpenCove shows for a project. Surrounding whitespace is removed and a blank name is rejected. The same name succeeds with changed: false. The folder on disk is not renamed. Without --project the project of your own terminal is renamed.',
+  summary: 'Rename a project in OpenCove; the folder on disk keeps its name',
+  description: 'A blank name is refused; the same name is changed: false.',
   connect: true,
   operation: 'project.rename',
   requireOperationDiscovery: true,
   options: {
-    project: projectOption('Select the project to rename', true),
-    name: { type: 'string', valueName: 'text', required: true, description: 'Set the new name' },
+    project: projectOption('Project to rename', true),
+    name: { type: 'string', valueName: 'text', required: true, description: 'New name' },
   },
   render: declaredOutput(['changed', 'revision', 'id', 'name', 'previousName', 'warnings'], {
     changed: true,
@@ -128,8 +127,8 @@ export const projectRenameCommand = defineCommand({
     warnings: [],
   }),
   examples: [
-    'opencove project rename --project project-123 --name "App"',
-    'opencove project rename --project @self --name "Review"',
+    'opencove project rename --name App',
+    'opencove project rename --project project-123 --name Review',
   ],
   buildInput: ({ options: o }) => {
     if (typeof o.name !== 'string' || !o.name.trim()) {
@@ -141,21 +140,19 @@ export const projectRenameCommand = defineCommand({
 
 export const projectRemoveCommand = defineCommand({
   path: ['project', 'remove'],
-  summary: 'Remove a project from OpenCove and stop its sessions',
-  description: [
-    'Does what Remove project does in OpenCove: the project, its Spaces and nodes leave the canvas and every terminal and agent session in it is stopped. Files on disk, project mounts and approved folders are never touched. This cannot be undone; re-adding the folder creates a new, empty project.',
-    'Use --dry-run first: it reports the Spaces, nodes by kind, sessions that would be stopped and mounts, and writes nothing. A project that contains your own terminal is refused unless you pass --including-self, which also ends your terminal.',
-  ].join('\n\n'),
+  summary: 'Remove a project from OpenCove and stop its sessions, as Remove project does',
+  description:
+    'Removes at once and cannot be undone; --dry-run first reports the Spaces, nodes, sessions and mounts in scope. Every terminal and agent session in it stops. Files on disk, mounts and approved folders are never touched; re-adding the folder creates a new, empty project.',
   connect: true,
   mutation: true,
   operation: 'project.remove',
   requireOperationDiscovery: true,
   options: {
-    project: projectOption('Select the project to remove; there is no default', false),
-    'dry-run': { type: 'boolean', description: 'Report the scope and write nothing' },
+    project: projectOption('Project to remove; there is no default', false),
+    'dry-run': { type: 'boolean', description: 'Report what would change without writing' },
     'including-self': {
       type: 'boolean',
-      description: 'Allow removing the project that contains your own terminal',
+      description: 'Allow it to include your own node (ends your session)',
     },
   },
   render: declaredOutput(
@@ -192,7 +189,7 @@ export const projectRemoveCommand = defineCommand({
     },
   ),
   examples: [
-    'opencove project remove --project "App" --dry-run',
+    'opencove project remove --project App --dry-run',
     'opencove project remove --project project-123',
   ],
   buildInput: ({ options: o }) => ({
@@ -215,11 +212,10 @@ type NodeSummary = ListNodesResult['nodes'][number]
 
 export const projectGetCommand = defineCommand({
   path: ['project', 'get'],
-  summary: 'Show one project with its Spaces, nodes and mounts',
-  description:
-    'Reports the project path, how many Spaces it has, how many nodes of each kind (rootCanvas counts nodes outside every Space) and its mounts. Without --project the project of your own terminal is shown.',
+  summary: 'Show one project: path, Space and node counts, mounts',
+  description: 'nodes.rootCanvas counts nodes outside every Space. For the layout use tree.',
   connect: true,
-  options: { project: projectOption('Select the project to show', true) },
+  options: { project: projectOption('Project to show', true) },
   render: declaredOutput(
     [
       'id',
@@ -243,7 +239,7 @@ export const projectGetCommand = defineCommand({
       mounts: [{ mountId: 'mount-123', rootPath: '/workspace/app' }],
     },
   ),
-  examples: ['opencove project get --project "App"', 'opencove project get --fields nodes'],
+  examples: ['opencove project get', 'opencove project get --project App --fields nodes'],
   async execute({ invoke, options }) {
     const projectId = String(options.project)
     const listed = (await invoke('project.list', null)) as ListProjectsResult

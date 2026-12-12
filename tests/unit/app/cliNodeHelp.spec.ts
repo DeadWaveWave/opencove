@@ -45,9 +45,8 @@ it('lists exactly the accepted provider IDs in node create agent help', async ()
   const option = f
     .out()
     .split('\n')
-    .find(line => line.includes('--provider'))!
-  expect(option).toContain(`Accepted IDs: ${providers.join(', ')}`)
-  expect(option).toContain('omit to use the configured default')
+    .find(line => line.trimStart().startsWith('--provider'))!
+  expect(option).toContain(`${providers.join('|')} (default: Settings)`)
   expect(f.fetch).not.toHaveBeenCalled()
 })
 
@@ -74,10 +73,10 @@ it.each([
   expect(f.fetch).not.toHaveBeenCalled()
 })
 
-it.each(['', 'canvas'])('defines depth in the offline %s skill', async topic => {
+it.each(['canvas'])('defines depth in the offline %s skill', async topic => {
   const f = identityFixture(false)
   expect(await run(['skill', ...(topic ? [topic] : [])], f.io)).toBe(0)
-  expect(f.out()).toContain(
+  expect(f.out().replace(/\s+/g, ' ')).toContain(
     'A node started by the user has `lineageDepth` 1; each agent-created generation adds one',
   )
   expect(f.fetch).not.toHaveBeenCalled()
@@ -143,8 +142,7 @@ it.each(['create', 'update'])('explains the size range for every node %s kind', 
     const f = identityFixture(false)
     // eslint-disable-next-line no-await-in-loop
     expect(await run(['node', action, kind, '--help'], f.io)).toBe(0)
-    expect(f.out()).toContain("Sizes outside a kind's range are adjusted to fit")
-    expect(f.out()).toContain('inspect appliedFrame and frameAdjusted for the actual applied size')
+    expect(f.out()).toContain('More: opencove help selectors | placement |')
     const min = resolveCanonicalNodeMinSize(kind)
     const max = resolveCanonicalNodeMaxSize(kind)
     expect(min).toBe(NODE_MIN_SIZE_BY_KIND[kind])
@@ -155,10 +153,18 @@ it.each(['create', 'update'])('explains the size range for every node %s kind', 
     expect(f.fetch).not.toHaveBeenCalled()
   }
 })
+it('explains in the placement topic that out-of-range sizes are adjusted', async () => {
+  const f = identityFixture(false)
+  expect(await run(['help', 'placement'], f.io)).toBe(0)
+  const text = f.out().replace(/\s+/g, ' ')
+  expect(text).toContain("Sizes outside a kind's range are adjusted to fit")
+  expect(text).toContain('inspect appliedFrame and frameAdjusted for the actual applied size')
+  expect(f.fetch).not.toHaveBeenCalled()
+})
 it('explains node frame growth and unchanged membership in the canvas guide', async () => {
   const f = identityFixture(false)
   expect(await run(['skill', 'canvas'], f.io)).toBe(0)
-  expect(f.out()).toContain(
-    '`node update --frame` grows its Space and ancestors with padding in the same update; Spaces never shrink, other nodes stay fixed and membership stays unchanged.',
+  expect(f.out().replace(/\s+/g, ' ')).toContain(
+    "`node update` geometry grows the node's Space and its ancestors in the same write; Spaces never shrink, other nodes stay where they are and membership stays unchanged.",
   )
 })

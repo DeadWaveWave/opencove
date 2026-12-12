@@ -131,7 +131,7 @@ export const pluginVerbCommands: Command[] = [
     path: ['plugin', 'commands'],
     summary: 'List the commands a plugin declares and how to run them',
     description:
-      'Lists each declared command with its target (plugin backend or window), its free-text usage and the command line that runs it. Usage text is written by the plugin; the plugin validates params itself.',
+      'Each command has its target (plugin backend or window), usage and the command line that runs it. Usage is written by the plugin, which validates params itself.',
     examples: [
       'opencove plugin commands sample-clock',
       'opencove plugin commands sample-clock --fields id,usage',
@@ -164,7 +164,7 @@ export const pluginVerbCommands: Command[] = [
   defineCommand({
     path: ['plugin', 'logs'],
     summary: 'Show recent backend logs of a plugin',
-    description: `Prints the most recent backend log lines the Worker kept for this plugin (it keeps the last ${MAX_LOG_LINES}). Logs are not followed and are cleared when the Worker restarts.`,
+    description: `The Worker keeps the last ${MAX_LOG_LINES} lines; not followed, cleared when the Worker restarts.`,
     examples: ['opencove plugin logs sample-clock', 'opencove plugin logs sample-clock --lines 20'],
     connect: true,
     operation: 'plugin.details',
@@ -199,7 +199,7 @@ export const pluginVerbCommands: Command[] = [
     path: ['plugin', 'prefs', 'list'],
     summary: 'List the preferences a plugin declares with their current values',
     description:
-      'Shows every declared preference with its type, default and current value. Change one with opencove plugin prefs set.',
+      'Each preference has its type, default and current value; plugin prefs set changes one.',
     examples: [
       'opencove plugin prefs list sample-clock',
       'opencove plugin prefs list sample-clock -o table',
@@ -265,7 +265,7 @@ export const pluginVerbCommands: Command[] = [
     path: ['plugin', 'prefs', 'set'],
     summary: 'Change one plugin preference',
     description:
-      'Saves a declared preference for the whole installation. The value is parsed by the declared type (string, number, or true/false) and checked against its allowed values and range. Setting the current value succeeds with changed: false.',
+      'Saved for the whole installation; the value is parsed by the declared type (string, number, true/false) and checked against its allowed values and range.',
     examples: [
       'opencove plugin prefs set sample-clock format 12h',
       'opencove plugin prefs set sample-clock interval 30',

@@ -28,6 +28,7 @@ import {
   commitCreatedNode,
   cleanupFailedNodeCreation,
   guardCreatedNodeLayout,
+  hasExplicitPosition,
 } from './nodeCreateCommit'
 import { assertTaskCanTakeAgent } from './nodeTaskLink'
 import { uncreatedRuntimeError } from './nodeCreateRuntimeFailure'
@@ -78,6 +79,11 @@ export interface NodeControlRuntimeDeps {
     geometry: TerminalPtyGeometry,
   ) => Promise<TerminalNodeRuntimeData>
   killSession: (sessionId: string) => Promise<void> | void
+  /**
+   * Stop a managed Claude runtime once its node is gone: the managed owner kills it when no node
+   * references it any more (the same cleanup its commit observer starts; calls join).
+   */
+  cleanupManagedSession?: (sessionId: string) => Promise<unknown>
   closePluginNode?: (nodeId: string) => Promise<void> | void
   closeWebsiteNode?: (nodeId: string) => Promise<void> | void
 }
@@ -187,6 +193,8 @@ export async function createNodeForNodeControl(options: {
   admission?: AgentSpawnAdmissionOwner
 }): Promise<CreateNodeResult> {
   assertNoFolderTitle(options.input.kind, options.input.title)
+  // Read before the state: a placement planned on this revision is reused by the commit.
+  const plannedRevision = await options.store.readAppStateRevision()
   const state = requireNodeControlState(await options.store.readAppState())
   const resolved = await resolveNodeCreationTarget(state, options.locatorDeps, options.input)
   let createData = normalizeCreateNodeData(options.input.kind, options.input.data)
@@ -244,6 +252,7 @@ export async function createNodeForNodeControl(options: {
       },
       resolved.space?.id ?? null,
       Boolean(options.input.near),
+      !hasExplicitPosition(options.input),
     ),
     options.input,
     { id: '', kind: options.input.kind },
@@ -336,6 +345,7 @@ export async function createNodeForNodeControl(options: {
         lineage,
         taskNodeId,
         initialTarget: resolved,
+        planned: { revision: plannedRevision, placement },
       })
     } catch (error) {
       return cleanupFailedNodeCreation(options.store, options.runtime, node, error)

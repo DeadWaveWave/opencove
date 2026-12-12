@@ -73,7 +73,13 @@ export async function applyNodeMutation(
     ...(wait ? { timeoutMs: 20000 } : {}),
     onDispatch,
   })
-  let value = reportNodeFrame(result, ctx, kind, create && policy.defaultCreateFrame)
+  // A create is a write like any other: its result says so (the Worker reports only the node).
+  let value = reportNodeFrame(
+    create ? { changed: true, ...(result as object) } : result,
+    ctx,
+    kind,
+    create && policy.defaultCreateFrame,
+  )
   if (create && ctx.options.focus) {
     value = await focusCreatedNode(ctx, value, wait)
   }

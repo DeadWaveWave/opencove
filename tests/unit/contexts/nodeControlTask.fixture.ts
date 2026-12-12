@@ -107,6 +107,7 @@ export function fixture() {
       now,
       callerNodeId,
       locatorDeps: {
+        caller: { operationId: 'node.create', authority: null },
         listEndpoints: async () => [
           {
             endpointId: 'local',

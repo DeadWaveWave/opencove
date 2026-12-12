@@ -27,7 +27,7 @@ export function expectResidentContext(text: string, enabled: boolean) {
   if (enabled) {
     // The primer carries per-launch IDs; its opening sentence is fixed.
     expect(text).toContain(RESIDENT_PRIMER_LEAD)
-    expect(text).toContain('opencove help <topic>')
+    expect(text).toContain('opencove skill <guide>')
   } else {
     expect(text).not.toContain('You are running inside OpenCove')
   }

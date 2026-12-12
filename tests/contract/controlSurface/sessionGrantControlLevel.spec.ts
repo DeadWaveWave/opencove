@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
+  isPersonShell,
   readGrantControl,
   resolveGrantControlLevel,
 } from '../../../src/app/main/controlSurface/http/sessionGrantControlLevel'
@@ -33,12 +34,21 @@ describe('effective agent control level', () => {
       { nodeKind: 'terminal', agentState: 'exited' },
       'collaborator',
     ],
+    // An agent's run starts in `unknown` and returns there when observation degrades: still an
+    // agent (the one meaning terminal.send uses too).
     [
       'terminal with an unknown observation',
       local,
       operatorSetting,
       { nodeKind: 'terminal', agentState: 'unknown' },
-      'collaborator',
+      'operator',
+    ],
+    [
+      'terminal with an activity entry and no run state',
+      local,
+      operatorSetting,
+      { nodeKind: 'terminal', agentState: null, agentActivity: true },
+      'operator',
     ],
     [
       'plain terminal',
@@ -80,7 +90,58 @@ describe('effective agent control level', () => {
   it('reports the saved setting even when it does not reach the caller', () => {
     expect(
       resolveGrantControlLevel({ delegated: true, nodeId: 'n' }, operatorSetting, agentNode),
-    ).toEqual({ level: 'collaborator', setting: 'operator' })
+    ).toEqual({ level: 'collaborator', setting: 'operator', hostsAgent: true, personShell: false })
+  })
+})
+
+describe("the person's shell (exempt from the creation-tree rule below the Operator level)", () => {
+  const plain = { nodeKind: 'terminal', agentState: null, agentActivity: false } as const
+  it.each([
+    ['root plain terminal', local, { ...plain, lineageRoot: true }, true],
+    [
+      'root terminal whose activity list was not read',
+      local,
+      { nodeKind: 'terminal', agentState: null, lineageRoot: true },
+      false,
+    ],
+    [
+      'root terminal with an activity entry',
+      local,
+      { ...plain, agentActivity: true, lineageRoot: true },
+      false,
+    ],
+    [
+      'root terminal whose agent run state is unknown',
+      local,
+      { ...plain, agentState: 'unknown', lineageRoot: true },
+      false,
+    ],
+    [
+      'root terminal with a waiting agent',
+      local,
+      { ...plain, agentState: 'waiting', lineageRoot: true },
+      false,
+    ],
+    ['terminal another session started', local, { ...plain, lineageRoot: false }, false],
+    ['creation records not read', local, plain, false],
+    [
+      'root terminal with a live agent',
+      local,
+      { ...plain, agentState: 'working', lineageRoot: true },
+      false,
+    ],
+    [
+      'root terminal whose agent exited',
+      local,
+      { ...plain, agentState: 'exited', lineageRoot: true },
+      true,
+    ],
+    ['root agent window', local, { ...agentNode, lineageRoot: true }, false],
+    ['delegated grant', { delegated: true, nodeId: 'n' }, { ...plain, lineageRoot: true }, false],
+    ['standalone session', { nodeId: null }, { ...plain, lineageRoot: true }, false],
+  ] as const)('%s → %s', (_name, grant, facts, expected) => {
+    expect(isPersonShell(grant, facts)).toBe(expected)
+    expect(resolveGrantControlLevel(grant, operatorSetting, facts).personShell).toBe(expected)
   })
 })
 
@@ -116,7 +177,89 @@ describe('reading the level per request', () => {
       },
       readAgentState: () => null,
     })
-    expect(control).toEqual({ level: 'collaborator', setting: null })
+    expect(control).toEqual({ level: 'collaborator', setting: null, hostsAgent: false })
+  })
+
+  describe('reads the creation records only for a plain terminal, failing closed', () => {
+    const terminalState = () => {
+      const saved = state({ agentControlLevel: 'collaborator' })
+      saved.workspaces[0].nodes[0].kind = 'terminal'
+      return saved
+    }
+    const read = (readLineageRoot?: (nodeId: string) => Promise<boolean>) =>
+      readGrantControl(grant, {
+        readAppState: async () => terminalState(),
+        readAgentState: () => null,
+        readAgentActivity: () => false,
+        ...(readLineageRoot ? { readLineageRoot } : {}),
+      })
+
+    it('a root is the person shell', async () => {
+      const lookups: string[] = []
+      const control = await read(async nodeId => {
+        lookups.push(nodeId)
+        return true
+      })
+      expect(control).toMatchObject({ level: 'collaborator', personShell: true, hostsAgent: false })
+      expect(lookups).toEqual(['node-123'])
+    })
+
+    it('a terminal with a creation record is not', async () => {
+      expect((await read(async () => false)).personShell).toBe(false)
+    })
+
+    it('an unavailable lineage store is not', async () => {
+      const control = await read(async () => {
+        throw new Error('persistence.unavailable')
+      })
+      expect(control).toMatchObject({ level: 'collaborator', personShell: false })
+    })
+
+    it('a Worker without a lineage reader is not', async () => {
+      expect((await read()).personShell).toBe(false)
+    })
+
+    it('a terminal whose agent activity was not read is not', async () => {
+      const control = await readGrantControl(grant, {
+        readAppState: async () => terminalState(),
+        readAgentState: () => null,
+        readLineageRoot: async () => true,
+      })
+      expect(control).toMatchObject({ personShell: false, hostsAgent: false })
+    })
+
+    it.each([
+      ['unknown', null, false],
+      ['working', null, false],
+      ['exited', null, true],
+      ['absent', null, true],
+      ['absent', 'activity entry', false],
+    ] as const)(
+      'agent run state %s (%s) → person shell %s',
+      async (runState, activity, expected) => {
+        const control = await readGrantControl(grant, {
+          readAppState: async () => terminalState(),
+          readAgentState: () => (runState === 'absent' ? null : runState),
+          readAgentActivity: () => activity !== null,
+          readLineageRoot: async () => true,
+        })
+        expect(control.personShell).toBe(expected)
+        expect(control.hostsAgent).toBe(!expected)
+      },
+    )
+
+    it('an agent window never reads them', async () => {
+      let called = false
+      await readGrantControl(grant, {
+        readAppState: async () => state(operatorSetting),
+        readAgentState: () => null,
+        readLineageRoot: async () => {
+          called = true
+          return true
+        },
+      })
+      expect(called).toBe(false)
+    })
   })
 
   it('fails closed when the runtime observation throws', async () => {
