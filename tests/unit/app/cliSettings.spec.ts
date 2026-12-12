@@ -250,6 +250,20 @@ it("replaces the word in the key's place, whatever else of the line is the same 
       'terminalFontSize',
       'opencove settings set -- terminalFontSize -5',
     ],
+    // "-ojson" carries its own value: the word after it is the key.
+    [
+      ['settings', 'set', '-ojson', 'uifontsize', '16'],
+      'uifontsize',
+      'uiFontSize',
+      'opencove settings set -ojson uiFontSize 16',
+    ],
+    // "-" is the value of --value-file (stdin), not an option whose value follows.
+    [
+      ['settings', 'set', '--value-file', '-', 'uifontsize'],
+      'uifontsize',
+      'uiFontSize',
+      'opencove settings set --value-file - uiFontSize',
+    ],
     // One entry of a map stays one entry.
     [
       ['settings', 'reset', 'customModelByProvide.codex'],
@@ -260,6 +274,7 @@ it("replaces the word in the key's place, whatever else of the line is the same 
   ]
   for (const [argv, typed, closest, corrected] of cases) {
     const f = identityFixture()
+    f.io.readStdinText = async () => '16'
     refusing(
       f,
       ['settings.get', 'settings.set', 'settings.reset'],

@@ -178,11 +178,12 @@ function namingSpaceWhenTooLarge<T>(
   } catch (error) {
     const details =
       error instanceof OpenCoveAppError ? (error.details as Record<string, unknown>) : null
-    if (details?.reason !== 'arrange_too_large' || typeof details.cells !== 'number') {
+    if (details?.reason !== 'arrange_too_large') {
       throw error
     }
     const name = typeof space.name === 'string' && space.name ? space.name : space.id
-    throw arrangeTooLargeError(details.cells, { id: space.id, name })
+    const cells = typeof details.cells === 'number' ? details.cells : Number.NaN
+    throw arrangeTooLargeError(cells, { id: space.id, name })
   }
 }
 

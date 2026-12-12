@@ -158,6 +158,23 @@ it('the same mistake twice in a line is corrected twice, in one next that parses
   await expectNextParses(three.next)
 })
 
+it('more mistakes than the folding checks get no command that was not checked', async () => {
+  const kinds = ['NOTE', 'TASK', 'WEBSITE', 'AGENT', 'TERMINAL', 'PLUGIN', 'DOCUMENT', 'FOLDER']
+  const line = (values: string[]) => ['search', 'x', ...values.flatMap(kind => ['--kind', kind])]
+  // Eight are folded into one next that parses.
+  const eight = await refused(line(kinds))
+  expect(eight.next).toEqual([
+    `opencove search x ${kinds.map(kind => `--kind ${kind.toLowerCase()}`).join(' ')}`,
+  ])
+  await expectNextParses(eight.next)
+  // A ninth is answered as what still stops the command, with help: its own corrected line was
+  // never parsed, so it is not printed.
+  const nine = await refused(line([...kinds, 'IMAGE']))
+  expect(nine.message).toContain('"IMAGE"')
+  expect(nine.hint).toContain('After the corrections already made (')
+  expect(nine.next).toEqual(['opencove search --help'])
+})
+
 it('a correction round does not judge a file it did not read', async () => {
   // --input-file holds JSON: the round that checks the corrected words has no file content, so
   // it must not answer "Invalid JSON" for a file that is valid.

@@ -423,7 +423,9 @@ describe('terminal restart', () => {
       details: { reason: 'old_terminal_gone', replacedNodeId: OLD, nodeId: 'node-winner' },
       next: ['opencove terminal get --node node-winner'],
     })
-    expect(error.message).toContain('"Dev server" is now terminal node-winner')
+    expect(error.message).toContain(
+      'terminal node-winner in its Space has its title "Dev server" and runs the same command',
+    )
     expect(error.message).not.toContain('still there')
     expect(JSON.stringify(error.next)).not.toContain(OLD)
   })
@@ -509,7 +511,7 @@ describe('terminal restart', () => {
         next: [`opencove node delete --node ${NEW}`],
       })
       expect(error.message).toContain(
-        `Terminal ${OLD} was already replaced by another restart ("Dev server" is now terminal node-winner), and this restart's terminal ${NEW} also runs "npm run dev"`,
+        `Terminal ${OLD} is gone and terminal node-winner in its Space has its title "Dev server" and runs the same command; this restart's terminal ${NEW} also runs "npm run dev"`,
       )
       expect(JSON.stringify(error.next)).not.toContain(OLD)
     })
@@ -518,9 +520,10 @@ describe('terminal restart', () => {
       const f = raced('ok')
       expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(1)
       expect(f.error().message).toContain(
-        `Terminal ${OLD} was removed before this restart could replace it: "Dev server" is now terminal node-winner;`,
+        `Terminal ${OLD} was removed before this restart could replace it: terminal node-winner in its Space has its title "Dev server" and runs the same command;`,
       )
-      expect(f.error().message).not.toContain('another restart got there first')
+      // The holder may be a twin that was there before: nothing says a restart made it.
+      expect(f.error().message).not.toMatch(/another restart|is now terminal/u)
     })
   })
 

@@ -153,10 +153,12 @@ A wrong value or a near option name is answered the same way, with the corrected
 `--label-color` or `--colour` → `use --color`; an output form written as a flag (`--text`,
 `--plain`, `--raw`, `--table`) on a command that has that form → `use -o text` or
 `use -o table` (a word after `--text` is content you are giving, so that line is answered as
-any unknown option, never with the word read as a target). Several mistakes in one line are answered
+any unknown option, never with the word read as a target; the name of an output form is never
+read as an option spelt like it, so `--table` is not corrected to `--title`). Several mistakes in one line are answered
 together, in one `next` that parses. When the corrected line would still be refused
 (`node list --spaec` lacks a value), the answer is that refusal, its hint names the corrections
-already made, and no failing command is printed. A plural (`opencove tasks --status todo`) runs as its list
+already made, and no failing command is printed (a file or stdin the line names is not read
+for that check). A plural (`opencove tasks --status todo`) runs as its list
 only when the list takes every option that was typed; otherwise the answer names the options
 it left out of `next`. `space arrange|tidy|layout|organize` and
 `node arrange` answer with `opencove canvas arrange --space <name> --dry-run`, then the real

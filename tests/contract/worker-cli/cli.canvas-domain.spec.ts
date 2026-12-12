@@ -112,7 +112,7 @@ test('note.create, canvas arrange and node create keep frames inside the canvas 
       const created = await cli.run(['node', 'create', 'note', '--space', 'Far'])
       expect(created.status, created.stderr).toBe(2)
       expect(created.stderr).toContain('outside_canvas_domain')
-      expect(created.stderr).toContain('Far\\\" reaches beyond it')
+      expect(created.stderr).toContain('Far\\\" already reaches beyond it')
       expect(created.stderr).not.toContain('These coordinates')
 
       expect({ spaces: await listSpaces(worker), nodes: await listNodes(worker) }).toEqual(before)

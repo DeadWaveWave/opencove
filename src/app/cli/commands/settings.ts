@@ -102,8 +102,14 @@ function keyPosition(argv: readonly string[], verb: string, typed: string): numb
       continue
     }
     const before = argv[index - 1]
+    // "-" is a value (stdin), and "-ojson" carries its own.
     const optionValue =
-      !free && before.startsWith('-') && !before.includes('=') && !VALUELESS_FLAGS.has(before)
+      !free &&
+      before.startsWith('-') &&
+      before !== '-' &&
+      !before.includes('=') &&
+      !/^-o\w/.test(before) &&
+      !VALUELESS_FLAGS.has(before)
     if (word === typed && !optionValue) {
       return index
     }

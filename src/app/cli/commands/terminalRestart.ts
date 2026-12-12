@@ -180,8 +180,9 @@ async function runsSameCommand(ctx: CommandContext, node: CanvasNodeSummaryDto, 
 
 /**
  * The terminal that now holds the old one's place: another terminal in its Space with its title
- * and its recorded command, other than the given ones. A terminal that only shares the title is
- * not a holder.
+ * and its recorded command, other than the given ones, whoever started it (a restart cannot
+ * tell another restart's terminal from a twin that was there before). A terminal that only
+ * shares the title is not a holder.
  */
 async function holderOfPlace(ctx: CommandContext, old: TerminalNode, mine: string | null) {
   const listed = (await ctx
@@ -224,7 +225,7 @@ async function supersededError(
     1,
     `Terminal ${old.id} was removed before this restart could replace it: ${
       now
-        ? `${JSON.stringify(old.title)} is now terminal ${now.id}`
+        ? `terminal ${now.id} in its Space has its title ${JSON.stringify(old.title)} and runs the same command`
         : 'no terminal with its title and command is in its place'
     }; ${outcome}.`,
     undefined,
@@ -249,9 +250,9 @@ async function supersededError(
 
 /**
  * The delete of the old terminal found it gone and `holder` (same Space, title and command) holds
- * its place: another restart replaced it while this one was creating its own. This restart lost,
- * so it removes the terminal it just started (nothing else depends on it yet) rather than leave a
- * second copy of the command running.
+ * its place, as when another restart replaced it while this one was creating its own. This
+ * restart yields: it removes the terminal it just started (nothing else depends on it yet)
+ * rather than leave a second copy of the command running.
  */
 async function loseRace(
   ctx: CommandContext,
@@ -266,7 +267,7 @@ async function loseRace(
     return new CliError(
       'terminal.restart_superseded',
       1,
-      `Terminal ${old.id} was already replaced by another restart (${JSON.stringify(old.title)} is now terminal ${holder.id}), and this restart's terminal ${created.id} also runs ${JSON.stringify(old.terminal.command)}: removing it failed${cause}.`,
+      `Terminal ${old.id} is gone and terminal ${holder.id} in its Space has its title ${JSON.stringify(old.title)} and runs the same command; this restart's terminal ${created.id} also runs ${JSON.stringify(old.terminal.command)}: removing it failed${cause}.`,
       undefined,
       { reason: 'old_terminal_gone', replacedNodeId: old.id, nodeId: created.id, duplicate: true },
       undefined,

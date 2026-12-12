@@ -275,8 +275,8 @@ describe('canvas.arrange and node.create keep to the canvas domain', () => {
     })
     const message = (error as { debugMessage: string }).debugMessage
     expect(message).toBe(
-      'The new note would lie outside the canvas (every edge within ±10000000), because ' +
-        'Space "Review" reaches beyond it. Nothing was created.',
+      'The new note would lie outside the canvas (every edge within ±10000000); ' +
+        'Space "Review" already reaches beyond it. Nothing was created.',
     )
     expect(message).not.toContain('coordinates')
   })

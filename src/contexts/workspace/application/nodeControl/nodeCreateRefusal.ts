@@ -84,8 +84,9 @@ export function refusedCreate(
 }
 
 /**
- * Names what would leave the canvas domain; it blames the node's Space only when that Space
- * already reached beyond the domain before the create and the node itself would lie outside.
+ * Names what would leave the canvas domain. When the node's Space already reached beyond the
+ * domain before the create and the node itself would lie outside, it says both: two facts, not
+ * a cause (the caller's own coordinates may be what crosses the limit).
  */
 function outsideCanvasSentence(
   after: NodeControlWorkspace,
@@ -101,7 +102,7 @@ function outsideCanvasSentence(
     !isInCanvasDomain({ ...created.position, width: created.width, height: created.height })
   const spaceRect = before?.spaces.find(space => space.id === container?.id)?.rect
   if (container && nodeOutside && spaceRect && !isInCanvasDomain(spaceRect)) {
-    return `The new ${node.kind} would lie outside the canvas ${limit}, because Space ${JSON.stringify(container.name)} reaches beyond it.`
+    return `The new ${node.kind} would lie outside the canvas ${limit}; Space ${JSON.stringify(container.name)} already reaches beyond it.`
   }
   if (nodeOutside) {
     return `The new ${node.kind} would lie outside the canvas ${limit}.`
