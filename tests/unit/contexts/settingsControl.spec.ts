@@ -289,30 +289,31 @@ describe('settings set', () => {
 })
 
 describe('settings authority', () => {
-  it.each(['agentFullAccess', 'agentEnvByProvider.codex', 'codexReuseRunningAppServer'])(
-    'refuses a session grant changing %s before reading state',
-    async key => {
-      const store = memoryStore(withEnv())
-      let reads = 0
-      store.readAppState = async () => {
-        reads += 1
-        return structuredClone(store.state)
-      }
-      for (const run of [
-        () => setSettings(store, operator, { key, value: true }),
-        () => resetSetting(store, operator, key),
-      ]) {
-        const error = await failure(run)
-        expect(error.code).toBe('common.forbidden')
-        expect(error.message).toMatch(/^Only a person can change .+ in Settings → Agent\./)
-        expect(error.message).not.toMatch(/token|bearer|credential/i)
-      }
-      expect(reads).toBe(0)
-      expect(store.writes).toBe(0)
-    },
-  )
+  it.each([
+    ['agentFullAccess', true],
+    ['agentControlLevel', 'collaborator'],
+    ['agentEnvByProvider.codex', []],
+    ['codexReuseRunningAppServer', true],
+  ])('lets an operator grant change and reset %s', async (key, value) => {
+    const store = memoryStore(
+      normalizeAgentSettings({ ...withEnv(), agentControlLevel: 'operator' }),
+    )
+    const written = await setSettings(store, operator, { key, value })
+    expect(written).toMatchObject({ changed: true })
+    expect(JSON.stringify(written)).not.toContain(CANARY)
+    expect(store.writes).toBe(1)
+    const reset = await resetSetting(store, operator, key)
+    expect(JSON.stringify(reset)).not.toContain(CANARY)
+    expect(store.writes).toBeLessThanOrEqual(2)
+  })
 
-  it('lets a person change a human-only key', async () => {
+  it('lets an operator grant lower its own control level', async () => {
+    const store = memoryStore({ ...DEFAULT_AGENT_SETTINGS, agentControlLevel: 'operator' })
+    await setSettings(store, operator, { key: 'agentControlLevel', value: 'collaborator' })
+    expect(stored(store).agentControlLevel).toBe('collaborator')
+  })
+
+  it('lets a person change a key with human sensitivity', async () => {
     const store = memoryStore({ ...DEFAULT_AGENT_SETTINGS })
     const result = await setSettings(store, person, { key: 'agentFullAccess', value: true })
     expect(result).toMatchObject({ changed: true, value: true, previous: false })
@@ -327,9 +328,14 @@ describe('settings authority', () => {
         await getSetting(store, caller, 'agentEnvByProvider'),
         await getSetting(store, caller, 'agentEnvByProvider.codex'),
         await setSettings(store, caller, { key: 'uiFontSize', value: 21 }),
-        await failure(() =>
-          setSettings(store, caller, { key: 'agentEnvByProvider.codex', value: [] }),
-        ),
+        ...(caller === operator
+          ? [
+              await setSettings(memoryStore(withEnv()), caller, {
+                key: 'agentEnvByProvider.codex',
+                value: [],
+              }),
+            ]
+          : []),
         await failure(() => getSetting(store, caller, 'agentEnvByProvider.nope')),
       ]
       for (const output of outputs) {
@@ -356,7 +362,7 @@ describe('settings authority', () => {
       normalizeAgentSettings({ quickPhrases }).quickPhrases,
     )
     const rows = (await listSettings(store, collaborator, { section: 'agent' })).settings
-    expect(rows.find(row => row.key === 'agentFullAccess')?.access).toBe('person')
+    expect(rows.find(row => row.key === 'agentFullAccess')?.access).toBe('read')
     expect(rows.find(row => row.key === 'defaultProvider')?.access).toBe('read')
   })
 })

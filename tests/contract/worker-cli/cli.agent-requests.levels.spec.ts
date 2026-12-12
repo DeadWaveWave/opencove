@@ -42,21 +42,28 @@ test('"Make the terminal font bigger": refused at Collaborator naming Operator, 
   )
 })
 
-test('"Turn on full access" is refused at Operator, names the place in the app and not a level', async () => {
+test('"Turn on full access" works at Operator and is refused at Collaborator', async () => {
   await withAgentRequest({}, async ({ worker, cli }) => {
-    const before = await persistedSettings(worker)
-    const refused = await cli.run(['settings', 'set', 'agentFullAccess', 'true'])
-    expect(refused.status).toBe(4)
-    expect(refused.error().message).toContain('Settings → Agent')
-    expect(refused.error().message).toContain('Nothing was changed.')
-    expect(refused.error().message).not.toMatch(/operator/i)
-    expect(JSON.stringify(refused.error().next ?? [])).not.toMatch(/operator/i)
-    expect(await persistedSettings(worker)).toEqual(before)
-    expect(before.agentFullAccess).toBe(false)
+    expect((await persistedSettings(worker)).agentFullAccess).toBe(false)
+    const set = await cli.run(['settings', 'set', 'agentFullAccess', 'true'])
+    expect(set.status, set.stderr).toBe(0)
+    expect(set.json()).toMatchObject({ changed: true, key: 'agentFullAccess' })
+    expect((await persistedSettings(worker)).agentFullAccess).toBe(true)
   })
+  await withAgentRequest(
+    { settings: { agentControlLevel: 'collaborator' } },
+    async ({ worker, cli }) => {
+      const before = await persistedSettings(worker)
+      const refused = await cli.run(['settings', 'set', 'agentFullAccess', 'true'])
+      expect(refused.status).toBe(4)
+      expect(refused.error().message).toContain('Operator')
+      expect(refused.error().message).toContain('Nothing was changed.')
+      expect(await persistedSettings(worker)).toEqual(before)
+    },
+  )
 })
 
-test('"Install this plugin and turn it on" installs it disabled; enabling stays with the person', async () => {
+test('"Install this plugin and turn it on" installs it enabled at Operator', async () => {
   const plugin = await createCommandPlugin('single')
   try {
     await withAgentRequest({}, async ({ worker, cli }) => {
@@ -66,18 +73,15 @@ test('"Install this plugin and turn it on" installs it disabled; enabling stays 
         }
       const installed = await cli.run(['plugin', 'install', plugin.directory])
       expect(installed.status, installed.stderr).toBe(0)
-      expect(installed.json()).toMatchObject({
-        id: plugin.id,
-        enabled: false,
-        waitingFor: 'person',
-      })
-      expect(await state()).toMatchObject({ enabled: false })
+      expect(installed.json()).toMatchObject({ id: plugin.id, enabled: true, running: true })
+      expect(installed.json()).not.toHaveProperty('waitingFor')
+      expect(await state()).toMatchObject({ enabled: true })
 
+      const disabled = await cli.run(['plugin', 'disable', plugin.id])
+      expect(disabled.status, disabled.stderr).toBe(0)
       const enable = await cli.run(['plugin', 'enable', plugin.id])
-      expect(enable.status).toBe(4)
-      expect(enable.error().message).toContain('Settings → Plugins')
-      expect(enable.error().message).toContain('Nothing was changed.')
-      expect(await state()).toMatchObject({ enabled: false })
+      expect(enable.status, enable.stderr).toBe(0)
+      expect(await state()).toMatchObject({ enabled: true })
     })
   } finally {
     await rm(plugin.directory, { recursive: true, force: true })
@@ -101,40 +105,45 @@ test('a plain terminal asked to rename the project is refused and nothing change
   })
 })
 
-test('"Type q into that terminal" is refused for a terminal the caller did not create', async () => {
+test('"Type q into that terminal": a terminal the caller did not create is refused at Collaborator and typed into at Operator', async () => {
   test.skip(process.platform === 'win32', 'POSIX shell command lines')
+  const send = (
+    cli: { run: (args: string[]) => Promise<{ status: number | null }> },
+    node: string,
+  ) => cli.run(['terminal', 'send', '--node', node, '--text', 'echo TYPED_BY_AGENT', '--enter'])
+  await withAgentRequest(
+    { settings: { agentControlLevel: 'collaborator' } },
+    async ({ worker, cli }) => {
+      const theirs = await worker.createTerminal(projectId, 'terminal', MAIN)
+      const refused = await cli.run([
+        'terminal',
+        'send',
+        '--node',
+        theirs.nodeId,
+        '--text',
+        'echo TYPED_BY_AGENT',
+        '--enter',
+      ])
+      expect(refused.status).toBe(4)
+      expect(refused.error().message).toMatch(/Nothing was (changed|sent)\./)
+
+      // The same text in a terminal the caller started reaches its shell: the read-back can see it.
+      const mine = (await cli.run(['terminal', 'run', 'sh', '--title', 'Mine', '-q'])).stdout.trim()
+      expect(mine).not.toBe('')
+      expect((await send(cli, mine)).status).toBe(0)
+      const sessionOf = async (nodeId: string) =>
+        (await cli.run(['terminal', 'get', '--node', nodeId])).json().sessionId as string
+      await expect
+        .poll(async () => worker.snapshot(await sessionOf(mine)), { timeout: 15_000 })
+        .toContain('TYPED_BY_AGENT')
+      expect(await worker.snapshot(theirs.sessionId)).not.toContain('TYPED_BY_AGENT')
+    },
+  )
   await withAgentRequest({}, async ({ worker, cli }) => {
     const theirs = await worker.createTerminal(projectId, 'terminal', MAIN)
-    const refused = await cli.run([
-      'terminal',
-      'send',
-      '--node',
-      theirs.nodeId,
-      '--text',
-      'echo TYPED_BY_AGENT',
-      '--enter',
-    ])
-    expect(refused.status).toBe(4)
-    expect(refused.error().message).toMatch(/Nothing was (changed|sent)\./)
-
-    // The same text in a terminal the caller started reaches its shell: the read-back can see it.
-    const mine = (await cli.run(['terminal', 'run', 'sh', '--title', 'Mine', '-q'])).stdout.trim()
-    expect(mine).not.toBe('')
-    const allowed = await cli.run([
-      'terminal',
-      'send',
-      '--node',
-      mine,
-      '--text',
-      'echo TYPED_BY_AGENT',
-      '--enter',
-    ])
-    expect(allowed.status, allowed.stderr).toBe(0)
-    const sessionOf = async (nodeId: string) =>
-      (await cli.run(['terminal', 'get', '--node', nodeId])).json().sessionId as string
+    expect((await send(cli, theirs.nodeId)).status).toBe(0)
     await expect
-      .poll(async () => worker.snapshot(await sessionOf(mine)), { timeout: 15_000 })
+      .poll(async () => worker.snapshot(theirs.sessionId), { timeout: 15_000 })
       .toContain('TYPED_BY_AGENT')
-    expect(await worker.snapshot(theirs.sessionId)).not.toContain('TYPED_BY_AGENT')
   })
 })

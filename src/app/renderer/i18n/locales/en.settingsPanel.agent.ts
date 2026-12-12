@@ -9,9 +9,9 @@ export const enSettingsPanelAgent = {
   controlLevelCollaborator: 'Collaborator',
   controlLevelHelp: 'Choose what agents on the canvas may change in OpenCove.',
   controlLevelOperatorHelp:
-    'Operator: agents on the canvas can also install and configure plugins and change settings, but never approve folders, connections or anything else only you can decide.',
+    'Operator: agents on the canvas can do everything you can do in OpenCove, including changing settings, enabling plugins, adding projects and connections, and changing this level.',
   controlLevelCollaboratorHelp:
-    'Collaborator: agents work with the canvas, files, terminals and other agents, but cannot change plugins or settings.',
+    'Collaborator: agents work with the canvas, files, terminals and other agents, but cannot change plugins or settings, add projects or connections, or change this level.',
   title: 'Agent',
   defaultAgentLabel: 'Default Agent',
   defaultAgentHelp: 'The default AI provider for new tasks and terminals.',

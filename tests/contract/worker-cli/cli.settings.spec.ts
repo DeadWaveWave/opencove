@@ -136,7 +136,7 @@ test('settings commands read and change settings on a real Worker', async () => 
         'SETTINGS_SECRET',
       )
       expect(secret).not.toContain(CANARY)
-      expect(jsonOutput(secret)).toMatchObject({ value: { set: true }, access: 'person' })
+      expect(jsonOutput(secret)).toMatchObject({ value: { set: true }, access: 'read' })
       const denied = await terminalCommand(
         worker,
         shell,

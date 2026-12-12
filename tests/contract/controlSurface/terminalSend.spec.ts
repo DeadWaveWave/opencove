@@ -8,7 +8,10 @@ import {
 } from '../../../src/app/main/controlSurface/handlers/terminalHandlers'
 import { registerNodeControlHandlers } from '../../../src/app/main/controlSurface/handlers/nodeControlHandlers'
 import { SessionGrantRegistry } from '../../../src/app/main/controlSurface/http/sessionGrantRegistry'
-import { SESSION_GRANT_POLICY } from '../../../src/app/main/controlSurface/http/sessionGrantPolicy'
+import {
+  SESSION_GRANT_POLICY,
+  sessionGrantRule,
+} from '../../../src/app/main/controlSurface/http/sessionGrantPolicy'
 import type { RequestAuth } from '../../../src/app/main/controlSurface/http/requestAuth'
 import type { PtyStreamHub } from '../../../src/app/main/controlSurface/ptyStream/ptyStreamHub'
 import type { WorkerTopologyStore } from '../../../src/app/main/controlSurface/topology/topologyStore'
@@ -159,9 +162,10 @@ describe('terminal.send', () => {
     ).toThrow()
   })
 
-  it('is a constrained grant operation and session.writeNode stays denied', () => {
+  it('is a constrained grant operation; session.writeNode is denied below the Operator level', () => {
     expect(SESSION_GRANT_POLICY['terminal.send'].access).toBe('constrained')
     expect(SESSION_GRANT_POLICY['session.writeNode'].access).toBe('deny')
+    expect(sessionGrantRule('session.writeNode', 'operator').access).toBe('allow')
   })
 
   it.each([
@@ -199,6 +203,36 @@ describe('terminal.send', () => {
     expect(result).toMatchObject({ ok: false, error: { code } })
     expect(f.writes).toEqual([])
   })
+
+  it.each([
+    ['a terminal the user created', 'user', null],
+    ['a terminal a sibling created', 'sibling', null],
+    ['a terminal the caller created', 'own', null],
+    ['the caller itself', 'caller', 'node.unsupported_operation'],
+    ['a terminal hosting an agent', 'hosting', 'node.unsupported_operation'],
+    ['an agent node', 'helper', 'node.unsupported_operation'],
+    ['an exited terminal', 'ended', 'session.not_found'],
+  ])(
+    'at the Operator level a grant types where a bearer caller does: %s',
+    async (_label, nodeId, code) => {
+      const f = await setup()
+      const operator = {
+        ...f.grantAuth,
+        control: { level: 'operator', setting: 'operator', hostsAgent: true },
+      } as RequestAuth
+      const result = await f.send(operator, { nodeId, data: 'echo hi\r' })
+      if (code === null) {
+        expect(result).toMatchObject({
+          ok: true,
+          value: { nodeId, sessionId: `s-${nodeId}`, accepted: true },
+        })
+        expect(f.writes).toEqual([{ sessionId: `s-${nodeId}`, data: 'echo hi\r' }])
+        return
+      }
+      expect(result).toMatchObject({ ok: false, error: { code } })
+      expect(f.writes).toEqual([])
+    },
+  )
 
   it('names the next command in a refusal for an agent', async () => {
     const f = await setup()

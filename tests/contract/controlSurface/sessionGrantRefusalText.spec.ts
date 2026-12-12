@@ -30,18 +30,14 @@ describe.each(levels)('session-grant refusal text at the $level level', control 
     expect(message).not.toMatch(/\btoken\b|bearer|(wider|another|different|new) credential/i)
   })
 
-  it.each(denied.filter(id => operationClass(id) === 'human'))(
-    '%s (human) says only a person can do it and never suggests the Operator level',
-    id => {
-      const message = deniedMessage(id, control)
-      expect(message).toContain('only a person can do this')
-      expect(message).not.toMatch(/operator/i)
-    },
-  )
+  it('refuses no human operation at the operator level', () => {
+    const humanDenied = denied.filter(id => operationClass(id) === 'human')
+    expect(humanDenied).toEqual(control.level === 'operator' ? [] : expect.any(Array))
+  })
 })
 
-it.each(ids.filter(id => operationClass(id) === 'configure'))(
-  '%s (configure) at collaborator names the Operator level and its GUI place to an agent',
+it.each(ids.filter(id => ['configure', 'human'].includes(operationClass(id))))(
+  '%s (configure or human) at collaborator names the Operator level and its GUI place to an agent',
   id => {
     const message = deniedMessage(id, levels[0])
     expect(message).toContain('needs the Operator agent control level')
@@ -71,18 +67,6 @@ const CONSTRAINT_SENTENCES: Record<string, string> = {
     'claim tasks only for your own agents or agents you started in the same project and Space',
   'task.release':
     'release tasks only when the holder is your own agent or an agent you started in your project',
-  'plugin.setEnabled':
-    'agents may disable a plugin; only a person enables one, because that starts its code',
-  'plugin.install': 'a plugin an agent installs stays disabled until a person enables it',
-  'plugin.git.install': 'a plugin an agent installs stays disabled until a person enables it',
-  'plugin.git.update':
-    'agents may change the code of a disabled plugin only; applying code to an enabled plugin is for a person',
-  'plugin.git.apply':
-    'agents may change the code of a disabled plugin only; applying code to an enabled plugin is for a person',
-  'plugin.reload':
-    'agents may change the code of a disabled plugin only; applying code to an enabled plugin is for a person',
-  'plugin.rollback':
-    'agents may change the code of a disabled plugin only; applying code to an enabled plugin is for a person',
   'pty.spawn':
     'runtime creation requires admitted local node.create; use opencove node create agent or opencove node create terminal',
   'pty.spawnInMount':

@@ -116,7 +116,7 @@ it('returns exit 5 before a settings write on an older Worker', async () => {
 it('prints the Worker refusal sentence and its next command', async () => {
   const f = identityFixture()
   const message =
-    'Only a person can change agentFullAccess. Ask the user to change "Full Access Mode" in Settings → Agent. Nothing was changed.'
+    'settings.set is not available to agent terminals: it needs the Operator agent control level; a person can turn it on in Settings → Agent → Permissions → Agent control. Nothing was changed.'
   f.io.fetch = vi.fn(async (_url: unknown, init?: RequestInit) => {
     const request = JSON.parse(String(init?.body))
     return request.id === 'settings.set'
@@ -127,9 +127,11 @@ it('prints the Worker refusal sentence and its next command', async () => {
               code: 'common.forbidden',
               debugMessage: message,
               details: {
-                reason: 'human_only_setting',
+                reason: 'operation_denied',
+                operationId: 'settings.set',
+                operationClass: 'configure',
+                requires: 'operator_level',
                 message,
-                hint: 'Ask the user to change "Full Access Mode" in Settings → Agent.',
               },
             },
           }),
@@ -137,12 +139,11 @@ it('prints the Worker refusal sentence and its next command', async () => {
       : new Response(JSON.stringify({ ok: true, value: f.values[request.id] ?? {} }))
   })
   expect(await run(['settings', 'set', 'agentFullAccess', 'true', '-o', 'json'], f.io)).toBe(4)
-  // The sentence appears once: the hint is part of the message, details keep only the reason.
-  expect(f.error()).toEqual({
+  expect(f.error()).toMatchObject({
     code: 'common.forbidden',
     retryable: false,
-    message,
-    details: { reason: 'human_only_setting' },
+    details: { reason: 'operation_denied', requires: 'operator_level' },
+    next: ['opencove settings get agentFullAccess'],
   })
 })
 

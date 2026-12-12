@@ -254,7 +254,7 @@ test('a canvas terminal discovers its identity, neighbors and scope through the 
     expect(denied).toMatch(/\bexit=4\b/)
     expect(denied).toContain('common.forbidden')
     expect(denied).toContain('operation_denied')
-    expect(denied).toContain('requires a human decision')
+    expect(denied).toContain('needs the Operator agent control level')
   } finally {
     try {
       await app?.close()

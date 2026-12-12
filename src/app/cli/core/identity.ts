@@ -28,9 +28,9 @@ export const ACCESS_GUIDE = 'opencove skill access'
  */
 export const ACCESS_LEVEL_RULES = {
   collaborator:
-    'Writes only in its own project; ends or restarts only sessions it or an agent it started began; settings and plugins are refused.',
+    'Writes only in its own project; ends or restarts only sessions it or an agent it started began; settings, plugins and adding projects are refused.',
   operator:
-    'Everything a collaborator may, plus plugins, settings and any agent (stop, restart, claim or release its task); never a human-only action.',
+    'Everything a person can do in the app, in any project: plugins, settings, projects, any agent (stop, restart, claim or release its task).',
   person: 'No session grant: a person’s terminal or token, not limited by an agent level.',
 } as const
 

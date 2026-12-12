@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { CONTROL_SURFACE_OPERATIONS } from '../../../src/shared/contracts/controlSurface/operations'
 import {
   sessionGrantAccess,
+  sessionGrantAllowsOperation,
   sessionGrantDeniedError,
 } from '../../../src/app/main/controlSurface/http/sessionGrantAuthorization'
 import {
@@ -48,8 +49,6 @@ it.each([
   ['plugin.storage.set', 'configure'],
   ['plugin.command.run', 'configure'],
   ['plugin.window.open', 'configure'],
-  // Starting new plugin code stays human-only through constraints judged on input and plugin
-  // state (tests/contract/controlSurface/pluginGrantAuthority.spec.ts).
   ['plugin.setEnabled', 'configure'],
   ['plugin.git.apply', 'configure'],
   ['plugin.git.update', 'configure'],
@@ -80,10 +79,11 @@ describe('operator level', () => {
     const cls = OPERATION_CLASSES[id]
     const local = sessionGrantAccess(id, { tier: 'interact' }, operator)
     const before = sessionGrantAccess(id, { tier: 'interact' }, collaborator)
-    if (cls === 'configure') {
+    if (cls === 'configure' || cls === 'human') {
       expect(before.access).toBe('denied')
       expect(local.access).not.toBe('denied')
-    } else if (cls === 'human' || cls === 'internal') {
+    } else if (cls === 'internal') {
+      expect(before.access).toBe('denied')
       expect(local.access).toBe('denied')
     } else {
       expect(local).toEqual(before)
@@ -134,18 +134,48 @@ describe('operator level', () => {
     )
   })
 
-  it.each([collaborator, operator])('refuses human operations with the GUI place', control => {
-    expect(sessionGrantDeniedError('mount.create', { tier: 'interact' }, control)).toMatchObject({
-      details: {
-        requires: 'person',
-        operationClass: 'human',
-        message:
-          'mount.create is not available to agent terminals: it requires a human decision: only a person can do this, in OpenCove under Settings → Worker → Remote Connections. Nothing was changed.',
-      },
-    })
-    expect(sessionGrantDeniedError('project.add', { tier: 'interact' }, control)).toMatchObject({
-      details: { message: expect.stringContaining('Add Project in the Sidebar') },
-    })
+  const humanIds = ids.filter(id => OPERATION_CLASSES[id] === 'human')
+  const internalIds = ids.filter(id => OPERATION_CLASSES[id] === 'internal')
+
+  it('has human-class operations to cover', () => {
+    expect(humanIds.length).toBeGreaterThan(0)
+    expect(humanIds).toContain('mount.create')
+    expect(humanIds).toContain('project.add')
+  })
+
+  it.each(humanIds)('allows the human operation %s at the operator level', id => {
+    expect(sessionGrantAccess(id, { tier: 'interact' }, operator).access).toBe('allowed')
+    expect(sessionGrantAllowsOperation(id, { tier: 'interact' }, operator)).toBe(true)
+  })
+
+  it.each(humanIds)(
+    'refuses the human operation %s at collaborator as an operator-level need',
+    id => {
+      expect(sessionGrantDeniedError(id, { tier: 'interact' }, collaborator)).toMatchObject({
+        details: {
+          operationClass: 'human',
+          requires: 'operator_level',
+          message: `${id} is not available to agent terminals: it needs the Operator agent control level; a person can turn it on in Settings → Agent → Permissions → Agent control. Nothing was changed.`,
+        },
+      })
+    },
+  )
+
+  it.each(internalIds)('refuses the internal operation %s at the operator level', id => {
+    const error = sessionGrantDeniedError(id, { tier: 'interact' }, operator)
+    expect(sessionGrantAccess(id, { tier: 'interact' }, operator).access).toBe('denied')
+    expect(error).toMatchObject({ details: { operationClass: 'internal', requires: 'opencove' } })
+  })
+
+  it('reaches an admin-scope human operation only at the operator level', () => {
+    const admin = CONTROL_SURFACE_OPERATIONS.filter(
+      op => op.scope === 'admin' && OPERATION_CLASSES[op.id] === 'human',
+    )
+    expect(admin.length).toBeGreaterThan(0)
+    for (const op of admin) {
+      expect(sessionGrantAccess(op.id, { tier: 'interact' }, operator).access).toBe('allowed')
+      expect(sessionGrantAccess(op.id, { tier: 'interact' }, collaborator).access).toBe('denied')
+    }
   })
 
   it('admits a configure operation before validation only at the operator level', async () => {

@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
+import { CONTROL_SURFACE_OPERATIONS } from '../../../src/shared/contracts/controlSurface/operations'
+import { OPERATION_CLASSES } from '../../../src/app/main/controlSurface/http/operationClasses'
+import { normalizeAgentControlLevel } from '../../../src/contexts/settings/domain/agentControlLevel'
 import {
+  grantControlMatters,
   isPersonShell,
   readGrantControl,
   resolveGrantControlLevel,
@@ -80,7 +84,7 @@ describe('effective agent control level', () => {
       'collaborator',
     ],
     ['new install (nothing saved)', local, {}, agentNode, 'operator'],
-    ['saved settings without the key', local, { language: 'en' }, agentNode, 'collaborator'],
+    ['saved settings without the key', local, { language: 'en' }, agentNode, 'operator'],
     ['invalid setting', local, { agentControlLevel: 'root' }, agentNode, 'collaborator'],
     ['unreadable settings', local, 'corrupt', agentNode, 'collaborator'],
   ] as const)('%s → %s', (_name, grant, settings, facts, level) => {
@@ -278,5 +282,26 @@ describe('reading the level per request', () => {
       { readAppState: async () => state(operatorSetting), readAgentState: () => 'working' },
     )
     expect(control.level).toBe('collaborator')
+  })
+})
+
+describe('default level and level-aware operations', () => {
+  it.each([
+    [{}, 'operator'],
+    [{ language: 'en' }, 'operator'],
+    [{ agentControlLevel: 'collaborator' }, 'collaborator'],
+    [{ agentControlLevel: 'operator' }, 'operator'],
+    [{ agentControlLevel: 'root' }, 'collaborator'],
+    [{ agentControlLevel: null }, 'collaborator'],
+  ] as const)('normalizes %j to %s', (settings, level) => {
+    expect(normalizeAgentControlLevel(settings)).toBe(level)
+  })
+
+  it('reads the level for every configure and human operation', () => {
+    const leveled = CONTROL_SURFACE_OPERATIONS.map(op => op.id).filter(id =>
+      ['configure', 'human'].includes(OPERATION_CLASSES[id]),
+    )
+    expect(leveled.length).toBeGreaterThan(0)
+    expect(leveled.filter(id => !grantControlMatters(id))).toEqual([])
   })
 })

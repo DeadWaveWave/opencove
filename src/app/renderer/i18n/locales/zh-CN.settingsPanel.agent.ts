@@ -9,9 +9,9 @@ export const zhCNSettingsPanelAgent = {
   controlLevelCollaborator: '协作者',
   controlLevelHelp: '选择画布上的 Agent 可以在 OpenCove 中更改哪些内容。',
   controlLevelOperatorHelp:
-    '操作员：画布上的 Agent 还可以安装、配置插件和更改设置，但不能批准文件夹、连接或其他只能由你决定的事项。',
+    '操作员：画布上的 Agent 可以做你在 OpenCove 里能做的所有事，包括更改设置、启用插件、添加项目和连接，以及修改此级别。',
   controlLevelCollaboratorHelp:
-    '协作者：Agent 可以使用画布、文件、终端并与其他 Agent 协作，但不能更改插件或设置。',
+    '协作者：Agent 可以使用画布、文件、终端并与其他 Agent 协作，但不能更改插件或设置、添加项目或连接，也不能修改此级别。',
   title: 'Agent',
   defaultAgentLabel: '默认 Agent',
   defaultAgentHelp: '新任务和终端默认使用的 AI 提供方。',

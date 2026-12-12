@@ -155,7 +155,7 @@ describe('settings operations', () => {
     for (const output of outputs) {
       expect(JSON.stringify(output)).not.toContain(CANARY)
     }
-    expect(outputs[1]).toMatchObject({ value: { set: true }, access: 'person' })
+    expect(outputs[1]).toMatchObject({ value: { set: true }, access: 'read' })
     const denied = await envelope(agent, 'settings.set', { key: 'uiFontSize', value: 20 })
     expect(denied).toMatchObject({ ok: false, error: { code: 'common.forbidden' } })
     expect(JSON.stringify(denied)).not.toContain(CANARY)
@@ -164,28 +164,42 @@ describe('settings operations', () => {
     ).toContain(CANARY)
   })
 
-  it.each(['collaborator', 'operator'] as const)(
-    'refuses a %s grant changing the control level or the Full Access default',
-    async level => {
-      const { store, envelope } = await fixture()
-      const leveled: ControlSurfaceContext = {
-        ...person,
-        requestAuth: { kind: 'session-grant', grant, control: { level, setting: level } },
-      }
-      const revision = await store.readAppStateRevision()
-      const attempts: [string, unknown][] = [
-        ['settings.set', { key: 'agentControlLevel', value: 'operator' }],
-        ['settings.set', { key: 'agentFullAccess', value: true }],
-        ['settings.reset', { key: 'agentControlLevel' }],
-        ['settings.reset', { key: 'agentFullAccess' }],
-      ]
-      for (const [id, payload] of attempts) {
-        expect(
-          await envelope(leveled, id, payload),
-          `${id} ${JSON.stringify(payload)}`,
-        ).toMatchObject({ ok: false, error: { code: 'common.forbidden' } })
-      }
-      expect(await store.readAppStateRevision()).toBe(revision)
-    },
-  )
+  const leveledContext = (level: 'collaborator' | 'operator'): ControlSurfaceContext => ({
+    ...person,
+    requestAuth: { kind: 'session-grant', grant, control: { level, setting: level } },
+  })
+
+  it('refuses a collaborator grant changing the control level or the Full Access default', async () => {
+    const { store, envelope } = await fixture()
+    const revision = await store.readAppStateRevision()
+    const attempts: [string, unknown][] = [
+      ['settings.set', { key: 'agentControlLevel', value: 'operator' }],
+      ['settings.set', { key: 'agentFullAccess', value: true }],
+      ['settings.reset', { key: 'agentControlLevel' }],
+      ['settings.reset', { key: 'agentFullAccess' }],
+    ]
+    for (const [id, payload] of attempts) {
+      expect(
+        await envelope(leveledContext('collaborator'), id, payload),
+        `${id} ${JSON.stringify(payload)}`,
+      ).toMatchObject({ ok: false, error: { code: 'common.forbidden' } })
+    }
+    expect(await store.readAppStateRevision()).toBe(revision)
+  })
+
+  it('lets an operator grant change the control level and the Full Access default', async () => {
+    const { store, call } = await fixture()
+    const operator = leveledContext('operator')
+    expect(
+      await call(operator, 'settings.set', { key: 'agentControlLevel', value: 'collaborator' }),
+    ).toMatchObject({ changed: true, key: 'agentControlLevel', value: 'collaborator' })
+    expect(
+      await call(operator, 'settings.set', { key: 'agentFullAccess', value: true }),
+    ).toMatchObject({ changed: true, key: 'agentFullAccess', value: true })
+    expect(await call(operator, 'settings.reset', { key: 'agentFullAccess' })).toMatchObject({
+      key: 'agentFullAccess',
+    })
+    const saved = (await store.readAppState()) as { settings: Record<string, unknown> }
+    expect(saved.settings.agentControlLevel).toBe('collaborator')
+  })
 })

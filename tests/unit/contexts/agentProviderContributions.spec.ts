@@ -1,4 +1,5 @@
 import { createTestAgentLaunchArtifactRoot } from '../../support/agentLaunchArtifactRoot'
+import { createClaudePreallowedRules } from '../../../src/contexts/agent/infrastructure/providers/claude-code/claudePreallowedCommands'
 import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -110,6 +111,8 @@ describe('ClaudeCodeAgentProviderContribution', () => {
       type: 'command',
       command: '/usr/bin/env',
     })
+    expect(settings.permissions.allow).toEqual(createClaudePreallowedRules())
+    expect(settings.permissions.allow).toContain('Bash(opencove tree:*)')
     expect(plan.args.at(-1)).toBe('Explain the change')
     expect(plan.env).toMatchObject({
       OPENCOVE_CLAUDE_HOOK_TOKEN: 'claude-token',

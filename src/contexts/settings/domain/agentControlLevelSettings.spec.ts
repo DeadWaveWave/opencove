@@ -8,8 +8,8 @@ it('starts a new install at operator', () => {
   }
 })
 
-it('keeps saved settings from before the key at collaborator', () => {
-  expect(normalizeAgentSettings({ language: 'en' }).agentControlLevel).toBe('collaborator')
+it('resolves saved settings from before the key to operator as well', () => {
+  expect(normalizeAgentSettings({ language: 'en' }).agentControlLevel).toBe('operator')
 })
 
 it.each([{ agentControlLevel: 'admin' }, { agentControlLevel: true }, { agentControlLevel: null }])(

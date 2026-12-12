@@ -31,14 +31,12 @@ function denial(id: string, grant: GrantAuthority, control: GrantControl): Denia
   if (rule.access === 'deny') {
     return { reason: rule.reason, requires: rule.requires }
   }
-  // Ceiling independent of the class table: admin operations are reachable only as an
-  // Operator-level configure operation, and Worker or web-auth administration never.
-  if (
-    !op ||
-    id.startsWith('worker.') ||
-    id.startsWith('auth.') ||
-    (op.scope === 'admin' && operationClass(id) !== 'configure')
-  ) {
+  // Ceiling independent of the class table: an admin operation is reachable only at the
+  // Operator level, and only as a `configure` or `human` operation.
+  const adminClass = operationClass(id)
+  const operatorAdmin =
+    control.level === 'operator' && (adminClass === 'configure' || adminClass === 'human')
+  if (!op || (op.scope === 'admin' && !operatorAdmin)) {
     return { reason: 'this action requires a human decision in OpenCove', requires: 'person' }
   }
   if (grant.tier === 'read' && op.scope !== 'read') {

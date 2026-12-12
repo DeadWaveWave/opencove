@@ -7,14 +7,14 @@ import type {
 } from '../../../shared/contracts/dto'
 import type { RemoveProjectResult } from '../../../shared/contracts/dto/projectControl'
 import { defineCommand } from '../core/command'
-import { CliError, usage, withMessage } from '../core/errors'
+import { CliError, usage } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
 
 export const projectAddCommand = defineCommand({
   path: ['project', 'add'],
-  summary: 'Add a local directory as a project (a person only)',
+  summary: 'Add a local directory as a project',
   description:
-    'The path must be an existing absolute directory on the Worker; a project at the same path is reused. Agents cannot add projects: ask the user to add it in OpenCove.',
+    'The path must be an existing absolute directory on the Worker; a project at the same path is reused. Needs the Operator agent control level.',
   connect: true,
   operation: 'project.add',
   quietIdPath: 'id',
@@ -59,23 +59,7 @@ export const projectAddCommand = defineCommand({
     return { path: o.path, name: o.name }
   },
   async execute({ invoke, input }) {
-    let result: AddProjectResult
-    try {
-      result = (await invoke('project.add', input)) as AddProjectResult
-    } catch (error) {
-      if (
-        error instanceof CliError &&
-        error.code === 'common.forbidden' &&
-        (error.details as { reason?: string } | undefined)?.reason === 'operation_denied'
-      ) {
-        throw withMessage(
-          error,
-          'Adding a project requires a human decision in OpenCove. Agents cannot add projects.',
-          'Ask the user to add the project in OpenCove.',
-        )
-      }
-      throw error
-    }
+    const result = (await invoke('project.add', input)) as AddProjectResult
     if (!result.project) {
       throw new CliError(
         'cli.result_unavailable',

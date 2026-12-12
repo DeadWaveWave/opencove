@@ -9,6 +9,7 @@ import {
 } from '../../../src/shared/contracts/controlSurface/operations/domains/session'
 import { createControlSurfaceHttpServerContext } from '../../../src/app/main/controlSurface/controlSurfaceHttpServerContext'
 import { SessionGrantRegistry } from '../../../src/app/main/controlSurface/http/sessionGrantRegistry'
+import { SESSION_GRANT_CONTROL_LEVEL_PATH as controlLevelPath } from '../../../src/app/main/controlSurface/http/sessionGrantLaunchPolicy'
 import { enSettingsPanel } from '../../../src/app/renderer/i18n/locales/en.settingsPanel'
 
 const base = createControlSurfaceHttpServerContext({
@@ -169,18 +170,31 @@ it.each([sessionLaunchAgentOperation, sessionLaunchAgentInMountOperation])(
   },
 )
 
-it('distinguishes message delivery from user-only permission prompts and dialogs', async () => {
+it('offers a human-class operation to an Operator-level agent and names the level to a Collaborator', async () => {
   const f = fixture()
+  const request = { kind: 'command' as const, id: 'session.writeNode', payload: null }
+  const collaborator = { level: 'collaborator', setting: 'collaborator', hostsAgent: true } as const
   expect(
-    await f.surface.invoke(grantCtx, { kind: 'command', id: 'session.writeNode', payload: null }),
+    await f.surface.invoke(
+      { ...grantCtx, requestAuth: { kind: 'session-grant', grant, control: collaborator } },
+      request,
+    ),
   ).toMatchObject({
+    ok: false,
     error: {
       details: {
-        message:
-          'session.writeNode is not available to agent terminals: it requires a human decision: only a person can do this, by typing in that window; agents send messages with opencove agent prompt, and only a person answers permission prompts and dialogs. Nothing was changed.',
+        requires: 'operator_level',
+        message: `session.writeNode is not available to agent terminals: it needs the Operator agent control level; a person can turn it on in ${controlLevelPath}. Nothing was changed.`,
       },
     },
   })
+  const operator = { level: 'operator', setting: 'operator', hostsAgent: true } as const
+  expect(
+    await f.surface.invoke(
+      { ...grantCtx, requestAuth: { kind: 'session-grant', grant, control: operator } },
+      request,
+    ),
+  ).toMatchObject({ ok: true })
 })
 it.each(['sync.writeState', 'sync.writeWorkspaceStateRaw'])(
   '%s names the actual full-access Settings path in one sentence',

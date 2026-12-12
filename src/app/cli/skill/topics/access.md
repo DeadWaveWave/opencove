@@ -13,18 +13,18 @@ opencove api schema session.launchAgent
 ```
 
 `access` is `{level, allows, guide}`: your level, one sentence on what it allows, and this guide.
-Agent control level (Settings → Agent → Permissions → Agent control), set only by the user:
+Agent control level (Settings → Agent → Permissions → Agent control):
 
-- Operator: everything the user can do in the app, in any project, except the list below; this
-  includes claiming and releasing tasks for any agent.
+- Operator (the default): everything the user can do in the app, in any project, including
+  claiming and releasing tasks for any agent and `terminal send` into any plain terminal.
 - Collaborator: you end or restart only windows you or agents you started created; you write
   only in your own project (a Space named without `--project` is looked up there; another
-  project's Space is refused); settings, plugins, `project rename` and `project remove` are
-  refused. A session id no window owns cannot be killed or prompted by id (your own session can). A
+  project's Space is refused); settings, plugins, `project rename`, `project remove` and the
+  installation changes under "Operator only" are refused. A session id no window owns cannot be killed or prompted by id (your own session can). A
   session counts as live unless it visibly ended; `space archive --dry-run` refuses as the real
   run would.
-- Every level: `terminal send` types only into plain terminals you or agents you started
-  created, never into one the user opened. The user's own shell (a terminal the user opened in
+- `terminal send` never types into a terminal that runs an agent; a Collaborator types only into
+  plain terminals it or agents it started created. The user's own shell (a terminal the user opened in
   which OpenCove sees no agent; in doubt it counts as an agent's) may end and restart any session
   in its project.
 - You never see a provider's resume id: results say `resumable: true|false` instead.
@@ -36,21 +36,21 @@ and names the remedy.
 `api ops` and `api schema` show each operation's `class` and `access` (allowed, denied with a
 reason, or constrained; launch schemas list `rejectedFields`).
 
-## What only the user does
+## Operator only
 
-This list is complete. At every level these are refused with exit 4, "Nothing was changed." and the place in OpenCove
-where the user can do it. Tell the user that place and stop; a refusal is not a reason to try
-another route.
+At Collaborator these are refused with exit 4, "Nothing was changed." and the place where the
+user can raise the level. Tell the user and stop; a refusal is not a reason to try another
+route. At Operator they are allowed; act only as the user asked.
 
-- Answering permission prompts, questions and plan dialogs of any agent; typing into the user's
-  terminals or into any session that runs an agent (send agents messages with `agent prompt`).
-- Adding projects and approving folders (Add Project in the Sidebar).
-- Remote connections, mounts, Worker runtime and browser access (Settings → Worker).
-- Starting new plugin code: enabling a plugin, applying code to an enabled one, running a
-  repository's build script (Settings → Plugins).
-- Human-only settings: the control level, Full Access Mode, provider environment and executables,
-  quick commands, task templates, the guidance agents receive, update channel and others
-  (`settings get <key>` shows `access: person` and the page).
+- Adding projects and approving folders; remote connections, mounts, Worker runtime and browser
+  access (Settings → Worker).
+- Enabling plugins, applying code to an enabled one, running a repository's build script.
+- Settings of every kind: the control level, Full Access Mode, provider environment and
+  executables, quick commands, task templates, the guidance agents receive and others. Secret
+  values are never shown to agents.
+- Typing into a terminal the user opened, and raw input to any window (`session.writeNode`
+  through `api call`). Another agent's dialog is still the user's to answer unless the user
+  told you to answer it.
 
 ## Starting agents and terminals
 

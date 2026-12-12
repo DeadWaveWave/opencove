@@ -30,7 +30,7 @@ function cloneFolder(repository: string): string {
 }
 
 /**
- * The commands a person (or the agent, in its own terminal) runs instead: clone, the same frozen
+ * The commands to run in a terminal instead: clone, the same frozen
  * install and build the Worker would run, then install the built directory, which needs no build.
  */
 export function pluginBuildRefusal(
@@ -41,7 +41,7 @@ export function pluginBuildRefusal(
   const folder = cloneFolder(request.repository)
   const packageDirectory = posix.join(folder, request.directory)
   const built = posix.join(packageDirectory, outputDirectory)
-  const message = `This plugin needs a build step (${kind} run ${script}); OpenCove runs build scripts only for a person. Build it in your own terminal and install the built directory, or ask the user to install it in Settings → Plugins. Nothing was installed.`
+  const message = `This plugin needs a build step (${kind} run ${script}); running build scripts needs the Operator agent control level. Build it in your own terminal and install the built directory. Nothing was installed.`
   const next = [
     `git clone ${shellWord(request.repository)} ${shellWord(folder)}`,
     ...(request.ref ? [`git -C ${shellWord(folder)} checkout ${shellWord(request.ref)}`] : []),
@@ -58,8 +58,8 @@ export function pluginBuildRefusal(
     details: {
       reason: 'operation_denied',
       operationId,
-      operationClass: 'human',
-      requires: 'person',
+      operationClass: 'configure',
+      requires: 'operator_level',
       message,
       next,
     },

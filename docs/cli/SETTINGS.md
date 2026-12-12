@@ -82,21 +82,20 @@ Several changes can be applied atomically with `opencove api call settings.set -
 
 ## Sensitivity and agent access
 
-`access` on every row is about the caller: `write`, `read` (the caller's agent control level cannot
-change settings) or `person` (human-only: only a person may change it, at every agent control
-level). A person's own CLI sees `write` everywhere. A collaborator-level agent's `list` and `get`
-also carry one `notice`: `Agent control is collaborator: settings are read-only for agents. A person
-can switch it in Settings → Agent → Permissions → Agent control.` `get` of a human-only key names
-the place, for example `Only a person can change this, in Settings → Agent → Full Access Mode.`
+`access` on every row is about the caller: `write`, or `read` (the caller's agent control level
+cannot change settings). A person's own CLI and an Operator-level agent see `write` everywhere. A
+collaborator-level agent's `list` and `get` also carry one `notice`: `Agent control is collaborator:
+settings are read-only for agents. A person can switch it in Settings → Agent → Permissions →
+Agent control.`
 
 | Class | Agents in OpenCove (session grants) |
 | --- | --- |
 | `normal` | Read; an operator-level agent may change it. |
 | `private` | Local detail or text the person typed. Operators read it; collaborators see `{"redacted":"private"}`. |
 | `secret` | Never returned to any agent: reads show `{"set":true}` or `{"set":false}`. |
-| `human` | Only a person may change it. See the list below. |
+| `human` | A person or an operator-level agent may change it; never a collaborator. See the list below. |
 
-Human-only keys, at every agent control level:
+`human` keys:
 
 - Authority: `agentControlLevel`, `agentFullAccess`.
 - What is started as an agent: `agentExecutablePathOverrideByProvider` (private),
@@ -109,12 +108,8 @@ Human-only keys, at every agent control level:
 - Which code runs: `updatePolicy`, `updateChannel`, `disabledPluginIds`,
   `experimentalRemoteWorkersEnabled`.
 
-Writes require an operator-level agent; collaborators read only. A refusal for a human-only key
-names the place to change it and changes nothing (exit 4):
-
-```json
-{"error":{"code":"common.forbidden","message":"Only a person can change agentFullAccess. Ask the user to change \"Full Access Mode\" in Settings → Agent. Nothing was changed.","hint":"Ask the user to change \"Full Access Mode\" in Settings → Agent."}}
-```
+Writes need an operator-level agent. A collaborator's write is refused (exit 4, `details.requires:
+"operator_level"`) and changes nothing.
 
 Every write stores the complete, normalized settings object with a revision check, retrying at most
 three times when another writer committed first. Open OpenCove windows apply the change through

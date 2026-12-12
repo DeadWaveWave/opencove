@@ -6,24 +6,23 @@ manifest and the runtime are described in [docs/plugins](../plugins/README.md).
 ## Who may do what
 
 A plugin backend runs unsandboxed, with more authority than any agent, and starts with the
-Worker. So the one thing only a person decides is **when new plugin code starts running**.
+Worker. So **starting new plugin code** needs a person or an agent at the Operator level.
 
 | Action | Person (Desktop, Web UI, Worker token) | Agent at Operator level | Agent at Collaborator level |
 | --- | --- | --- | --- |
 | `list`, `get`/`details`, `commands`, `logs`, `source`, `skill`, `windows`, `prefs list/get` | yes | yes | yes |
 | `discover`, `check` | yes | yes | refused |
-| `install <source>` | yes, enabled | yes, **lands disabled** | refused |
-| `enable` | yes | refused: a person enables it | refused |
-| `disable`, `uninstall` | yes | yes | refused |
-| `update`, `apply`, `reload`, `rollback` | yes | only while the plugin is disabled | refused |
-| `run`, `open`, `prefs set` | yes | yes, for a plugin a person enabled | refused |
+| `install <source>` | yes, enabled | yes, enabled | refused |
+| `enable`, `disable`, `uninstall` | yes | yes | refused |
+| `update`, `apply`, `reload`, `rollback` | yes | yes | refused |
+| `run`, `open`, `prefs set` | yes | yes, for an enabled plugin | refused |
 
-A person enables plugins and applies code to an enabled plugin in OpenCove under
-Settings → Plugins. A refused agent call exits 4 and changes nothing; the message names that
-place, or the Operator level (Settings → Agent → Permissions → Agent control).
+A person enables plugins and applies code in OpenCove under Settings → Plugins. A refused agent
+call exits 4 and changes nothing; the message names the Operator level (Settings → Agent →
+Permissions → Agent control).
 
-Once a person has enabled a plugin, its commands do what the plugin can do: the plugin's host
-calls are not re-checked against the agent that ran the command.
+Once a plugin is enabled, its commands do what the plugin can do: the plugin's host calls are
+not re-checked against the agent that ran the command.
 
 ## Install
 
@@ -43,20 +42,18 @@ against the CLI's current directory; with a Worker on another machine, pass an a
 that machine.
 
 The result leads with what happened: `{changed, id, version, enabled, status, running,
-waitingFor?, message?, warnings}`. `running` means enabled and ready; when a person must enable
-the plugin, `waitingFor: "person"` and `message` say where. The manifest is in `plugin get <id>`.
+message?, warnings}`. `running` means enabled and ready; `message` says why it is not. The manifest is in `plugin get <id>`.
 
 Installing the same directory again with identical code returns `changed: false`. The same id
 from another source (a directory or a Git repository) or with changed code is refused (exit 1,
-`details.reason: "plugin_already_installed"`, `next: ["opencove plugin reload <id>"]`); for an agent and an enabled plugin, `next` starts with `plugin disable`, because only a
-person applies code to an enabled plugin.
+`details.reason: "plugin_already_installed"`, `next: ["opencove plugin reload <id>"]`).
 
 ## Results and failures
 
 | Command | Result |
 | --- | --- |
 | `list` | `{plugins: [{id, name, version, enabled, status, commands}]}` (`commands` = count; `-o table`) |
-| `install`, `install-git`, `enable`, `disable`, `reload`, `update`, `apply`, `rollback` | `{changed, id, version, enabled, status, running, waitingFor?, message?, warnings}` |
+| `install`, `install-git`, `enable`, `disable`, `reload`, `update`, `apply`, `rollback` | `{changed, id, version, enabled, status, running, message?, warnings}` |
 | `uninstall` | `{changed: true, id, warnings}` |
 | `prefs set` | `{changed, pluginId, key, value, warnings}` |
 
@@ -65,20 +62,18 @@ person applies code to an enabled plugin.
 When a command fails because of the plugin's state, the error says which:
 
 - not installed: `plugin.not_found`, exit 1, `candidates` with similar ids, `next: ["opencove plugin list"]`;
-- disabled (`run`, `open`): exit 1, "Plugin <id> is disabled; a person enables it in OpenCove
-  under Settings → Plugins. Nothing was changed.", `details: {reason: "plugin_disabled",
-  pluginId, requires: "person"}`;
+- disabled (`run`, `open`): exit 1, "Plugin <id> is disabled; enable it first. Nothing was
+  changed.", `details: {reason: "plugin_disabled", pluginId}`, `next: ["opencove plugin enable <id>"]`;
 - enabled but not running (`run`, `open`): exit 1, `details.reason: "plugin_failed"`,
   `next: ["opencove plugin logs <id>"]`.
 
 `--build` runs the repository's build script once on the Worker's machine, as a command in a
-terminal would run, and only for a person: a build script is new code starting. An agent's
-`install`, `update`, `reload` or `apply` of a Git source with a build step is refused before
-anything is cloned (exit 4, "This plugin needs a build step (npm run build); OpenCove runs build
-scripts only for a person. … Nothing was installed."), with `next` holding the clone, the frozen
-install and the build to run in its own terminal, then `opencove plugin install <dir>/<output>`.
-A Git source without a build step installs for an agent as above, disabled until a person
-enables it.
+terminal would run: a build script is new code starting, so it needs a person or the Operator
+level. A refused `install`, `update`, `reload` or `apply` of a Git source with a build step
+changes nothing, before anything is cloned (exit 4, "This plugin needs a build step (npm run
+build); running build scripts needs the Operator agent control level. … Nothing was installed."),
+with `next` holding the clone, the frozen install and the build to run in a terminal, then
+`opencove plugin install <dir>/<output>`.
 
 ## Commands and preferences
 

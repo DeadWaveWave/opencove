@@ -74,7 +74,7 @@ test('session grants preserve backend workflows, deny authority changes and revo
         await success('api', 'schema', 'node.create')
         expect(await object('api', 'schema', 'session.writeNode')).toMatchObject({
           access: 'denied',
-          reason: expect.stringContaining('only a person answers permission prompts and dialogs'),
+          reason: expect.stringContaining('Operator agent control level'),
           policyVersion: expect.any(String),
         })
         await assertGrantLaunchPolicy({

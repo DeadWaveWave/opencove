@@ -46,7 +46,6 @@ const changeFields = [
   'enabled',
   'status',
   'running',
-  'waitingFor',
   'message',
   'warnings',
 ]
@@ -57,7 +56,6 @@ const change = declaredOutput(changeFields, {
   enabled: false,
   status: 'disabled',
   running: false,
-  waitingFor: 'person',
   warnings: [],
 })
 const windowFields = ['nodeId', 'projectId', 'spaceId', 'title', 'titlePinnedByUser']

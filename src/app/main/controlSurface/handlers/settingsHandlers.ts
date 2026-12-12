@@ -18,7 +18,8 @@ import {
 
 /**
  * A grant caller carries its resolved control level (collaborator when it could not be read). The
- * grant policy keeps configure operations from collaborators; the owner refuses human-only keys.
+ * grant policy keeps configure operations from collaborators; the owner decides what each caller
+ * reads.
  */
 function settingsCaller(ctx: ControlSurfaceContext): SettingsCaller {
   const auth = ctx.requestAuth

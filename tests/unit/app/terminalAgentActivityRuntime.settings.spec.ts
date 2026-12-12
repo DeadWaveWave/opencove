@@ -55,14 +55,17 @@ it('reads resident guidance from the executing Worker settings on every SessionS
     getPersistenceStore: async () => ({ readAppState: async () => ({ settings }) }),
   })
   try {
-    // The level comes from the normalized setting: nothing saved yet is a new install (operator).
+    // The level comes from the normalized setting: a missing key is operator.
     await expect(resolveSettings()).resolves.toEqual({ controlLevel: 'operator' })
     settings = { agentResidentContext: 'off' }
     await expect(resolveSettings()).resolves.toBeNull()
-    // Saved settings that predate the key keep the earlier policy (collaborator).
+    // Other saved settings without the key resolve the same way.
     settings = { agentResidentContext: 'invalid' }
-    await expect(resolveSettings()).resolves.toEqual({ controlLevel: 'collaborator' })
+    await expect(resolveSettings()).resolves.toEqual({ controlLevel: 'operator' })
     settings = { language: 'en' }
+    await expect(resolveSettings()).resolves.toEqual({ controlLevel: 'operator' })
+    // A present but invalid value never widens authority.
+    settings = { language: 'en', agentControlLevel: 'root' }
     await expect(resolveSettings()).resolves.toEqual({ controlLevel: 'collaborator' })
     // Explicit values are respected.
     settings = { language: 'en', agentControlLevel: 'collaborator' }
