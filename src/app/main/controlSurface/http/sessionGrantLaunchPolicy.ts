@@ -1,5 +1,6 @@
 import { assertSessionGrantLaunchPrompt } from '../../../../shared/utils/grantInitialPromptPolicy'
 import { createAppError } from '../../../../shared/errors/appError'
+import { AGENT_CONTROL_LEVEL_PLACE } from '../../../../shared/errors/grantTargetRefusal'
 import type { GrantCheckDeps } from './sessionGrantPolicy'
 
 const commonFields = ['prompt', 'provider', 'model', 'agentFullAccess', 'cols', 'rows']
@@ -8,7 +9,7 @@ const mountedFields = new Set([...commonFields, 'mountId', 'cwdUri'])
 export const SESSION_GRANT_FULL_ACCESS_PATH =
   'Settings → Agent → Providers → Permissions → Full Access Mode'
 /** The GUI place of the agent control level, named in Operator-level refusals. */
-export const SESSION_GRANT_CONTROL_LEVEL_PATH = 'Settings → Agent → Permissions → Agent control'
+export const SESSION_GRANT_CONTROL_LEVEL_PATH = AGENT_CONTROL_LEVEL_PLACE
 export const SESSION_GRANT_LAUNCH_REJECTED_FIELDS: Readonly<Record<string, string>> = {
   env: 'the user’s configured agent environment always applies',
   executablePathOverride: 'the user’s configured agent executable always applies',

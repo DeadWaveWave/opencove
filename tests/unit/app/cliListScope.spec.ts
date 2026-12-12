@@ -199,7 +199,8 @@ describe('node delete filter form', () => {
       kind: 'terminal',
       space: { kind: 'spaceId', spaceId: space.id },
     })
-    expect(f.sent('node.delete')).toEqual([{ nodeIds: ['term-a'], dryRun: true }])
+    // One match takes the one-node form (released Workers accept it); the result stays bulk.
+    expect(f.sent('node.delete')).toEqual([{ nodeId: 'term-a', dryRun: true }])
     expect(f.json()).toMatchObject({
       dryRun: true,
       changed: 1,

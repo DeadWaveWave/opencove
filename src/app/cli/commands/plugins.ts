@@ -28,24 +28,24 @@ const operations = {
   get: 'plugin.details',
 } as const satisfies Record<string, OperationId>
 const summaries = {
-  list: 'List installed plugins',
-  details: 'Inspect plugin metadata',
-  reload: 'Reload a plugin',
+  list: 'List installed plugins with their state',
+  details: "Read a plugin's manifest, README and status",
+  reload: 'Reload a plugin from its source',
   uninstall: 'Uninstall a plugin',
-  enable: 'Enable a plugin and start its code',
-  disable: 'Disable a plugin',
-  'install-git': 'Install a plugin from a Git repository (same as install <git-url>)',
-  source: 'Inspect the plugin source',
-  check: 'Check for a plugin update',
-  update: 'Prepare a plugin update',
-  apply: 'Apply a prepared plugin update',
+  enable: 'Enable a plugin: starts its code; only a person can, in Settings → Plugins',
+  disable: 'Disable a plugin and stop its code',
+  'install-git': 'Install a plugin from a Git repository (= install <git-url>; a person only)',
+  source: "Show a plugin's source directory and Git history",
+  check: 'Check a Git plugin for an update',
+  update: 'Prepare a plugin update for plugin apply',
+  apply: 'Apply a prepared update (to an enabled plugin: a person only)',
   rollback: 'Restore a previous plugin revision',
-  discover: 'Find available plugins',
-  run: 'Run a plugin command',
-  skill: 'Read a plugin skill',
-  open: 'Open a plugin window',
-  windows: 'List plugin windows',
-  get: 'Inspect plugin metadata (same as details)',
+  discover: 'Find plugins to install',
+  run: 'Run a command an enabled plugin declares',
+  skill: 'Read a skill a plugin ships',
+  open: "Open or focus an enabled plugin's window",
+  windows: "List a plugin's windows",
+  get: "Read a plugin's manifest, README and status (= details)",
 }
 export function resolvePluginCommandTimeout(
   request: { id: string },
@@ -63,8 +63,8 @@ export function resolvePluginCommandTimeout(
   return ['plugin.install', 'plugin.command.run'].includes(request.id) ? 60_000 : null
 }
 const descriptions: Partial<Record<keyof typeof summaries, string>> = {
-  run: 'Runs a command the plugin declares and prints its JSON result. List the commands, their usage text and target with opencove plugin commands <id>. Inside OpenCove, window commands without --node or --project use your own project; plugin-wide commands receive no default target. The plugin must be enabled.',
-  open: "Creates or reuses the plugin window and focuses it. Inside OpenCove, without --node or --near it opens in your own project and Space; outside OpenCove pass --project. --near places a new window beside a node, in that node's project and Space. The plugin must be enabled.",
+  run: "Prints the plugin's JSON result. plugin commands <id> lists the commands with their usage and target. A window command without --node or --project uses your project; a plugin-wide command gets no target.",
+  open: 'Reuses an existing window. Without --node or --near it opens in your own project and Space; outside OpenCove pass --project.',
 }
 const examples: Partial<Record<keyof typeof summaries, string[]>> = {
   run: [
@@ -152,38 +152,33 @@ const mappedCommands: Command[] = [
         ...(['run', 'open', 'windows'].includes(name)
           ? {
               project: {
-                ...option('Select the project', 'id'),
+                ...option('Target project', 'id'),
                 ...(name === 'run' ? { defaultSelf: false } : {}),
                 ...(name === 'open' ? { defaultSelfUnless: ['node', 'near'] } : {}),
               },
             }
           : {}),
-        ...(['run', 'open'].includes(name)
-          ? { node: option('Select an existing plugin window', 'id') }
-          : {}),
+        ...(['run', 'open'].includes(name) ? { node: option('Existing plugin window', 'id') } : {}),
         ...(name === 'open'
           ? {
               space: {
-                ...option(
-                  'Place a new window here, or narrow an existing node lookup to this space',
-                  'id',
-                ),
+                ...option('Space for a new window, or narrow the --node lookup', 'id'),
                 defaultSelfUnless: ['node', 'near'],
               },
               near: {
                 type: 'string' as const,
                 selector: 'node' as const,
                 valueName: 'selector',
-                description: 'Place a new window beside this node, in its project and Space',
+                description: 'Place a new window beside this node, in its Space',
                 conflicts: ['node'],
               },
             }
           : {}),
         ...(name === 'run'
           ? {
-              view: option('Select the plugin view', 'id'),
+              view: option('Plugin view', 'id'),
               params: {
-                ...option('Pass command parameters as JSON', 'json', false, 'json'),
+                ...option('Command parameters as JSON', 'json', false, 'json'),
                 fileVariant: true as const,
               },
             }

@@ -17,6 +17,7 @@ import { bulkExitCode } from './bulkSelection'
 import {
   executeBulkTerminalStop,
   isBulkTerminalStop,
+  previewTerminalStop,
   stopAndSettle,
   stopFacts,
   terminalStopBulkOptions,
@@ -75,12 +76,12 @@ const nodeOption: OptionSpec = {
   type: 'string',
   valueName: 'selector',
   required: true,
-  description: 'Select the terminal',
+  description: 'Target terminal',
 }
 const timeoutOption: OptionSpec = {
   type: 'number',
   valueName: 'duration',
-  description: 'How long to wait, e.g. 30s or 5m (default 10m)',
+  description: 'How long to wait, e.g. 5m (default 10m)',
 }
 const resultFields = [
   'node',
@@ -107,7 +108,7 @@ const resultExample = {
 }
 const waitFields = [...resultFields, 'outputTail', 'matched', 'reason']
 const stateHelp =
-  'state: running (this Worker observes the session), exited (with exitCode and endedAt) or unknown (not observable, e.g. after a Worker restart); a dead session is never reported as running. command is the created command while the Worker that started it runs.'
+  'state unknown: this Worker cannot observe the session (e.g. after a restart); a dead session is never running.'
 
 const timeoutMs = (ctx: Pick<CommandContext, 'options'>) =>
   ctx.options.timeout === undefined ? DEFAULT_TERMINAL_WAIT_MS : Number(ctx.options.timeout)
@@ -117,12 +118,9 @@ const waitCommand = (nodeId: string, until?: string) =>
 
 const runCommand = defineCommand({
   path: ['terminal', 'run'],
-  summary: 'Run a command in a new visible terminal',
-  description: [
-    'Create a terminal window running the command, the same as node create terminal --command: the window shows it and stays on the canvas after the command ends. The command runs in your shell with -lc (cmd /c or -Command on Windows shells); --shell picks another shell.',
-    'Returns once started, unless --wait (= --until exit: adds outputTail, the last lines) or --until "output:<regex>" (adds matched, the first matching line; null if it ended first). Exit 0 when it exited 0 or matched, 1 otherwise (JSON still on stdout), 124 on timeout (terminal left running). ' +
-      stateHelp,
-  ].join('\n\n'),
+  summary: 'Run a command in a new terminal window, optionally waiting for it',
+  description:
+    'The command runs in your shell (-lc) and the window stays after it ends. Returns once started; --wait adds outputTail, --until "output:<regex>" adds matched (null if it ended first). Exit 0 when it exited 0 or matched, 1 otherwise; after a timeout (124) it keeps running.',
   connect: true,
   mutation: true,
   operation: 'node.create',
@@ -135,42 +133,43 @@ const runCommand = defineCommand({
     space: { ...locatorOptions.space, defaultSelfUnless: ['root-canvas'] },
     'root-canvas': {
       type: 'boolean',
-      description: "Create on the project's root canvas, outside every Space",
+      description: 'On the root canvas, outside every Space',
       conflicts: ['space', 'space-name', 'worker', 'branch', 'path'],
     },
     near: {
       type: 'string',
       selector: 'node',
       valueName: 'selector',
-      description: 'Place next to this node, e.g. --near @self',
+      description: 'Place next to this node (@self for helpers)',
     },
     title: {
       type: 'string',
       valueName: 'text',
       description: 'Window name (default: the command, first 40 characters)',
     },
-    shell: { type: 'string', valueName: 'path', description: 'Run the command with this shell' },
-    profile: { type: 'string', valueName: 'id', description: 'Use this terminal profile' },
+    shell: { type: 'string', valueName: 'path', description: 'Shell executable' },
+    profile: { type: 'string', valueName: 'id', description: 'Terminal profile' },
     wait: { type: 'boolean', description: 'Wait for the command to exit' },
     until: {
       type: 'string',
       valueName: 'condition',
-      description: 'Wait for exit or output:<regex> (a matching line)',
+      description: 'Wait for exit, or output:<regex> (a matching line)',
     },
-    timeout: { ...timeoutOption, description: 'With --wait/--until: how long (default 10m)' },
+    timeout: timeoutOption,
   },
   examples: [
-    'opencove terminal run "npm test" --wait',
-    'opencove terminal run "npm run dev" --until "output:Listening on" --timeout 2m',
-    'opencove terminal run "make build" --wait --timeout 20m -q',
+    'opencove terminal run "pnpm test" --wait',
+    'opencove terminal run "pnpm dev" --until "output:Listening on" --timeout 2m',
+    'opencove terminal run "make build" --near @self -q',
   ],
   render: declaredOutput(
-    ['changed', 'revision', ...resultFields, 'outputTail', 'matched', 'warnings'],
+    ['changed', 'revision', ...resultFields, 'outputTail', 'matched', 'pushed', 'warnings'],
     {
       changed: true,
       revision: 12,
       ...resultExample,
       outputTail: ['ok'],
+      pushed: [],
       warnings: [],
     },
   ),
@@ -219,9 +218,11 @@ const runCommand = defineCommand({
     })) as CreateNodeResult
     const node = asTerminalNode(created.node)
     const base = { changed: true, revision: created.revision }
+    // What placing the window did to its neighbours, as node create reports it.
+    const placement = { pushed: created.pushed ?? [], warnings: created.warnings ?? [] }
     const untilText = ctx.options.until as string | undefined
     if (!ctx.options.wait && untilText === undefined) {
-      return { ...base, ...terminalResult(node), warnings: [] }
+      return { ...base, ...terminalResult(node), ...placement }
     }
     // One waiting implementation with terminal wait; output counts from the command's start.
     const until = parseTerminalUntil(untilText)
@@ -230,26 +231,24 @@ const runCommand = defineCommand({
       timeoutMs: timeoutMs(ctx),
       resumeCommand: waitCommand(node.id, untilText),
       wholeOutput: true,
+      announce: true,
     })
     if (until.kind === 'output') {
-      return { ...base, ...waited, warnings: [] }
+      return { ...base, ...waited, ...placement }
     }
     return {
       ...base,
       ...waited,
       outputTail: 'outputTail' in waited ? waited.outputTail : [],
-      warnings: [],
+      ...placement,
     }
   },
 })
 
 const listCommand = defineCommand({
   path: ['terminal', 'list'],
-  summary: 'List terminals with their run state',
-  description: [
-    `Lists terminal windows, one compact row each: id, title, space (name), state, and exitCode and command when set. ${FULL_ROWS_HELP} Agent windows are listed by opencove agent list.`,
-    stateHelp,
-  ].join('\n\n'),
+  summary: 'List terminal windows with their run state',
+  description: `One row per terminal: id, title, space, state, exitCode and command. ${FULL_ROWS_HELP} Agents: agent list. ${stateHelp}`,
   connect: true,
   operation: 'node.list',
   currentContainer: true,
@@ -258,13 +257,13 @@ const listCommand = defineCommand({
     space: {
       type: 'string',
       valueName: 'selector',
-      description: 'List only terminals in this Space',
+      description: 'Target Space',
       defaultSelf: false,
     },
     project: {
       type: 'string',
       valueName: 'selector',
-      description: 'List terminals of this project',
+      description: 'Target project',
     },
     'root-canvas': {
       type: 'boolean',
@@ -275,13 +274,14 @@ const listCommand = defineCommand({
       type: 'string',
       valueName: 'running|exited|unknown',
       choices: STATES,
-      description: 'Keep only terminals in this state',
+      description: 'Only terminals in this state',
     },
   },
   examples: [
     'opencove terminal list',
     'opencove terminal list --state exited',
-    'opencove terminal list --space "Backend" -o table',
+    'opencove terminal list --fields id,title,state',
+    'opencove terminal list -o table',
   ],
   render: {
     defaultLimit: 50,
@@ -344,14 +344,14 @@ const listCommand = defineCommand({
 
 const getCommand = defineCommand({
   path: ['terminal', 'get'],
-  summary: 'Show a terminal’s run state and exit code',
+  summary: 'Read one terminal’s run state, exit code and command',
   description: stateHelp,
   connect: true,
   operation: 'node.get',
   options: { node: nodeOption },
   examples: [
-    'opencove terminal get --node "Tests"',
-    'opencove terminal get --node node-123 --fields state,exitCode',
+    'opencove terminal get Tests',
+    'opencove terminal get node-123 --fields state,exitCode',
   ],
   render: declaredOutput(resultFields, resultExample),
   buildInput: ({ options: o }) => ({ nodeId: o.node }),
@@ -364,17 +364,17 @@ const readCommand = defineCommand({
   path: ['terminal', 'read'],
   summary: 'Read a terminal’s rendered screen or saved output',
   description:
-    'Read the terminal as plain rendered lines without ANSI codes: the visible screen (last 40 lines), or with --scrollback the retained history and screen (last 200; --lines 1–5000). Works after the command exited. When the Worker no longer holds the session, for example after a restart, it reads the output saved for the window (source: "saved"). Reading never sends input.',
+    'Plain lines without ANSI codes, a wrapped line as one line: the visible screen (last 40), or with --scrollback the saved history. Works after the command exited and after a Worker restart (source: "saved"). Never sends input.',
   connect: true,
   operation: 'node.get',
   options: {
     node: nodeOption,
-    scrollback: { type: 'boolean', description: 'Include retained history (default 200 lines)' },
-    lines: { type: 'number', valueName: 'n', description: 'Return the last n rendered lines' },
+    scrollback: { type: 'boolean', description: 'Saved history and screen (last 200 lines)' },
+    lines: { type: 'number', valueName: 'n', description: 'Last n lines, up to 5000' },
   },
   examples: [
-    'opencove terminal read --node "Tests"',
-    'opencove terminal read --node "Dev server" --scrollback --lines 100',
+    'opencove terminal read Tests',
+    'opencove terminal read "Dev server" --scrollback --lines 100',
   ],
   render: declaredOutput(['nodeId', 'sessionId', 'state', 'source', 'lines'], {
     nodeId: 'node-123',
@@ -408,11 +408,8 @@ const readCommand = defineCommand({
 const waitTerminalCommand = defineCommand({
   path: ['terminal', 'wait'],
   summary: 'Wait for a terminal to exit or print matching output',
-  description: [
-    'Block until the terminal’s session exits (--until exit, the default) or a rendered line matches a regular expression (--until "output:<regex>"). Waiting never sends input and is resumable: run it again after a timeout.',
-    'Returns the terminal state; exit adds outputTail, output adds matched (the first matching line, or null when the terminal ended first). Exit status: 0 when the command exited 0 or the output matched, 1 otherwise (including an unknown outcome, with reason), 124 on timeout with the terminal left running, 3 when the Worker stays unreachable for 30s. ' +
-      stateHelp,
-  ].join('\n\n'),
+  description:
+    'Never sends input; after a timeout (124) the terminal keeps running: wait again. Exit 0 when the command exited 0 or the output matched, 1 otherwise (also an unknown outcome, with reason), 3 when the Worker stays unreachable for 30s.',
   connect: true,
   operation: 'node.get',
   options: {
@@ -420,14 +417,13 @@ const waitTerminalCommand = defineCommand({
     until: {
       type: 'string',
       valueName: 'condition',
-      description:
-        'exit (default), or output:<regex>: a line printed after the wait starts (any line if it already ended)',
+      description: 'exit (default), or output:<regex>: a line printed from now on',
     },
     timeout: timeoutOption,
   },
   examples: [
-    'opencove terminal wait --node "Tests"',
-    'opencove terminal wait --node "Dev server" --until "output:Listening on" --timeout 2m',
+    'opencove terminal wait Tests',
+    'opencove terminal wait "Dev server" --until "output:Listening on" --timeout 2m',
   ],
   render: declaredOutput(waitFields, { ...resultExample, outputTail: ['ok'] }),
   buildInput: ({ options: o }) => {
@@ -477,12 +473,8 @@ function presentSendRefusal(error: unknown, nodeId: string): unknown {
     typeof details.message === 'string' ? details.message : error.message
   ).replaceAll('<id>', nodeId)
   if (error.code === 'common.forbidden' && details.refusal === 'not_created_by_caller') {
-    return withMessage(
-      error,
-      `${message} Nothing was sent.`,
-      'Start your own terminal with terminal run, then send to it.',
-      ['opencove terminal list'],
-    )
+    // The Worker states the whole refusal; its hint is a fact, never another action.
+    return error
   }
   if (error.code === 'node.unsupported_operation' || error.code === 'session.not_found') {
     const agent = details.refusal === 'agent_node' || details.refusal === 'hosts_agent'
@@ -498,29 +490,34 @@ function presentSendRefusal(error: unknown, nodeId: string): unknown {
 
 const sendCommand = defineCommand({
   path: ['terminal', 'send'],
-  summary: 'Type text or keys into a terminal you started',
+  summary: 'Type text or keys into a terminal you or your agents started',
   description:
-    'Type into a plain terminal: --text as written (add --enter to press Enter), --text-file <path|-> for longer input, or --keys for control keys (ctrl-c, ctrl-d, ctrl-z, ctrl-l, enter, tab, esc, backspace, up, down, left, right; comma-separated or repeated). Inside OpenCove you can type only into terminals that you or agents you started created; a terminal running an agent is refused, use opencove agent prompt for agents. Input is limited to 32 KiB. Returns {changed: true, nodeId, sessionId, bytes}; it does not wait for the command, use terminal wait or terminal read.',
+    'A terminal someone else started, or one running an agent, is refused (agent prompt talks to agents). Keys: ctrl-c, ctrl-d, ctrl-z, ctrl-l, enter, tab, esc, backspace, up, down, left, right. At most 32 KiB; it does not wait: terminal wait or terminal read.',
   connect: true,
   mutation: true,
   operation: 'terminal.send',
   requireOperationDiscovery: true,
   options: {
     node: nodeOption,
-    text: { type: 'string', valueName: 'text', description: 'Type this text', fileVariant: true },
+    text: {
+      type: 'string',
+      valueName: 'text',
+      description: 'Text to type, as written',
+      fileVariant: true,
+    },
     enter: { type: 'boolean', description: 'Press Enter after --text', conflicts: ['keys'] },
     keys: {
       type: 'string',
       valueName: 'keys',
       multiple: true,
       conflicts: ['text'],
-      description: 'Press these keys, e.g. ctrl-c or up,enter',
+      description: 'Keys to press, e.g. ctrl-c or up,enter',
     },
   },
   examples: [
-    'opencove terminal send --node "Shell" --text "npm test" --enter',
+    'opencove terminal send --node Shell --text "pnpm test" --enter',
     'opencove terminal send --node "Dev server" --keys ctrl-c',
-    'printf \'line one\\nline two\\n\' | opencove terminal send --node "Shell" --text-file -',
+    "printf 'line one\\nline two\\n' | opencove terminal send --node Shell --text-file -",
   ],
   render: declaredOutput(['changed', 'nodeId', 'sessionId', 'bytes', 'warnings'], {
     changed: true,
@@ -559,20 +556,22 @@ const sendCommand = defineCommand({
   },
 })
 
-const singleStopRender = declaredOutput(['changed', ...resultFields, 'warnings'], {
-  changed: true,
-  stopped: true,
-  ...resultExample,
-  exitCode: null,
-  warnings: [],
-})
+const singleStopRender = declaredOutput(
+  ['changed', ...resultFields, 'warnings', 'dryRun', 'requiresIncludingSelf'],
+  {
+    changed: true,
+    stopped: true,
+    ...resultExample,
+    exitCode: null,
+    warnings: [],
+  },
+)
 
 const stopCommand = defineCommand({
   path: ['terminal', 'stop'],
-  summary: 'Stop a terminal’s process and keep its window',
+  summary: 'Stop terminal processes and keep their windows',
   description:
-    'End the terminal’s session as closing its process would; keep the window, its saved output and run record. An exited or unobservable terminal is changed: false. Repeat --node, or filter with --all (your Space): one row per terminal. To remove the window, run opencove node delete --node <id>. ' +
-    stateHelp,
+    'Ends the session as closing its process would; the window, its saved output and run record stay (node delete removes the window). An exited or unobservable terminal is changed: false.',
   connect: true,
   mutation: true,
   operation: 'session.stopNode',
@@ -583,13 +582,14 @@ const stopCommand = defineCommand({
       ...nodeOption,
       required: false,
       multiple: true,
-      description: 'Select a terminal; repeat for several',
+      description: 'Terminal to stop; repeat for several',
       conflicts: ['state', 'title', 'spawned-by', 'root-canvas', 'all'],
     },
     ...terminalStopBulkOptions,
   },
   examples: [
     'opencove terminal stop --node "Dev server"',
+    'opencove terminal stop --node node-123 --node node-456',
     'opencove terminal stop --state running --all --dry-run',
   ],
   render: singleStopRender,
@@ -602,6 +602,9 @@ const stopCommand = defineCommand({
       return executeBulkTerminalStop(ctx)
     }
     const node: TerminalNode = await readTerminalNode(ctx, String([ctx.options.node].flat()[0]))
+    if (ctx.options['dry-run'] === true) {
+      return previewTerminalStop(ctx, node)
+    }
     const sessionId = node.terminal.sessionId
     if (node.terminal.state !== 'running' || !sessionId) {
       return {

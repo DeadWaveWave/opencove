@@ -86,8 +86,12 @@ test('terminal send types only into terminals the caller created', async () => {
       'REFUSED',
     )
     expect(refused.exit).toBe(4)
-    expect(refused.json).toMatchObject({ error: { code: 'common.forbidden' } })
-    expect(JSON.stringify(refused.json)).toContain('Nothing was sent.')
+    expect(refused.json).toMatchObject({
+      error: { code: 'common.forbidden', details: { reason: 'not_created_by_caller' } },
+    })
+    // One sentence family for every refusal about whose target it is.
+    expect(JSON.stringify(refused.json)).toContain('only the user types into it')
+    expect(JSON.stringify(refused.json)).toContain('Nothing was changed.')
 
     const stopped = await cli(worker, shell, `opencove terminal stop --node ${child}`, 'STOP')
     expect(stopped.exit).toBe(0)
@@ -134,10 +138,22 @@ test('after a Worker restart a terminal reports its recorded exit or unknown, ne
     const liveId = (live.json.node as { id: string }).id
     expect(await terminalRun(worker, liveId)).toMatchObject({ state: 'running' })
     await expect.poll(async () => (await terminalRun(worker, endedId))?.endedAt).toBeTruthy()
+    const killed = await cli(worker, shell, 'opencove terminal run "sleep 600"', 'KILLED')
+    const killedId = (killed.json.node as { id: string }).id
+    expect(
+      (await cli(worker, shell, `opencove terminal stop --node ${killedId}`, 'STOP')).exit,
+    ).toBe(0)
+    await expect.poll(async () => (await terminalRun(worker, killedId))?.endedAt).toBeTruthy()
 
     await worker.restart()
 
     expect(await terminalRun(worker, endedId)).toMatchObject({ state: 'exited', exitCode: 3 })
+    // The recorded stop outlives the Worker: still stopped, never a clean 0.
+    expect(await terminalRun(worker, killedId)).toMatchObject({
+      state: 'exited',
+      stopped: true,
+      exitCode: null,
+    })
     // Shutdown killed the session: that death is not the command's outcome, and nobody observes it.
     expect(await terminalRun(worker, liveId)).toMatchObject({
       state: 'unknown',

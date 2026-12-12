@@ -20,8 +20,7 @@ export const NODE_STATES_HELP = Object.entries(NODE_STATES_BY_KIND)
   .map(([kind, states]) => `${kind}: ${states.join('|')}`)
   .join('; ')
 
-export const stateOptionDescription =
-  'Only nodes in this state; needs --kind (states: opencove help selectors)'
+export const stateOptionDescription = 'Only this state; needs --kind (see help selectors)'
 
 /** Reject a --state that the chosen --kind cannot have, before any request. */
 export function validateStateFilter(kind: unknown, state: unknown): void {

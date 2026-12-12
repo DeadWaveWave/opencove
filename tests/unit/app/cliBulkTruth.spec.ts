@@ -34,7 +34,7 @@ const terminal = (id: string) => ({
   },
 })
 
-type Failure = 'unreachable' | 'forbidden' | 'timeout'
+type Failure = 'unreachable' | 'forbidden' | 'timeout' | 'overlap'
 
 /** A Worker double over `nodes`; the write to `failOn` fails the way `failure` says. */
 function fixture(nodes: Array<Record<string, unknown>>, failOn?: string, failure?: Failure) {
@@ -83,6 +83,17 @@ function fixture(nodes: Array<Record<string, unknown>>, failOn?: string, failure
               error: { code: 'common.forbidden', debugMessage: 'Not yours. Nothing was changed.' },
             }),
             { status: 403 },
+          )
+        }
+        if (failure === 'overlap') {
+          return new Response(
+            JSON.stringify({
+              ok: false,
+              error: {
+                code: 'layout.would_overlap',
+                debugMessage: 'Would overlap. Nothing was changed.',
+              },
+            }),
           )
         }
         return new Response(
@@ -301,4 +312,21 @@ it('node update without a target asks for --node, whatever the options', async (
   const f = fixture([])
   expect(await run(['node', 'update', '--title', 'Review'], f.io)).toBe(2)
   expect(f.error().message).toContain('Missing --node')
+})
+
+it('a bulk node update dry run asks the Worker: a row the real run refuses is shown refused', async () => {
+  const f = fixture([task('node-aaaaaa1'), task('node-bbbbbb2')], 'node-bbbbbb2', 'overlap')
+  const argv = ['node', 'update', '--kind', 'task', '--all', '--width', '2000', '--dry-run']
+  expect(await run(argv, f.io)).toBe(1)
+  expect(f.sent('node.update')).toEqual([
+    expect.objectContaining({ nodeId: 'node-aaaaaa1', dryRun: true }),
+    expect.objectContaining({ nodeId: 'node-bbbbbb2', dryRun: true }),
+  ])
+  const out = JSON.parse(f.out())
+  expect(out).toMatchObject({ dryRun: true, changed: 1, failed: 1 })
+  expect(out.results[1]).toMatchObject({
+    target: 'node-bbbbbb2',
+    ok: false,
+    error: { code: 'layout.would_overlap' },
+  })
 })

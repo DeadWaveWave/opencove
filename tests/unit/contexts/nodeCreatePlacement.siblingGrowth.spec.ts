@@ -42,7 +42,7 @@ function create(w: NodeControlWorkspace, spaceId: string, kind: ManagedCanvasNod
   const target = w.spaces.find(item => item.id === spaceId)!
   const placed = resolvePlacement({ workspace: w, space: target, kind, bucket: 'regular' })
   const created = { ...node(id, 0, 0), kind, position: placed.placement, ...placed.size }
-  const next = workspaceWithNode(w, created as NodeControlNode, spaceId)
+  const next = workspaceWithNode(w, created as NodeControlNode, spaceId, false, true)
   return {
     next,
     rect: { ...placed.placement, ...placed.size },
@@ -142,7 +142,7 @@ describe('automatic placement never grows a Space over its sibling', () => {
     expect(w.nodes).toHaveLength(40)
   })
 
-  it('still places the node in a boxed-in Space and reports the overlap', () => {
+  it('places the node in a boxed-in Space and pushes the neighbour aside', () => {
     const before = workspace(
       [node('inside', 24, 24, 552, 352)],
       [
@@ -156,7 +156,18 @@ describe('automatic placement never grows a Space over its sibling', () => {
     const { next, rect, warnings } = create(before, 'boxed', 'note', 'note-1')
     expect(next.spaces[0].nodeIds).toContain('note-1')
     expect(isRectInsideRect(rect, next.spaces[0].rect!)).toBe(true)
-    expect(warnings).toEqual(['space_overlap'])
+    // Grown beside its content, never across the canvas: the cheapest side moves one neighbour.
+    expect(rect.x).toBeLessThan(640)
+    expect(
+      next.spaces
+        .filter(
+          (moved, i) =>
+            moved.rect!.y !== before.spaces[i].rect!.y ||
+            moved.rect!.x !== before.spaces[i].rect!.x,
+        )
+        .map(moved => moved.id),
+    ).toHaveLength(1)
+    expect(warnings).toEqual([])
   })
 
   it('opens a plugin window in a full Space without growing it over its sibling', () => {

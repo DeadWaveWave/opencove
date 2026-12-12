@@ -20,7 +20,7 @@ import {
 } from '../../domain/workspaceNodeSizing'
 import type { NodeControlNode } from './nodeControlState'
 import type { NodeWorkerBinding } from '../../../../shared/types/nodeWorkerBinding'
-import { isAbsolute, posix, resolve, win32 } from 'node:path'
+import { posix, win32 } from 'node:path'
 import { toFileUri } from '../../../filesystem/domain'
 import {
   filesystemNodePayload,
@@ -159,19 +159,24 @@ function normalizeAgentProvider(value: unknown): AgentProviderId | null {
   throw createAppError('common.invalid_input', { debugMessage: 'Invalid agent provider.' })
 }
 
-/** An absolute path on the Worker's machine; the CLI resolves relative paths before sending. */
+/**
+ * An absolute path on the filesystem the node shows (this Worker's or a mount's); the CLI
+ * resolves relative paths before sending. It is normalized with its own flavour, never with this
+ * host's rules: a POSIX path stays POSIX on a Windows Worker and a Windows path stays Windows.
+ */
 function normalizeFilesystemPath(
   kind: FilesystemNodeKind,
   value: unknown,
 ): { path: string; uri: string } {
   const raw = typeof value === 'string' ? value.trim() : ''
-  const absolute = raw && (isAbsolute(raw) || posix.isAbsolute(raw) || win32.isAbsolute(raw))
-  if (!absolute) {
+  // Windows: a drive (`C:\`, `C:/`) or a backslash root (`\\server\share`, `\dir`).
+  const windows = /^[a-zA-Z]:[\\/]/.test(raw) || raw.startsWith('\\')
+  if (!raw || !(windows || posix.isAbsolute(raw))) {
     throw createAppError('common.invalid_input', {
       debugMessage: `node.create ${kind} requires data.path, an absolute path.`,
     })
   }
-  const path = isAbsolute(raw) ? resolve(raw) : raw
+  const path = windows ? win32.normalize(raw) : posix.normalize(raw)
   return { path, uri: toFileUri(path) }
 }
 

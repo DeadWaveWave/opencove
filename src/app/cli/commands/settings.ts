@@ -212,7 +212,7 @@ export const settingsCommands = [
     summary: 'Find settings by what they do, with their value and what you may do',
     usage: '[<words>...] [options]',
     description:
-      'Lists settings, best match first for the given words. access is about you: write, read (a notice says where a person can allow writes) or person (only a person may change it). changed: true marks a non-default value. "settings get <key>" shows allowed values and when a change applies. Project and Worker settings are not listed.',
+      'Best match first for the words. access is about you: write, read (a notice says where a person can allow writes) or person (only a person may change it). settings get shows allowed values and when a change applies. Project and Worker settings are not listed.',
     connect: true,
     operation: 'settings.list',
     requireOperationDiscovery: true,
@@ -227,7 +227,7 @@ export const settingsCommands = [
         type: 'string',
         valueName: 'name',
         description:
-          'Only settings on this page: general, appearance, canvas, agent, plugins, terminal, quick-actions, worker, advanced or internal',
+          'Only this page: general, appearance, canvas, agent, plugins, terminal, quick-actions, worker, advanced, internal',
       },
       changed: { type: 'boolean', description: 'Only settings that differ from their default' },
     },
@@ -260,7 +260,7 @@ export const settingsCommands = [
     path: ['settings', 'get'],
     summary: 'Read one setting completely',
     description:
-      'Shows everything about one setting: value, default, allowed values, Settings page, access and effect (live, new-agents or new-terminals-and-agents). Use key.entry for a per-provider entry, such as customModelByProvider.codex.',
+      'Value, default, allowed values, Settings page, access and effect (live, new-agents or new-terminals-and-agents). key.entry reads one entry of a map.',
     connect: true,
     operation: 'settings.get',
     requireOperationDiscovery: true,
@@ -280,7 +280,7 @@ export const settingsCommands = [
     summary: 'Change one setting',
     usage: '<key> (<value> | --value <text> | --value-file <path|->) [--json] [--dry-run]',
     description:
-      'Sets a setting to an exact value. A value OpenCove would not keep as given is refused with the allowed values; nothing changes. Booleans take true/false or on/off; lists and maps take JSON, replaced whole. effectNote says when a change that is not live applies.',
+      'A value OpenCove would not keep as given is refused with the allowed values. Booleans take true/false or on/off; lists and maps take JSON and are replaced whole. effectNote says when a change that is not live applies.',
     connect: true,
     mutation: true,
     operation: 'settings.set',
@@ -292,9 +292,9 @@ export const settingsCommands = [
         type: 'string',
         valueName: 'text',
         fileVariant: true,
-        description: 'Pass the value as an option, for text that starts with a dash',
+        description: 'The value, for text that starts with a dash',
       },
-      'dry-run': { type: 'boolean', description: 'Validate and report what would change' },
+      'dry-run': { type: 'boolean', description: 'Report what would change without writing' },
     },
     buildInput: settingValueInput,
     async execute(ctx) {

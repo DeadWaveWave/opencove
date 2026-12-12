@@ -41,7 +41,10 @@ export function registerWebsiteLiveViewIntents(
     /** Tests shorten or lengthen the windows instead of racing real time. */
     websiteLiveViewWindows?: { answerMs: number; outcomeMs: number }
   },
-): { dispatch: (intent: WebsiteLiveViewIntent) => Promise<WindowIntentReport> } {
+): {
+  /** `caller`: who asked, counted against its own share of pending requests (`windowIntentCaller`). */
+  dispatch: (intent: WebsiteLiveViewIntent, caller?: string) => Promise<WindowIntentReport>
+} {
   const requests = new WindowIntentRequests()
   registerOperation(controlSurface, websiteLiveViewAckOperation, {
     defaultErrorCode: 'common.unexpected',
@@ -72,8 +75,8 @@ export function registerWebsiteLiveViewIntents(
     },
   })
   return {
-    dispatch: async intent => {
-      const request = requests.open(intent.nodeId, 'every')
+    dispatch: async (intent, caller) => {
+      const request = requests.open(intent.nodeId, 'every', caller)
       request.notified(
         deps.publishSyncEvent?.({
           type: 'website.liveView',

@@ -62,6 +62,8 @@ export interface ArchiveSpaceSessionSummary {
   kind: string
   /** True for a session OpenCove manages for a Claude agent: it is not stopped. */
   kept?: boolean
+  /** After a real archive: whether the session was running and was stopped. */
+  session?: 'stopped' | 'none' | 'stop_failed'
 }
 
 export interface ArchiveSpaceWorktreeSummary {

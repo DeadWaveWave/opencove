@@ -1,5 +1,6 @@
 import { SCOPE_RULE_HELP } from '../commands/listScope'
 import { NODE_STATES_HELP } from '../commands/nodeState'
+import { INITIAL_PROMPT_RULES_TEXT } from '../../../shared/errors/initialPromptRules'
 import { globals } from './args'
 import type { Command, OptionSpec } from './command'
 
@@ -46,6 +47,7 @@ function optionsTopic() {
     '',
     'Booleans: --flag / --no-flag (--flag true|false also parses).',
     'Free text: --text also has --text-file <path|->; - reads stdin.',
+    'next commands are quoted for your shell: OPENCOVE_SHELL=posix|powershell (Windows default: powershell, posix in Git Bash).',
     '',
     'Exit codes:',
     ...exitTable,
@@ -64,6 +66,9 @@ const selectorsTopic = [
   '  a prefix   a unique ID prefix of 6+ characters',
   '',
   'A command with one target also takes it as a bare word: "opencove node get Progress".',
+  'A second word is the content where the command requires one: "opencove agent prompt Helper',
+  '<text>", "opencove note append Progress <text>", "opencove website navigate Docs <url>".',
+  'On task, note, agent, terminal and website, --node and --<noun> name the same target.',
   'Several matches exit 6 with "candidates"; rerun with a full ID from that list.',
   'Inside OpenCove, an omitted --space or --project means your own (@self).',
   '',
@@ -92,11 +97,13 @@ const placementTopic = [
   'Rules:',
   '- Coordinates never change membership; only "node move --to <space>" or',
   '  "--root-canvas" moves a node between Spaces.',
-  "- Sizes outside a kind's range are adjusted; the result reports the applied frame.",
+  "- Sizes outside a kind's range are adjusted to fit; inspect appliedFrame and frameAdjusted",
+  '  for the actual applied size.',
   '- An explicit position that would make two sibling Spaces overlap is refused with',
   '  layout.would_overlap (exit 1, nothing changed) unless --allow-overlap.',
-  '- Automatic placement is best effort; an unavoidable overlap adds',
-  '  warnings: ["space_overlap"], or "space_covers_node" over a non-member.',
+  '- Automatic placement is never refused: a full Space grows, and what is in the way is',
+  '  pushed aside as dragging does; the result lists it in pushed: [{id, kind, title, from, to}].',
+  '  warnings ("space_overlap", "space_covers_node") appear only when a push could not clear it.',
   '',
   'Examples:',
   '  opencove node create note --near @self --text "Review"',
@@ -118,6 +125,7 @@ function outputTopic(commands: readonly Command[]) {
     'Output: stdout is the JSON result itself, one line; errors go to stderr.',
     '  --pretty            indent the JSON',
     '  --fields a,b        keep only these fields (dotted paths reach nested ones)',
+    "                      a kind's content needs no data. (--fields title,text)",
     '  --limit <n>         keep n items per list (0 = all); --full lifts a default cap',
     '  -o table            rows for people, where the command lists "-o table"',
     '  --json              same as -o json',
@@ -160,7 +168,7 @@ function waitingTopic() {
     '  opencove terminal run "pnpm test" --wait --timeout 5m',
     '  opencove agent wait --node node-123 --until idle --timeout 2m',
     '  opencove terminal wait --node node-123 --timeout 30s',
-    'Agent turns in depth: opencove help wait.',
+    'Agent turns in depth: opencove skill wait.',
   ]
 }
 
@@ -173,6 +181,14 @@ function errorsTopic() {
     '  candidates  the matches of an ambiguous selector (exit 6)',
     'A refused write says "Nothing was changed."; a refusal by your access level',
     'names the place in OpenCove where the person can do it.',
+    '',
+    'Access levels (a person picks one in Settings → Agent → Permissions → Agent control):',
+    '  Collaborator  writes only in its own project; ends or restarts only sessions it',
+    '                or an agent it started began (a terminal the user opened may close',
+    '                sessions in its own project)',
+    '  Operator      also plugins, settings and any agent; never a human-only action',
+    '',
+    ...INITIAL_PROMPT_RULES_TEXT.split('\n'),
     '',
     'Exit codes:',
     ...exitTable,
@@ -190,7 +206,8 @@ function dryRunTopic(commands: readonly Command[]) {
     .map(command => command.path.join(' '))
   return [
     'Dry run: --dry-run validates and reports, and writes nothing. The result has',
-    'dryRun: true and "changed" = what the real run would change.',
+    'dryRun: true and "changed" = what the real run would change. It is authorised',
+    'like the real run: a refused dry run is the refusal the real run would get.',
     `Commands: ${withDryRun.join(', ')}.`,
     '',
     'Self-protection: closing or deleting your own node, or the Space or project that',
@@ -207,6 +224,22 @@ interface Topic {
   purpose: string
   lines(commands: readonly Command[]): string[]
 }
+
+/**
+ * The bundled guides, each printed by "opencove skill <guide>" (src/app/cli/skill/topics). A
+ * guide whose name is not also a noun or command opens with "opencove help <guide>" too.
+ */
+export const GUIDES = [
+  'canvas',
+  'coordinate',
+  'wait',
+  'read',
+  'access',
+  'events',
+  'terminal',
+  'web',
+  'configure',
+] as const
 
 /** CLI help topics ("opencove help <topic>"); skill guides (canvas, wait, …) stay separate. */
 export const helpTopics: Readonly<Record<string, Topic>> = {

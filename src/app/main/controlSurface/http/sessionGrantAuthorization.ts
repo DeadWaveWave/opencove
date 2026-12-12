@@ -12,9 +12,14 @@ type Denial = { reason: string; requires?: GrantDenialRequirement; canvas?: true
 
 const COLLABORATOR: GrantControl = { level: 'collaborator', setting: null }
 
-/** An Operator setting does not reach this caller: say why instead of pointing at Settings. */
+/**
+ * The Operator level is offered only to a caller positively known to host an agent while the
+ * setting is below it. A caller it would not reach (a plain terminal, anything in doubt, or the
+ * setting already at Operator) is told why and what a person can do instead.
+ */
 function scopedReason(denied: Denial, control: GrantControl): string {
-  return denied.requires === 'operator_level' && control.setting === 'operator'
+  return denied.requires === 'operator_level' &&
+    (control.setting === 'operator' || control.hostsAgent !== true)
     ? 'it needs the Operator agent control level, which applies only to an agent running on a canvas this Worker owns; this session stays at Collaborator, so a person can do this in OpenCove'
     : denied.reason
 }

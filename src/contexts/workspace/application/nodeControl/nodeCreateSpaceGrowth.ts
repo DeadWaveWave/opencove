@@ -50,7 +50,8 @@ function intersects(a: RectLike, b: RectLike): boolean {
  * sibling's member, or a node on the root canvas. "Newly" applies to misplacement too: a node an
  * ancestor's frame already covers without owning it is already shown inside a Space it does not
  * belong to, so growing over it adds no new wrong containment and does not count.
- * Invariant: automatic placement never takes a tier-2 slot while a tier 0/1 slot exists.
+ * Placement prefers tier 0/1 slots within its scan radius; when it finds none it places the node
+ * beside the Space's content and pushes the neighbours aside (`nodePlacementPushAway.ts`).
  * `excludeNodeIds` are nodes being relocated: they never block.
  */
 export function spaceGrowthRanker(

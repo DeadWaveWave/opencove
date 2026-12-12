@@ -120,4 +120,18 @@ describe('plugin artifacts: an install that publishes nothing leaves nothing beh
     expect(await restarted.manager.list()).toMatchObject([{ id: pkg.id }])
     expect((await artifacts()).toSorted()).toEqual([...kept, 'not-an-artifact'].toSorted())
   })
+
+  it('a publication removes artifacts that fell out of the code history, without a restart', async () => {
+    const { manager, files } = runtime()
+    await manager.install(source)
+    for (let index = 0; index < 21; index++) {
+      await writeFile(join(source, 'index.html'), `<html><body>${index}</body></html>`)
+      await manager.reload(pkg.id)
+    }
+    const [record] = await files.readRegistry()
+    expect(record.history).toHaveLength(20)
+    expect(await artifacts()).toEqual(
+      [record.revision, ...record.history!.map(item => item.revision)].toSorted(),
+    )
+  })
 })

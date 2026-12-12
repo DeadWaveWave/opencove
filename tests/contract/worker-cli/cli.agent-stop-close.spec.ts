@@ -69,6 +69,7 @@ test('agent stop closes an agent window like Close, refuses a terminal, and reco
         sessionId: agent.sessionId,
         closed: true,
         runtimeCleanup: { attempted: true, ok: true },
+        session: 'stopped',
         task: null,
       })
       await expect(worker.invoke('node.get', { nodeId: agent.nodeId }, 'query')).rejects.toThrow(

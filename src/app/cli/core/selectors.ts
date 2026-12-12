@@ -5,6 +5,7 @@ import { nearMatches, withRetarget, type CompactCandidate, type Retarget } from 
 import { commandWrites } from './commandWrites'
 import { kindWithArticle } from './kindWording'
 import { CliError } from './errors'
+import { wrongKindError } from './wrongKind'
 import { sessionIdentity, type Invoke } from './identity'
 import { requireNodeLineage } from './nodeLineage'
 import { resolveCurrentContainer } from './currentContainer'
@@ -197,29 +198,19 @@ async function wrongNodeKind(
   nearOfKind: Candidate[],
 ): Promise<CliError> {
   const spaces = await spaceNames(invoke, scope.projectId)
-  const kinds = [...new Set(matches.map(match => match.kind ?? 'node'))]
-  const label = scopeLabel(scope)
   const near = nearMatches(selector, nearOfKind).map(candidate =>
     compact('node', candidate, spaces),
   )
   // The node exists, so this is not "not found": the same answer a command gives for an exact ID
   // of another kind.
-  const only = matches.length === 1 ? matches[0] : undefined
-  return new CliError(
-    'node.unsupported_operation',
-    1,
-    `${JSON.stringify(selector)} is ${kinds.map(kindWithArticle).join(' or ')}, not ${kindWithArticle(label)}.${scope.writes ? ' Nothing was changed.' : ''}`,
-    `Pick one of the ${label}s, or read this node with node get.`,
-    {
-      ...(only ? { nodeId: only.id, kind: only.kind } : {}),
-      ...(near.length ? { candidates: near.slice(0, 5) } : {}),
-    },
-    undefined,
-    [
-      listCommandFor(scope),
-      ...matches.slice(0, 3).map(match => `opencove node get --node ${shellWord(match.id)}`),
-    ],
-  )
+  return wrongKindError({
+    name: selector,
+    wanted: scopeLabel(scope),
+    nodes: matches,
+    projectId: scope.projectId,
+    writes: scope.writes,
+    candidates: near.slice(0, 5),
+  })
 }
 const idLike = (selector: string) =>
   uuidPattern.test(selector) || /^[0-9a-f]{6,}(?:-[0-9a-f-]*)?$/i.test(selector)

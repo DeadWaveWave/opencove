@@ -2,14 +2,23 @@
  * A terminal node's run record: how the session it holds started and ended.
  *
  * Owner: the Worker that observed the PTY exit (the session-exit recorder). It writes only
- * `exitCode` and `endedAt`, and only on the node that still holds the exited session. `startedAt`
+ * `exitCode` and `endedAt`, and only on the node that still holds the exited session. A recorded
+ * end without an exit code (`endedAt` set, `exitCode` null) is a stop: the exit followed a stop
+ * request and its 0 was a signal death, not the process's own result. `startedAt`
  * is written once at creation; `status` keeps its agent-only meaning and is never written for a
  * terminal. A new session (relaunch, hydration) arrives with its own binding and blank fields.
  */
 export type TerminalRunState = 'running' | 'exited' | 'unknown'
 
-export type TerminalSessionExit = { sessionId: string; exitCode: number; endedAt: string }
-export type TerminalSessionExitPlan = { exitCode: number; endedAt: string }
+export type TerminalSessionExit = {
+  sessionId: string
+  exitCode: number
+  endedAt: string
+  /** The exit followed a stop request (session.stopNode, session.kill) on this Worker. */
+  stopped?: boolean
+}
+/** `exitCode: null` records a stop (see `endedFields`): durable across a Worker restart. */
+export type TerminalSessionExitPlan = { exitCode: number | null; endedAt: string }
 
 /** What this Worker observes of a session right now; `absent` means it cannot observe it. */
 export type TerminalSessionObservation = {
@@ -55,7 +64,10 @@ export function planTerminalSessionExit(
   if (typeof node.endedAt === 'string' && node.endedAt.length > 0) {
     return null
   }
-  return { exitCode: exit.exitCode, endedAt: exit.endedAt }
+  return {
+    exitCode: endedFields(exit.exitCode, exit.stopped === true).exitCode,
+    endedAt: exit.endedAt,
+  }
 }
 
 /**
@@ -75,6 +87,10 @@ export function resolveTerminalRun(
   const sessionId = node.sessionId && node.sessionId.length > 0 ? node.sessionId : null
   const base = { sessionId, startedAt: node.startedAt, command }
   const stopped = sessionId !== null && observation?.stopped === true
+  if (node.endedAt && node.exitCode === null) {
+    // The recorded stop: no exit code of its own, whether or not this Worker still observes it.
+    return { ...base, state: 'exited', stopped: true, exitCode: null, endedAt: node.endedAt }
+  }
   if (node.endedAt && typeof node.exitCode === 'number') {
     return {
       ...base,

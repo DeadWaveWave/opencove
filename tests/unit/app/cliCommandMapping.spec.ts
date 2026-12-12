@@ -79,7 +79,6 @@ const cases: [string[], string, unknown][] = [
   ],
   [['mount', 'resolve', '--mount', 'm'], 'mountTarget.resolve', { mountId: 'm' }],
   [['mount', 'remove', '--mount', 'm'], 'mount.remove', { mountId: 'm' }],
-  [['worktree', 'list'], 'worktree.list', null],
   [['worktree', 'list', '--project', 'p'], 'worktree.list', { projectId: 'p' }],
   [
     ['worktree', 'create', '--space', 's', '--name', 'branch'],

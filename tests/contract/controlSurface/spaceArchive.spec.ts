@@ -54,7 +54,8 @@ async function read(store: Awaited<ReturnType<typeof lifecycleSurface>>['store']
 it('declares a strict interact command allowed for session grants', () => {
   expect(getControlSurfaceOperation('space.archive')).toBe(spaceArchiveOperation)
   expect(spaceArchiveOperation).toMatchObject({ kind: 'command', scope: 'interact' })
-  expect(sessionGrantRule('space.archive')).toEqual({ access: 'allow' })
+  // Level-aware: at the Collaborator level it ends only sessions the caller's tree started.
+  expect(sessionGrantRule('space.archive')).toMatchObject({ access: 'constrained' })
   expect(
     z.toJSONSchema(spaceArchiveOperation.input, { io: 'input', unrepresentable: 'throw' }),
   ).toMatchObject({ additionalProperties: false, required: ['spaceId'] })

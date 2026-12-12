@@ -161,12 +161,8 @@ it('renders defaultable target space groups as optional and preserves mandatory 
     'Usage: opencove node create note [--near|--root-canvas|--space <selector>] [options]',
   )
   // The container choices are ordinary options; the rule lives in "opencove help placement".
-  expect(f.out()).toContain(
-    "--root-canvas             Create on the project's root canvas, outside every Space",
-  )
-  expect(f.out()).toContain(
-    '--space <selector>        Select a space by its ID (default: your current Space)',
-  )
+  expect(f.out()).toContain('--root-canvas             On the root canvas, outside every Space')
+  expect(f.out()).toContain('--space <selector>        Target Space (default: your current Space)')
   expect(f.out()).toContain('More: opencove help selectors | placement |')
   const placement = fixture()
   expect(await run(['help', 'placement'], placement.io)).toBe(0)

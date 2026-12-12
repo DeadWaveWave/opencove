@@ -1,6 +1,7 @@
 import type { FileSystemStat } from '../../../../shared/contracts/dto'
 import { createAppError, toAppErrorDescriptor } from '../../../../shared/errors/appError'
 import { isFileUriWithinRoot } from '../../../../shared/utils/fileUriScope'
+import { shellWord } from '../../../../shared/utils/shellWord'
 import {
   nodeWorkerBindingForMount,
   type NodeWorkerBinding,
@@ -23,10 +24,6 @@ export type StatFilesystemEntry = (input: {
 const OTHER_KIND: Record<FilesystemNodeKind, FilesystemNodeKind> = {
   document: 'folder',
   folder: 'document',
-}
-
-function quoteArg(value: string): string {
-  return /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`
 }
 
 function parentPath(path: string): string {
@@ -78,7 +75,7 @@ export async function resolveFilesystemCreateData(options: {
   try {
     entry = await options.stat({ uri: data.uri, mountId: workerBinding.mountId })
   } catch (error) {
-    throw describeStatFailure(error, data, target.workspace.id)
+    throw describeStatFailure(error, data, target.workspace.id, workerBinding.mountId)
   }
   const expected = filesystemEntryOf(data.kind)
   if (entry.kind !== expected) {
@@ -90,7 +87,7 @@ export async function resolveFilesystemCreateData(options: {
         path: data.path,
         ...(entry.kind === 'unknown'
           ? {}
-          : { next: [`opencove node create ${other} ${quoteArg(data.path)}`] }),
+          : { next: [`opencove node create ${other} ${shellWord(data.path)}`] }),
       },
     })
   }
@@ -105,7 +102,12 @@ export async function resolveFilesystemCreateData(options: {
   }
 }
 
-function describeStatFailure(error: unknown, data: FilesystemCreateData, projectId: string) {
+function describeStatFailure(
+  error: unknown,
+  data: FilesystemCreateData,
+  projectId: string,
+  mountId: string | null,
+) {
   const descriptor = toAppErrorDescriptor(error, 'filesystem.stat_failed')
   if (descriptor.code === 'common.approved_path_required') {
     return createAppError('common.approved_path_required', {
@@ -123,7 +125,10 @@ function describeStatFailure(error: unknown, data: FilesystemCreateData, project
       details: {
         reason: 'path_not_found',
         path: data.path,
-        next: [`opencove fs ls --uri ${quoteArg(toFileUri(parentPath(data.path)))}`],
+        // A mount-bound Space's files live in that mount's filesystem, not this Worker's.
+        next: [
+          `opencove fs ls --uri ${shellWord(toFileUri(parentPath(data.path)))}${mountId ? ` --mount ${mountId}` : ''}`,
+        ],
       },
     })
   }

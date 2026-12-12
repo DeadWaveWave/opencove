@@ -291,12 +291,16 @@ storage and constant-time digest comparison. Its owner must supply authoritative
 liveness. `requestAuth` accepts an injected registry and represents successful verification as
 `{ kind: 'session-grant', grant }`. An invalid explicit bearer does not fall back to a cookie.
 
-A session grant is a guardrail for agents running as the same OS user, not an OS sandbox.
-It prevents prompt-injected or confused agents from using the documented API to make decisions
-that belong to a human. **Project isolation is not yet enforced**; cross-project reads and
-mutations remain possible and are the separate S1b work.
+A session grant is a guardrail for agents running as the same OS user, not an OS sandbox:
+grants prevent mistakes by cooperating agents, and a process running as the same OS user can
+reach around them. It prevents prompt-injected or confused agents from using the documented API
+to make decisions that belong to a human. At the Collaborator level a grant writes only in its
+own project and ends or restarts only sessions its creation tree started
+(`grantTargetGuard.ts`).
 
 #### Operation classes and agent control levels
+
+The canvas owner's guide to these rules is [Agent access](../cli/AGENT_ACCESS.md).
 
 Every registered operation has exactly one class in `http/operationClasses.ts`
 (`OPERATION_CLASSES`, a `Record` over the operation ID union: a new operation without a class fails
@@ -414,7 +418,7 @@ suggests a broader credential. Invalid or revoked credentials return 401. `detai
 
 | Field | Values |
 | --- | --- |
-| `reason` | `operation_denied` (the operation is not available to this grant), `field_denied` (a constrained launch or prompt field), `canvas_unreachable` (delegated session, see D7), `agent_identity_mismatch` (task mutation without a caller node) |
+| `reason` | `operation_denied` (the operation is not available to this grant), `field_denied` (a constrained launch or prompt field), `canvas_unreachable` (delegated session, see D7), `agent_identity_mismatch` (task mutation without a caller node); target refusals (whose target it is, `GRANT_TARGET_REFUSAL_REASONS` in `src/shared/errors/grantTargetRefusal.ts`): `not_created_by_caller`, `project_mismatch`, `agent_identity_mismatch`, `not_current_holder` |
 | `operationId` | The refused operation |
 | `operationClass` | Its class (on `operation_denied`) |
 | `requires` | Who can do it instead (on `operation_denied`): `operator_level` (a `configure` operation at `collaborator`), `person` (`human`), `opencove` (`internal` or unknown) |

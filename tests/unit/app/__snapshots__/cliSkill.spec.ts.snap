@@ -9,7 +9,7 @@ Examples:
   opencove skill coordinate
   opencove skill read -o json
 
-Print the core guide, or select a topic: canvas, coordinate, wait, read, access, events. All guides are bundled and available offline. -o json returns {version, content}, plus topic when selected; --fields projects those fields.
+Print the core guide, or one topic: canvas, terminal, coordinate, wait, read, events, web, configure, access. Bundled with this CLI version; works offline. -o json returns {version, content, topic}.
 
 Result: {version, content, topic}
 

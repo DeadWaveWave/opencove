@@ -21,9 +21,13 @@ function correlations(text: string) {
     expect(normalized).toContain(phrase)
   }
 }
-it.each(['read', 'wait'])('shipped %s help explains correlation trust limits', async action => {
+it.each(['read', 'wait'])('shipped %s guide explains correlation trust limits', async action => {
+  // The leaf help stays short and points at the guide, which owns the correlation rules.
+  const help = identityFixture(false)
+  expect(await run(['agent', action, '--help'], help.io)).toBe(0)
+  expect(help.out()).toContain(`Details: opencove skill ${action}.`)
   const f = identityFixture(false)
-  expect(await run(['agent', action, '--help'], f.io)).toBe(0)
+  expect(await run(['skill', action], f.io)).toBe(0)
   correlations(f.out())
 })
 it('core guide keeps first-action rules and topic discovery', async () => {
@@ -51,36 +55,18 @@ it('core guide keeps first-action rules and topic discovery', async () => {
   }
 })
 it.each([
-  [
-    'canvas',
-    [
-      '--root-canvas',
-      'space create',
-      'project add',
-      'ai_done',
-      'automatic titles',
-      'entire terminal session',
-    ],
-  ],
+  ['canvas', ['--root-canvas', 'space create', 'project add', 'ai_done', 'automatic titles']],
   [
     'coordinate',
     [
-      'claude-code-v1',
-      '2.1.319',
-      'trailing ASCII whitespace',
-      'leading/interior',
       'StopFailure',
       'notify-only',
       'daemon reuse',
       'file-only telemetry',
       'Windows',
       'executable_override_unverified',
-      'option-like',
       '32 KiB',
       'valid Unicode',
-      'same wall clock',
-      'hook token',
-      'five-second',
       '--expect-turn',
       'dispatched',
       'Never resend',
@@ -140,7 +126,6 @@ it.each([
       'no @ anywhere',
       'Codex skills',
       'remove NUL',
-      'Project isolation is not yet enforced',
       'canvas_unreachable',
       'canvasReachable',
     ],
@@ -166,6 +151,21 @@ it.each(['read', 'wait', 'canvas', 'access'])(
     expect(guide).not.toContain('older remote history')
   },
 )
+it('the prompt reference keeps the delivery details the coordinate guide leaves out', () => {
+  const reference = readFileSync('docs/cli/AGENT_PROMPT.md', 'utf8').replace(/\s+/g, ' ')
+  for (const fact of [
+    'claude-code-v1',
+    '2.1.319',
+    'trailing ASCII whitespace',
+    'leading/interior',
+    'option-like',
+    'same wall clock',
+    'hook token',
+    'five-second',
+  ]) {
+    expect(reference, fact).toContain(fact)
+  }
+})
 it('mirrored prompt skill explains the same correlation limits', () => {
   correlations(readFileSync('docs/cli/skills/opencove-agent-prompt/SKILL.md', 'utf8'))
 })

@@ -77,7 +77,7 @@ describe('searchCanvas ranking', () => {
       ['n-release', 'title', ['release']],
       ['t-a', 'requirement', ['next']],
     ])
-    expect(result.matchedAll).toBe(2)
+    expect(result.fullMatches).toBe(2)
     expect(result.total).toBe(5)
     expect(result.matches[0]!.snippet).toBe('Some ideas for the next release here')
   })
@@ -90,7 +90,7 @@ describe('searchCanvas ranking', () => {
     expect(search('ideas').matches.map(m => m.id)).toEqual(['n-ideas', 'n-plan', 'n-exact'])
   })
 
-  it('omits terms when every term matched and counts matchedAll', () => {
+  it('omits terms when every term matched and counts fullMatches', () => {
     const result = search('dark mode')
     expect(result.matches).toEqual([
       expect.objectContaining({
@@ -100,14 +100,14 @@ describe('searchCanvas ranking', () => {
       }),
     ])
     expect(result.matches[0]).not.toHaveProperty('terms')
-    expect(result.matchedAll).toBe(1)
+    expect(result.fullMatches).toBe(1)
   })
 
   it('reports the terms it searched and an empty list as success', () => {
     expect(search('zzz qqq')).toEqual({
       terms: ['zzz', 'qqq'],
       matches: [],
-      matchedAll: 0,
+      fullMatches: 0,
       total: 0,
       truncated: false,
     })

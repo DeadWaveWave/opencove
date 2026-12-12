@@ -14,7 +14,7 @@ test('"Where did I write something about ideas for the next release?" finds the 
       expect(found.json()).toEqual({
         query: 'ideas for the next release',
         scope: { project: { id: 'request-project', name: 'CLI contract' }, space: null },
-        matchedAll: 0,
+        fullMatches: 0,
         matches: [
           {
             type: 'node',
@@ -55,7 +55,7 @@ test('"Where did I write something about ideas for the next release?" finds the 
       expect(wide.status, wide.stderr).toBe(0)
       expect(wide.json()).toMatchObject({
         scope: { space: null },
-        matchedAll: 1,
+        fullMatches: 1,
         matches: [{ id: ideas.id, field: 'text', snippet: '- dark mode - search across notes' }],
       })
       expect(wide.json().matches[0]).not.toHaveProperty('terms')

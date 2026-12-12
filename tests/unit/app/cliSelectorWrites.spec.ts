@@ -273,7 +273,10 @@ describe('a selector that names one node kind resolves among that kind', () => {
     {
       argv: ['task', 'claim', '--task', 'Fix login', '--agent', 'Docs site'],
       message: '"Docs site" is a website, not an agent. Nothing was changed.',
-      next: ['opencove agent list', 'opencove node get --node node-site0001'],
+      next: [
+        `opencove agent list --project ${project.id}`,
+        'opencove node get --node node-site0001',
+      ],
     },
     {
       argv: ['website', 'get', '--node', 'Notes'],

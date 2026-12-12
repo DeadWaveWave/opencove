@@ -5,6 +5,7 @@ import { nodeParentErrorPresentation } from '../../../shared/errors/nodeParentEr
 import { initialPromptErrorPresentation } from '../../../shared/errors/initialPromptFeedback'
 import { isCanvasUnreachable } from '../../../shared/errors/canvasReachError'
 import type { AppErrorParams } from '../../../shared/contracts/dto'
+import { isGrantTargetRefusalReason } from '../../../shared/errors/grantTargetRefusal'
 
 /** HTTP authentication/authorization status takes precedence over legacy descriptors. */
 export function authorizationError(
@@ -28,7 +29,11 @@ export function authorizationError(
     const details = error?.details
     const policy =
       details && typeof details === 'object' ? (details as Record<string, unknown>) : undefined
-    const policyReason = policy?.reason === 'operation_denied' || policy?.reason === 'field_denied'
+    // Policy refusals and target refusals (whose node, which project) carry their full sentence.
+    const policyReason =
+      policy?.reason === 'operation_denied' ||
+      policy?.reason === 'field_denied' ||
+      isGrantTargetRefusalReason(policy?.reason)
     if (isCanvasUnreachable(details) && typeof policy?.message === 'string') {
       return new CliError(
         error?.code ?? 'common.forbidden',
@@ -48,7 +53,11 @@ export function authorizationError(
         (policyReason && typeof policy?.message === 'string'
           ? policy.message
           : 'This credential does not permit the operation.'),
-      task?.hint ?? initialPrompt?.hint ?? spawn?.hint ?? parent?.hint,
+      task?.hint ??
+        initialPrompt?.hint ??
+        spawn?.hint ??
+        parent?.hint ??
+        (policyReason && typeof policy?.hint === 'string' ? policy.hint : undefined),
       details,
     )
   }

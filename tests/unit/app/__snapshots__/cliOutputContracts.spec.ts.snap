@@ -22,7 +22,7 @@ More: opencove help selectors | output | errors | options
 
 exports[`projection help golden plugin details 1`] = `
 "Usage: opencove plugin details <id> [options]
-Inspect plugin metadata
+Read a plugin's manifest, README and status
 
 Examples:
   opencove plugin details sample
@@ -35,7 +35,7 @@ More: opencove help output | errors | options
 
 exports[`projection help golden plugin list 1`] = `
 "Usage: opencove plugin list [options]
-List installed plugins
+List installed plugins with their state
 
 Examples:
   opencove plugin list
@@ -48,7 +48,7 @@ More: opencove help output | errors | options
 
 exports[`projection help golden plugin reload 1`] = `
 "Usage: opencove plugin reload <id> [options]
-Reload a plugin
+Reload a plugin from its source
 
 Examples:
   opencove plugin reload sample
@@ -61,7 +61,7 @@ More: opencove help output | errors | options
 
 exports[`projection help golden plugin run 1`] = `
 "Usage: opencove plugin run <id> <command> [options]
-Run a plugin command
+Run a command an enabled plugin declares
 
 Examples:
   opencove plugin commands sample-clock
@@ -69,13 +69,13 @@ Examples:
   opencove plugin run sample-clock set-alarm --params '{"at":"09:30"}'
 
 Options:
-  --project <selector>      Select the project
-  --node <selector>         Select an existing plugin window
-  --view <id>               Select the plugin view
-  --params <json>, --params-file <path|->  Pass command parameters as JSON
-  --space <selector>        Only match nodes in this Space, even by full ID
+  --project <selector>      Target project
+  --node <selector>         Existing plugin window
+  --view <id>               Plugin view
+  --params <json>, --params-file <path|->  Command parameters as JSON
+  --space <selector>        Only match in this Space
 
-Runs a command the plugin declares and prints its JSON result. List the commands, their usage text and target with opencove plugin commands <id>. Inside OpenCove, window commands without --node or --project use your own project; plugin-wide commands receive no default target. The plugin must be enabled.
+Prints the plugin's JSON result. plugin commands <id> lists the commands with their usage and target. A window command without --node or --project uses your project; a plugin-wide command gets no target.
 
 Result: JSON; --fields is not supported. Plugin commands define their own results, so fields cannot be validated before execution. Omit --fields to receive the complete result.
 
@@ -104,19 +104,19 @@ exports[`projection help golden worktree create 1`] = `
 Create a worktree for a space
 
 Examples:
-  opencove worktree create --space "Review" --base main
-  opencove worktree create --space "Review" --branch feature/login
-  opencove worktree create --space "Review" --name fix-login
+  opencove worktree create --base main
+  opencove worktree create --space Review --branch feature/login
+  opencove worktree create --space Review --name fix-login
 
 Options:
   --space <selector>    Select the space (required outside OpenCove)
-  --name <branch>       Name the new branch
-  --base <ref>          Start the new branch at this branch or ref; default HEAD
-  --branch <branch>     Check out this existing branch instead of creating one
+  --name <branch>       Name of the new branch
+  --base <ref>          Branch, tag or commit to start from (default: HEAD)
+  --branch <branch>     Check out this existing branch instead
   -q, --quiet           Print only the new ID
-  --project <selector>  Narrow target lookup to a project
+  --project <selector>  Look up in this project
 
-Give a root-bound Space its own Git worktree and bind the Space to it. By default a new branch starts at HEAD. Use --base to start it at another branch, tag or commit, or --branch to check out an existing branch that no worktree has checked out; --branch cannot be combined with --name or --base. Nothing is changed when a ref or branch does not exist or the branch is already checked out.
+Gives a Space its own Git worktree and binds the Space to it. A missing ref, or a branch another worktree has checked out, changes nothing.
 
 Result: {projectId, activeSpaceId, spaceId, spaceDirectoryPath, spaceName, worktree{path, head, branch}}
 

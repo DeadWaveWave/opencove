@@ -12,7 +12,10 @@ import { nodeNearSpaceRects } from './nodeNearSpaceRects'
 
 export const SPACE_OVERLAP_WARNING = 'space_overlap' as const
 
-/** Automatic placement or growth left a Space newly covering a node it does not own. */
+/**
+ * Automatic placement left a Space newly covering a node it does not own. Like `space_overlap`,
+ * it is reported only when push-away could not clear it (`nodePlacementPushAway.ts`).
+ */
 export const SPACE_COVERS_NODE_WARNING = 'space_covers_node' as const
 
 export type NodeLayoutWarning = typeof SPACE_OVERLAP_WARNING | typeof SPACE_COVERS_NODE_WARNING
@@ -137,7 +140,12 @@ function assertExplicitRectangles(
         destinationId,
         next: [
           ...nodeMoveCommands(nodeIds, `--to ${space.id}`),
-          ...nodeMoveCommands(nodeIds, destinationId ? `--to ${destinationId}` : '--root-canvas'),
+          // Moving nodes to the container they already belong to is a no-op (node update).
+          ...(nodeIds.every(
+            id => before.nodes.some(n => n.id === id) && containerOf(before, id) === destinationId,
+          )
+            ? []
+            : nodeMoveCommands(nodeIds, destinationId ? `--to ${destinationId}` : '--root-canvas')),
         ],
       },
     })
@@ -167,6 +175,11 @@ export function findNewlyCoveredNodes(
   const derivedBefore = nodeNearSpaceRects(before)
   const derivedAfter = nodeNearSpaceRects(after)
   const beforeById = new Map(before.nodes.map(node => [node.id, node]))
+  // The first Space listing a node owns it, as `containerOf` reads it.
+  const ownerAfter = new Map<string, string>()
+  for (const space of after.spaces) {
+    space.nodeIds.forEach(nodeId => ownerAfter.has(nodeId) || ownerAfter.set(nodeId, space.id))
+  }
   const covered: CoveredNode[] = []
   for (const space of after.spaces) {
     const rectAfter = derivedAfter.get(space.id)
@@ -179,7 +192,7 @@ export function findNewlyCoveredNodes(
       ...collectAncestorSpaces(after.spaces, space.id).map(ancestor => ancestor.id),
     ])
     for (const node of after.nodes) {
-      if (ignoreNodeIds.has(node.id) || !levels.has(containerOf(after, node.id))) {
+      if (ignoreNodeIds.has(node.id) || !levels.has(ownerAfter.get(node.id) ?? null)) {
         continue
       }
       const previous = beforeById.get(node.id)
@@ -223,8 +236,10 @@ function coverError(
  * Explicit geometry is refused when it makes sibling Spaces newly overlap (allowOverlap accepts
  * that with a warning), when it puts `placed` nodes further inside a Space they do not belong
  * to, or when a Space newly covers a loose node that is not its member. The last two are about
- * membership and are never waivable. Automatic placement never refuses: its solver already
- * preferred free slots, so a remaining overlap is only a warning.
+ * membership and are never waivable. Automatic placement never refuses: it prefers slots whose
+ * growth is clear, otherwise grows and pushes the neighbours aside as the canvas does; a new
+ * sibling overlap or covered node that the push could not clear is only a warning. Overlaps that
+ * were already on the canvas and did not grow are not reported.
  */
 export function guardNodeLayout(options: {
   before: NodeControlWorkspace

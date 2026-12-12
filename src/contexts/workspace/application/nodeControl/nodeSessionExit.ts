@@ -7,7 +7,13 @@ import {
 } from './nodeControlState'
 import { createAppError } from '../../../../shared/errors/appError'
 
-export type AgentSessionExitRecord = { sessionId: string; exitCode: number; endedAt: string }
+export type AgentSessionExitRecord = {
+  sessionId: string
+  exitCode: number
+  endedAt: string
+  /** The exit followed a stop request on this Worker (a terminal records it as a stop). */
+  stopped?: boolean
+}
 export type AgentSessionExitOutcome = {
   sessionId: string
   outcome: 'recorded' | 'no_bound_node' | 'already_terminal' | 'conflict_exhausted'

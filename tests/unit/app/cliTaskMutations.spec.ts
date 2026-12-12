@@ -29,7 +29,10 @@ it.each(cases)('resolves stable IDs and prints newline JSON for $id', async c =>
   f.values['system.operations'] = { operations: cases.map(({ id }) => ({ id })) }
   f.values[c.id] = c.value
   expect(await run([...c.args, '--pretty'], f.io)).toBe(0)
-  expect(JSON.parse(f.out())).toEqual(c.value)
+  // An append reports changed (it wrote bytes) beside the Worker's result.
+  expect(JSON.parse(f.out())).toEqual(
+    c.id === 'note.append' ? { changed: true, ...c.value } : c.value,
+  )
   expect(f.out()).toMatch(/\n$/)
   expect(f.requests.at(-1)).toMatchObject({ id: c.id, payload: c.payload })
   expect(f.requests.some(r => r.id === 'system.operations')).toBe(true)

@@ -1,8 +1,10 @@
-# CLI Agent Playbook
+# CLI smoke playbook
 
-使用独立 profile 做 smoke，不自动连接现有用户数据。连接与输出契约见 [CLI README](README.md)。
+How to check the CLI against a real Worker without touching anyone's data. Use a separate
+profile; never connect to an existing user's profile automatically. Connection rules:
+[Connection and identity](CONNECTION.md); output contracts: [CLI output](OUTPUT.md).
 
-## 建立上下文
+## Set up a context
 
 ```sh
 export OPENCOVE_USER_DATA_DIR="$PWD/.codex-out/tmp/cli-profile"
@@ -12,15 +14,17 @@ opencove project list
 opencove space list --project project-123
 ```
 
-`worker status` exit 0 表示查询成功；还需检查返回 `status` 是否为 `running`。
-没有 Worker 时，按任务授权启动 `opencove worker start --user-data "$OPENCOVE_USER_DATA_DIR"`；该命令前台运行。
-远端连接显式传 `--endpoint <url> --token <token>`。`worker status/stop` 只管理本地 Worker。
-出现歧义时指定 profile 或 endpoint，不猜测连接目标。
+`worker status` exits 0 when the query worked; also check that `status` is `running`. With no
+Worker and the task's permission, start one with
+`opencove worker start --user-data "$OPENCOVE_USER_DATA_DIR"` (it runs in the foreground). For a
+remote Worker pass `--endpoint <url> --token <token>`; `worker status|stop` manage local Workers
+only. When a profile or endpoint is ambiguous, name it; never guess the target.
 
-成功 stdout 直接是 value JSON，不读取 `.ok` 或 `.value`。错误通常检查 exit code 并解析 stderr 的 `error`。`agent delivery` 正常返回时会输出证据结果，即使退出码为 1 也要解析 stdout。
-自动化需要强制 JSON 错误时传 `-o json`。`--help` 不连接 Worker。
+stdout is the result JSON itself; there is no `.ok` or `.value`. On failure check the exit code
+and parse `error` on stderr; pass `-o json` to force JSON errors. `agent delivery` prints its
+evidence on stdout even with exit 1; parse stdout in that case too. `--help` never connects.
 
-## 读取目标
+## Read the targets
 
 ```sh
 opencove space get --space space-123
@@ -30,25 +34,28 @@ opencove mount resolve --mount mount-123
 opencove fs ls --mount mount-123 --uri file:///workspace
 ```
 
-用实际查询结果替换示例 ID 和 URI。Space locator 支持 `--space`、`--space-name`，或 `--worker` 配合 `--branch`/`--path`；可用 `--project` 收窄。
+Replace the example IDs and URIs with real ones from these queries. A Space can also be found
+with `--space-name`, or `--worker` with `--branch` or `--path`; `--project` narrows the lookup.
 
-## 最小 CRUD 验证
+## Smallest create, update, delete
 
 ```sh
-opencove node create note --space space-123 --title cli-smoke-note --text-file ./notes.txt
-opencove node update note --node node-123 --text 'updated'
-opencove node get --node node-123
+opencove node create note --space space-123 --title "Smoke note" --text-file ./notes.txt
+opencove note update --node node-123 --text "updated"
+opencove note get node-123
 opencove canvas focus node --node node-123
+opencove node delete --node node-123 --dry-run
 opencove node delete --node node-123
 ```
 
-记录创建结果中的真实 `node.id`，只修改本次创建的节点，结束时逆序清理。
-Focus 的 `delivered: false` 表示没有客户端接收，不等于节点操作失败。
-长文本可用文件或 stdin（例如 `--content-file -`）；不要同时传 inline/file 两种形式。
-默认不创建真实 agent 会话，除非任务明确授权其 provider、model 与目录。
+Record the real `node.id` from the create result, change only nodes this run created, and clean
+up in reverse order. `canvas focus` with `delivered: false` means no window received it, not that
+the node operation failed. Do not start real agent sessions unless the task names the provider,
+model and directory.
 
-## 生命周期与汇报
+## Lifecycle and report
 
-`pty attach --session <id>` 把原始终端输出写 stdout；Ctrl-C 只 detach，exit 130。
-停止本次启动的 Worker，清理临时节点和目录。不要停止其他任务拥有的 Worker。
-汇报执行命令、成功/失败结果、未运行范围和清理状态；静态测试通过不能代替真实 Worker 验收。
+`pty attach --session <id>` writes raw terminal output to stdout; Ctrl-C detaches with exit 130.
+Stop only the Worker this run started and remove its temporary nodes and directories. Report the
+commands run, their results, what was not run and the cleanup state; passing static tests does not
+replace a check against a real Worker.

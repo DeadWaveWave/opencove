@@ -14,9 +14,13 @@ export type WindowIntentClaimMode = 'one' | 'every'
  * for a few seconds; a burst beyond this is refused (retryable) instead of queued.
  */
 const MAX_PENDING_WINDOW_INTENTS = 32
+/** One caller (a session grant's agent) may hold at most this many of them. */
+const MAX_PENDING_WINDOW_INTENTS_PER_CALLER = 4
 
 interface PendingIntent {
   nodeId: string
+  /** Who asked, when the caller is limited on its own (see `open`). */
+  caller: string | undefined
   mode: WindowIntentClaimMode
   notified: number
   declines: number
@@ -60,7 +64,12 @@ export interface WindowIntentHandle {
 export class WindowIntentRequests {
   readonly #pending = new Map<string, PendingIntent>()
 
-  public open(nodeId: string, mode: WindowIntentClaimMode): WindowIntentHandle {
+  /**
+   * `caller` names who asked (a session grant's agent): such a caller holds at most
+   * MAX_PENDING_WINDOW_INTENTS_PER_CALLER requests, so it cannot take every slot. Other callers
+   * pass none and share only the global cap. Joining a pending request takes no slot.
+   */
+  public open(nodeId: string, mode: WindowIntentClaimMode, caller?: string): WindowIntentHandle {
     if (mode === 'one') {
       for (const [requestId, pending] of this.#pending) {
         if (pending.mode === 'one' && pending.nodeId === nodeId) {
@@ -74,6 +83,16 @@ export class WindowIntentRequests {
         }
       }
     }
+    if (
+      caller !== undefined &&
+      [...this.#pending.values()].filter(pending => pending.caller === caller).length >=
+        MAX_PENDING_WINDOW_INTENTS_PER_CALLER
+    ) {
+      throw createAppError('common.unavailable', {
+        debugMessage: `You already have ${MAX_PENDING_WINDOW_INTENTS_PER_CALLER} requests waiting for OpenCove windows to answer; each finishes within its wait. Nothing was changed. Try again when one has finished.`,
+        details: { reason: 'window_requests_per_caller_full', retryable: true },
+      })
+    }
     if (this.#pending.size >= MAX_PENDING_WINDOW_INTENTS) {
       throw createAppError('common.unavailable', {
         debugMessage:
@@ -85,6 +104,7 @@ export class WindowIntentRequests {
     let resolveDone!: (report: WindowIntentReport) => void
     const pending: PendingIntent = {
       nodeId,
+      caller,
       mode,
       notified: Number.POSITIVE_INFINITY,
       declines: 0,

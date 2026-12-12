@@ -9,22 +9,37 @@ import { nodeKindOutput } from './outputContracts'
 
 type FilesystemKind = 'document' | 'folder'
 
-/** Per kind: what the path names, the summary, an example path and the extra result fields. */
+/**
+ * Per kind: what the path names, the summary, an example path, the extra result fields, and
+ * whether the window takes a title (a folder window is always named after its directory; the
+ * Worker refuses a title for it).
+ */
 const KIND_TEXT: Record<
   FilesystemKind,
-  { entry: string; summary: string; example: string; fields: string[] }
+  {
+    entry: string
+    shown: string
+    summary: string
+    example: string
+    fields: string[]
+    titled: boolean
+  }
 > = {
   document: {
     entry: 'file',
+    shown: 'file itself (text, images, audio, video)',
     summary: 'Open a file as a document window on the canvas',
     example: 'README.md',
     fields: [],
+    titled: true,
   },
   folder: {
     entry: 'directory',
+    shown: 'directory itself',
     summary: 'Open a directory as a folder window on the canvas',
     example: 'src',
     fields: ['data.rootPath'],
+    titled: false,
   },
 }
 
@@ -38,7 +53,21 @@ const resultFields = (kind: FilesystemKind) => [
 const exampleCommand = (kind: FilesystemKind) =>
   `opencove node create ${kind} ${KIND_TEXT[kind].example} --near @self`
 
-/** The CLI resolves the path against its own working directory; the Worker checks the rest. */
+/** POSIX "/…", drive-letter "C:\…" or "C:/…", and UNC "\\server\share": absolute on some Worker. */
+const ABSOLUTE_PATH = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/
+
+/**
+ * The path the Worker receives: a relative path resolves against the CLI's working directory;
+ * an absolute one is sent as given, in its own flavour (a Windows CLI may drive a POSIX Worker).
+ */
+function workerPath(given: string, cwd: string, paths: Pick<typeof path, 'resolve'> = path) {
+  return ABSOLUTE_PATH.test(given) ? given : paths.resolve(cwd, given)
+}
+
+/** @internal */
+export const workerPathForTests = workerPath
+
+/** The CLI resolves a relative path against its own working directory; the Worker checks the rest. */
 function buildFilesystemCreateInput(
   kind: FilesystemKind,
   { options: o, positionals }: CommandArgs,
@@ -67,7 +96,7 @@ function buildFilesystemCreateInput(
     title: o.title,
     frame,
     ...(o['allow-overlap'] ? { allowOverlap: true } : {}),
-    data: { path: path.resolve(process.cwd(), given) },
+    data: { path: workerPath(given, process.cwd()) },
   }
 }
 
@@ -76,7 +105,7 @@ export const nodeCreateFilesystemCommands = (Object.keys(KIND_TEXT) as Filesyste
     path: ['node', 'create', kind],
     summary: KIND_TEXT[kind].summary,
     usage: `<${KIND_TEXT[kind].entry}-path> [options]`,
-    description: `Shows the ${KIND_TEXT[kind].entry} itself, as the Space Explorer does; nothing is copied. A relative path starts at your working directory, in a folder the project may read.`,
+    description: `Shows the ${KIND_TEXT[kind].shown}; nothing is copied. A relative path starts at your working directory, in a folder the project may read.`,
     targetSpace: 'required',
     currentContainer: true,
     connect: true,
@@ -87,12 +116,12 @@ export const nodeCreateFilesystemCommands = (Object.keys(KIND_TEXT) as Filesyste
     positionals: [{ name: 'path', required: true }],
     options: {
       ...nodeLocatorOptions,
-      title: stringOption('Title'),
+      ...(KIND_TEXT[kind].titled ? { title: stringOption('Title') } : {}),
       near: {
         type: 'string',
         selector: 'node',
         valueName: 'selector',
-        description: 'Place near a node, such as @self',
+        description: 'Place next to this node (@self for helpers)',
       },
       ...geometryOptions,
       'allow-overlap': allowOverlapOption,

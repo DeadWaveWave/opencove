@@ -17,7 +17,7 @@ import {
   usesFilter,
   validateBulkFilter,
 } from './bulkSelection'
-import { SCOPE_RULE_HELP, type ScopedEnvelope } from './listScope'
+import type { ScopedEnvelope } from './listScope'
 
 const NODE_KINDS = [
   'note',
@@ -52,6 +52,7 @@ export const nodeDeleteOutput = declaredOutput(
     'results.node.linkedTaskId',
     'results.node.linkedAgentNodeId',
     'results.runtimeCleanup',
+    'results.session',
     'results.error',
     'results.createdByYou',
     'scope',
@@ -67,6 +68,7 @@ export const nodeDeleteOutput = declaredOutput(
     'runtimeCleanup',
     'runtimeCleanup.attempted',
     'runtimeCleanup.ok',
+    'session',
   ],
   {
     changed: 1,
@@ -126,7 +128,7 @@ function merge(parts: Part[], dryRun: boolean): DeleteOutput {
  */
 async function sendBatches(
   batches: string[][],
-  send: (nodeIds: string[]) => Promise<DeleteNodeResult>,
+  send: (nodeIds: string[]) => Promise<Part>,
 ): Promise<Part[]> {
   const progress = new BulkProgress(cause => ({
     code: 'node.delete_not_sent',
@@ -167,14 +169,38 @@ async function sendBatches(
 /** @internal */
 export const sendBatchesForTests = sendBatches
 
+/** A one-node answer as a batch: a released Worker returns only its original one-node fields. */
+function asBulkPart(result: Partial<DeleteNodeResult>, nodeId: string, dryRun: boolean): Part {
+  if (Array.isArray(result.results)) {
+    return result as Part
+  }
+  return {
+    changed: 1,
+    failed: 0,
+    dryRun,
+    requiresIncludingSelf: false,
+    ...(result.revision !== undefined ? { revision: result.revision } : {}),
+    results: [
+      {
+        target: nodeId,
+        ok: true,
+        changed: true,
+        ...(result.runtimeCleanup ? { runtimeCleanup: result.runtimeCleanup } : {}),
+      },
+    ],
+    warnings: [],
+  }
+}
+
 export const nodeDeleteCommand = defineCommand({
   path: ['node', 'delete'],
   summary: 'Delete canvas nodes, one by one or every match of a filter',
-  description: `Removes nodes as Close does: agents and terminals stop; a linked task keeps the agent session. Repeat --node, or filter (--kind, --state, --title, --spawned-by) with --all. ${SCOPE_RULE_HELP} --dry-run writes nothing and reports the real run's rows, plus createdByYou. Your own node needs --including-self. Batches of 50, each atomic: if one fails, earlier ones stay deleted, its rows fail and later ones are not sent.`,
+  description:
+    'Deletes at once, as Close does; --dry-run previews the same rows plus createdByYou. Agents and terminals stop; a linked task keeps its agent session. Batches of 50, each atomic: after a failed batch the earlier ones stay deleted and later ones are not sent.',
   examples: [
+    'opencove node delete node-123 --dry-run',
     'opencove node delete --node node-123 --node node-456',
     'opencove node delete --kind terminal --state exited --all --dry-run',
-    'opencove node delete --kind terminal --state exited --space "Review" --all',
   ],
   connect: true,
   mutation: true,
@@ -187,14 +213,14 @@ export const nodeDeleteCommand = defineCommand({
       type: 'string',
       valueName: 'selector',
       multiple: true,
-      description: 'Select a node to delete; repeat for several',
+      description: 'Node to delete; repeat for several',
       conflicts: [...FILTER_KEYS],
     },
     ...bulkFilterOptions(NODE_KINDS, 'delete'),
-    'dry-run': { type: 'boolean', description: 'Report what would be deleted without writing' },
+    'dry-run': { type: 'boolean', description: 'Report what would change without writing' },
     'including-self': {
       type: 'boolean',
-      description: 'Allow the selection to contain your own node',
+      description: 'Allow it to include your own node (ends your session)',
     },
   },
   validateBeforeConnect: ({ options: o }) => {
@@ -228,12 +254,21 @@ export const nodeDeleteCommand = defineCommand({
     for (let start = 0; start < unique.length; start += NODE_DELETE_MAX_TARGETS) {
       batches.push(unique.slice(start, start + NODE_DELETE_MAX_TARGETS))
     }
-    const send = (nodeIds: string[], preview: boolean) =>
-      ctx.invoke('node.delete', {
-        nodeIds,
+    const send = async (nodeIds: string[], preview: boolean) => {
+      const flags = {
         ...(preview ? { dryRun: true } : {}),
         ...(o['including-self'] ? { includingSelf: true } : {}),
-      }) as Promise<DeleteNodeResult>
+      }
+      if (nodeIds.length !== 1) {
+        return (await ctx.invoke('node.delete', { nodeIds, ...flags })) as DeleteNodeResult
+      }
+      // One node takes the one-node form, which every Worker accepts (nodeIds is newer).
+      const single = (await ctx.invoke('node.delete', {
+        nodeId: nodeIds[0],
+        ...flags,
+      })) as Partial<DeleteNodeResult>
+      return asBulkPart(single, nodeIds[0], preview)
+    }
     if (!dryRun && !o['including-self'] && batches.length > 1) {
       // Self-protection covers the whole selection: find the caller before any batch writes.
       for (const batch of batches) {

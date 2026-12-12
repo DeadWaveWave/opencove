@@ -5,40 +5,26 @@ exports[`documents promise and non-guarantees in help 1`] = `
 Send a prompt to an agent window OpenCove launched
 
 Examples:
-  opencove agent prompt --node node-123 --wait --read --timeout 2m --text "Review the changes"
+  opencove agent prompt node-123 "Review the changes" --wait --read --timeout 2m
   opencove agent prompt --node node-123 --text-file ./prompt.txt --timeout 20s
   opencove agent prompt --node node-123 --expect-turn turn-123 --text "Include refunds"
-  cat prompt.txt | opencove agent prompt --node node-123 --text-file -
 
 Options:
-  --node <selector>         Select a canvas node by its ID (required)
-  --wait                    Confirm delivery and wait for its exact turn to end
-  --read                    Include the exact turn reply; requires --wait
-  --expect-turn <turnId>    Steer only into this exact active turn; idle or another turn refuses before paste
-  --if-busy <if-busy>       Steer the current working turn (default), or refuse
-  --text <text>, --text-file <path|->  Prompt text; use this or --text-file
-  --timeout <duration>      Delivery budget, or confirmation + turn wait budget with --wait (e.g. 30s or 2m) (wait budget; --request-timeout limits each request)
-  --space <selector>        Only match nodes in this Space, even by full ID
-  --project <selector>      Narrow target lookup to a project
+  --node <selector>         Target node (required)
+  --wait                    Confirm delivery and wait for that turn to end
+  --read                    Include that turn's reply; needs --wait
+  --expect-turn <turnId>    Steer only into this active turn; otherwise refused before typing
+  --if-busy <if-busy>       A working agent: steer its turn (default) or refuse
+  --text <text>, --text-file <path|->  Prompt text (or pass it as an argument)
+  --timeout <duration>      Send budget (default 15s, max 60s); with --wait the wait budget (20s)
+  --space <selector>        Only match in this Space
+  --project <selector>      Look up in this project
 
-Prompt Claude Code/Codex windows OpenCove launched. Inspect agent read --screen: drafts may be submitted. Working agents accept steering; --if-busy refuse rejects them. --expect-turn requires that turn. Claude clear needs 200 ms of quiet; normal updates remain immediate. Waiting, unknown/degraded and unsupported sessions refuse. history_saturated: restart the agent window.
+Waiting, unknown and unsupported sessions refuse; a working agent is steered unless --if-busy refuse. A draft typed in the window may be sent with it: check agent read --screen first. Prompt rules: opencove help access.
 
-Agent-terminal prompt rules:
-- Launches: describe a task in a sentence; single ASCII words and provider command names are refused; unspaced Chinese/Japanese/Korean text is fine.
-- Provider controls: no leading /; Claude also refuses ! # &; Codex, OpenCode, Pi and Gemini also refuse !.
-- Exit aliases: no exit, quit, :q, :q!, :wq or :wq!.
-- File references: no @ anywhere. Read approved content with opencove fs read --uri file:///workspace/README.md --fields content (replace the absolute URI), then paste the content.
-- Codex skills: no $name or linked skill mentions; paste the instructions.
-- Leading dashes: Claude Code and Pi launches refuse prompts starting with -.
-- Null characters: remove NUL from the prompt.
+Never resend after a timeout, an interruption or textComparison: different; continue with agent delivery <id> or agent wait --turn <turnId>.
 
---wait confirms delivery and awaits its exact turn; --read returns its reply. Check outcome and replyUnavailableReason. Stderr prints IDs and an interruption-only continuation command; JSON reports results.
-
---timeout: with --wait, confirmation/waiting default 20s, minimum 250ms, 15s send budget; otherwise sending defaults to 15s, maximum 60s.
-
-Never resend after uncertainty, interruption or textComparison: different. Resume agent delivery or agent wait --turn with returned IDs.
-
-Exit codes: 0 submitted/dispatched/turn-ended; 1 refused/unconfirmed; 2 invalid input; 4 authorization; 10 waiting; 11 exited; 124 timeout; 130 interrupted. Details: opencove skill coordinate.
+Exit codes: 0 sent or turn ended (check outcome); 1 refused or unconfirmed; 10 waiting; 11 exited; 124 timeout. Details: opencove skill coordinate.
 
 Result: {deliveryId, nodeId, sessionId, phase, mode, turnId, textComparison, comparisonProfile, promptId, outcome, endedAt, reply, replyUnavailableReason}
 

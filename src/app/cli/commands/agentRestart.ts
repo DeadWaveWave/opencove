@@ -26,13 +26,7 @@ function presentRefusal(error: unknown, node: string): unknown {
       'To restart yourself anyway, repeat the command with --including-self.',
     )
   }
-  if (reason === 'not_created_by_caller') {
-    return withMessage(
-      error,
-      'You can restart only agents that you or agents you started created. Nothing was changed.',
-      "Ask the user to click Reload session in the agent's header.",
-    )
-  }
+  // not_created_by_caller: the Worker states the whole refusal (who can restart it, and where).
   if (reason === 'not_agent') {
     return withMessage(
       error,
@@ -57,25 +51,23 @@ export const agentRestartCommand = defineCommand({
   requireOperationDiscovery: true,
   // The node is resolved first; the Worker validates the reload request.
   serverValidation: true,
-  summary: "Restart an agent's session, as Reload session in its header does",
-  description: [
-    "Do what the agent header's Reload session does: the agent starts again, resuming its conversation when OpenCove can. The OpenCove window showing the agent's project performs it; the user's view is never switched. Returns once the node has a new session: {changed: true, nodeId, previousSessionId, sessionId, warnings: []}. With no window showing the project: agent.restart_unavailable, nothing changed. When the window reports that the restart failed: agent.restart_failed (exit 1) with its reason. After a timeout (exit 124), do not repeat it.",
-    'You can restart agents your creation tree started (any agent at the Operator level). Your own agent needs --including-self: restarting it ends your turn.',
-  ].join('\n\n'),
+  summary: 'Restart an agent like Reload session; needs an OpenCove window showing its project',
+  description:
+    "The agent resumes its conversation when it can; the user's view is not switched. No window shows the project: agent.restart_unavailable, nothing changed. agent.restart_failed (exit 1) carries the window's reason. After a timeout (exit 124) do not repeat it: check agent get.",
   options: {
-    node: stringOption('Agent node selector', true),
+    node: stringOption('Agent to restart', true),
     'including-self': {
       type: 'boolean',
-      description: 'Allow restarting your own agent, which ends your current turn',
+      description: 'Allow restarting your own agent (ends your turn)',
     },
     timeout: {
       type: 'number',
       valueName: 'duration',
-      description: 'How long to wait for the new session (default: 30s)',
+      description: 'How long to wait for the new session (default 30s)',
     },
   },
   examples: [
-    'opencove agent restart --node "Reviewer"',
+    'opencove agent restart --node Reviewer',
     'opencove agent restart --node node-123 --timeout 1m',
   ],
   validateBeforeConnect: ({ options: o }) => {

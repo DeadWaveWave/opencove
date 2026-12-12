@@ -27,6 +27,22 @@ describe('planTerminalSessionExit', () => {
     expect(planTerminalSessionExit(node, exit)).toBeNull()
   })
 
+  it('records a stopped session’s 0 as no exit code of its own (the durable stop)', () => {
+    const node = { kind: 'terminal', sessionId: 's-1' }
+    expect(planTerminalSessionExit(node, { ...exit, exitCode: 0, stopped: true })).toEqual({
+      exitCode: null,
+      endedAt: ENDED_AT,
+    })
+    expect(planTerminalSessionExit(node, { ...exit, stopped: true })).toEqual({
+      exitCode: 3,
+      endedAt: ENDED_AT,
+    })
+    expect(planTerminalSessionExit(node, { ...exit, exitCode: 0 })).toEqual({
+      exitCode: 0,
+      endedAt: ENDED_AT,
+    })
+  })
+
   it('never matches an empty session id', () => {
     expect(
       planTerminalSessionExit({ kind: 'terminal', sessionId: '' }, { ...exit, sessionId: '' }),
@@ -66,6 +82,22 @@ describe('resolveTerminalRun', () => {
     expect(
       resolveTerminalRun({ ...node, endedAt: ENDED_AT, exitCode: 130 }, stopped),
     ).toMatchObject({ stopped: true, exitCode: 130 })
+  })
+
+  it('reports a recorded stop after a Worker restart: stopped, no exit code, never a clean 0', () => {
+    const recorded = planTerminalSessionExit(
+      { kind: 'terminal', sessionId: 's-1' },
+      { ...exit, exitCode: 0, stopped: true },
+    )!
+    expect(resolveTerminalRun({ ...node, ...recorded }, null)).toEqual({
+      state: 'exited',
+      sessionId: 's-1',
+      stopped: true,
+      exitCode: null,
+      startedAt: STARTED_AT,
+      endedAt: ENDED_AT,
+      command: null,
+    })
   })
 
   it('reports running only for a session this Worker observes running', () => {

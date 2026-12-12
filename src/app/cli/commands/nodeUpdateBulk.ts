@@ -62,20 +62,6 @@ export function validateBulkUpdate(o: Record<string, unknown>): void {
   }
 }
 
-/** Whether the requested set attributes differ from the stored node (dry run). */
-function wouldChange(node: CanvasNodeDetailDto, o: Record<string, unknown>): boolean {
-  if (o.color !== undefined && (o.color === 'auto' ? undefined : o.color) !== node.labelColor) {
-    return true
-  }
-  if (
-    (['width', 'height'] as const).some(key => o[key] !== undefined && o[key] !== node.frame[key])
-  ) {
-    return true
-  }
-  const pinned = (node.data as { pinned?: unknown }).pinned
-  return o.pinned !== undefined && o.pinned !== pinned
-}
-
 /** Which updatable kinds take --pinned; the keys are the kinds node update supports. */
 const PINNABLE: Record<ManagedCanvasNodeKind, boolean> = {
   note: false,
@@ -131,9 +117,6 @@ async function updateOne(
       summary,
     )
   }
-  if (dryRun) {
-    return { row: { target: nodeId, ok: true, changed: wouldChange(node, o), node: summary } }
-  }
   const frame = requestedFrame(o)
   try {
     const result = (await ctx.invoke('node.update', {
@@ -143,8 +126,12 @@ async function updateOne(
       ...(o['allow-overlap'] ? { allowOverlap: true } : {}),
       ...labelColorInput(o),
       ...(o.pinned !== undefined ? { data: { pinned: o.pinned === true } } : {}),
+      // A dry run asks the Worker, so each row is what the real run would do (guard included).
+      ...(dryRun ? { dryRun: true } : {}),
     })) as UpdateNodeResult
-    progress.commit()
+    if (!dryRun) {
+      progress.commit()
+    }
     return { row: { target: nodeId, ok: true, changed: result.changed, node: summary }, result }
   } catch (error) {
     return failed(error, summary)

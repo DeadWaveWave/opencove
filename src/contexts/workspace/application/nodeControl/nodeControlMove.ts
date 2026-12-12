@@ -14,8 +14,8 @@ import {
   type NodeControlNode,
   type NodeControlWorkspace,
 } from './nodeControlState'
-import { growNodeCreationSpaces } from './nodeCreateSpaceGrowth'
 import { resolvePlacement } from './nodeCreatePlacement'
+import { growPlacementSpaces, pushedBystanders } from './nodePlacementPushAway'
 import { guardNodeLayout, nodeMoveCommands } from './nodeLayoutGuard'
 import { nodeNearSpaceRects } from './nodeNearSpaceRects'
 import {
@@ -65,6 +65,7 @@ function placeNode(
   position: { x: number; y: number },
   destinationId: string | null,
   seedRects: ReturnType<typeof nodeNearSpaceRects>,
+  pushAway: boolean,
 ): NodeControlWorkspace {
   const destination = destinationId
     ? workspace.spaces.find(space => space.id === destinationId)!
@@ -82,16 +83,10 @@ function placeNode(
       ? DIRECTORY_EXPECTATION[node.kind]?.(node, directory, workspace.path)
       : {}),
   }
-  const withNode = {
+  const placed: NodeControlWorkspace = {
     ...workspace,
     nodes: workspace.nodes.map(candidate => (candidate.id === node.id ? moved : candidate)),
-  }
-  const grown = destinationId
-    ? growNodeCreationSpaces(withNode, destinationId, rectOf(moved), seedRects)
-    : withNode.spaces
-  return {
-    ...withNode,
-    spaces: grown.map(space => ({
+    spaces: workspace.spaces.map(space => ({
       ...space,
       nodeIds:
         space.id === destinationId
@@ -101,6 +96,16 @@ function placeNode(
           : space.nodeIds.filter(id => id !== node.id),
     })),
   }
+  return destinationId
+    ? growPlacementSpaces({
+        before: workspace,
+        placed,
+        spaceId: destinationId,
+        rect: rectOf(moved),
+        seedRects,
+        pushAway,
+      })
+    : placed
 }
 
 /** Pure plan for one snapshot; the CAS loop replays it on a definite revision conflict. */
@@ -171,7 +176,14 @@ export function planNodeMove(
         callerNodeId: destination ? undefined : current.id,
         excludeNodeIds: pending,
       }).placement
-    workspace = placeNode(workspace, current, position, destinationId, seedRects)
+    workspace = placeNode(
+      workspace,
+      current,
+      position,
+      destinationId,
+      seedRects,
+      placement?.kind !== 'at',
+    )
     pending.delete(current.id)
   }
   const warnings = moving.length
@@ -199,6 +211,7 @@ export function planNodeMove(
         },
       })
     : []
+  const pushed = pushedBystanders(before, workspace, destinationId, new Set(movingIds))
   const nodes = targets.map((target: MoveTarget): MovedNodeDto => {
     const node = workspace.nodes.find(candidate => candidate.id === target.node.id)!
     return {
@@ -221,18 +234,23 @@ export function planNodeMove(
       projectId: before.id,
       spaceId: destinationId,
       nodes,
-      spaces: grownSpaces(before, workspace),
+      spaces: grownSpaces(before, workspace, new Set(pushed.map(item => item.id))),
+      pushed,
       warnings,
     },
   }
 }
 
-/** Side effect of a move: Spaces whose stored boundary changed to fit the moved windows. */
+/** Side effect of a move: Spaces whose stored boundary grew to fit the moved windows (pushed ones are in `pushed`). */
 function grownSpaces(
   before: NodeControlWorkspace,
   after: NodeControlWorkspace,
+  pushedIds: ReadonlySet<string>,
 ): MoveNodesResult['spaces'] {
   return after.spaces.flatMap(space => {
+    if (pushedIds.has(space.id)) {
+      return []
+    }
     const from = before.spaces.find(candidate => candidate.id === space.id)?.rect ?? null
     const to = space.rect ?? null
     return JSON.stringify(from) === JSON.stringify(to)
@@ -275,6 +293,7 @@ function toMoveResult(value: MoveValue, revision: number, dryRun: boolean): Move
     spaceId: value.spaceId,
     nodes: value.nodes,
     spaces: value.spaces,
+    pushed: value.pushed,
     warnings: value.warnings,
   }
 }

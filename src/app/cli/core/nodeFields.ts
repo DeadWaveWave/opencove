@@ -1,6 +1,7 @@
 import type { RenderSpec } from './command'
 import { get } from './render'
 import { rowFieldsAdvice } from './fieldAdvice'
+import { contentField, rowFieldPath } from './fieldAliases'
 
 /** Missing kind-specific content must not look like a successfully read empty note. */
 export function nodeFieldNotice(
@@ -25,14 +26,15 @@ export function nodeFieldNotice(
       continue
     }
     for (const field of fields) {
-      const relative = field.replace(/^nodes?\./, '')
+      const declared = spec?.rawPaths ? [] : (spec?.fields ?? [])
+      const relative = contentField(field.replace(/^nodes?\./, ''), declared)
       if (spec?.projectedEnvelopeFields?.includes(relative)) {
         continue
       }
       if (spec?.rawPaths && !/^nodes?\./.test(field) && !spec.aliases?.[field]) {
         continue
       }
-      if (get(node, relative) === undefined) {
+      if (get(node, rowFieldPath(node, relative, declared)) === undefined) {
         missing.add(`${relative} (${kind})`)
         names.add(relative)
       }

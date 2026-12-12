@@ -113,6 +113,8 @@ function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
+const SELF_PROJECT = /--project "?@self"?(?:\s|$)/
+
 /** One footer line for -o table: what was listed where, and what the scope left out. */
 export function scopeFooter(value: unknown, count: number, noun: string): string | undefined {
   const envelope = value as Partial<ScopedEnvelope> | null
@@ -128,8 +130,12 @@ export function scopeFooter(value: unknown, count: number, noun: string): string
         ? `project ${scope.project.name || scope.project.id}`
         : 'all projects'
   const elsewhere = envelope.elsewhere ?? 0
+  // `next` (withScopeNext) names the project as the caller can: @self inside it, else its ID.
+  const self =
+    !scope.project || !envelope.next || envelope.next.some(line => SELF_PROJECT.test(line))
+  const project = self ? '@self' : shellWord(scope.project!.id)
   return `${plural(count, noun)} in ${where}${
-    elsewhere > 0 ? ` · ${elsewhere} more elsewhere in this project (--project @self)` : ''
+    elsewhere > 0 ? ` · ${elsewhere} more elsewhere in this project (--project ${project})` : ''
   }`
 }
 
@@ -154,12 +160,13 @@ export function projectSelector(
 
 /**
  * The caller's own list command over the whole project: Space and root-canvas scoping dropped
- * (with any `drop` flags), `--project <project>` added unless a project is already named.
+ * (with any `drop` flags), `--project <project>` added unless a project is already named or
+ * `project` is null (not known).
  */
 export function projectWideCommand(
   argv: readonly string[],
   drop: readonly string[] = [],
-  project = '@self',
+  project: string | null = '@self',
 ): string {
   const words = [...argv]
   for (const option of ['space', 'space-name']) {
@@ -172,7 +179,7 @@ export function projectWideCommand(
   const named = words
     .slice(0, end === -1 ? undefined : end)
     .some(word => word === '--project' || word.startsWith('--project='))
-  if (!named) {
+  if (!named && project !== null) {
     setOption(words, 'project', project)
   }
   return ['opencove', ...words.map(shellWord)].join(' ')

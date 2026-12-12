@@ -12,32 +12,9 @@ import { normalizePersistedAppState } from '../../../../platform/persistence/sql
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
 import { findNodeForNodeControl } from '../../../../contexts/workspace/application/nodeControl/nodeDtos'
 import type { ControlSurface } from '../controlSurface'
-import type { ControlSurfaceContext } from '../types'
+import { assertNotCallerUnlessIncluded, stopSessionProcess } from './sessionStop'
 import type { MultiEndpointPtyRuntime } from '../ptyStream/multiEndpointPtyRuntime'
 import type { PtyStreamHub } from '../ptyStream/ptyStreamHub'
-
-/**
- * Self-protection at the owning layer, the same refusal as node.delete: a session grant stops its
- * own node or session only with includingSelf. Other callers (the person, plugins) are not a self.
- */
-function assertNotCallerUnlessIncluded(
-  ctx: ControlSurfaceContext,
-  input: { nodeId: string; sessionId: string; includingSelf?: boolean },
-): void {
-  const auth = ctx.requestAuth
-  if (auth?.kind !== 'session-grant' || input.includingSelf) {
-    return
-  }
-  const { nodeId, sessionId } = auth.grant
-  if (nodeId !== input.nodeId && sessionId !== input.sessionId) {
-    return
-  }
-  // Not an authorization failure: the caller may stop itself once it says so explicitly.
-  throw createAppError('common.invalid_input', {
-    debugMessage: `This is your own terminal (${input.nodeId}); stopping it would end you. Nothing was changed. Pass includingSelf (CLI: --including-self) to stop it anyway.`,
-    details: { reason: 'including_self_required', nodeId: input.nodeId },
-  })
-}
 
 /** Exact durable node -> current PTY binding, rechecked after queued readiness work. */
 export function registerSessionInputHandlers(
@@ -69,10 +46,14 @@ export function registerSessionInputHandlers(
       // No await between the final binding check and the local runtime side effect.
       ctx.assertActive?.()
       assertManagedClaudeStopAllowed(ctx, store, input.sessionId, input.nodeId)
-      // Before the kill: the exit it causes is not the process's own (terminal run `stopped`).
-      deps.ptyStreamHub.noteStopRequested?.(input.sessionId)
-      deps.ptyRuntime.kill(input.sessionId)
-      return { nodeId: input.nodeId, sessionId: input.sessionId, requested: true, stopped: true }
+      const session = await stopSessionProcess(deps, input.sessionId)
+      return {
+        nodeId: input.nodeId,
+        sessionId: input.sessionId,
+        requested: true,
+        stopped: session === 'stopped',
+        ...(session === 'stopped' ? {} : { session }),
+      }
     },
     defaultErrorCode: 'terminal.kill_failed',
   })

@@ -195,7 +195,8 @@ describe('TypeScript CLI core', () => {
   it('TTY error format', async () => {
     const f = fixture()
     f.io.stderr.isTTY = true
-    await run(['nodes', 'list'], f.io)
+    // A misspelled verb: its error carries a hint ("Did you mean …").
+    await run(['node', 'creat'], f.io)
     expect(f.err()).toMatch(/^error\[cli.usage\]:/)
     expect(f.err()).toContain('  hint:')
   })

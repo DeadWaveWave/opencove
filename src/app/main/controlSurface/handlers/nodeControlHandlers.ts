@@ -58,6 +58,8 @@ import {
 import { toNodeControlStateStore } from './nodeControlStateStore'
 import { createRuntimeDeps } from './nodeControlRuntime'
 import type { TerminalRunRegistry } from './terminalHandlers'
+import { grantMayEndSession } from '../grantTargetGuard'
+import { windowIntentCaller } from '../windowIntentCaller'
 
 async function invokeInternal<TResult>(
   controlSurface: ControlSurface,
@@ -71,12 +73,21 @@ async function invokeInternal<TResult>(
   return result.value as TResult
 }
 
+/**
+ * Builds the resolver for one request: a write resolves for the caller's authority (a grant's own
+ * project first, and checked), a read for nobody in particular.
+ */
 function createLocatorDeps(
   controlSurface: ControlSurface,
   topology: WorkerTopologyStore,
   ctx: ControlSurfaceContext,
+  access: { write: string } | 'read',
 ): SpaceLocatorResolverDeps {
   return {
+    caller:
+      access === 'read'
+        ? { operationId: 'read', authority: null }
+        : { operationId: access.write, authority: mutationAuthority(ctx) ?? null },
     listEndpoints: async () => (await topology.listEndpoints()).endpoints,
     listMounts: async projectId => (await topology.listMounts({ projectId })).mounts,
     listWorktreesForMount: async mountId =>
@@ -132,6 +143,19 @@ function noteTerminalCommand<
     : created
 }
 
+/** A grant's identity for project-scoped writes; the Operator level writes in any project. */
+function mutationAuthority(ctx: ControlSurfaceContext) {
+  const auth = ctx.requestAuth
+  return auth?.kind === 'session-grant'
+    ? {
+        projectId: auth.grant.projectId,
+        nodeId: auth.grant.nodeId,
+        anyProject: auth.control?.level === 'operator',
+        hostsAgent: auth.control?.hostsAgent,
+      }
+    : undefined
+}
+
 function queued<T>(queueRef: { current: Promise<void> }, task: () => Promise<T>): Promise<T> {
   const next = queueRef.current.then(task, task)
   queueRef.current = next.then(
@@ -153,6 +177,8 @@ export function registerNodeControlHandlers(
     closeWebsiteNode?: (nodeId: string) => Promise<void> | void
     terminalRuns?: TerminalRunRegistry
     websiteLiveViewWindows?: { answerMs: number; outcomeMs: number }
+    /** The managed Claude owner's cleanup of a runtime no node references any more. */
+    cleanupManagedSession?: (sessionId: string) => Promise<unknown>
   },
 ): void {
   // Node reads and writes that return node DTOs carry the terminal run record.
@@ -171,9 +197,9 @@ export function registerNodeControlHandlers(
   }
   const mutationQueue = { current: Promise.resolve() }
   const websiteIntents = registerWebsiteLiveViewIntents(controlSurface, deps)
-  const withDeps = async (ctx: ControlSurfaceContext) => ({
+  const withDeps = async (ctx: ControlSurfaceContext, access: { write: string } | 'read') => ({
     store: await readStore(),
-    locatorDeps: createLocatorDeps(controlSurface, deps.topology, ctx),
+    locatorDeps: createLocatorDeps(controlSurface, deps.topology, ctx, access),
     runtime: createRuntimeDeps(
       controlSurface,
       ctx,
@@ -191,7 +217,7 @@ export function registerNodeControlHandlers(
         store: toNodeControlStateStore(await deps.getPersistenceStore()),
         input,
         now: ctx.now(),
-        authority: ctx.requestAuth?.kind === 'session-grant' ? ctx.requestAuth.grant : undefined,
+        authority: mutationAuthority(ctx),
         assertActive: ctx.assertActive,
       }),
   })
@@ -202,7 +228,7 @@ export function registerNodeControlHandlers(
         store: toNodeControlStateStore(await deps.getPersistenceStore()),
         input,
         now: ctx.now(),
-        authority: ctx.requestAuth?.kind === 'session-grant' ? ctx.requestAuth.grant : undefined,
+        authority: mutationAuthority(ctx),
         assertActive: ctx.assertActive,
       }),
   })
@@ -213,7 +239,7 @@ export function registerNodeControlHandlers(
         store: await readStore(),
         input,
         now: ctx.now(),
-        authority: ctx.requestAuth?.kind === 'session-grant' ? ctx.requestAuth.grant : undefined,
+        authority: mutationAuthority(ctx),
         assertActive: ctx.assertActive,
       }),
   })
@@ -223,7 +249,7 @@ export function registerNodeControlHandlers(
       appendNote({
         store: toNodeControlStateStore(await deps.getPersistenceStore()),
         input,
-        authority: ctx.requestAuth?.kind === 'session-grant' ? ctx.requestAuth.grant : undefined,
+        authority: mutationAuthority(ctx),
         assertActive: ctx.assertActive,
       }),
   })
@@ -261,7 +287,7 @@ export function registerNodeControlHandlers(
   registerOperation(controlSurface, nodeListOperation, {
     defaultErrorCode: 'common.unexpected',
     handle: async (ctx, input) => {
-      const { store, locatorDeps } = await withDeps(ctx)
+      const { store, locatorDeps } = await withDeps(ctx, 'read')
       return await listNodesForNodeControl({ store, locatorDeps, input })
     },
   })
@@ -285,7 +311,7 @@ export function registerNodeControlHandlers(
     handle: async (ctx, input) =>
       queued(mutationQueue, async () => {
         ctx.assertActive?.()
-        const { store, locatorDeps, runtime } = await withDeps(ctx)
+        const { store, locatorDeps, runtime } = await withDeps(ctx, { write: 'node.create' })
         const created = await createNodeForNodeControl({
           store,
           locatorDeps,
@@ -330,20 +356,25 @@ export function registerNodeControlHandlers(
     defaultErrorCode: 'common.unexpected',
     handle: async (ctx, input) =>
       queued(mutationQueue, async () => {
-        const runtime = createRuntimeDeps(
-          controlSurface,
-          ctx,
-          deps.closeWebsiteNode,
-          deps.closePluginNode,
-          admission,
-          deps.killExactSession,
-        )
+        const runtime = {
+          ...createRuntimeDeps(
+            controlSurface,
+            ctx,
+            deps.closeWebsiteNode,
+            deps.closePluginNode,
+            admission,
+            deps.killExactSession,
+          ),
+          cleanupManagedSession: deps.cleanupManagedSession,
+        }
+        const store = {
+          ...toNodeControlStateStore(await deps.getPersistenceStore()),
+          observeTerminalRun: deps.terminalRuns?.observe,
+        }
         return await deleteNodeForNodeControl({
-          store: {
-            ...toNodeControlStateStore(await deps.getPersistenceStore()),
-            observeTerminalRun: deps.terminalRuns?.observe,
-          },
+          store,
           runtime,
+          mayEndSession: grantMayEndSession(ctx, store),
           input,
           callerNodeId:
             ctx.requestAuth?.kind === 'session-grant' ? ctx.requestAuth.grant.nodeId : null,
@@ -372,7 +403,7 @@ export function registerNodeControlHandlers(
         navigateWebsiteForNodeControl({
           store: await readStore(),
           input,
-          dispatch: websiteIntents.dispatch,
+          dispatch: intent => websiteIntents.dispatch(intent, windowIntentCaller(ctx)),
           now: ctx.now(),
           assertActive: ctx.assertActive,
         }),
@@ -384,7 +415,7 @@ export function registerNodeControlHandlers(
       controlWebsiteForNodeControl({
         store: await readStore(),
         input,
-        dispatch: websiteIntents.dispatch,
+        dispatch: intent => websiteIntents.dispatch(intent, windowIntentCaller(ctx)),
         now: ctx.now(),
         assertActive: ctx.assertActive,
       }),
@@ -394,7 +425,9 @@ export function registerNodeControlHandlers(
     handle: async (ctx, input) => {
       const persistenceStore = await deps.getPersistenceStore()
       const store = toNodeControlStateStore(persistenceStore)
-      const locatorDeps = createLocatorDeps(controlSurface, deps.topology, ctx)
+      const locatorDeps = createLocatorDeps(controlSurface, deps.topology, ctx, {
+        write: 'canvas.focus',
+      })
       const resolved = await resolveCanvasFocusTargetForNodeControl({
         store,
         locatorDeps,

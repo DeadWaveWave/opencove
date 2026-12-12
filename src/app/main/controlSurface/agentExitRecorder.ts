@@ -11,7 +11,7 @@ type PendingExit = AgentSessionExitRecord & { expiresAt: number; logged: boolean
 
 export type AgentExitRecorder = {
   /** A PTY exit seen by this Worker. Never throws and never blocks the PTY runtime. */
-  observe: (event: { sessionId: string; exitCode: number }) => void
+  observe: (event: { sessionId: string; exitCode: number; stopped?: boolean }) => void
   /** Retries pending exits whose session a committed state now binds to a node. */
   reconcile: (state: {
     workspaces: readonly { nodes: readonly { sessionId?: string | null }[] }[]
@@ -112,11 +112,16 @@ export function createAgentExitRecorder(options: {
   }
 
   return {
-    observe: ({ sessionId, exitCode }) => {
+    observe: ({ sessionId, exitCode, stopped }) => {
       if (closed || sessionId === '') {
         return
       }
-      queue.push({ sessionId, exitCode, endedAt: options.now().toISOString() })
+      queue.push({
+        sessionId,
+        exitCode,
+        endedAt: options.now().toISOString(),
+        ...(stopped ? { stopped: true } : {}),
+      })
       schedule()
     },
     reconcile: state => {
@@ -136,6 +141,7 @@ export function createAgentExitRecorder(options: {
             sessionId: entry.sessionId,
             exitCode: entry.exitCode,
             endedAt: entry.endedAt,
+            ...(entry.stopped ? { stopped: true } : {}),
           })
           requeued = true
         }

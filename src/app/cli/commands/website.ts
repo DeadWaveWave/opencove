@@ -59,8 +59,8 @@ export const websiteCommands = [
   defineCommand({
     ...nodeList,
     path: ['website', 'list'],
-    summary: 'List the website nodes on the canvas',
-    description: `Lists website nodes, one compact row each: id, title, space (name), url, and pinned when true. ${FULL_ROWS_HELP}`,
+    summary: 'List website nodes with their addresses',
+    description: `One row per website: id, title, space, url, pinned. ${FULL_ROWS_HELP}`,
     options: listOptions,
     buildInput: args =>
       nodeList.buildInput!({ ...args, options: { ...args.options, kind: 'website' } }),
@@ -82,12 +82,16 @@ export const websiteCommands = [
         ? { ...listed, nodes: rows }
         : compactList('website', 'nodes', listed, rows)
     },
-    examples: ['opencove website list', 'opencove website list --project @self -o table'],
+    examples: [
+      'opencove website list',
+      'opencove website list --project @self',
+      'opencove website list --fields id,title',
+      'opencove website list -o table',
+    ],
   }),
   kindGetCommand('website', {
-    summary: 'Get a website node with its address and session',
-    description:
-      'Same as node get, for websites only: data.url, data.pinned, data.sessionMode and data.profileId. The address is the one saved on the node; a page that is still loading may show another.',
+    summary: 'Read one website node: saved address, pin and session',
+    description: 'node get for one website. A page still loading may show another address.',
     examples: [
       'opencove website get Preview',
       'opencove website get node-123 --fields node.data.url',
@@ -95,8 +99,7 @@ export const websiteCommands = [
   }),
   kindUpdateCommand('website', {
     summary: "Change a website node's title, address or pin",
-    description:
-      'Same as node update, for one website; website navigate also loads the address in open windows.',
+    description: 'node update for one website; website navigate also loads the page.',
     examples: [
       'opencove website update Preview --url http://localhost:5173/',
       'opencove website update node-123 --no-pinned',
@@ -104,19 +107,19 @@ export const websiteCommands = [
   }),
   defineCommand({
     path: ['website', 'navigate'],
-    summary: 'Open an address in a website node',
+    summary: 'Save an address on a website node and load it in every window showing it',
     description:
-      'Saves the address on the node, then every OpenCove window showing the page loads it, even when the saved address did not change. applied counts the windows that did. With applied 0 the address is still saved and loads when the node is next shown (warning no_live_view). A bare host gets https://.',
+      'applied counts the windows that loaded it; with 0 the address still loads when the node is next shown (warning no_live_view). A bare host gets https://.',
     connect: true,
     mutation: true,
     operation: 'website.navigate',
     requireOperationDiscovery: true,
     positionals: [{ name: 'url', required: true }],
-    options: { node: nodeOption('Select the website node') },
+    options: { node: nodeOption('Target website') },
     buildInput: ({ options: o, positionals }) => ({ nodeId: o.node, url: positionals[0] }),
     render: liveViewOutput,
     examples: [
-      'opencove website navigate --node "Preview" http://localhost:5173/',
+      'opencove website navigate Preview http://localhost:5173/',
       'opencove website navigate --node node-123 https://example.com/docs',
     ],
   }),
@@ -124,17 +127,14 @@ export const websiteCommands = [
     defineCommand({
       path: ['website', action],
       summary: controlSummaries[action],
-      description: `Every OpenCove window showing the page applies it; applied counts them. The saved address does not change. Fails with website.no_live_view (exit 1, nothing changed) when no window shows the page. Warning live_view_outcome_unknown: a window took it but did not report.`,
+      description: `Needs an OpenCove window showing the page (else website.no_live_view, exit 1); applied counts the windows. The saved address stays.`,
       connect: true,
       operation: 'website.control',
       requireOperationDiscovery: true,
-      options: { node: nodeOption('Select the website node') },
+      options: { node: nodeOption('Target website') },
       buildInput: ({ options: o }) => ({ nodeId: o.node, action }),
       render: liveViewOutput,
-      examples: [
-        `opencove website ${action} --node "Preview"`,
-        `opencove website ${action} --node node-123 --space "Review"`,
-      ],
+      examples: [`opencove website ${action} Preview`, `opencove website ${action} node-123`],
     }),
   ),
 ]

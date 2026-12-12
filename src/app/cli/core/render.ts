@@ -2,7 +2,7 @@ import type { RenderSpec } from './command'
 import { limitOutput } from './listOutput'
 import { usage } from './errors'
 import { hasPath, outputPaths, project } from './projection'
-import { aliasNote } from './fieldAliases'
+import { aliasNote, contentField, rowFieldPath } from './fieldAliases'
 
 function ownValue<T>(dictionary: Record<string, T> | undefined, key: string): T | undefined {
   return dictionary && Object.hasOwn(dictionary, key) ? dictionary[key] : undefined
@@ -61,7 +61,8 @@ function selectedFields(options: Record<string, unknown>, spec: RenderSpec): str
   }
   const keys = requested.map(key => {
     const itemKey = spec.listKey ?? spec.itemKey
-    return itemKey && key.startsWith(itemKey + '.') ? key.slice(itemKey.length + 1) : key
+    const relative = itemKey && key.startsWith(itemKey + '.') ? key.slice(itemKey.length + 1) : key
+    return contentField(relative, spec.fields!)
   })
   const unknown = keys.filter(key => !spec.fields!.includes(key))
   if (unknown.length) {
@@ -138,10 +139,12 @@ export function render(value: unknown, options: Record<string, unknown>, spec: R
     const envelopeFields = new Set(spec.projectedEnvelopeFields ?? [])
     const envelopeKeys = keys.filter(key => envelopeFields.has(key))
     const itemKeys = keys.filter(key => !envelopeFields.has(key))
+    // Node rows answer a field they lack with their own data.<field> (a task's status).
+    const declared = !spec.rawPaths && ['node', 'nodes'].includes(itemKey ?? '') ? spec.fields : []
     const projected = rows.map(row =>
       project(
         row,
-        itemKeys.map(key => key.split('.')),
+        itemKeys.map(key => rowFieldPath(row, key, declared ?? []).split('.')),
       ),
     )
     const narrowed = isList ? projected : projected[0]

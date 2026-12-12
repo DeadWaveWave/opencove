@@ -10,6 +10,7 @@ import { findNodeForNodeControl } from './nodeDtos'
 import type { NodeControlNode } from './nodeControlState'
 import type { NodeControlAppState } from './nodeControlState'
 import {
+  assertCallerProject,
   resolveSpaceLocatorForNodeControl,
   type ResolvedSpaceForNodeControl,
   type SpaceLocatorResolverDeps,
@@ -21,7 +22,21 @@ export type ResolvedNodeCreationTarget = Omit<ResolvedSpaceForNodeControl, 'spac
   referenceSpaceId?: string | null
 }
 
+/**
+ * Where a node.create lands. Its project is checked against the caller whatever shape the request
+ * has (a Space locator, a near reference or a bare project), before anything is created.
+ */
 export async function resolveNodeCreationTarget(
+  state: NodeControlAppState,
+  deps: SpaceLocatorResolverDeps,
+  input: CreateNodeInput,
+): Promise<ResolvedNodeCreationTarget> {
+  const resolved = await resolveTarget(state, deps, input)
+  assertCallerProject(resolved.workspace.id, deps.caller)
+  return resolved
+}
+
+async function resolveTarget(
   state: NodeControlAppState,
   deps: SpaceLocatorResolverDeps,
   input: CreateNodeInput,
@@ -49,7 +64,7 @@ export async function resolveNodeCreationTarget(
       (input.near.target === 'reference-container' && reference.spaceId
         ? { kind: 'spaceId' as const, spaceId: reference.spaceId }
         : null)
-    const resolved = await resolveNodeCreationTarget(state, deps, {
+    const resolved = await resolveTarget(state, deps, {
       ...input,
       near: undefined,
       projectId: reference.workspace.id,

@@ -1,5 +1,7 @@
 import { defineCommand, type CommandContext } from '../core/command'
 import { CliError, usage } from '../core/errors'
+import { setOption } from '../core/selectorMisses'
+import { shellWord } from '../core/shellWord'
 import { buildTree, treeText, type TreeInput, type TreeResult } from './treeModel'
 import type { AgentRunSnapshot } from '../../../shared/contracts/dto/agentRunState'
 import type {
@@ -23,7 +25,31 @@ const spaceFields = [
   'nodes',
 ]
 
-export async function chooseProject(ctx: CommandContext, projects: ListProjectsResult['projects']) {
+/**
+ * The project ID a one-project read sends (space list, worktree list): --project (inside OpenCove
+ * it defaults to the caller's), else chooseProject. Never left to the Worker's "active" project.
+ */
+export async function projectForRead(ctx: CommandContext, name: string): Promise<string> {
+  if (ctx.options.project !== undefined) {
+    return String(ctx.options.project)
+  }
+  const { projects } = (await ctx.invoke('project.list', null)) as ListProjectsResult
+  return (await chooseProject(ctx, projects, name)).id
+}
+
+/** At most this many per-project commands in the "several projects" refusal. */
+const PROJECT_CHOICES = 5
+
+/**
+ * The project a whole-project read works on: --project, the project of --space, or the only one.
+ * With several projects and none implied, the refusal names the command and offers the caller's
+ * own command with --project for each project.
+ */
+export async function chooseProject(
+  ctx: CommandContext,
+  projects: ListProjectsResult['projects'],
+  name: string,
+) {
   let projectId = ctx.options.project as string | undefined
   if (projectId === undefined && ctx.options.space !== undefined) {
     projectId = ((await ctx.invoke('space.get', { spaceId: ctx.options.space })) as GetSpaceResult)
@@ -37,12 +63,22 @@ export async function chooseProject(ctx: CommandContext, projects: ListProjectsR
       ? new CliError(
           'cli.ambiguous',
           6,
-          'tree needs --project because several projects exist and no project is implied. Nothing was changed.',
+          `${name} needs --project because several projects exist and no project is implied. Nothing was changed.`,
           'Repeat the command with --project and one of the candidates.',
-          { candidates: projects.map(({ id, name }) => ({ id, kind: 'project', name })) },
+          {
+            candidates: projects.map(project => ({
+              id: project.id,
+              kind: 'project',
+              name: project.name,
+            })),
+          },
           undefined,
           [
-            ...projects.slice(0, 2).map(({ id }) => `opencove tree --project ${id}`),
+            ...projects.slice(0, PROJECT_CHOICES).map(({ id }) => {
+              const words = [...(ctx.argv ?? [name])]
+              setOption(words, 'project', id)
+              return ['opencove', ...words.map(shellWord)].join(' ')
+            }),
             'opencove project list',
           ],
         )
@@ -87,14 +123,14 @@ export const treeCommand = defineCommand({
   path: ['tree'],
   summary: 'Show every Space and node of a project as one tree',
   description:
-    'The cheapest way to orient yourself: the project, its Spaces (nested Spaces indented), each Space\'s nodes in reading order, then the root canvas. IDs are prefixes you can paste back as selectors; "← you" marks your own node. Inside OpenCove the project is yours; outside, --project is required when several exist. --space shows one Space and its child Spaces; --depth 1 shows Spaces with node counts only. Read-only. With more than 60 rows the text shows one count line per Space; --full lists every node. Use -o json for full IDs and frames.',
+    'The cheapest way to orient yourself: Spaces (nested ones indented) with their nodes in reading order, then the root canvas; "← you" marks your node and the ID prefixes work as selectors. Over 60 rows a Space shows one count line instead (--full lists every node). -o json has full IDs and frames.',
   connect: true,
   options: {
     project: {
       type: 'string',
       selector: 'project',
       valueName: 'selector',
-      description: 'Project to show; defaults to yours inside OpenCove',
+      description: 'Project to show',
       // An explicit --space names its own project; your project must not hide it.
       defaultSelfUnless: ['space'],
     },
@@ -107,12 +143,12 @@ export const treeCommand = defineCommand({
     },
     full: {
       type: 'boolean',
-      description: 'List every node even when the tree has more than 60 rows',
+      description: 'List every node, also over 60 rows',
     },
     depth: {
       type: 'number',
       valueName: 'n',
-      description: 'Levels to show below the project; 1 lists Spaces with node counts only',
+      description: 'Levels below the project; 1 = Spaces with node counts',
     },
   },
   validateBeforeConnect: ({ options }) => {
@@ -141,12 +177,12 @@ export const treeCommand = defineCommand({
   examples: [
     'opencove tree',
     'opencove tree --depth 1',
-    'opencove tree --space "Review"',
-    'opencove tree --project "Lab" -o json',
+    'opencove tree --space Review',
+    'opencove tree -o json',
   ],
   async execute(ctx): Promise<TreeResult> {
     const projects = ((await ctx.invoke('project.list', null)) as ListProjectsResult).projects
-    const project = await chooseProject(ctx, projects)
+    const project = await chooseProject(ctx, projects, 'tree')
     const inside = ctx.io.env.OPENCOVE_ENV === '1' || ctx.selfSelected === true
     const [spaces, nodes, agents, identity] = await Promise.all([
       ctx.invoke('space.list', { projectId: project.id }) as Promise<ListSpacesResult>,

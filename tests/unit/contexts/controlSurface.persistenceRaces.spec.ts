@@ -143,6 +143,7 @@ describe('control surface full-state mutation races', () => {
     const created = await createNodeForNodeControl({
       store: f.store,
       locatorDeps: {
+        caller: { operationId: 'node.create', authority: null },
         listEndpoints: async () => [],
         listMounts: async () => [],
         listWorktreesForMount: async () => [],

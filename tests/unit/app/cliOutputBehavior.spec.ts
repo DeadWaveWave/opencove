@@ -201,7 +201,8 @@ it('declares table support in the help of exactly the commands that have it', as
 })
 it('fills space table projectId from the envelope', async () => {
   const f = fixture({ projectId: 'p', spaces: [{ id: 's', name: 'Main' }] })
-  expect(await run(['space', 'list', '-o', 'table'], f.io)).toBe(0)
+  // Outside OpenCove a project is named (or resolved first): cliProjectListsOutside.spec.ts.
+  expect(await run(['space', 'list', '--project', 'p', '-o', 'table'], f.io)).toBe(0)
   expect(f.out()).toBe('ID  NAME  PROJECTID\ns   Main  p\n')
 })
 it.each([

@@ -12,8 +12,7 @@ export const filesystemCommands = (
   defineCommand({
     path: ['fs', name],
     summary,
-    description:
-      'File access is limited to approved roots. Run "opencove mount list --project <id>" to see approved root URIs; select a mount with --mount when needed.',
+    description: 'Only inside approved roots; mount list shows their URIs.',
     connect: true,
     render:
       name === 'ls'
@@ -46,7 +45,7 @@ export const filesystemCommands = (
     operationAliases: [mountedOperation],
     selectOperation: ({ options }) => (options.mount === undefined ? operation : mountedOperation),
     options: {
-      uri: option('Select the absolute file:// URI of the file or directory', 'uri', true),
+      uri: option('Absolute file:// URI', 'uri', true),
       mount: option('Resolve the URI within this mount', 'id'),
       ...(name === 'write'
         ? {

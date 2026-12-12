@@ -7,7 +7,7 @@ import type {
 import type { GetSessionPresentationSnapshotResult } from '../../../shared/contracts/dto/controlSurface'
 import type { CommandContext } from '../core/command'
 import { CliError } from '../core/errors'
-import { replayScreen } from '../core/screenReplay'
+import { replayOutput } from '../core/screenReplay'
 
 export type TerminalNode = CanvasNodeDetailDto & { terminal: TerminalRunDto }
 
@@ -70,19 +70,26 @@ export async function readTerminalNode(
   return asTerminalNode(node)
 }
 
-// Saved output has no recorded geometry; a wide grid keeps its lines unwrapped.
+// Saved output has no recorded geometry; any grid reads the same, since wrapped rows are joined.
 const SAVED_OUTPUT_GRID = { cols: 400, rows: 200, bufferKind: 'normal' as const }
 const MAX_HISTORY_LINES = 5000
 
+/** The lines a terminal printed, and whether they fill the history (older lines scrolled away). */
+function outputLines(snapshot: Parameters<typeof replayOutput>[0], history: boolean) {
+  const { lines, rows } = replayOutput(snapshot, history ? MAX_HISTORY_LINES : 0)
+  return { lines, full: history && rows >= MAX_HISTORY_LINES }
+}
+
 /**
- * Rendered lines of the terminal: the live (or just-exited) screen this Worker holds, else the
- * output saved for the node, which survives a Worker restart.
+ * The lines the terminal printed (a line wider than the window is one line, not one per row): the
+ * live (or just-exited) screen this Worker holds, else the output saved for the node, which
+ * survives a Worker restart.
  */
 export async function readTerminalLines(
   ctx: Pick<CommandContext, 'invoke'>,
   node: TerminalNode,
   history: boolean,
-): Promise<{ source: 'live' | 'saved' | 'none'; lines: string[] }> {
+): Promise<{ source: 'live' | 'saved' | 'none'; lines: string[]; full: boolean }> {
   const sessionId = node.terminal.sessionId
   if (sessionId) {
     try {
@@ -91,7 +98,7 @@ export async function readTerminalLines(
         { sessionId },
         { fresh: true, timeoutMs: 20_000 },
       )) as GetSessionPresentationSnapshotResult
-      return { source: 'live', lines: replayScreen(snapshot, history ? MAX_HISTORY_LINES : 0) }
+      return { source: 'live', ...outputLines(snapshot, history) }
     } catch (error) {
       // The Worker no longer holds the session (restart, retired); fall back to saved output.
       if (!(error instanceof CliError) || error.exitCode !== 1) {
@@ -105,13 +112,12 @@ export async function readTerminalLines(
     { fresh: true, timeoutMs: 20_000 },
   )) as string | null
   if (!saved) {
-    return { source: 'none', lines: [] }
+    return { source: 'none', lines: [], full: false }
   }
-  const lines = replayScreen(
-    { ...SAVED_OUTPUT_GRID, serializedScreen: saved },
-    history ? MAX_HISTORY_LINES : 0,
-  )
-  return { source: 'saved', lines }
+  return {
+    source: 'saved',
+    ...outputLines({ ...SAVED_OUTPUT_GRID, serializedScreen: saved }, history),
+  }
 }
 
 const OUTPUT_TAIL_LINES = 20
@@ -174,7 +180,7 @@ const WHOLE_OUTPUT: OutputBaseline = { count: 0, last: undefined }
  * The lines printed after the baseline was taken. The history is capped, so once it is full the
  * baseline's last line is found again by content; a rewritten last line counts as new output.
  */
-function linesAfter(lines: string[], baseline: OutputBaseline): string[] {
+function linesAfter(lines: string[], baseline: OutputBaseline, full: boolean): string[] {
   const { count, last } = baseline
   if (count === 0 || lines.length < count) {
     return lines
@@ -182,7 +188,7 @@ function linesAfter(lines: string[], baseline: OutputBaseline): string[] {
   if (lines[count - 1] === last) {
     return lines.slice(count)
   }
-  if (lines.length < MAX_HISTORY_LINES) {
+  if (!full) {
     return lines.slice(count - 1)
   }
   return lines.slice(lines.lastIndexOf(last as string) + 1)
@@ -207,10 +213,19 @@ export async function waitForTerminal(
     timeoutMs: number
     resumeCommand: string
     wholeOutput?: boolean
+    /** Say first how to continue the wait: for a command that also started what it waits for. */
+    announce?: boolean
   },
 ) {
   const deadline = Date.now() + options.timeoutMs
   const heldSessionId = start.terminal.sessionId
+  if (options.announce && start.terminal.state === 'running') {
+    // Printed before the wait, so a caller whose own time limit ends it still knows how to go on
+    // without running the command a second time.
+    ctx.io.stderr.write(
+      `Waiting for terminal ${start.id}. If interrupted, continue with: ${options.resumeCommand} (the command keeps running; do not run it again).\n`,
+    )
+  }
   let node = start
   let interval = POLL_MIN_MS
   let unreachableSince: number | null = null
@@ -250,8 +265,9 @@ export async function waitForTerminal(
     }
     if (options.until.kind === 'output') {
       let lines: string[] | null = null
+      let full = false
       try {
-        lines = (await readTerminalLines(ctx, node, true)).lines
+        ;({ lines, full } = await readTerminalLines(ctx, node, true))
         unreachableSince = null
       } catch (error) {
         unreachable(error)
@@ -263,6 +279,7 @@ export async function waitForTerminal(
         const matched = linesAfter(
           lines,
           baseline ?? { count: lines.length, last: lines.at(-1) },
+          full,
         ).find(line => pattern.test(line))
         if (matched !== undefined) {
           return { ...terminalResult(node), matched }

@@ -143,12 +143,12 @@ export interface Command {
 }
 /**
  * A node selector that must name one kind resolves names among that kind only: --task a task,
- * --agent an agent window (or a terminal that hosts one), and --node of the agent, terminal and
- * website nouns and of note append a node of that noun.
+ * --agent an agent window (or a terminal that hosts one), and --node of the task, agent, terminal,
+ * website and note nouns (and of note append) a node of that noun.
  */
 function nodeSelectorKinds(path: readonly string[], key: string): readonly string[] | undefined {
   const noun = key === 'node' ? (path.join(' ') === 'note append' ? 'note' : path[0]) : key
-  return noun === 'task' && key === 'task'
+  return noun === 'task'
     ? ['task']
     : noun === 'agent'
       ? ['agent', 'terminal']
@@ -174,7 +174,7 @@ export function defineCommand(command: Command): Command {
     options.space = {
       type: 'string',
       valueName: 'selector',
-      description: 'Only match nodes in this Space, even by full ID',
+      description: 'Only match in this Space',
       defaultSelf: false,
     }
   }
@@ -198,7 +198,7 @@ export function defineCommand(command: Command): Command {
     options.project = {
       type: 'string',
       valueName: 'id',
-      description: 'Narrow target lookup to a project',
+      description: 'Look up in this project',
       selector: 'project',
     }
   }

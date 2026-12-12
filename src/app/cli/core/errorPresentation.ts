@@ -1,4 +1,6 @@
 import type { CliError } from './errors'
+import type { ShellFlavour } from '../../../shared/utils/shellCommand'
+import { renderNextIn } from './shellFlavour'
 
 /** Closed allowlist: a code alone, an absent reason or a new reason never permits retry. */
 const retryableReasons: Readonly<Record<string, readonly string[]>> = {
@@ -47,9 +49,13 @@ function stringList(value: unknown): string[] {
 /**
  * What an error says once: Worker-suggested commands (details.next) become the top-level next,
  * a hint already contained in the message is dropped, details that repeat the message, hint or
- * next are dropped, and empty details are omitted.
+ * next are dropped, and empty details are omitted. Every `next` (also inside details) is rendered
+ * for the caller's shell here, the one place an error's commands leave the process.
  */
-export function presentedError(error: CliError): {
+export function presentedError(
+  error: CliError,
+  flavour: ShellFlavour = 'posix',
+): {
   hint?: string
   next?: string[]
   details?: unknown
@@ -82,11 +88,14 @@ export function presentedError(error: CliError): {
     }
     details = Object.keys(rest).length ? rest : undefined
   }
-  return {
-    ...(hint ? { hint } : {}),
-    ...(next.length ? { next } : {}),
-    ...(details !== undefined ? { details } : {}),
-  }
+  return renderNextIn(
+    {
+      ...(hint ? { hint } : {}),
+      ...(next.length ? { next } : {}),
+      ...(details !== undefined ? { details } : {}),
+    },
+    flavour,
+  )
 }
 
 export function errorCandidates(error: CliError): unknown[] | undefined {

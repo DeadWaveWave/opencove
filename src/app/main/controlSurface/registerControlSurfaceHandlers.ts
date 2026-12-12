@@ -51,6 +51,8 @@ import { readSshConfigHosts } from './topology/sshConfigReader'
 import type { AgentProviderRegistry } from '../../../contexts/agent/application/services/AgentProviderRegistry'
 import type { TerminalAgentActivityEnvironmentService } from '../../../contexts/agent/infrastructure/terminal-activity/TerminalAgentActivityEnvironmentService'
 import { createStateRootApprover } from '../../../platform/persistence/sqlite/stateRootApproval'
+import { installGrantTargetGuard } from './grantTargetGuard'
+import { toNodeControlStateStore } from './handlers/nodeControlStateStore'
 
 export function registerControlSurfaceHandlers(
   controlSurface: ControlSurface,
@@ -216,8 +218,13 @@ export function registerControlSurfaceHandlers(
     getPersistenceStore: deps.getPersistenceStore,
     ptyStreamHub: deps.ptyStreamHub,
   })
+  installGrantTargetGuard(controlSurface, async () => ({
+    ...toNodeControlStateStore(await deps.getPersistenceStore()),
+    observeTerminalRun: terminalRuns.observe,
+  }))
   registerNodeControlHandlers(controlSurface, {
     terminalRuns,
+    cleanupManagedSession: deps.cleanupUnreferencedSession,
     killExactSession: id => deps.ptyRuntime.kill(id),
     agentSpawnRuntime: deps.agentSpawnRuntime
       ? { ...deps.agentSpawnRuntime, isSessionActive: id => deps.ptyStreamHub.isSessionActive(id) }
@@ -229,6 +236,7 @@ export function registerControlSurfaceHandlers(
     closePluginNode: nodeId => deps.plugins.closeNodeViews(nodeId),
   })
   registerSpaceLifecycleHandlers(controlSurface, {
+    terminalRuns,
     getPersistenceStore: deps.getPersistenceStore,
     approvedWorkspaces: deps.approvedWorkspaces,
     killExactSession: id => deps.ptyRuntime.kill(id),

@@ -121,15 +121,15 @@ it('prints a notice and still exits 0 when the runtime cleanup could not be conf
   )
 })
 
-it('refuses a terminal with the node delete hint and deletes nothing', async () => {
+it('refuses a terminal, names terminal stop then node delete, and changes nothing', async () => {
   const f = fixture('terminal')
   expect(await run(stop, f.io)).toBe(1)
   expect(f.out()).toBe('')
   expect(f.error()).toMatchObject({
     code: 'node.unsupported_operation',
-    message: expect.stringContaining('terminal'),
-    hint: 'To close it anyway, delete the node.',
-    next: [`opencove node delete --node ${node.id}`],
+    message: expect.stringMatching(/terminal.*Nothing was changed\.$/),
+    hint: 'The first next command ends its process and keeps the window; the second removes the window.',
+    next: [`opencove terminal stop --node ${node.id}`, `opencove node delete --node ${node.id}`],
   })
   expect(f.requests.some(r => ['node.delete', 'session.stopNode'].includes(r.id))).toBe(false)
 })

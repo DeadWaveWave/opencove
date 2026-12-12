@@ -28,6 +28,7 @@ export type {
 } from './nodeControl/nodeControlState'
 export { findNodeForNodeControl } from './nodeControl/nodeDtos'
 export { isSelfOrRecordedDescendant } from './nodeLineage/nodeDescendants'
+export { ownsNodeSession, sessionMayBeLive } from './nodeControl/nodeSessionLive'
 export { recordAgentSessionExits, type AgentSessionExitRecord } from './nodeControl/nodeSessionExit'
 export {
   recordTerminalGeometries,

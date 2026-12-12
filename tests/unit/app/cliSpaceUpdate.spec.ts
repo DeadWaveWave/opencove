@@ -168,3 +168,26 @@ it('says that a space grows by itself when nodes are added', async () => {
   expect(await run(['space', 'update', '--help'], f.io)).toBe(0)
   expect(f.out()).toContain('grows by itself')
 })
+
+it('a dry run words its notices as what would happen', async () => {
+  const f = fixture()
+  const errors: string[] = []
+  f.io.stderr.write = text => {
+    errors.push(text)
+  }
+  f.values['space.update'] = {
+    ...value,
+    dryRun: true,
+    appliedFrame: value.rect,
+    frameAdjusted: true,
+    grown: { left: 76 },
+    growLimitedBy: [{ side: 'left', kind: 'space', name: 'Main' }],
+  }
+  expect(
+    await run(['space', 'update', '--space', '@self', '--width', '1', '--dry-run'], f.io),
+  ).toBe(0)
+  expect(errors.join('')).toBe(
+    `Notice: dry run; the space frame would be adjusted to ${JSON.stringify(value.rect)}. Nothing was changed.\n` +
+      'Notice: dry run; --grow would be limited and would grow left 76 (space "Main"). Nothing was changed.\n',
+  )
+})

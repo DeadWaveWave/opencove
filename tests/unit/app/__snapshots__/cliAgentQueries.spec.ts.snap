@@ -4,14 +4,14 @@ exports[`agent  help is offline and complete 1`] = `
 "Usage: opencove agent <command> [options]
 
 Commands:
-  list             List live agent run states and node titles
-  get              Inspect an agent run-state snapshot with its node title
+  list             List running agents with their work state
+  get              Read one agent's work state, current turn and title
   prompt           Send a prompt to an agent window OpenCove launched
   wait             Wait until agents reach a state or finish a turn
-  read             Read an agent reply or inspect its current terminal screen
-  stop             Close an agent window
-  restart          Restart an agent's session, as Reload session in its header does
-  delivery         Check retained delivery evidence; never resends input
+  read             Read an agent's reply, or its terminal screen
+  stop             Close agent windows; their sessions end and are not resumed
+  restart          Restart an agent like Reload session; needs an OpenCove window showing its project
+  delivery         Check whether a prompt was delivered; never resends
   history <clear>  Clear an agent's archived turns
 
 Examples:
@@ -26,18 +26,18 @@ Leaf help: opencove agent <command> --help. More: opencove help selectors | outp
 
 exports[`agent get help is offline and complete 1`] = `
 "Usage: opencove agent get --node <selector> [options]
-Inspect an agent run-state snapshot with its node title
+Read one agent's work state, current turn and title
 
 Examples:
-  opencove agent get --node "Reviewer" --pretty
-  opencove agent get --node @self --fields state,quality,turn
+  opencove agent get Reviewer
+  opencove agent get --node node-123 --fields state,turn,lastEndedTurn
 
 Options:
-  --node <selector>     Select a canvas node by its ID (required)
-  --space <selector>    Only match nodes in this Space, even by full ID
-  --project <selector>  Narrow target lookup to a project
+  --node <selector>     Target node (required)
+  --space <selector>    Only match in this Space
+  --project <selector>  Look up in this project
 
-Returns the Worker snapshot plus title and taskNodeId (reverse task-owned link, null if absent/ambiguous), including observed agents inside terminal nodes. A node without registered run state fails with agent.not_found (exit 1); use node get to inspect a terminal/note, or start/resume an agent window. State is runtime evidence, independent of persisted node status. Unknown/degraded is never ready. lastEndedTurn identifies the most recent ended turn with {id, outcome, endedAt} (epoch milliseconds), or null before any end in this incarnation. It persists while the next turn runs and resets on replacement/restart. turnOutcome keeps its legacy behavior: set on end (completed, failed, aborted or unknown), usually cleared on the next start; use lastEndedTurn for identity-bound results.
+Also reads an agent running inside a terminal; a node without run state is agent.not_found (exit 1). unknown or degraded is never ready. lastEndedTurn {id, outcome, endedAt} stays while the next turn runs; use it rather than turnOutcome.
 
 Result: {nodeId, title, taskNodeId, spawnedBy, lineageDepth, lineageStatus, sessionId, provider, state, blockedReason, blockedSummary, turn, …}
 
@@ -47,20 +47,24 @@ More: opencove help selectors | output | errors | options
 
 exports[`agent list help is offline and complete 1`] = `
 "Usage: opencove agent list [options]
-List live agent run states and node titles
+List running agents with their work state
 
 Examples:
+  opencove agent list
+  opencove agent list --state waiting
+  opencove agent list --fields nodeId,title,state
   opencove agent list -o table
-  opencove agent list --space "Review" --state waiting --fields nodeId,title,state,blockedReason
 
 Options:
-  --space <selector>        Select a space by its ID (default: @self)
-  --spawned-by <selector>   Filter direct children; --project filters results. Creator names use your project, or the selected Space’s project
-  --state <working|waiting|idle|exited|unknown>  Filter the authoritative run state
+  --space <selector>        Target Space (default: @self)
+  --spawned-by <selector>   Only nodes this node created directly
+  --state <working|waiting|idle|exited|unknown>  Only agents in this work state
   --full                    Show all results (default: first 50)
-  --project <selector>      Narrow target lookup to a project
+  --project <selector>      Look up in this project
 
-Returns {epoch, seq, agents}, one row per live agent session. Exited sessions are excluded by agent.list (so --state exited returns no rows); use agent get or wait for a known exited node. taskNodeId is the task whose linkedAgentNodeId points here (null if absent/ambiguous). Titles come from node metadata; null means unbound or deleted. turn.startedAt is epoch milliseconds, or absent when no turn is active. Scope: your Space; --project @self = whole project. Results name it and count matches elsewhere.
+One row per live agent session; an exited one is not listed (agent get reads it). state is the work state; taskNodeId is the linked task, or null.
+
+Scope: your Space; --project @self = whole project. Results name it and count matches elsewhere.
 
 Result: {epoch, seq, agents[nodeId, title, taskNodeId, spawnedBy, lineageDepth, lineageStatus, sessionId, provider, state, blockedReason, blockedSummary, turn, …]}; -o table, first 50 (--full for all)
 
@@ -70,35 +74,29 @@ More: opencove help selectors | output | errors | options
 
 exports[`agent read help is offline and complete 1`] = `
 "Usage: opencove agent read --node <selector> [options]
-Read an agent reply or inspect its current terminal screen
+Read an agent's reply, or its terminal screen
 
 Examples:
-  opencove agent read --node "Reviewer" --screen
-  opencove agent read --node "Reviewer" --node "Lead"
-  opencove agent read --node "Shell" --scrollback --lines 200
-  opencove agent read --node "Reviewer" --screen --lines 20 -o json
+  opencove agent read --node Reviewer
+  opencove agent read --node node-123 --turn turn-123 -o json
+  opencove agent read --node Reviewer --screen
+  opencove agent read --node Reviewer --node Lead
 
 Options:
-  --node <selector>     Node ID (repeat for up to 10 targets) (required)
-  --last                Read the latest ended turn (default; --turn selects an exact turn)
-  --turn <turnId>       Read exactly this OpenCove turn ID from agent prompt; never falls back
-  --screen              Inspect the current terminal screen as plain text instead of the final message
-  --scrollback          Read retained terminal history and screen (default: 200 lines; maximum: 5000)
-  --lines <n>           Return the last n rendered lines (positive integer; requires --screen or --scrollback)
-  --space <selector>    Only match nodes in this Space, even by full ID
-  --project <selector>  Narrow target lookup to a project
+  --node <selector>     Target node; repeat for up to 10 (required)
+  --last                The latest ended turn (default)
+  --turn <turnId>       Exactly this turn ID from agent prompt
+  --screen              The visible screen as plain text (last 40 lines)
+  --scrollback          Saved history and screen (last 200 lines)
+  --lines <n>           Last n lines, up to 5000 (with --screen or --scrollback)
+  --space <selector>    Only match in this Space
+  --project <selector>  Look up in this project
 
-Read the latest ended reply, or exactly --turn <turnId>. Single-target output defaults to plain text; -o json includes outcome and durability. Exact reads never fall back to another turn or transcript.
+Prints the latest ended reply as text; -o json adds outcome and durability. --turn reads exactly that turn and never falls back. Never resend because a read fails. A closed window’s replies stay readable by full node ID for 30 days (nodeClosed: true).
 
-Loop: prompt → delivery status → wait --turn <turnId> → read --turn <turnId> -o json. Check outcome; never resend because reading fails. Local archived exact reads survive restart. A closed window’s replies stay readable by full node ID, each for 30 days after it was recorded (nodeClosed: true in JSON; a notice on stderr).
+Several --node: a JSON array in input order, one {node, ok, …} each, failures independent. --turn requires one target; --expect-turn is unsupported. --screen and --scrollback strip ANSI and never send input.
 
-Repeat --node for up to 10 targets: always a JSON array in input order, {node, ok, ...reply} or {node, ok:false, error}. Failures are independent. --turn requires one target; --expect-turn is unsupported; --last and screen options apply to all.
-
---screen shows the visible terminal (last 40 lines); --scrollback adds history (last 200; --lines 1–5000). Both strip ANSI and never send input. Screen modes exclude each other and --last/--turn.
-
-deliveryIds are retained correlations, including refused or uncertain attempts, proving neither submission nor consumption: inspect each deliveryId with opencove agent delivery <id>. promptIds are the provider prompt IDs, not delivery IDs.
-
-Exit codes: 0 readable results; otherwise the first failing target’s exit (1 unavailable content; 2 invalid input; 4 authorization refusal). Fallback, correlation, truncation, retention and recovery: opencove skill read.
+Exit codes: 0 readable; else the first failing target’s (1 unavailable). Details: opencove skill read.
 
 Result: {nodeId, sessionId, turnId, promptId, deliveryIds, promptIds, outcome, persisted, memoryOnlyReason, nodeClosed, message, messageKind, truncated, …}
 
@@ -116,23 +114,19 @@ Examples:
   opencove agent wait --node node-123 --node node-456 --until waiting --any --timeout 30s
 
 Options:
-  --node <selector>         Select a canvas node by its ID (required)
-  --until <idle|waiting|exited|turn-end>  Condition to observe (default without --turn: idle)
-  --turn <turnId>           Exact OpenCove turn ID returned by agent prompt
-  --any                     Stop on the first success or waiting/exited observation of an unfulfilled target
-  --all                     Resolve when all selected nodes match (default)
-  --through-waiting         Continue waiting when a target reports waiting
-  --timeout <duration>      Overall wait budget, e.g. 30s, 2m or 20000ms (default: 20s; minimum: 250ms) (wait budget; --request-timeout limits each request)
-  --space <selector>        Only match nodes in this Space, even by full ID
-  --project <selector>      Narrow target lookup to a project
+  --node <selector>         Target node (required)
+  --until <idle|waiting|exited|turn-end>  Condition (default without --turn: idle)
+  --turn <turnId>           Turn ID from agent prompt
+  --any                     Stop at the first target that meets it, waits or exits
+  --all                     Wait until every target meets it (default)
+  --through-waiting         Keep waiting when a target waits for the user
+  --timeout <duration>      How long to wait, e.g. 30s or 2m (default 20s) (wait budget; --request-timeout limits each request)
+  --space <selector>        Only match in this Space
+  --project <selector>      Look up in this project
 
-Wait without sending input. Save turnId: prompt → delivery status → wait --turn <turnId> → read --turn <turnId>. Never resend after timeout.
+Sends no input. Prefer --turn <turnId> from agent prompt: it follows that turn, provider continuations included, and every ended outcome exits 0 (check outcome); turn-end sees only a turn ending after the wait starts. Never resend after a timeout: wait again.
 
---turn selects one exact turn and includes provider continuations. All ended outcomes exit 0; check outcome. --until selects idle, waiting, exited or a future turn-end. Idle requires no active turn and nondegraded evidence. --all remembers fulfilled bindings; a session change resets progress; --any stops on the first success OR waiting/exited observation of an unfulfilled target.
-
-Exit codes: 0 condition met; 1 unavailable history; 2 invalid input; 4 authentication or grant-policy refusal; 10 waiting observed (the agent may need the user — inspect before acting); 11 target exited before the condition was met (a PTY exit that ends the selected turn succeeds with outcome unknown); 124 timeout; 130 interruption. --through-waiting continues when waiting is reported; it does not suppress 11. Resolve in OpenCove, inspect agent read --screen with the same connection options and matching session/turn IDs, then repeat the wait. Prefer --turn: turn-end cannot resume an already observed completion. Details: opencove skill wait.
-
-deliveryIds are retained correlations, including refused or uncertain attempts; membership proves neither submission nor consumption. Records expire 30 minutes after resolving and clear on restart: inspect each deliveryId with opencove agent delivery <id>. promptIds are the provider prompt IDs, not delivery IDs.
+Exit codes: 0 met; 1 history unavailable; 10 waiting (the user must answer in OpenCove; --through-waiting keeps waiting); 11 exited first (an exit that ends the selected turn is 0, outcome unknown); 124 timeout. deliveryIds are correlations, not proof of delivery: agent delivery <id> checks one. Details: opencove skill wait.
 
 Result: {until, mode, agents[nodeId, taskNodeId, sessionId, provider, state, blockedReason, blockedSummary, turn, lastTransitionAt, source, quality, turnOutcome, lastEndedTurn, …]}
 

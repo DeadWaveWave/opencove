@@ -337,7 +337,7 @@ it('retains lineage fields on actual node create and agent get responses', async
     'create',
     'note',
     '--project',
-    projectB,
+    projectA,
     '--root-canvas',
     '--text',
     'Created',

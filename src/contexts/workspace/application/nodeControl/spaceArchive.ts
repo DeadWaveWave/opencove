@@ -13,7 +13,12 @@ import type { NormalizedPersistedSpaceArchiveGitSnapshot } from '../../../../sha
 import { createAppError } from '../../../../shared/errors/appError'
 import { scopePathKey } from '../../../../shared/utils/mountPathScope'
 import { commitNodeMutation } from './nodeMutationCommit'
-import { stopRemovedNodeRuntime } from './nodeControlDelete'
+import { closedNodeSession, stopRemovedNodeRuntime } from './nodeControlDelete'
+import { isNodeSessionLive, sessionMayBeLive } from './nodeSessionLive'
+import {
+  grantTargetRefusal,
+  type EndSessionRule,
+} from '../../../../shared/errors/grantTargetRefusal'
 import {
   replaceNodeControlWorkspace,
   requireNodeControlState,
@@ -170,8 +175,9 @@ function lossMessage(losses: ArchiveSpaceLoss[]): string {
  * session owner; worktrees and branches belong to Git.
  *
  * Order and failure model:
- * 1. Read-only preflight: scope (shared planner), self protection, Git status of worktrees that
- *    would be deleted. Any refusal here, and every dry run, changes nothing.
+ * 1. Read-only preflight: scope (shared planner), the caller's right to end the live sessions in
+ *    scope (a dry run is refused alike), self protection, Git status of worktrees that would be
+ *    deleted. Any refusal here, and every dry run, changes nothing.
  * 2. COMMIT POINT: one CAS write (commitNodeMutation) removes the Spaces and nodes in scope and
  *    appends the archive record together. A conflict replans on the fresh document, re-checking
  *    self protection; if the set of Spaces in scope changed, the archive stops unwritten. Before
@@ -189,6 +195,8 @@ export async function archiveSpace(options: {
   git: SpaceArchiveGitPort
   input: ArchiveSpaceInput
   callerNodeId: string | null
+  /** Whether the caller may end this node's live session; absent means it may. */
+  mayEndSession?: EndSessionRule
   now: Date
   createId: () => string
   assertActive?: () => void
@@ -232,6 +240,13 @@ export async function archiveSpace(options: {
     requiresIncludingSelf: containsSelf(scope.nodes),
     requiresDiscardUncommitted: inspected.wouldLose.length > 0,
   }
+  const isLive = (node: WorkerSpaceArchiveScope['nodes'][number]) =>
+    isNodeSessionLive(node, options.store.observeTerminalRun)
+  // An archive is one write: a session the caller may not end refuses the whole request, and a
+  // dry run answers the same (as node.delete's does).
+  const mayBeLive = (node: WorkerSpaceArchiveScope['nodes'][number]) =>
+    sessionMayBeLive(node, options.store.observeTerminalRun)
+  await assertMayEndSessions(scope.nodes.filter(mayBeLive), options.mayEndSession)
   if (input.dryRun) {
     return {
       // What the real run would do: an archive always removes the Space.
@@ -259,7 +274,7 @@ export async function archiveSpace(options: {
   const committed = await commitNodeMutation({
     store: options.store,
     assertActive: options.assertActive,
-    plan: current => {
+    plan: async current => {
       const target = locate(current, input.spaceId)
       const fresh = resolveWorkerSpaceArchiveScope(target, input.spaceId, worktreeList)
       const sameSpaces =
@@ -274,6 +289,7 @@ export async function archiveSpace(options: {
       if (containsSelf(fresh.nodes) && !input.includingSelf) {
         throw selfError(options.callerNodeId!)
       }
+      await assertMayEndSessions(fresh.nodes.filter(mayBeLive), options.mayEndSession)
       const record = buildWorkerSpaceArchiveRecord({
         spaces: fresh.spaces,
         nodes: fresh.nodes,
@@ -291,16 +307,18 @@ export async function archiveSpace(options: {
           managedNodeIds: fresh.nodes
             .filter(node => options.store.isManagedNode?.(node.id) ?? false)
             .map(node => node.id),
+          liveNodeIds: fresh.nodes.filter(isLive).map(node => node.id),
         },
       }
     },
   })
 
-  const runtimeCleanup = await stopRuntimes(
+  const { runtimeCleanup, cleanupById } = await stopRuntimes(
     options.runtime,
     committed.removed,
     new Set(committed.managedNodeIds),
   )
+  const liveNodeIds = new Set(committed.liveNodeIds)
   if (!runtimeCleanup.ok) {
     warnings.push('runtime_stop_failed')
   }
@@ -324,7 +342,13 @@ export async function archiveSpace(options: {
       title: node.title,
       spaceId: committed.spaces.find(space => space.nodeIds.includes(node.id))!.id,
     })),
-    sessions: sessionSummaries(committed.removed, new Set(committed.managedNodeIds)),
+    sessions: sessionSummaries(committed.removed, new Set(committed.managedNodeIds)).map(row => {
+      const cleanup = cleanupById.get(row.nodeId)
+      // A managed Claude session is kept (see sessionSummaries): it reports no stop.
+      return row.kept || !cleanup
+        ? row
+        : { ...row, session: closedNodeSession(liveNodeIds.has(row.nodeId), cleanup) }
+    }),
     worktrees,
     runtimeCleanup,
     warnings,
@@ -356,7 +380,10 @@ async function stopRuntimes(
   runtime: Runtime,
   nodes: WorkerSpaceArchiveScope['nodes'],
   managedNodeIds: Set<string>,
-): Promise<ArchiveSpaceResult['runtimeCleanup']> {
+): Promise<{
+  runtimeCleanup: ArchiveSpaceResult['runtimeCleanup']
+  cleanupById: Map<string, { attempted: boolean; ok: boolean }>
+}> {
   const results = await Promise.all(
     nodes.map(async node => ({
       id: node.id,
@@ -365,9 +392,26 @@ async function stopRuntimes(
   )
   const failedNodeIds = results.filter(result => !result.ok).map(result => result.id)
   return {
-    attempted: results.some(result => result.attempted),
-    ok: failedNodeIds.length === 0,
-    failedNodeIds,
+    runtimeCleanup: {
+      attempted: results.some(result => result.attempted),
+      ok: failedNodeIds.length === 0,
+      failedNodeIds,
+    },
+    cleanupById: new Map(results.map(result => [result.id, result])),
+  }
+}
+
+async function assertMayEndSessions(
+  liveNodes: WorkerSpaceArchiveScope['nodes'],
+  mayEndSession: EndSessionRule | undefined,
+): Promise<void> {
+  if (!mayEndSession) {
+    return
+  }
+  const allowed = await Promise.all(liveNodes.map(node => mayEndSession.allows(node.id)))
+  const refused = liveNodes.filter((_node, index) => !allowed[index]).map(node => node.id)
+  if (refused.length > 0) {
+    throw grantTargetRefusal(mayEndSession.refusal, 'space.archive', { nodeIds: refused })
   }
 }
 

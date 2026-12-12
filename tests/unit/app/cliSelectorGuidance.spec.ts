@@ -90,7 +90,10 @@ it.each([
     expect(f.error()).toMatchObject({
       code: 'node.unsupported_operation',
       message: '"Notes" is a note, not an agent.',
-      next: [`opencove agent list --space ${space.id}`, 'opencove node get --node abcdef-note-1'],
+      next: [
+        `opencove agent list --project ${project.id}`,
+        'opencove node get --node abcdef-note-1',
+      ],
     })
   }
   expect(f.requests.find(r => r.id === 'node.list')?.payload.space).toEqual({

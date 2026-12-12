@@ -97,8 +97,16 @@ export const sessionGetOperation = defineOperation({
 })
 export const sessionKillOperation = defineOperation({
   id: 'session.kill',
-  input: sessionAddressSchema,
-  normalize: normalizeSessionAddress,
+  input: sessionAddressSchema.extend({
+    includingSelf: z
+      .boolean()
+      .optional()
+      .describe("Allow killing the calling session grant's own session"),
+  }),
+  normalize: input => ({
+    ...normalizeSessionAddress(input),
+    ...(input.includingSelf !== undefined ? { includingSelf: input.includingSelf } : {}),
+  }),
   errors: [
     'common.invalid_input',
     'session.not_found',

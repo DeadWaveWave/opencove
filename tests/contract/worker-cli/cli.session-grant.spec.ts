@@ -372,7 +372,11 @@ test('session grants preserve backend workflows, deny authority changes and revo
         expect(await object('session', 'final', '--session', sessionId)).toMatchObject({
           message: 'Grant transcript reply',
         })
-        await success('session', 'kill', '--session', sessionId)
+        // A session no window owns is not this terminal's to end: refused, and the person ends it.
+        const killRefused = await command('session', 'kill', '--session', sessionId)
+        expect(killRefused).toMatch(/\bexit=4\b/)
+        expect(killRefused.replaceAll('\n', '')).toContain('Nothing was changed.')
+        await worker.invoke('session.kill', { sessionId })
       } finally {
         if (pluginDirectory) {
           await rm(pluginDirectory, { recursive: true, force: true })

@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { spawnSync } from 'node:child_process'
+import { chmod, readFile, writeFile } from 'node:fs/promises'
+import { delimiter, join, resolve } from 'node:path'
 import {
   MAIN,
   REVIEW,
@@ -283,4 +286,69 @@ test('"List the notes" answers for this Space and counts the ones elsewhere', as
       ['note-beta', 'note-flow', 'note-gamma', 'note-review'].toSorted(),
     )
   })
+})
+
+/** Runs a `next` command as written in `sh`, with `opencove` on PATH as the built CLI. */
+async function runInShell(worker: WorkerFixture, nodeId: string, command: string) {
+  const grant = JSON.parse(
+    await readFile(join(worker.root, `${nodeId}.grant.json`), 'utf8'),
+  ) as Record<string, string>
+  const shim = join(worker.root, 'opencove')
+  await writeFile(
+    shim,
+    `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(resolve('out/cli/opencove.mjs'))} "$@"\n`,
+  )
+  await chmod(shim, 0o755)
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith('OPENCOVE_')),
+  )
+  return spawnSync('sh', ['-c', command], {
+    cwd: worker.workspace,
+    env: {
+      ...env,
+      ...grant,
+      OPENCOVE_SHELL: 'posix',
+      PATH: `${worker.root}${delimiter}${process.env.PATH}`,
+    },
+    encoding: 'utf8',
+  })
+}
+
+test('a next command for a node titled "it\'s $(id)" runs as written in sh and acts on that node', async () => {
+  const quoted = {
+    ...reviewTask,
+    id: 'task-quoted',
+    title: "it's $(id)",
+    position: { x: 800, y: 40 },
+  }
+  await withAgentRequest(
+    { nodes: [quoted], mainNodeIds: ['task-quoted'] },
+    async ({ worker, agent, cli }) => {
+      // Built by the CLI from the caller's words: the did-you-mean of a misspelt option.
+      const misspelt = await cli.run(['node', 'update', "it's $(id)", '--titel', "it's $(id) v2"])
+      expect(misspelt.status).toBe(2)
+      const corrected = misspelt.error().next[0] as string
+      const ran = await runInShell(worker, agent.nodeId, corrected)
+      expect(ran.status, ran.stderr).toBe(0)
+      expect(JSON.parse(ran.stdout)).toMatchObject({ changed: true })
+      expect((await nodeById(worker, 'task-quoted'))?.title).toBe("it's $(id) v2")
+
+      // Built by the Worker: converting a task again with another title is refused.
+      const again = await cli.run([
+        'node',
+        'convert',
+        'task-quoted',
+        '--kind',
+        'task',
+        '--title',
+        "it's `id` v3",
+      ])
+      expect(again.status).toBe(2)
+      const update = again.error().next[0] as string
+      expect(update).toContain('task-quoted')
+      const applied = await runInShell(worker, agent.nodeId, update)
+      expect(applied.status, applied.stderr).toBe(0)
+      expect((await nodeById(worker, 'task-quoted'))?.title).toBe("it's `id` v3")
+    },
+  )
 })

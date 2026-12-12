@@ -1,5 +1,5 @@
 import { isSelfOrRecordedDescendant } from '../nodeLineage/nodeDescendants'
-import { taskMutationAccessMessage } from '../../../../shared/errors/taskMutationAccessError'
+import { grantTargetRefusal } from '../../../../shared/errors/grantTargetRefusal'
 import type {
   ClaimTaskInput,
   ReleaseTaskInput,
@@ -57,7 +57,7 @@ export async function claimTask(
     ...options,
     plan: async state => {
       const target = taskTarget(state.workspaces, options.input.taskNodeId)
-      assertMutationProject(target.workspace.id, options.authority)
+      assertMutationProject(target.workspace.id, options.authority, 'task.claim')
       const agentId = options.input.agentNodeId ?? options.authority?.nodeId
       if (
         options.authority &&
@@ -69,10 +69,7 @@ export async function claimTask(
             agentId,
           )))
       ) {
-        throw createAppError('common.forbidden', {
-          debugMessage: taskMutationAccessMessage,
-          details: { reason: 'agent_identity_mismatch' },
-        })
+        throw grantTargetRefusal('claim_for_other_agent', 'task.claim')
       }
       if (!agentId) {
         throw createAppError('common.invalid_input', {
@@ -83,7 +80,7 @@ export async function claimTask(
       if (!agent) {
         throw createAppError('node.not_found')
       }
-      assertMutationProject(agent.workspace.id, options.authority)
+      assertMutationProject(agent.workspace.id, options.authority, 'task.claim')
       if (
         agent.node.kind !== 'agent' ||
         agent.workspace.id !== target.workspace.id ||
@@ -166,7 +163,7 @@ export async function releaseTask(
     ...options,
     plan: async state => {
       const target = taskTarget(state.workspaces, options.input.taskNodeId)
-      assertMutationProject(target.workspace.id, options.authority)
+      assertMutationProject(target.workspace.id, options.authority, 'task.release')
       const holder = holderOf(target.workspace, target.node)
       if (
         options.authority &&
@@ -178,13 +175,9 @@ export async function releaseTask(
             holder.id,
           )))
       ) {
-        throw createAppError('common.forbidden', {
-          debugMessage: taskMutationAccessMessage,
-          details: {
-            reason: 'not_current_holder',
-            taskNodeId: target.node.id,
-            holder: holderDetails(holder),
-          },
+        throw grantTargetRefusal('release_other_holder', 'task.release', {
+          taskNodeId: target.node.id,
+          holder: holderDetails(holder),
         })
       }
       const task = nodePayload(target.node.task)

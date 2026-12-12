@@ -123,3 +123,70 @@ describe('WindowIntentRequests', () => {
     expect(requests.claim(handle.requestId)).toEqual({ granted: false })
   })
 })
+
+describe('WindowIntentRequests: one caller cannot take every slot', () => {
+  const callerFull = expect.objectContaining({
+    code: 'common.unavailable',
+    debugMessage: expect.stringContaining('You already have 4 requests waiting'),
+    details: { reason: 'window_requests_per_caller_full', retryable: true },
+  })
+
+  it('refuses a caller its fifth pending request while another caller still gets a slot', () => {
+    const requests = new WindowIntentRequests()
+    for (let index = 0; index < 4; index++) {
+      requests.open(`node-${index}`, index === 0 ? 'one' : 'every', 'grant:agent-a')
+    }
+    expect(() => requests.open('node-4', 'every', 'grant:agent-a')).toThrow(callerFull)
+    expect(() => requests.open('node-4', 'one', 'grant:agent-a')).toThrow(callerFull)
+    expect(requests.open('node-4', 'every', 'grant:agent-b').joined).toBe(false)
+    // Joining a request already pending for the node takes no slot.
+    expect(requests.open('node-0', 'one', 'grant:agent-a').joined).toBe(true)
+    // A caller that is not a session grant keeps only the global cap.
+    for (let index = 0; index < 27; index++) {
+      requests.open(`owner-${index}`, 'every')
+    }
+    expect(() => requests.open('owner-extra', 'every')).toThrow(
+      expect.objectContaining({
+        details: { reason: 'window_requests_full', retryable: true },
+      }),
+    )
+  })
+
+  it('releases a caller slot on completion, timeout, decline and expiry', async () => {
+    const requests = new WindowIntentRequests()
+    const caller = 'grant:agent-a'
+    const handles = Array.from({ length: 4 }, (_, index) =>
+      requests.open(`node-${index}`, 'every', caller),
+    )
+    const shortWindows = { claimWindowMs: 1_000, outcomeWindowMs: 1_000 }
+
+    // Completion.
+    handles[0]!.notified(1)
+    const completed = handles[0]!.settle(shortWindows)
+    const claim = requests.claim(handles[0]!.requestId)
+    requests.complete(handles[0]!.requestId, (claim as { claimId: string }).claimId, { ok: true })
+    await completed
+    const reopened = requests.open('node-a', 'every', caller)
+    expect(() => requests.open('node-x', 'every', caller)).toThrow(callerFull)
+
+    // Timeout.
+    handles[1]!.notified(1)
+    const timedOut = handles[1]!.settle(shortWindows)
+    await vi.advanceTimersByTimeAsync(1_000)
+    await timedOut
+    requests.open('node-b', 'every', caller)
+    expect(() => requests.open('node-x', 'every', caller)).toThrow(callerFull)
+
+    // Decline.
+    handles[2]!.notified(1)
+    const declined = handles[2]!.settle(shortWindows)
+    requests.decline(handles[2]!.requestId)
+    await declined
+    requests.open('node-c', 'every', caller)
+    expect(() => requests.open('node-x', 'every', caller)).toThrow(callerFull)
+
+    // Expiry (the caller's request ended before any broadcast).
+    reopened.expire()
+    expect(requests.open('node-d', 'every', caller).joined).toBe(false)
+  })
+})

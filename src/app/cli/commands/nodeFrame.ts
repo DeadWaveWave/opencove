@@ -5,6 +5,16 @@ import type {
 import type { CommandContext } from '../core/command'
 import { requestedFrame } from './nodeGeometry'
 
+/**
+ * The notice for a frame the Worker adjusted. A dry run wrote nothing, so it says what the real
+ * run would apply; `word` keeps each command's own field name (frame, rect) in the real notice.
+ */
+export function frameNotice(kind: string, applied: unknown, dryRun: boolean, word = 'frame') {
+  return dryRun
+    ? `Notice: dry run; the ${kind} frame would be adjusted to ${JSON.stringify(applied)}. Nothing was changed.\n`
+    : `Notice: ${kind} frame adjusted; applied ${word}: ${JSON.stringify(applied)}.\n`
+}
+
 /** Compare only requested components; automatic placement is not an adjustment. */
 export function reportNodeFrame(
   value: unknown,
@@ -23,9 +33,7 @@ export function reportNodeFrame(
       key => requested[key] !== undefined && requested[key] !== appliedFrame[key],
     )
   if (frameAdjusted) {
-    ctx.io.stderr.write(
-      `Notice: ${kind} frame adjusted; applied frame: ${JSON.stringify(appliedFrame)}.\n`,
-    )
+    ctx.io.stderr.write(frameNotice(kind, appliedFrame, ctx.options['dry-run'] === true))
   }
   return { ...(value as object), appliedFrame, frameAdjusted }
 }

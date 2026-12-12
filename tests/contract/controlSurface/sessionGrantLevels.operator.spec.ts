@@ -14,7 +14,7 @@ import { createControlSurfaceHttpServerContext } from '../../../src/app/main/con
 import { SessionGrantRegistry } from '../../../src/app/main/controlSurface/http/sessionGrantRegistry'
 
 const operator = { level: 'operator', setting: 'operator' } as const
-const collaborator = { level: 'collaborator', setting: 'collaborator' } as const
+const collaborator = { level: 'collaborator', setting: 'collaborator', hostsAgent: true } as const
 const ids = CONTROL_SURFACE_OPERATIONS.map(op => op.id)
 
 it('classifies every registered operation and nothing else', () => {
@@ -108,6 +108,23 @@ describe('operator level', () => {
       },
     })
     expect(JSON.stringify(error)).not.toMatch(/token|bearer|credential/i)
+  })
+
+  it.each([
+    ['a plain terminal', { level: 'collaborator', setting: 'collaborator', hostsAgent: false }],
+    ['a caller whose facts are unknown', { level: 'collaborator', setting: 'collaborator' }],
+  ] as const)('does not tell %s to turn Operator on', (_name, control) => {
+    const message = String(
+      (
+        sessionGrantDeniedError('settings.set', { tier: 'interact' }, control).details as {
+          message: string
+        }
+      ).message,
+    )
+    expect(message).toMatch(/applies only to an agent running on a canvas this Worker owns/)
+    expect(message).toContain('a person can do this in OpenCove')
+    expect(message).not.toContain('a person can turn it on')
+    expect(message).toMatch(/Nothing was changed\.$/)
   })
 
   it('explains an Operator setting that does not reach this session', () => {

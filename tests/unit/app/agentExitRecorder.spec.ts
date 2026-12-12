@@ -239,6 +239,20 @@ describe('agent exit recorder', () => {
     })
   })
 
+  it('records a stopped terminal’s exit as a stop, also when it is applied later', async () => {
+    const f = setup([node('t', { kind: 'terminal', sessionId: 's-t', status: null })])
+    f.recorder.observe({ sessionId: 's-t', exitCode: 0, stopped: true })
+    await f.recorder.drain()
+    expect(f.nodeById('t')).toMatchObject({ exitCode: null, endedAt: NOW.toISOString() })
+    const late = setup([])
+    late.recorder.observe({ sessionId: 's-late', exitCode: 0, stopped: true })
+    await late.recorder.drain()
+    late.addNode(node('t', { kind: 'terminal', sessionId: 's-late', status: null }))
+    late.recorder.reconcile(late.state)
+    await late.recorder.drain()
+    expect(late.nodeById('t')).toMatchObject({ exitCode: null, endedAt: NOW.toISOString() })
+  })
+
   it('records a terminal exit that happened before node.create committed its binding', async () => {
     const f = setup([])
     f.recorder.observe({ sessionId: 's-fast', exitCode: 0 })

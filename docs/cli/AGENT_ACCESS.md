@@ -1,0 +1,184 @@
+# Agent access
+
+For the person who owns the canvas: what an agent running in OpenCove may do with the
+`opencove` CLI, how to limit it, and what the limit does not cover.
+
+Every OpenCove terminal gets its own short-lived credential, bound to its node, Space and
+project. The Worker checks each call against that identity. A person's own CLI (a
+desktop or Worker token) is not limited by anything on this page.
+
+## Agent control level
+
+You choose it in **Settings → Agent → Permissions → Agent control**.
+
+- **Operator** = an agent may do everything a person can do in the app, in any project,
+  except the [human-only](#human-only) actions.
+- **Collaborator** = an agent:
+  - ends or restarts only windows it started, or that an agent it started began (its own
+    creation tree);
+  - writes only in its own project;
+  - has no `configure` operations (settings, plugins, `project rename|remove`).
+
+How the Collaborator rules apply:
+
+- **Own project, however a Space is named.** A Space named without a project (`--space Review`,
+  `--space-name`, `--worker --branch`, `--worker --path`) is looked up in the caller's own
+  project first; a Space found only in another project is refused (`project_mismatch`). Plugin
+  window operations (`plugin.view.close`, `plugin.view.setTitle`) follow the same rule.
+- **Sessions no window owns.** `session kill`, and an `agent.prompt` call addressed by session
+  id (`api call`), on a session that no canvas window owns are refused, because its project and creator cannot be known. The
+  caller's own session is always its own.
+- **A session counts as live** unless the runtime shows it ended, so the end-session rule also
+  covers sessions OpenCove cannot observe. `space archive --dry-run` answers that rule exactly as
+  the real run does. When the app state cannot be read, the call fails with
+  `persistence.unavailable` and changes nothing; it is never let through unchecked.
+
+At every level an agent's terminal types only into plain terminals its own creation tree
+started: `terminal send` into a terminal a person opened is refused ("…only the user types
+into it, in OpenCove. Nothing was changed."). Agents are messaged with `agent prompt`.
+
+A person's own shell (a canvas terminal the person opened, known to run no agent) is not
+bound by the creation-tree rule: it ends and restarts any session in its own project. It still
+acts at Collaborator (writes only in its own project) and types only into terminals it started.
+"Hosts an agent" has one meaning for every rule: an agent window, or a terminal whose agent run
+state is anything but exited (unknown included); when OpenCove cannot tell, the terminal counts
+as hosting an agent and gets no exemption. New installs start at Operator; existing installs stay at Collaborator until the
+user changes it.
+
+The level applies to a terminal that hosts an agent: an agent window, or a plain terminal
+in which an agent program is running. Other session callers, such as a terminal on a
+remote Worker or a standalone `session run-agent`, act at Collaborator. An agent can see
+its level with `opencove whoami` (`controlLevel`) and what it may call with
+`opencove api ops --fields id,access`. No agent can change the level.
+
+## Refusals
+
+A refused call changes nothing. It exits 4 with `common.forbidden` and `retryable: false`,
+its message ends "Nothing was changed." and names the remedy: the Operator level and where to
+turn it on (offered only to a caller known to host an agent), or the place in OpenCove where a
+person does it. It never suggests another credential. `details.reason` says why:
+
+| `details.reason` | Meaning |
+| --- | --- |
+| `operation_denied` | The operation is not available at this level (`requires`: `operator_level`, `person` or `opencove`) |
+| `field_denied` | A launch or prompt field agents may not set, such as `env` |
+| `not_created_by_caller` | The session, agent or terminal is outside the caller's creation tree |
+| `project_mismatch` | The target is in another project (Collaborator) |
+| `agent_identity_mismatch` | A task claimed or released for an agent outside the caller's tree |
+| `not_current_holder` | A task held by another agent |
+| `canvas_unreachable` | The terminal runs on another Worker than its canvas |
+
+A stop that a remote Worker did not confirm is reported, never assumed: `session kill` fails
+with `terminal.kill_failed` (the session may still run), and `node delete` / `agent stop` rows
+say `session: "stop_failed"`.
+
+## Resume ids stay with the person
+
+An agent never reads a provider's resume id. Where a person sees `resumeSessionId`, an agent's
+result says `resumable: true|false`: `agent read`, `session get`, `session final`, the task's
+recorded agent sessions and `agent.listSessions` rows. Agents cannot launch with a resume id
+either.
+
+## What each class of operation covers
+
+Every operation the Worker offers belongs to one class (`OPERATION_CLASSES` in
+`src/app/main/controlSurface/http/operationClasses.ts`).
+
+| Class | What it covers | Examples | Collaborator | Operator |
+| --- | --- | --- | --- | --- |
+| read | Queries that change nothing | `opencove tree`, `opencove agent read --node Reviewer`, `opencove activity list` | yes | yes |
+| canvas | Create, change or remove canvas content | `opencove node create note --text "Review"`, `opencove node move --node Progress --to Review`, `opencove space archive --space Ideas --dry-run` | yes | yes |
+| runtime | Processes, files and Git | `opencove terminal run "pnpm test" --wait`, `opencove agent stop --node Reviewer`, `opencove worktree create --space Review` | yes | yes |
+| coordinate | Work between agents | `opencove agent prompt --node Reviewer --text "Check the docs too"`, `opencove task claim --task Docs` | yes | yes |
+| configure | What a person configures in Settings | `opencove settings set uiTheme dark`, `opencove plugin install ./my-plugin`, `opencove project rename --project @self --name "Docs"` | no | yes |
+| human | Decisions only a person makes | see the next section | no | no |
+| internal | OpenCove's own plumbing | sync, maintenance, plugin views | no | no |
+
+Within an allowed class some operations carry extra limits, for example:
+
+- An agent restarts or closes its own window only with `--including-self`. `agent prompt`
+  refuses provider commands.
+- Agents create other agents at most three generations deep and with at most six live
+  descendants (`opencove whoami --tree`).
+- `note append` reaches only notes in the caller's project; `task claim` and `task release`
+  act only for the caller's own agents or agents it started.
+- An agent cannot launch another agent with a different environment, executable or
+  resumed conversation; the user's configured ones always apply. `--full-access` may be
+  chosen for one launched agent and never changes Settings.
+
+Two cases worth knowing: `space archive` is a canvas operation although it stops the
+sessions of every node in the Space; and `project remove` (configure) also drops the
+project's entries from two human-only settings maps, `taskPromptTemplatesByWorkspaceId`
+and `projectRolesByWorkspaceId`. That is the one place an agent's call changes human-only
+settings, and only by removing what belonged to the removed project.
+
+## Human-only
+
+These are refused for every agent at every level. The refusal names the place in the
+app; an agent should tell you and stop.
+
+| Action | Where you do it |
+| --- | --- |
+| Add a project or approve a folder | Add Project in the Sidebar |
+| Remote Workers, endpoints and mounts | Settings → Worker → Remote Connections |
+| Worker configuration and shutdown | Settings → Worker → Worker Runtime |
+| Browser Access and web session tickets | Settings → Worker → Browser Access |
+| Enable a plugin | Settings → Plugins |
+| Type into another session's window, answer permission prompts and dialogs | That window |
+| Agent control level | Settings → Agent → Permissions → Agent control |
+| Full Access Mode | Settings → Agent → Providers → Permissions → Full Access Mode |
+| Other human-only settings | Their Settings page; `opencove settings get <key>` names it |
+
+The human-only settings are listed in [Settings](SETTINGS.md#sensitivity-and-agent-access):
+authority, what is started as an agent (executable overrides, provider environment), what
+later runs or is sent as yours (quick commands and phrases, task prompt templates,
+project roles), the guidance agents start with, your safety defaults for archiving, and
+which code runs (updates, disabled plugins, remote Workers). Agents never read `secret`
+settings, and Collaborators see `private` ones redacted.
+
+## Plugin code starts only when you decide
+
+A plugin's backend runs with your user's rights, so new plugin code never starts without
+a person:
+
+- A plugin an agent installs stays disabled until you enable it in Settings → Plugins.
+  An agent may disable a plugin, never enable one.
+- An agent may update, apply, reload or roll back only a disabled plugin.
+- An agent cannot make the Worker run a repository's build script: a Git install that
+  needs a build is refused with a recipe to clone, build and install the directory.
+- A plugin preview, which would start its code, is never opened for an agent; agents open
+  windows of enabled plugins only (`opencove plugin open`).
+
+Details: [Plugins](PLUGINS.md).
+
+## Protecting the agent's own work
+
+An agent cannot close, delete or restart its own node, or archive or remove the Space or
+project that holds it, unless it passes `--including-self`. The refusal is
+`including_self_required`. The bundled guide tells agents to pass it only when you asked
+for exactly that.
+
+## What agents did
+
+`opencove activity list` shows, newest first, every call an OpenCove terminal made that
+changed something and every refused call: operation, class, decision, level, caller node,
+target title and whether it was a dry run. Setting keys and plugin sources are recorded;
+reads, prompt text, file contents and setting values never are. An agent sees only its own
+project's entries. About 2 MB is kept.
+
+```sh
+opencove activity list -o table
+opencove activity list --decision denied --since 2h
+opencove activity list --node Reviewer --full
+```
+
+## What this does not protect against
+
+Grants prevent mistakes by cooperating agents; they are not a sandbox. The control level
+limits what the `opencove` tool will do for an agent's terminal, and a process running as
+the same OS user can reach around it. An agent's terminal runs as your
+user and can still run any program, read and write any file you can, and reach the network.
+A plain terminal that starts an agent program gets that agent's level. The activity record
+is a visibility aid stored with your user's rights, not a tamper-proof audit log. For work
+you would not let a program do as you, use an operating-system sandbox, a separate user
+account or a container in addition to these settings.

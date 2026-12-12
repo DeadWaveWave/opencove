@@ -20,7 +20,6 @@ import {
   labelColorInput,
   requestedFrame,
 } from './nodeGeometry'
-import { INITIAL_PROMPT_RULES_TEXT } from '../../../shared/errors/initialPromptRules'
 import { validateTurnWaitOptions } from '../core/agentTurnComposition'
 import { spawnedByOption } from '../core/nodeLineage'
 import { kindWithArticle } from '../core/kindWording'
@@ -41,7 +40,7 @@ import { defineCommand, type CommandArgs, type OptionSpec } from '../core/comman
 import { usage } from '../core/errors'
 import { AGENT_PROVIDER_IDS } from '../../../shared/contracts/dto'
 const nodeContentHelp =
-  'Content by kind: note → data.text; task → data.requirement, data.status, data.priority, data.tags; website → data.url; document/folder → data.path; agent/terminal → status, sessionId. node list returns summaries: use node get for full note text and other content. A requested field absent on a returned kind produces one stderr notice; stdout remains projected JSON.'
+  'Content by kind: note → data.text; task → data.requirement, data.status, data.priority, data.tags; website → data.url; document/folder → data.path; agent/terminal → status, sessionId.'
 const optionChoices: Record<string, readonly string[]> = {
   'Node kind': [
     'note',
@@ -61,10 +60,10 @@ const optionChoices: Record<string, readonly string[]> = {
   Provider: [...AGENT_PROVIDER_IDS, ''],
 }
 const optionText: Record<string, [string, string]> = {
-  'Node ID': ['id', 'Select a canvas node by its ID'],
+  'Node ID': ['id', 'Target node'],
   'Node kind': [
     'kind',
-    'Filter by note, task, website, agent, terminal, plugin, document, folder, image or role',
+    'Only this kind: note, task, website, agent, terminal, plugin, document, folder, image, role',
   ],
   'Note text': ['text', 'Set the note contents'],
   Requirement: ['text', 'Describe the task requirement'],
@@ -74,17 +73,14 @@ const optionText: Record<string, [string, string]> = {
   URL: ['url', 'Set the website address'],
   'Session mode': ['shared|incognito|profile', 'Choose the browser session mode'],
   Profile: ['id', 'Select a browser or terminal profile'],
-  'Agent prompt': ['text', 'Set the initial agent prompt'],
-  Provider: [
-    'id',
-    `Select the agent provider. Accepted IDs: ${AGENT_PROVIDER_IDS.join(', ')}; omit to use the configured default`,
-  ],
-  Model: ['id', 'Select the agent model'],
-  Shell: ['path', 'Choose the terminal shell executable'],
+  'Agent prompt': ['text', 'First prompt'],
+  Provider: ['id', `${AGENT_PROVIDER_IDS.join('|')} (default: Settings)`],
+  Model: ['id', 'Agent model'],
+  Shell: ['path', 'Shell executable'],
   Command: ['command', 'Run this command in the terminal'],
   Title: ['text', 'Set the node title'],
-  'Project ID': ['id', 'Filter by project ID'],
-  'Space ID': ['id', 'Select a space by its ID'],
+  'Project ID': ['id', 'Target project'],
+  'Space ID': ['id', 'Target Space'],
 }
 export const stringOption = (description: string, required = false): OptionSpec => ({
   type: 'string',
@@ -179,7 +175,7 @@ export function data(kind: ManagedCanvasNodeKind, o: Record<string, unknown>, cr
 }
 const rootCanvasOption: OptionSpec = {
   type: 'boolean',
-  description: "Create on the project's root canvas, outside every Space",
+  description: 'On the root canvas, outside every Space',
   conflicts: ['space', 'space-name', 'worker', 'branch', 'path'],
 }
 export const nodeLocatorOptions: Record<string, OptionSpec> = {
@@ -191,10 +187,9 @@ const kinds = ['note', 'task', 'website', 'agent', 'terminal'] as const
 export const nodeCommands = [
   defineCommand({
     path: ['node', 'list'],
-    summary:
-      'List canvas nodes; for everyday use: task list, note list, terminal list, website list',
+    summary: 'List nodes of every kind; for one kind use task|note|terminal|website list',
     description:
-      'Rows are summaries. Content by kind: note → data.preview (first line), data.chars (full text: node get → data.text); task → data.requirement, data.status, data.priority, data.tags; website → data.url; document/folder → data.path; agent/terminal → status, sessionId. A requested field absent on a returned kind produces one stderr notice; stdout remains projected JSON.\n\ndata.status is task status. Top-level status is the lifecycle of an agent window, recorded by the Worker: running or standby while its process runs; exited (exit code 0) or failed (non-zero) after it ends, with exitCode and endedAt; stopped means recovery could not resume the agent and the window now hosts a shell. Terminal windows report no lifecycle status. It is not whether an agent is idle or working. STATE shows task status or agent lifecycle; agentState is the separate work-state field. agentState {state, quality, turnId} reports work for agents and observed agents in terminals; state working means the agent is working. Missing observations are unknown/degraded.',
+      "Rows are summaries: note → data.preview, data.chars (node get → data.text); task → data.requirement, data.status, data.priority, data.tags; website → data.url; agent/terminal → status, sessionId. Top-level status is an agent window's lifecycle (running, standby, exited, failed, stopped), not whether it works: agentState {state, quality, turnId} says that.",
     targetSpace: 'optional',
     currentContainer: true,
     scopedList: true,
@@ -241,7 +236,7 @@ export const nodeCommands = [
   }),
   defineCommand({
     path: ['node', 'get'],
-    summary: 'Get a canvas node',
+    summary: 'Read one node with its content',
     connect: true,
     operation: 'node.get',
     render: nodeGetOutput,
@@ -298,8 +293,7 @@ export const nodeCommands = [
                       'prompts-file': {
                         type: 'string',
                         valueName: 'path',
-                        description:
-                          'Launch 1–10 prompts from a JSON file or stdin; requires --wait',
+                        description: 'JSON array of 1–10 {prompt, title?}; needs --wait',
                         conflicts: [
                           'prompt',
                           'prompt-file',
@@ -318,17 +312,16 @@ export const nodeCommands = [
                       },
                       wait: {
                         type: 'boolean',
-                        description: 'Wait for the initial prompt turn to end',
+                        description: 'Wait for the first turn',
                       },
                       read: {
                         type: 'boolean',
-                        description: 'Include the exact initial turn reply; requires --wait',
+                        description: "Include the first turn's reply; needs --wait",
                       },
                       timeout: {
                         type: 'number',
                         valueName: 'duration',
-                        description:
-                          'First-turn identification and wait budget (default 20s; minimum 250ms)',
+                        description: 'First-turn wait budget (default 20s)',
                       },
                       provider: stringOption('Provider'),
                       model: stringOption('Model'),
@@ -336,13 +329,12 @@ export const nodeCommands = [
                         type: 'string',
                         selector: 'node',
                         valueName: 'selector',
-                        description:
-                          'Link to an existing task in the same Space and move it to doing',
+                        description: 'Link a task (to run one: opencove task run --task <task>)',
                       },
                       'full-access': {
                         type: 'boolean',
                         description:
-                          'Turn Full Access on (--no-full-access: off) for this agent and its restarts; omit to follow Settings',
+                          'Turn Full Access on (--no-full-access: off); omit to follow Settings',
                       },
                     }
                   : {
@@ -354,13 +346,13 @@ export const nodeCommands = [
         path: ['node', action, kind],
         summary: `${create ? 'Create' : 'Update'} ${kindWithArticle(kind)} node`,
         description: create
-          ? (kind === 'agent'
-              ? INITIAL_PROMPT_RULES_TEXT +
-                '\n\nUse --prompt or --prompt-file with --wait to collect the initial Claude Code or Codex turn. Add --read for its exact reply. Check outcome: every ended outcome exits 0; unavailable replies return reply: null with replyUnavailableReason. Waiting for the user exits 10, an exited target 11, timeout 124 and interruption 130. Unsupported providers refuse after creation; the node remains.\n\nFor several agents, use --prompts-file <path|-> --wait [--read]: a UTF-8 JSON array of 1–10 objects with a nonblank prompt and optional title, at most 1 MiB. All entries are validated before launch. Conflicts: --prompt, --prompt-file, --title, --task, --frame, -q, --fields, --focus and --limit. Target, provider, model and Full Access choices apply to every entry. Add --near @self to place each entry near you; each create finds its own free slot. Creates run in input order; waits run concurrently. Each result or error is retained in an ordered JSON array: {index, title, ok, exitCode, result|error}. index starts at 0; error is the ordinary error envelope. Exit is the first nonzero entry exit; Ctrl-C overrides with 130. Later entries are still attempted after a failure; no launch is retried.\n\n--timeout covers identification and waiting per agent from its creation response (default 20s; minimum 250ms); creation has its own 20s budget. Stderr prints created node/session IDs, then an exact-turn continuation. Errors retain known IDs. Missing telemetry does not prove the agent has stopped. Never repeat creation or resend: inspect the existing session and resume agent wait/read. Ctrl-C stops dispatch and observation, leaves agents running and prints every entry. With a single prompt, -q prints the ID after completion. See opencove skill coordinate for recovery.\n\n'
-              : '') +
-            'For agents creating helper nodes, recommend --near @self to place them near the caller in its current Space (or root). --near is opt-in; combine with --root-canvas to place outside Spaces. Size-only --frame (width/height) is allowed with --near; x/y are refused.\n\nWithout explicit x/y, root-canvas placement searches next to you when run inside OpenCove and avoids Spaces. If your node belongs to another project, the search starts at the canvas origin. Use --focus to reveal the node. Explicit --x and --y place the node exactly there and never change its Space; a position whose Space growth would overlap a sibling Space is refused (layout.would_overlap) unless --allow-overlap.'
+          ? kind === 'agent'
+            ? 'Prompt rules: opencove help access. With --wait every ended turn exits 0: check outcome. After a timeout or error it exists: never create it again (agent wait, agent read). --prompts-file prints {index, ok, result|error} per entry.'
+            : kind === 'terminal'
+              ? 'To run a command and wait for its exit or output, use opencove terminal run.'
+              : undefined
           : kind === 'agent' || kind === 'terminal'
-            ? 'Rename this window and keep its name when the agent session changes. The name is saved as provided, with surrounding whitespace removed. Use --x, --y, --width and --height to also move or resize it within its Space.'
+            ? 'The title stays when the session changes.'
             : undefined,
         targetSpace: create ? 'required' : undefined,
         currentContainer: create,
@@ -400,7 +392,7 @@ export const nodeCommands = [
           },
           frame: {
             type: 'json',
-            description: `Set x, y, width and height as a JSON object. Sizes outside a kind's range are adjusted to fit; ${kind}: width ${NODE_MIN_SIZE_BY_KIND[kind].width}–${NODE_MAX_SIZE_BY_KIND[kind].width}, height ${NODE_MIN_SIZE_BY_KIND[kind].height}–${NODE_MAX_SIZE_BY_KIND[kind].height}; inspect appliedFrame and frameAdjusted for the actual applied size`,
+            description: `x, y, width, height as JSON; ${kind}: width ${NODE_MIN_SIZE_BY_KIND[kind].width}–${NODE_MAX_SIZE_BY_KIND[kind].width}, height ${NODE_MIN_SIZE_BY_KIND[kind].height}–${NODE_MAX_SIZE_BY_KIND[kind].height}`,
             valueName: 'json',
           },
           ...geometryOptions,
@@ -412,25 +404,60 @@ export const nodeCommands = [
                   type: 'string' as const,
                   selector: 'node' as const,
                   valueName: 'selector',
-                  description:
-                    'Place near a reference node; recommend --near @self for helper nodes',
+                  description: 'Place next to this node (@self for helpers)',
                 },
-                focus: { type: 'boolean' as const, description: 'Focus after creation' },
+                focus: { type: 'boolean' as const, description: 'Show it in the window' },
               }
             : {}),
         },
-        examples:
-          create && kind === 'note'
-            ? [
-                'opencove node create note --space space-123 --title "Release checklist" --text "Run the smoke tests"',
-                'opencove node create note --root-canvas --project project-123 --text "Canvas note" --focus',
-                'opencove node create note --space-name "Sprint planning" --project project-123 --text-file ./notes.md --focus',
-                "printf 'Review the release notes\\n' | opencove node create note --space space-123 --text-file -",
-              ]
-            : [
-                `opencove node ${action} ${kind} ${create ? '--space space-123' : '--node node-123'}${kind === 'task' ? ' --requirement "Review release notes"' : kind === 'website' ? ' --url https://example.com' : kind === 'note' ? ' --text "Updated note"' : kind === 'agent' && create ? ' --prompt "Review the test failures" --wait --read --timeout 2m' : !create && (kind === 'agent' || kind === 'terminal') ? ' --title "Lead"' : ''}`,
-                `opencove node ${action} ${kind} ${create ? '--root-canvas --project project-123' : '--node node-123'}${kind === 'task' ? ' --requirement "Review release notes"' : kind === 'website' ? ' --url https://example.com' : ''} --title "Release review" --pretty`,
+        examples: (create
+          ? {
+              note: [
+                'opencove node create note --near @self --text "Review the release notes"',
+                'opencove node create note --title Progress --text-file ./notes.md -q',
+                "printf 'Build green\\n' | opencove node create note --near @self --text-file -",
+                'opencove node create note --root-canvas --text "Review"',
               ],
+              task: [
+                'opencove node create task --near @self --requirement "Review the release notes"',
+                'opencove node create task --title Review --requirement-file ./spec.md --priority high -q',
+                'opencove node create task --space Review --requirement "Check the changelog" --tag docs',
+              ],
+              website: [
+                'opencove node create website --near @self --url http://localhost:5173/',
+                'opencove node create website --url https://example.com --title Docs --pinned -q',
+              ],
+              agent: [
+                'opencove node create agent --near @self --prompt "Review" --wait --read',
+                'opencove node create agent --near @self --provider codex --prompt "Fix lint" -q',
+              ],
+              terminal: [
+                'opencove node create terminal --near @self',
+                'opencove node create terminal --near @self --command "pnpm dev" --title "Dev server" -q',
+              ],
+            }
+          : {
+              note: [
+                'opencove node update note Progress --text "Build green"',
+                'opencove node update note node-123 --title Review',
+              ],
+              task: [
+                'opencove node update task Review --status doing',
+                'opencove node update task node-123 --requirement-file ./spec.md --priority high',
+              ],
+              website: [
+                'opencove node update website Preview --url http://localhost:5173/',
+                'opencove node update website node-123 --no-pinned',
+              ],
+              agent: [
+                'opencove node update agent node-123 --title Reviewer',
+                'opencove node update agent Reviewer --width 600 --height 800',
+              ],
+              terminal: [
+                'opencove node update terminal node-123 --title "Dev server"',
+                'opencove node update terminal "Dev server" --color green',
+              ],
+            })[kind],
         buildInput: ({ options: o }: CommandArgs) => {
           const frame = requestedFrame(o)
           if (create && o.near !== undefined && hasNodeFrameCoordinates(frame)) {
@@ -484,7 +511,7 @@ export const nodeCommands = [
   ...(['node', 'space'] as const).map(kind =>
     defineCommand({
       path: ['canvas', 'focus', kind],
-      summary: `Focus ${kindWithArticle(kind)}`,
+      summary: `Center the OpenCove window on ${kindWithArticle(kind)}`,
       targetSpace: kind === 'space' ? 'required' : undefined,
       connect: true,
       operation: 'canvas.focus',

@@ -6,6 +6,7 @@ The `website` noun opens, reloads and inspects the page a website node shows.
 | --- | --- | --- |
 | `website list [--space\|--project] [-o table]` | `node.list` (kind `website`) | read |
 | `website get --node <selector>` | `node.get` | read |
+| `website update --node <selector> [--url <url>] [--title <text>] [--dry-run]` | `node.update` | canvas |
 | `website navigate --node <selector> <url>` | `website.navigate` | canvas |
 | `website reload\|back\|forward\|stop --node <selector>` | `website.control` | runtime |
 
@@ -31,15 +32,26 @@ opencove website list --project "Lab" -o table
 
 ## Results and errors
 
-Both live-view commands return
-`{ changed, revision, node: { id, title, url }, delivered, deliveredClientCount, warnings }`.
+`navigate`, `reload`, `back`, `forward` and `stop` return
+`{changed, revision, node, applied, warnings, notes}`. `applied` counts the OpenCove windows
+that applied the request.
 
-- `navigate` with no connected window succeeds with `delivered: false` and the warning
-  `no_client_connected`: the address is saved and loads when the node is next shown. `changed` is
-  `false` when the node already had that address.
-- `reload`, `back`, `forward` and `stop` never change the document (`changed: false`). With no
-  connected window they fail with `website.no_live_view` (exit 1, "Nothing was changed.") and
-  suggest `website navigate`.
-- `delivered` means a window received the request; a window that has the node asleep (no live
-  page yet) ignores reload, back, forward and stop.
+- `navigate` saves the address first, then every window showing the page loads it, even when
+  the saved address did not change. With `applied: 0` the address is still saved and loads when
+  the node is next shown (warning `no_live_view`). A bare host gets `https://`.
+- `reload`, `back`, `forward` and `stop` never change the saved address. When no window shows
+  the page they fail with `website.no_live_view` (exit 1, nothing changed); the page loads fresh
+  the next time it is shown. When a window is connected, `next` offers
+  `opencove canvas focus node --node <id>`.
+- Warning `live_view_outcome_unknown`: a window took the request but did not report back, so the
+  page may have acted. Such a result never says "Nothing was changed".
 - A target that is not a website node fails with `node.unsupported_operation`.
+- At most 4 of these requests per caller, and 32 in total, may wait for a window to answer at
+  once (`agent restart` has its own limits of the same size). Beyond that the call
+  fails with `common.unavailable` (`details.reason: window_requests_per_caller_full` or
+  `window_requests_full`, `retryable: true`, "Nothing was changed."); try again once one has
+  finished.
+- `website update` changes the title, address, `--pinned`, `--session-mode` or `--profile`
+  (the `node update website` options) and takes `--dry-run`.
+
+More recipes: `opencove skill web`.

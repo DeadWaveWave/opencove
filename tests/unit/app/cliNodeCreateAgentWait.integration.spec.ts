@@ -37,6 +37,7 @@ it('creates once and projects a fast ended initial reply alongside existing crea
   const f = fixture()
   expect(await run([...args, '--fields', 'id,turnId,outcome,reply.message'], f.io)).toBe(0)
   expect(JSON.parse(f.out())).toEqual({
+    changed: true,
     revision: 1,
     projectId: 'p',
     spaceId: 'space-123456',
@@ -244,6 +245,7 @@ it.each(['id', 'node.id', 'id,reply.message', 'reply.message'])(
     ).toBe(0)
     const output = JSON.parse(f.out())
     expect(output).toEqual({
+      changed: true,
       revision: 1,
       projectId: 'p',
       spaceId: 'space-123456',

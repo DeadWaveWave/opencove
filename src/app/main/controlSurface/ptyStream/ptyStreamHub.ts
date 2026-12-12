@@ -85,7 +85,7 @@ export class PtyStreamHub {
   }
 
   private readonly sessions = new Map<string, SessionState>()
-  /** Sessions ended through session.stopNode; forgotten with the session. */
+  /** Sessions ended on request (session.stopNode, session.kill); forgotten with the session. */
   private readonly stopRequested = new Set<string>()
   private readonly clients = new Map<string, ClientState>()
   private readonly broadcast = createPtyStreamBroadcaster(this.sessions, this.clients)
@@ -254,9 +254,12 @@ export class PtyStreamHub {
       : null
   }
 
-  /** The session is being ended on request (session.stopNode): its exit is not its own. */
+  /**
+   * The session is being ended on request (session.stopNode, session.kill): its exit is not its
+   * own. A session that already exited by itself keeps its own result.
+   */
   public noteStopRequested(sessionId: string): void {
-    if (this.sessions.has(sessionId)) {
+    if (this.sessions.get(sessionId)?.status === 'running') {
       this.stopRequested.add(sessionId)
     }
   }

@@ -102,6 +102,7 @@ function fixture() {
   const call = (id: string, kind: 'query' | 'command', payload: unknown = {}) =>
     invoke({ endpoint: 'http://fixture', token }, { kind, id, payload }, { timeoutMs: 1000, fetch })
   return {
+    surface,
     call,
     store,
     readGrantControl,
@@ -159,6 +160,34 @@ it('hands the level to agent.reload, whose reach is wider at the Operator level'
   expect(await f.call('agent.reload', 'command', { nodeId: 'other-agent' })).toEqual({
     level: 'collaborator',
   })
+})
+
+it('hides a provider resume id in the response to a grant, not inside the Worker', async () => {
+  const f = fixture()
+  f.surface.register('session.get', {
+    kind: 'query',
+    validate: x => x,
+    handle: () => ({ sessionId: 'agent-session', resumeSessionId: 'resume-123' }),
+    defaultErrorCode: 'common.unexpected',
+  })
+  // A handler that composes another operation with the caller's context, as node.create does
+  // when it launches an agent: it must see the id it is about to save.
+  f.surface.register('node.get', {
+    kind: 'query',
+    validate: x => x,
+    handle: async ctx => {
+      const inner = await f.surface.invoke(ctx, { kind: 'query', id: 'session.get', payload: {} })
+      return {
+        saved: inner.ok ? (inner.value as { resumeSessionId?: string }).resumeSessionId : null,
+      }
+    },
+    defaultErrorCode: 'common.unexpected',
+  })
+  expect(await f.call('session.get', 'query', { sessionId: 'agent-session' })).toEqual({
+    sessionId: 'agent-session',
+    resumable: true,
+  })
+  expect(await f.call('node.get', 'query', { nodeId: 'node-123' })).toEqual({ saved: 'resume-123' })
 })
 
 it('resolves the level for every constrained operation whose rule names a level', () => {

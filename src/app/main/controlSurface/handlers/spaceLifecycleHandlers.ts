@@ -25,6 +25,8 @@ import type { ControlSurface } from '../controlSurface'
 import { registerOperation } from '../registerOperation'
 import { createRuntimeDeps } from './nodeControlRuntime'
 import { toNodeControlStateStore } from './nodeControlStateStore'
+import { grantMayEndSession } from '../grantTargetGuard'
+import type { TerminalRunRegistry } from './terminalHandlers'
 
 function createDefaultGitPort(approvedWorkspaces: ApprovedWorkspaceStore): SpaceArchiveGitPort {
   return {
@@ -75,6 +77,8 @@ export function registerSpaceLifecycleHandlers(
     closeWebsiteNode?: (nodeId: string) => Promise<void> | void
     closePluginNode?: (nodeId: string) => Promise<void> | void
     gitPort?: SpaceArchiveGitPort
+    /** The live-session registry: an archive reports and authorizes what is running now. */
+    terminalRuns?: Pick<TerminalRunRegistry, 'observe'>
   },
 ): void {
   const git = deps.gitPort ?? createDefaultGitPort(deps.approvedWorkspaces)
@@ -99,9 +103,13 @@ export function registerSpaceLifecycleHandlers(
 
   registerOperation(controlSurface, spaceArchiveOperation, {
     defaultErrorCode: 'common.unexpected',
-    handle: async (ctx, input) =>
-      await archiveSpace({
-        store: toNodeControlStateStore(await deps.getPersistenceStore()),
+    handle: async (ctx, input) => {
+      const store = {
+        ...toNodeControlStateStore(await deps.getPersistenceStore()),
+        observeTerminalRun: deps.terminalRuns?.observe,
+      }
+      return await archiveSpace({
+        store,
         runtime: createRuntimeDeps(
           controlSurface,
           ctx,
@@ -114,9 +122,11 @@ export function registerSpaceLifecycleHandlers(
         input,
         callerNodeId:
           ctx.requestAuth?.kind === 'session-grant' ? ctx.requestAuth.grant.nodeId : null,
+        mayEndSession: grantMayEndSession(ctx, store),
         now: ctx.now(),
         createId: randomUUID,
         assertActive: ctx.assertActive,
-      }),
+      })
+    },
   })
 }

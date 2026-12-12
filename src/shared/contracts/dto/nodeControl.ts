@@ -5,6 +5,7 @@ import type { AppErrorDescriptor } from './error'
 import type { TerminalRuntimeKind } from './terminal'
 import type { WebsiteWindowSessionMode } from './websiteWindow'
 import type { LabelColor } from '../../types/labelColor'
+import type { PushedBystander } from './workspaceBootstrap'
 
 /** Kinds node.create and node.update accept; the one list every validator reads. */
 export const MANAGED_CANVAS_NODE_KINDS = [
@@ -163,8 +164,12 @@ export type CanvasNodeDetailDataDto =
 export interface TaskAgentSessionDto {
   id: string
   provider: string
-  /** The provider's own session id, used to resume; null when never recorded. */
-  sessionId: string | null
+  /**
+   * The provider's own session id, used to resume; null when never recorded. Agent credentials
+   * (session grants) get `resumable` in its place: they may only start new conversations.
+   */
+  sessionId?: string | null
+  resumable?: boolean
   model: string | null
   directory: string
   startedAt: string
@@ -224,6 +229,8 @@ export interface CreateNodeResult {
   projectId: string
   spaceId: string | null
   node: CanvasNodeDetailDto
+  /** Spaces and loose nodes pushed aside to make room (empty when nothing moved). */
+  pushed?: PushedBystander[]
   warnings?: NodeLayoutWarningDto[]
 }
 
@@ -284,6 +291,8 @@ export interface MoveNodesResult {
   nodes: MovedNodeDto[]
   /** Spaces whose boundary the move grows (or, in a dry run, would grow). */
   spaces: MovedSpaceDto[]
+  /** Spaces and loose nodes pushed aside to make room (empty when nothing moved). */
+  pushed: PushedBystander[]
   warnings: NodeLayoutWarningDto[]
 }
 
@@ -325,7 +334,9 @@ export interface DeleteNodeTargetResult {
   changed: boolean
   node?: DeleteNodeTargetDto
   runtimeCleanup?: { attempted: boolean; ok: boolean }
-  error?: { code: string; message: string }
+  /** What happened to the node's session: none was running, it was stopped, or stopping failed. */
+  session?: 'stopped' | 'none' | 'stop_failed'
+  error?: { code: string; message: string; reason?: string }
 }
 
 export interface DeleteNodeResult {
@@ -346,6 +357,7 @@ export interface DeleteNodeResult {
     attempted: boolean
     ok: boolean
   }
+  session?: 'stopped' | 'none' | 'stop_failed'
 }
 
 export type CanvasFocusTargetInput =
