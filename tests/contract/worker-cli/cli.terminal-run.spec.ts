@@ -13,7 +13,9 @@ function framed(raw: string): { exit: number; json: Record<string, unknown> } {
     .join('\n')
   const exit = Number(/\bexit=(\d+)\b/.exec(output)?.[1] ?? NaN)
   const body = output.slice(0, output.lastIndexOf('exit='))
-  const start = body.indexOf('{')
+  // The JSON starts a line; a stderr sentence before it may quote a command holding braces.
+  const lineStart = body.search(/(?:^|\n)\{/u)
+  const start = lineStart < 0 ? -1 : body.indexOf('{', lineStart)
   const end = body.lastIndexOf('}')
   expect(start, `Expected CLI JSON in framed terminal output: ${output}`).toBeGreaterThanOrEqual(0)
   return { exit, json: JSON.parse(body.slice(start, end + 1).replaceAll('\n', '')) }
@@ -33,6 +35,16 @@ test('terminal run --wait reports the exit code and output tail, and list filter
     const failed = await cli(worker, shell, 'opencove terminal run "exit 3" --wait', 'EXIT3')
     expect(failed.exit).toBe(1)
     expect(failed.json).toMatchObject({ changed: true, state: 'exited', exitCode: 3 })
+
+    // An ended terminal is quiet; the command's own code decides the exit status.
+    const quiet = await cli(
+      worker,
+      shell,
+      'opencove terminal run "exit 3" --until quiet:2s',
+      'QUIET3',
+    )
+    expect(quiet.exit).toBe(1)
+    expect(quiet.json).toMatchObject({ state: 'exited', exitCode: 3, quiet: true })
     expect(failed.json.endedAt === null || typeof failed.json.endedAt === 'string').toBe(true)
 
     const hello = await cli(worker, shell, 'opencove terminal run "printf hello" --wait', 'HELLO')
@@ -48,7 +60,11 @@ test('terminal run --wait reports the exit code and output tail, and list filter
     expect(listed.exit).toBe(0)
     const terminals = listed.json.terminals as { id: string; state: string; exitCode: number }[]
     expect(terminals.map(t => t.id).toSorted()).toEqual(
-      [failedId, (hello.json.node as { id: string }).id].toSorted(),
+      [
+        failedId,
+        (hello.json.node as { id: string }).id,
+        (quiet.json.node as { id: string }).id,
+      ].toSorted(),
     )
     expect(terminals.every(t => t.state === 'exited')).toBe(true)
   })
@@ -177,6 +193,11 @@ test('terminal run returns the command it started, and --until output returns on
     const started = await cli(worker, shell, `opencove terminal run ${shellWord(idle)}`, 'IDLE')
     expect(started.exit).toBe(0)
     expect(started.json).toMatchObject({ changed: true, state: 'running', command: idle })
+    // Where it runs, from the node's record: the same in run and get.
+    expect(typeof started.json.cwd).toBe('string')
+    const startedId = (started.json.node as { id: string }).id
+    const got = await cli(worker, shell, `opencove terminal get --node ${startedId}`, 'GET')
+    expect(got.json.cwd).toBe(started.json.cwd)
 
     const server =
       "node -e \"setTimeout(() => console.log('rea' + 'dy'), 300); setInterval(() => {}, 1000)\""
@@ -198,32 +219,111 @@ test('terminal run returns the command it started, and --until output returns on
   })
 })
 
-test('terminal restart changes nothing and its next commands start the same command again', async () => {
+/** Whether a process with this ID still runs (signal 0 only checks). */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+test('terminal restart runs the command again in a new terminal that takes the old one’s place', async () => {
   test.skip(process.platform === 'win32', 'POSIX shell command lines; see the report')
   await withOutputWorkspace([], async (worker, shell) => {
-    const idle = 'node -e "setInterval(() => {}, 1000)"'
-    const started = await cli(worker, shell, `opencove terminal run ${shellWord(idle)}`, 'START')
-    const id = (started.json.node as { id: string }).id
-    const refused = await cli(
+    const server = `node -e "console.log('up '+process.pid);setInterval(()=>{},1000)"`
+    const started = await cli(
       worker,
       shell,
-      `opencove terminal restart --node ${id} -o json`,
+      `opencove terminal run ${shellWord(server)} --title Server --shell /bin/sh --until output:up --timeout 15s`,
+      'START',
+    )
+    expect(started.exit).toBe(0)
+    const oldId = (started.json.node as { id: string }).id
+    await worker.invoke('node.update', {
+      kind: 'terminal',
+      nodeId: oldId,
+      labelColorOverride: 'blue',
+    })
+    const oldPid = Number(/up (\d+)/.exec(String(started.json.matched))?.[1])
+    expect(alive(oldPid)).toBe(true)
+    const before = (await worker.invoke<GetNodeResult>('node.get', { nodeId: oldId }, 'query')).node
+
+    const restarted = await cli(
+      worker,
+      shell,
+      `opencove terminal restart --node ${oldId} --until output:up --timeout 15s -o json`,
       'RESTART',
     )
-    expect(refused.exit).toBe(1)
-    const error = refused.json.error as { code: string; message: string; next: string[] }
-    expect(error.code).toBe('terminal.restart_unavailable')
-    expect(error.message).toContain('Nothing was changed.')
-    expect(error.next).toEqual([
-      `opencove terminal stop --node ${id}`,
-      `opencove terminal run ${shellWord(idle)} --near ${id}`,
-    ])
-    expect(await terminalRun(worker, id)).toMatchObject({ state: 'running', command: idle })
+    expect(restarted.exit).toBe(0)
+    // The shape terminal run returns, plus replaced.
+    const result = restarted.json as {
+      node: { id: string }
+      matched: string
+      replaced: { nodeId: string; outputTail: string[] }
+    }
+    expect(result.node.id).not.toBe(oldId)
+    expect(result).toMatchObject({
+      changed: true,
+      node: { title: 'Server', spaceId: before.spaceId },
+      state: 'running',
+      command: server,
+    })
+    expect(result.replaced.nodeId).toBe(oldId)
+    expect(result.replaced.outputTail).toContain(`up ${oldPid}`)
+    const newPid = Number(/up (\d+)/.exec(result.matched)?.[1])
+    expect(newPid).toBeGreaterThan(0)
+    expect(newPid).not.toBe(oldPid)
+    await expect.poll(() => alive(oldPid)).toBe(false)
 
-    const stopped = await cli(worker, shell, error.next[0]!, 'STOP')
-    expect(stopped.exit).toBe(0)
-    const again = await cli(worker, shell, error.next[1]!, 'AGAIN')
-    expect(again.exit).toBe(0)
-    expect(again.json).toMatchObject({ changed: true, state: 'running', command: idle })
+    const after = await worker.invoke<GetNodeResult>(
+      'node.get',
+      { nodeId: result.node.id },
+      'query',
+    )
+    // Same frame, Space, label color and shell as the old terminal.
+    expect(after.node).toMatchObject({
+      frame: before.frame,
+      spaceId: before.spaceId,
+      labelColor: 'blue',
+    })
+    expect(after.node.terminal).toMatchObject({
+      state: 'running',
+      command: server,
+      shell: '/bin/sh',
+    })
+    await expect(worker.invoke('node.get', { nodeId: oldId }, 'query')).rejects.toThrow()
+  })
+})
+
+test('terminal restart of an exited terminal reports its exit code', async () => {
+  test.skip(process.platform === 'win32', 'POSIX shell command lines; see the report')
+  await withOutputWorkspace([], async (worker, shell) => {
+    const command = 'node -e "process.exit(3)"'
+    const ended = await cli(
+      worker,
+      shell,
+      `opencove terminal run ${shellWord(command)} --wait`,
+      'END',
+    )
+    expect(ended.exit).toBe(1)
+    const oldId = (ended.json.node as { id: string }).id
+    const restarted = await cli(
+      worker,
+      shell,
+      `opencove terminal restart --node ${oldId} --wait --timeout 15s -o json`,
+      'RESTART',
+    )
+    // The new run exits 3 as well: the wait's exit status, as terminal run --wait reports it.
+    expect(restarted.exit).toBe(1)
+    expect(restarted.json).toMatchObject({
+      changed: true,
+      command,
+      state: 'exited',
+      exitCode: 3,
+      replaced: { nodeId: oldId, state: 'exited', exitCode: 3 },
+    })
+    expect((restarted.json.node as { id: string }).id).not.toBe(oldId)
   })
 })

@@ -344,7 +344,7 @@
     "src/contexts/workspace/application/nodeControl/pluginWindows.ts": 2,
     "src/contexts/workspace/application/nodeControl/pluginWindowTitles.ts": 1,
     "src/contexts/workspace/application/nodeControl/spaceLocator.ts": 1,
-    "src/contexts/workspace/application/nodeControl/spaceUpdateLayout.ts": 2,
+    "src/contexts/workspace/application/nodeControl/spaceUpdateLayout.ts": 1,
     "src/contexts/workspace/application/workspaceBootstrap.ts": 1,
     "src/contexts/workspace/domain/workspaceArrange/workspaceArrange.all.ts": 1,
     "src/contexts/workspace/domain/workspaceArrange/workspaceArrange.canvas.ts": 1,

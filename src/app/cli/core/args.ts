@@ -1,4 +1,11 @@
 import { callerWords } from './callerWords'
+import {
+  choiceCorrection,
+  opencoveLine,
+  correcting,
+  correctionOf,
+  withChoice,
+} from './choiceCorrections'
 import { jsonErrorOffset } from './jsonLocation'
 import { parseArgs, type ParseArgsConfig } from 'node:util'
 import type { Command, OptionSpec } from './command'
@@ -8,6 +15,7 @@ import { applySelfDefaults, spaceLocatorGiven } from './selectors'
 import { extraWords, takePositionalTarget, targetAliases } from './positionalTarget'
 import { shellWord } from './shellWord'
 import { unknownOptionError } from './optionGuesses'
+import { validateRenderOptions } from './render'
 export const globals: Record<string, OptionSpec> = {
   endpoint: {
     type: 'string',
@@ -42,9 +50,9 @@ export const globals: Record<string, OptionSpec> = {
   },
   output: {
     type: 'string',
-    choices: ['json', 'table'],
+    choices: ['json', 'table', 'text'],
     description:
-      'Choose JSON (default; agent read/session final default to message text) or a supported table layout',
+      'JSON (default; agent read prints its text), a table, or the text alone, where the command has one',
   },
   json: {
     type: 'boolean',
@@ -331,14 +339,77 @@ export function commandWords(argv: string[], specs: Record<string, OptionSpec>):
   return words
 }
 const durationKeys = new Set(['timeout', 'request-timeout'])
+/**
+ * Parse the caller's command. A refusal that offers a corrected command has that command parsed
+ * again (nothing runs, nothing is sent), and each further correction the CLI knows is folded in,
+ * so the one `next` runs as written: "--status wip --label red" gets "--status doing --color red".
+ */
 export async function parseCommand(argv: string[], command: Command, io: CliIo) {
+  try {
+    return await parseCommandOnce(argv, command, io)
+  } catch (error) {
+    const first = correctionOf(error)
+    if (!first || !(error instanceof CliError)) {
+      throw error
+    }
+    const notes = [first.note]
+    let words = first.words
+    // The refusal of the last corrected command, when it does not parse.
+    let failure: unknown
+    for (let round = 0; round < 5; round++) {
+      try {
+        // A correction round reads no stdin and no file: it only checks that the words parse.
+        const args = await parseCommandOnce([...words], command, io, false)
+        if (command.render && !command.rawQueryFields) {
+          validateRenderOptions(args.options, command.selectRender?.(args) ?? command.render, words)
+        }
+        failure = undefined
+        break
+      } catch (further) {
+        failure = further
+        const correction = correctionOf(further)
+        if (!correction || notes.includes(correction.note)) {
+          break
+        }
+        notes.push(correction.note)
+        words = correction.words
+      }
+    }
+    if (failure) {
+      // A next holds a command that parses: answer with that command's own refusal, and keep
+      // the corrections already made in its words.
+      if (failure instanceof CliError) {
+        const corrected = notes.map(note => note.replace(/\.$/, '')).join('; ')
+        failure.hint = `After the corrections already made (${corrected}), this is what still stops your command.${failure.hint ? ` ${failure.hint}` : ''}`
+      }
+      throw failure
+    }
+    if (notes.length === 1) {
+      throw error
+    }
+    const all = notes.join('; ')
+    usage(
+      error.message.includes(first.note)
+        ? error.message.replace(first.note, all)
+        : `${error.message} Corrected: ${all}.`,
+      'The next command is yours with these corrections.',
+      [opencoveLine(words)],
+    )
+  }
+}
+
+async function parseCommandOnce(argv: string[], command: Command, io: CliIo, read = true) {
   const specs = { ...globals, ...command.options }
   const parsed = parse(argv, specs, command.path, command, io.env)
   const values: Record<string, unknown> = { ...parsed.values }
   if (!command.options?.json && values.json !== undefined) {
     // Global --json is -o json, unless the command declares a --json of its own.
     if (values.json && values.output !== undefined && values.output !== 'json') {
-      usage('Use --json or -o table, not both.', HELP_HINT, commandHelpNext(command.path))
+      usage(
+        `Use --json or -o ${String(values.output)}, not both.`,
+        HELP_HINT,
+        commandHelpNext(command.path),
+      )
     }
     // -q prints only the ID, which is what the caller wants beside --json.
     if (values.json && !values.quiet) {
@@ -376,7 +447,11 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
       }
       try {
         // File variants are consumed in order; stdin is a single stream.
-        values[key] = file === '-' ? await io.readStdinText() : await io.readTextFile(String(file))
+        values[key] = !read
+          ? ''
+          : file === '-'
+            ? await io.readStdinText()
+            : await io.readTextFile(String(file))
       } catch (error) {
         if (error instanceof CliError && error.exitCode === 130) {
           throw error
@@ -425,6 +500,22 @@ export async function parseCommand(argv: string[], command: Command, io: CliIo) 
             })
           : spec.choices
       if (choices && !choices.includes(String(value))) {
+        const meant = choiceCorrection(String(received), choices)
+        // The root pass (global options alone) has no command to repeat.
+        const next =
+          meant && command.path.length
+            ? withChoice(callerWords(argv), key, String(received), meant)
+            : undefined
+        if (meant && next) {
+          const note = `"${String(received)}" is "${meant}"`
+          correcting({ words: next, note }, () =>
+            usage(
+              `${choiceMessage(`--${key}`, received, choices)}. ${note}. Nothing was changed.`,
+              'The next command is yours with that value.',
+              [opencoveLine(next)],
+            ),
+          )
+        }
         usage(
           choiceMessage(`--${key}`, received, choices),
           HELP_HINT,

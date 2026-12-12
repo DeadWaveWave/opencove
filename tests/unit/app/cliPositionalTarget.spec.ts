@@ -161,9 +161,12 @@ it('reads "node move A B" as source and destination, but never runs it', async (
   expect(three.error()).toMatchObject({
     message:
       'node move takes one target; got 2: a, b. A name with spaces needs quotes. Nothing was changed.',
+    // Every write line is previewed first: the dry run, then the real run.
     next: [
+      "opencove node move --node 'a b' --to Review --dry-run",
       "opencove node move --node 'a b' --to Review",
       'opencove node move --node a --node b --to Review --dry-run',
+      'opencove node move --node a --node b --to Review',
     ],
   })
 })
@@ -365,7 +368,12 @@ it.each([
     argv: ['space', 'archive', 'Main', 'Side'],
     message:
       'space archive takes one target; got 2: Main, Side. A name with spaces needs quotes. Nothing was changed.',
-    next: ["opencove space archive --space 'Main Side'", 'opencove space archive --space Main'],
+    next: [
+      "opencove space archive --space 'Main Side' --dry-run",
+      "opencove space archive --space 'Main Side'",
+      'opencove space archive --space Main --dry-run',
+      'opencove space archive --space Main',
+    ],
   },
   {
     argv: ['node', 'get', 'note-x', '--node', 'note-y'],
@@ -385,4 +393,16 @@ it('runs a command that names the same target twice', async () => {
   expect(await outcome(['node', 'get', 'note-x', '--node', 'note-x'], {})).toEqual(
     await outcome(['node', 'get', '--node', 'note-x'], {}),
   )
+})
+
+it('a previewed write puts --dry-run before "--", never after it as a word', async () => {
+  const f = fixture()
+  expect(await run(['space', 'archive', 'Main', '--', 'Side'], f.io)).toBe(2)
+  const next = f.error().next as string[]
+  expect(next.filter(line => line.includes('--dry-run')).length).toBeGreaterThan(0)
+  for (const line of next) {
+    const words = line.split(' ')
+    const end = words.indexOf('--')
+    expect(end === -1 || words.indexOf('--dry-run') < end, line).toBe(true)
+  }
 })

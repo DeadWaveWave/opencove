@@ -33,7 +33,8 @@ opencove agent read --node Reviewer --screen
 opencove agent prompt --node Reviewer --wait --read --text-file ./assignment.txt --timeout 10m
 ```
 
-Text must be valid Unicode, nonblank and at most 32 KiB. To keep working meanwhile, split the
+`agent list` rows say `createdByYou: true` for agents you started (table column BY: `you`, the
+starter's title, or `-`). Text must be valid Unicode, nonblank and at most 32 KiB. To keep working meanwhile, split the
 loop and keep both IDs:
 
 ```sh
@@ -70,6 +71,19 @@ instead; `--expect-turn <turnId>` sends only into that exact turn.
 opencove agent prompt --node Reviewer --text "Include the boundary tests" --expect-turn turn-123
 ```
 
+## Hand a task to an agent
+
+```sh
+opencove task claim --task "Fix login" --agent Reviewer
+opencove agent prompt --node Reviewer --text "Fix login is yours; see the task" --wait --read
+```
+
+`task claim` links the task to the agent and sets it to `doing` (`status: {from, to}`); it starts
+nothing and does not tell the agent (`notified: false`): prompt it yourself. Task and agent must
+be in the same Space; otherwise the claim is refused and `next` holds the `node move` that brings
+the task over, which changes the person's canvas, so ask first. Below Operator you claim for
+agents your tree started; an Operator-level agent claims and releases for any agent.
+
 ## Restart and stop
 
 ```sh
@@ -81,7 +95,8 @@ opencove agent stop --spawned-by @self --all --dry-run
 `agent restart` is Reload session in the agent's header: an OpenCove window showing the agent
 performs it and the result has the new `sessionId`. With no such window it fails
 (`agent.restart_unavailable`); after a timeout do not repeat it. `agent stop` is Close: the
-window and its process end; a linked task in progress returns to `todo`; replies stay readable
+window and its process end; a linked task in progress returns to `todo` (the result's `task` has
+`status: {from, to}`; `--dry-run` says the same with `closed: true`); replies stay readable
 by full node ID for 30 days. On a terminal it refuses and names `terminal stop` and `node delete`
 in `next`. Stop only agents you started or were asked to stop. Your own agent
 needs `--including-self` for either; do not pass it unless the user asked.
@@ -93,4 +108,6 @@ opencove agent prompt --node @parent --text "Review complete; boundary tests pas
 ```
 
 A root has no parent. If messaging is unavailable, append your result to a shared note.
+`opencove activity list --node "@self" -o table` lists what you changed (OUTCOME; CHANGES names
+the fields, from → to for title and status; JSON `changes`).
 To follow several agents at once, see `opencove skill events`.

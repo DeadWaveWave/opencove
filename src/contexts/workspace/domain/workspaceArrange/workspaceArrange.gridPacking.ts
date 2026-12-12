@@ -1,3 +1,4 @@
+import { createAppError } from '../../../../shared/errors/appError'
 import type { Rect } from './workspaceArrange.flowPacking'
 
 export interface GridItem {
@@ -31,6 +32,14 @@ interface DenseGridCandidate {
 }
 
 const COMPACT_AREA_TOLERANCE = 1.25
+/** The most grid columns an arrange lays out, on the root canvas and inside a Space alike. */
+export const MAX_GRID_COLUMNS = 64
+/**
+ * The most grid cells one packing may allocate. The grid holds one boolean per cell, so its cost
+ * grows with the columns times the rows, not with the item count: a grid that stored state far
+ * outside the canvas domain would need is refused, never allocated row by row.
+ */
+export const MAX_GRID_CELLS = 4_000_000
 
 function createEmptyGridRow(columnCount: number): boolean[] {
   return Array.from({ length: columnCount }, () => false)
@@ -111,6 +120,23 @@ export function resolveDenseGridAutoPlacement({
         rowCells[c] = true
       }
     }
+  }
+
+  // What the grid really allocates: `safeColumnCount` cells per row, and no row lies below the
+  // occupied regions plus every item stacked (dense placement always fits an item there).
+  const rowBound =
+    occupiedRegions.reduce(
+      (max, region) => Math.max(max, Math.max(0, region.row) + Math.max(1, region.rowSpan)),
+      0,
+    ) + items.reduce((sum, item) => sum + Math.max(1, item.rowSpan), 0)
+  const allocatedCells = safeColumnCount * rowBound
+  if (!(allocatedCells <= MAX_GRID_CELLS)) {
+    throw createAppError('common.invalid_input', {
+      debugMessage:
+        `The canvas is too large to arrange: its grid would need ${allocatedCells} cells, ` +
+        `more than the limit of ${MAX_GRID_CELLS}. Nothing was changed.`,
+      details: { reason: 'arrange_too_large', cells: allocatedCells, limit: MAX_GRID_CELLS },
+    })
   }
 
   let columnsUsed = 0

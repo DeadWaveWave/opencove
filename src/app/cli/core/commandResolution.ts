@@ -2,7 +2,8 @@ import type { Command, OptionSpec } from './command'
 import { CliError } from './errors'
 import { pluralOf, positionalSelector, redirectFor, type RedirectTarget } from './commandRedirects'
 import { shellWord } from './shellWord'
-import { plausibleNames } from './suggestions'
+import { editDistance, plausibleNames } from './suggestions'
+import { MANAGED_CANVAS_NODE_KINDS } from '../../../shared/contracts/dto/nodeControl'
 import { globals } from './args'
 import { getControlSurfaceOperation } from '../../../shared/contracts/controlSurface/operations'
 
@@ -18,7 +19,10 @@ export function resolveCommandPath(
   let best: Command | undefined
   for (const command of commands) {
     if (
-      command.path.length < words.length + (command.wordRequired ? 0 : 1) &&
+      // A bare-word command takes exactly its one word; other words name its group's commands.
+      (command.wordRequired
+        ? words.length === command.path.length + 1
+        : command.path.length <= words.length) &&
       command.path.every((part, i) => words[i] === part) &&
       (!best || command.path.length > best.path.length)
     ) {
@@ -144,11 +148,16 @@ export function targetCommand(
   return words && commandLine(words)
 }
 
-/** targetCommand's words, unquoted: the argv the built command runs as. */
+/**
+ * targetCommand's words, unquoted: the argv the built command runs as. With keepAccepted, the
+ * caller's options the target does not take are left out and named in `dropped` (`--x`,
+ * `--no-y`): a line that drops any is only an answer's `next`, never run.
+ */
 function targetWords(
   command: Command,
   args: LooseArgs,
   target: Pick<RedirectTarget, 'from' | 'needs' | 'fixed' | 'joinWords' | 'keepAccepted'>,
+  dropped: string[] = [],
 ): string[] | undefined {
   if (args.unreadable) {
     return undefined
@@ -229,12 +238,16 @@ function targetWords(
       )
     }
   }
-  if (
-    !target.keepAccepted &&
-    [...Object.keys(args.options), ...args.negated].some(name => !usedOptions.has(name))
-  ) {
+  const unused = [
+    ...Object.keys(args.options)
+      .filter(name => !usedOptions.has(name))
+      .map(name => `--${name}`),
+    ...[...args.negated].filter(name => !usedOptions.has(name)).map(name => `--no-${name}`),
+  ]
+  if (unused.length && !target.keepAccepted) {
     return undefined
   }
+  dropped.push(...unused)
   // The caller's positional words that no option took fill the target's positional slots.
   const words = args.positionals.filter((_, index) => !usedWords.has(index))
   const free = target.joinWords && words.length > 1 ? [words.join(' ')] : words
@@ -366,16 +379,36 @@ function targetOf(commands: readonly Command[], path: readonly string[]): Comman
 }
 
 /** The next commands for redirect targets: built from the caller's words, removals previewed. */
-const NO_WORDS: LooseArgs = { options: {}, negated: new Set(), positionals: [] }
+/**
+ * Which OpenCove the caller talks to. An answer keeps only these: -o, --fields, --limit and
+ * --timeout were meant for the missing command and can fail on the target ("has no text output").
+ */
+const CONNECTION_OPTIONS: ReadonlySet<string> = new Set([
+  'endpoint',
+  'token',
+  'user-data',
+  'request-timeout',
+] satisfies (keyof typeof globals)[])
+
+/** The caller's connection options only (--user-data, --endpoint, …): an answer keeps where it runs. */
+function globalsOnly(args: LooseArgs): LooseArgs {
+  const global = (name: string) => CONNECTION_OPTIONS.has(name) && Object.hasOwn(globals, name)
+  return {
+    options: Object.fromEntries(Object.entries(args.options).filter(([name]) => global(name))),
+    negated: new Set([...args.negated].filter(global)),
+    positionals: [],
+  }
+}
 
 function nextLines(
   commands: readonly Command[],
   targets: readonly RedirectTarget[],
   loose: LooseArgs,
   /**
-   * An answer's target is only where to look next, so the caller's words are not carried: they
-   * were meant for the command that does not exist ("node restore --node X" names the deleted
-   * node, while activity list --node names the caller).
+   * An answer's target is only where to look next, so the caller's command words and options are
+   * not carried: they were meant for the command that does not exist ("node restore --node X"
+   * names the deleted node, while activity list --node names the caller). Connection options are
+   * kept: they say which OpenCove the caller talks to (--user-data).
    */
   answer?: true,
 ): string[] {
@@ -388,7 +421,7 @@ function nextLines(
         return [help]
       }
       if (!removesWithPreview(command)) {
-        return [targetCommand(command, answer ? NO_WORDS : loose, target) ?? help]
+        return [targetCommand(command, answer ? globalsOnly(loose) : loose, target) ?? help]
       }
       // A guessed verb never hands back a removal first: the preview, then the command itself.
       const fixed = (target.fixed ?? []).filter(word => word !== '--dry-run')
@@ -406,7 +439,31 @@ function redirectError(
   loose: LooseArgs,
   answer?: true,
 ): CliError {
-  return usageRedirect(guess, message, nextLines(commands, targets, loose, answer))
+  return usageRedirect(
+    guess,
+    `${message}${droppedOptions(commands, targets, loose)}`,
+    nextLines(commands, targets, loose, answer),
+  )
+}
+
+/** The sentence naming the caller's options a keepAccepted target leaves out of `next`. */
+function droppedOptions(
+  commands: readonly Command[],
+  targets: readonly RedirectTarget[],
+  loose: LooseArgs,
+): string {
+  return targets
+    .filter(target => target.keepAccepted && (target.when?.(loose) ?? true))
+    .map(target => {
+      const command = targetOf(commands, target.path)
+      const dropped: string[] = []
+      if (!command || !targetWords(command, loose, target, dropped) || !dropped.length) {
+        return ''
+      }
+      const them = dropped.length === 1 ? 'it' : 'them'
+      return ` "${commandLine(command.path)}" takes no ${dropped.join(', ')}; the next command leaves ${them} out.`
+    })
+    .join('')
 }
 
 function usageRedirect(guess: readonly string[], message: string, next: readonly string[]) {
@@ -431,6 +488,25 @@ function targetKinds(commands: readonly Command[], group: readonly string[]): st
   )
   const kinds = children.map(c => c.path[group.length])
   return group.length && children.every((c, i) => c.options?.[kinds[i]]?.selector) ? kinds : []
+}
+
+/**
+ * The kind a group of target kinds was meant with, when its first word is one letter from a kind
+ * ("nod") or names a kind of node ("note" for node), and exactly one target word follows.
+ */
+function kindTypo(
+  commands: readonly Command[],
+  group: readonly string[],
+  rest: readonly string[],
+): string | undefined {
+  const kinds = rest.length === 2 ? targetKinds(commands, group) : []
+  const [typed] = rest
+  return (
+    kinds.find(kind => editDistance(typed, kind) === 1) ??
+    (kinds.includes('node') && (MANAGED_CANVAS_NODE_KINDS as readonly string[]).includes(typed)
+      ? 'node'
+      : undefined)
+  )
 }
 
 /** A redirect's sentence continuing the rule after its colon. */
@@ -607,14 +683,28 @@ export function unknownCommandError(
       )
       .map(c => targetCommand(c, loose))
       .filter((line): line is string => line !== undefined)
+    const named = commands.some(c => c.wordRequired && commandLine(c.path) === groupLine)
     return new CliError(
       'cli.usage',
       2,
-      `"${groupLine}" needs a command: ${[...children].sort().join(', ')}.`,
+      `"${groupLine}" needs ${named ? 'a node or Space name, or ' : ''}a command: ${[...children].sort().join(', ')}.`,
       'The last next command says what each one does.',
       undefined,
       undefined,
       [...complete, `${groupLine} --help`],
+    )
+  }
+  const typo = kindTypo(commands, group, words.slice(depth))
+  if (typo) {
+    // "canvas focus nod Docs": the kind misspelled (or a node's own kind), then the target.
+    return new CliError(
+      'cli.usage',
+      2,
+      `"${groupLine} ${words[depth]}" is not a command: the kind is "${typo}". Nothing was changed.`,
+      undefined,
+      undefined,
+      undefined,
+      nextLines(commands, [{ path: [...group, typo], from: { [typo]: [0] } }], args(depth + 1)),
     )
   }
   const nearest = nearestCommand(commands, words, depth)
@@ -692,8 +782,10 @@ export function guessedCommand(
     if (!command?.path.length || !guessMayRun(command)) {
       return undefined
     }
-    const argv = targetWords(command, loose, live[0])
-    return argv && { argv, path: command.path, typed }
+    const dropped: string[] = []
+    const argv = targetWords(command, loose, live[0], dropped)
+    // Never run with fewer options than typed: a dropped filter widens the read silently.
+    return argv && !dropped.length ? { argv, path: command.path, typed } : undefined
   }
   const reordered = reorderedGuess(commands, words)
   if (reordered) {

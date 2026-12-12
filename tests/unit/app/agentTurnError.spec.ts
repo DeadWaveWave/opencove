@@ -23,7 +23,8 @@ it.skipIf(process.platform === 'win32').each(['t1', `turn O'Brian "two words"`])
       },
     }
     printError(io, error, false)
-    const commands = displayed.split('\n').filter(line => line.startsWith('  opencove '))
+    // On a terminal a hint's further lines sit under `hint:`, deeper than the CLI's own lines.
+    const commands = displayed.split('\n').filter(line => line.startsWith('      opencove '))
     expect(commands).toHaveLength(1)
     const argv = execFileSync('sh', ['-c', `set -- ${commands[0].trim()}\nprintf '%s\\0' "$@"`])
       .toString()

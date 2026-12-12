@@ -7,7 +7,8 @@ export interface GrantActivityEntry {
   class: string
   decision: 'allowed' | 'denied'
   /** For an allowed call: whether the operation then succeeded. */
-  outcome?: 'ok' | 'failed'
+  /** `not_delivered`: the call succeeded but reached no window (canvas.focus). */
+  outcome?: 'ok' | 'failed' | 'not_delivered'
   /** For a denial: details.reason of the refusal (operation_denied, field_denied, ...). */
   reason?: string
   /** Effective agent control level, when the request depended on it (configure operations). */
@@ -23,6 +24,18 @@ export interface GrantActivityEntry {
    * Space or nodes a write touched. Never prompt text, file contents or setting values.
    */
   target: Record<string, string | string[]>
+  /**
+   * What a successful write changed (newer Workers, on new entries): each changed field by name,
+   * with `from` and `to` for a title and a task status. Never text, prompts or other values.
+   */
+  changes?: GrantActivityChange[]
+}
+
+export interface GrantActivityChange {
+  /** `title`, `status`, `frame`, `labelColor`, or the changed data field (`text`, `requirement`, …). */
+  field: string
+  from?: string | null
+  to?: string | null
 }
 
 export interface ListActivityInput {

@@ -3,7 +3,7 @@ import { AGENT_PROVIDER_IDS } from '../../../shared/contracts/dto'
 import { validateTurnWaitOptions } from '../core/agentTurnComposition'
 import { defineCommand, type CommandContext } from '../core/command'
 import { CliError, usage } from '../core/errors'
-import { shellWord } from '../core/shellWord'
+import { commandLine } from '../core/shellWord'
 import { mutateNode } from './nodeMutation'
 import { createdAgentWaitOutput, nodeKindOutput } from './outputContracts'
 
@@ -38,7 +38,6 @@ async function assertTaskHasNoAgent(ctx: CommandContext, task: GetNodeResult['no
   }
   const live = LIVE_AGENT_STATUSES.has(agent.status ?? '')
   const requirement = 'requirement' in task.data ? task.data.requirement.trim() : ''
-  const id = shellWord(agent.id)
   throw new CliError(
     'task.already_claimed',
     1,
@@ -50,15 +49,25 @@ async function assertTaskHasNoAgent(ctx: CommandContext, task: GetNodeResult['no
     undefined,
     live
       ? [
-          `opencove agent read --node ${id}`,
+          commandLine('opencove', 'agent', 'read', '--node', agent.id),
           ...(requirement
-            ? [`opencove agent prompt --node ${id} --text ${shellWord(requirement)}`]
+            ? [
+                commandLine(
+                  'opencove',
+                  'agent',
+                  'prompt',
+                  '--node',
+                  agent.id,
+                  '--text',
+                  requirement,
+                ),
+              ]
             : []),
         ]
       : [
-          `opencove task release --task ${shellWord(task.id)}`,
-          `opencove task run --task ${shellWord(task.id)}`,
-          `opencove agent restart --node ${id}`,
+          commandLine('opencove', 'task', 'release', '--task', task.id),
+          commandLine('opencove', 'task', 'run', '--task', task.id),
+          commandLine('opencove', 'agent', 'restart', '--node', agent.id),
         ],
   )
 }
@@ -143,7 +152,7 @@ export const taskRunCommand = defineCommand({
       usage(
         `Task ${JSON.stringify(task.title)} has an empty requirement, so --wait has no turn to wait for. Nothing was started.`,
         'Pass --prompt with text, or give the task a requirement first (node update task, --requirement).',
-        [`opencove node get --node ${task.id}`],
+        [commandLine('opencove', 'node', 'get', '--node', task.id)],
       )
     }
     ctx.input = {

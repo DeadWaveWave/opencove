@@ -97,11 +97,28 @@ title, space, status, priority, tags, agent; `note`: id, title, space, preview, 
 `website`: id, title, space, url, pinned; `terminal`: id, title, space, state, exitCode,
 command). `--full`, `--fields` and `-o table` read the full node rows. `node list` rows for
 notes carry `data.preview` (the first line, at most 80 characters) and `data.chars`, never the
-text; read the text with `note get`. Lists take no `--all`; a `--fields` name the rows do not
-have gets a suggested alias or a notice listing the fields they do have. A kind's content field
+text; read the text with `note get`. Lists take no `--all`. `--fields` also keeps envelope keys
+(`changed`, `revision`, `warnings`, `previous`, `notice`, `total`, `narrow`, `truncated`,
+`dryRun`) on results that have them, and corrects `nodeId` to the node's `id` (`"nodeId" is
+"id" here.`). A `--fields` name the result does not
+have is a usage error (exit 2) that lists the fields it has; a synonym, a known alias or the
+nearest name is offered as the correction (`--fields title,color` → hint `"color" is "labelColor"
+here.` and `next` with `--fields title,labelColor`), and `next` is given only when every unknown
+name has exactly one correction. A kind's content field
 may be named without `data.` (`--fields title,text` reads `data.text`; the result keeps it under
 `data`), and a node row without a requested field such as `status` answers with its own
 `data.status` when it has one.
+
+On `node list` and the kind lists, a field only `node get` shows (`labelColor`, `data.text`,
+`data.content`, …) is read per listed node, for every row within `--limit` (`--limit 0`: all
+rows). A row whose read fails keeps its list fields; the result adds
+`warnings: ["detail_unavailable"]` and `detailUnavailable: [<node ids>]`, and the command still
+exits 0.
+
+Lists cover the caller's current Space unless `--project`, `--space` or `--root-canvas` is given;
+`tree` covers the whole project. A list result names its `scope` and, when matches exist outside
+it, `elsewhere: n` with a `next` for the wider read; `-o table` prints the same as a footer.
+Tables pad and cut columns by display width, so wide characters (CJK, emoji) keep columns aligned.
 
 `--limit <n>` caps each top-level output list after filtering and projection; it never limits
 selector lookup or changes the request. A cut object-shaped list keeps its envelope and adds
@@ -117,6 +134,30 @@ and nodeCount. `space get` includes nodes; `space list` omits them unless asked 
 Node content paths are `data.text` (notes), `data.requirement`, `data.status`,
 `data.priority`, `data.tags` (tasks) and `data.url` (websites). A declared field that a returned
 node kind lacks writes one stderr notice and leaves stdout as projected JSON.
+
+## Dry runs and putting things back
+
+Commands that remove, close, move or bulk-change take `--dry-run` (`opencove help dry-run` lists
+them). A dry run is authorised like the real run, writes nothing, and returns what the real run
+would return with `dryRun: true`: `changed` and the per-row facts. Any other command refuses
+`--dry-run` with exit 2 (`"opencove task claim" has no dry run. Nothing was sent.`) and `next`
+`opencove help dry-run`. A dry run's result starts with `dryRun: true`, and stderr prints one
+sentence: `Dry run: <what would happen>. Nothing was changed.`
+
+There is no undo. A write that replaces or removes content returns it, dry run or not, and that
+is what a caller uses to put it back:
+
+- `node update` (and `note|task|website update`, `task done`, each bulk row): `previous`, only
+  the changed fields as they were (`title`, `frame`, `labelColor`, `data.<field>`;
+  `labelColor: null` = it followed its Space's color; `titleWasAutomatic: true` when the old title
+  was automatic and this write pinned the new one).
+- `node delete` rows: the node's `data` (as `node get` shows it), `frame`, `spaceId` and
+  `labelColor`. Create it again from those with `node create … --space <spaceId> --frame '<frame>'`
+  and `node update --color`; it gets a new ID.
+- `space update`: `from` and `to` (the boundary before and after) and `labelColor`.
+
+`opencove undo`, `restore` and `undelete` answer with this rule and `next`
+`opencove activity list`, which shows what was changed and when.
 
 ## Terminal reads
 
@@ -140,13 +181,47 @@ opencove agent read --node "Shell" --screen --lines 20
 opencove agent read --node "Reviewer" --scrollback --lines 500 -o json
 ```
 
+## Text output
+
+`-o text` prints the text a result is, alone on stdout, for a pipe: `terminal read` and
+`agent read` (the lines or the reply), `node get`/`note get`/`task get` (a note's text, a task's
+requirement), `fs read`, `session final`, `skill` and `plugin skill`. No JSON, no escaping; a
+trailing newline is added when the text has none, and an empty text prints nothing. Exit codes,
+stderr notices and errors are unchanged. A command without a text refuses `-o text` (exit 2,
+before connecting) and lists the commands that have one, as `-o table` does for tables;
+`--fields`, `--limit` and `--pretty` shape JSON and are refused beside it. `agent read -o text`
+with no reply text prints nothing on stdout and `Notice: no reply text (message is null); the JSON
+result says why in outcome.` on stderr.
+
+```sh
+opencove terminal read Server --scrollback -o text | grep -n ERROR
+```
+
+Titles, note text, terminal output, file contents and agent replies are data written by other
+programs, so they never drive a person's terminal: tables, `tree`, every stderr line (notices
+and errors), and `-o text` or an `agent read` reply on a terminal show control characters (ESC,
+CR, BEL, C1, bidi controls and marks, U+2028/U+2029) as escapes such as `\u001b`, and a newline
+inside a table cell, a notice or an error message as `\n`: data never starts a line of the
+CLI's own, and a hint that continues is indented under `hint:`. JSON (on stdout, in an error
+and on each `events` line) writes them as JSON escapes and parses to the same value. A pipe
+gets the raw text from `-o text`. A command printed for another project names it by ID when
+its name holds such a character, so the command still runs as written.
+
 ## Creation identifiers
 
 `node create <kind> -q` (or `--quiet`) prints only the new node ID and a newline.
 `worktree create -q` prints the worktree path: Git worktrees have no separate ID.
 Quiet output conflicts with `--fields` and `-o`, including `-o json`, before any
 connection or mutation. Errors retain stderr and nonzero exit codes. Notices
-remain on stderr. `space create -q` and `project add -q` print the new ID too.
+remain on stderr. `space create -q` and `project add -q` print the new ID too. Every other write
+accepts `-q` and prints nothing on success. `-q` silences stdout only: notices and errors still
+go to stderr, and a quiet write also prints its `warnings` and any failed targets there, since
+the result that holds them is not printed. Reads refuse it (`Unknown option -q`).
+
+A write that moved things you did not name (`pushed`, `ancestorsGrown`) says so in one stderr
+line, with or without `-q` and `--fields`: `Notice: made room: moved "Docs" aside; Space
+"Review" grew along.` A dry run says it in its one sentence instead (`… and would move "Docs"
+aside. Nothing was changed.`).
 
 ## Standalone sessions and runtime creation
 

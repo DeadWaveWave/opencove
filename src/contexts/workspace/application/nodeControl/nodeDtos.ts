@@ -150,7 +150,10 @@ function terminalRunFields(node: NodeControlNode, observe?: NodeControlTerminalR
   }
   const observed = node.sessionId ? observe(node.id, node.sessionId) : null
   return {
-    terminal: resolveTerminalRun(node, observed?.session ?? null, observed?.command ?? null),
+    terminal: {
+      ...resolveTerminalRun(node, observed?.session ?? null, observed?.command ?? null),
+      ...(observed?.command && observed.shell ? { shell: observed.shell } : {}),
+    },
   }
 }
 

@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { canvasCoordinate } from '../canvasDomain'
 import { createAppError } from '../../../../errors/appError'
 import type { MoveNodesInput } from '../../../dto'
 import { defineOperation } from '../defineOperation'
@@ -29,8 +30,8 @@ export const nodeMoveInput = z.strictObject({
       }),
       z.strictObject({
         kind: z.literal('at'),
-        x: z.number().describe('Canvas x of the group’s top-left corner'),
-        y: z.number().describe('Canvas y of the group’s top-left corner'),
+        x: canvasCoordinate().describe('Canvas x of the group’s top-left corner'),
+        y: canvasCoordinate().describe('Canvas y of the group’s top-left corner'),
       }),
     ])
     .optional()

@@ -186,16 +186,24 @@ async function linkedTaskAfterClose(
   return { id: taskId, title: read?.title ?? '', status: { from, to } }
 }
 
-/** One stderr sentence for a single-target dry run: what the real run would do. */
-function dryRunSentence(agentTitle: string, task: StoppedTask | null): string {
-  const close = `Dry run: would close agent ${JSON.stringify(agentTitle)}`
+/** The title of the agent a single-target dry run read, for its clause (the result has the id). */
+const previewedTitles = new WeakMap<object, string>()
+
+/** What the real single-target run would do, for the one dry-run sentence (core/dryRun.ts). */
+function dryRunClause(value: unknown): string | undefined {
+  const title = value && typeof value === 'object' ? previewedTitles.get(value) : undefined
+  if (title === undefined) {
+    return undefined
+  }
+  const task = (value as { task?: StoppedTask | null }).task
+  const close = `would close agent ${JSON.stringify(title)}`
   if (!task?.status.to) {
-    return `${close}.\n`
+    return close
   }
   const name = JSON.stringify(task.title || task.id)
   return task.status.from === task.status.to
-    ? `${close}; task ${name} stays ${task.status.to}.\n`
-    : `${close}; task ${name} would go back to ${task.status.to}.\n`
+    ? `${close}; task ${name} stays ${task.status.to}`
+    : `${close}; task ${name} would go back to ${task.status.to}`
 }
 
 const singleStopRender = declaredOutput(
@@ -259,6 +267,7 @@ export const agentStopCommand = defineCommand({
     'opencove agent stop --spawned-by @self --all --dry-run',
   ],
   selectRender: ({ options: o }) => (bulkForm(o) ? bulkStopRender : singleStopRender),
+  dryRunClause,
   exitCode: bulkExitCode,
   validateBeforeConnect: ({ options: o }) => {
     if (o.node === undefined && !usesKindFilter(o)) {
@@ -289,19 +298,22 @@ export const agentStopCommand = defineCommand({
       ...(ctx.options['including-self'] ? { includingSelf: true } : {}),
     })) as DeleteNodeResult
     if (dryRun) {
-      // Every field is what the real run would return; dryRun says nothing was closed yet.
-      const task = await linkedTaskAfterClose(ctx, deleted, 0, true)
-      ctx.io.stderr.write(dryRunSentence(node.title || nodeId, task))
-      return {
-        changed: deleted.results?.[0]?.changed ?? true,
+      // Every field is what the real run would return; dryRun says nothing was closed yet. Your
+      // own window without --including-self: the real run is refused, so nothing would close.
+      const refused =
+        deleted.requiresIncludingSelf === true && ctx.options['including-self'] !== true
+      const preview = {
         dryRun: true,
+        changed: refused ? false : (deleted.results?.[0]?.changed ?? true),
         nodeId,
         sessionId: node.sessionId ?? null,
-        closed: true,
+        closed: !refused,
         requiresIncludingSelf: deleted.requiresIncludingSelf === true,
-        task,
+        task: refused ? null : await linkedTaskAfterClose(ctx, deleted, 0, true),
         warnings: deleted.warnings ?? [],
       }
+      previewedTitles.set(preview, node.title || nodeId)
+      return preview
     }
     const { runtimeCleanup } = deleted
     if (runtimeCleanup?.attempted && !runtimeCleanup.ok) {

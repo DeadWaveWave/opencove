@@ -25,6 +25,8 @@ const topics: Readonly<Record<string, string>> = {
   access,
 }
 
+const skillText = (result: unknown) => (result as { content: string }).content
+
 export const skillCommand = defineCommand({
   path: ['skill'],
   readOnly: true,
@@ -34,8 +36,8 @@ export const skillCommand = defineCommand({
     'Print the core guide, or one topic: canvas, terminal, coordinate, wait, read, events, web, configure, access. Bundled with this CLI version; works offline. -o json returns {version, content, topic}.',
   positionals: [{ name: 'topic' }],
   examples: ['opencove skill', 'opencove skill coordinate', 'opencove skill read -o json'],
-  render: declaredOutput(['version', 'content', 'topic'], { version }),
-  textOutput: result => (result as { content: string }).content,
+  render: { ...declaredOutput(['version', 'content', 'topic'], { version }), text: skillText },
+  textOutput: skillText,
   validateBeforeConnect({ positionals }) {
     if (positionals[0] !== undefined && !Object.hasOwn(topics, positionals[0])) {
       usage(

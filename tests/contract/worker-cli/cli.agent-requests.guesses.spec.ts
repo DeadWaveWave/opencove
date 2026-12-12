@@ -227,6 +227,11 @@ test('a positional target works like the option; positional text is unaffected',
       const read = await cli.run(['terminal', 'read', 'Greeter'])
       expect(read.status, read.stderr).toBe(0)
       expect(read.json()).toMatchObject({ nodeId: terminalId })
+      // -o text is the JSON form's lines joined by newlines, nothing else.
+      const text = await cli.run(['terminal', 'read', 'Greeter', '-o', 'text'])
+      expect(text.status, text.stderr).toBe(0)
+      const joined = (read.json() as { lines: string[] }).lines.join('\n')
+      expect(text.stdout).toBe(!joined || joined.endsWith('\n') ? joined : `${joined}\n`)
 
       const revision = (await worker.invoke<{ revision: number }>('sync.state', null, 'query'))
         .revision

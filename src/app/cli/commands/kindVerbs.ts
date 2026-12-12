@@ -2,6 +2,7 @@ import type { GetNodeResult } from '../../../shared/contracts/dto/nodeControl'
 import { defineCommand, type Command, type CommandArgs, type OptionSpec } from '../core/command'
 import { wrongKindError } from '../core/wrongKind'
 import { nodeCommands } from './nodes'
+import { nodeTextField } from './outputContracts'
 import { nodeUpdateCommand, nodeUpdateKeys } from './nodeUpdate'
 
 /**
@@ -55,6 +56,8 @@ interface KindVerbHelp {
   summary: string
   description: string
   examples: string[]
+  /** Also take node update's --color (the label color), through the same write. */
+  color?: true
 }
 
 /** `<kind> get`: node get restricted to one kind, with the same input and result. */
@@ -64,6 +67,11 @@ export function kindGetCommand(kind: ContentKind, text: KindVerbHelp): Command {
     ...nodeGetCommand,
     path: [kind, 'get'],
     ...text,
+    // A kind without a text (a website) refuses -o text before connecting.
+    render: {
+      ...nodeGetCommand.render,
+      text: Object.hasOwn(nodeTextField, kind) ? nodeGetCommand.render?.text : undefined,
+    },
     options: {
       node: { ...options.node, description: `Target ${kind} (or the first word)` },
       ...scopeOptions(options),
@@ -91,7 +99,7 @@ export function kindUpdateCommand(
   kind: ContentKind,
   text: KindVerbHelp & { path?: string[]; fixed?: Record<string, unknown> },
 ): Command {
-  const { path = [kind, 'update'], fixed, ...help } = text
+  const { path = [kind, 'update'], fixed, color, ...help } = text
   const source = nodeUpdateCommand.options!
   // A verb that fixes the change (task done) takes only the target, the scope and --dry-run.
   const keys = fixed ? [] : nodeUpdateKeys(kind)
@@ -99,6 +107,8 @@ export function kindUpdateCommand(
   return defineCommand({
     ...nodeUpdateCommand,
     path,
+    // `task done` is an update: its dry run says so, as node update's does.
+    dryRunVerb: 'update',
     ...help,
     options: {
       node: {
@@ -109,6 +119,7 @@ export function kindUpdateCommand(
         description: `Target ${kind} (or the first word)`,
       },
       ...pick(source, keys),
+      ...(color ? { color: { ...source.color, description: 'Label color' } } : {}),
       'dry-run': source['dry-run'],
       ...scopeOptions(source),
     },

@@ -165,16 +165,20 @@ Details: [Plugins](PLUGINS.md).
 
 ## Protecting the agent's own work
 
-An agent cannot close, delete or restart its own node, or archive or remove the Space or
-project that holds it, unless it passes `--including-self`. The refusal is
+An agent cannot close or delete its own node, restart its own agent, or archive or remove
+the Space or project that holds it, unless it passes `--including-self`. The refusal is
 `including_self_required`. The bundled guide tells agents to pass it only when you asked
-for exactly that.
+for exactly that. `terminal restart` of the terminal the command runs in is refused
+outright (`restart_self`): stopping it would end the restart halfway.
 
 ## What agents did
 
 `opencove activity list` shows, newest first, every call an OpenCove terminal made that
 changed something and every refused call: operation, class, decision, level, caller node,
-target title and whether it was a dry run. Setting keys and plugin sources are recorded;
+target title, outcome and `changes`: the fields a write changed (`from`/`to` for title and
+status only; the table's CHANGES column, e.g. `status doing→done, frame`). A dry run writes
+nothing, so only a refused one is recorded (marked as a dry run). A focus that reached no
+window has outcome `not_delivered`. Setting keys, plugin sources and file paths are recorded;
 reads, prompt text, file contents and setting values never are. An agent sees only its own
 project's entries. About 2 MB is kept.
 

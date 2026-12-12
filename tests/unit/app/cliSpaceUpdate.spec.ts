@@ -194,8 +194,8 @@ it('a dry run words its notices as what would happen', async () => {
     await run(['space', 'update', '--space', '@self', '--width', '1', '--dry-run'], f.io),
   ).toBe(0)
   expect(errors.join('')).toBe(
-    `Notice: dry run; the space frame would be adjusted to ${JSON.stringify(value.rect)}. Nothing was changed.\n` +
-      'Notice: dry run; would grow top 40, right 40, bottom 40; left 76 of 100 (Space "Main" is 100 away). Nothing was changed.\n',
+    `Notice: the space frame would be adjusted to ${JSON.stringify(value.rect)}.\n` +
+      'Dry run: would grow top 40, right 40, bottom 40; left 76 of 100 (Space "Main" is 100 away). Nothing was changed.\n',
   )
 })
 
@@ -212,6 +212,17 @@ it('words a grow by what happened on each side, and says nothing for a full grow
   }
   const full = { left: 300, top: 300, right: 300, bottom: 300 }
   expect(await notices({ grown: full, limitedBy: [] })).toBe('')
+  // A full grow that grew an ancestor along names it (review W2).
+  const mainRect = { x: 0, y: 0, width: 1000, height: 800 }
+  expect(
+    await notices({
+      grown: full,
+      limitedBy: [],
+      ancestorsGrown: [
+        { id: 'space-p', name: 'Main', from: mainRect, to: { ...mainRect, x: -300, width: 1600 } },
+      ],
+    }),
+  ).toBe('Notice: grew left 300, top 300, right 300, bottom 300; Space "Main" grew along.\n')
   const main = { kind: 'space', id: 'space-main', name: 'Main', distance: 12 }
   expect(
     await notices({

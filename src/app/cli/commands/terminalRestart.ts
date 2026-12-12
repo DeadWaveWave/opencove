@@ -1,53 +1,542 @@
-import { defineCommand } from '../core/command'
-import { CliError } from '../core/errors'
-import { shellWord } from '../core/shellWord'
-import { readTerminalNode } from './terminalRun'
+import type {
+  CanvasNodeDetailDto,
+  CanvasNodeDetailDataDto,
+  CanvasNodeFrameDto,
+  CreateNodeInput,
+  CreateNodeResult,
+  DeleteNodeResult,
+  ListNodesResult,
+  TerminalRunDto,
+  UpdateNodeResult,
+} from '../../../shared/contracts/dto/nodeControl'
+import { defineCommand, type CommandContext } from '../core/command'
+import { CliError, usage, withMessage } from '../core/errors'
+import { requireWorkerOperation } from '../core/operationDiscovery'
+import { commandLine } from '../core/shellWord'
+import { declaredOutput } from './declaredOutput'
+import { stopAndSettle } from './terminalStopBulk'
+import {
+  DEFAULT_TERMINAL_WAIT_MS,
+  asTerminalNode,
+  outputTail,
+  parseTerminalUntil,
+  readTerminalNode,
+  reportCommandExit,
+  terminalCwd,
+  terminalResult,
+  terminalWaitCommand,
+  terminalWaitExitCode,
+  waitForTerminal,
+  type TerminalNode,
+} from './terminalRun'
+
+/** What the restart replaced: the old terminal as it ended, with its last lines. */
+function replacedFacts(node: TerminalNode, tail: string[]) {
+  return {
+    nodeId: node.id,
+    state: node.terminal.state,
+    ...(node.terminal.stopped ? { stopped: true } : {}),
+    exitCode: node.terminal.exitCode,
+    outputTail: tail,
+  }
+}
+
+function noCommand(node: TerminalNode): CliError {
+  return new CliError(
+    'terminal.no_command',
+    2,
+    `${JSON.stringify(node.title)} is a shell without a command: there is nothing to run again (type into it with terminal send). Nothing was changed.`,
+    undefined,
+    { reason: 'no_command', nodeId: node.id },
+  )
+}
 
 /**
- * `terminal restart` names an intent the CLI cannot perform in place: the OpenCove window that
- * shows a terminal binds its session (the app's Retry runs there), so the Worker cannot give the
- * same window a new session. It answers with the commands that start the same command again next
- * to the terminal, stopping it first when it still runs. It never changes anything.
+ * Restarting the terminal this command runs in would stop it before the new terminal starts (the
+ * old one is stopped first, to free its port or lock), so it is refused before any change.
  */
+function selfRefusal(node: TerminalNode): CliError {
+  return new CliError(
+    'common.invalid_input',
+    2,
+    `${JSON.stringify(node.title)} is the terminal this command runs in: stopping it would end the restart before the new terminal starts. Nothing was changed. Run terminal restart from another terminal.`,
+    undefined,
+    { reason: 'restart_self', nodeId: node.id },
+  )
+}
+
+/**
+ * The Worker's refusal names the operation it checked (node.delete); the caller asked for a
+ * restart, so the refusal says that, keeps its reason, and says where a person can do it.
+ */
+function asRestartRefusal(error: unknown): unknown {
+  if (!(error instanceof CliError) || !error.message.startsWith('node.delete ')) {
+    return error
+  }
+  const message = `terminal restart ${error.message.slice('node.delete '.length)}`.replace(
+    /stop it in OpenCove/u,
+    'restart it in OpenCove (stop it there, then run its command again)',
+  )
+  return withMessage(error, message, error.hint)
+}
+
+/**
+ * The checks `node delete --dry-run` performs (creation tree, the caller's own node), asked of the
+ * Worker before anything changes. Returns whether the target is the caller's own terminal.
+ */
+async function deletePreflight(ctx: CommandContext, node: TerminalNode) {
+  try {
+    const preview = (await ctx.invoke(
+      'node.delete',
+      { nodeId: node.id, dryRun: true },
+      { timeoutMs: 20_000 },
+    )) as DeleteNodeResult
+    return preview.requiresIncludingSelf === true
+  } catch (error) {
+    throw asRestartRefusal(error)
+  }
+}
+
+type TerminalData = Extract<CanvasNodeDetailDataDto, { kind: 'terminal' }>
+type TerminalFact =
+  | Exclude<keyof CanvasNodeDetailDto, 'data' | 'terminal'>
+  | `data.${keyof TerminalData}`
+  | `terminal.${keyof TerminalRunDto}`
+
+/**
+ * Every fact `node get` reports for a terminal, and what a restart does with it: carried to the
+ * new terminal (and how), or why not. A new field fails the type check until it is listed here,
+ * so a restart cannot silently drop what the old terminal had.
+ */
+/** @internal */
+export const restartCarriesForTests = {
+  id: 'not carried: the new terminal is a new node',
+  kind: 'carried: node.create kind terminal',
+  title: 'carried: node.create title',
+  projectId: 'carried: node.create near the old node',
+  spaceId: 'carried: node.create near the old node',
+  frame: 'carried: node.update frame',
+  labelColor: 'carried: node.update labelColorOverride',
+  status: 'not carried: the new session has its own',
+  sessionId: 'not carried: the new session has its own',
+  exitCode: 'not carried: reported in replaced',
+  endedAt: 'not carried: reported in replaced',
+  spawnedBy: 'not carried: the Worker records the caller as creator',
+  lineageDepth: 'not carried: follows the creator',
+  lineageStatus: 'not carried: follows the creator',
+  'data.kind': 'carried: node.create kind terminal',
+  'data.profileId': 'carried: node.create data.profileId',
+  'data.runtimeKind': 'not carried: follows the profile and Space',
+  'data.executionDirectory': 'not carried: follows the Space (same Space)',
+  'data.expectedDirectory': 'not carried: follows the Space (same Space)',
+  'terminal.command': 'carried: node.create data.command',
+  'terminal.shell': 'carried: node.create data.shell',
+  'terminal.state': 'not carried: reported in replaced',
+  'terminal.sessionId': 'not carried: the new session has its own',
+  'terminal.exitCode': 'not carried: reported in replaced',
+  'terminal.stopped': 'not carried: reported in replaced',
+  'terminal.startedAt': 'not carried: the new session has its own',
+  'terminal.endedAt': 'not carried: reported in replaced',
+} as const satisfies Record<TerminalFact, string>
+
+/** The terminal profile, read by field: data of another shape has none. */
+const profileOf = (node: TerminalNode): string | null =>
+  'profileId' in node.data && typeof node.data.profileId === 'string' ? node.data.profileId : null
+
+/**
+ * What the new terminal will run besides the command, when recorded: shown in the result and
+ * the dry run, since the caller did not type them.
+ */
+function recordedRun(old: TerminalNode) {
+  const profile = profileOf(old)
+  return {
+    ...(old.terminal.shell ? { shell: old.terminal.shell } : {}),
+    ...(profile ? { profile } : {}),
+  }
+}
+
+/** Whether the old terminal still exists; false only on a definite node.not_found. */
+async function oldStillThere(ctx: CommandContext, old: TerminalNode): Promise<boolean> {
+  try {
+    await readTerminalNode(ctx, old.id)
+    return true
+  } catch (error) {
+    return !(error instanceof CliError && error.code === 'node.not_found')
+  }
+}
+
+/** The terminal that now holds the old one's title in its Space, other than the given ones. */
+async function holderOfPlace(ctx: CommandContext, old: TerminalNode, mine: string | null) {
+  const listed = (await ctx
+    .invoke('node.list', {
+      kind: 'terminal',
+      ...(old.spaceId
+        ? { space: { kind: 'spaceId', spaceId: old.spaceId } }
+        : { projectId: old.projectId }),
+    })
+    .catch(() => ({ nodes: [] }))) as ListNodesResult
+  return listed.nodes.find(
+    node =>
+      node.id !== old.id &&
+      node.id !== mine &&
+      node.title === old.title &&
+      node.spaceId === old.spaceId,
+  )
+}
+
+/**
+ * Another restart (or a person) removed the old terminal first, so this restart lost: it says so
+ * and points at the terminal now holding the title in the Space, never at the deleted node.
+ * `outcome` is what this restart left behind (nothing, or its own terminal removed again).
+ */
+async function supersededError(
+  ctx: CommandContext,
+  old: TerminalNode,
+  outcome: string,
+  mine: string | null = null,
+): Promise<CliError> {
+  const now = await holderOfPlace(ctx, old, mine)
+  return new CliError(
+    'terminal.restart_superseded',
+    1,
+    `Terminal ${old.id} was removed before this restart could replace it (another restart got there first): ${
+      now
+        ? `${JSON.stringify(old.title)} is now terminal ${now.id}`
+        : 'no terminal with its title is in its place'
+    }; ${outcome}.`,
+    undefined,
+    { reason: 'old_terminal_gone', replacedNodeId: old.id, ...(now ? { nodeId: now.id } : {}) },
+    undefined,
+    [
+      now
+        ? commandLine('opencove', 'terminal', 'get', '--node', now.id)
+        : old.spaceId
+          ? commandLine('opencove', 'terminal', 'list', '--space', old.spaceId)
+          : commandLine(
+              'opencove',
+              'terminal',
+              'list',
+              '--root-canvas',
+              '--project',
+              old.projectId,
+            ),
+    ],
+  )
+}
+
+/**
+ * The delete of the old terminal found it gone: another restart replaced it while this one was
+ * creating its own. This restart lost, so it removes the terminal it just started (nothing else
+ * depends on it yet) rather than leave a second copy of the command running.
+ */
+async function loseRace(
+  ctx: CommandContext,
+  old: TerminalNode,
+  created: TerminalNode,
+): Promise<CliError> {
+  try {
+    await ctx.invoke('node.delete', { nodeId: created.id }, { timeoutMs: 20_000 })
+  } catch (error) {
+    const cause = error instanceof CliError ? ` (${error.code}: ${error.message})` : ''
+    return new CliError(
+      'terminal.restart_superseded',
+      1,
+      `Terminal ${old.id} was already replaced by another restart, and this restart's terminal ${created.id} also runs ${JSON.stringify(old.terminal.command)}: removing it failed${cause}.`,
+      undefined,
+      { reason: 'old_terminal_gone', replacedNodeId: old.id, nodeId: created.id, duplicate: true },
+      undefined,
+      [commandLine('opencove', 'node', 'delete', '--node', created.id)],
+    )
+  }
+  return await supersededError(
+    ctx,
+    old,
+    `this restart removed the terminal it had started (${created.id})`,
+    created.id,
+  )
+}
+
+/** Step b: the same command, shell, profile and title as the old terminal, placed next to it. */
+export function restartCreateInput(old: TerminalNode): CreateNodeInput {
+  return {
+    kind: 'terminal',
+    near: { nodeId: old.id, target: 'reference-container' },
+    title: old.title,
+    data: {
+      shell: old.terminal.shell ?? null,
+      command: old.terminal.command,
+      profileId: profileOf(old),
+    },
+  }
+}
+
+/** `terminal run` with the same command, shell and profile, next to the old terminal. */
+function runAgainCommand(old: TerminalNode): string {
+  const shell = old.terminal.shell
+  const profile = profileOf(old)
+  return commandLine(
+    'opencove',
+    'terminal',
+    'run',
+    String(old.terminal.command),
+    '--near',
+    old.id,
+    '--title',
+    old.title,
+    ...(shell ? ['--shell', shell] : []),
+    ...(profile ? ['--profile', profile] : []),
+  )
+}
+
+/**
+ * Step d: the old frame and label color, or where `--near` put it when the layout guard refuses
+ * the move (the color is then set alone).
+ */
+async function takePlace(ctx: CommandContext, created: TerminalNode, old: TerminalNode) {
+  const color = old.labelColor ? { labelColorOverride: old.labelColor } : {}
+  const update = async (fields: { frame?: CanvasNodeFrameDto; labelColorOverride?: string }) =>
+    (await ctx.invoke(
+      'node.update',
+      { kind: 'terminal', nodeId: created.id, ...fields },
+      { timeoutMs: 20_000 },
+    )) as UpdateNodeResult
+  try {
+    const updated = await update({ frame: old.frame, ...color })
+    return { revision: updated.revision, warnings: updated.warnings ?? [] }
+  } catch (error) {
+    if (!(error instanceof CliError && error.code.startsWith('layout.'))) {
+      throw error
+    }
+    const colored = old.labelColor ? await update(color) : null
+    return { revision: colored?.revision, warnings: ['kept_near'] }
+  }
+}
+
+/**
+ * `terminal restart` does what a careful agent does by hand, composed from guarded operations
+ * that already exist: stop the old terminal (so a port or lock it holds is free), start its
+ * command in a new terminal next to it, delete the old one, and move the new one into its frame.
+ * A terminal's window binds its session, so the same node cannot get a new one. A step that fails
+ * is reported with what already happened; nothing is rolled back by guessing.
+ */
+async function restart(ctx: CommandContext) {
+  const o = ctx.options
+  // The run record ships with terminal.send: an older Worker fails here, before any change.
+  await requireWorkerOperation(ctx.invoke, 'terminal.send')
+  const old = await readTerminalNode(ctx, String(o.node))
+  const { command } = old.terminal
+  if (!command) {
+    throw noCommand(old)
+  }
+  if (await deletePreflight(ctx, old)) {
+    throw selfRefusal(old)
+  }
+  const title = old.title
+  if (o['dry-run'] === true) {
+    // The new terminal does not exist yet: node is the old one, whose place it would take.
+    return {
+      changed: true,
+      dryRun: true,
+      ...terminalResult(old),
+      ...recordedRun(old),
+      cwd: terminalCwd(old),
+      replaced: replacedFacts(old, await outputTail(ctx, old)),
+      warnings: [],
+    }
+  }
+  const wasRunning = old.terminal.state === 'running' && !!old.terminal.sessionId
+  const ended = wasRunning ? await stopAndSettle(ctx, old, false) : old
+  const replaced = replacedFacts(ended, await outputTail(ctx, ended))
+  let created: TerminalNode
+  let pushed: CreateNodeResult['pushed'] = []
+  const warnings: string[] = []
+  try {
+    const result = (await ctx.invoke('node.create', restartCreateInput(old), {
+      timeoutMs: 20_000,
+    })) as CreateNodeResult
+    created = asTerminalNode(result.node)
+    pushed = result.pushed ?? []
+    warnings.push(...(result.warnings ?? []))
+  } catch (error) {
+    if (!(error instanceof CliError)) {
+      throw error
+    }
+    throw (await oldStillThere(ctx, old))
+      ? withMessage(
+          error,
+          `${error.message} The old terminal ${old.id} was ${wasRunning ? 'stopped and is ' : ''}still there; no new terminal was started.`,
+          undefined,
+          [runAgainCommand(old)],
+        )
+      : await supersededError(ctx, old, 'this restart started nothing')
+  }
+  try {
+    const deleted = (await ctx.invoke(
+      'node.delete',
+      { nodeId: old.id },
+      { timeoutMs: 20_000 },
+    )) as DeleteNodeResult
+    warnings.push(...(deleted.warnings ?? []))
+  } catch (error) {
+    const cause = error instanceof CliError ? error : null
+    if (cause?.code === 'node.not_found') {
+      // Order stays create, then delete: a terminal always holds the place, and the loser cleans up.
+      throw await loseRace(ctx, old, created)
+    }
+    throw new CliError(
+      'terminal.restart_incomplete',
+      1,
+      `Started ${created.id}, but the old terminal ${old.id} was not deleted${cause ? ` (${cause.code}: ${cause.message})` : ''}: both exist and the new one keeps running.`,
+      undefined,
+      {
+        reason: 'old_not_deleted',
+        nodeId: created.id,
+        replacedNodeId: old.id,
+        ...(cause ? { cause: { code: cause.code, details: cause.details } } : {}),
+      },
+      error instanceof Error ? error.message : String(error),
+      [commandLine('opencove', 'node', 'delete', '--node', old.id)],
+    )
+  }
+  const placed = await takePlace(ctx, created, old)
+  warnings.push(...placed.warnings)
+  if (o.quiet !== true) {
+    ctx.io.stderr.write(
+      `Restarted ${JSON.stringify(title)}: ${JSON.stringify(command)} runs again in new terminal ${created.id}, which took the place of ${old.id}.\n`,
+    )
+  }
+  // The shape terminal run returns, plus what was replaced.
+  const result = {
+    changed: true,
+    ...(placed.revision !== undefined ? { revision: placed.revision } : {}),
+    ...terminalResult(created),
+    command,
+    ...recordedRun(old),
+    cwd: terminalCwd(created),
+    replaced,
+    pushed,
+  }
+  const untilText = o.until as string | undefined
+  if (!o.wait && untilText === undefined) {
+    return { ...result, warnings }
+  }
+  // The same wait as terminal run, on the new terminal; output counts from its start.
+  const until = parseTerminalUntil(untilText)
+  const waited = await waitForTerminal(ctx, created, {
+    until,
+    timeoutMs: o.timeout === undefined ? DEFAULT_TERMINAL_WAIT_MS : Number(o.timeout),
+    resumeCommand: terminalWaitCommand(created.id, untilText),
+    announce: true,
+  })
+  reportCommandExit(ctx, waited, command ?? created.title)
+  const { node: _node, command: _command, ...facts } = waited
+  const waitWarnings = 'warnings' in waited && Array.isArray(waited.warnings) ? waited.warnings : []
+  return {
+    ...result,
+    ...facts,
+    ...(until.kind === 'exit' && !('outputTail' in facts) ? { outputTail: [] } : {}),
+    warnings: [...warnings, ...waitWarnings],
+  }
+}
+
+/** What the real run would do, for the one dry-run sentence: the command is named before it runs. */
+function restartClause(value: unknown): string | undefined {
+  const result = value as {
+    node?: { title?: string }
+    state?: string
+    command?: string | null
+    shell?: string
+  }
+  if (!result.node?.title || !result.command) {
+    return undefined
+  }
+  const terminal = `terminal ${JSON.stringify(result.node.title)}`
+  // A recorded shell is not the default: named, since the caller did not type it.
+  const shell = result.shell ? ` in shell ${JSON.stringify(result.shell)}` : ''
+  const again = `run ${JSON.stringify(result.command)}${shell} again in a new terminal that takes`
+  return result.state === 'running'
+    ? `would stop ${terminal} and ${again} its place`
+    : `would ${again} the place of ${terminal}`
+}
+
 export const terminalRestartCommand = defineCommand({
   path: ['terminal', 'restart'],
-  summary: 'Never restarts in place: answers with the commands to run instead',
+  summary: 'Run a terminal’s command again in a new terminal that takes its place',
   description:
-    'The window showing a terminal owns its session. Exit 1, nothing changed; next stops it if it runs, then runs its recorded command beside it.',
+    'Stops it, then deletes it; same title, Space, frame, color, shell. Not your own terminal. Waits as terminal run.',
   connect: true,
+  mutation: true,
   operation: 'node.get',
+  quietIdPath: 'node.id',
   options: {
-    node: {
+    node: { type: 'string', valueName: 'selector', required: true, description: 'Target terminal' },
+    wait: { type: 'boolean', description: 'Wait for the exit' },
+    until: {
       type: 'string',
-      valueName: 'selector',
-      required: true,
-      description: 'Target terminal',
+      valueName: 'condition',
+      description: 'exit, output:<regex> or quiet:<duration>',
     },
+    timeout: { type: 'number', valueName: 'duration', description: 'Wait budget' },
+    'dry-run': { type: 'boolean', description: 'Report what would change without writing' },
   },
-  examples: ['opencove terminal restart --node "Dev server"'],
-  buildInput: ({ options: o }) => ({ nodeId: o.node }),
-  async execute(ctx) {
-    const node = await readTerminalNode(ctx, String(ctx.options.node))
-    const { command, state } = node.terminal
-    const id = shellWord(node.id)
-    const next = [
-      ...(state === 'running' ? [`opencove terminal stop --node ${id}`] : []),
-      command
-        ? `opencove terminal run ${shellWord(command)} --near ${id}`
-        : `opencove node create terminal --near ${id}`,
-    ]
-    throw new CliError(
-      'terminal.restart_unavailable',
-      1,
-      `A terminal cannot be restarted in its own window from the CLI: the OpenCove window showing it binds its session. Nothing was changed. ${
-        command
-          ? 'Start the same command again next to it'
-          : 'No command is recorded for it; open a new shell next to it'
-      }${state === 'running' ? ', after stopping it' : ''}.`,
-      undefined,
-      { reason: 'needs_window', nodeId: node.id, state, command },
-      undefined,
-      next,
-    )
+  examples: ['opencove terminal restart "Dev server" --until output:ready'],
+  dryRunClause: restartClause,
+  render: declaredOutput(
+    [
+      'changed',
+      'node',
+      'replaced',
+      'node.id',
+      'node.title',
+      'node.projectId',
+      'node.spaceId',
+      'sessionId',
+      'state',
+      'exitCode',
+      'stopped',
+      'startedAt',
+      'endedAt',
+      'command',
+      'cwd',
+      'replaced.nodeId',
+      'replaced.state',
+      'replaced.stopped',
+      'replaced.exitCode',
+      'replaced.outputTail',
+      'revision',
+      'outputTail',
+      'matched',
+      'reason',
+      'pushed',
+      'warnings',
+      'dryRun',
+      'shell',
+      'profile',
+    ],
+    {
+      changed: true,
+      node: { id: 'node-456', title: 'Dev server' },
+      replaced: { nodeId: 'node-123', state: 'exited', exitCode: null, outputTail: ['up'] },
+      warnings: [],
+    },
+  ),
+  buildInput: ({ options: o }) => {
+    if (o.until !== undefined) {
+      parseTerminalUntil(o.until)
+    }
+    if (o.timeout !== undefined && !o.wait && o.until === undefined) {
+      usage('--timeout requires --wait or --until.')
+    }
+    if (o['dry-run'] && (o.wait || o.until !== undefined)) {
+      usage('--dry-run starts nothing to wait for: drop --wait/--until.')
+    }
+    return { nodeId: o.node }
   },
+  exitCode: result => {
+    const value = result as { outputTail?: unknown; matched?: unknown; dryRun?: unknown }
+    return value.dryRun || (value.outputTail === undefined && value.matched === undefined)
+      ? 0
+      : terminalWaitExitCode(result)
+  },
+  execute: restart,
 })

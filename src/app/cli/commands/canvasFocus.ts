@@ -115,8 +115,7 @@ async function focusByName(ctx: CommandContext) {
 
 export const canvasFocusByNameCommand = defineCommand({
   path: ['canvas', 'focus'],
-  summary: 'Center the OpenCove window on a node or Space by name',
-  description: 'Several matches exit 6; canvas focus node|space names the kind.',
+  summary: 'Show a node or Space by name',
   connect: true,
   // No single operation: it reads, then focuses (canvas.focus); a guessed spelling never runs it.
   positionals: [{ name: 'name', required: true }],

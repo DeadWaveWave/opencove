@@ -10,6 +10,7 @@ import type { CliIo } from './io'
 import { shellFlavour } from './shellFlavour'
 import type { ShellFlavour } from '../../../shared/utils/shellCommand'
 import type { OptionSpec } from './command'
+import { visibleText } from './visibleText'
 /**
  * The error envelope carries exactly one retryable flag, at the top level (errorRetryable).
  * A Worker descriptor may still put its own retryable in details for the Desktop renderer;
@@ -106,7 +107,9 @@ export function printError(io: CliIo, error: CliError, json: boolean, safeToRepe
     Array.isArray(error.details.profiles)
       ? error.details.profiles
       : []
-  const searched = profiles.length ? `  searched profiles: ${profiles.join(', ')}\n` : ''
+  const searched = profiles.length
+    ? `  searched profiles: ${profiles.map(safeTerminalText).join(', ')}\n`
+    : ''
   const flags =
     error.details && typeof error.details === 'object'
       ? (error.details as Record<string, unknown>)
@@ -124,9 +127,15 @@ export function printError(io: CliIo, error: CliError, json: boolean, safeToRepe
   const next = (presented.next ?? [])
     .map(command => `  next: ${safeTerminalText(command)}\n`)
     .join('')
+  // One error is one block of lines the CLI started. The message is one line, and a hint that
+  // continues (its own `Run:` list) continues indented under `hint:`, so no title, path or Worker
+  // sentence inside either can begin a line that reads as `next:` or as another error.
+  const hint = presented.hint
+    ? `  hint: ${visibleText(presented.hint, { keepLines: true }).replaceAll('\n', '\n    ')}\n`
+    : ''
   io.stderr.write(
     io.stderr.isTTY && !json
-      ? `error[${error.code}]: ${error.message}\n${searched}${dispatch}${lastKnown}${candidateText(candidates)}${presented.hint ? `  hint: ${presented.hint}\n` : ''}${next}`
+      ? `error[${error.code}]: ${visibleText(error.message)}\n${searched}${dispatch}${lastKnown}${candidateText(candidates)}${hint}${next}`
       : `${JSON.stringify({ error: errorEnvelope(error, safeToRepeat, flavour) })}\n`,
   )
 }

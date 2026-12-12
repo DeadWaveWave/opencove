@@ -7,11 +7,12 @@ seek another agent's credentials.
 ## Your level
 
 ```sh
-opencove whoami --fields controlLevel,controlLevelSetting
+opencove whoami --fields access
 opencove api ops --prefix settings --fields id,class,access
 opencove api schema session.launchAgent
 ```
 
+`access` is `{level, allows, guide}`: your level, one sentence on what it allows, and this guide.
 Agent control level (Settings → Agent → Permissions → Agent control), set only by the user:
 
 - Operator: everything the user can do in the app, in any project, except the list below; this
@@ -23,8 +24,9 @@ Agent control level (Settings → Agent → Permissions → Agent control), set 
   session counts as live unless it visibly ended; `space archive --dry-run` refuses as the real
   run would.
 - Every level: `terminal send` types only into plain terminals you or agents you started
-  created, never into one the user opened. The user's own shell (known to run no agent) may end
-  and restart any session in its project.
+  created, never into one the user opened. The user's own shell (a terminal the user opened in
+  which OpenCove sees no agent; in doubt it counts as an agent's) may end and restart any session
+  in its project.
 - You never see a provider's resume id: results say `resumable: true|false` instead.
 
 A refusal exits 4 with `common.forbidden` and `retryable: false`, says "Nothing was changed."
@@ -36,7 +38,7 @@ reason, or constrained; launch schemas list `rejectedFields`).
 
 ## What only the user does
 
-At every level these are refused with exit 4, "Nothing was changed." and the place in OpenCove
+This list is complete. At every level these are refused with exit 4, "Nothing was changed." and the place in OpenCove
 where the user can do it. Tell the user that place and stop; a refusal is not a reason to try
 another route.
 

@@ -119,7 +119,7 @@ function noteTerminalCommand<
       id: string
       kind: string
       sessionId?: string | null
-      terminal?: { command: string | null }
+      terminal?: { command: string | null; shell?: string }
     }
   },
 >(runs: TerminalRunRegistry | undefined, input: { kind: string; data?: unknown }, created: T): T {
@@ -136,10 +136,13 @@ function noteTerminalCommand<
   ) {
     return created
   }
-  runs.noteCommand(created.node.id, created.node.sessionId, command.trim())
+  const data = input.data as { shell?: unknown }
+  const shell = typeof data.shell === 'string' && data.shell.trim() ? data.shell : null
+  runs.noteCommand(created.node.id, created.node.sessionId, command.trim(), shell)
   const { terminal } = created.node
+  const run = { command: command.trim(), ...(shell ? { shell } : {}) }
   return terminal
-    ? { ...created, node: { ...created.node, terminal: { ...terminal, command: command.trim() } } }
+    ? { ...created, node: { ...created.node, terminal: { ...terminal, ...run } } }
     : created
 }
 

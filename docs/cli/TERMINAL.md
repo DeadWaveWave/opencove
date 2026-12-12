@@ -7,14 +7,14 @@ their output and types into them. A terminal stays on the canvas after its comma
 
 | Command | What it does |
 | --- | --- |
-| `terminal run "<command>" [--space <selector> \| --root-canvas] [--near <node>] [--title <text>] [--shell <path>] [--profile <id>] [--wait \| --until exit\|output:<regex>] [--timeout <duration>] [-q]` | Creates a terminal window running the command (the `node create terminal --command` path: the shell runs it with `-lc`, PowerShell with `-Command`, cmd with `/c`). It returns once started; `--wait` (the same as `--until exit`) blocks until the command exits and adds `outputTail`; `--until output:<regex>` returns at the first matching line (`matched`). |
+| `terminal run "<command>" [--space <selector> \| --root-canvas] [--near <node>] [--title <text>] [--shell <path>] [--profile <id>] [--wait \| --until exit\|output:<regex>\|quiet:<duration>] [--timeout <duration>] [-q]` | Creates a terminal window running the command (the `node create terminal --command` path: the shell runs it with `-lc`, PowerShell with `-Command`, cmd with `/c`). It returns once started; `--wait` (the same as `--until exit`) blocks until the command exits and adds `outputTail`; `--until output:<regex>` returns at the first matching line (`matched`). |
 | `terminal list [--space <selector> \| --project <selector> \| --root-canvas] [--state running\|exited\|unknown] [--spawned-by <selector>]` | Lists terminal windows, one compact row each (id, title, space, state, and exitCode, `stopped` and command when set); `--full`, `--fields` and `-o table` read full rows (`--fields` also reads `spawnedBy`). Inside OpenCove it covers your current Space; results carry `scope` and `elsewhere`. `--spawned-by <agent\|@self>` keeps the terminals that node started directly and, without `--space`/`--project`, covers its whole project. In `-o table` (and in `tree`) a terminal ended by `terminal stop` shows the state `stopped`. |
-| `terminal get --node <selector>` | One terminal's run state. |
+| `terminal get --node <selector>` | One terminal's run state and `cwd` (its directory; null when unknown). |
 | `terminal read --node <selector> [--lines <n>] [--scrollback]` | Rendered lines without ANSI codes: the visible screen (40 lines) or, with `--scrollback`, history and screen (200; at most 5000). Works after the command exited; when the Worker no longer holds the session it reads the window's saved output (`source: "saved"`). |
-| `terminal wait --node <selector> [--until exit\|output:<regex>] [--after <cursor>] [--timeout <duration>]` | Blocks until the session exits or a rendered line matches: the output so far or printed next (see "What an output wait counts"). Resumable. |
-| `terminal send --node <selector> (--text <text> [--enter] \| --text-file <path\|-> \| --keys <keys>) [--until output:<regex>] [--timeout <duration>]` | Types input (at most 32 KiB). Keys: `ctrl-c`, `ctrl-d`, `ctrl-z`, `ctrl-l`, `enter`, `tab`, `esc`, `backspace`, `up`, `down`, `left`, `right`. With `--until`, waits for a line printed after the input. |
-| `terminal stop --node <selector>` | Ends the session and keeps the window, its saved output and run record (`stopped: true`, `exitCode: null`). An exited or unobservable terminal returns `changed: false`. Several terminals: repeat `--node` or filter with `--all`, with `--dry-run`. Your own terminal needs `--including-self`. To remove the window, use `node delete`; to run the command again, `terminal restart` names the commands. |
-| `terminal restart --node <selector>` | Refused (exit 1, nothing changed): the OpenCove window binds the session. `next` holds `terminal stop` (if running) and `terminal run '<recorded command>' --near <it>`. |
+| `terminal wait --node <selector> [--until exit\|output:<regex>\|quiet:<duration>] [--after <cursor>] [--timeout <duration>]` | Blocks until the session exits or a rendered line matches: the output so far or printed next (see "What an output wait counts"). Resumable. |
+| `terminal send --node <selector> (--text <text> [--enter] \| --text-file <path\|-> \| --keys <keys>) [--until output:<regex>\|quiet:<duration>] [--timeout <duration>]` | Types input (at most 32 KiB). Keys: `ctrl-c`, `ctrl-d`, `ctrl-z`, `ctrl-l`, `enter`, `tab`, `esc`, `backspace`, `up`, `down`, `left`, `right`. With `--until`, waits for a line printed after the input. |
+| `terminal stop --node <selector>` | Ends the session and keeps the window, its saved output and run record (`stopped: true`, `exitCode: null`). An exited or unobservable terminal returns `changed: false`. Several terminals: repeat `--node` or filter with `--all`, with `--dry-run`. Your own terminal needs `--including-self`. To remove the window, use `node delete`; to run the command again, `terminal restart`. |
+| `terminal restart --node <selector> [--wait \| --until exit\|output:<regex>\|quiet:<duration>] [--timeout <duration>] [--dry-run] [-q]` | Runs a terminal's command again in a new terminal that takes its place (see "Restart"). |
 
 The command is one argument: quote it (`terminal run 'npm test' --space Main`), or put it after
 `--`, which ends the options, so every word after it is the command, quoted for the shell as typed
@@ -23,12 +23,69 @@ before `--` are refused (exit 2, nothing changed) with a `next` that quotes them
 
 Without `--title`, `run` names the window after its command (first line, at most 40 characters); the name is then fixed like any `--title`.
 
+## Restart
+
+A terminal's window binds its session, so the same node cannot get a new one. `terminal restart`
+does what a careful agent does by hand, from operations that are already guarded:
+
+1. Before anything changes: the terminal must have a recorded command (a terminal started by
+   `terminal run`); a shell without one is refused with exit 2 (`terminal.no_command`). The
+   checks of `node delete --dry-run` run as a delete preview; a creation-tree refusal keeps its
+   code and reason and names `terminal restart` ("terminal restart would end a session that …; a
+   person can also restart it in OpenCove (stop it there, then run its command again). Nothing was
+   changed."). The terminal you run in is refused outright (exit 2, reason `restart_self`): it is
+   stopped first, which would end the restart before the new terminal starts; run `terminal
+   restart` from another terminal. An older Worker without run records exits 5.
+2. A running terminal is stopped (the confirmed stop of `terminal stop`), so a port or lock it holds
+   is free; a new terminal runs the same command with the same shell, profile and title in the same
+   Space, placed next to it; the old node is deleted; the new terminal takes the old frame and label
+   color. `restartCarriesForTests` in `terminalRestart.ts` lists every fact `node get` reports for a
+   terminal and whether a restart carries it.
+
+Result: the shape `terminal run` returns, plus `replaced`: `{changed: true, revision, node: {id,
+title, projectId, spaceId}, sessionId, state, exitCode, startedAt, endedAt, command, shell?, profile?, cwd,
+pushed, replaced: {nodeId, state, stopped?, exitCode, outputTail}, warnings}`; `replaced.outputTail` holds
+the old terminal's last 20 lines. `shell` and `profile` appear when the old terminal recorded them:
+the new terminal runs with them although the caller did not type them, so the dry run shows them
+too. `--wait` and `--until` wait on the new terminal exactly as `terminal run` does (same fields,
+same exit codes, 124 with a `terminal wait` `next`). `-q` prints the new node ID; otherwise stderr
+says `Restarted "<title>": "<command>" runs again in new terminal <id>, which took the place of
+<old id>.`. `--dry-run` returns `dryRun: true` with the old terminal in `node` (the place the new
+one would take) and `replaced`, stops nothing, and names the command before it runs: `Dry run:
+would stop terminal "<title>" and run "<command>" again in a new terminal that takes its place.
+Nothing was changed.` (with ` in shell "<shell>"` after the command when a shell is recorded).
+
+A step that fails is told, never rolled back by guessing: a failed stop tries nothing else; a failed
+create says the old terminal is still there (stopped) and `next` is the `terminal run … --near`
+command, unless the old terminal is gone by then (another restart removed it first): that is
+`terminal.restart_superseded`, exit 1, naming the terminal now holding its title in its Space if
+there is one (`next`: `terminal get` on it, else `terminal list` of the Space), never `--near` a
+deleted node. Two restarts of one terminal both create before either deletes, so there is never a
+moment without a terminal; the one whose delete finds the old terminal gone (`node.not_found`) lost:
+it removes the terminal it just started, so the command does not run twice, and answers
+`terminal.restart_superseded` the same way. If removing its own terminal fails, it says that the old
+terminal was already replaced and that its own new terminal also runs the command, with `next` =
+`node delete --node <its new id>` (never the old ID). Any other failed delete exits 1 with
+`terminal.restart_incomplete`, naming both IDs, `next` = `node delete --node <old id>`, the new
+terminal running; a move refused by the layout guard keeps the new terminal where it was placed,
+with `warnings: ["kept_near"]`.
+
 Single-terminal results share one shape:
 `{node: {id, title, projectId, spaceId}, sessionId, state, exitCode, startedAt, endedAt, command}`.
 `run` adds `changed`, `revision`, `pushed` and `warnings` (what placing the window pushed aside, as
-for `node create`); `wait` and `run --wait` add `outputTail` (last 20
-rendered lines), `matched` for `--until output:` and `reason` for an unknown outcome
-(`session_not_observed`, `session_replaced`).
+for `node create`) and `cwd`; every wait result carries `outputTail` (the last 20 rendered
+lines; on a match, the counted lines up to and including it), `matched` for `--until output:`,
+`quiet: true` for `--until quiet:<duration>` and `reason` for an unknown outcome
+(`session_not_observed`, `session_replaced`). `terminal read` adds `exitCode` (once exited) and
+`command` (when recorded).
+
+`--until quiet:<duration>` (ms, s or m; at least 1s, shorter is exit 2) returns once nothing new
+was printed for that long: `matched: null`, `quiet: true`, exit 0. Quiet output is not proof
+that a command ended; a timeout says "The output did not stay quiet for <d>." `--after` works
+with it too.
+
+Use your own shell for a command whose output only you need; `terminal run` is for what the
+person should see or what must keep running.
 
 Exit status of `run --wait`, `wait` and `send --until`: 0 when the command exited 0 (or the output
 matched), 1 for any other exit code or an unknown outcome (stdout still carries the JSON), 124 on
@@ -47,7 +104,7 @@ tables and `tree` show `stopped`.
 | Command | `--until output:<regex>` counts |
 | --- | --- |
 | `terminal run … --until` | The new terminal's whole output. |
-| `terminal send … --until` | Only what is printed after the typed line: the lines are read before it is sent, so there is no race, and the echo of the typed text is not output. After typing, the first line at or after the last line read that contains a typed line (trimmed) is its echo: it and the lines before it are read. Several typed lines are skipped in order as their echoes appear; when nothing echoes (a password prompt), every later line counts. |
+| `terminal send … --until` | Only what is printed after the typed line: the lines are read before it is sent, so there is no race, and the echo of the typed text is not output. The first typed line's echo is the first non-blank line after the baseline; any other first line means nothing echoes and every line counts. Later typed lines remove only their own echo line. `send --until` prints its continuation command once the echo was read (or after 2 s with nothing printed). |
 | `terminal wait --until` | The output so far and what comes next. A match on a line printed before the wait began adds `alreadyPrinted: true` and one stderr line, "Matched a line printed before this wait began." |
 | `terminal wait --until … --after <cursor>` | Only the lines after the cursor. |
 
@@ -101,6 +158,13 @@ Lines are the lines the program printed: a line wider than the terminal window i
 not one per screen row (as `tmux capture-pane -J` joins them). This holds for `terminal read`,
 `outputTail` and `--until output:`, so a regex or a copied path or URL sees the whole line.
 An alternate screen (a full-screen program) keeps its rows. `agent read --screen` shows rows.
+
+A regex is JavaScript's. It is searched for in each line's last 4,096 characters, inside the
+real line: `^` matches only where the line starts, never at the cut. No pattern is refused for
+its shape. A pattern gets one second for a line and four for one read of the output; one that
+needs more (its backtracking explodes, as `(a+)+$` does on a long run of `a`) ends the wait
+with `terminal.wait_pattern_slow`, exit 1: the terminal keeps running, `details.lastKnown`
+names it, and `next` reads what it printed.
 
 ## State model
 

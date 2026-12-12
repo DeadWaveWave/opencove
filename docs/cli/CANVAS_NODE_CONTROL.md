@@ -85,6 +85,12 @@ the node result with the focus delivery metadata. A failed focus never rolls bac
 To show a new node, for example on the root canvas, use the create command's `--focus` or
 `opencove canvas focus node --node <id>`.
 
+`opencove canvas focus <name>` focuses the one node or Space with that exact name and adds
+`target: {kind, id, name}` to the result. When several nodes and Spaces share the name it exits 6
+(`N nodes and Spaces are named "X". Nothing was focused.`) with one `next` per candidate; when
+none does it answers `node.not_found`. It runs only from its exact spelling, never from a guess.
+`delivered: false` with warning `no_window` means no OpenCove window shows the project.
+
 ## Near placement (V1)
 
 Recommend `--near @self` for agents creating helper notes, terminals or agents:
@@ -94,6 +100,11 @@ opencove node create note --near @self --text "Progress"
 opencove node create terminal --near @self --title "Checks"
 opencove node create agent --near @self --prompt "Review the tests"
 ```
+
+The result's `placement` is `{near: {id, kind, name}, side, distance}`: `side` is `right`,
+`below`, `left`, `above` or a diagonal (`below-right`, `below-left`, `above-right`,
+`above-left`). When the side is diagonal or the node is more than 24 away, stderr says so:
+`Notice: the space beside "Fix login" was taken; the node is below-right of it, 34 away.`
 
 All supported create kinds accept `--near <node selector>` (ID, exact name, unique prefix,
 `@self`, `@parent`). It is explicit opt-in: omitting it preserves existing behavior.
@@ -331,7 +342,9 @@ from `findNewSiblingSpaceOverlaps`; parent/child containment and touching edges 
   Space's members move with it and are not listed; empty when nothing moved): on
   `node create <kind>`, `terminal run`, `task run`, `node move` (also a dry run) and
   `node convert`. `warnings` (`space_overlap`, `space_covers_node`) now means the push could not
-  clear an overlap, which is rare. Plugin windows (`plugin open`) keep the earlier rule: their
+  clear an overlap, which is rare. On a canvas of more than 200 groups (Spaces plus nodes outside
+  every Space) placement does not rank slots or push: it takes the plain slot, the Space grows
+  toward free canvas, and the warnings report what it could not avoid. Plugin windows (`plugin open`) keep the earlier rule: their
   Space grows and nothing is pushed. `node.create`/`node.update` results carry `warnings` only when
   non-empty.
 - A refused `node create` with coordinates names the Spaces, ends "Nothing was created.", and
@@ -341,14 +354,41 @@ from `findNewSiblingSpaceOverlaps`; parent/child containment and touching edges 
 A node selected with `--space S` that lives elsewhere answers `node.not_found` naming its real
 container, with `opencove node move --node <id> --to <S>` in `next`.
 
+Canvas numbers have one domain (`canvasDomain.ts`): a coordinate (`x`, `y`) is at most ±10,000,000
+and a width, height, offset (`--by`) or `--grow` at most 1,000,000. A value outside it is refused
+with `common.invalid_input`, naming the field and the limit, before anything is planned; a test
+walks every operation's input schema and fails on a geometry field without bounds or without a
+type. A write whose changed Space or node would end with an edge beyond ±10,000,000 (repeated
+grows or moves add up) is refused with reason `outside_canvas_domain`. The planners that search
+or allocate over canvas units (grow, corners, the arrange grid, at most 64 columns) also end for
+any finite input; an arrange too large for the grid is refused with reason `arrange_too_large`.
+
+`node copy --dry-run` is answered by the CLI after it read the source: `node.create` has no dry
+run, so the result says `workerChecked: false` and the sentence says that the Worker did not
+check the copy: access, the destination and placement are checked by the real copy.
+
 ## Arranging a canvas (`canvas arrange`)
 
 `opencove canvas arrange [--space <selector> | --project <selector>] [--dry-run]` runs the same
 layout as Arrange in the GUI for a project's root canvas (default: the caller's project) or one
-Space; membership never changes. A child Space is never left outside its parent: arranging a
+Space; membership never changes. Windows are packed row by row in the order of where they are now
+(top edge first, then left edge), notes before tasks, agents and terminals, not by name or creation
+order, as the app's Arrange does. When a Space cannot grow inside its parent it keeps its size
+and is arranged within it (`Notice: there is no room to grow the Space inside its parent, so it
+kept its size and was arranged within it.`); when its content does not fit that size nothing is
+arranged (`… and its content does not fit its size, so nothing was arranged.`). A dry run
+reports the same. A child Space is never left outside its parent: arranging a
 Space packs its child Spaces first, each as one unresized block moved with everything in it, then
-its own windows; arranging the canvas moves each child with its top-level Space; a child that grows
-when arranged grows its parents. A Space that grows may then overlap a sibling Space or a node it
+its own windows; arranging the canvas moves each top-level Space whole (its inside kept, only
+shifted). A child that grows when arranged makes room in its parent (the parent's other content
+is pushed aside, the parent and its ancestors grow); with no room it keeps its size and warns
+`space_no_room`. Arrange fits each arranged Space around its content, so room added with
+`space update --grow` is given back. Stderr says in one sentence what moved, naming at most
+three windows: `Arranged Space "Review": moved 6 nodes ("Scratch", "Update deps", "Docs" and 3
+more) and 2 Spaces; Space "Review" changed 2412×1544 → 2148×1084.`, or `Space "Review" is
+already arranged. Nothing was changed.`; a dry run says the same as `Dry run: would move …; Space
+"Review" would change …. Nothing was changed.` (`-q` keeps these lines). `-o table` lists each Space
+or window that moves or changes size (KIND, TITLE, FROM, TO, SIZE), in a dry run too. A top-level Space that grows may then overlap a sibling Space or a node it
 does not hold; that is allowed, as in the app, and reported: `warnings` gains `space_overlap` or
 `space_covers_node`, `overlaps` lists `{spaceId, spaceName, parentSpaceId, with: {kind, id, name}}`,
 and stderr names the arrange that separates them. The result follows the other canvas commands:
@@ -356,10 +396,10 @@ and stderr names the arrange that separates them. The result follows the other c
 (`moved` counts what moves), where `nodes` lists only
 the windows whose frame changes, as `{id, kind, title, from, to, changed}`. With `--dry-run`,
 `changed` (top level and per node) says what WOULD change and nothing is written; it is `false`
-only when the canvas is already arranged. `spaces` lists Space boundaries that change. Example
+only when the canvas is already arranged. `spaces` lists Spaces whose boundary changes as
+`{spaceId, name, rect, from, to}`. Example
 (dry run):
 `{"changed":true,"revision":8,"projectId":"project-123","spaceId":null,"dryRun":true,"nodes":[{"id":"node-123","kind":"note","title":"Progress","from":{"x":13,"y":7,"width":300,"height":200},"to":{"x":0,"y":0,"width":240,"height":160},"changed":true}],"spaces":[],"warnings":[]}`.
-The earlier `moved[].nodeId` field is now `nodes[].id`.
 
 ## Node Semantics
 

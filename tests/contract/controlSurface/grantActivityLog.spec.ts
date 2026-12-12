@@ -152,23 +152,38 @@ it('skips unreadable lines and survives a missing directory without failing call
   expect(await log.list()).toEqual([])
 })
 
-it('marks calls made with dryRun: true as previews and no others', () => {
-  const record = (payload: unknown) =>
-    grantActivityEntry({
-      auth: { grant },
-      operationId: 'space.archive',
-      payload,
-      result: { ok: true },
-      now,
-    })
-  expect(record({ spaceId: 'space-1', dryRun: true })).toMatchObject({
-    operationId: 'space.archive',
-    outcome: 'ok',
-    dryRun: true,
+it('records no admitted dry run (it wrote nothing), and marks a refused one as a preview', () => {
+  const record = (payload: unknown, result: { ok: boolean; error?: { code: string } }) =>
+    grantActivityEntry({ auth: { grant }, operationId: 'space.archive', payload, result, now })
+  expect(record({ spaceId: 'space-1', dryRun: true }, { ok: true })).toBeNull()
+  expect(record({ spaceId: 'space-1', dryRun: true }, { ok: false })).toBeNull()
+  expect(
+    record(
+      { spaceId: 'space-1', dryRun: true },
+      { ok: false, error: { code: 'common.forbidden' } },
+    ),
+  ).toMatchObject({ operationId: 'space.archive', decision: 'denied', dryRun: true })
+  expect(record({ spaceId: 'space-1', dryRun: false }, { ok: true })).not.toHaveProperty('dryRun')
+  expect(record({ spaceId: 'space-1', dryRun: 'true' }, { ok: true })).not.toHaveProperty('dryRun')
+  expect(record({ spaceId: 'space-1' }, { ok: true })).toMatchObject({ outcome: 'ok' })
+})
+
+it('names the Space a write created or changed, and says when a focus reached no window', () => {
+  const record = (operationId: string, payload: unknown, value: unknown) =>
+    grantActivityEntry({ auth: { grant }, operationId, payload, result: { ok: true, value }, now })
+  expect(
+    record(
+      'space.createChild',
+      { parentSpaceId: 'space-1' },
+      { childSpace: { id: 'k', name: 'Kid' } },
+    )?.target,
+  ).toMatchObject({ parentSpaceId: 'space-1', name: 'Kid' })
+  expect(record('canvas.focus', { spaceId: 'space-1' }, { delivered: false })).toMatchObject({
+    outcome: 'not_delivered',
   })
-  expect(record({ spaceId: 'space-1', dryRun: false })).not.toHaveProperty('dryRun')
-  expect(record({ spaceId: 'space-1', dryRun: 'true' })).not.toHaveProperty('dryRun')
-  expect(record({ spaceId: 'space-1' })).not.toHaveProperty('dryRun')
+  expect(record('canvas.focus', { spaceId: 'space-1' }, { delivered: true })).toMatchObject({
+    outcome: 'ok',
+  })
 })
 
 it('keeps bulk node ids, capped in count and length', () => {
@@ -178,12 +193,10 @@ it('keeps bulk node ids, capped in count and length', () => {
     operationId: 'node.delete',
     payload: {
       nodeIds: [...nodeIds.slice(0, 2), 'x'.repeat(300), ...nodeIds.slice(2)],
-      dryRun: true,
     },
     result: { ok: true },
     now,
   })
-  expect(recorded?.dryRun).toBe(true)
   const ids = recorded?.target.nodeIds as string[]
   expect(ids).toHaveLength(50)
   expect(ids.slice(0, 2)).toEqual(['node-0', 'node-1'])
@@ -347,4 +360,84 @@ it('shows an agent terminal only its own project entries, and a person every ent
   ).toEqual(['node.create'])
   expect(await list({}, { since: '2026-01-02T00:00:00Z' })).toEqual([])
   expect(await list({}, { since: 'yesterday' })).toMatchObject({ code: 'common.invalid_input' })
+})
+
+it('records what a write changed: field names, with from and to for a title and a task status only', () => {
+  const done = grantActivityEntry({
+    auth: { grant },
+    operationId: 'node.update',
+    payload: { nodeId: 'task-1', kind: 'task', data: { status: 'done' } },
+    result: {
+      ok: true,
+      value: {
+        changed: true,
+        node: { id: 'task-1', title: 'Fix login', data: { kind: 'task', status: 'done' } },
+        previous: { data: { status: 'doing' } },
+      },
+    },
+    now,
+  })
+  expect(done?.changes).toEqual([{ field: 'status', from: 'doing', to: 'done' }])
+  const note = grantActivityEntry({
+    auth: { grant },
+    operationId: 'node.update',
+    payload: { nodeId: 'note-1', kind: 'note', title: 'Weekly', data: { text: 'secret plan' } },
+    result: {
+      ok: true,
+      value: {
+        changed: true,
+        node: {
+          id: 'note-1',
+          title: 'Weekly',
+          frame: { x: 1, y: 2, width: 3, height: 4 },
+          data: { kind: 'note', text: 'secret plan' },
+        },
+        previous: {
+          title: 'Draft',
+          titleWasAutomatic: true,
+          frame: { x: 0, y: 0, width: 3, height: 4 },
+          data: { text: 'old secret' },
+        },
+      },
+    },
+    now,
+  })
+  expect(note?.changes).toEqual([
+    { field: 'title', from: 'Draft', to: 'Weekly' },
+    { field: 'frame' },
+    { field: 'text' },
+  ])
+  // The note's text never reaches the record.
+  expect(JSON.stringify(note)).not.toMatch(/secret/)
+  const claimed = grantActivityEntry({
+    auth: { grant },
+    operationId: 'task.claim',
+    payload: { taskNodeId: 'task-1' },
+    result: {
+      ok: true,
+      value: { changed: true, node: { id: 'task-1' }, status: { from: 'todo', to: 'doing' } },
+    },
+    now,
+  })
+  expect(claimed?.changes).toEqual([{ field: 'status', from: 'todo', to: 'doing' }])
+  // A write that changed nothing, and a refusal, have no changes.
+  const unchanged = grantActivityEntry({
+    auth: { grant },
+    operationId: 'node.update',
+    payload: { nodeId: 'task-1' },
+    result: { ok: true, value: { changed: false, node: { id: 'task-1' } } },
+    now,
+  })
+  expect(unchanged).not.toHaveProperty('changes')
+})
+
+it('lists an old entry without changes next to a new one with them', async () => {
+  const log = new GrantActivityLog(await tempDir())
+  await log.record(entry('node.update'))
+  await log.record(
+    entry('node.update', { changes: [{ field: 'status', from: 'doing', to: 'done' }] }),
+  )
+  const listed = await log.list()
+  expect(listed[0].changes).toEqual([{ field: 'status', from: 'doing', to: 'done' }])
+  expect(listed[1]).not.toHaveProperty('changes')
 })

@@ -220,6 +220,7 @@ export function expandSpaceToFitOwnedNodesAndPushAway<S extends SpaceTreeSpace>(
   spaces,
   nodeRects,
   gap,
+  clearance = 0,
   padding = SPACE_NODE_PADDING,
   minimumSize = SPACE_MIN_SIZE,
 }: {
@@ -227,6 +228,11 @@ export function expandSpaceToFitOwnedNodesAndPushAway<S extends SpaceTreeSpace>(
   spaces: S[]
   nodeRects: Array<{ id: string; rect: WorkspaceSpaceRect }>
   gap: number
+  /**
+   * What a grown Space keeps from its peers (see `pushAwayLayout`): peers closer than this are
+   * pushed as overlapping ones are. Default 0 (only overlaps push), the canvas's behaviour.
+   */
+  clearance?: number
   padding?: number
   minimumSize?: Size
 }): { spaces: S[]; nodePositionById: Map<string, { x: number; y: number }> } {
@@ -281,6 +287,7 @@ export function expandSpaceToFitOwnedNodesAndPushAway<S extends SpaceTreeSpace>(
       changedSpaceIds,
       directions: resolveResizeDirections(existingRect, expandedRect),
       gap,
+      clearance,
     })
   }
 
@@ -332,7 +339,15 @@ export function expandSpaceToFitOwnedNodesAndPushAway<S extends SpaceTreeSpace>(
         return false
       }
 
-      return rectsIntersect(targetGroupBounds, rect)
+      return rectsIntersect(
+        {
+          x: targetGroupBounds.x - clearance,
+          y: targetGroupBounds.y - clearance,
+          width: targetGroupBounds.width + clearance * 2,
+          height: targetGroupBounds.height + clearance * 2,
+        },
+        rect,
+      )
     })
 
   if (!hasExternalCollision) {
@@ -345,6 +360,7 @@ export function expandSpaceToFitOwnedNodesAndPushAway<S extends SpaceTreeSpace>(
     sourceGroupIds: [targetRootGroupId],
     directions,
     gap,
+    clearance,
   })
 
   const nextSpaceRectById = new Map(

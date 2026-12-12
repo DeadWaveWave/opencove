@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { canvasCoordinate, canvasOffset } from './canvasDomain'
 import type {
   ArchiveSpaceInput,
   MoveSpaceInput,
@@ -46,15 +47,15 @@ export const spaceMoveInput = z.strictObject({
   spaceId: z.string().describe('Identifier of the space to move with everything in it'),
   position: z
     .strictObject({
-      x: z.number().describe('New horizontal position of the space boundary'),
-      y: z.number().describe('New vertical position of the space boundary'),
+      x: canvasCoordinate().describe('New horizontal position of the space boundary'),
+      y: canvasCoordinate().describe('New vertical position of the space boundary'),
     })
     .optional()
     .describe('Explicit top-left corner; contents keep their offsets'),
   by: z
     .strictObject({
-      dx: z.number().describe('Horizontal offset'),
-      dy: z.number().describe('Vertical offset'),
+      dx: canvasOffset().describe('Horizontal offset'),
+      dy: canvasOffset().describe('Vertical offset'),
     })
     .optional()
     .describe('Relative offset; contents keep their offsets'),

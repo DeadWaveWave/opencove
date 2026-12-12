@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { canvasCoordinate, canvasSize } from './canvasDomain'
 import type { UpdateSpaceInput } from '../../dto/spaceUpdate'
 import { createAppError } from '../../../errors/appError'
 import { normalizeBootstrapInput } from './workspaceBootstrapNormalize'
@@ -9,16 +10,14 @@ export const spaceUpdateInput = z.strictObject({
   name: z.string().optional().describe('Nonblank space name; surrounding whitespace is removed'),
   frame: z
     .strictObject({
-      x: z
-        .number()
+      x: canvasCoordinate()
         .optional()
         .describe('Requested horizontal boundary position; contents stay in place'),
-      y: z
-        .number()
+      y: canvasCoordinate()
         .optional()
         .describe('Requested vertical boundary position; contents stay in place'),
-      width: z.number().positive().optional().describe('Positive boundary width'),
-      height: z.number().positive().optional().describe('Positive boundary height'),
+      width: canvasSize().optional().describe('Positive boundary width'),
+      height: canvasSize().optional().describe('Positive boundary height'),
     })
     .optional()
     .describe('Partial boundary; expands as needed around fixed contents'),
@@ -27,9 +26,7 @@ export const spaceUpdateInput = z.strictObject({
     .nullable()
     .optional()
     .describe('Space label color; null clears it'),
-  grow: z
-    .number()
-    .positive()
+  grow: canvasSize()
     .optional()
     .describe(
       'Move each side outward by up to this many canvas units, stopping short of loose nodes and sibling spaces',

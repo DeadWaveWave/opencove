@@ -48,7 +48,8 @@ it('sends one node.convert with the selected note, kind and task fields', async 
       },
     },
   ])
-  expect(JSON.parse(f.out())).toEqual(converted)
+  // A dry run prints dryRun first; the values are the Worker's.
+  expect(JSON.parse(f.out())).toEqual({ dryRun: true, ...converted })
 })
 
 it('refuses an unsupported kind before connecting and names what is supported', async () => {

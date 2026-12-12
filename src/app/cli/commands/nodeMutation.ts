@@ -80,6 +80,12 @@ export async function applyNodeMutation(
     kind,
     create && policy.defaultCreateFrame,
   )
+  if (create) {
+    const notice = nearNotice(result as CreateNodeResult)
+    if (notice) {
+      ctx.io.stderr.write(notice)
+    }
+  }
   if (create && ctx.options.focus) {
     value = await focusCreatedNode(ctx, value, wait)
   }
@@ -95,4 +101,19 @@ export async function mutateNode(
   return create && nodeMutationPolicy(kind).initialTurn && ctx.options.wait
     ? waitForCreatedAgent(ctx, value as CreateNodeResult, createdAgentWaitDeadline(ctx))
     : value
+}
+
+/** The gap automatic placement leaves beside an anchor (SPACE_NODE_PADDING on the Worker). */
+const BESIDE_GAP = 24
+
+/**
+ * `--near` puts a node directly beside its anchor while a side is free; when the free sides were
+ * taken it lands farther out or diagonally, and only then is there something to say.
+ */
+function nearNotice(result: CreateNodeResult): string | null {
+  const placement = result.placement
+  if (!placement || (!placement.side.includes('-') && placement.distance <= BESIDE_GAP)) {
+    return null
+  }
+  return `Notice: the space beside ${JSON.stringify(placement.near.name)} was taken; the node is ${placement.side} of it, ${placement.distance} away.\n`
 }

@@ -362,7 +362,7 @@ it.each([
   expect(f.fetch).not.toHaveBeenCalled()
   expect(f.io.readTextFile).not.toHaveBeenCalled()
   expect(f.out()).toBe('')
-  expect(f.err()).toContain('Table output is unavailable')
+  expect(f.err()).toContain('has no table output; -o table works on: ')
 })
 
 it.each([

@@ -2,6 +2,7 @@ import { remoteOutputs } from './outputContracts'
 import { readFinalMessage } from '../core/finalMessage'
 import { defineCommand, type Command, type OptionSpec, type OperationId } from '../core/command'
 import { usage } from '../core/errors'
+import { quotedText } from '../core/visibleText'
 import { AGENT_PROVIDER_IDS } from '../../../shared/contracts/dto'
 import { listWorktrees } from './worktreeList'
 import { branchNameRefusal } from '../../../shared/utils/gitBranchName'
@@ -237,7 +238,7 @@ worktreeCreate.execute = async ctx => {
     return result
   }
   ctx.io.stderr.write(
-    `Created branch "${branch}", not "${asked}": this Worker rewrites branch names.\n`,
+    `Created branch ${quotedText(branch)}, not ${quotedText(asked)}: this Worker rewrites branch names.\n`,
   )
   return { ...result, warnings: ['branch_renamed'] }
 }

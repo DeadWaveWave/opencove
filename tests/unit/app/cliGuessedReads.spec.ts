@@ -81,7 +81,6 @@ const GUESS_MAY_RUN = [
   'terminal get',
   'terminal list',
   'terminal read',
-  'terminal restart',
   'terminal wait',
   'tree',
   'website get',

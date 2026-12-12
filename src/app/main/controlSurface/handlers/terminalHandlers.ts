@@ -28,7 +28,7 @@ type TerminalHub = Pick<
 
 export type TerminalRunRegistry = {
   /** Remembers the command a terminal was created with, for this Worker's lifetime only. */
-  noteCommand: (nodeId: string, sessionId: string, command: string) => void
+  noteCommand: (nodeId: string, sessionId: string, command: string, shell?: string | null) => void
   observe: NodeControlTerminalRunObserver
 }
 
@@ -39,11 +39,11 @@ export type TerminalRunRegistry = {
  */
 export function createTerminalRunRegistry(hub: Pick<TerminalHub, 'observeSessionProcess'>) {
   // Insertion-ordered: the oldest entry is the first key.
-  const commands = new Map<string, { sessionId: string; command: string }>()
+  const commands = new Map<string, { sessionId: string; command: string; shell: string | null }>()
   return {
-    noteCommand: (nodeId, sessionId, command) => {
+    noteCommand: (nodeId, sessionId, command, shell = null) => {
       commands.delete(nodeId)
-      commands.set(nodeId, { sessionId, command })
+      commands.set(nodeId, { sessionId, command, shell })
       while (commands.size > MAX_REMEMBERED_COMMANDS) {
         commands.delete(commands.keys().next().value as string)
       }
@@ -51,9 +51,11 @@ export function createTerminalRunRegistry(hub: Pick<TerminalHub, 'observeSession
     observe: (nodeId, sessionId) => {
       const process = hub.observeSessionProcess(sessionId)
       const remembered = commands.get(nodeId)
+      const current = remembered?.sessionId === sessionId ? remembered : null
       return {
         session: process ?? { status: 'absent', exitCode: null },
-        command: remembered?.sessionId === sessionId ? remembered.command : null,
+        command: current?.command ?? null,
+        shell: current?.shell ?? null,
       }
     },
   } satisfies TerminalRunRegistry

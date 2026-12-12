@@ -3,8 +3,8 @@ import type { Command } from './command'
 import { usage } from './errors'
 import { projectWideCommand } from '../commands/listScope'
 import { primaryTarget } from './positionalTarget'
-import { shellWord } from './shellWord'
 import { editDistance } from './suggestions'
+import { opencoveLine, correcting } from './choiceCorrections'
 
 /** Option names agents reach for on another noun, and what they mean here. */
 const crossNoun: Readonly<Record<string, readonly string[]>> = {
@@ -26,6 +26,10 @@ const crossNoun: Readonly<Record<string, readonly string[]>> = {
   state: ['status'],
   status: ['state'],
   colour: ['color'],
+  // The read field is labelColor and people say "a red label".
+  label: ['color'],
+  'label-color': ['color'],
+  'label-colour': ['color'],
   cmd: ['command'],
   dest: ['to'],
   destination: ['to'],
@@ -62,6 +66,16 @@ function declaredFor(name: string, declared: readonly string[], command?: Comman
  * with a value (`--node @self`) replaces a flag together with its true|false word.
  */
 function corrected(argv: readonly string[], flag: string, replacement?: string, value?: string) {
+  const words = correctedWords(argv, flag, replacement, value)
+  return words && opencoveLine(words)
+}
+
+function correctedWords(
+  argv: readonly string[],
+  flag: string,
+  replacement?: string,
+  value?: string,
+): string[] | undefined {
   const at = argv.findIndex(arg => arg === flag || arg.startsWith(`${flag}=`))
   if (at === -1) {
     return undefined
@@ -74,7 +88,7 @@ function corrected(argv: readonly string[], flag: string, replacement?: string, 
     const valued = !inline && (words[at + 1] === 'true' || words[at + 1] === 'false')
     words.splice(at, valued ? 2 : 1, ...(replacement ? [replacement, value!] : []))
   }
-  return ['opencove', ...words.map(shellWord)].join(' ')
+  return words
 }
 
 /** The value written with an option: after `=`, or the next word when it is not an option. */
@@ -115,8 +129,8 @@ export function unknownOptionError(
   if (path.length && name === 'dry-run') {
     // Agents assume a preview everywhere: say which commands have one, never send the rest.
     usage(
-      `${context} has no dry run; commands that remove, close, move or bulk-change have one (opencove help options).`,
-      'The next command lists the commands that take --dry-run.',
+      `${context} has no dry run. Nothing was sent.`,
+      'The next command lists every command that takes --dry-run.',
       ['opencove help dry-run'],
     )
   }
@@ -133,7 +147,13 @@ export function unknownOptionError(
     )
   }
   const implied = impliedOptions[path.join(' ')]?.[name]
-  if (implied && declared.includes(implied[0])) {
+  // @self exists only inside OpenCove, and "--mine false" asks for the opposite.
+  if (
+    implied &&
+    declared.includes(implied[0]) &&
+    (implied[1] !== '@self' || env.OPENCOVE_ENV === '1') &&
+    valueOf(argv, flag) !== 'false'
+  ) {
     const next = corrected(argv, flag, `--${implied[0]}`, implied[1])
     usage(
       `Unknown option ${flag} for ${context}: use --${implied.join(' ')}.`,
@@ -150,11 +170,14 @@ export function unknownOptionError(
   })
   const meant = candidates.length === 1 ? candidates : holding.length === 1 ? holding : []
   if (meant.length) {
-    const next = path.length ? corrected(argv, flag, `--${meant[0]}`) : undefined
-    usage(
-      `Unknown option ${flag} for ${context}: use --${meant[0]}.`,
-      next ? 'The next command uses it.' : hint,
-      next ? [next] : help,
+    const words = path.length ? correctedWords(argv, flag, `--${meant[0]}`) : undefined
+    const note = `use --${meant[0]}`
+    correcting(words && { words, note }, () =>
+      usage(
+        `Unknown option ${flag} for ${context}: ${note}.`,
+        words ? 'The next command uses it.' : hint,
+        words ? [opencoveLine(words)] : help,
+      ),
     )
   }
   usage(

@@ -193,6 +193,8 @@ export interface GetSpaceResult {
     sortOrder: number
     nodeIds: string[]
     nodes: CanvasNodeSummary[]
+    /** Direct child Spaces (`nodeIds` lists direct members only); absent on older Workers. */
+    childSpaces?: Array<{ id: string; name: string }>
   }
 }
 
@@ -225,13 +227,13 @@ export interface CreateChildSpaceResult {
   movedNodeIds: string[]
   /** Nodes and Spaces pushed out of the child's way (inside the parent, or by its growth). */
   pushed?: PushedBystander[]
-  /** The parent and ancestors that grew to make room. */
-  grown?: SpaceGrownRow[]
+  /** The parent and ancestors that grew along with the child. */
+  ancestorsGrown?: SpaceGrownRow[]
   /** True when nothing was written. */
   dryRun?: boolean
 }
 
-/** A Space that grew to make room, with its boundary before and after. */
+/** An ancestor that grew along with a Space, with its boundary before and after. */
 export interface SpaceGrownRow {
   id: string
   name: string

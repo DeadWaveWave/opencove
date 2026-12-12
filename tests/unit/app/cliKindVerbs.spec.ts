@@ -118,8 +118,9 @@ describe('kind verbs are the node verbs with the kind fixed', () => {
       ['node', 'update', '--node', 'Review', '--priority', 'high', '--tag', 'ui', '--tag', 'api'],
     ],
     [
-      ['task', 'update', 'Review', '--status', 'finished'],
-      ['node', 'update', '--node', 'Review', '--status', 'finished'],
+      // A value with no correction: a corrected one repeats each caller's own words in next.
+      ['task', 'update', 'Review', '--status', 'blocked'],
+      ['node', 'update', '--node', 'Review', '--status', 'blocked'],
     ],
     [
       ['task', 'done', 'Review'],
@@ -285,4 +286,15 @@ describe('the task noun resolves names among tasks', () => {
     expect(answers[0].next[0]).toBe(`opencove task list --project ${project.id}`)
     expect(answers[0].details).toMatchObject({ nodeId: 'node-note01', kind: 'note' })
   })
+})
+
+it.each([
+  ['task', 'Review', 'node-task01'],
+  ['note', 'Progress', 'node-note01'],
+])('%s update --color sets the label color as node update does', async (kind, title, id) => {
+  const f = fixture()
+  expect(await run([kind, 'update', title, '--color', 'red'], f.io)).toBe(0)
+  expect(f.requests.filter(r => r.id === 'node.update').map(r => r.payload)).toEqual([
+    expect.objectContaining({ nodeId: id, labelColorOverride: 'red' }),
+  ])
 })

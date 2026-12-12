@@ -2,6 +2,7 @@ import type { AgentRunSnapshot } from '../../../shared/contracts/dto/agentRunSta
 import type { ListSpacesResult } from '../../../shared/contracts/dto'
 import type { CanvasNodeSummaryDto } from '../../../shared/contracts/dto/nodeControl'
 import { shellWord } from '../core/shellWord'
+import { visibleText } from '../core/visibleText'
 import { displayWidth, padEndDisplay, truncateDisplay } from '../core/displayWidth'
 
 type Frame = { x: number; y: number; width: number; height: number }
@@ -88,9 +89,9 @@ function shortIds(ids: string[]): Map<string, string> {
   return result
 }
 
-/** Untrusted text: one line, no control characters, at most `limit` terminal columns. */
+/** Untrusted text: one line, control characters as visibleText escapes, at most `limit` terminal columns. */
 function oneLine(value: string, limit = MAX_TEXT): string {
-  const text = value
+  const text = visibleText(value)
     .replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ')
     .replace(/\s+/gu, ' ')
     .trim()
@@ -184,8 +185,10 @@ function otherProjectsLine(tree: TreeResult): string[] {
   }
   const named = others.slice(0, OTHER_PROJECTS_SHOWN).map(other => {
     const unique = others.filter(candidate => candidate.name === other.name).length === 1
-    const selector = unique && other.name !== tree.project.name ? other.name : other.id
-    return `${oneLine(other.name)} (opencove tree --project ${shellWord(selector)})`
+    // The command must run as written: a name that cannot be shown as it is gives way to the ID.
+    const plain = visibleText(other.name) === other.name
+    const selector = unique && plain && other.name !== tree.project.name ? other.name : other.id
+    return `${oneLine(other.name)} (opencove tree --project ${visibleText(shellWord(selector))})`
   })
   const rest = others.length - named.length
   return [
@@ -224,7 +227,7 @@ function commandText(node: TreeNode): string {
 function nodeRows(nodes: TreeNode[]): string[] {
   const rows = nodes.map(node => ({
     cells: [oneLine(node.kind), oneLine(node.title), node.shortId, stateText(node)],
-    tail: [commandText(node), node.provider ?? '', node.isSelf ? '← you' : '']
+    tail: [commandText(node), oneLine(node.provider ?? ''), node.isSelf ? '← you' : '']
       .filter(Boolean)
       .join('  '),
   }))

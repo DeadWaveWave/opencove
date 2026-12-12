@@ -1,3 +1,5 @@
+import { presentDryRun, takesDryRun } from './dryRun'
+import { madeRoomNotice } from './madeRoom'
 import { callerWords } from './callerWords'
 import { abortable } from './streamLifetime'
 import { requireWorkerOperation } from './operationDiscovery'
@@ -22,6 +24,7 @@ import { CliError, inputErrorMessage, printError, usage, validationError } from 
 import { resolveConnection } from './context'
 import { invoke } from './transport'
 import { get, rawRenderSpec, render, validateRenderOptions } from './render'
+import { renderText } from './outputForms'
 import { help } from './help'
 import { topicHelp } from './helpTopics'
 import type { CliIo } from './io'
@@ -37,6 +40,7 @@ import { withScopeNext } from '../commands/listScope'
 import { wireFeatureGate } from './wireFeatures'
 import { withRefusedCreateNext } from './createRefusal'
 import { renderNextIn, shellFlavour } from './shellFlavour'
+import { visibleText } from './visibleText'
 import type { ZodType } from 'zod'
 
 /**
@@ -55,16 +59,86 @@ type CliOperation =
       legacyNormalize?(payload: unknown): unknown
     }
 
-/** -q prints the new ID alone; a result without one (a dry run creates nothing) prints nothing. */
+/**
+ * -q prints the new ID alone; a result without one (a dry run creates nothing) prints nothing, and
+ * so does a write that makes no ID. Notices and errors still reach stderr.
+ */
 function quietId(id: unknown): string {
   return id === undefined || id === null ? '' : `${String(id)}\n`
+}
+
+/**
+ * A notice is one line. A newline that data carried into it (a title, a Worker sentence) is shown
+ * as `\n`, so it cannot begin a line that reads as one of the CLI's own.
+ */
+function noticeLine(io: CliIo, text: string) {
+  io.stderr.write(visibleText(text) + '\n')
+}
+
+/**
+ * -q silences stdout only. The facts that the unprinted result would have shown — its warnings and
+ * the targets that failed — still reach stderr, one line each.
+ */
+export function quietFacts(value: unknown): string[] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return []
+  }
+  const record = value as Record<string, unknown>
+  const lines: string[] = []
+  const warnings = Array.isArray(record.warnings)
+    ? record.warnings.filter((item): item is string => typeof item === 'string' && item !== '')
+    : []
+  if (warnings.length) {
+    lines.push(`Warning: ${warnings.join('; ')}`)
+  }
+  const failed = typeof record.failed === 'number' ? record.failed : 0
+  if (failed > 0) {
+    const rows = Array.isArray(record.results) ? record.results : []
+    const reasons = rows
+      .filter(row => row && typeof row === 'object' && (row as { ok?: unknown }).ok === false)
+      .map(row => {
+        const { target, node, error } = row as {
+          target?: unknown
+          node?: { title?: unknown }
+          error?: { message?: unknown }
+        }
+        const name = typeof node?.title === 'string' && node.title ? node.title : String(target)
+        return typeof error?.message === 'string' ? `${name}: ${error.message}` : name
+      })
+    lines.push(`${failed} ${failed === 1 ? 'target' : 'targets'} failed: ${reasons.join('; ')}`)
+  }
+  return lines
 }
 
 function commandForOperation(id: string) {
   return commands.find(c => c.operation === id || c.operationAliases?.includes(id as OperationId))
 }
 
-export async function run(argv: string[], io: CliIo): Promise<number> {
+/**
+ * Everything the CLI writes to stderr passes one gate: control characters other than newline and
+ * tab become visible escapes, so no title, path or line of terminal output that reaches a notice
+ * or an error can drive the caller's terminal. The escapes are JSON's own (`\u001b`), so an error
+ * object stays the same JSON.
+ */
+function guardedStderr(io: CliIo): CliIo {
+  const stderr: CliIo['stderr'] = {
+    write: text => io.stderr.write(visibleText(text, { keepLines: true })),
+    get isTTY() {
+      return io.stderr.isTTY
+    },
+  }
+  // A copy with the same live properties (getters included), so spreading it still works.
+  return Object.create(Object.getPrototypeOf(io), {
+    ...Object.getOwnPropertyDescriptors(io),
+    stderr: { value: stderr, enumerable: true, writable: true, configurable: true },
+  }) as CliIo
+}
+
+export function run(argv: string[], io: CliIo): Promise<number> {
+  return runGuarded(argv, guardedStderr(io))
+}
+
+async function runGuarded(argv: string[], io: CliIo): Promise<number> {
   // Every `next` is rebuilt from these words: the caller's command without its credential.
   const nextWords = callerWords(argv)
   let json = false,
@@ -122,9 +196,14 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
       )
       if (guessed) {
         io.stderr.write(
-          `Ran "opencove ${guessed.path.join(' ')}" (there is no "${guessed.typed.join(' ')}").\n`,
+          `Ran "opencove ${guessed.path.join(' ')}" (${
+            // "canvas focus" exists, but only with a name: an option named the kind instead.
+            commands.some(c => c.wordRequired && c.path.join(' ') === guessed.typed.join(' '))
+              ? 'the option names the kind'
+              : `there is no "${guessed.typed.join(' ')}"`
+          }).\n`,
         )
-        return await run(guessed.argv, io)
+        return await runGuarded(guessed.argv, io)
       }
       throw unknownCommandError(
         commands,
@@ -182,7 +261,7 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
     const renderSpec =
       command.selectRender?.(args) ??
       (command.rawQueryFields ? rawRenderSpec(commandForOperation(id!)?.render) : command.render)
-    validateRenderOptions(args.options, renderSpec, nextWords)
+    validateRenderOptions(args.options, renderSpec, nextWords, { path: command.path, commands })
     if (operation?.contract === 'schema' && !command.serverValidation) {
       try {
         const validation = operation.input.safeParse(input)
@@ -368,7 +447,13 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
     if (command.stream) {
       return Number(result)
     }
-    const outputValue = command.outputValue ? command.outputValue(result) : result
+    const computed = command.outputValue ? command.outputValue(result) : result
+    // Every --dry-run: dryRun first in the result and one "Dry run: … Nothing was changed." line.
+    const dryRun =
+      takesDryRun(command) && args.options['dry-run'] === true
+        ? presentDryRun(command, computed, args.options)
+        : undefined
+    const outputValue = dryRun ? dryRun.value : computed
     // Every `next` in the result leaves the process here, rendered for the caller's shell.
     const value = renderNextIn(
       command.scopedList ? withScopeNext(outputValue, nextWords, io.env) : outputValue,
@@ -378,9 +463,12 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
     if (args.options.limit === undefined && renderSpec?.defaultLimit && !args.options.full) {
       args.options.limit = renderSpec.defaultLimit
     }
-    const output =
-      args.options.quiet && command.quietIdPath
+    const output = args.options.quiet
+      ? command.quietIdPath
         ? quietId(get(value, command.quietIdPath))
+        : ''
+      : args.options.output === 'text' && renderSpec
+        ? renderText(value, renderSpec, io.stdout.isTTY === true)
         : command.textOutput && !args.options.output && args.options.fields === undefined
           ? (command.textOutput(value, {
               io,
@@ -392,7 +480,7 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
       nodeFieldNotice(value, args.options, renderSpec) ??
       listFieldNotice(value, args.options, renderSpec)
     if (notice) {
-      io.stderr.write(notice + '\n')
+      noticeLine(io, notice)
     }
     const tableListKey = args.options.output === 'table' ? renderSpec?.listKey : undefined
     const listNotice =
@@ -408,7 +496,19 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
               : (tableListKey ?? 'items'),
           )
     if (listNotice) {
-      io.stderr.write(listNotice + '\n')
+      noticeLine(io, listNotice)
+    }
+    if (dryRun) {
+      noticeLine(io, dryRun.sentence)
+    }
+    const madeRoom = dryRun ? undefined : madeRoomNotice(command.path, value)
+    if (madeRoom) {
+      noticeLine(io, madeRoom)
+    }
+    if (args.options.quiet) {
+      for (const line of quietFacts(value)) {
+        noticeLine(io, line)
+      }
     }
     io.stdout.write(output)
     if (id === 'agent.delivery.get') {

@@ -37,6 +37,7 @@ import {
   WORKSPACE_CANONICAL_GUTTER_PX,
 } from '../workspaceNodeSizing'
 import { normalizeWorkspaceNodesToCanonicalSizing } from './workspaceArrange.canonicalSizing'
+import { MAX_GRID_COLUMNS } from './workspaceArrange.gridPacking'
 
 const SPACE_CANONICAL_PACKING_AREA_TOLERANCE = 1.4
 
@@ -92,7 +93,12 @@ function resolveSpaceNodeGroupPlacements({
 
     const cell = resolveCanonicalBucketCellSize(canonicalBucket)
     const strideWidth = Math.max(1, cell.width) + WORKSPACE_CANONICAL_GUTTER_PX
-    return Math.max(1, Math.floor((innerRect.width + WORKSPACE_CANONICAL_GUTTER_PX) / strideWidth))
+    // Capped like the root canvas: a Space however wide (stored state may be) never asks the
+    // grid for more columns.
+    return Math.min(
+      MAX_GRID_COLUMNS,
+      Math.max(1, Math.floor((innerRect.width + WORKSPACE_CANONICAL_GUTTER_PX) / strideWidth)),
+    )
   })()
   const targetAspect =
     spaceFit === 'keep' && innerRect.width > 0 && innerRect.height > 0

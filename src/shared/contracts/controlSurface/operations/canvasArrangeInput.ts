@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { canvasSize } from './canvasDomain'
 import type { CanvasArrangeInput } from '../../dto/canvasArrange'
 import { createAppError } from '../../../errors/appError'
 import { normalizeBootstrapInput } from './workspaceBootstrapNormalize'
@@ -15,8 +16,8 @@ export const canvasArrangeInput = z.strictObject({
   dryRun: z.boolean().optional().describe('Report the planned layout without writing it'),
   viewport: z
     .strictObject({
-      width: z.number().positive().describe('Canvas width in pixels'),
-      height: z.number().positive().describe('Canvas height in pixels'),
+      width: canvasSize().describe('Canvas width in pixels'),
+      height: canvasSize().describe('Canvas height in pixels'),
     })
     .optional()
     .describe('Canvas size the layout is planned for; defaults to 1440 x 900'),

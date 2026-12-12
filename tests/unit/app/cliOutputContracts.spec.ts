@@ -165,15 +165,7 @@ it.each([
   expect(f.fetch).not.toHaveBeenCalled()
 })
 it('audits projection support for every command, with only explicit non-item exceptions', () => {
-  // terminal restart only ever answers with a refusal whose next commands do the restart.
-  const exceptions = [
-    'api call',
-    'pty attach',
-    'plugin run',
-    'mount remove',
-    'session kill',
-    'terminal restart',
-  ]
+  const exceptions = ['api call', 'pty attach', 'plugin run', 'mount remove', 'session kill']
   expect(
     commands
       .filter(c => !c.render?.fields)

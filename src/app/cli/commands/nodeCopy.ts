@@ -4,6 +4,7 @@ import type {
   ManagedCanvasNodeKind,
 } from '../../../shared/contracts/dto/nodeControl'
 import { defineCommand, type Command, type CommandContext } from '../core/command'
+import { thingName } from '../core/dryRun'
 import { CliError } from '../core/errors'
 import { shellWord } from '../core/shellWord'
 import { mutateNode } from './nodeMutation'
@@ -85,6 +86,20 @@ function destination(ctx: CommandContext, source: CanvasNodeDetailDto) {
   }
 }
 
+/**
+ * The one dry-run sentence: what would be copied, and that the Worker read the source but did not
+ * check the copy.
+ */
+function copyClause(value: unknown): string | undefined {
+  const result = value as { node?: { kind?: string }; copiedFrom?: { title?: unknown } }
+  const kind = result.node?.kind
+  if (!kind || !result.copiedFrom) {
+    return undefined
+  }
+  const source = thingName({ kind, title: result.copiedFrom.title }) ?? `an untitled ${kind}`
+  return `would copy ${source}; the Worker did not check the copy, so access, the destination and placement are checked by the real run`
+}
+
 async function copyNode(ctx: CommandContext) {
   const { node: source } = (await ctx.invoke('node.get', {
     nodeId: ctx.options.node,
@@ -107,9 +122,12 @@ async function copyNode(ctx: CommandContext) {
   }) as { kind: string; title?: string; data?: unknown }
   const copiedFrom = { id: source.id, title: source.title }
   if (ctx.options['dry-run']) {
+    // node.create takes no dry run: the copy is planned here, and the Worker's checks (access,
+    // destination, placement) only run in the real copy. The result says so (workerChecked).
     return {
       changed: true,
       dryRun: true,
+      workerChecked: false,
       node: { kind: input.kind, title: input.title ?? null, data: input.data },
       copiedFrom,
     }
@@ -172,10 +190,12 @@ export const nodeCopyCommand = defineCommand({
   },
   buildInput: () => null,
   execute: copyNode,
+  dryRunClause: copyClause,
   render: {
     itemKey: 'node',
     fields: [
       ...['changed', 'revision', 'dryRun', 'copiedFrom', 'copiedFrom.id', 'copiedFrom.title'],
+      'workerChecked',
       ...['id', 'kind', 'title', 'spaceId', 'frame', 'data'],
     ],
     projectedEnvelopeFields: [
@@ -185,6 +205,7 @@ export const nodeCopyCommand = defineCommand({
       'copiedFrom',
       'copiedFrom.id',
       'copiedFrom.title',
+      'workerChecked',
     ],
     examples: ['--fields id', '{"changed":true,"node":{"id":"node-456"}}'],
   },

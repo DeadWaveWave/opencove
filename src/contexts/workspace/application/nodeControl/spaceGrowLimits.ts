@@ -1,3 +1,4 @@
+import { CANVAS_SIZE_LIMIT } from '../../../../shared/contracts/controlSurface/operations/canvasDomain'
 import type {
   SpaceGrowLimit,
   SpaceGrowObstacle,
@@ -5,11 +6,12 @@ import type {
   SpaceGrowSides,
   SpaceUpdateFrame,
 } from '../../../../shared/contracts/dto/spaceUpdate'
-import { collectAncestorSpaces, growSpaceAncestors, rectsOverlap } from '../../../space/application'
+import { collectAncestorSpaces, rectsOverlap } from '../../../space/application'
 import { SPACE_NODE_PADDING } from '../../domain/workspaceSpaceLayout'
 import type { NodeControlWorkspace } from './nodeControlState'
 import { nodeNearSpaceRects } from './nodeNearSpaceRects'
 import { SPACE_NEAR_GAP } from './spaceCreateNear'
+import { fitSpacePath } from './spacePathFit'
 
 export const GROW_LIMITED_WARNING = 'grow_limited'
 /**
@@ -22,8 +24,6 @@ const GROW_GAP: Record<Obstacle['kind'], number> = {
   node: SPACE_NODE_PADDING,
 }
 const SIDES: SpaceGrowSide[] = ['left', 'right', 'top', 'bottom']
-/** The margin an ancestor Space keeps around a child Space when it grows to contain it. */
-export const CHILD_PADDING = 12
 
 interface Obstacle {
   kind: 'space' | 'node'
@@ -191,6 +191,16 @@ const obstacleRef = (
   distance: Math.max(0, axisDistance(rect, side, obstacle.rect)),
 })
 
+/** `old` along `side`'s axis, `grown` across it. */
+const acrossGrown = (
+  old: SpaceUpdateFrame,
+  grown: SpaceUpdateFrame,
+  side: SpaceGrowSide,
+): SpaceUpdateFrame =>
+  side === 'left' || side === 'right'
+    ? { x: old.x, width: old.width, y: grown.y, height: grown.height }
+    : { x: grown.x, width: grown.width, y: old.y, height: old.height }
+
 interface AncestorConflict {
   ancestor: AncestorObstacles
   obstacle: Obstacle
@@ -212,9 +222,9 @@ function ancestorConflict(
   if (ancestors.length === 0) {
     return null
   }
-  const spaces = workspace.spaces.map(space => (space.id === spaceId ? { ...space, rect } : space))
+  // The same fit the write runs: what the plan checks is what is written.
   const grownById = new Map(
-    growSpaceAncestors(spaces, spaceId, CHILD_PADDING).map(space => [space.id, space.rect]),
+    fitSpacePath(workspace, spaceId, rect).map(space => [space.id, space.rect]),
   )
   for (const ancestor of ancestors) {
     const grown = grownById.get(ancestor.id)
@@ -236,20 +246,68 @@ function ancestorConflict(
         continue
       }
       const gap = GROW_GAP[obstacle.kind]
+      // Ahead of a side means across the ancestor as it is after the growth (a corner that grew
+      // sideways can bring an obstacle in front of an edge); the distance is from the old edge.
       const side = SIDES.find(
         candidate =>
-          moved[candidate] > 0 && moved[candidate] > roomOnSide(old, candidate, obstacle.rect, gap),
+          moved[candidate] > 0 &&
+          moved[candidate] >
+            roomOnSide(acrossGrown(old, grown, candidate), candidate, obstacle.rect, gap),
       )
       if (side) {
         return { ancestor, obstacle, side }
       }
       if (rectsOverlap(grown, obstacle.rect)) {
-        const corner = SIDES.find(candidate => moved[candidate] > 0)!
-        return { ancestor, obstacle, side: corner }
+        return { ancestor, obstacle, side: cornerSide(old, moved, obstacle.rect, gap) }
       }
     }
   }
   return null
+}
+
+/**
+ * Of the sides that moved out towards an obstacle diagonal to `rect`, the one the corner rule
+ * would stop: the side that loses less growth when it stops the gap short of the obstacle on its
+ * own axis. Its distance is the one to report.
+ */
+function cornerSide(
+  rect: SpaceUpdateFrame,
+  moved: SpaceGrowSides,
+  obstacle: SpaceUpdateFrame,
+  gap: number,
+): SpaceGrowSide {
+  const facing = SIDES.filter(side => moved[side] > 0 && axisDistance(rect, side, obstacle) >= 0)
+  const loss = (side: SpaceGrowSide) =>
+    moved[side] - Math.max(0, Math.floor(axisDistance(rect, side, obstacle) - gap))
+  if (facing.length === 0) {
+    return SIDES.find(side => moved[side] > 0)!
+  }
+  return facing.reduce((best, side) => (loss(side) < loss(best) ? side : best), facing[0])
+}
+
+const xGap = (a: SpaceUpdateFrame, b: SpaceUpdateFrame) =>
+  Math.max(0, b.x - (a.x + a.width), a.x - (b.x + b.width))
+const yGap = (a: SpaceUpdateFrame, b: SpaceUpdateFrame) =>
+  Math.max(0, b.y - (a.y + a.height), a.y - (b.y + b.height))
+
+/**
+ * Whether the grown rectangle crowds an obstacle that was diagonal to the Space: it overlaps it,
+ * or the growth brought it directly beside or ahead of the Space closer than the gap (and closer
+ * than it already was) on the axis that separates them.
+ */
+function crowds(
+  original: SpaceUpdateFrame,
+  grown: SpaceUpdateFrame,
+  obstacle: SpaceUpdateFrame,
+  gap: number,
+): boolean {
+  const acrossX = grown.x < obstacle.x + obstacle.width && obstacle.x < grown.x + grown.width
+  const acrossY = grown.y < obstacle.y + obstacle.height && obstacle.y < grown.y + grown.height
+  return (
+    rectsOverlap(grown, obstacle) ||
+    (acrossY && xGap(grown, obstacle) < Math.min(gap, xGap(original, obstacle))) ||
+    (acrossX && yGap(grown, obstacle) < Math.min(gap, yGap(original, obstacle)))
+  )
 }
 
 interface SideLimit {
@@ -280,9 +338,12 @@ export function planSpaceGrow(
     obstacle => !rectsOverlap(original, obstacle.rect),
   )
   const ancestors = ancestorObstacles(workspace, spaceId, allowOverlap)
+  // The operation refuses a grow beyond the canvas domain; a caller inside the Worker gets at most
+  // that much, so no side's arithmetic leaves the finite range.
+  const reach = Math.min(amount, CANVAS_SIZE_LIMIT)
   const limits = Object.fromEntries(
     SIDES.map(side => {
-      const limit: SideLimit = { room: amount, by: null }
+      const limit: SideLimit = { room: reach, by: null }
       for (const obstacle of obstacles) {
         const room = roomOnSide(original, side, obstacle.rect, GROW_GAP[obstacle.kind])
         if (room < limit.room) {
@@ -295,22 +356,42 @@ export function planSpaceGrow(
   ) as Record<SpaceGrowSide, SideLimit>
   const rooms = () =>
     Object.fromEntries(SIDES.map(side => [side, limits[side].room])) as SpaceGrowSides
-  // The grown corner: shrink one of the two sides that reach a diagonal obstacle.
-  for (let overlapping = true; overlapping; ) {
+  // The grown corner: shrink one of the two sides that reach a diagonal obstacle. Each pass
+  // lowers one side's room, so it ends within two passes per obstacle. The cap holds even where
+  // float precision stops a room from shrinking (stored coordinates far outside the canvas
+  // domain): then no side grows at all. Zeroing only the last obstacle's sides could leave
+  // another obstacle crowded, and growing nothing is the one plan that crowds nothing new.
+  const maxCornerPasses = obstacles.length * 2 + 2
+  let crowding: Obstacle | null = null
+  for (let pass = 0, overlapping = true; overlapping; pass += 1) {
+    if (pass >= maxCornerPasses) {
+      for (const side of SIDES) {
+        limits[side] = {
+          room: 0,
+          by: limits[side].by ?? (crowding ? obstacleRef(crowding, original, side) : null),
+        }
+      }
+      break
+    }
     overlapping = false
     const grownRect = growSides(original, rooms())
     for (const obstacle of obstacles) {
-      if (!rectsOverlap(grownRect, obstacle.rect)) {
+      const gap = GROW_GAP[obstacle.kind]
+      if (!crowds(original, grownRect, obstacle.rect, gap)) {
         continue
       }
       overlapping = true
-      const gap = GROW_GAP[obstacle.kind]
       const horizontal: SpaceGrowSide = obstacle.rect.x < original.x ? 'left' : 'right'
       const vertical: SpaceGrowSide = obstacle.rect.y < original.y ? 'top' : 'bottom'
+      crowding = obstacle
       const clamp = (side: SpaceGrowSide) =>
         Math.max(0, Math.floor(axisDistance(original, side, obstacle.rect) - gap))
       const loss = (side: SpaceGrowSide) => limits[side].room - clamp(side)
-      const side = loss(horizontal) <= loss(vertical) ? horizontal : vertical
+      // Only a side that is past its clamp can be the one to stop (one always is).
+      const side =
+        loss(vertical) <= 0 || (loss(horizontal) > 0 && loss(horizontal) <= loss(vertical))
+          ? horizontal
+          : vertical
       limits[side] = { room: clamp(side), by: obstacleRef(obstacle, original, side) }
       break
     }
@@ -322,10 +403,15 @@ export function planSpaceGrow(
     const first = ancestorConflict(workspace, spaceId, growSide(rect, side, limit.room), ancestors)
     if (first) {
       let conflict = first
+      // `low` is always a room known to be clear. At most 64 halvings: past 2^53 a double cannot
+      // step by 1 any more, so the search stops when no representable progress is left.
       let low = 0
       let high = limit.room - 1
-      while (low < high) {
+      for (let step = 0; step < 64 && high - low >= 1; step += 1) {
         const mid = Math.ceil((low + high) / 2)
+        if (mid <= low || mid > high) {
+          break
+        }
         const found = ancestorConflict(workspace, spaceId, growSide(rect, side, mid), ancestors)
         if (found) {
           high = mid - 1

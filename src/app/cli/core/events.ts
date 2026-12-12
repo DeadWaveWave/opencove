@@ -13,6 +13,7 @@ import {
 } from '../../../shared/contracts/dto/eventStream'
 import { sseFrames } from './sseFrames'
 import { project } from './projection'
+import { visibleText } from './visibleText'
 
 export async function runEvents(ctx: CommandContext): Promise<number> {
   const { io, options } = ctx
@@ -81,7 +82,9 @@ export async function runEvents(ctx: CommandContext): Promise<number> {
             ].map(f => f.split('.')),
           )
         : record
-    const text = JSON.stringify(value) + '\n'
+    // One record is one line of JSON with the escapes every other JSON output has: what JSON
+    // leaves raw (C1, bidi, U+2028/9) becomes `\u` escapes that parse back to the same value.
+    const text = visibleText(JSON.stringify(value), { keepLines: true }) + '\n'
     try {
       if (io.writeRecord) {
         await abortable(io.writeRecord(text, signal), signal)

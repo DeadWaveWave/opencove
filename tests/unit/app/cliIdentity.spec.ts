@@ -538,9 +538,9 @@ it.each(targets)(
       return
     }
     if (name === 'terminal restart') {
-      // It only answers with the commands that restart the terminal; the target still resolves.
-      expect(code, JSON.stringify(f.requests)).toBe(1)
-      expect(f.error()).toMatchObject({ code: 'terminal.restart_unavailable' })
+      // The fixture terminal is a shell without a command; the target still resolves.
+      expect(code, JSON.stringify(f.requests)).toBe(2)
+      expect(f.error()).toMatchObject({ code: 'terminal.no_command' })
     } else if (name === 'node copy') {
       // The fixture node is a terminal, which is not copied; the target still resolves.
       expect(code, JSON.stringify(f.requests)).toBe(2)

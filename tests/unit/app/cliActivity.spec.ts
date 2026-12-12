@@ -66,6 +66,34 @@ it('marks previews in the table and keeps dryRun in JSON', async () => {
   expect(real).toMatch(/allowed\s+ok\s+/)
 })
 
+it('shows what each write changed: from→to for a status or title, field names otherwise', async () => {
+  const f = identityFixture()
+  const done = {
+    ...entry,
+    operationId: 'node.update',
+    decision: 'allowed',
+    outcome: 'ok',
+    target: { nodeId: 'task-1', title: 'Fix login' },
+    changes: [{ field: 'status', from: 'doing', to: 'done' }],
+  }
+  const old = { ...entry, operationId: 'node.update', decision: 'allowed', outcome: 'ok' }
+  const edited = { ...done, changes: [{ field: 'text' }, { field: 'frame' }] }
+  f.values['activity.list'] = { entries: [done, edited, old] }
+  expect(await run(['activity', 'list', '-o', 'table'], f.io)).toBe(0)
+  const [header, status, fields, older] = f.out().trimEnd().split('\n')
+  expect(header).toMatch(/TARGET\s+CHANGES$/)
+  expect(status).toMatch(/Fix login\s+status doing→done$/)
+  expect(fields).toMatch(/text, frame$/)
+  // An entry an older Worker wrote has no changes: the cell is empty.
+  expect(older).not.toMatch(/→/)
+  const g = identityFixture()
+  g.values['activity.list'] = { entries: [done] }
+  expect(await run(['activity', 'list', '--fields', 'operationId,changes'], g.io)).toBe(0)
+  expect(JSON.parse(g.out()).entries).toEqual([
+    { operationId: 'node.update', changes: [{ field: 'status', from: 'doing', to: 'done' }] },
+  ])
+})
+
 it('activity list --mine names the node filter that means it', async () => {
   const f = identityFixture()
   expect(await run(['activity', 'list', '--mine'], f.io)).toBe(2)
@@ -118,11 +146,22 @@ it('shows what each call touched in the TARGET column: a title or name, else a s
   }
   expect(await run(['activity', 'list', '-o', 'table'], f.io)).toBe(0)
   const [header, ...rows] = f.out().trimEnd().split('\n')
-  expect(header).toMatch(/NODEID\s+TARGET$/)
+  expect(header).toMatch(/NODEID\s+TARGET\s+CHANGES$/)
   expect(rows.map(row => row.split(/\s{2,}/).at(-1))).toEqual([
     'Progress',
     'Review',
     'A, B',
     'node-abc',
   ])
+})
+
+it('--mine is offered as --node @self only inside OpenCove and only when it means yes', async () => {
+  const person = identityFixture(false)
+  expect(await run(['activity', 'list', '--mine'], person.io)).toBe(2)
+  expect(person.error().next).toEqual(['opencove activity list --help'])
+  for (const no of [['--mine', 'false'], ['--mine=false']]) {
+    const f = identityFixture()
+    expect(await run(['activity', 'list', ...no], f.io)).toBe(2)
+    expect(JSON.stringify(f.error())).not.toContain('@self')
+  }
 })

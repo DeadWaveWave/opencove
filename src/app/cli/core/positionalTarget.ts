@@ -72,7 +72,8 @@ export function primaryTarget(command: Command): string | undefined {
  * after `--`: a replaced word that sat after it moves before it, and a `--` with nothing left
  * after it is dropped.
  */
-function line(parsed: ParsedTokens, replace: Map<number, string[]>) {
+/** The caller's command with tokens replaced; `extra` words go before any `--`. */
+function line(parsed: ParsedTokens, replace: Map<number, string[]>, extra: readonly string[] = []) {
   const end = parsed.tokens.find(token => token.kind === 'option-terminator')?.index
   const before: string[] = []
   const after: string[] = []
@@ -84,6 +85,7 @@ function line(parsed: ParsedTokens, replace: Map<number, string[]>) {
       ;(replace.has(index) ? before : after).push(...words)
     }
   })
+  before.push(...extra)
   const words = callerWords(after.length ? [...before, '--', ...after] : before)
   return ['opencove', ...words.map(shellWord)].join(' ')
 }
@@ -536,8 +538,8 @@ function textOptions(
  * Several targets on a command that takes one ("node get Progress Reviewer"): say so. Bare words
  * in a row are most often one name written without quotes ("task get Fix login"), so that
  * reading comes first. Then a read gets one command per target (3 commands at most); a write
- * gets the first target alone, or, when it takes several --<target>, the repeated form,
- * previewed with --dry-run when it has one.
+ * gets the first target alone, or, when it takes several --<target>, the repeated form. Each
+ * write line comes as its --dry-run first, then the real run, when the command has --dry-run.
  */
 function oneTarget(
   command: Command,
@@ -550,27 +552,32 @@ function oneTarget(
   const writes = commandWrites(command)
   const drop = new Map<number, string[]>(words.map(word => [word.index, []]))
   const option = parsed.tokens.find(t => t.kind === 'option' && t.name === key)
-  const withTargets = (values: readonly string[]) => {
+  const withTargets = (values: readonly string[], extra: readonly string[] = []) => {
     const replace = new Map(drop)
     const at = option?.index ?? words[0].index
     replace.set(
       at,
       values.flatMap(value => [`--${key}`, value]),
     )
-    return line(parsed, replace)
+    return line(parsed, replace, extra)
   }
   const spec = command.options![key]
-  const dryRun = command.options?.['dry-run'] && !('dry-run' in parsed.values) ? ' --dry-run' : ''
+  const dryRun = Boolean(command.options?.['dry-run'] && !('dry-run' in parsed.values))
   const oneName =
     !option &&
     words.length > 1 &&
     words.length === targets.length &&
     words.every((word, at) => at === 0 || word.index === words[at - 1].index + 1)
   const each = !writes
-    ? [...new Set(targets)].map(value => withTargets([value]))
-    : spec.multiple
-      ? [withTargets(targets) + dryRun]
-      : [withTargets(targets.slice(0, 1))]
+    ? [...new Set(targets)].map(value => [value])
+    : [spec.multiple ? targets : targets.slice(0, 1)]
+  const lines = [...(oneName ? [[joined(words)]] : []), ...each]
+  // A write is previewed first: each line as a dry run, then the real run. --dry-run is a word
+  // of the command, before any "--", never appended to the printed line.
+  const next =
+    writes && dryRun
+      ? lines.flatMap(values => [withTargets(values, ['--dry-run']), withTargets(values)])
+      : lines.slice(0, 3).map(values => withTargets(values))
   usage(
     `${name} takes one target; got ${targets.length}: ${targets.join(', ')}.${oneName ? ' A name with spaces needs quotes.' : ''}${writes ? ' Nothing was changed.' : ''}`,
     oneName
@@ -578,7 +585,7 @@ function oneTarget(
       : writes && spec.multiple
         ? `Several targets are given as repeated --${key}.`
         : 'Run one command per target.',
-    [...(oneName ? [withTargets([joined(words)])] : []), ...each].slice(0, 3),
+    next,
   )
 }
 

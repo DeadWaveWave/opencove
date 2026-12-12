@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { canvasCoordinate, canvasOffset } from '../canvasDomain'
 import { normalizeCreatePayload } from '../nodeNormalize'
 import { createAppError } from '../../../../errors/appError'
 import { AGENT_PROVIDER_IDS } from '../../../dto/agent'
@@ -38,10 +39,10 @@ const task = {
 }
 const frame = z
   .strictObject({
-    x: z.number().nullish().describe('Canvas x coordinate'),
-    y: z.number().nullish().describe('Canvas y coordinate'),
-    width: z.number().nullish().describe('Width in canvas units; clamped to node limits'),
-    height: z.number().nullish().describe('Height in canvas units; clamped to node limits'),
+    x: canvasCoordinate().nullish().describe('Canvas x coordinate'),
+    y: canvasCoordinate().nullish().describe('Canvas y coordinate'),
+    width: canvasOffset().nullish().describe('Width in canvas units; clamped to node limits'),
+    height: canvasOffset().nullish().describe('Height in canvas units; clamped to node limits'),
   })
   .nullish()
 const allowOverlap = z

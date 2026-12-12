@@ -154,7 +154,7 @@ it('reports in a dry run what the real run returns: closed, and the task status 
   })
   expect(results[1]).toEqual(results[0])
   expect(stderrs).toEqual([
-    `Dry run: would close agent ${JSON.stringify(node.title)}; task "Review" would go back to todo.\n`,
+    `Dry run: would close agent ${JSON.stringify(node.title)}; task "Review" would go back to todo. Nothing was changed.\n`,
     '',
   ])
 })
@@ -172,7 +172,9 @@ it('says in a dry run that it would close the agent, also when no task is linked
     closed: true,
     task: null,
   })
-  expect(f.stderr()).toBe(`Dry run: would close agent ${JSON.stringify(node.title)}.\n`)
+  expect(f.stderr()).toBe(
+    `Dry run: would close agent ${JSON.stringify(node.title)}. Nothing was changed.\n`,
+  )
 })
 
 it('keeps a finished task status in a dry run: only a task in progress goes back to todo', async () => {
@@ -209,7 +211,7 @@ it('keeps a finished task status in a dry run: only a task in progress goes back
     status: { from: 'ai_done', to: 'ai_done' },
   })
   expect(f.stderr()).toBe(
-    `Dry run: would close agent ${JSON.stringify(node.title)}; task "Review" stays ai_done.\n`,
+    `Dry run: would close agent ${JSON.stringify(node.title)}; task "Review" stays ai_done. Nothing was changed.\n`,
   )
 })
 
@@ -368,4 +370,31 @@ it('reads the node itself fresh, past the cached read of the selector’s exact-
   f.values['node.get'] = { node: { ...node, id, kind: 'agent', sessionId: 'session' } }
   expect(await run(['agent', 'stop', '--node', id], f.io)).toBe(0)
   expect(f.requests.filter(r => r.id === 'node.get')).toHaveLength(2)
+})
+
+it('a dry run of your own window without --including-self says the real run is refused', async () => {
+  const f = fixture()
+  f.values['node.delete'] = {
+    revision: 2,
+    dryRun: true,
+    requiresIncludingSelf: true,
+    results: [{ target: node.id, ok: true, changed: true, node: { id: node.id, kind: 'agent' } }],
+  }
+  expect(await run([...stop, '--dry-run'], f.io)).toBe(0)
+  const out = f.out()
+  expect(out.startsWith('{"dryRun":true,')).toBe(true)
+  expect(JSON.parse(out)).toMatchObject({
+    changed: false,
+    closed: false,
+    requiresIncludingSelf: true,
+  })
+  expect(f.stderr()).toBe(
+    'Dry run: the real run would be refused: it includes your own node, which needs --including-self. Nothing was changed.\n',
+  )
+  // With --including-self the real run closes it, and the dry run says so.
+  const g = fixture()
+  g.values['node.delete'] = f.values['node.delete']
+  expect(await run([...stop, '--dry-run', '--including-self'], g.io)).toBe(0)
+  expect(JSON.parse(g.out())).toMatchObject({ changed: true, closed: true })
+  expect(g.stderr()).toMatch(/^Dry run: would close agent .*\. Nothing was changed\.\n$/)
 })

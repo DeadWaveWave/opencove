@@ -15,11 +15,12 @@ See
   activity list                 What agents changed or were refused
 
 Arrange the canvas
-  node create|update|move|convert|delete   space create|update|move|archive
+  node create|update|move|copy|convert|delete   space create|update|move|archive
   project rename|remove              canvas arrange|focus
 
 Run things
   terminal run "<command>" --wait    Run in a visible terminal; returns the exit code
+  terminal send --until "output:<re>"  Type into a terminal; wait for output
   terminal list|get|read|wait|send|stop|restart   worktree list|create|rename-branch|archive
   website list|get|update|navigate|reload|back|forward|stop
 

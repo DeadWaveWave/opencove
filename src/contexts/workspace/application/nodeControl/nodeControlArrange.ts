@@ -22,6 +22,7 @@ import {
   WORKSPACE_ARRANGE_DEFAULT_VIEWPORT,
 } from '../../domain/workspaceArrange/workspaceArrange.viewport'
 import { findArrangeOverlaps } from './nodeControlArrangeOverlaps'
+import { drawsOverNeighbours, makeRoomForArrangedChildSpace } from './nodeControlArrangeRoom'
 import { commitNodeMutation, nodePayload } from './nodeMutationCommit'
 import {
   replaceNodeControlWorkspace,
@@ -147,8 +148,9 @@ export function assertArrangeKeepsSpaceContainment(
     violation => !existing.has(violationKey(violation)),
   )
   if (violations.length > 0) {
-    throw createAppError('common.unexpected', {
-      debugMessage: 'Arrange produced a layout that breaks Space containment; nothing was changed.',
+    // Deterministic: the same canvas gives the same plan, so this is a layout refusal, not a retry.
+    throw createAppError('layout.would_overlap', {
+      debugMessage: 'Arrange produced a layout that breaks Space containment. Nothing was changed.',
       details: { reason: 'arrange_breaks_containment', violations },
     })
   }
@@ -161,16 +163,18 @@ function planCanvasArrange(state: NodeControlAppState, input: CanvasArrangeInput
   const viewport = input.viewport ?? { ...WORKSPACE_ARRANGE_DEFAULT_VIEWPORT }
   const style = { alignCanonicalSizes: !settings.preserveWindowSizesOnArrange }
   const nodes = toArrangeNodes(workspace)
+  const arrangeSpace = (spaceId: string, spaceFit: 'tight' | 'keep') =>
+    arrangeWorkspaceInSpace({
+      spaceId,
+      nodes,
+      spaces: workspace.spaces,
+      viewport,
+      standardWindowSizeBucket: settings.standardWindowSizeBucket,
+      style: { ...style, spaceFit },
+    })
   const layout =
     input.spaceId !== undefined
-      ? arrangeWorkspaceInSpace({
-          spaceId: input.spaceId,
-          nodes,
-          spaces: workspace.spaces,
-          viewport,
-          standardWindowSizeBucket: settings.standardWindowSizeBucket,
-          style,
-        })
+      ? arrangeSpace(input.spaceId, 'tight')
       : arrangeWorkspaceCanvas({
           nodes,
           spaces: workspace.spaces,
@@ -180,36 +184,22 @@ function planCanvasArrange(state: NodeControlAppState, input: CanvasArrangeInput
           style,
         })
 
-  const arrangedById = new Map(layout.nodes.map(node => [node.id, node]))
-  const movedNodes: ArrangePlan['movedNodes'] = []
-  const nextNodes = workspace.nodes.map(node => {
-    const arranged = arrangedById.get(node.id)
-    if (!arranged || !layout.didChange) {
-      return node
-    }
-    const from = frameOf(node.position, node)
-    const to = frameOf(arranged.position, arranged.data)
-    if (sameFrame(from, to)) {
-      return node
-    }
-    movedNodes.push({ id: node.id, kind: node.kind, title: node.title, from, to })
-    return { ...node, position: { x: to.x, y: to.y }, width: to.width, height: to.height }
-  })
-
-  const previousRectById = new Map(workspace.spaces.map(space => [space.id, space.rect]))
-  const spaces: ArrangePlan['spaces'] = []
-  for (const space of layout.didChange ? layout.spaces : []) {
-    const previous = previousRectById.get(space.id) ?? null
-    if (space.rect && (!previous || !sameFrame(previous, space.rect))) {
-      spaces.push({ spaceId: space.id, rect: { ...space.rect } })
+  const warnings: string[] = layout.warnings.map(warning => warning.kind)
+  let nextWorkspace = applyArrangeLayout(workspace, layout)
+  if (input.spaceId !== undefined) {
+    const roomy = makeRoomForArrangedChildSpace(workspace, nextWorkspace, input.spaceId)
+    if (!roomy) {
+      // No room to grow inside the parent: arrange within the Space's current size instead. A
+      // kept size cannot grow over anything; if the packing still did, or found no packing at
+      // all, the canvas stays as it was (the result then reads changed: false).
+      const kept = applyArrangeLayout(workspace, arrangeSpace(input.spaceId, 'keep'))
+      warnings.push('space_no_room')
+      nextWorkspace = drawsOverNeighbours(workspace, kept) ? workspace : kept
+    } else {
+      nextWorkspace = roomy
     }
   }
 
-  const nextWorkspace = {
-    ...workspace,
-    nodes: nextNodes,
-    spaces: layout.didChange ? layout.spaces : workspace.spaces,
-  }
   assertArrangeKeepsSpaceContainment(
     { nodes, spaces: workspace.spaces },
     { nodes: toArrangeNodes(nextWorkspace), spaces: nextWorkspace.spaces },
@@ -221,11 +211,76 @@ function planCanvasArrange(state: NodeControlAppState, input: CanvasArrangeInput
     workspace: nextWorkspace,
     projectId: workspace.id,
     spaceId: input.spaceId ?? null,
-    movedNodes,
-    spaces,
-    warnings: [...new Set([...layout.warnings.map(warning => warning.kind), ...grown.warnings])],
+    movedNodes: changedNodeRows(workspace, nextWorkspace),
+    spaces: changedSpaceRows(workspace, nextWorkspace),
+    warnings: [...new Set([...warnings, ...grown.warnings])],
     overlaps: grown.overlaps,
   }
+}
+
+function applyArrangeLayout(
+  workspace: NodeControlWorkspace,
+  layout: {
+    didChange: boolean
+    nodes: WorkspaceArrangeNode[]
+    spaces: NodeControlWorkspace['spaces']
+  },
+): NodeControlWorkspace {
+  if (!layout.didChange) {
+    return workspace
+  }
+  const arrangedById = new Map(layout.nodes.map(node => [node.id, node]))
+  return {
+    ...workspace,
+    nodes: workspace.nodes.map(node => {
+      const arranged = arrangedById.get(node.id)
+      if (!arranged) {
+        return node
+      }
+      const to = frameOf(arranged.position, arranged.data)
+      return sameFrame(frameOf(node.position, node), to)
+        ? node
+        : { ...node, position: { x: to.x, y: to.y }, width: to.width, height: to.height }
+    }),
+    spaces: layout.spaces,
+  }
+}
+
+function changedNodeRows(
+  before: NodeControlWorkspace,
+  after: NodeControlWorkspace,
+): ArrangePlan['movedNodes'] {
+  const beforeById = new Map(before.nodes.map(node => [node.id, node]))
+  return after.nodes.flatMap(node => {
+    const previous = beforeById.get(node.id)
+    const from = previous ? frameOf(previous.position, previous) : null
+    const to = frameOf(node.position, node)
+    return from && !sameFrame(from, to)
+      ? [{ id: node.id, kind: node.kind, title: node.title, from, to }]
+      : []
+  })
+}
+
+/** Spaces whose rectangle changes, with the rectangle before (`from`) and after (`to`, `rect`). */
+function changedSpaceRows(
+  before: NodeControlWorkspace,
+  after: NodeControlWorkspace,
+): ArrangePlan['spaces'] {
+  const previousRectById = new Map(before.spaces.map(space => [space.id, space.rect]))
+  return after.spaces.flatMap(space => {
+    const from = previousRectById.get(space.id) ?? null
+    return space.rect && (!from || !sameFrame(from, space.rect))
+      ? [
+          {
+            spaceId: space.id,
+            name: space.name,
+            rect: { ...space.rect },
+            from: from ? { ...from } : null,
+            to: { ...space.rect },
+          },
+        ]
+      : []
+  })
 }
 
 function hasChanges(plan: ArrangePlan): boolean {
@@ -251,6 +306,28 @@ function toResult(
   }
 }
 
+/**
+ * The state and the revision it has: a write between the two reads would otherwise give a dry run
+ * a revision older than the snapshot it planned on. Re-reads until the revision is the same on
+ * both sides of the state read.
+ */
+async function readConsistentSnapshot(
+  store: NodeControlAppStateStore,
+): Promise<{ revision: number; state: NodeControlAppState }> {
+  let revision = await store.readAppStateRevision()
+  for (let attempt = 1; ; attempt += 1) {
+    // eslint-disable-next-line no-await-in-loop -- each attempt depends on the previous read
+    const state = requireNodeControlState(await store.readAppState())
+    // eslint-disable-next-line no-await-in-loop -- each attempt depends on the previous read
+    const after = await store.readAppStateRevision()
+    // A canvas written to without pause: report the newest revision seen, never an older one.
+    if (after === revision || attempt === 5) {
+      return { revision: after, state }
+    }
+    revision = after
+  }
+}
+
 export async function arrangeCanvasForNodeControl(options: {
   store: NodeControlAppStateStore
   input: CanvasArrangeInput
@@ -258,8 +335,9 @@ export async function arrangeCanvasForNodeControl(options: {
 }): Promise<CanvasArrangeResult> {
   const { store, input } = options
   const dryRun = input.dryRun === true
-  const revision = await store.readAppStateRevision()
-  const preview = planCanvasArrange(requireNodeControlState(await store.readAppState()), input)
+  const snapshot = await readConsistentSnapshot(store)
+  const { revision } = snapshot
+  const preview = planCanvasArrange(snapshot.state, input)
   if (dryRun || !hasChanges(preview)) {
     return toResult(preview, { revision, dryRun })
   }

@@ -171,6 +171,8 @@ test('a collaborator agent reads a notice and its set is refused with nothing ch
       expect(list.settings[0]).toMatchObject({ key: 'terminalFontSize', access: 'read' })
       const refused = await cli.run(['settings', 'set', 'terminalFontSize', '15'])
       expect(refused.status).toBe(4)
+      // The read is still allowed, so the agent can report the current value.
+      expect(refused.stderr).toContain('opencove settings get terminalFontSize')
       expect(await persistedSettings(worker)).toEqual(before)
     },
   )

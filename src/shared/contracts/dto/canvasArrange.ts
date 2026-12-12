@@ -48,8 +48,18 @@ export interface CanvasArrangeResult {
   }>
   /** How many windows and Spaces change (or would change): the lengths of `nodes` and `spaces`. */
   moved: { nodes: number; spaces: number }
-  /** Spaces whose boundary the arrange changes, with the new boundary. */
-  spaces: Array<{ spaceId: string; rect: CanvasArrangeFrame }>
+  /**
+   * Spaces whose boundary the arrange changes: arrange fits each arranged Space around its content
+   * (room added with `space update --grow` is given back). `rect` and `to` are the new boundary,
+   * `from` the one before (null when none was saved).
+   */
+  spaces: Array<{
+    spaceId: string
+    name: string
+    rect: CanvasArrangeFrame
+    from: CanvasArrangeFrame | null
+    to: CanvasArrangeFrame
+  }>
   /**
    * `space_no_room` or `space_missing_rect` when a Space could not be arranged; `space_overlap`
    * or `space_covers_node` when a Space the arrange grew newly overlaps something (`overlaps`).

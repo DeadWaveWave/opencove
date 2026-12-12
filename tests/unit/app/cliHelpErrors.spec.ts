@@ -91,18 +91,30 @@ it.each([
   ['--frobnicate', undefined],
 ])('bounds option suggestions for %s', async (flag, suggestion) => {
   const f = fixture()
-  expect(await run(['node', 'list', flag!], f.io)).toBe(2)
+  expect(await run(['node', 'list', flag!, 'Main'], f.io)).toBe(2)
   const error = JSON.parse(f.err()).error
   if (suggestion) {
     // One plausible option is named in the message, with the corrected command in next.
     expect(error.message).toContain(suggestion)
-    expect(error.next).toHaveLength(1)
+    expect(error.next).toEqual([`opencove node list ${suggestion.slice(4, -1)} Main`])
   } else {
     expect(error.hint).not.toContain('Did you mean')
     // The help command is a next command, never hint prose.
     expect(error.next).toEqual(['opencove node list --help'])
   }
   expect(error.hint).not.toContain('opencove')
+})
+it('answers a corrected option that still lacks its value with that refusal, never a next that fails', async () => {
+  const f = fixture()
+  expect(await run(['node', 'list', '--spaec'], f.io)).toBe(2)
+  const error = JSON.parse(f.err()).error
+  expect(error.message).toBe(
+    'Invalid or missing value for option --space for "opencove node list".',
+  )
+  expect(error.hint).toBe(
+    'After the corrections already made (use --space), this is what still stops your command. The next command lists its options.',
+  )
+  expect(error.next).toEqual(['opencove node list --help'])
 })
 it('does not suggest unrelated commands', async () => {
   const f = fixture()

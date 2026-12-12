@@ -64,6 +64,7 @@ export async function updateSpace(options: {
     from: before.rect,
     to: space.rect,
     ...(planned.grown ? { grown: planned.grown, limitedBy: planned.limitedBy } : {}),
+    ...(planned.ancestorsGrown ? { ancestorsGrown: planned.ancestorsGrown } : {}),
     warnings: planned.warnings,
   }
 }

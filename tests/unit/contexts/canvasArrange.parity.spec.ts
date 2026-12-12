@@ -298,7 +298,16 @@ describe('canvas.arrange runs the GUI Arrange', () => {
     })
     expect(worker.frames).toEqual(gui.frames)
     expect(worker.rects).toEqual(gui.rects)
-    expect(worker.result.spaces).toEqual([{ spaceId: 'space-a', rect: gui.rects['space-a'] }])
+    // Each changed Space row says what the boundary was and what it becomes.
+    expect(worker.result.spaces).toEqual([
+      {
+        spaceId: 'space-a',
+        name: 'Review',
+        rect: gui.rects['space-a'],
+        from: { x: 1800, y: -300, width: 1400, height: 1100 },
+        to: gui.rects['space-a'],
+      },
+    ])
     // Only the Space's own windows move.
     expect(worker.result.nodes.length).toBeGreaterThan(0)
     for (const move of worker.result.nodes) {

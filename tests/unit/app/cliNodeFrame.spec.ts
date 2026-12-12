@@ -94,6 +94,7 @@ it('a node update dry run words the frame notice as what would happen', async ()
     await run(['node', 'update', '--node', node.id, '--width', '400', '--dry-run'], f.io),
   ).toBe(0)
   expect(stderr).toBe(
-    `Notice: dry run; the note frame would be adjusted to ${JSON.stringify(frame)}. Nothing was changed.\n`,
+    `Notice: the note frame would be adjusted to ${JSON.stringify(frame)}.\n` +
+      'Dry run: would update note "Shell". Nothing was changed.\n',
   )
 })

@@ -1,4 +1,5 @@
 import type { LabelColor } from '../../types/labelColor'
+import type { SpaceGrownRow } from './controlSurface'
 
 export interface SpaceUpdateFrame {
   x: number
@@ -81,5 +82,7 @@ export interface UpdateSpaceResult {
   grown?: SpaceGrowSides
   /** Present with `grow`: each side that got less than asked (empty when every side grew fully). */
   limitedBy?: SpaceGrowLimit[]
+  /** The ancestors that grew along with the Space (rows), when the frame changed. */
+  ancestorsGrown?: SpaceGrownRow[]
   warnings: string[]
 }

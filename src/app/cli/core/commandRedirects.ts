@@ -39,6 +39,8 @@ export interface CommandRedirect {
 }
 
 const nodeTarget = ['node', 'id', 0] as const
+/** A Space named by --space, --name or the first word ("space tidy Review"). */
+const spaceTarget = ['space', 'name', 0] as const
 
 /** A URL has a scheme ("https://…") or names a host with a port, or localhost. */
 function opensAsWebsite(args: LooseArgs): boolean {
@@ -246,8 +248,12 @@ const commandRedirects: readonly CommandRedirect[] = [
       ['terminal', 'start'],
       ['terminal', 'spawn'],
     ],
-    message: 'A command runs in a new visible terminal with "opencove terminal run".',
-    targets: [{ path: ['terminal', 'run'] }],
+    message:
+      'A shell that stays open is "opencove node create terminal"; one command in a visible terminal is "opencove terminal run".',
+    targets: [
+      { path: ['terminal', 'run'], when: hasWords },
+      { path: ['node', 'create', 'terminal'], when: args => !hasWords(args) },
+    ],
   },
   {
     paths: [
@@ -505,12 +511,14 @@ const commandRedirects: readonly CommandRedirect[] = [
       ['tidy'],
       ['layout'],
       ...['tidy', 'layout', 'organize'].map(verb => ['canvas', verb]),
+      ...['arrange', 'tidy', 'layout', 'organize'].map(verb => ['space', verb]),
+      ['node', 'arrange'],
     ],
     message:
       'The canvas is tidied with "opencove canvas arrange"; check what moves with --dry-run first.',
     targets: [
-      { path: ['canvas', 'arrange'], fixed: ['--dry-run'] },
-      { path: ['canvas', 'arrange'] },
+      { path: ['canvas', 'arrange'], from: { space: spaceTarget }, fixed: ['--dry-run'] },
+      { path: ['canvas', 'arrange'], from: { space: spaceTarget } },
     ],
   },
   {

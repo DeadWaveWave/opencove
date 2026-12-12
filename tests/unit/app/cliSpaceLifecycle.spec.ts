@@ -155,3 +155,40 @@ it('space list --archived outside OpenCove names the projects when several exist
   ])
   expect(f.requests.some(request => request.id === 'space.listArchived')).toBe(false)
 })
+
+it('says in one stderr sentence what happens to the worktree and the branch, dry run and real', async () => {
+  const worktree = {
+    spaceId: space.id,
+    spaceName: 'Main',
+    path: '/trees/hotfix',
+    branch: 'fix/empty-password',
+    action: 'delete',
+    deleteBranch: false,
+    uncommittedFileCount: 0,
+    branchMerged: null,
+  }
+  const said: string[] = []
+  for (const dryRun of [true, false]) {
+    const f = fixture()
+    let stderr = ''
+    f.io.stderr.write = text => {
+      stderr += text
+    }
+    f.values['space.archive'] = {
+      changed: true,
+      revision: 3,
+      dryRun,
+      spaceId: space.id,
+      worktrees: [dryRun ? worktree : { ...worktree, removed: true, deletedBranch: null }],
+      warnings: [],
+    }
+    const argv = ['space', 'archive', '--space', 'Main', '--delete-worktree']
+    // eslint-disable-next-line no-await-in-loop -- The dry run, then the real run.
+    expect(await run(dryRun ? [...argv, '--dry-run'] : argv, f.io)).toBe(0)
+    said.push(stderr)
+  }
+  expect(said).toEqual([
+    'Dry run: would archive the Space; worktree /trees/hotfix would be removed; branch fix/empty-password would be kept. Nothing was changed.\n',
+    'Worktree /trees/hotfix removed; branch fix/empty-password kept.\n',
+  ])
+})

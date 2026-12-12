@@ -86,5 +86,32 @@ test('a wait sees output already printed; send --until sees only what follows th
     expect(echoed.exit).toBe(0)
     expect(echoed.json).toMatchObject({ changed: true, nodeId: child })
     expect(String(echoed.json.matched).trim()).toBe('RESULT ok')
+    // The lines printed up to the match come with it: no second read.
+    expect((echoed.json.outputTail as string[]).map(line => line.trim()).at(-1)).toBe('RESULT ok')
+
+    // Wait until nothing new was printed for 2 s: the typed command's output, not its echo.
+    const quiet = await cli(
+      worker,
+      shell,
+      [
+        'terminal',
+        'send',
+        '--node',
+        child,
+        '--text',
+        printing('qu', 'iet'),
+        '--enter',
+        '--until',
+        'quiet:2s',
+        '--timeout',
+        '15s',
+      ],
+      'QUIET',
+    )
+    expect(quiet.exit).toBe(0)
+    expect(quiet.json).toMatchObject({ changed: true, matched: null, quiet: true })
+    const tail = (quiet.json.outputTail as string[]).map(line => line.trim())
+    expect(tail).toContain('quiet')
+    expect(tail.some(line => line.includes("console.log('qu'"))).toBe(false)
   })
 })

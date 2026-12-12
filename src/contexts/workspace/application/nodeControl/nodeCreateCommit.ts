@@ -18,6 +18,7 @@ import { guardNodeLayout } from './nodeLayoutGuard'
 import { refusedCreate } from './nodeCreateRefusal'
 import { resolvePlacement, workspaceWithNode } from './nodeCreatePlacement'
 import { pushedBystanders } from './nodePlacementPushAway'
+import { nodeNearPlacement } from './nodeNearSide'
 import { resolveCreateFrame } from './nodeDataFactory'
 import { toCanvasNodeDetail } from './nodeDtos'
 import { assertTaskCanTakeAgent, linkAgentToTask } from './nodeTaskLink'
@@ -139,6 +140,9 @@ export async function commitCreatedNode(options: {
           ])
         )[0],
         pushed: pushedBystanders(current.workspace, inserted, spaceId, new Set([node.id])),
+        ...(options.input.near && current.reference
+          ? { placement: nearPlacement(workspace, current.reference, node) }
+          : {}),
         ...(warnings.length ? { warnings } : {}),
       }
     }
@@ -222,4 +226,14 @@ export async function cleanupFailedNodeCreation(
     ...descriptor,
     debugMessage: `${persisted ? 'The node was found in persisted state' : 'The persistence outcome could not be confirmed'}; ${node.sessionId ? 'session retained' : 'creation was not replayed'}. Inspect node ${node.id} before retrying creation. Original error: ${(descriptor.debugMessage ?? 'Node persistence failed.').slice(0, 1000)}`,
   })
+}
+
+/** The anchor where it is after the write (a push may have moved it), and the side the node took. */
+function nearPlacement(
+  workspace: NodeControlWorkspace,
+  reference: NodeControlNode,
+  node: NodeControlNode,
+) {
+  const anchor = workspace.nodes.find(candidate => candidate.id === reference.id) ?? reference
+  return nodeNearPlacement(anchor, node)
 }

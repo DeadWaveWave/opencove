@@ -221,3 +221,34 @@ it('rejects coordinates through api call before mutation with size-only guidance
   expect(f.error().message).toContain('size-only frames')
   expect(f.requests.some(r => r.id === 'node.create')).toBe(false)
 })
+it('says where the node landed only when it is not directly beside its anchor (SIM5-1)', async () => {
+  const notices = async (placement: object) => {
+    const f = fixture()
+    const errors: string[] = []
+    f.io.stderr.write = text => {
+      errors.push(text)
+    }
+    f.values['node.resolveCallerSelector'] = { id: who.nodeId }
+    f.values['node.create'] = {
+      revision: 2,
+      projectId: who.projectId,
+      spaceId: who.spaceId,
+      node: {
+        id: 'node-new',
+        kind: 'note',
+        title: 'Note',
+        frame: { x: 0, y: 0, width: 1, height: 1 },
+      },
+      pushed: [],
+      placement,
+    }
+    expect(await run(['node', 'create', 'note', '--near', '@self'], f.io)).toBe(0)
+    expect(JSON.parse(f.out()).placement).toEqual(placement)
+    return errors.filter(text => text.includes('beside')).join('')
+  }
+  const near = { id: 'task-1', kind: 'node', name: 'Fix login' }
+  expect(await notices({ near, side: 'right', distance: 24 })).toBe('')
+  expect(await notices({ near, side: 'below-right', distance: 34 })).toBe(
+    'Notice: the space beside "Fix login" was taken; the node is below-right of it, 34 away.\n',
+  )
+})

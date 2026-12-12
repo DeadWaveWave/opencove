@@ -1,6 +1,7 @@
 import type { OperationId } from '../core/command'
 import { CliError } from '../core/errors'
 import { editDistance } from '../core/suggestions'
+import { commandLine } from '../core/shellWord'
 
 /** Where a person enables plugins and applies their code in the GUI. */
 export const PLUGIN_SETTINGS_PLACE = 'in OpenCove under Settings → Plugins'
@@ -146,7 +147,7 @@ export async function explainPluginFailure(
       undefined,
       { reason: 'plugin_failed', pluginId, status: plugin.status },
       error.debugMessage,
-      [`opencove plugin logs ${pluginId}`],
+      [commandLine('opencove', 'plugin', 'logs', pluginId)],
     )
   }
   return error

@@ -153,3 +153,64 @@ it('a row whose detail read fails keeps its list fields and is named in detailUn
   expect(result.warnings).toEqual(['detail_unavailable'])
   expect(result.detailUnavailable).toEqual(['note-b'])
 })
+
+it('a detail read that fails for any other reason than a gone node fails the list', async () => {
+  const f = fixture('note')
+  const base = f.io.fetch
+  f.io.fetch = async (url, init) => {
+    const request = init?.body ? JSON.parse(String(init.body)) : undefined
+    if (request?.id === 'node.get' && request.payload?.nodeId === 'note-b') {
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          error: { code: 'common.internal_error', message: 'Worker failed.' },
+        }),
+      )
+    }
+    return base(url, init)
+  }
+  expect(await run(['note', 'list', '--fields', 'id,title,labelColor'], f.io)).not.toBe(0)
+  expect(f.out()).toBe('')
+})
+
+it.each(['changed', 'previous', 'revision', 'warnings', 'dryRun', 'pushed', 'placement'])(
+  'the result key %s is never named absent on a node (single and bulk)',
+  async key => {
+    const { nodeFieldNotice } = await import('../../../src/app/cli/core/nodeFields')
+    const { commands } = await import('../../../src/app/cli/commands')
+    const terminal = { id: 'n1', kind: 'terminal', title: 'Shell', data: {} }
+    for (const path of [
+      'node update',
+      'node create note',
+      'node move',
+      'node convert',
+      'node delete',
+      'task update',
+      'note update',
+      'terminal run',
+    ]) {
+      const spec = commands.find(c => c.path.join(' ') === path)!.render
+      const options = { fields: `id,${key}` }
+      expect(
+        nodeFieldNotice({ changed: true, node: terminal }, options, spec),
+        path,
+      ).toBeUndefined()
+      expect(
+        nodeFieldNotice({ changed: true, nodes: [terminal, terminal] }, options, spec),
+        path,
+      ).toBeUndefined()
+    }
+  },
+)
+
+it('node writes keep the result keys named in --fields', async () => {
+  const { render } = await import('../../../src/app/cli/core/render')
+  const { commands } = await import('../../../src/app/cli/commands')
+  const terminal = { id: 'n1', kind: 'terminal', title: 'Shell', data: {} }
+  for (const path of ['node update', 'node move', 'task update', 'terminal run']) {
+    const spec = commands.find(c => c.path.join(' ') === path)!.render
+    const result = { changed: true, revision: 3, warnings: [], node: terminal }
+    const out = JSON.parse(render(result, { fields: 'changed,revision,warnings' }, spec))
+    expect(out, path).toMatchObject({ changed: true, revision: 3, warnings: [] })
+  }
+})

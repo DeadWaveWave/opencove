@@ -137,7 +137,8 @@ it('prints untrusted titles on one line and truncates them at 48 characters', as
   }
   expect(await run(['tree'], f.io)).toBe(0)
   const out = f.out()
-  expect(out).toContain('Line one line [31m two tab')
+  // Control characters show as visibleText escapes; a newline as the text \n.
+  expect(out).toContain('Line one\\nline\\u001b[31m two tab')
   expect(out.replaceAll('\n', '')).not.toMatch(/\p{Cc}/u)
   expect(out).toContain(`${'x'.repeat(47)}…`)
   expect(out).not.toContain('x'.repeat(48))

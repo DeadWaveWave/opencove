@@ -41,9 +41,9 @@ describe('the Worker refuses an arrange plan that breaks Space containment (I4)'
     }
     expect(() => assertArrangeKeepsSpaceContainment(before, shrunk)).toThrow(
       expect.objectContaining({
-        code: 'common.unexpected',
+        code: 'layout.would_overlap',
         debugMessage:
-          'Arrange produced a layout that breaks Space containment; nothing was changed.',
+          'Arrange produced a layout that breaks Space containment. Nothing was changed.',
         details: {
           reason: 'arrange_breaks_containment',
           violations: [{ kind: 'space_outside_parent', spaceId: 'later', containerId: 'research' }],
@@ -55,7 +55,7 @@ describe('the Worker refuses an arrange plan that breaks Space containment (I4)'
   it('refuses a plan that moves a member out of its Space', () => {
     const stray = { nodes: [note('n1', 24, 24), note('q', 3000, 3000)], spaces: before.spaces }
     expect(() => assertArrangeKeepsSpaceContainment(before, stray)).toThrow(
-      expect.objectContaining({ code: 'common.unexpected' }),
+      expect.objectContaining({ code: 'layout.would_overlap' }),
     )
   })
 
