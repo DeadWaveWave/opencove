@@ -304,3 +304,101 @@ describe('settings set result', () => {
     ])
   })
 })
+
+describe('a custom model that is set but not used', () => {
+  const unused =
+    "customModelEnabledByProvider.codex is false: codex agents use the provider's default model until it is true."
+  const notInUse = (result: { warnings: string[]; notes?: string[] }) => ({
+    warnings: result.warnings.filter(code => code === 'related_setting_not_in_use'),
+    notes: (result.notes ?? []).filter(note => / is (false|empty): /.test(note)),
+  })
+
+  it.each([
+    ['one entry', { key: 'customModelByProvider.codex', value: 'gpt-5.2' }],
+    [
+      'the whole map',
+      {
+        key: 'customModelByProvider',
+        value: { ...DEFAULT_AGENT_SETTINGS.customModelByProvider, codex: 'gpt-5.2' },
+      },
+    ],
+    ['a dry run', { key: 'customModelByProvider.codex', value: 'gpt-5.2', dryRun: true }],
+  ])('names the enabled flag to change after setting %s', async (_label, input) => {
+    const result = await setSettings(memoryStore(), person, input)
+    expect(notInUse(result)).toEqual({ warnings: ['related_setting_not_in_use'], notes: [unused] })
+  })
+
+  it('says nothing when the entry is enabled, or when the model is cleared', async () => {
+    const enabled = memoryStore({
+      ...DEFAULT_AGENT_SETTINGS,
+      customModelEnabledByProvider: {
+        ...DEFAULT_AGENT_SETTINGS.customModelEnabledByProvider,
+        codex: true,
+      },
+    })
+    const used = await setSettings(enabled, person, {
+      key: 'customModelByProvider.codex',
+      value: 'gpt-5.2',
+    })
+    expect(notInUse(used)).toEqual({ warnings: [], notes: [] })
+    const cleared = await setSettings(
+      memoryStore({
+        ...DEFAULT_AGENT_SETTINGS,
+        customModelByProvider: { ...DEFAULT_AGENT_SETTINGS.customModelByProvider, codex: 'x' },
+      }),
+      person,
+      { key: 'customModelByProvider.codex', value: '' },
+    )
+    expect(notInUse(cleared)).toEqual({ warnings: [], notes: [] })
+  })
+
+  it('names the empty model after enabling a custom model without one', async () => {
+    const result = await setSettings(memoryStore(), person, {
+      key: 'customModelEnabledByProvider.codex',
+      value: true,
+    })
+    expect(result).toMatchObject({
+      warnings: ['related_setting_not_in_use'],
+      notes: [
+        "customModelByProvider.codex is empty: codex agents use the provider's default model until it is set.",
+      ],
+    })
+  })
+
+  it('says nothing when both entries are set in one change', async () => {
+    const result = await setSettings(memoryStore(), person, {
+      changes: [
+        { key: 'customModelEnabledByProvider.codex', value: true },
+        { key: 'customModelByProvider.codex', value: 'gpt-5.2' },
+      ],
+    })
+    expect(notInUse(result)).toEqual({ warnings: [], notes: [] })
+  })
+})
+
+describe('a map that takes one entry says how to address it', () => {
+  it.each(descriptors.map(descriptor => [descriptor.key, descriptor] as const))(
+    '%s',
+    async (key, descriptor) => {
+      const row = await getSetting(memoryStore(), person, key)
+      const type = descriptor.type
+      const first = 'keys' in type ? type.keys?.[0] : undefined
+      if (first === undefined) {
+        expect(row.allowed).not.toContain('one entry is')
+        return
+      }
+      expect(row.allowed).toContain(`; one entry is <key>.<name>, e.g. ${key}.${first}`)
+      // The form it names is one the owner accepts.
+      expect((await getSetting(memoryStore(), person, `${key}.${first}`)).key).toBe(
+        `${key}.${first}`,
+      )
+    },
+  )
+
+  it('reads customModelByProvider with its entry form', async () => {
+    const row = await getSetting(memoryStore(), person, 'customModelByProvider')
+    expect(row.allowed).toBe(
+      'a JSON map in canonical form; one entry is <key>.<name>, e.g. customModelByProvider.claude-code',
+    )
+  })
+})

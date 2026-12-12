@@ -83,6 +83,15 @@ function define(
   return { section, title, type, sensitivity: 'normal', effect, ...(aliases ? { aliases } : {}) }
 }
 
+/** Declares that `definition` is used per entry only while that entry of `key` is true. */
+function usedWhen(
+  definition: SettingDefinition,
+  key: keyof AgentSettings,
+  otherwise: string,
+): SettingDefinition {
+  return { ...definition, usedWhen: { key, otherwise } }
+}
+
 function humanOnly(
   definition: SettingDefinition,
   humanRead: SettingDefinition['humanRead'] = 'normal',
@@ -209,7 +218,12 @@ const DEFINITIONS = {
     'private',
   ),
   customModelEnabledByProvider: define('agent', 'Use Custom Model', providerMap, 'new-agents'),
-  customModelByProvider: define('agent', 'Custom Model', providerMap, 'new-agents', ['model']),
+  // Launches read the model only while "Use Custom Model" is on (resolveAgentModel).
+  customModelByProvider: usedWhen(
+    define('agent', 'Custom Model', providerMap, 'new-agents', ['model']),
+    'customModelEnabledByProvider',
+    "<entry> agents use the provider's default model",
+  ),
   // Only the Settings model picker reads the saved list; launches read customModelByProvider.
   customModelOptionsByProvider: define('agent', 'Saved Models', providerMap, 'live', ['model']),
   // Provider variables hold API keys and steer every launch (PATH, NODE_OPTIONS, base URLs).

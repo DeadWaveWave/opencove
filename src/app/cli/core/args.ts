@@ -7,6 +7,7 @@ import {
   withChoice,
 } from './choiceCorrections'
 import { jsonErrorOffset } from './jsonLocation'
+import { isAbsolute, resolve } from 'node:path'
 import { parseArgs, type ParseArgsConfig } from 'node:util'
 import type { Command, OptionSpec } from './command'
 import type { CliIo } from './io'
@@ -16,6 +17,7 @@ import { extraWords, takePositionalTarget, targetAliases } from './positionalTar
 import { shellWord } from './shellWord'
 import { unknownOptionError } from './optionGuesses'
 import { validateRenderOptions } from './render'
+import { checkWaitBudget, notADuration } from './waitBudget'
 export const globals: Record<string, OptionSpec> = {
   endpoint: {
     type: 'string',
@@ -338,6 +340,29 @@ export function commandWords(argv: string[], specs: Record<string, OptionSpec>):
   }
   return words
 }
+const UNREADABLE: Record<string, string> = {
+  ENOENT: 'no such file',
+  EISDIR: 'it is a directory',
+  EACCES: 'permission denied',
+}
+/**
+ * The refusal for a value file that could not be read: the path as it was read (a relative one
+ * resolves against the directory the command runs in, which is where callers go wrong) and the
+ * reason when the system gave one.
+ */
+function unreadableFile(key: string, file: string, error: unknown): [string, string?] {
+  const code =
+    error instanceof Error && 'code' in error ? String((error as { code?: unknown }).code) : ''
+  const why = Object.hasOwn(UNREADABLE, code) ? UNREADABLE[code] : undefined
+  const relative = file !== '-' && !isAbsolute(file)
+  const read = relative ? resolve(file) : undefined
+  const detail =
+    why && read ? ` (${why}: ${read})` : why ? ` (${why})` : read ? ` (read as ${read})` : ''
+  return [
+    `Unable to read --${key}-file: ${file}${detail}. Nothing was changed.`,
+    relative ? 'A relative path is read from the directory the command runs in.' : undefined,
+  ]
+}
 const durationKeys = new Set(['timeout', 'request-timeout'])
 /** How many corrections one line may fold; each round parses the line once. */
 const CORRECTION_ROUNDS = 8
@@ -444,6 +469,11 @@ async function parseCommandOnce(argv: string[], command: Command, io: CliIo, rea
   if (!values.help) {
     applySelfDefaults(values, command, io.env)
   }
+  // The words of the command itself, not the pass over the global options alone.
+  const wholeLine =
+    command.path.length > 0 &&
+    command.path.every((word, index) => commandWords(argv, specs)[index] === word)
+  const partialLine = command.path.length > 0 && !wholeLine
   const unread = new Set<string>()
   for (const [key, spec] of Object.entries(specs)) {
     const file = values[`${key}-file`]
@@ -482,7 +512,7 @@ async function parseCommandOnce(argv: string[], command: Command, io: CliIo, rea
             'Check that the file exists and is readable, or use --text-file - for stdin.',
           )
         }
-        usage(`Unable to read --${key}-file: ${file}`)
+        usage(...unreadableFile(key, String(file), error))
       }
       delete values[`${key}-file`]
     }
@@ -550,11 +580,23 @@ async function parseCommandOnce(argv: string[], command: Command, io: CliIo, rea
           ? Number(duration[1]) * ({ ms: 1, s: 1000, m: 60000 }[duration[2]] ?? 1)
           : Number(value)
         if (!Number.isFinite(number)) {
+          if (partialLine) {
+            // The pass over the global options alone leaves this to the command's own parse,
+            // which can offer the caller's whole command.
+            return Number.NaN
+          }
+          const line = wholeLine ? argv : []
           if (command.operation === 'agent.prompt' && key === 'timeout') {
-            usage(
+            notADuration(
+              line,
+              key,
+              String(received),
               'The delivery timeout must be a whole number of milliseconds from 1ms to 60s.',
               'For example, use --timeout 15s or --timeout 15000ms.',
             )
+          }
+          if (durationKeys.has(key)) {
+            notADuration(line, key, String(received))
           }
           usage(`Invalid number for --${key}`)
         }
@@ -604,10 +646,14 @@ async function parseCommandOnce(argv: string[], command: Command, io: CliIo, rea
   } else if (!command.options?.timeout && values['request-timeout'] !== undefined) {
     values.timeout = values['request-timeout']
   }
+  if (wholeLine) {
+    checkWaitBudget(argv, command.path, values, parsed.values.timeout)
+  }
   if (values['request-timeout'] !== undefined && Number(values['request-timeout']) <= 0) {
     usage('Request timeout must be positive')
   }
-  if (values.timeout !== undefined && Number(values.timeout) <= 0) {
+  // The pass over the global options alone leaves the timeout to the command's own parse.
+  if (values.timeout !== undefined && Number(values.timeout) <= 0 && !partialLine) {
     if (command.operation === 'agent.prompt') {
       usage(
         'The delivery timeout must be a whole number of milliseconds from 1ms to 60s.',

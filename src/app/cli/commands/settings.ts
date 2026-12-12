@@ -396,7 +396,7 @@ export const settingsCommands = [
     summary: 'Change one setting',
     usage: '<key> (<value> | --value <text> | --value-file <path|->) [--json] [--dry-run]',
     description:
-      'A value OpenCove would not keep as given is refused with the allowed values. Booleans take true/false or on/off; lists and maps take JSON and are replaced whole. effectNote says when a change that is not live applies.',
+      'A value OpenCove would not keep as given is refused with the allowed values. Booleans take true/false or on/off; lists and maps take JSON and are replaced whole; one map entry is <key>.<entry>. effectNote says when a change that is not live applies.',
     connect: true,
     mutation: true,
     operation: 'settings.set',

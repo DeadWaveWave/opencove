@@ -14,6 +14,7 @@ import { presentAgentTurnError } from './agentTurnError'
 import { AgentWaitEvidence, agentWaitWatermarkSchema } from './agentWaitEvidence'
 import * as z from 'zod'
 import { AgentWaitPolicy } from './agentWaitPolicy'
+import { durationText } from './waitBudget'
 
 export type WaitUntil = 'idle' | 'waiting' | 'exited' | 'turn-end'
 export interface WaitOptions {
@@ -23,6 +24,8 @@ export interface WaitOptions {
   any: boolean
   throughWaiting?: boolean
   timeoutMs: number
+  /** The whole budget a timeout reports, when `timeoutMs` is what is left of it. */
+  budgetMs?: number
   connection: Connection
   fetch: typeof fetch
   signal?: AbortSignal
@@ -263,7 +266,9 @@ export async function waitForAgents(
       throw new CliError(
         timedOut ? 'agent.wait_timeout' : 'cli.interrupted',
         timedOut ? 124 : 130,
-        timedOut ? 'Timed out waiting for agents.' : 'Agent wait interrupted.',
+        timedOut
+          ? `Timed out after ${durationText(options.budgetMs ?? options.timeoutMs)} waiting for agents.`
+          : 'Agent wait interrupted.',
         'Inspect the agents; waiting never sends input.',
         { ...(timedOut ? { reason: 'wait_timeout' } : {}), lastKnown: result() },
         undefined,

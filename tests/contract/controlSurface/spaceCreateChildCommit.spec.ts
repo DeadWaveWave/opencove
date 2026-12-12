@@ -10,7 +10,7 @@ import {
   createMinimalState,
 } from './controlSurfaceHttpServer.sessionStreaming.testUtils'
 
-it('space.createChild replays its plan after a concurrent canvas write (review W6)', async () => {
+it('space.createChild replays its plan after a concurrent canvas write', async () => {
   const store = createInMemoryPersistenceStore()
   const surface = createControlSurface()
   const initial = createMinimalState('/repo', 'project', 'space') as NodeControlAppState

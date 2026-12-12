@@ -186,6 +186,24 @@ it('names the Space a write created or changed, and says when a focus reached no
   })
 })
 
+it('records a reload no window took as not delivered, and one a window reported failed as failed', () => {
+  const reload = (value: Record<string, unknown>) =>
+    grantActivityEntry({
+      auth: { grant },
+      operationId: 'agent.reload',
+      payload: { nodeId: 'node-2' },
+      result: { ok: true, value: { nodeId: 'node-2', projectId: 'project-1', ...value } },
+      now,
+    })?.outcome
+  expect(reload({ accepted: false, completed: false, ok: false })).toBe('not_delivered')
+  expect(reload({ accepted: true, completed: true, ok: false, message: 'spawn failed' })).toBe(
+    'failed',
+  )
+  expect(reload({ accepted: true, completed: true, ok: true })).toBe('ok')
+  // A window took it and its outcome did not arrive in time: the request itself went through.
+  expect(reload({ accepted: true, completed: false, ok: false })).toBe('ok')
+})
+
 it('keeps bulk node ids, capped in count and length', () => {
   const nodeIds = Array.from({ length: 60 }, (_, index) => `node-${index}`)
   const recorded = grantActivityEntry({

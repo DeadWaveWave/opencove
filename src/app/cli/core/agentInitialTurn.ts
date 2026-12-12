@@ -2,6 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { agentRunSnapshotSchema } from '../../../shared/contracts/dto/agentRunStateSchema'
 import type { CommandContext } from './command'
 import { CliError } from './errors'
+import { durationText } from './waitBudget'
 
 /** Session-addressed reads cannot follow a node into a replacement session. */
 export async function identifyInitialTurn(
@@ -82,7 +83,7 @@ export async function identifyInitialTurn(
       throw new CliError(
         'agent.wait_timeout',
         124,
-        'No first turn was observed before the deadline. Lifecycle telemetry may be unavailable; the agent may still be running or may have finished.',
+        `No first turn was observed within ${durationText(Number(ctx.options.timeout ?? 20000))}. Lifecycle telemetry may be unavailable; the agent may still be running or may have finished.`,
         'Do not recreate the node or resend the prompt. Inspect the existing session before continuing.',
         { reason: 'wait_timeout' },
       )

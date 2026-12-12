@@ -32,8 +32,9 @@ end, so prefer `--turn`. `--all` (default) resolves when every node matched and 
 one; a session change resets it. `--any` stops on the first success or on a waiting/exited
 target. Exited sessions are not in `agent list`; wait for or get a known node instead.
 
-The budget is `--timeout` (default 20s, minimum 250ms, at most 2147483647 ms, about 24 days).
-Set it for real work. Smaller budgets exit 2 before connecting.
+The budget is `--timeout` (default 20s, minimum 250ms, at most 2147483647 ms, about 24 days);
+a bare number is milliseconds, so write `120s`, not `120`. Smaller budgets exit 2 before
+connecting, for every wait.
 
 ## Exit codes
 

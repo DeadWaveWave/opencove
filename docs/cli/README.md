@@ -224,7 +224,8 @@ are `--flag` / `--no-flag`. There is never a confirmation prompt. Details:
 `--request-timeout` limits each request (default 20s; `30s`, `2m` or milliseconds).
 Commands that wait (`--wait`, `agent wait`, `terminal wait`, `agent delivery --wait`) have
 their own `--timeout` wait budget and exit 124 when it runs out; the work continues, so
-resume the wait instead of repeating the command. `--timeout` on a command that does not
+resume the wait instead of repeating the command. A bare number is milliseconds, and a wait
+budget is at least 250 ms. `--timeout` on a command that does not
 wait is the earlier spelling of `--request-timeout`. See `opencove help waiting`.
 
 ## Who may call what

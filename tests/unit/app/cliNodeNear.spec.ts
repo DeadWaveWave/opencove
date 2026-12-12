@@ -221,7 +221,7 @@ it('rejects coordinates through api call before mutation with size-only guidance
   expect(f.error().message).toContain('size-only frames')
   expect(f.requests.some(r => r.id === 'node.create')).toBe(false)
 })
-it('says where the node landed only when it is not directly beside its anchor (SIM5-1)', async () => {
+it('says where the node landed only when it is not directly beside its anchor', async () => {
   const notices = async (placement: object) => {
     const f = fixture()
     const errors: string[] = []

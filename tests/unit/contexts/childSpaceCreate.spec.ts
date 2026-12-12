@@ -184,7 +184,7 @@ describe('space create --in never draws the child over a non-member', () => {
 })
 
 /**
- * Review round 8, Worker 1. Root Space "Main" holds child Space "Kid" (around "Progress") and
+ * Root Space "Main" holds child Space "Kid" (around "Progress") and
  * "Side" 30 to Kid's right, with loose notes 30 from Kid on its left ("Lead"), above ("Shell") and
  * below ("Build"). Creating "Grand" in Kid grows Kid on every side.
  */
@@ -225,7 +225,7 @@ function nestedLab() {
   return w
 }
 
-describe('a Space that space create --in grows keeps the gap from its peers (review W1)', () => {
+describe('a Space that space create --in grows keeps the gap from its peers', () => {
   it('Grand in Kid: Kid grows and pushes Lead, Shell, Build and Side to 24 away, not flush', () => {
     const before = nestedLab()
     const result = planChildSpaceCreate({

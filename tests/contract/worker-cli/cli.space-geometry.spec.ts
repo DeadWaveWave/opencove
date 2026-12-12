@@ -116,7 +116,7 @@ test('space create --in --move pushes a sibling note aside instead of covering i
   )
 })
 
-test('space update --grow on a child names the parent that grows along (review W2)', async () => {
+test('space update --grow on a child names the parent that grows along', async () => {
   await withAgentRequest(
     { extraSpaces: [space('space-research', 'Research', rect(0, 1400, 900, 600))] },
     async ({ worker, cli }) => {

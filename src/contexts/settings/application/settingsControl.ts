@@ -111,6 +111,47 @@ function adjustedNotes(alsoChanged: { key: string }[], touched: string[]): strin
   )
 }
 
+const hasValue = (value: unknown) =>
+  typeof value === 'string' ? value.trim() !== '' : value !== null && value !== undefined
+
+/**
+ * One sentence per entry this change left unused, from each key's `usedWhen` declaration: a value
+ * set while its entry is off, or an entry turned on while its value is empty.
+ */
+function unusedNotes(
+  planned: PlannedChange[],
+  current: Record<string, unknown>,
+  next: Record<string, unknown>,
+): string[] {
+  const wrote = (key: string, entry: string, test: (value: unknown) => boolean) => {
+    const before = (current[key] as Record<string, unknown> | undefined)?.[entry]
+    const after = (next[key] as Record<string, unknown> | undefined)?.[entry]
+    return (
+      planned.some(({ path }) => path.key === key && (path.entry ?? entry) === entry) &&
+      !areNormalizedSettingsValuesEqual(before, after) &&
+      test(after)
+    )
+  }
+  return (Object.values(SETTINGS_REGISTRY) as SettingDescriptor[]).flatMap(descriptor => {
+    const { usedWhen, type } = descriptor
+    if (!usedWhen || type.kind !== 'map' || !type.keys) {
+      return []
+    }
+    return type.keys.flatMap(entry => {
+      const value = (next[descriptor.key] as Record<string, unknown>)[entry]
+      const enabled = (next[usedWhen.key] as Record<string, unknown>)[entry] === true
+      const otherwise = usedWhen.otherwise.replaceAll('<entry>', entry)
+      if (!enabled && wrote(descriptor.key, entry, hasValue)) {
+        return [`${usedWhen.key}.${entry} is false: ${otherwise} until it is true.`]
+      }
+      if (!hasValue(value) && wrote(usedWhen.key, entry, after => after === true)) {
+        return [`${descriptor.key}.${entry} is empty: ${otherwise} until it is set.`]
+      }
+      return []
+    })
+  })
+}
+
 function effectFields(effect: SettingEffect) {
   return effect === 'live' ? { effect } : { effect, effectNote: SETTING_EFFECT_NOTE[effect] }
 }
@@ -335,8 +376,12 @@ async function commitChanges(
       value: redactSettingValue(SETTINGS_REGISTRY[key], caller, nextRecord[key]),
       previous: redactSettingValue(SETTINGS_REGISTRY[key], caller, current[key]),
     }))
-    const warnings = alsoChanged.length ? ['related_settings_adjusted'] : []
-    const notes = adjustedNotes(alsoChanged, [...touched])
+    const unused = unusedNotes(planned, current, nextRecord)
+    const warnings = [
+      ...(alsoChanged.length ? ['related_settings_adjusted'] : []),
+      ...(unused.length ? ['related_setting_not_in_use'] : []),
+    ]
+    const notes = [...adjustedNotes(alsoChanged, [...touched]), ...unused]
     const report = { results, alsoChanged, warnings, ...(notes.length ? { notes } : {}) }
     const changed = results.some(result => result.changed) || alsoChanged.length > 0
     if (dryRun) {

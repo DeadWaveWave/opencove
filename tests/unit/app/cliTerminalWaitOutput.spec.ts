@@ -111,7 +111,7 @@ describe('terminal wait --until output', () => {
       code: 'terminal.wait_timeout',
       exitCode: 124,
       message:
-        'Timed out waiting for the terminal. No line matched http://\\S+. It is still running and nothing was sent to it.',
+        'Timed out after 300ms waiting for the terminal. No line matched http://\\S+. It is still running and nothing was sent to it.',
       details: {
         outputTail: ['$ npm start', 'booting'],
         next: ["opencove terminal wait --node node-123 --until 'output:http://\\S+'"],

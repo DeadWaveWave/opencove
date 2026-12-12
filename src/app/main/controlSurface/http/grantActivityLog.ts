@@ -482,12 +482,20 @@ export function grantActivityEntry(input: {
   }
 }
 
-/** ok / failed; a call that succeeded but reached no window (`delivered: false`) says so. */
+/**
+ * ok / failed. A call that succeeded but reached no window says so: `delivered: false`
+ * (canvas.focus) or `accepted: false` (agent.reload). A reload a window took and reported as
+ * failed (`completed` and not `ok`) is failed.
+ */
 function outcomeOf(result: { ok: boolean; value?: unknown }): 'ok' | 'failed' | 'not_delivered' {
   if (!result.ok) {
     return 'failed'
   }
-  return isRecord(result.value) && result.value.delivered === false ? 'not_delivered' : 'ok'
+  const value = isRecord(result.value) ? result.value : {}
+  if (value.delivered === false || value.accepted === false) {
+    return 'not_delivered'
+  }
+  return value.accepted === true && value.completed === true && value.ok === false ? 'failed' : 'ok'
 }
 
 function changesField(value: unknown): { changes?: GrantActivityChange[] } {
