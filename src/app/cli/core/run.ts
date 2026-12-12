@@ -35,6 +35,7 @@ import { requireNodeNearPlacement } from './nodeNearPlacement'
 import { requireBoundedAgentSpawningForRequest } from './boundedAgentSpawning'
 import { sessionIdentity, selfUnavailable } from './identity'
 import { withIncludingSelfNext } from './includingSelf'
+import { withPreviewNext } from './previewNext'
 import { withSelectorNext } from './selectorMisses'
 import { withScopeNext } from '../commands/listScope'
 import { wireFeatureGate } from './wireFeatures'
@@ -539,6 +540,7 @@ async function runGuarded(argv: string[], io: CliIo): Promise<number> {
     if (creates) {
       cliError = withRefusedCreateNext(cliError, nextWords)
     }
+    cliError = withPreviewNext(cliError, nextWords, commands)
     printError(io, cliError, json, !mutationStarted)
     return cliError.exitCode
   } finally {

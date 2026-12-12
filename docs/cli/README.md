@@ -121,7 +121,8 @@ Outside OpenCove, `tree` and `search` with several projects and no `--project` e
 
 `node update`, `node move`, `node delete`, `agent stop` and `terminal stop` accept
 repeated `--node`, or a filter (`--kind`, `--state`, `--title`, `--spawned-by`) confirmed
-with `--all`. A set result is `{changed, failed, dryRun, results: [...]}` and exits 1 when
+with `--all`. A filter only narrows: the set stays in your current Space until you name
+another with `--space` or the whole project with `--project`. A set result is `{changed, failed, dryRun, results: [...]}` and exits 1 when
 any row failed. `node move` and `agent stop` take at most 50 targets. A set update shares
 only `--color`, `--width`, `--height` and `--pinned`.
 

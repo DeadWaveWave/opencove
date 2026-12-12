@@ -41,7 +41,7 @@ import {
 } from './outputContracts'
 import { defineCommand, type CommandArgs, type OptionSpec } from '../core/command'
 import { usage } from '../core/errors'
-import { AGENT_PROVIDER_IDS } from '../../../shared/contracts/dto'
+import { SELECTABLE_AGENT_PROVIDERS } from '../../../shared/contracts/agentProviderSelection'
 const nodeContentHelp =
   'Content by kind: note → data.text; task → data.requirement, data.status, data.priority, data.tags; website → data.url; document/folder → data.path; agent/terminal → status, sessionId.'
 const optionChoices: Record<string, readonly string[]> = {
@@ -60,7 +60,7 @@ const optionChoices: Record<string, readonly string[]> = {
   Priority: ['low', 'medium', 'high', 'urgent'],
   Status: ['todo', 'doing', 'ai_done', 'done'],
   'Session mode': ['shared', 'incognito', 'profile'],
-  Provider: [...AGENT_PROVIDER_IDS, ''],
+  Provider: [...SELECTABLE_AGENT_PROVIDERS, ''],
 }
 const optionText: Record<string, [string, string]> = {
   'Node ID': ['id', 'Target node'],
@@ -77,7 +77,7 @@ const optionText: Record<string, [string, string]> = {
   'Session mode': ['shared|incognito|profile', 'Choose the browser session mode'],
   Profile: ['id', 'Select a browser or terminal profile'],
   'Agent prompt': ['text', 'First prompt'],
-  Provider: ['id', `${AGENT_PROVIDER_IDS.join('|')} (default: Settings)`],
+  Provider: ['id', `${SELECTABLE_AGENT_PROVIDERS.join('|')} (default: Settings)`],
   Model: ['id', 'Agent model'],
   Shell: ['path', 'Shell executable'],
   Command: ['command', 'Run this command in the terminal'],

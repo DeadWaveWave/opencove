@@ -4,7 +4,7 @@ import { runWithTargetFixtures as run } from './cliTargetFixtures.helpers'
 import { commands } from '../../../src/app/cli/commands'
 import { globals } from '../../../src/app/cli/core/args'
 import type { CliIo } from '../../../src/app/cli/core/io'
-import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto'
+import { SELECTABLE_AGENT_PROVIDERS } from '../../../src/shared/contracts/agentProviderSelection'
 import { getControlSurfaceOperation } from '../../../src/shared/contracts/controlSurface/operations'
 import { createControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
 import { registerOperation } from '../../../src/app/main/controlSurface/registerOperation'
@@ -135,12 +135,16 @@ it.each([
   ['node', 'create', 'agent', '--space', 's'],
   ['session', 'run-agent', '--space', 's', '--prompt', 'Review'],
 ])('declares provider choices for %j', async (...args) => {
-  const f = fixture()
-  expect(await run([...args, '--provider', 'unknown'], f.io)).toBe(2)
-  expect(f.error().message).toBe(
-    `Invalid --provider "unknown": expected one of ${AGENT_PROVIDER_IDS.join(', ')}, ""`,
-  )
-  expect(f.fetch).not.toHaveBeenCalled()
+  // gemini: a provider OpenCove no longer starts is refused like an unknown one, never replaced.
+  for (const provider of ['unknown', 'gemini']) {
+    const f = fixture()
+    // eslint-disable-next-line no-await-in-loop -- One CLI run per refused value.
+    expect(await run([...args, '--provider', provider], f.io)).toBe(2)
+    expect(f.error().message).toBe(
+      `Invalid --provider "${provider}": expected one of ${SELECTABLE_AGENT_PROVIDERS.join(', ')}, ""`,
+    )
+    expect(f.fetch).not.toHaveBeenCalled()
+  }
 })
 
 it.each([' codex ', ''])('preserves session provider normalization: %j', async provider => {
@@ -361,14 +365,14 @@ it.each([
     { spaceId: 's', prompt: 'Review', provider: 'unknown' },
     'provider',
     'unknown',
-    `${AGENT_PROVIDER_IDS.join(', ')}, ""`,
+    `${SELECTABLE_AGENT_PROVIDERS.join(', ')}, ""`,
   ],
   [
     'session.launchAgent',
     { spaceId: 's', prompt: 'Review', provider: ' unknown ' },
     'provider',
     ' unknown ',
-    `${AGENT_PROVIDER_IDS.join(', ')}, ""`,
+    `${SELECTABLE_AGENT_PROVIDERS.join(', ')}, ""`,
   ],
 ])('formats real registered enum failures for %s', async (id, payload, field, value, allowed) => {
   const descriptor = await registeredError(id as string, payload)

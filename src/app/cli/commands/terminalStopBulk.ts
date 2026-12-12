@@ -107,12 +107,29 @@ const isRunning = (node: TerminalNode) =>
   node.terminal.state === 'running' && !!node.terminal.sessionId
 
 /**
+ * The Worker's answer to the stop without the stop: a preview is refused where the run would be
+ * (a session the caller may not end, a binding that changed). The caller's own terminal is asked
+ * for with includingSelf, since a preview reports that need instead of failing on it.
+ */
+async function probeStop(ctx: CommandContext, node: TerminalNode): Promise<void> {
+  await ctx.invoke('session.stopNode', {
+    nodeId: node.id,
+    sessionId: node.terminal.sessionId,
+    includingSelf: true,
+    dryRun: true,
+  })
+}
+
+/**
  * `terminal stop --node X --dry-run`: the single result, nothing stopped. changed is what the
  * real run would do (stop a running terminal); requiresIncludingSelf says the real run on your
  * own terminal needs --including-self.
  */
 export async function previewTerminalStop(ctx: CommandContext, node: TerminalNode) {
   const running = isRunning(node)
+  if (running) {
+    await probeStop(ctx, node)
+  }
   return {
     changed: running,
     dryRun: true,
@@ -167,8 +184,20 @@ export async function executeBulkTerminalStop(ctx: CommandContext) {
       rows.push(progress.notSent(item.id, summary))
       continue
     }
-    if (!running(item) || dryRun) {
-      rows.push(row(item, dryRun && running(item)))
+    if (!running(item)) {
+      rows.push(row(item, false))
+      continue
+    }
+    if (dryRun) {
+      try {
+        // eslint-disable-next-line no-await-in-loop -- Asked in the order the stops would go out.
+        await probeStop(ctx, item)
+        // Counted as the stop it stands for, so a later refusal is reported as the run reports it.
+        progress.commit()
+        rows.push(row(item, true))
+      } catch (error) {
+        rows.push({ ...row(item, false), ok: false, error: progress.fail(error) })
+      }
       continue
     }
     try {

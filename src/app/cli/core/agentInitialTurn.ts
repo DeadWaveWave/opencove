@@ -4,6 +4,9 @@ import type { CommandContext } from './command'
 import { CliError } from './errors'
 import { durationText } from './waitBudget'
 
+/** Providers whose turns OpenCove observes: a wait on any other has no end to wait for. */
+export const TURN_REPORTING_PROVIDERS: readonly string[] = ['claude-code', 'codex']
+
 /** Session-addressed reads cannot follow a node into a replacement session. */
 export async function identifyInitialTurn(
   ctx: CommandContext,
@@ -50,7 +53,7 @@ export async function identifyInitialTurn(
         snapshot.sessionId === ids.sessionId &&
         (snapshot.nodeId === null || snapshot.nodeId === ids.nodeId)
       ) {
-        if (!['claude-code', 'codex'].includes(snapshot.provider)) {
+        if (!TURN_REPORTING_PROVIDERS.includes(snapshot.provider)) {
           throw new CliError(
             'agent.wait_unsupported',
             1,

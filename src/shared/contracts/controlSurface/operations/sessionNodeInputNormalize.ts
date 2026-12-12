@@ -2,12 +2,14 @@ export function normalizeStopNode(value: unknown): {
   nodeId: string
   sessionId: string
   includingSelf?: true
+  dryRun?: true
 } {
   const input = value as {
     nodeId?: unknown
     sessionId?: unknown
     agentOnly?: unknown
     includingSelf?: unknown
+    dryRun?: unknown
   } | null
   if (typeof input?.nodeId !== 'string' || typeof input.sessionId !== 'string') {
     throw new Error('Stopping a node requires its exact nodeId and sessionId.')
@@ -21,6 +23,7 @@ export function normalizeStopNode(value: unknown): {
     nodeId: input.nodeId,
     sessionId: input.sessionId,
     ...(input.includingSelf === true ? { includingSelf: true as const } : {}),
+    ...(input.dryRun === true ? { dryRun: true as const } : {}),
   }
 }
 export function normalizeWriteNode(value: unknown) {

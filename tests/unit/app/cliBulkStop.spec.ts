@@ -30,6 +30,13 @@ const terminal = (id: string, state: string) => ({
     command: null,
   },
 })
+/** What a preview sends for a running terminal: the stop itself, as a dry run. */
+const probe = (id: string) => ({
+  nodeId: id,
+  sessionId: `session-${id}`,
+  includingSelf: true,
+  dryRun: true,
+})
 const nodes = [
   agent('node-aaaaaa1', who.nodeId, 'node-task001'),
   agent('node-bbbbbb2', who.nodeId),
@@ -49,9 +56,9 @@ const nodes = [
 /**
  * A Worker double: node.get per node, node.delete per target. session.stopNode ends a run, and
  * as on a real Worker the end is recorded a moment later: the first read after it still says
- * running.
+ * running. A dry-run stop ends nothing; a stop of a node in `refused` is forbidden either way.
  */
-function fixture() {
+function fixture(refused: readonly string[] = []) {
   const f = identityFixture(true)
   const stopped = new Map<string, number>()
   const original = f.io.fetch!
@@ -90,8 +97,14 @@ function fixture() {
       })
     }
     if (request.id === 'session.stopNode') {
-      stopped.set(payload.nodeId, 0)
-      return answer({})
+      f.requests.push(request)
+      if (refused.includes(payload.nodeId)) {
+        return new Response(JSON.stringify({ ok: false, error: { code: 'common.forbidden' } }))
+      }
+      if (!payload.dryRun) {
+        stopped.set(payload.nodeId, 0)
+      }
+      return new Response(JSON.stringify({ ok: true, value: {} }))
     }
     if (request.id === 'node.delete' && (payload.nodeIds || payload.nodeId)) {
       const ids: string[] = payload.nodeIds ?? [payload.nodeId]
@@ -153,6 +166,23 @@ it('stops the agents the caller started in one close and reports each linked tas
   })
 })
 
+it('a creator filter keeps the caller’s own Space; the project is read only when named', async () => {
+  const scopeOf = (f: ReturnType<typeof fixture>) =>
+    f.sent('node.list').find(sent => sent.spawnedByNodeId === who.nodeId)
+  const own = fixture()
+  expect(await run(['agent', 'stop', '--spawned-by', '@self', '--all', '--dry-run'], own.io)).toBe(
+    0,
+  )
+  expect(scopeOf(own)).toMatchObject({ space: { kind: 'spaceId', spaceId: space.id } })
+  expect(scopeOf(own)).not.toHaveProperty('projectId')
+
+  const named = fixture()
+  const wide = ['agent', 'stop', '--spawned-by', '@self', '--all', '--project', project.id]
+  expect(await run([...wide, '--dry-run'], named.io)).toBe(0)
+  expect(scopeOf(named)).toMatchObject({ projectId: project.id })
+  expect(scopeOf(named)).not.toHaveProperty('space')
+})
+
 it('agent stop with a filter but no --all answers with a dry run', async () => {
   const f = fixture()
   expect(await run(['agent', 'stop', '--spawned-by', '@self'], f.io)).toBe(2)
@@ -212,7 +242,8 @@ it.each([
   async (id, changed) => {
     const f = fixture()
     expect(await run(['terminal', 'stop', '--node', id, '--dry-run'], f.io)).toBe(0)
-    expect(f.sent('session.stopNode')).toEqual([])
+    // A running terminal is asked for as a dry run, so the Worker can refuse what the run would.
+    expect(f.sent('session.stopNode')).toEqual(changed ? [probe(id)] : [])
     const out = JSON.parse(f.out())
     expect(out).toMatchObject({ changed, dryRun: true, node: { id }, requiresIncludingSelf: false })
     expect(out).not.toHaveProperty('results')
@@ -228,8 +259,21 @@ it('terminal stop --node @self --dry-run says the real run needs --including-sel
     dryRun: true,
     requiresIncludingSelf: true,
   })
-  expect(f.sent('session.stopNode')).toEqual([])
+  expect(f.sent('session.stopNode')).toEqual([probe(who.nodeId)])
 })
+
+it.each([[['--node', 'node-ddddd04']], [['--state', 'running', '--all']]])(
+  'terminal stop %j --dry-run is refused where the stop would be',
+  async target => {
+    const real = fixture(['node-ddddd04'])
+    const realExit = await run(['terminal', 'stop', ...target, '--including-self'], real.io)
+    const preview = fixture(['node-ddddd04'])
+    expect(await run(['terminal', 'stop', ...target, '--dry-run'], preview.io)).toBe(realExit)
+    expect(realExit).toBe(4)
+    expect(preview.error()).toMatchObject({ code: real.error().code })
+    expect(preview.sent('session.stopNode').every(sent => sent.dryRun === true)).toBe(true)
+  },
+)
 
 it('refuses a filtered stop that holds the caller’s own terminal, before stopping any', async () => {
   const f = fixture()
@@ -284,7 +328,7 @@ it('terminal stop rows say stopped for a terminal an earlier stop ended', async 
 it('terminal stop --dry-run reports the running ones and stops nothing', async () => {
   const f = fixture()
   expect(await run(['terminal', 'stop', '--state', 'running', '--all', '--dry-run'], f.io)).toBe(0)
-  expect(f.sent('session.stopNode')).toEqual([])
+  expect(f.sent('session.stopNode')).toEqual([probe('node-ddddd04'), probe(who.nodeId)])
   expect(JSON.parse(f.out())).toMatchObject({
     dryRun: true,
     changed: 2,

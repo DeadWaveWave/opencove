@@ -712,8 +712,6 @@
     "src/platform/persistence/sqlite/PersistenceStore.ts": 1
   },
   "architecture.variantLiteralDecision.agentProvider": {
-    "src/app/cli/commands/nodeCreateAgentWait.ts": 1,
-    "src/app/cli/core/agentInitialTurn.ts": 1,
     "src/app/main/controlSurface/handlers/agentLaunchEnvironment.ts": 1,
     "src/app/main/controlSurface/handlers/agentLaunchStartupObservation.ts": 1,
     "src/app/main/controlSurface/handlers/sessionAgentWatcherHandlers.ts": 1,

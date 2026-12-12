@@ -2,13 +2,63 @@ import type { CreateNodeResult } from '../../../shared/contracts/dto/nodeControl
 import type { CommandContext } from '../core/command'
 import { CliError } from '../core/errors'
 import { shellWord } from '../core/shellWord'
-import { identifyInitialTurn } from '../core/agentInitialTurn'
+import { identifyInitialTurn, TURN_REPORTING_PROVIDERS } from '../core/agentInitialTurn'
+import { opencoveLine } from '../core/choiceCorrections'
+import { setOption } from '../core/selectorMisses'
+import {
+  isSelectableAgentProvider,
+  resolveSelectableAgentProvider,
+} from '../../../shared/contracts/agentProviderSelection'
 import {
   retainTurnError,
   turnContinuation,
   turnWaitProgress,
   waitAndReadTurn,
 } from '../core/agentTurnComposition'
+
+const WAIT_UNSUPPORTED =
+  'Waiting for the initial prompt is supported only for Claude Code and Codex'
+
+/** The provider a create would start: the caller's choice, else the default in Settings. */
+async function providerToStart(ctx: CommandContext): Promise<string | undefined> {
+  const requested = ctx.options.provider
+  if (isSelectableAgentProvider(requested)) {
+    return requested
+  }
+  try {
+    const setting = (await ctx.invoke('settings.get', { key: 'defaultProvider' })) as {
+      value?: unknown
+    }
+    return resolveSelectableAgentProvider(setting.value)
+  } catch {
+    // A Worker that cannot say which: the check after creation still answers.
+    return undefined
+  }
+}
+
+/**
+ * Before anything is created: --wait is refused when the provider that would start reports no
+ * turns, so the caller is never left with a running agent and a failed command.
+ */
+export async function assertWaitSupported(ctx: CommandContext): Promise<void> {
+  const provider = await providerToStart(ctx)
+  if (!provider || TURN_REPORTING_PROVIDERS.includes(provider)) {
+    return
+  }
+  const words = [...(ctx.argv ?? [])]
+  setOption(words, 'wait', null, true)
+  setOption(words, 'read', null, true)
+  setOption(words, 'timeout', null)
+  throw new CliError(
+    'agent.wait_unsupported',
+    1,
+    `${WAIT_UNSUPPORTED}; ${provider} would start here. Nothing was started.`,
+    'Without --wait the command returns as soon as the agent window exists.',
+    { reason: 'provider_unsupported', provider },
+    undefined,
+    words.length ? [opencoveLine(words)] : undefined,
+  )
+}
 
 /** Options have already been parsed and validated by the command framework. */
 export function createdAgentWaitDeadline(ctx: Pick<CommandContext, 'io' | 'options'>): number {
@@ -36,14 +86,11 @@ export async function waitForCreatedAgent(
       throw new CliError('transport.invalid_response', 1, 'The created agent has no session ID.')
     }
     const provider = created.node.data.kind === 'agent' ? created.node.data.provider : null
-    if (provider && !['claude-code', 'codex'].includes(provider)) {
-      throw new CliError(
-        'agent.wait_unsupported',
-        1,
-        'Waiting for the initial prompt is supported only for Claude Code and Codex.',
-        undefined,
-        { reason: 'provider_unsupported', provider },
-      )
+    if (provider && !TURN_REPORTING_PROVIDERS.includes(provider)) {
+      throw new CliError('agent.wait_unsupported', 1, `${WAIT_UNSUPPORTED}.`, undefined, {
+        reason: 'provider_unsupported',
+        provider,
+      })
     }
     ids.turnId = await identifyInitialTurn(
       ctx,

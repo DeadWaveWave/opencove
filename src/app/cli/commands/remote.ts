@@ -3,7 +3,7 @@ import { readFinalMessage } from '../core/finalMessage'
 import { defineCommand, type Command, type OptionSpec, type OperationId } from '../core/command'
 import { usage } from '../core/errors'
 import { quotedText } from '../core/visibleText'
-import { AGENT_PROVIDER_IDS } from '../../../shared/contracts/dto'
+import { SELECTABLE_AGENT_PROVIDERS } from '../../../shared/contracts/agentProviderSelection'
 import { listWorktrees } from './worktreeList'
 import { branchNameRefusal } from '../../../shared/utils/gitBranchName'
 
@@ -131,7 +131,7 @@ export const remoteCommands: Command[] = [
         'provider',
         {
           ...option('Select the agent provider', 'provider'),
-          choices: [...AGENT_PROVIDER_IDS, ''],
+          choices: [...SELECTABLE_AGENT_PROVIDERS, ''],
           normalize: value => value.trim(),
         },
       ],

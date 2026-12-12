@@ -230,7 +230,8 @@ function dryRunTopic(commands: readonly Command[]) {
   return [
     'Dry run: --dry-run validates and reports, and writes nothing. The result has',
     'dryRun: true and "changed" = what the real run would change. It is authorised',
-    'like the real run: a refused dry run is the refusal the real run would get.',
+    'like the real run: a refused dry run is the refusal the real run would get, and',
+    'the commands in its next are dry runs too.',
     'A write that replaces or removes content returns it, dry run or not: updates in',
     '"previous" (the changed fields, as they were); node delete rows carry the node\'s',
     'data, frame, Space and labelColor. There is no undo: put things back from those',

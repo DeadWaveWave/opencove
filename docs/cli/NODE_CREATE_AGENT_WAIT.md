@@ -11,8 +11,10 @@ creation is unchanged. `--wait` requires a nonblank `--prompt` or `--prompt-file
 `--read` requires `--wait`. Invalid combinations exit 2 before connecting.
 
 The CLI identifies the first observed turn or retained end on the created session, then waits for
-that exact turn. Claude Code and Codex support this flow. Other providers return
-`agent.wait_unsupported` after creation; the node remains. If no first turn is observed before the
+that exact turn. Claude Code and Codex support this flow. For any other provider (named with
+`--provider`, or the default in Settings) the command is refused with `agent.wait_unsupported`
+before anything is created, and `next` is the same command without the wait. A Worker that cannot
+say which provider would start answers the same after creation; the node remains. If no first turn is observed before the
 deadline, the CLI exits 124 with the known node/session IDs. Lifecycle telemetry may be unavailable; the agent may still be running or may already have
 finished. Inspect the existing session without recreating the node or resending the prompt.
 The CLI never follows a replacement session.

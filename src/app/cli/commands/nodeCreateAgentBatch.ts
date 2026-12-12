@@ -15,7 +15,11 @@ import {
 } from '../../../shared/contracts/agentProviderSelection'
 import { formatAppErrorMessage, toAppErrorDescriptor } from '../../../shared/errors/appError'
 import { applyNodeMutation } from './nodeMutation'
-import { createdAgentWaitDeadline, waitForCreatedAgent } from './nodeCreateAgentWait'
+import {
+  assertWaitSupported,
+  createdAgentWaitDeadline,
+  waitForCreatedAgent,
+} from './nodeCreateAgentWait'
 
 const entriesSchema = z
   .array(
@@ -75,7 +79,7 @@ export async function prepareAgentBatch({ options }: CommandArgs, io: CliIo) {
   return { entries: parsed.data } satisfies PreparedBatch
 }
 
-/** Omitted or retired provider choices resolve from private Settings: do not guess that value. */
+/** An omitted provider resolves from private Settings: do not guess that value. */
 function launchProviders(requested: unknown) {
   return isSelectableAgentProvider(requested) ? [requested] : SELECTABLE_AGENT_PROVIDERS
 }
@@ -146,6 +150,8 @@ export async function createAgentBatch(ctx: CommandContext): Promise<BatchResult
   const { entries } = ctx.prepared as PreparedBatch
   const caller = await ctx.whoami()
   validateBatchPrompts(entries, ctx.options.provider, caller.caller === 'session-grant')
+  // Every entry is waited on: one answer for the batch, before the first window exists.
+  await assertWaitSupported(ctx)
   const pending: Promise<BatchEntry>[] = []
   for (const [index, entry] of entries.entries()) {
     const label = { index, title: entry.title ?? null }

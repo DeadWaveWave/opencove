@@ -320,6 +320,10 @@ export const sessionStopNodeOperation = defineOperation({
         .boolean()
         .optional()
         .describe("Allow stopping the calling session grant's own node"),
+      dryRun: z
+        .boolean()
+        .optional()
+        .describe('Answer as the stop would, refusals included, without stopping anything'),
     }),
     z.array(z.unknown()),
   ]),

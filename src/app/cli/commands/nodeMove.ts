@@ -128,10 +128,11 @@ export const nodeMoveCommand = defineCommand({
     if (o.to === undefined && !o['root-canvas'] && o.near === undefined && scope !== undefined) {
       // A usability study: agents read --space as the destination. Answer with their own words.
       const nodes = optionWords(o, ['node', 'kind', 'state', 'title', 'spawned-by', 'all'])
+      const rest = optionWords(o, ['x', 'y', 'allow-overlap', 'dry-run'])
       usage(
         '--space only narrows where the node is looked up; to move it there use --to. Nothing was changed.',
         undefined,
-        [commandLine('opencove', 'node', 'move', ...nodes, '--to', String(scope))],
+        [commandLine('opencove', 'node', 'move', ...nodes, '--to', String(scope), ...rest)],
       )
     }
     if (o.to === undefined && !o['root-canvas'] && o.near === undefined) {

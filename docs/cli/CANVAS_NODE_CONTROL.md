@@ -295,8 +295,8 @@ CLI: `node delete --node <selector>…` (repeatable) or the filter form
 `--dry-run` and `--including-self`; the filters are `--kind`, `--state`, `--title`, `--spawned-by` and
 `--root-canvas`. The filter form needs `--all` (without it the answer keeps the caller's scope in
 `next`); its scope is the caller's current Space unless `--space`, `--project` or `--root-canvas`
-is given, and `elsewhere > 0` adds the same command for the whole project with `--dry-run` to
-`next`. Rows already committed are always printed; after a failure the rest are `…_not_sent` rows,
+is given (a filter never widens it: `--spawned-by` selects within that scope), and `elsewhere > 0`
+adds the same command for the whole project with `--dry-run` to `next`. Rows already committed are always printed; after a failure the rest are `…_not_sent` rows,
 and the exit code is the first failed row's own. Matches are written 50
 per request; self-protection is checked across all batches before the first write. Exit 1 when any
 target failed. `agent stop` accepts `--including-self` for the caller's own agent window.

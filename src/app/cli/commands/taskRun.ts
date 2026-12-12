@@ -1,5 +1,5 @@
 import type { GetNodeResult } from '../../../shared/contracts/dto/nodeControl'
-import { AGENT_PROVIDER_IDS } from '../../../shared/contracts/dto'
+import { SELECTABLE_AGENT_PROVIDERS } from '../../../shared/contracts/agentProviderSelection'
 import { validateTurnWaitOptions } from '../core/agentTurnComposition'
 import { defineCommand, type CommandContext } from '../core/command'
 import { CliError, usage } from '../core/errors'
@@ -101,8 +101,8 @@ export const taskRunCommand = defineCommand({
     provider: {
       type: 'string',
       valueName: 'id',
-      choices: [...AGENT_PROVIDER_IDS],
-      description: `${AGENT_PROVIDER_IDS.join('|')} (default: Settings)`,
+      choices: [...SELECTABLE_AGENT_PROVIDERS],
+      description: `${SELECTABLE_AGENT_PROVIDERS.join('|')} (default: Settings)`,
     },
     model: { type: 'string', valueName: 'id', description: 'Agent model' },
     prompt: {

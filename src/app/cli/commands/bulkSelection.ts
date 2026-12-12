@@ -194,7 +194,10 @@ async function filterTarget(
   if (o.space !== undefined) {
     return { space: { kind: 'spaceId', spaceId: o.space } }
   }
-  if (o.project !== undefined) {
+  // A relationship filter resolves its creator's project into the options, which is how a list
+  // spans it. A set write keeps the caller's own Space until the caller names the project.
+  const projectNamed = ctx.explicitOptions?.has('project') ?? o.project !== undefined
+  if (projectNamed && o.project !== undefined) {
     return { projectId: o.project }
   }
   if (ctx.io.env.OPENCOVE_ENV !== '1') {

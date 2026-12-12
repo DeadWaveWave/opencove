@@ -2,6 +2,10 @@
 import { expect, it } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
 import { nodeCreateInput } from '../../../src/shared/contracts/controlSurface/operations/domains/nodeInputs'
+import {
+  SELECTABLE_AGENT_PROVIDERS,
+  isSelectableAgentProvider,
+} from '../../../src/shared/contracts/agentProviderSelection'
 import { identityFixture, node, who } from './cliIdentity.helpers'
 import { defineCommand } from '../../../src/app/cli/core/command'
 import { help } from '../../../src/app/cli/core/help'
@@ -27,7 +31,7 @@ it.each(['create', 'update'])(
   },
 )
 
-it('lists exactly the accepted provider IDs in node create agent help', async () => {
+it('lists exactly the providers that start as named in node create agent help', async () => {
   const parsed = nodeCreateInput.safeParse({
     kind: 'agent',
     data: { provider: 'invalid-provider' },
@@ -39,7 +43,10 @@ it('lists exactly the accepted provider IDs in node create agent help', async ()
   if (issue?.code !== 'invalid_value') {
     throw Error('Provider choices were not reported')
   }
-  const providers = issue.values.filter(value => value !== '')
+  // The Worker still accepts a retired provider for a window made before it was retired, and
+  // starts the default one there. The help offers only the providers that start as named.
+  const providers = issue.values.filter(isSelectableAgentProvider)
+  expect(providers).toEqual([...SELECTABLE_AGENT_PROVIDERS])
   const f = identityFixture(false)
   expect(await run(['node', 'create', 'agent', '--help'], f.io)).toBe(0)
   const option = f

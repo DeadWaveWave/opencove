@@ -7,7 +7,11 @@ import type { CommandContext } from '../core/command'
 import { CliError } from '../core/errors'
 import { retainTurnError, turnContinuation } from '../core/agentTurnComposition'
 import { reportNodeFrame } from './nodeFrame'
-import { createdAgentWaitDeadline, waitForCreatedAgent } from './nodeCreateAgentWait'
+import {
+  assertWaitSupported,
+  createdAgentWaitDeadline,
+  waitForCreatedAgent,
+} from './nodeCreateAgentWait'
 
 function nodeMutationPolicy(kind: ManagedCanvasNodeKind) {
   switch (kind) {
@@ -97,8 +101,12 @@ export async function mutateNode(
   kind: ManagedCanvasNodeKind,
   create: boolean,
 ) {
+  const waits = Boolean(create && nodeMutationPolicy(kind).initialTurn && ctx.options.wait)
+  if (waits) {
+    await assertWaitSupported(ctx)
+  }
   const value = await applyNodeMutation(ctx, kind, create)
-  return create && nodeMutationPolicy(kind).initialTurn && ctx.options.wait
+  return waits
     ? waitForCreatedAgent(ctx, value as CreateNodeResult, createdAgentWaitDeadline(ctx))
     : value
 }

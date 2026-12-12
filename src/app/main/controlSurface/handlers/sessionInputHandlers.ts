@@ -46,6 +46,16 @@ export function registerSessionInputHandlers(
       // No await between the final binding check and the local runtime side effect.
       ctx.assertActive?.()
       assertManagedClaudeStopAllowed(ctx, store, input.sessionId, input.nodeId)
+      if (input.dryRun) {
+        // Every refusal of the stop was reached above and by the grant guards before this handler.
+        return {
+          nodeId: input.nodeId,
+          sessionId: input.sessionId,
+          requested: false,
+          stopped: false,
+          dryRun: true,
+        }
+      }
       const session = await stopSessionProcess(deps, input.sessionId)
       return {
         nodeId: input.nodeId,

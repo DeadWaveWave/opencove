@@ -202,3 +202,29 @@ describe('session.kill applies the same self-protection and stop mark as session
     ).toEqual({ sessionId: 'session', includingSelf: true })
   })
 })
+
+describe('a dry run of the stop', () => {
+  it('answers as the stop would and ends nothing: no kill, no stop mark', async () => {
+    const { kill, noteStopRequested, marks, stop } = await setup()
+    const preview = await stop({ nodeId: 'child', sessionId: 'child-session', dryRun: true })
+    expect(preview).toMatchObject({
+      ok: true,
+      value: { nodeId: 'child', sessionId: 'child-session', requested: false, stopped: false },
+    })
+    expect((preview as { value: { dryRun?: boolean } }).value.dryRun).toBe(true)
+    expect(kill).not.toHaveBeenCalled()
+    expect(noteStopRequested).not.toHaveBeenCalled()
+    expect(marks.size).toBe(0)
+  })
+
+  it('is refused where the stop is: the caller’s own terminal, a binding that changed', async () => {
+    const { kill, stop } = await setup()
+    const own = { nodeId: 'shell', sessionId: 'shell-session' }
+    expect(await stop({ ...own, dryRun: true })).toMatchObject(await stop(own))
+    const stale = { nodeId: 'child', sessionId: 'another-session' }
+    const refused = await stop({ ...stale, dryRun: true })
+    expect(refused).toMatchObject({ ok: false, error: { code: 'common.invalid_input' } })
+    expect(refused).toMatchObject(await stop(stale))
+    expect(kill).not.toHaveBeenCalled()
+  })
+})
