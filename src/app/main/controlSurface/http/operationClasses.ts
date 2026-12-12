@@ -10,8 +10,8 @@ export type OperationId = (typeof CONTROL_SURFACE_OPERATIONS)[number]['id']
  * - `coordinate`: work between agents (prompts, task claims).
  * - `configure`: what a person can configure in the GUI (plugins, preferences).
  * - `human`: decisions about the installation (approving folders, endpoints, mounts, Worker and
- *   web access, typing into another session); the Operator level may make them, except the
- *   Worker's own runtime (`servedToAppOnly`).
+ *   web access, typing into another session); the Operator level may make them. The Worker's own
+ *   runtime (`servedToAppOnly`) also needs the person's `agentWorkerAccess` setting.
  *
  * Making new plugin code run needs the Operator level too, but whether a plugin call does that
  * depends on its input and the plugin's state (enable vs disable; publishing over an enabled vs a
@@ -218,14 +218,18 @@ export const OPERATION_CLASSES = {
   'worktree.list': 'read',
 } as const satisfies Record<OperationId, OperationClass>
 
-/** The Worker's own runtime: the HTTP transport serves it to the private bearer alone. */
+/**
+ * The Worker's own runtime: the HTTP transport serves it to the private bearer, and to a session
+ * grant the grant policy admitted. A Web session and a web-role listener never reach it.
+ */
 export function requiresPrivateBearer(id: string): boolean {
   return id.startsWith('worker.')
 }
 
 /**
- * What the HTTP transport refuses for a session grant at every level: the Worker's own runtime
- * and web session tickets. The grant policy denies the same set, so discovery never shows as
+ * The Worker's own runtime and web session tickets: what the app's own bearer is served, and a
+ * session grant only at the Operator level while the person's `agentWorkerAccess` setting is on.
+ * The grant policy and the HTTP transport decide on the same set, so discovery never shows as
  * allowed an operation the transport would refuse.
  */
 export function servedToAppOnly(id: string): boolean {

@@ -97,7 +97,7 @@ Agent control.`
 
 `human` keys:
 
-- Authority: `agentControlLevel`, `agentFullAccess`.
+- Authority: `agentControlLevel`, `agentWorkerAccess`, `agentFullAccess`.
 - What is started as an agent: `agentExecutablePathOverrideByProvider` (private),
   `agentEnvByProvider` (secret), `codexReuseRunningAppServer`.
 - What later runs or is sent as the person's own: `quickCommands` (secret), `quickPhrases`,

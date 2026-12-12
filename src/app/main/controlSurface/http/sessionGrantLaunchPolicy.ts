@@ -1,6 +1,10 @@
 import { assertSessionGrantLaunchPrompt } from '../../../../shared/utils/grantInitialPromptPolicy'
 import { createAppError } from '../../../../shared/errors/appError'
-import { AGENT_CONTROL_LEVEL_PLACE } from '../../../../shared/errors/grantTargetRefusal'
+import {
+  AGENT_CONTROL_LEVEL_PLACE,
+  AGENT_PERMISSIONS_PLACE,
+  AGENT_WORKER_ACCESS_PLACE,
+} from '../../../../shared/errors/grantTargetRefusal'
 import type { GrantCheckDeps } from './sessionGrantPolicy'
 
 const commonFields = ['prompt', 'provider', 'model', 'agentFullAccess', 'cols', 'rows']
@@ -10,6 +14,10 @@ export const SESSION_GRANT_FULL_ACCESS_PATH =
   'Settings → Agent → Providers → Permissions → Full Access Mode'
 /** The GUI place of the agent control level, named in Operator-level refusals. */
 export const SESSION_GRANT_CONTROL_LEVEL_PATH = AGENT_CONTROL_LEVEL_PLACE
+/** The GUI place of the Worker setting, named when the Worker's own runtime is refused. */
+export const SESSION_GRANT_WORKER_ACCESS_PATH = AGENT_WORKER_ACCESS_PLACE
+/** The GUI place that holds both the level and the Worker setting. */
+export const SESSION_GRANT_PERMISSIONS_PATH = AGENT_PERMISSIONS_PLACE
 export const SESSION_GRANT_LAUNCH_REJECTED_FIELDS: Readonly<Record<string, string>> = {
   env: 'the user’s configured agent environment always applies',
   executablePathOverride: 'the user’s configured agent executable always applies',

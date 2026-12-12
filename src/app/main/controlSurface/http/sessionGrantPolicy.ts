@@ -5,6 +5,8 @@ import {
   checkSessionGrantLaunch,
   SESSION_GRANT_CONTROL_LEVEL_PATH,
   SESSION_GRANT_FULL_ACCESS_PATH,
+  SESSION_GRANT_PERMISSIONS_PATH,
+  SESSION_GRANT_WORKER_ACCESS_PATH,
   SESSION_GRANT_LAUNCH_REJECTED_FIELDS,
 } from './sessionGrantLaunchPolicy'
 import {
@@ -142,7 +144,8 @@ const SESSION_GRANT_CONSTRAINTS = {
 
 /**
  * The classes each level may call. The Operator level has every class a person has; `internal`
- * and the Worker's own runtime are never available to a grant.
+ * is never available to a grant, and the Worker's own runtime only while the person's
+ * `agentWorkerAccess` setting is on.
  */
 const LEVEL_CLASSES: Record<AgentControlLevel, ReadonlySet<OperationClass>> = {
   collaborator: new Set(['read', 'canvas', 'runtime', 'coordinate']),
@@ -191,21 +194,28 @@ function classDenial(id: OperationId, operationClass: OperationClass): GrantRule
   }
 }
 
+const WORKER_RUNTIME =
+  "the Worker's own runtime (its configuration, shutdown, Browser Access and web session tickets)"
 /**
- * The Worker's own runtime is refused at every level. Raising the level would not help, so the
- * refusal names where a person manages it instead of the level.
+ * The Worker's own runtime needs the Operator level and the person's `agentWorkerAccess` setting.
+ * While that setting is off, raising the level alone would not help, so the refusal names the
+ * setting, and the level too for a caller below it. Only a person turns the setting on.
  */
-const WORKER_RUNTIME_DENIAL: GrantRule = {
-  access: 'deny',
-  requires: 'person',
-  reason:
-    "the Worker's own runtime (its configuration, shutdown, Browser Access and web session tickets) stays outside every agent control level; a person manages it in Settings → Worker",
+function workerAccessOff(level: AgentControlLevel): GrantRule {
+  return {
+    access: 'deny',
+    requires: 'person',
+    reason:
+      level === 'operator'
+        ? `${WORKER_RUNTIME} is turned off for agents; only a person turns it on, in ${SESSION_GRANT_WORKER_ACCESS_PATH}`
+        : `${WORKER_RUNTIME} is turned off for agents and also needs the Operator agent control level; a person changes both in ${SESSION_GRANT_PERMISSIONS_PATH}`,
+  }
 }
 
-function deriveRule(id: OperationId, level: AgentControlLevel): GrantRule {
+function deriveRule(id: OperationId, level: AgentControlLevel, workerAccess: boolean): GrantRule {
   const operationClass = OPERATION_CLASSES[id]
-  if (operationClass !== 'internal' && servedToAppOnly(id)) {
-    return WORKER_RUNTIME_DENIAL
+  if (operationClass !== 'internal' && servedToAppOnly(id) && !workerAccess) {
+    return workerAccessOff(level)
   }
   if (!LEVEL_CLASSES[level].has(operationClass)) {
     return classDenial(id, operationClass)
@@ -214,22 +224,37 @@ function deriveRule(id: OperationId, level: AgentControlLevel): GrantRule {
     ? SESSION_GRANT_CONSTRAINTS[id as keyof typeof SESSION_GRANT_CONSTRAINTS]
     : allow
 }
-function derivePolicy(level: AgentControlLevel): Record<OperationId, GrantRule> {
+function derivePolicy(
+  level: AgentControlLevel,
+  workerAccess: boolean,
+): Record<OperationId, GrantRule> {
   const ids = Object.keys(OPERATION_CLASSES) as OperationId[]
-  return Object.fromEntries(ids.map(id => [id, deriveRule(id, level)])) as Record<
+  return Object.fromEntries(ids.map(id => [id, deriveRule(id, level, workerAccess)])) as Record<
     OperationId,
     GrantRule
   >
 }
 
-// Derived from operation class, level and the constraints above: no row is decided by hand.
-// The collaborator table is the pre-level policy, pinned decision by decision in
+// Derived from operation class, level, the Worker setting and the constraints above: no row is
+// decided by hand. The collaborator table is the pre-level policy, pinned decision by decision in
 // tests/contract/controlSurface/sessionGrantLevels.collaborator.spec.ts.
-export const SESSION_GRANT_POLICY = derivePolicy('collaborator')
-const OPERATOR_GRANT_POLICY = derivePolicy('operator')
+export const SESSION_GRANT_POLICY = derivePolicy('collaborator', false)
+type Policy = typeof SESSION_GRANT_POLICY
+const POLICIES: Record<AgentControlLevel, readonly [off: Policy, on: Policy]> = {
+  collaborator: [SESSION_GRANT_POLICY, derivePolicy('collaborator', true)],
+  operator: [derivePolicy('operator', false), derivePolicy('operator', true)],
+}
 
-export function sessionGrantRule(id: string, level: AgentControlLevel = 'collaborator'): GrantRule {
-  const policy = level === 'operator' ? OPERATOR_GRANT_POLICY : SESSION_GRANT_POLICY
+/**
+ * The rule for one operation. `workerAccess` is the person's setting for the Worker's own runtime;
+ * a caller whose setting could not be read is refused there.
+ */
+export function sessionGrantRule(
+  id: string,
+  level: AgentControlLevel = 'collaborator',
+  workerAccess = false,
+): GrantRule {
+  const policy = POLICIES[level][workerAccess ? 1 : 0]
   return Object.hasOwn(policy, id)
     ? policy[id as OperationId]
     : {

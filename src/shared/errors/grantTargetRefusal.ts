@@ -1,7 +1,10 @@
 import { createAppError } from './appError'
 
 /** The GUI place of the agent control level, named in refusals an Operator-level agent would pass. */
-export const AGENT_CONTROL_LEVEL_PLACE = 'Settings → Agent → Permissions → Agent control'
+export const AGENT_PERMISSIONS_PLACE = 'Settings → Agent → Permissions'
+export const AGENT_CONTROL_LEVEL_PLACE = `${AGENT_PERMISSIONS_PLACE} → Agent control`
+/** Where a person lets Operator agents manage the Worker itself, next to the level. */
+export const AGENT_WORKER_ACCESS_PLACE = `${AGENT_PERMISSIONS_PLACE} → Agents manage the Worker`
 
 /**
  * Why a session-grant caller may call an operation but not on this target. The closed set of

@@ -4,7 +4,11 @@ import { invokeCallerLifetime } from './http/invokeCallerLifetime'
 import type { AgentRunStateRegistry } from '../../../contexts/agent/application/AgentRunStateRegistry'
 import { isAgentRuntimeStream, serveAgentRuntimeEvents } from './http/agentRuntimeSse'
 import type { SessionGrant, SessionGrantRegistry } from './http/sessionGrantRegistry'
-import { grantControlMatters, type GrantControl } from './http/sessionGrantControlLevel'
+import {
+  grantControlMatters,
+  grantManagesWorker,
+  type GrantControl,
+} from './http/sessionGrantControlLevel'
 import { requiresPrivateBearer } from './http/operationClasses'
 import {
   grantActivityEntry,
@@ -14,6 +18,7 @@ import {
 import {
   sessionGrantAllowsOperation,
   sessionGrantDeniedError,
+  webSessionTicketPasswordError,
 } from './http/sessionGrantAuthorization'
 import { CONTROL_SURFACE_PROTOCOL_VERSION } from '../../../shared/contracts/controlSurface'
 import type { PluginInstallationManager } from '../../../contexts/plugins/application/PluginInstallationManager'
@@ -410,20 +415,29 @@ export function createControlSurfaceHttpRequestHandler(
         sendJson(res, 403, { __opencoveControlEnvelope: true, ok: false, error })
         return
       }
-      if (
-        requiresPrivateBearer(request.id) &&
-        (listener.role === 'web' || auth.kind !== 'bearer')
-      ) {
+      // Asked here as well as in the grant policy above: besides the app's own bearer, only an
+      // agent at the Operator level with the person's Worker setting on.
+      const appOrAdmittedGrant =
+        auth.kind === 'bearer' ||
+        (requestAuth.kind === 'session-grant' && grantManagesWorker(requestAuth.control))
+      if (requiresPrivateBearer(request.id) && (listener.role === 'web' || !appOrAdmittedGrant)) {
         sendForbidden(res)
         return
       }
 
-      if (
-        request.id === 'auth.issueWebSessionTicket' &&
-        (deps.getWebAccessPolicy().passwordRequired || auth.kind !== 'bearer')
-      ) {
-        sendForbidden(res)
-        return
+      if (request.id === 'auth.issueWebSessionTicket') {
+        const passwordRequired = deps.getWebAccessPolicy().passwordRequired
+        if (passwordRequired && requestAuth.kind === 'session-grant') {
+          // A ticket opens a Web session without the password, so nobody is issued one.
+          const error = webSessionTicketPasswordError(request.id)
+          recordGrantActivity(deps, requestAuth, request, { ok: false, error })
+          sendJson(res, 403, { __opencoveControlEnvelope: true, ok: false, error })
+          return
+        }
+        if (passwordRequired || !appOrAdmittedGrant) {
+          sendForbidden(res)
+          return
+        }
       }
 
       if (auth.kind === 'session-grant' && !deps.sessionGrants?.isActive(auth.grant.grantId)) {

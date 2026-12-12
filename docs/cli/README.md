@@ -80,8 +80,9 @@ for titles on your canvas; IDs such as `node-123` for real IDs.
 
 Adding a project, remote Workers and mounts, enabling plugins and the sensitive settings need
 the Operator agent control level. [Agent access](AGENT_ACCESS.md#what-only-the-operator-level-adds)
-lists each one and where a person does it. The Worker's own runtime (its configuration,
-shutdown and Browser Access) stays in Settings → Worker at every level.
+lists each one and where a person does it. Managing the Worker itself (its configuration,
+shutdown and Browser Access) also needs **Agents manage the Worker**, on by default
+([Managing the Worker](AGENT_ACCESS.md#managing-the-worker)).
 
 ## Conventions
 

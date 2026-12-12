@@ -12,6 +12,12 @@ export const zhCNSettingsPanelAgent = {
     '操作员：画布上的 Agent 可以做你在 OpenCove 里能做的所有事，包括更改设置、启用插件、添加项目和连接，以及修改此级别。',
   controlLevelCollaboratorHelp:
     '协作者：Agent 可以使用画布、文件、终端并与其他 Agent 协作，但不能更改插件或设置、添加项目或连接，也不能修改此级别。',
+  workerAccessLabel: 'Agent 管理 Worker',
+  workerAccessHelp: '允许操作员级别的 Agent 管理 Worker 本身。',
+  workerAccessOnHelp:
+    '开启：操作员级别的 Agent 还可以更改 Worker 配置、关闭 Worker、更改浏览器访问，并打开已登录的网页会话。Agent 打开的网页会话不受级别限制。',
+  workerAccessOffHelp:
+    '关闭：只有你能在“设置 → Worker”中管理 Worker。Agent 可以关闭此项，但只有你能开启。',
   title: 'Agent',
   defaultAgentLabel: '默认 Agent',
   defaultAgentHelp: '新任务和终端默认使用的 AI 提供方。',

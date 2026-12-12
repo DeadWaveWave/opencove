@@ -51,8 +51,11 @@ route. At Operator they are allowed; act only as the user asked.
   through `api call`). Another agent's dialog is still the user's to answer unless the user
   told you to answer it.
 
-Refused at every level: the Worker's own runtime (its configuration, shutdown, Browser Access,
-web session tickets). The user manages it in Settings → Worker.
+The Worker's own runtime (its configuration, shutdown, Browser Access, web session tickets) also
+needs the user's "Agents manage the Worker" setting (`agentWorkerAccess`, on by default). There is
+no command for it: use `opencove api call`, e.g. `worker.config.get`. `worker.shutdown` ends every
+session on the Worker, yours included, so run it only when the user asked for it. You can turn the
+setting off; only the user turns it on. Check it with `opencove settings get agentWorkerAccess`.
 
 ## Starting agents and terminals
 

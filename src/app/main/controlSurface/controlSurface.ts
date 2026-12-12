@@ -84,7 +84,8 @@ export function createControlSurface(
         ctx.assertActive?.()
         const payload = handler.validate(request.payload)
         if (ctx.requestAuth?.kind === 'session-grant') {
-          const rule = sessionGrantRule(request.id, ctx.requestAuth.control?.level)
+          const control = ctx.requestAuth.control
+          const rule = sessionGrantRule(request.id, control?.level, control?.workerAccess === true)
           if (rule.access === 'constrained') {
             rule.check(payload, {
               grant: ctx.requestAuth.grant,

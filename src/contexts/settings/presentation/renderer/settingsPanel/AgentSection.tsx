@@ -42,6 +42,7 @@ export function AgentSection({
   onChangeAgentFullAccess,
   onChangeAgentResidentContext,
   onChangeAgentControlLevel,
+  onChangeAgentWorkerAccess,
   onInstallProvider,
   onConfigureProvider,
   onRefreshAvailability,
@@ -58,6 +59,7 @@ export function AgentSection({
   onChangeAgentFullAccess: (enabled: boolean) => void
   onChangeAgentResidentContext: (mode: AgentSettings['agentResidentContext']) => void
   onChangeAgentControlLevel: (level: AgentSettings['agentControlLevel']) => void
+  onChangeAgentWorkerAccess: (enabled: boolean) => void
   onInstallProvider: (provider: AgentProvider) => void
   onConfigureProvider: (provider: AgentProvider) => void
   onRefreshAvailability: () => void
@@ -217,6 +219,25 @@ export function AgentSection({
                 onChange={value =>
                   onChangeAgentControlLevel(value === 'operator' ? 'operator' : 'collaborator')
                 }
+              />
+            }
+          />
+          <SettingRow
+            id="settings-agent-worker-access"
+            label={t('settingsPanel.agent.workerAccessLabel')}
+            description={
+              <span data-testid="settings-agent-worker-access-help">
+                {settings.agentWorkerAccess
+                  ? t('settingsPanel.agent.workerAccessOnHelp')
+                  : t('settingsPanel.agent.workerAccessOffHelp')}
+              </span>
+            }
+            control={
+              <Toggle
+                data-testid="settings-agent-worker-access"
+                checked={settings.agentWorkerAccess}
+                label={t('settingsPanel.agent.workerAccessLabel')}
+                onCheckedChange={checked => onChangeAgentWorkerAccess(checked)}
               />
             }
           />

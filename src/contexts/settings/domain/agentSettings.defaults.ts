@@ -31,6 +31,8 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
   agentResidentContext: 'suggest',
   // Every install lets canvas agents operate OpenCove as a person does; see normalizeAgentControlLevel.
   agentControlLevel: 'operator',
+  // An Operator agent manages the Worker too until a person turns this off; see normalizeAgentWorkerAccess.
+  agentWorkerAccess: true,
   codexReuseRunningAppServer: false,
   defaultTerminalProfileId: null,
   agentExecutablePathOverrideByProvider: DEFAULT_AGENT_EXECUTABLE_PATH_OVERRIDE_BY_PROVIDER,

@@ -32,6 +32,7 @@ export function AgentSettingsPage({
   onChangeAgentFullAccess,
   onChangeAgentResidentContext,
   onChangeAgentControlLevel,
+  onChangeAgentWorkerAccess,
   onChangeCodexReuseRunningAppServer,
   onToggleCustomModelEnabled,
   onSelectProviderModel,
@@ -50,6 +51,7 @@ export function AgentSettingsPage({
   onChangeAgentFullAccess: (enabled: boolean) => void
   onChangeAgentResidentContext: (mode: AgentSettings['agentResidentContext']) => void
   onChangeAgentControlLevel: (level: AgentSettings['agentControlLevel']) => void
+  onChangeAgentWorkerAccess: (enabled: boolean) => void
   onChangeCodexReuseRunningAppServer: (enabled: boolean) => void
   onToggleCustomModelEnabled: (provider: AgentProvider, enabled: boolean) => void
   onSelectProviderModel: (provider: AgentProvider, model: string) => void
@@ -191,6 +193,7 @@ export function AgentSettingsPage({
           onChangeAgentProviderOrder={onChangeAgentProviderOrder}
           onChangeAgentResidentContext={onChangeAgentResidentContext}
           onChangeAgentControlLevel={onChangeAgentControlLevel}
+          onChangeAgentWorkerAccess={onChangeAgentWorkerAccess}
           onChangeAgentFullAccess={onChangeAgentFullAccess}
           onConfigureProvider={openProvider}
           onRefreshAvailability={refreshAvailability}

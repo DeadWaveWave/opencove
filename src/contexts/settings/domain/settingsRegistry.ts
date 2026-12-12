@@ -36,6 +36,7 @@ import type {
 type HumanOnlySettingKey = Extract<
   keyof AgentSettings,
   | 'agentControlLevel'
+  | 'agentWorkerAccess'
   | 'agentFullAccess'
   | 'agentExecutablePathOverrideByProvider'
   | 'codexReuseRunningAppServer'
@@ -199,6 +200,15 @@ const DEFINITIONS = {
     define('agent', 'Agent control', enumOf(AGENT_CONTROL_LEVELS), 'live', [
       'operator',
       'collaborator',
+      'permissions',
+    ]),
+  ),
+  // Lets an Operator agent manage the Worker itself; an agent may turn it off, never on.
+  agentWorkerAccess: humanOnly(
+    define('agent', 'Agents manage the Worker', bool, 'live', [
+      'worker',
+      'shutdown',
+      'browser access',
       'permissions',
     ]),
   ),

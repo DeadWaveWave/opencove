@@ -17,6 +17,9 @@ import { SessionGrantRegistry } from '../../../src/app/main/controlSurface/http/
 
 const operator = { level: 'operator', setting: 'operator' } as const
 const collaborator = { level: 'collaborator', setting: 'collaborator', hostsAgent: true } as const
+/** The same callers while the person lets Operator agents manage the Worker (the default). */
+const operatorWithWorker = { ...operator, workerAccess: true } as const
+const collaboratorWithWorker = { ...collaborator, workerAccess: true } as const
 const ids = CONTROL_SURFACE_OPERATIONS.map(op => op.id)
 
 it('classifies every registered operation and nothing else', () => {
@@ -165,7 +168,7 @@ describe('operator level', () => {
     },
   )
 
-  it('keeps the Worker runtime operations the transport serves to the app alone', () => {
+  it('lists the Worker runtime operations, which need the Worker setting as well as the level', () => {
     expect([...workerRuntimeIds].sort()).toEqual([
       'auth.issueWebSessionTicket',
       'worker.config.get',
@@ -174,16 +177,42 @@ describe('operator level', () => {
       'worker.webAccess.setSecurity',
       'worker.webAccess.setSettings',
     ])
-    // Every `worker.` operation is either one of these or internal: none is left to a level.
+    // Every `worker.` operation is either one of these or internal: the level alone opens none,
+    // and the setting opens no internal one.
     for (const id of ids.filter(candidate => candidate.startsWith('worker.'))) {
       expect(sessionGrantAccess(id, { tier: 'interact' }, operator).access, id).toBe('denied')
+      if (!workerRuntimeIds.includes(id)) {
+        const withWorker = sessionGrantAccess(id, { tier: 'interact' }, operatorWithWorker)
+        expect(withWorker.access, id).toBe('denied')
+      }
     }
   })
 
   it.each(workerRuntimeIds)(
-    'refuses the Worker runtime operation %s at every level and names where a person manages it',
+    'allows the Worker runtime operation %s at the operator level while the Worker setting is on',
     id => {
-      for (const control of [operator, collaborator]) {
+      expect(sessionGrantAccess(id, { tier: 'interact' }, operatorWithWorker).access).toBe(
+        'allowed',
+      )
+      expect(sessionGrantAllowsOperation(id, { tier: 'interact' }, operatorWithWorker)).toBe(true)
+    },
+  )
+
+  it.each(workerRuntimeIds)(
+    'refuses the Worker runtime operation %s while the Worker setting is off and names the setting',
+    id => {
+      const worker =
+        "the Worker's own runtime (its configuration, shutdown, Browser Access and web session tickets)"
+      for (const [control, reason] of [
+        [
+          operator,
+          `${worker} is turned off for agents; only a person turns it on, in Settings → Agent → Permissions → Agents manage the Worker`,
+        ],
+        [
+          collaborator,
+          `${worker} is turned off for agents and also needs the Operator agent control level; a person changes both in Settings → Agent → Permissions`,
+        ],
+      ] as const) {
         const error = sessionGrantDeniedError(id, { tier: 'interact' }, control)
         expect(sessionGrantAllowsOperation(id, { tier: 'interact' }, control)).toBe(false)
         expect(error).toMatchObject({
@@ -192,12 +221,26 @@ describe('operator level', () => {
             reason: 'operation_denied',
             operationId: id,
             requires: 'person',
-            message: `${id} is not available to agent terminals: the Worker's own runtime (its configuration, shutdown, Browser Access and web session tickets) stays outside every agent control level; a person manages it in Settings → Worker. Nothing was changed.`,
+            message: `${id} is not available to agent terminals: ${reason}. Nothing was changed.`,
           },
         })
-        // Raising the level would not help, and no other way in is named.
-        expect(JSON.stringify(error)).not.toMatch(/Permissions|token|bearer|credential/i)
+        // No other way in is named.
+        expect(JSON.stringify(error)).not.toMatch(/token|bearer|credential/i)
       }
+    },
+  )
+
+  it.each(workerRuntimeIds)(
+    'refuses the Worker runtime operation %s at collaborator as an operator-level need while the setting is on',
+    id => {
+      expect(
+        sessionGrantDeniedError(id, { tier: 'interact' }, collaboratorWithWorker),
+      ).toMatchObject({
+        details: {
+          requires: 'operator_level',
+          message: `${id} is not available to agent terminals: it needs the Operator agent control level; a person can turn it on in Settings → Agent → Permissions → Agent control. Nothing was changed.`,
+        },
+      })
     },
   )
 

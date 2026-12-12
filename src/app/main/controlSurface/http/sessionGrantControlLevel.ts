@@ -1,5 +1,6 @@
 import {
   normalizeAgentControlLevel,
+  normalizeAgentWorkerAccess,
   type AgentControlLevel,
 } from '../../../../contexts/settings/domain'
 import type { PersistedWorkspaceNodeKind } from '../../../../shared/contracts/persistedAppState'
@@ -15,6 +16,11 @@ export interface GrantControl {
   readonly level: AgentControlLevel
   /** The person's saved setting; null when it could not be read. */
   readonly setting: AgentControlLevel | null
+  /**
+   * The person's saved choice to let Operator agents manage the Worker itself; absent, or
+   * unreadable settings, means no. It widens nothing below the Operator level.
+   */
+  readonly workerAccess?: boolean
   /** Whether the grant's session hosts an agent (the Operator level can reach only those). */
   readonly hostsAgent?: boolean
   /**
@@ -23,6 +29,14 @@ export interface GrantControl {
    * rule for ending and restarting sessions binds every grant except this one; absent means bound.
    */
   readonly personShell?: boolean
+}
+
+/**
+ * Whether a grant may reach the Worker's own runtime: the Operator level, with the person's
+ * setting on. The HTTP transport and the handlers ask this themselves, next to the policy table.
+ */
+export function grantManagesWorker(control: GrantControl | undefined): boolean {
+  return control?.level === 'operator' && control.workerAccess === true
 }
 
 /** What the Worker observes about the grant's session at request time. */
@@ -103,15 +117,17 @@ export function resolveGrantControlLevel(
   settings: unknown,
   facts: GrantRuntimeFacts,
 ): GrantControl {
-  const setting =
+  const saved =
     settings !== null && typeof settings === 'object' && !Array.isArray(settings)
-      ? normalizeAgentControlLevel(settings as Record<string, unknown>)
+      ? (settings as Record<string, unknown>)
       : null
+  const setting = saved ? normalizeAgentControlLevel(saved) : null
   const local = !grant.delegated && grant.nodeId !== null
   const agent = hostsAgent(facts)
   return {
     level: local && agent && setting === 'operator' ? 'operator' : 'collaborator',
     setting,
+    workerAccess: saved !== null && normalizeAgentWorkerAccess(saved),
     hostsAgent: agent,
     personShell: isPersonShell(grant, facts),
   }

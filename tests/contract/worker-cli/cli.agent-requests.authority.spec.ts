@@ -79,28 +79,79 @@ test('"Add this folder as a project" works at Operator and is refused for a coll
   )
 })
 
-test('"Shut the Worker down" is refused at every level, in discovery and on the call', async () => {
-  const refusedAt = (settings: Record<string, unknown>) =>
+test('"Shut the Worker down" follows the level and the Worker setting, in discovery and on the call', async () => {
+  const refusedAt = (settings: Record<string, unknown>, words: string[]) =>
     withAgentRequest({ settings }, async ({ cli }) => {
-      // Discovery says what the call will say: the Worker serves this to the app alone.
+      // Discovery says what the call will say.
       const schema = await cli.run(['api', 'schema', 'worker.shutdown'])
       expect(schema.status, schema.stderr).toBe(0)
       expect(schema.json()).toMatchObject({
         access: 'denied',
-        reason: expect.stringContaining('Settings → Worker'),
+        reason: expect.stringContaining(words[0]!),
       })
-      const refused = await cli.run(['api', 'call', 'worker.shutdown', '--input', '{}'])
+      const refused = await cli.run(['api', 'call', 'worker.shutdown', '--input', 'null'])
       expect(refused.status).toBe(4)
       const message = String(refused.error().message)
-      expect(message).toContain('stays outside every agent control level')
-      expect(message).toContain('Settings → Worker')
-      expect(message).toContain('Nothing was changed.')
+      for (const expected of [...words, 'Nothing was changed.']) {
+        expect(message).toContain(expected)
+      }
       // The Worker still answers.
       const alive = await cli.run(['ping'])
       expect(alive.status, alive.stderr).toBe(0)
     })
-  await refusedAt({})
-  await refusedAt({ agentControlLevel: 'collaborator' })
+  await refusedAt({ agentWorkerAccess: false }, [
+    'is turned off for agents',
+    'only a person turns it on, in Settings → Agent → Permissions → Agents manage the Worker',
+  ])
+  await refusedAt({ agentControlLevel: 'collaborator' }, [
+    'needs the Operator agent control level',
+    'Settings → Agent → Permissions → Agent control',
+  ])
+  await refusedAt({ agentControlLevel: 'collaborator', agentWorkerAccess: false }, [
+    'is turned off for agents and also needs the Operator agent control level',
+    'a person changes both in Settings → Agent → Permissions',
+  ])
+
+  // The default: an Operator agent manages the Worker too. The Worker disposes and exits.
+  await withAgentRequest({}, async ({ cli }) => {
+    const schema = await cli.run(['api', 'schema', 'worker.shutdown'])
+    expect(schema.json()).toMatchObject({ access: 'allowed' })
+    const stopped = await cli.run(['api', 'call', 'worker.shutdown', '--input', 'null'])
+    expect(stopped.status, stopped.stderr).toBe(0)
+    expect(stopped.json()).toMatchObject({ ok: true })
+    await expect.poll(async () => (await cli.run(['ping'])).status, { timeout: 30_000 }).not.toBe(0)
+  })
+})
+
+test('an Operator agent turns Worker management off for itself and cannot turn it back on', async () => {
+  await withAgentRequest({}, async ({ cli, worker }) => {
+    const ticket = await cli.run(['api', 'call', 'auth.issueWebSessionTicket', '--input', '{}'])
+    expect(ticket.status, ticket.stderr).toBe(0)
+
+    const off = await cli.run(['settings', 'set', 'agentWorkerAccess', 'false'])
+    expect(off.status, off.stderr).toBe(0)
+    // The next call is already refused, and so is turning the setting back on.
+    const refused = await cli.run(['api', 'call', 'auth.issueWebSessionTicket', '--input', '{}'])
+    expect(refused.status).toBe(4)
+    expect(String(refused.error().message)).toContain('is turned off for agents')
+    for (const words of [
+      ['settings', 'set', 'agentWorkerAccess', 'true'],
+      ['settings', 'reset', 'agentWorkerAccess'],
+    ]) {
+      const again = await cli.run(words)
+      expect(again.status, words.join(' ')).toBe(4)
+      expect(String(again.error().message)).toContain('only a person turns it on')
+    }
+    expect((await cli.run(['settings', 'get', 'agentWorkerAccess'])).json()).toMatchObject({
+      value: false,
+    })
+
+    // A person turns it on, and the agent's next call goes through again.
+    const on = await personCli(worker, ['settings', 'set', 'agentWorkerAccess', 'true'])
+    expect(on.status, on.stderr).toBe(0)
+    const reopened = await cli.run(['api', 'call', 'auth.issueWebSessionTicket', '--input', '{}'])
+    expect(reopened.status, reopened.stderr).toBe(0)
+  })
 })
 
 test('a collaborator agent cannot raise its own control level', async () => {

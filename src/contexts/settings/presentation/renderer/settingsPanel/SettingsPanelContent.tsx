@@ -82,6 +82,7 @@ export function SettingsPanelContent({
     updateCodexReuseRunningAppServer,
     updateAgentResidentContext,
     updateAgentControlLevel,
+    updateAgentWorkerAccess,
     updateDefaultTerminalProfileId,
     updateTaskTitleProvider,
     updateTaskTitleModel,
@@ -245,6 +246,7 @@ export function SettingsPanelContent({
               onChangeAgentFullAccess={updateAgentFullAccess}
               onChangeAgentResidentContext={updateAgentResidentContext}
               onChangeAgentControlLevel={updateAgentControlLevel}
+              onChangeAgentWorkerAccess={updateAgentWorkerAccess}
               onChangeCodexReuseRunningAppServer={updateCodexReuseRunningAppServer}
               onToggleCustomModelEnabled={updateProviderCustomModelEnabled}
               onSelectProviderModel={selectProviderModel}

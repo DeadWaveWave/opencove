@@ -100,6 +100,7 @@ export interface AgentSettings
   agentFullAccess: boolean
   agentResidentContext: 'suggest' | 'off'
   agentControlLevel: AgentControlLevel
+  agentWorkerAccess: boolean
   codexReuseRunningAppServer: boolean
   defaultTerminalProfileId: TerminalProfileId
   agentExecutablePathOverrideByProvider: AgentExecutablePathOverrideByProvider<AgentProvider>

@@ -26,7 +26,7 @@ function scopedReason(denied: Denial, control: GrantControl): string {
 
 /** Policy denials keep their own reason; reach is checked last, so it never hides one. */
 function denial(id: string, grant: GrantAuthority, control: GrantControl): Denial | null {
-  const rule = sessionGrantRule(id, control.level)
+  const rule = sessionGrantRule(id, control.level, control.workerAccess === true)
   const op = getControlSurfaceOperation(id)
   if (rule.access === 'deny') {
     return { reason: rule.reason, requires: rule.requires }
@@ -57,7 +57,7 @@ export function sessionGrantAccess(
   if (denied) {
     return { access: 'denied' as const, reason: scopedReason(denied, control) }
   }
-  const rule = sessionGrantRule(id, control.level)
+  const rule = sessionGrantRule(id, control.level, control.workerAccess === true)
   return rule.access === 'constrained'
     ? { access: 'constrained' as const, reason: rule.reason, rejectedFields: rule.rejectedFields }
     : { access: 'allowed' as const }
@@ -85,6 +85,22 @@ export function sessionGrantDeniedError(
       operationClass: operationClass(id),
       ...(denied?.requires ? { requires: denied.requires } : {}),
       message: `${id} is not available to agent terminals: ${sessionGrantAccess(id, grant, control).reason}. Nothing was changed.`,
+    },
+  })
+}
+
+/**
+ * Why an admitted grant still gets no web session ticket while Browser Access has a password: the
+ * ticket would open a Web session without it. The app's own bearer is refused there too.
+ */
+export function webSessionTicketPasswordError(id: string) {
+  return createAppErrorDescriptor('common.forbidden', {
+    details: {
+      reason: 'operation_denied',
+      operationId: id,
+      operationClass: operationClass(id),
+      requires: 'person',
+      message: `${id} is not available while Browser Access has a password: a ticket would open a Web session without it. A person signs in with the password. Nothing was changed.`,
     },
   })
 }

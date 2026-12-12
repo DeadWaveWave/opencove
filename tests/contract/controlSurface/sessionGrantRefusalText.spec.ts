@@ -10,7 +10,11 @@ import {
   servedToAppOnly,
 } from '../../../src/app/main/controlSurface/http/operationClasses'
 import { sessionGrantRule } from '../../../src/app/main/controlSurface/http/sessionGrantPolicy'
-import { SESSION_GRANT_CONTROL_LEVEL_PATH } from '../../../src/app/main/controlSurface/http/sessionGrantLaunchPolicy'
+import {
+  SESSION_GRANT_CONTROL_LEVEL_PATH,
+  SESSION_GRANT_PERMISSIONS_PATH,
+  SESSION_GRANT_WORKER_ACCESS_PATH,
+} from '../../../src/app/main/controlSurface/http/sessionGrantLaunchPolicy'
 
 const levels = [
   { level: 'collaborator', setting: 'collaborator', hostsAgent: true },
@@ -33,20 +37,30 @@ describe.each(levels)('session-grant refusal text at the $level level', control 
     expect(message).not.toMatch(/\btoken\b|bearer|(wider|another|different|new) credential/i)
   })
 
-  it('refuses no human operation at the operator level but the Worker runtime', () => {
+  it('refuses no human operation at the operator level but the Worker runtime, while its setting is off', () => {
     const humanDenied = denied.filter(id => operationClass(id) === 'human')
     expect(humanDenied.filter(id => !servedToAppOnly(id))).toEqual(
       control.level === 'operator' ? [] : expect.any(Array),
     )
     expect(humanDenied.filter(servedToAppOnly).length).toBeGreaterThan(0)
+    const withWorker = ids.filter(
+      id =>
+        operationClass(id) === 'human' &&
+        sessionGrantAccess(id, grant, { ...control, workerAccess: true }).access === 'denied',
+    )
+    expect(withWorker).toEqual(control.level === 'operator' ? [] : expect.any(Array))
   })
 
   it.each(denied.filter(id => operationClass(id) !== 'internal' && servedToAppOnly(id)))(
-    '%s (Worker runtime) names where a person manages it and never the level setting',
+    '%s (Worker runtime) says it is turned off for agents and where a person changes that',
     id => {
       const message = deniedMessage(id, control)
-      expect(message).toContain('stays outside every agent control level')
-      expect(message).toContain('a person manages it in Settings → Worker')
+      expect(message).toContain('is turned off for agents')
+      expect(message).toContain(
+        control.level === 'operator'
+          ? `only a person turns it on, in ${SESSION_GRANT_WORKER_ACCESS_PATH}`
+          : `a person changes both in ${SESSION_GRANT_PERMISSIONS_PATH}`,
+      )
       expect(message).not.toContain(SESSION_GRANT_CONTROL_LEVEL_PATH)
     },
   )

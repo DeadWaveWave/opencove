@@ -94,7 +94,25 @@ describe('effective agent control level', () => {
   it('reports the saved setting even when it does not reach the caller', () => {
     expect(
       resolveGrantControlLevel({ delegated: true, nodeId: 'n' }, operatorSetting, agentNode),
-    ).toEqual({ level: 'collaborator', setting: 'operator', hostsAgent: true, personShell: false })
+    ).toEqual({
+      level: 'collaborator',
+      setting: 'operator',
+      workerAccess: true,
+      hostsAgent: true,
+      personShell: false,
+    })
+  })
+
+  // The person's choice to let Operator agents manage the Worker itself.
+  it.each([
+    ['new install (nothing saved)', {}, true],
+    ['saved settings without the key', { language: 'en' }, true],
+    ['turned on', { agentWorkerAccess: true }, true],
+    ['turned off', { agentWorkerAccess: false }, false],
+    ['invalid value', { agentWorkerAccess: 'yes' }, false],
+    ['unreadable settings', 'corrupt', false],
+  ] as const)('Worker setting: %s → %s', (_name, settings, workerAccess) => {
+    expect(resolveGrantControlLevel(local, settings, agentNode).workerAccess).toBe(workerAccess)
   })
 })
 

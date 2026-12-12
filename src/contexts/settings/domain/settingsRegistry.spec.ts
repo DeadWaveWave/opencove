@@ -81,6 +81,7 @@ describe('settings registry', () => {
         'agentExecutablePathOverrideByProvider',
         'agentFullAccess',
         'agentResidentContext',
+        'agentWorkerAccess',
         'archiveSpaceDeleteBranchByDefault',
         'archiveSpaceDeleteWorktreeByDefault',
         'codexReuseRunningAppServer',

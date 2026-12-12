@@ -313,6 +313,53 @@ describe('settings authority', () => {
     expect(stored(store).agentControlLevel).toBe('collaborator')
   })
 
+  it('lets an operator grant turn Worker management off, and only a person turn it on', async () => {
+    const store = memoryStore({ ...DEFAULT_AGENT_SETTINGS })
+    expect(stored(store).agentWorkerAccess).toBe(true)
+    await setSettings(store, operator, { key: 'agentWorkerAccess', value: false })
+    expect(stored(store).agentWorkerAccess).toBe(false)
+    const writes = store.writes
+    // A write of true, a reset to the default and a dry run of either are one refusal.
+    for (const attempt of [
+      () => setSettings(store, operator, { key: 'agentWorkerAccess', value: true }),
+      () => setSettings(store, operator, { key: 'agentWorkerAccess', value: true, dryRun: true }),
+      () =>
+        setSettings(store, operator, {
+          changes: [
+            { key: 'uiFontSize', value: 21 },
+            { key: 'agentWorkerAccess', value: true },
+          ],
+        }),
+      () => resetSetting(store, operator, 'agentWorkerAccess'),
+    ]) {
+      const error = await attempt().then(
+        () => null,
+        (thrown: { toDescriptor: () => { code: string; details: unknown } }) =>
+          thrown.toDescriptor(),
+      )
+      expect(error).toMatchObject({
+        code: 'common.forbidden',
+        details: {
+          reason: 'field_denied',
+          key: 'agentWorkerAccess',
+          requires: 'person',
+          message:
+            'agentWorkerAccess is off, and only a person turns it on: Settings → Agent → Permissions → Agents manage the Worker. Nothing was changed.',
+        },
+      })
+    }
+    expect(store.writes).toBe(writes)
+    expect(stored(store).agentWorkerAccess).toBe(false)
+    expect(stored(store).uiFontSize).toBe(DEFAULT_AGENT_SETTINGS.uiFontSize)
+
+    const result = await setSettings(store, person, { key: 'agentWorkerAccess', value: true })
+    expect(result).toMatchObject({ changed: true, value: true, previous: false })
+    // Already on: an agent's write of the same value changes nothing and is not a refusal.
+    expect(
+      await setSettings(store, operator, { key: 'agentWorkerAccess', value: true }),
+    ).toMatchObject({ changed: false })
+  })
+
   it('lets a person change a key with human sensitivity', async () => {
     const store = memoryStore({ ...DEFAULT_AGENT_SETTINGS })
     const result = await setSettings(store, person, { key: 'agentFullAccess', value: true })

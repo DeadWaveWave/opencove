@@ -12,7 +12,7 @@ desktop or Worker token) is not limited by anything on this page.
 You choose it in **Settings → Agent → Permissions → Agent control**.
 
 - **Operator** (the default) = an agent may do everything a person can do in the app, in any
-  project, except manage [the Worker's own runtime](#what-only-the-operator-level-adds).
+  project. Managing [the Worker itself](#managing-the-worker) has its own switch, on by default.
 - **Collaborator** = an agent:
   - ends or restarts only windows it started, or that an agent it started began (its own
     creation tree);
@@ -139,16 +139,32 @@ the same in the app:
 | Enable a plugin, apply code to an enabled plugin | Settings → Plugins |
 | Type into a terminal a person opened | That window |
 | Agent control level | Settings → Agent → Permissions → Agent control |
+| The Worker itself, while [Agents manage the Worker](#managing-the-worker) is on | Settings → Worker |
 | Full Access Mode | Settings → Agent → Providers → Permissions → Full Access Mode |
 | Every other setting | Its Settings page; `opencove settings get <key>` names it |
 
-One area stays outside every level: the Worker's own runtime (Worker configuration and
-shutdown, Browser Access and web session tickets). The Worker serves those operations to the
-OpenCove app and to a person's own CLI (the Worker token), never to an OpenCove terminal's
-credential or a browser session, so an agent at any level is refused and told where a person
-manages them (Settings → Worker).
-Nothing else is reserved for a person. To keep agents out of everything in this table, choose
+Nothing is reserved for a person. To keep agents out of everything in this table, choose
 Collaborator; an agent at that level cannot raise it.
+
+### Managing the Worker
+
+The Worker's own runtime is six operations: `worker.config.get`, `worker.config.set`,
+`worker.shutdown`, `worker.webAccess.setSettings`, `worker.webAccess.setSecurity` and
+`auth.issueWebSessionTicket`. An Operator-level agent may call them while **Settings → Agent →
+Permissions → Agents manage the Worker** is on (`agentWorkerAccess`, on by default). They have no
+command of their own; an agent calls them through `opencove api call`.
+
+- Turn the switch off to keep the Worker to yourself and stay at Operator for everything else.
+  An agent can turn it off, but only a person turns it on: an agent's `settings set` or
+  `settings reset` of it is refused.
+- `worker.shutdown` stops the Worker, and with it every session on it, the caller's own included.
+- The token saved for a remote Worker is never shown to an agent. `worker.config.get` and a
+  refused `worker.config.set` return `{ "set": true }` in its place.
+- `auth.issueWebSessionTicket` opens a signed-in Web session. That session is not an agent
+  session: the level and this switch do not limit it, and it stays valid for up to eight hours
+  after you lower either. Restart the Worker, or change the Browser Access password, to end the
+  Web sessions that exist. While Browser Access has a password, nobody is issued a ticket.
+- A browser session and the Web UI's own listener never reach these operations.
 
 Two things are the same at every level. Agents never read `secret` settings, and
 Collaborators see `private` ones redacted ([Settings](SETTINGS.md#sensitivity-and-agent-access)).

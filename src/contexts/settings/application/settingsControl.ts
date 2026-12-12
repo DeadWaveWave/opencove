@@ -1,5 +1,6 @@
 import type { AppErrorDescriptor } from '../../../shared/contracts/dto'
 import { createAppError } from '../../../shared/errors/appError'
+import { AGENT_WORKER_ACCESS_PLACE } from '../../../shared/errors/grantTargetRefusal'
 import { normalizeAgentSettings } from '../domain/agentSettings'
 import type { AgentSettings } from '../domain/agentSettings.types'
 import { areNormalizedSettingsValuesEqual, isRecord } from '../domain/settingsNormalization'
@@ -319,6 +320,28 @@ function defaultFor(path: SettingPath): unknown {
   return path.entry === null ? fallback : (fallback as Record<string, unknown>)[path.entry]
 }
 
+/**
+ * An agent may give up managing the Worker; only a person hands it back. Decided on what would be
+ * stored, so a reset to the default is refused like a write of `true`.
+ */
+function refuseWorkerAccessFromGrant(
+  caller: SettingsCaller,
+  current: Record<string, unknown>,
+  next: Record<string, unknown>,
+): void {
+  if (caller.kind !== 'grant' || current.agentWorkerAccess === true || !next.agentWorkerAccess) {
+    return
+  }
+  throw createAppError('common.forbidden', {
+    details: {
+      reason: 'field_denied',
+      key: 'agentWorkerAccess',
+      requires: 'person',
+      message: `agentWorkerAccess is off, and only a person turns it on: ${AGENT_WORKER_ACCESS_PLACE}. Nothing was changed.`,
+    },
+  })
+}
+
 async function commitChanges(
   store: SettingsStateStore,
   caller: SettingsCaller,
@@ -341,6 +364,7 @@ async function commitChanges(
     // would resolve to full access on the next read.
     const next = normalizeAgentSettings(candidate)
     const nextRecord = next as unknown as Record<string, unknown>
+    refuseWorkerAccessFromGrant(caller, current, nextRecord)
     const results = planned.map(change => {
       const value = readSettingPath(nextRecord, change.path)
       if (!change.reset && !areNormalizedSettingsValuesEqual(value, change.value)) {

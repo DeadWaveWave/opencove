@@ -34,6 +34,7 @@ function createProps(): Props {
     onChangeAgentFullAccess: vi.fn(),
     onChangeAgentResidentContext: vi.fn(),
     onChangeAgentControlLevel: vi.fn(),
+    onChangeAgentWorkerAccess: vi.fn(),
     onChangeCodexReuseRunningAppServer: vi.fn(),
     onToggleCustomModelEnabled: vi.fn(),
     onSelectProviderModel: vi.fn(),
@@ -149,6 +150,26 @@ describe('Agent list and provider detail', () => {
     expect(toggle).toHaveAccessibleDescription(
       '复用正在运行的 Codex app-server 时，OpenCove 无法向 Agent 发送提示词，状态跟踪也受限。仅对新启动的 Agent 生效。',
     )
+  })
+
+  it.each([true, false])('shows and changes whether agents manage the Worker (%s)', enabled => {
+    const props = createProps()
+    props.settings = { ...props.settings, agentWorkerAccess: enabled }
+    const { container } = render(<AgentSettingsPage {...props} />)
+    const toggle = screen.getByRole('switch', { name: 'Agents manage the Worker', exact: true })
+    const help = screen.getByTestId('settings-agent-worker-access-help')
+
+    if (enabled) {
+      expect(toggle).toBeChecked()
+    } else {
+      expect(toggle).not.toBeChecked()
+    }
+    expect(toggle).toHaveAccessibleDescription(help.textContent!)
+    expect(container.querySelector('#settings-agent-worker-access')).toContainElement(toggle)
+    expect(help).toHaveTextContent(enabled ? /shut the Worker down/ : /only you can turn it on/)
+    fireEvent.click(screen.getByText('Agents manage the Worker', { selector: 'label' }))
+    expect(props.onChangeAgentWorkerAccess).toHaveBeenCalledExactlyOnceWith(!enabled)
+    expect(props.onChangeAgentControlLevel).not.toHaveBeenCalled()
   })
 
   it.each([false, true])('associates the full access label and help when enabled=%s', enabled => {

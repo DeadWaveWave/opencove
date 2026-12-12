@@ -97,7 +97,7 @@ describe('settings operations', () => {
     expect(list.settings.map(row => row.key)).toEqual(
       expect.arrayContaining(['uiFontSize', 'terminalFontSize', 'terminalFontFamily']),
     )
-    expect(await call(person, 'settings.list', null)).toMatchObject({ total: 79 })
+    expect(await call(person, 'settings.list', null)).toMatchObject({ total: 80 })
     expect(await call(person, 'settings.get', { key: 'uiFontSize' })).toMatchObject({ value: 18 })
     const before = await store.readAppStateRevision()
     const set = await call(person, 'settings.set', { key: 'uiFontSize', value: 20 })

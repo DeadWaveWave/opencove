@@ -99,9 +99,10 @@ Worker process stop（owner bearer only，仅 Worker 进程注册）：
 `worker.shutdown`（`availability: worker-process`）让 Worker 走自己的 disposal 路径（drain、checkpoint
 flush、连接文件与 lock metadata 清理、owner lock 释放），与 `SIGINT` 退出留下的状态一致。它存在的原因是
 Windows 没有协作信号：`SIGTERM` 即 `TerminateProcess`，disposal 不会运行。只有 profile 连接文件里的
-owner bearer 可以调用：HTTP admission 对所有 `worker.*` 要求 private bearer（拒绝 session grant、Web
-cookie session、query token 与 Web listener），session grant policy 对它显式 `deny`，handler 再拒绝任何
-不是 bearer 到达的进程内调用，插件 host 请求面不含它。Desktop main 进程内的 control surface 不注册它；`--managed-runtime` 的 Worker 也不注册它，托管运行时只通过需要 lease 且拒绝活动工作的 `worker.maintenance.stop` 停止。
+owner bearer 可以调用，另外只有一种调用者：Operator 级别、且用户的 `agentWorkerAccess` 设置开启（默认开启）时的
+agent session grant。HTTP admission 对所有 `worker.*` 只放行 private bearer 和 grant policy 已放行的 session
+grant（拒绝 Web cookie session、query token 与 Web listener），handler 再拒绝任何不是这两者到达的进程内调用，
+插件 host 请求面不含它。Desktop main 进程内的 control surface 不注册它；`--managed-runtime` 的 Worker 也不注册它，托管运行时只通过需要 lease 且拒绝活动工作的 `worker.maintenance.stop` 停止。
 Handler 先返回确认，再用 `setImmediate` 请求 disposal，让确认先 flush。`opencove worker stop` 先发送它并
 等待 pid 退出（等待上限由 Worker 自己的 drain/watchdog 常量推导，即 `LOCAL_WORKER_STOP_TIMEOUT_MS`）；只有请求无法送达、被拒绝或超时未退出才回退到信号。`--force` 仍保持原有时限：请求后只等原信号路径的 5 秒，再 `SIGTERM`，再 `SIGKILL`。它不改变 `worker stop` 对启动者归属的检查。
 
@@ -364,9 +365,12 @@ Internal `controlSurface.invoke` without a resolved level uses `collaborator`.
 
 `http/sessionGrantPolicy.ts` derives each rule from class + level + the per-operation constraints
 (launch fields, prompt rules, task identity, `node.create` admission, runtime creation); no row is
-decided by hand. Unknown IDs are denied. Independently of the class table, `worker.*` and `auth.*`
-are always denied, and an `admin`-scoped operation is reachable only as an Operator-level
-`configure` operation. Both HTTP admission and internal `controlSurface.invoke` apply the policy;
+decided by hand. Unknown IDs are denied. The Worker's own runtime (`worker.config.*`,
+`worker.shutdown`, `worker.webAccess.*`, `auth.issueWebSessionTicket`) needs the Operator level and
+the person's `agentWorkerAccess` setting (on by default; a grant may turn it off, never on); the
+HTTP transport admits a grant there only after the policy did, never a Web session or a web-role
+listener, and issues no ticket while Browser Access has a password. An `admin`-scoped operation is
+reachable only as an Operator-level `configure` or `human` operation. Both HTTP admission and internal `controlSurface.invoke` apply the policy;
 constrained checks run after validation and before execution. The read/interact tier remains a
 ceiling, not an authorization heuristic. Use `api ops` and `api schema` inside OpenCove to inspect
 current access; schema fields do not grant permission. `SESSION_GRANT_POLICY_VERSION` is `s2-v1`.
