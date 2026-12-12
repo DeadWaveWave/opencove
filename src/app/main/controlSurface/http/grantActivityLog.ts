@@ -466,7 +466,7 @@ export function grantActivityEntry(input: {
     operationId,
     class: operationClass,
     decision: denied ? 'denied' : 'allowed',
-    ...(denied ? { reason } : { outcome: outcomeOf(result) }),
+    ...(denied ? { reason } : { outcome: outcomeOf(operationId, result) }),
     ...(auth.control ? { level: auth.control.level } : {}),
     ...(isDryRun(input.payload) ? { dryRun: true as const } : {}),
     nodeId: auth.grant.nodeId,
@@ -484,18 +484,29 @@ export function grantActivityEntry(input: {
 
 /**
  * ok / failed. A call that succeeded but reached no window says so: `delivered: false`
- * (canvas.focus) or `accepted: false` (agent.reload). A reload a window took and reported as
- * failed (`completed` and not `ok`) is failed.
+ * (canvas.focus) or, for agent.reload, `accepted: false` (no window took it). A reload a window
+ * took is ok, also while its result has not arrived; one it reported as failed (`completed` and
+ * not `ok`) is failed.
  */
-function outcomeOf(result: { ok: boolean; value?: unknown }): 'ok' | 'failed' | 'not_delivered' {
+function outcomeOf(
+  operationId: string,
+  result: { ok: boolean; value?: unknown },
+): 'ok' | 'failed' | 'not_delivered' {
   if (!result.ok) {
     return 'failed'
   }
   const value = isRecord(result.value) ? result.value : {}
-  if (value.delivered === false || value.accepted === false) {
+  if (value.delivered === false) {
     return 'not_delivered'
   }
-  return value.accepted === true && value.completed === true && value.ok === false ? 'failed' : 'ok'
+  // Only a reload answers with these fields; another result that has them means something else.
+  if (operationId !== 'agent.reload') {
+    return 'ok'
+  }
+  if (value.accepted === false) {
+    return 'not_delivered'
+  }
+  return value.completed === true && value.ok === false ? 'failed' : 'ok'
 }
 
 function changesField(value: unknown): { changes?: GrantActivityChange[] } {

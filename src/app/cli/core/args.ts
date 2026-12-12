@@ -17,7 +17,14 @@ import { extraWords, takePositionalTarget, targetAliases } from './positionalTar
 import { shellWord } from './shellWord'
 import { unknownOptionError } from './optionGuesses'
 import { validateRenderOptions } from './render'
-import { checkWaitBudget, notADuration } from './waitBudget'
+import {
+  checkWaitBudget,
+  durationMs,
+  notADuration,
+  REQUEST_TIMEOUT_RANGE,
+  WAIT_BUDGET_RANGE,
+  waitBudgetGiven,
+} from './waitBudget'
 export const globals: Record<string, OptionSpec> = {
   endpoint: {
     type: 'string',
@@ -469,11 +476,14 @@ async function parseCommandOnce(argv: string[], command: Command, io: CliIo, rea
   if (!values.help) {
     applySelfDefaults(values, command, io.env)
   }
-  // The words of the command itself, not the pass over the global options alone.
+  const typed = commandWords(argv, specs)
+  // The caller's whole command: its words start with the command's path.
   const wholeLine =
-    command.path.length > 0 &&
-    command.path.every((word, index) => commandWords(argv, specs)[index] === word)
-  const partialLine = command.path.length > 0 && !wholeLine
+    command.path.length > 0 && command.path.every((word, index) => typed[index] === word)
+  // run() first parses the global options alone, for a command it has resolved: no word at all.
+  // What that pass cannot answer with the caller's command is left to the command's own parse.
+  const globalPass = command.path.length > 0 && typed.length === 0
+  const deferred = new Set<string>()
   const unread = new Set<string>()
   for (const [key, spec] of Object.entries(specs)) {
     const file = values[`${key}-file`]
@@ -573,30 +583,29 @@ async function parseCommandOnce(argv: string[], command: Command, io: CliIo, rea
         )
       }
       if (spec.type === 'number') {
-        const duration = durationKeys.has(key)
-          ? /^(\d+(?:\.\d+)?)(ms|s|m)$/.exec(String(value))
-          : null
-        const number = duration
-          ? Number(duration[1]) * ({ ms: 1, s: 1000, m: 60000 }[duration[2]] ?? 1)
-          : Number(value)
+        const number = durationKeys.has(key) ? durationMs(String(value)) : Number(value)
         if (!Number.isFinite(number)) {
-          if (partialLine) {
-            // The pass over the global options alone leaves this to the command's own parse,
-            // which can offer the caller's whole command.
-            return Number.NaN
+          if (globalPass && durationKeys.has(key)) {
+            // The command's own parse refuses this value and can offer the caller's command.
+            deferred.add(key)
+            return undefined
           }
-          const line = wholeLine ? argv : []
           if (command.operation === 'agent.prompt' && key === 'timeout') {
-            notADuration(
-              line,
-              key,
-              String(received),
+            usage(
               'The delivery timeout must be a whole number of milliseconds from 1ms to 60s.',
               'For example, use --timeout 15s or --timeout 15000ms.',
             )
           }
           if (durationKeys.has(key)) {
-            notADuration(line, key, String(received))
+            // A range is known for a wait budget and for the request timeout; a command that
+            // checks a range of its own later gets no corrected command.
+            const range =
+              key === 'request-timeout' || !command.options?.timeout
+                ? REQUEST_TIMEOUT_RANGE
+                : waitBudgetGiven(command.path, parsed.values)
+                  ? WAIT_BUDGET_RANGE
+                  : undefined
+            notADuration(wholeLine ? argv : [], key, String(received), range)
           }
           usage(`Invalid number for --${key}`)
         }
@@ -628,6 +637,9 @@ async function parseCommandOnce(argv: string[], command: Command, io: CliIo, rea
       ? (values[key] as unknown[]).map(convert)
       : convert(values[key])
   }
+  for (const key of deferred) {
+    delete values[key]
+  }
   if (
     values.limit !== undefined &&
     (!Number.isSafeInteger(values.limit) || Number(values.limit) < 0)
@@ -653,7 +665,7 @@ async function parseCommandOnce(argv: string[], command: Command, io: CliIo, rea
     usage('Request timeout must be positive')
   }
   // The pass over the global options alone leaves the timeout to the command's own parse.
-  if (values.timeout !== undefined && Number(values.timeout) <= 0 && !partialLine) {
+  if (values.timeout !== undefined && Number(values.timeout) <= 0 && !globalPass) {
     if (command.operation === 'agent.prompt') {
       usage(
         'The delivery timeout must be a whole number of milliseconds from 1ms to 60s.',

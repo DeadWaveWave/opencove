@@ -116,6 +116,54 @@ it.each([
   await expectNextParses(error.next)
 })
 
+it('offers a spelled unit only where the accepted range is known and the value is inside it', async () => {
+  // agent restart checks its own 1s to 10m after parsing, so no command is offered for it.
+  const restart = await refused(['agent', 'restart', 'Helper', '--timeout', '1h'])
+  expect(restart.message).toContain('--timeout 1h is not a duration')
+  expect(restart.next).toBeUndefined()
+  // Without --wait, the --timeout of terminal run is no wait budget.
+  const started = await refused(['terminal', 'run', 'ls', '--space', 'Main', '--timeout', '2min'])
+  expect(started.message).toContain('--timeout 2min is not a duration')
+  expect(started.next).toBeUndefined()
+  // 0.1 seconds is 100ms, under the floor of a wait.
+  const short = await refused(['terminal', 'wait', '--node', 'Tests', '--timeout', '0.1sec'])
+  expect(short.next).toBeUndefined()
+  // The request timeout takes any positive duration, under either spelling.
+  const request = await refused(['node', 'list', '--request-timeout', '2min'])
+  expect(request.next).toEqual(['opencove node list --request-timeout 2m'])
+  const earlier = await refused(['node', 'list', '--timeout', '90sec'])
+  expect(earlier.next).toEqual(['opencove node list --timeout 90s'])
+  await expectNextParses([...request.next, ...earlier.next])
+})
+
+it.each([[[]], [['--wait']]])(
+  'agent prompt %j keeps its delivery timeout message and offers no command',
+  async extra => {
+    const error = await refused([
+      'agent',
+      'prompt',
+      '--node',
+      'Helper',
+      'status?',
+      ...extra,
+      '--timeout',
+      '2min',
+    ])
+    expect(error.message).toBe(
+      'The delivery timeout must be a whole number of milliseconds from 1ms to 60s.',
+    )
+    expect(error.next).toBeUndefined()
+  },
+)
+
+it('refuses a number that is none as before, and a duration that is none before anything else', async () => {
+  expect((await refused(['node', 'list', '--limit', 'abc'])).message).toBe(
+    'Invalid number for --limit',
+  )
+  const both = await refused(['node', 'list', '--timeout', 'abc', '--request-timeout', '5s'])
+  expect(both.message).toContain('--timeout abc is not a duration')
+})
+
 it('a value that is no duration names the forms that work, offering nothing', async () => {
   const error = await refused(['terminal', 'wait', '--node', 'Tests', '--timeout', 'abc'])
   expect(error.message).toBe(
