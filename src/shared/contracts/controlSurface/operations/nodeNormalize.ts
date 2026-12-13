@@ -4,6 +4,9 @@ import { assertInitialPromptText } from '../../../utils/initialPromptValidation'
 import type { CreateNodeInput, ManagedCanvasNodeKind } from '../../dto'
 import { isManagedCanvasNodeKind } from '../../dto/nodeControl'
 import { normalizeSpaceLocator } from './spaceLocator'
+/** The longest `attemptId` a creation takes (the wire schema says the same). */
+const MAX_ATTEMPT_ID_LENGTH = 128
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
@@ -84,9 +87,24 @@ export function normalizeCreatePayload(payload: unknown): CreateNodeInput {
       })
     }
   }
+  const attemptId = payload.attemptId
+  if (attemptId !== undefined) {
+    if (
+      replaces === null ||
+      typeof attemptId !== 'string' ||
+      attemptId.length < 1 ||
+      attemptId.length > MAX_ATTEMPT_ID_LENGTH
+    ) {
+      throw createAppError('common.invalid_input', {
+        debugMessage:
+          'attemptId names one attempt of a replacement: 1 to 128 characters, sent with replaces.',
+      })
+    }
+  }
   return {
     ...(near === undefined ? {} : { near }),
     ...(replaces === null ? {} : { replaces }),
+    ...(typeof attemptId === 'string' ? { attemptId } : {}),
     kind: managedKind(payload.kind),
     space:
       payload.space === null || payload.space === undefined

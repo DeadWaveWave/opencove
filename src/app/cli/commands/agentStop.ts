@@ -13,6 +13,7 @@ import {
   bulkResult,
   kindFilterOptions,
   notChanged,
+  selectionExpectations,
   selectTargets,
   usesKindFilter,
   validateBulkFilter,
@@ -98,11 +99,13 @@ async function executeBulkStop(ctx: CommandContext) {
   let warnings: string[] = []
   let requiresIncludingSelf = false
   if (agents.length) {
-    // One close path, shared with node delete: the Worker checks the whole set, then closes it.
+    // One close path, shared with node delete: the Worker checks the whole set, then closes it,
+    // keeping every agent that no longer matches the selection (a failed row).
     const deleted = (await ctx.invoke('node.delete', {
       nodeIds: agents,
       ...(dryRun ? { dryRun: true } : {}),
       ...(ctx.options['including-self'] ? { includingSelf: true } : {}),
+      ...(await selectionExpectations(ctx, selection, { kind: 'agent' })),
     })) as DeleteNodeResult
     revision = deleted.revision
     warnings = deleted.warnings ?? []

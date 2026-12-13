@@ -430,3 +430,21 @@ it('passes the Worker’s refusal on and says nothing was changed', async () => 
     message: 'Branch "next" already exists. Nothing was changed.',
   })
 })
+
+it('a rename whose answer was lost says only that, never that nothing was changed', async () => {
+  const f = fixture()
+  const original = f.io.fetch!
+  f.io.fetch = async (url, init) => {
+    if (JSON.parse(String(init?.body)).id === 'gitWorktree.renameBranch') {
+      throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } })
+    }
+    return original(url, init)
+  }
+  expect(await run(['worktree', 'rename-branch', '--space', 'Review', 'next'], f.io)).toBe(3)
+  expect(f.error()).toMatchObject({
+    code: 'context.unreachable',
+    details: { outcome: 'unknown' },
+    hint: 'The Worker may have applied this request: read the current state before sending it again.',
+  })
+  expect(f.error().message).not.toContain('Nothing was changed')
+})

@@ -12,6 +12,7 @@ import {
   type NodeControlAppState,
   type NodeControlAppStateStore,
   type NodeControlNode,
+  type NodeControlTerminalRunObserver,
   type NodeControlWorkspace,
 } from './nodeControlState'
 import { resolvePlacement } from './nodeCreatePlacement'
@@ -112,8 +113,14 @@ function placeNode(
 export function planNodeMove(
   state: NodeControlAppState,
   input: MoveNodesInput,
+  observeTerminalRun?: NodeControlTerminalRunObserver,
 ): { state: NodeControlAppState; value: MoveValue } {
-  const { workspace: before, targets, destination, reference } = resolveMoveTargets(state, input)
+  const {
+    workspace: before,
+    targets,
+    destination,
+    reference,
+  } = resolveMoveTargets(state, input, observeTerminalRun)
   const destinationId = destination?.id ?? null
   const placement = input.placement
   const moving = targets.filter(target => placement || target.fromSpaceId !== destinationId)
@@ -269,6 +276,7 @@ export async function moveNodesForNodeControl(options: {
   const preview = planNodeMove(
     requireNodeControlState(await options.store.readAppState()),
     options.input,
+    options.store.observeTerminalRun,
   )
   if (options.input.dryRun || !preview.value.changed) {
     return toMoveResult(preview.value, revision, options.input.dryRun === true)
@@ -277,7 +285,7 @@ export async function moveNodesForNodeControl(options: {
     store: options.store,
     assertActive: options.assertActive,
     plan: state => {
-      const plan = planNodeMove(state, options.input)
+      const plan = planNodeMove(state, options.input, options.store.observeTerminalRun)
       return { ...plan, unchanged: !plan.value.changed }
     },
   })

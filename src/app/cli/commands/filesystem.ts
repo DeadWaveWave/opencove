@@ -12,14 +12,21 @@ function location(name: string, { options: o, positionals }: CommandArgs): strin
   const given = [positionals[0], o.uri as string | undefined].filter(
     (value): value is string => value !== undefined,
   )
+  const what = name === 'ls' ? 'list' : name
   if (given.length !== 1) {
     usage(
       given.length
         ? 'Give the location once: as <path> or as --uri.'
-        : `Missing the path or file:// URI of what to ${name === 'ls' ? 'list' : name}.`,
+        : `Missing the path or file:// URI of what to ${what}.`,
       undefined,
       [`opencove fs ${name} --help`],
     )
+  }
+  // An empty value (an unset shell variable) names nothing: never the working directory.
+  if (given[0] === '') {
+    usage(`The location is empty: give the path or file:// URI of what to ${what}.`, undefined, [
+      `opencove fs ${name} --help`,
+    ])
   }
   return o.mount === undefined ? locationUri(given[0], process.cwd()) : given[0].trim()
 }

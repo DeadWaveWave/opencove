@@ -1,7 +1,10 @@
 import * as z from 'zod'
 import { createAppError } from '../../../../errors/appError'
 import type { DeleteNodeInput } from '../../../dto'
-import { expectedKindsInput, normalizeExpectedKinds } from './nodeExpectedKinds'
+import {
+  nodeTargetExpectationsInput,
+  normalizeNodeTargetExpectations,
+} from './nodeTargetExpectations'
 
 export const NODE_DELETE_MAX_TARGETS = 50
 
@@ -15,7 +18,7 @@ export const nodeDeleteInput = z.strictObject({
     .describe('Nodes to delete together in one write'),
   dryRun: z.boolean().optional().describe('Report what would be deleted without writing'),
   includingSelf: z.boolean().optional().describe("Allow the set to contain the caller's own node"),
-  expectedKinds: expectedKindsInput,
+  ...nodeTargetExpectationsInput,
 })
 
 export function normalizeNodeDeleteInput(wire: z.output<typeof nodeDeleteInput>): DeleteNodeInput {
@@ -34,6 +37,6 @@ export function normalizeNodeDeleteInput(wire: z.output<typeof nodeDeleteInput>)
       : { nodeId }),
     ...(wire.dryRun ? { dryRun: true as const } : {}),
     ...(wire.includingSelf ? { includingSelf: true as const } : {}),
-    ...normalizeExpectedKinds(wire.expectedKinds),
+    ...normalizeNodeTargetExpectations(wire),
   }
 }

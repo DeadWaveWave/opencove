@@ -3,7 +3,10 @@ import { canvasCoordinate } from '../canvasDomain'
 import { createAppError } from '../../../../errors/appError'
 import type { MoveNodesInput } from '../../../dto'
 import { defineOperation } from '../defineOperation'
-import { expectedKindsInput, normalizeExpectedKinds } from './nodeExpectedKinds'
+import {
+  nodeTargetExpectationsInput,
+  normalizeNodeTargetExpectations,
+} from './nodeTargetExpectations'
 
 const nodeId = z.string().trim().min(1).max(256)
 
@@ -42,7 +45,7 @@ export const nodeMoveInput = z.strictObject({
     .optional()
     .describe('Accept explicit coordinates that make sibling Spaces overlap'),
   dryRun: z.boolean().optional().describe('Report the planned result without writing'),
-  expectedKinds: expectedKindsInput,
+  ...nodeTargetExpectationsInput,
 })
 
 export function normalizeNodeMoveInput(wire: z.output<typeof nodeMoveInput>): MoveNodesInput {
@@ -65,7 +68,7 @@ export function normalizeNodeMoveInput(wire: z.output<typeof nodeMoveInput>): Mo
     ...(wire.placement ? { placement: wire.placement } : {}),
     ...(wire.allowOverlap ? { allowOverlap: true } : {}),
     ...(wire.dryRun ? { dryRun: true } : {}),
-    ...normalizeExpectedKinds(wire.expectedKinds),
+    ...normalizeNodeTargetExpectations(wire),
   }
 }
 

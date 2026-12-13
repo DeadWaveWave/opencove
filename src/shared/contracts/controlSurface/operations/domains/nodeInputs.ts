@@ -4,6 +4,7 @@ import { normalizeCreatePayload } from '../nodeNormalize'
 import { createAppError } from '../../../../errors/appError'
 import { AGENT_PROVIDER_IDS } from '../../../dto/agent'
 import { LABEL_COLORS } from '../../../../types/labelColor'
+import { nodeTargetExpectationsInput } from './nodeTargetExpectations'
 
 const optionalText = (description: string) => z.string().describe(description).nullish()
 const priority = z
@@ -96,6 +97,7 @@ const update = {
     .describe("Node label color; 'none' shows no color, null follows the Space color"),
   allowOverlap,
   dryRun: z.boolean().optional().describe('Report the planned result without writing'),
+  ...nodeTargetExpectationsInput,
 }
 export const nodeCreateInput = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -141,6 +143,14 @@ export const nodeCreateInput = z.discriminatedUnion('kind', [
       .optional()
       .describe(
         'The terminal this one takes the place of, as a restart does. Nothing is started when it is gone, or when another terminal already replaced it and still exists',
+      ),
+    attemptId: z
+      .string()
+      .min(1)
+      .max(128)
+      .optional()
+      .describe(
+        'With replaces only: an opaque ID the caller picks once per restart. Asking again with the same ID while both terminals exist starts nothing and answers with the terminal the first request started (repeated: true)',
       ),
     data: z
       .strictObject({

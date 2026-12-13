@@ -61,22 +61,26 @@ const WINDOWS_ABSOLUTE = /^([a-z]:[\\/]|\\\\)/i
  * A location as the Worker's file operations take it: a URI unchanged; an absolute path, in its own
  * flavour (a Windows CLI may drive a POSIX Worker and back), as a percent-encoded file URI; a
  * relative path resolved against the CLI's working directory first. `~` is the shell's job.
+ *
+ * A path is taken as written, spaces at either end included: "draft.txt " and "draft.txt" name two
+ * files, and a write to one must never land on the other. A URI holds no raw space (one in a name
+ * is %20), so a space at its ends is not part of it.
  */
 export function locationUri(
   value: string,
   cwd: string,
   paths: Pick<typeof path, 'resolve' | 'sep'> = path,
 ): string {
-  const given = value.trim()
-  if (SCHEME.test(given)) {
-    return given
+  const uri = value.trim()
+  if (SCHEME.test(uri)) {
+    return uri
   }
-  if (WINDOWS_ABSOLUTE.test(given)) {
-    return pathToFileURL(given, { windows: true }).href
+  if (WINDOWS_ABSOLUTE.test(value)) {
+    return pathToFileURL(value, { windows: true }).href
   }
-  if (given.startsWith('/')) {
-    return pathToFileURL(given, { windows: false }).href
+  if (value.startsWith('/')) {
+    return pathToFileURL(value, { windows: false }).href
   }
   const windows = paths.sep === '\\'
-  return pathToFileURL(paths.resolve(cwd, given), { windows }).href
+  return pathToFileURL(paths.resolve(cwd, value), { windows }).href
 }

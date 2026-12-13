@@ -146,7 +146,14 @@ it('stops the agents the caller started in one close and reports each linked tas
   const f = fixture()
   expect(await run(['agent', 'stop', '--spawned-by', '@self', '--all'], f.io)).toBe(0)
   expect(f.sent('node.list')[0]).toMatchObject({ kind: 'agent', spawnedByNodeId: who.nodeId })
-  expect(f.sent('node.delete')).toEqual([{ nodeIds: ['node-aaaaaa1', 'node-bbbbbb2'] }])
+  // The close keeps what the filter selected: agents of the caller's Space.
+  expect(f.sent('node.delete')).toEqual([
+    {
+      nodeIds: ['node-aaaaaa1', 'node-bbbbbb2'],
+      expectedKinds: ['agent'],
+      expectedSpaceIds: [space.id],
+    },
+  ])
   expect(JSON.parse(f.out())).toMatchObject({
     changed: 2,
     failed: 0,
@@ -195,7 +202,7 @@ it('agent stop with several targets refuses a terminal as a failed row', async (
   expect(
     await run(['agent', 'stop', '--node', 'node-cccccc3', '--node', 'node-ddddd04'], f.io),
   ).toBe(1)
-  expect(f.sent('node.delete')).toEqual([{ nodeIds: ['node-cccccc3'] }])
+  expect(f.sent('node.delete')).toEqual([{ nodeIds: ['node-cccccc3'], expectedKinds: ['agent'] }])
   expect(JSON.parse(f.out()).results[1]).toMatchObject({
     target: 'node-ddddd04',
     ok: false,
@@ -229,7 +236,7 @@ it('agent stop with several --node and --dry-run keeps the set shape', async () 
     ),
   ).toBe(0)
   expect(f.sent('node.delete')).toEqual([
-    { nodeIds: ['node-bbbbbb2', 'node-cccccc3'], dryRun: true },
+    { nodeIds: ['node-bbbbbb2', 'node-cccccc3'], dryRun: true, expectedKinds: ['agent'] },
   ])
   expect(JSON.parse(f.out())).toMatchObject({ dryRun: true, changed: 2 })
 })

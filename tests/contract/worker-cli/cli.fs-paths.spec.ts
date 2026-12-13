@@ -1,4 +1,4 @@
-import { rm, writeFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -35,5 +35,33 @@ test('fs commands take a path from the working directory; the grant rules see th
     } finally {
       await rm(outside, { force: true })
     }
+  })
+})
+
+test('a path names its file by every character: a name that ends in a space is another file', async () => {
+  test.skip(process.platform === 'win32', 'Windows drops a space at the end of a file name')
+  await withAgentRequest({}, async ({ worker, cli }) => {
+    const draft = join(worker.workspace, 'draft.txt')
+    await writeFile(draft, 'Original')
+
+    const written = await cli.run(['fs', 'write', 'draft.txt ', '--content', 'New draft'])
+    expect(written.status, written.stderr).toBe(0)
+    expect(written.json()).toEqual({ uri: pathToFileURL(`${draft} `).href, bytes: 9 })
+    expect(await readFile(draft, 'utf8')).toBe('Original')
+    expect(await readFile(`${draft} `, 'utf8')).toBe('New draft')
+
+    // Each name reads its own file back.
+    const spaced = await cli.run(['fs', 'read', 'draft.txt '])
+    expect(spaced.status, spaced.stderr).toBe(0)
+    expect(spaced.json().content).toBe('New draft')
+    const plain = await cli.run(['fs', 'read', 'draft.txt'])
+    expect(plain.status, plain.stderr).toBe(0)
+    expect(plain.json().content).toBe('Original')
+
+    // An empty location names nothing: never the working directory.
+    const empty = await cli.run(['fs', 'write', '', '--content', 'x'])
+    expect(empty.status).toBe(2)
+    expect(empty.error().message).toContain('The location is empty')
+    expect(await readFile(draft, 'utf8')).toBe('Original')
   })
 })

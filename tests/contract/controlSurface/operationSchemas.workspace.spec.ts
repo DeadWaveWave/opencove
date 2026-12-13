@@ -8,11 +8,36 @@ import type { ControlSurface } from '../../../src/app/main/controlSurface/contro
 
 const documented: Record<string, [string[], string[]]> = {
   'canvas.focus': [['target'], ['target']],
-  'node.delete': [['nodeId', 'nodeIds', 'dryRun', 'includingSelf', 'expectedKinds'], []],
+  'node.delete': [
+    [
+      'nodeId',
+      'nodeIds',
+      'dryRun',
+      'includingSelf',
+      'expectedKinds',
+      'expectedState',
+      'expectedTitles',
+      'expectedSpaceIds',
+    ],
+    [],
+  ],
   'node.get': [['nodeId'], ['nodeId']],
   'node.list': [['space', 'projectId', 'kind', 'spawnedByNodeId'], []],
   'node.update': [
-    ['kind', 'nodeId', 'title', 'frame', 'data', 'allowOverlap', 'labelColorOverride', 'dryRun'],
+    [
+      'kind',
+      'nodeId',
+      'title',
+      'frame',
+      'data',
+      'allowOverlap',
+      'labelColorOverride',
+      'dryRun',
+      'expectedKinds',
+      'expectedState',
+      'expectedTitles',
+      'expectedSpaceIds',
+    ],
     ['kind', 'nodeId'],
   ],
   'project.list': [[], []],

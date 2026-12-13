@@ -1,13 +1,15 @@
-import type {
-  CanvasNodeDetailDto,
-  GetNodeResult,
-  ManagedCanvasNodeKind,
-  UpdateNodeResult,
+import {
+  READABLE_CANVAS_NODE_KINDS,
+  type CanvasNodeDetailDto,
+  type GetNodeResult,
+  type ManagedCanvasNodeKind,
+  type UpdateNodeResult,
 } from '../../../shared/contracts/dto/nodeControl'
 import { defineCommand, type Command, type CommandContext } from '../core/command'
 import { thingName } from '../core/dryRun'
 import { CliError } from '../core/errors'
 import { shellWord } from '../core/shellWord'
+import { namedKindError } from './bulkSelection'
 import { mutateNode } from './nodeMutation'
 import { nodeCreateFilesystemCommands } from './nodeCreateFilesystem'
 import { nodeCommands, stringOption } from './nodes'
@@ -113,6 +115,12 @@ async function copyNode(ctx: CommandContext) {
   const { node: source } = (await ctx.invoke('node.get', {
     nodeId: ctx.options.node,
   })) as GetNodeResult
+  // --kind is the kind the caller meant ("note copy Report"): a node of another kind that has
+  // the name is the answer, never the thing copied.
+  const anotherKind = namedKindError(ctx.options, source)
+  if (anotherKind) {
+    throw anotherKind
+  }
   const kind = source.kind as CopiedKind
   if (!Object.hasOwn(COPIED, kind)) {
     refuse(source)
@@ -180,6 +188,13 @@ export const nodeCopyCommand = defineCommand({
   quietIdPath: 'node.id',
   options: {
     node: stringOption('Node ID', true),
+    kind: {
+      type: 'string',
+      valueName: 'kind',
+      choices: READABLE_CANVAS_NODE_KINDS,
+      targetKind: true,
+      description: 'Copy it only if it is of this kind',
+    },
     // A single-target command's --space only scopes the --node lookup: the destination is --to.
     to: {
       type: 'string',

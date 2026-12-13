@@ -24,6 +24,12 @@ export interface OptionSpec {
   normalize?: (value: string) => string
   conflicts?: string[]
   fileVariant?: true
+  /**
+   * This --kind is the kind of the node(s) the command acts on: a filter beside --all, a check
+   * beside --node. An answer to a command named after a kind ("notes delete Report") carries it.
+   * A --kind that means something else (the new kind of "node convert") never gets that value.
+   */
+  targetKind?: true
 }
 export interface PositionalSpec {
   name: string

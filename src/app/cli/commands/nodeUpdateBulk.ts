@@ -13,10 +13,12 @@ import {
   namedKindError,
   notChanged,
   optionWords,
+  selectionExpectations,
   selectTargets,
   usesFilter,
   validateBulkFilter,
   type BulkRow,
+  type SelectionExpectations,
 } from './bulkSelection'
 import { quotedText } from '../core/visibleText'
 import { frameNotice } from './nodeFrame'
@@ -83,6 +85,7 @@ async function updateOne(
   nodeId: string,
   dryRun: boolean,
   progress: BulkProgress,
+  expected: SelectionExpectations,
 ): Promise<{ row: BulkRow; result?: UpdateNodeResult }> {
   const o = ctx.options
   const failed = (error: unknown, node?: BulkRow['node']) => ({
@@ -137,6 +140,8 @@ async function updateOne(
       ...(o.pinned !== undefined ? { data: { pinned: o.pinned === true } } : {}),
       // A dry run asks the Worker, so each row is what the real run would do (guard included).
       ...(dryRun ? { dryRun: true } : {}),
+      // The Worker refuses a node that no longer matches the selection when it writes.
+      ...expected,
     })) as UpdateNodeResult
     if (!dryRun) {
       progress.commit()
@@ -168,6 +173,8 @@ const frameKeys = ['x', 'y', 'width', 'height'] as const
 export async function executeBulkUpdate(ctx: CommandContext) {
   const dryRun = ctx.options['dry-run'] === true
   const { ids, selection } = await selectTargets(ctx, 'update')
+  // Its --title would be a new title, never a filter: it is not part of the selection.
+  const expected = ids.length ? await selectionExpectations(ctx, selection, { title: false }) : {}
   const progress = new BulkProgress(notChanged('node.update_not_sent'))
   const rows: BulkRow[] = []
   const warnings: string[] = []
@@ -178,7 +185,7 @@ export async function executeBulkUpdate(ctx: CommandContext) {
       continue
     }
     // eslint-disable-next-line no-await-in-loop -- One write per target, in order.
-    const { row, result } = await updateOne(ctx, id, dryRun, progress)
+    const { row, result } = await updateOne(ctx, id, dryRun, progress, expected)
     rows.push(row)
     revision = result?.revision ?? revision
     warnings.push(...(result?.warnings ?? []))

@@ -18,6 +18,7 @@ import {
   requireNodeControlState,
   type NodeControlAppStateStore,
   type NodeControlNode,
+  type NodeControlWorkspace,
 } from './nodeControlState'
 import { resolveNodeCreationTarget, type ResolvedNodeCreationTarget } from './nodeCreationTarget'
 import type { TerminalPtyGeometry } from '../../../../shared/contracts/dto'
@@ -214,7 +215,16 @@ export async function createNodeForNodeControl(options: {
   const replaces = options.input.replaces
   if (replaces !== undefined) {
     // Before anything is launched: the creation that replaces a terminal is the only one.
-    assertReplaceable(resolved.workspace, replaces, options.replacements)
+    const earlier = assertReplaceable(
+      resolved.workspace,
+      replaces,
+      options.replacements,
+      options.input.attemptId,
+    )
+    if (earlier !== null) {
+      // The same attempt asked again: it started its terminal already; nothing starts now.
+      return await repeatedReplacement(options.store, resolved.workspace, earlier, plannedRevision)
+    }
   }
   const taskNodeId = createData.kind === 'agent' ? createData.taskNodeId : undefined
   if (taskNodeId !== undefined) {
@@ -355,11 +365,50 @@ export async function createNodeForNodeControl(options: {
         planned: { revision: plannedRevision, placement },
       })
       if (replaces !== undefined) {
-        options.replacements?.record(resolved.workspace.id, replaces, canvasNodeId)
+        options.replacements?.record(
+          resolved.workspace.id,
+          replaces,
+          canvasNodeId,
+          options.input.attemptId,
+        )
       }
       return committed
     } catch (error) {
       return cleanupFailedNodeCreation(options.store, options.runtime, node, error)
     }
+  }
+}
+
+/**
+ * The answer to a replacement asked again with the same attempt: the terminal that attempt
+ * started, as node.create reports a node, marked `repeated`. Nothing was placed or pushed now.
+ */
+async function repeatedReplacement(
+  store: NodeControlAppStateStore,
+  workspace: NodeControlWorkspace,
+  nodeId: string,
+  revision: number,
+): Promise<CreateNodeResult> {
+  const node = workspace.nodes.find(candidate => candidate.id === nodeId)
+  if (!node) {
+    // liveReplacement only answers with a node that exists in this workspace.
+    throw createAppError('persistence.invalid_state', {
+      debugMessage: 'The recorded replacement is not in the project. Nothing was started.',
+    })
+  }
+  const spaceId = workspace.spaces.find(space => space.nodeIds.includes(nodeId))?.id ?? null
+  const detail = toCanvasNodeDetail({
+    node,
+    workspace,
+    spaceId,
+    observeTerminalRun: store.observeTerminalRun,
+  })
+  return {
+    revision,
+    projectId: workspace.id,
+    spaceId,
+    node: (await projectNodeLineages(store, [detail]))[0],
+    pushed: [],
+    repeated: true,
   }
 }

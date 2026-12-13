@@ -12,6 +12,7 @@ import type {
 import { normalizeSpaceLocator } from './spaceLocator'
 import { isManagedCanvasNodeKind } from '../../dto/nodeControl'
 import { isLabelColor } from '../../../types/labelColor'
+import { normalizeNodeTargetExpectations } from './domains/nodeTargetExpectations'
 const isManagedNodeKind = isManagedCanvasNodeKind
 
 function isReadableNodeKind(value: unknown): value is ReadableCanvasNodeKind {
@@ -121,6 +122,10 @@ export function normalizeUpdatePayload(payload: unknown): UpdateNodeInput {
       : {}),
     ...(payload.allowOverlap === true ? { allowOverlap: true } : {}),
     ...(payload.dryRun === true ? { dryRun: true } : {}),
+    // Validated by the operation's schema before this runs.
+    ...normalizeNodeTargetExpectations(
+      payload as Parameters<typeof normalizeNodeTargetExpectations>[0],
+    ),
   }
 }
 

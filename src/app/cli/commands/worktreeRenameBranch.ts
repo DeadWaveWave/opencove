@@ -3,6 +3,7 @@ import type { GetSpaceResult, ListGitBranchesResult } from '../../../shared/cont
 import { defineCommand, type CommandContext } from '../core/command'
 import { CliError, usage, withMessage } from '../core/errors'
 import { shellWord } from '../core/shellWord'
+import { outcomeUnknown } from '../core/transport'
 import { quotedText } from '../core/visibleText'
 import { declaredOutput } from './declaredOutput'
 import { stringOption } from './nodes'
@@ -49,7 +50,12 @@ async function rename(ctx: CommandContext, place: SpaceGitPlace, from: string, t
       })
     }
   } catch (error) {
-    if (error instanceof CliError && !error.message.endsWith(NOTHING_CHANGED)) {
+    // A lost answer says nothing about the rename: it may have happened, so no claim is added.
+    if (
+      error instanceof CliError &&
+      !outcomeUnknown(error) &&
+      !error.message.endsWith(NOTHING_CHANGED)
+    ) {
       // The Worker reports Git's refusal as a stringified Error ("Error: Branch … already exists").
       const reason = error.message.replace(/^Error:\s*/, '').replace(/\.?\s*$/, '.')
       throw withMessage(error, `${reason} ${NOTHING_CHANGED}`)

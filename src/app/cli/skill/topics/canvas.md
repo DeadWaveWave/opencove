@@ -78,7 +78,9 @@ repeated `--node`, or a filter (`--kind`, `--state`, `--title`, `--spawned-by`) 
 `--all`. A filter covers your current Space (the root canvas when you are outside every Space)
 unless `--space`, `--project` or `--root-canvas`. With `--node`, `--kind` is a check: nothing
 changes unless the node is of that kind. Preview with `--dry-run`. The result has `changed` and `failed` counts and one row per node in
-`results`; exit 1 if any row failed. Several nodes share only `--color`, `--width`, `--height`
+`results`; exit 1 if any row failed. A filtered write never touches a node that stopped matching
+after it was listed (moved to another Space, reopened, renamed, converted): it is kept and
+reported with a `reason` (`unexpected_state`, …). List again and decide. Several nodes share only `--color`, `--width`, `--height`
 and `--pinned`. States are listed by `opencove help selectors`.
 
 ```sh

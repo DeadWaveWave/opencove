@@ -1,10 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import type {
   CanvasNodeDetailDto,
   CanvasNodeSummaryDto,
   CanvasNodeDetailDataDto,
   CanvasNodeFrameDto,
   CreateNodeInput,
-  CreateNodeResult,
   DeleteNodeResult,
   ListNodesResult,
   TerminalRunDto,
@@ -17,8 +17,16 @@ import { defineCommand, type CommandContext } from '../core/command'
 import { CliError, usage, withMessage } from '../core/errors'
 import { requireWorkerOperation } from '../core/operationDiscovery'
 import { commandLine } from '../core/shellWord'
+import { outcomeUnknown } from '../core/transport'
 import { declaredOutput } from './declaredOutput'
 import { stopAndSettle } from './terminalStopBulk'
+import {
+  createReplacement,
+  readTerminalsFirst,
+  startedNothing,
+  terminalsAround,
+  unknownCreation,
+} from './terminalRestartCreate'
 import {
   DEFAULT_TERMINAL_WAIT_MS,
   asTerminalNode,
@@ -279,20 +287,7 @@ async function supersededError(
     undefined,
     { reason: 'old_terminal_gone', replacedNodeId: old.id, ...(now ? { nodeId: now.id } : {}) },
     undefined,
-    [
-      now
-        ? commandLine('opencove', 'terminal', 'get', '--node', now.id)
-        : old.spaceId
-          ? commandLine('opencove', 'terminal', 'list', '--space', old.spaceId)
-          : commandLine(
-              'opencove',
-              'terminal',
-              'list',
-              '--root-canvas',
-              '--project',
-              old.projectId,
-            ),
-    ],
+    [now ? commandLine('opencove', 'terminal', 'get', '--node', now.id) : terminalsAround(old)],
   )
 }
 
@@ -308,11 +303,11 @@ function alreadyReplacedBy(error: CliError): string | undefined {
  * Another restart of the same terminal got there first: its terminal already runs the command,
  * and the Worker refused this one before starting anything. The command ran once.
  */
-function restartUnderWay(old: TerminalNode, by: string): CliError {
+function restartUnderWay(old: TerminalNode, by: string, unanswered: number): CliError {
   return new CliError(
     'terminal.restart_superseded',
     1,
-    `Terminal ${old.id} is already being restarted: terminal ${by} was started in its place and runs ${JSON.stringify(old.terminal.command)}; this restart started nothing.`,
+    `Terminal ${old.id} is already being restarted: terminal ${by} was started in its place and runs ${JSON.stringify(old.terminal.command)}; ${startedNothing(unanswered)}.`,
     `If ${old.id} is still there once that restart has ended, it was left incomplete: delete ${old.id}.`,
     { reason: 'restart_under_way', replacedNodeId: old.id, nodeId: by },
     undefined,
@@ -336,10 +331,14 @@ async function loseRace(
     await ctx.invoke('node.delete', { nodeId: created.id }, { timeoutMs: 20_000 })
   } catch (error) {
     const cause = error instanceof CliError ? ` (${error.code}: ${error.message})` : ''
+    // A lost answer says nothing about whether the removal happened.
+    const removal = outcomeUnknown(error)
+      ? 'no answer came on whether removing it worked'
+      : 'removing it failed'
     return new CliError(
       'terminal.restart_superseded',
       1,
-      `Terminal ${old.id} is gone and terminal ${holder.id} in its Space has its title ${JSON.stringify(old.title)} and runs the same command; this restart's terminal ${created.id} also runs ${JSON.stringify(old.terminal.command)}: removing it failed${cause}.`,
+      `Terminal ${old.id} is gone and terminal ${holder.id} in its Space has its title ${JSON.stringify(old.title)} and runs the same command; this restart's terminal ${created.id} also runs ${JSON.stringify(old.terminal.command)}: ${removal}${cause}.`,
       undefined,
       { reason: 'old_terminal_gone', replacedNodeId: old.id, nodeId: created.id, duplicate: true },
       undefined,
@@ -357,13 +356,15 @@ async function loseRace(
 /**
  * Step b: the same command, shell, profile and title as the old terminal, placed next to it.
  * `replaces` makes the Worker the judge of which restart this is: it starts nothing when another
- * terminal already took the old one's place.
+ * terminal already took the old one's place. `attemptId` is this restart's own: asked again with
+ * it, the Worker answers with the terminal this restart started instead of starting another.
  */
-export function restartCreateInput(old: TerminalNode): CreateNodeInput {
+function restartCreateInput(old: TerminalNode, attemptId: string): CreateNodeInput {
   return {
     kind: 'terminal',
     near: { nodeId: old.id, target: 'reference-container' },
     replaces: old.id,
+    attemptId,
     title: old.title,
     data: {
       shell: old.terminal.shell ?? null,
@@ -388,6 +389,49 @@ function runAgainCommand(old: TerminalNode): string {
     old.title,
     ...(shell ? ['--shell', shell] : []),
     ...(profile ? ['--profile', profile] : []),
+  )
+}
+
+/**
+ * Why step b started no terminal of this restart, or that it is not known. Only a Worker's own
+ * refusal, with every request of this restart answered, says that nothing was started and
+ * offers to run the command again.
+ */
+async function creationFailure(
+  ctx: CommandContext,
+  old: TerminalNode,
+  error: unknown,
+  unanswered: number,
+  wasRunning: boolean,
+): Promise<unknown> {
+  if (!(error instanceof CliError)) {
+    return error
+  }
+  if (outcomeUnknown(error)) {
+    return unknownCreation(error, old, wasRunning)
+  }
+  const replacedBy = alreadyReplacedBy(error)
+  if (replacedBy) {
+    return restartUnderWay(old, replacedBy, unanswered)
+  }
+  if (!(await oldStillThere(ctx, old))) {
+    return await supersededError(ctx, old, startedNothing(unanswered))
+  }
+  const oldState = `The old terminal ${old.id} was ${wasRunning ? 'stopped and is ' : ''}still there`
+  if (unanswered > 0) {
+    // The Worker refused the request asked again; an earlier one of it got no answer.
+    return withMessage(
+      error,
+      `${error.message} ${oldState}; an earlier request of this restart got no answer, so it is not known whether it started a terminal.`,
+      readTerminalsFirst(old),
+      [terminalsAround(old)],
+    )
+  }
+  return withMessage(
+    error,
+    `${error.message} ${oldState}; no new terminal was started.`,
+    undefined,
+    [runAgainCommand(old)],
   )
 }
 
@@ -453,33 +497,15 @@ async function restart(ctx: CommandContext) {
   const wasRunning = old.terminal.state === 'running' && !!old.terminal.sessionId
   const ended = wasRunning ? await stopAndSettle(ctx, old, false) : old
   const replaced = replacedFacts(ended, await outputTail(ctx, ended))
-  let created: TerminalNode
-  let pushed: CreateNodeResult['pushed'] = []
   const warnings: string[] = []
-  try {
-    const result = (await ctx.invoke('node.create', restartCreateInput(old), {
-      timeoutMs: 20_000,
-    })) as CreateNodeResult
-    created = asTerminalNode(result.node)
-    pushed = result.pushed ?? []
-    warnings.push(...(result.warnings ?? []))
-  } catch (error) {
-    if (!(error instanceof CliError)) {
-      throw error
-    }
-    const replacedBy = alreadyReplacedBy(error)
-    if (replacedBy) {
-      throw restartUnderWay(old, replacedBy)
-    }
-    throw (await oldStillThere(ctx, old))
-      ? withMessage(
-          error,
-          `${error.message} The old terminal ${old.id} was ${wasRunning ? 'stopped and is ' : ''}still there; no new terminal was started.`,
-          undefined,
-          [runAgainCommand(old)],
-        )
-      : await supersededError(ctx, old, 'this restart started nothing')
+  // One attempt per restart: a creation asked again after a lost answer is the same request.
+  const creation = await createReplacement(ctx, restartCreateInput(old, randomUUID()))
+  if (!creation.ok) {
+    throw await creationFailure(ctx, old, creation.error, creation.unanswered, wasRunning)
   }
+  const created = asTerminalNode(creation.result.node)
+  const pushed = creation.result.pushed ?? []
+  warnings.push(...(creation.result.warnings ?? []))
   let removedMeanwhile = false
   try {
     const deleted = (await ctx.invoke(
@@ -500,10 +526,14 @@ async function restart(ctx: CommandContext) {
       removedMeanwhile = true
       warnings.push('old_removed_meanwhile')
     } else if (await oldStillThere(ctx, old)) {
+      // A lost answer: the delete may still be applied, so it is not called failed.
+      const notDeleted = outcomeUnknown(error)
+        ? `no answer came on whether the old terminal ${old.id} was deleted${cause ? ` (${cause.code}: ${cause.message})` : ''}: it was still there when read again, and the new one keeps running`
+        : `the old terminal ${old.id} was not deleted${cause ? ` (${cause.code}: ${cause.message})` : ''}: both exist and the new one keeps running`
       throw new CliError(
         'terminal.restart_incomplete',
         1,
-        `Started ${created.id}, but the old terminal ${old.id} was not deleted${cause ? ` (${cause.code}: ${cause.message})` : ''}: both exist and the new one keeps running.`,
+        `Started ${created.id}, but ${notDeleted}.`,
         undefined,
         {
           reason: 'old_not_deleted',

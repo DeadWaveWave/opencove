@@ -19,6 +19,7 @@ with the CLI and works offline. Replace example titles and IDs with real ones.
   misspelled read (`opencove ls`) runs the command it means and says so on stderr; a misspelled
   write never runs: `next` holds the real one. When a write's target is only a near match or lies
   outside where you looked, `next` reads it first, then previews your command on it.
+- A failed write with `details.outcome: "unknown"` may have been applied: read the state first.
 - A command takes `--dry-run` only where its help lists it (`opencove help dry-run`): it reports
   `dryRun: true` and writes nothing. There is no undo: a write returns what it replaced or removed (`previous`, deleted `data`).
 

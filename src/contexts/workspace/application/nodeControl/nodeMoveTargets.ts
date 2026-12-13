@@ -4,10 +4,11 @@ import type {
   NodeControlAppState,
   NodeControlNode,
   NodeControlSpace,
+  NodeControlTerminalRunObserver,
   NodeControlWorkspace,
 } from './nodeControlState'
-import { findNodeForNodeControl, isManagedNodeKind } from './nodeDtos'
-import { assertExpectedKind } from './nodeExpectedKind'
+import { findNodeForNodeControl, isManagedNodeKind, toCanvasNodeSummary } from './nodeDtos'
+import { assertNodeTargetMatches } from './nodeTargetExpectations'
 
 export type MoveTarget = { node: NodeControlNode; fromSpaceId: string | null }
 
@@ -24,6 +25,8 @@ const quote = (value: string) => JSON.stringify(value)
 export function resolveMoveTargets(
   state: NodeControlAppState,
   input: MoveNodesInput,
+  /** Reads a terminal's run for its state, as node list does; absent, terminals read unknown. */
+  observeTerminalRun?: NodeControlTerminalRunObserver,
 ): ResolvedMoveTargets {
   const targets = [...new Set(input.nodeIds)].map(nodeId => {
     const found = findNodeForNodeControl(state.workspaces, nodeId)
@@ -33,8 +36,17 @@ export function resolveMoveTargets(
         details: { nodeId },
       })
     }
-    // Part of the pure plan, so every compare-and-set replay checks the snapshot it writes on.
-    assertExpectedKind(found.node, input.expectedKinds)
+    // Part of the plan, so every compare-and-set replay checks the snapshot it writes on: still
+    // the kind, Space, state and title the caller selected it by.
+    assertNodeTargetMatches(
+      toCanvasNodeSummary({
+        node: found.node,
+        workspace: found.workspace,
+        spaceId: found.spaceId,
+        observeTerminalRun,
+      }),
+      input,
+    )
     return found
   })
   const workspace = targets[0].workspace

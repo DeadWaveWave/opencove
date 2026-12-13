@@ -6,6 +6,7 @@ import type { TerminalRuntimeKind } from './terminal'
 import type { WebsiteWindowSessionMode } from './websiteWindow'
 import type { LabelColor } from '../../types/labelColor'
 import type { PushedBystander } from './workspaceBootstrap'
+import type { NodeTargetExpectations } from './nodeTargetMatch'
 
 /** Kinds node.create and node.update accept; the one list every validator reads. */
 export const MANAGED_CANVAS_NODE_KINDS = [
@@ -234,6 +235,13 @@ export interface CreateNodeInput {
    * when that terminal is gone, or when another terminal already replaced it and still exists.
    */
   replaces?: string
+  /**
+   * With `replaces` only: an opaque ID (1–128 characters) the caller picks once per restart. A
+   * creation asked again with the same ID, while the old terminal and its replacement both exist,
+   * starts nothing and answers with the replacement (`repeated: true`): a caller whose answer was
+   * lost learns what its own request did. Another or no ID is refused as `already_replaced`.
+   */
+  attemptId?: string
 }
 
 /** Automatic placement could not avoid a new sibling-Space overlap. */
@@ -271,9 +279,18 @@ export interface CreateNodeResult {
   /** Present with `near`: where the node landed relative to its anchor. */
   placement?: NodeNearPlacement
   warnings?: NodeLayoutWarningDto[]
+  /**
+   * The same `attemptId` was asked again: nothing was started now, `node` is the terminal the
+   * earlier request of that attempt started (no placement, nothing pushed).
+   */
+  repeated?: true
 }
 
-export interface UpdateNodeInput {
+/**
+ * `NodeTargetExpectations`: checked on the snapshot the update writes on (each attempt); a node
+ * that no longer matches is refused (`node.unsupported_operation`) and nothing is changed.
+ */
+export interface UpdateNodeInput extends NodeTargetExpectations {
   kind: UpdatableCanvasNodeKind
   nodeId: string
   title?: string | null
@@ -323,19 +340,19 @@ export type MoveNodesPlacement =
   | { kind: 'near'; nodeId: string }
   | { kind: 'at'; x: number; y: number }
 
-export interface MoveNodesInput {
+/**
+ * `NodeTargetExpectations`: every target must still match in the snapshot the move plans on,
+ * re-checked on every replay; one that does not refuses the whole move
+ * (`node.unsupported_operation`, `details.reason: "unexpected_kind" | "unexpected_space" |
+ * "unexpected_state" | "unexpected_title"`). Nothing is moved.
+ */
+export interface MoveNodesInput extends NodeTargetExpectations {
   nodeIds: string[]
   /** Omitted only with near placement: the reference's own container. */
   to?: MoveNodesDestination
   placement?: MoveNodesPlacement
   allowOverlap?: boolean
   dryRun?: boolean
-  /**
-   * 1–N distinct kinds every target must have in the snapshot the move plans on, re-checked on
-   * every replay: a caller that read the kinds earlier is refused (`node.unsupported_operation`,
-   * `details.reason: "unexpected_kind"`) when a node was converted since. Nothing is moved.
-   */
-  expectedKinds?: ReadableCanvasNodeKind[]
 }
 
 export interface MovedNodeDto {
@@ -369,7 +386,14 @@ export interface MovedSpaceDto {
   to: CanvasNodeFrameDto | null
 }
 
-export interface DeleteNodeInput {
+/**
+ * `NodeTargetExpectations`: every target must still match in the snapshot the delete plans and
+ * writes on, so a node changed after the caller selected it is never removed. A target that does
+ * not fails (`node.unsupported_operation`, `reason: "unexpected_kind" | "unexpected_space" |
+ * "unexpected_state" | "unexpected_title"`): the single-node form changes nothing, the
+ * several-node form reports a failed row and removes the other targets.
+ */
+export interface DeleteNodeInput extends NodeTargetExpectations {
   /** One node (the original form). */
   nodeId?: string
   /** 1–50 nodes removed in one write. */
@@ -378,13 +402,6 @@ export interface DeleteNodeInput {
   dryRun?: true
   /** Allow the set to contain the caller's own node. */
   includingSelf?: true
-  /**
-   * 1–N distinct kinds every target must have in the snapshot the delete plans and writes on, so
-   * a node converted after the caller read it is never removed. A target of another kind fails
-   * (`node.unsupported_operation`, `reason: "unexpected_kind"`): the single-node form changes
-   * nothing, the several-node form reports a failed row and removes the other targets.
-   */
-  expectedKinds?: ReadableCanvasNodeKind[]
 }
 
 /** What a delete removes (or would remove, in a dry run). */

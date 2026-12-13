@@ -27,9 +27,26 @@ it('fs write takes a relative path and reports the URI it wrote', async () => {
   expect(JSON.parse(f.out())).toEqual({ uri: here('notes.txt'), bytes: 5 })
 })
 
+it.each([['draft.txt '], [' draft.txt'], ['notes/draft.txt  ']])(
+  'fs write %j writes the file of that name, not the name without its spaces',
+  async name => {
+    const f = identityFixture(false)
+    f.values['filesystem.writeFileText'] = null
+    expect(await run(['fs', 'write', name, '--content', 'New draft'], f.io)).toBe(0)
+    const sent = f.requests.at(-1)
+    expect(sent).toMatchObject({ id: 'filesystem.writeFileText', payload: { uri: here(name) } })
+    expect(sent!.payload.uri).not.toBe(here(name.trim()))
+    expect(decodeURIComponent(String(sent!.payload.uri))).toContain(name)
+    expect(JSON.parse(f.out())).toEqual({ uri: here(name), bytes: 9 })
+  },
+)
+
 it.each([
   [['fs', 'read'], 'Missing the path'],
   [['fs', 'read', 'a.txt', '--uri', 'file:///repo/a.txt'], 'once'],
+  [['fs', 'write', '', '--content', 'x'], 'The location is empty'],
+  [['fs', 'ls', ''], 'The location is empty'],
+  [['fs', 'read', '--uri', ''], 'The location is empty'],
 ])('%j is a usage error before IO', async (argv, message) => {
   const f = identityFixture(false)
   expect(await run(argv, f.io)).toBe(2)

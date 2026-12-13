@@ -67,6 +67,8 @@ it('selects by --kind and --state in the chosen project before deleting', async 
       nodeIds: ['node-aaaaaa1', 'node-cccccc3'],
       includingSelf: true,
       expectedKinds: ['terminal'],
+      // The whole project was selected: no Space is asserted.
+      expectedState: 'exited',
     },
   ])
 })

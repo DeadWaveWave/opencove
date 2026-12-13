@@ -672,7 +672,7 @@ it.each([
   [['space', 'resize', 'X', '--width', '800'], ['opencove space update --space X --width 800']],
   [['note', 'set', 'X', 'hello'], ['opencove note update --node X --text hello']],
   [['node', 'clone', 'X'], ['opencove node copy --node X']],
-  [['note', 'duplicate', 'X'], ['opencove node copy --node X']],
+  [['note', 'duplicate', 'X'], ['opencove node copy --node X --kind note']],
   // "cat" on something that prints is its output, not its state.
   [['terminal', 'cat', 'Shell'], ['opencove terminal read --node Shell']],
   [['terminal', 'logs', 'Shell'], ['opencove terminal read --node Shell']],

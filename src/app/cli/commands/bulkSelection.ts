@@ -11,6 +11,7 @@ import { commandLine } from '../core/shellWord'
 import { kindWithArticle } from '../core/kindWording'
 import { wrongKindError } from '../core/wrongKind'
 import { workerTakesNewInputs } from '../core/wireFeatures'
+import { nodeTargetChangedPresentation } from '../../../shared/errors/nodeTargetChangedError'
 import { optionWord, previewWords, setOption } from '../core/wordEdits'
 import {
   filterByState,
@@ -20,6 +21,7 @@ import {
 } from './nodeState'
 import {
   filterByTitle,
+  isProjectScope,
   nodeListScope,
   projectSelector,
   titleFilterOption,
@@ -53,6 +55,7 @@ export function bulkFilterOptions(
       type: 'string',
       multiple: true,
       valueName: 'kind',
+      targetKind: true,
       // "terminal,agent" is two kinds; each must be one this verb takes.
       normalize: value => kindList([value], kinds).join(','),
       description: `${verb[0].toUpperCase()}${verb.slice(1)} only these kinds (a,b; needs --all)`,
@@ -110,17 +113,55 @@ export function usesFilter(o: Record<string, unknown>, { title = true } = {}): b
   )
 }
 
+/** The precondition fields a write sends (NodeTargetExpectations on the wire). */
+export interface SelectionExpectations {
+  expectedKinds?: string[]
+  expectedState?: string
+  expectedTitles?: string[]
+  expectedSpaceIds?: (string | null)[]
+}
+
 /**
- * The kinds the caller named, as the write's own precondition: the Worker changes only nodes
- * that still are of one of them when it commits, whatever happened since they were read. A
- * Worker that predates the precondition is sent the write without it: the kinds were checked
+ * What the caller selected with, as the write's own precondition: the Worker changes only nodes
+ * that still match it when it commits, whatever happened since they were read. Named nodes
+ * (--node) carry the kinds the caller named. A filter carries its kinds, --state and --title, and,
+ * when it looked in one Space or on the root canvas (not the whole project), the Spaces its nodes
+ * were in. `kind`: the kind a one-kind verb (agent stop, terminal stop) implies. `title: false`:
+ * the verb's own --title is the new title, never a filter (node update).
+ *
+ * A Worker that predates the precondition is sent the write without it: the selection was checked
  * when the nodes were read, which is all an older Worker ever had.
  */
-export async function expectedKindsInput(
+export async function selectionExpectations(
   ctx: Pick<CommandContext, 'options' | 'invoke'>,
-): Promise<{ expectedKinds?: string[] }> {
-  const kinds = filterKinds(ctx.options)
-  return kinds.length && (await workerTakesNewInputs(ctx.invoke)) ? { expectedKinds: kinds } : {}
+  selection?: Pick<BulkSelection, 'scope' | 'nodes'>,
+  { kind, title = true }: { kind?: string; title?: boolean } = {},
+): Promise<SelectionExpectations> {
+  const o = ctx.options
+  const kinds = kind ? [kind] : filterKinds(o)
+  const expected: SelectionExpectations = {
+    ...(kinds.length ? { expectedKinds: kinds } : {}),
+    ...(selection ? filterExpectations(o, selection, title) : {}),
+  }
+  return Object.keys(expected).length && (await workerTakesNewInputs(ctx.invoke)) ? expected : {}
+}
+
+function filterExpectations(
+  o: Record<string, unknown>,
+  selection: Pick<BulkSelection, 'scope' | 'nodes'>,
+  titleFilters: boolean,
+): SelectionExpectations {
+  // A project-wide filter selects wherever the nodes are: a node moved inside it still matches.
+  const spaceIds = isProjectScope(selection.scope)
+    ? []
+    : [...new Set(selection.nodes.map(node => node.spaceId))]
+  return {
+    ...(o.state !== undefined ? { expectedState: String(o.state) } : {}),
+    ...(titleFilters && o.title !== undefined
+      ? { expectedTitles: [o.title].flat().map(String) }
+      : {}),
+    ...(spaceIds.length ? { expectedSpaceIds: spaceIds } : {}),
+  }
 }
 
 /** Where the caller said to look, in their own words: kept in every `next` command. */
@@ -336,7 +377,8 @@ export interface BulkRow {
   ok: boolean
   changed: boolean
   node?: { id: string; kind: string; title: string }
-  error?: { code: string; message: string }
+  /** `reason`: why a target that changed after it was selected was kept (unexpected_state, …). */
+  error?: { code: string; message: string; reason?: string }
   [field: string]: unknown
 }
 
@@ -360,9 +402,12 @@ const ROW_EXIT_CODES = new WeakMap<object, number>()
 const PER_TARGET_EXIT_CODES = [1, 2, 6]
 
 function rowErrorOf(error: unknown): RowError {
+  // A target the Worker kept because it changed after it was selected says which way, as the
+  // Worker's own rows do.
+  const changed = error instanceof CliError ? nodeTargetChangedPresentation(error) : undefined
   const row =
     error instanceof CliError
-      ? { code: error.code, message: error.message }
+      ? { code: error.code, ...(changed ? { reason: changed.reason } : {}), message: error.message }
       : {
           code: 'common.unexpected',
           message: error instanceof Error ? error.message : String(error),

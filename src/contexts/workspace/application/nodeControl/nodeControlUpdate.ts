@@ -14,7 +14,8 @@ import {
   type NodeControlNode,
   type NodeControlWorkspace,
 } from './nodeControlState'
-import { findNodeForNodeControl, toCanvasNodeDetail } from './nodeDtos'
+import { findNodeForNodeControl, toCanvasNodeDetail, toCanvasNodeSummary } from './nodeDtos'
+import { assertNodeTargetMatches } from './nodeTargetExpectations'
 import { previousNodeFields } from './nodeUpdatePrevious'
 import { clampFrameSize, normalizeUpdateNodeData, pinsGivenTitle } from './nodeDataFactory'
 import { growNodeCreationSpaces } from './nodeCreateSpaceGrowth'
@@ -36,6 +37,11 @@ export async function updateNodeForNodeControl(options: {
     if (!matched) {
       throw createAppError('node.not_found')
     }
+    // On each attempt's snapshot: still the kind, Space, state and title the caller selected it by.
+    assertNodeTargetMatches(
+      toCanvasNodeSummary({ ...matched, observeTerminalRun: options.store.observeTerminalRun }),
+      options.input,
+    )
     if (matched.node.kind !== options.input.kind) {
       throw createAppError('common.invalid_input', {
         debugMessage: 'node.update kind does not match target node.',

@@ -127,7 +127,10 @@ repeated `--node`, or a filter (`--kind`, `--state`, `--title`, `--spawned-by`) 
 with `--all`. A filter only narrows: the set stays in your current Space until you name
 another with `--space` or the whole project with `--project`. With `--node`, `--kind` is a
 check, not a filter: `node delete`, `node move` and `node update` change nothing unless every
-named node is of that kind, and the Worker checks it again when it writes. A set result is `{changed, failed, dryRun, results: [...]}` and exits 1 when
+named node is of that kind, and the Worker checks it again when it writes. The filter form sends
+what it selected with (the kinds, `--state`, `--title`, and the Space it looked in unless
+`--project`): the Worker writes only the nodes that still match when it commits and reports the
+others as failed rows, so a node moved, reopened or renamed after it was listed is kept. A set result is `{changed, failed, dryRun, results: [...]}` and exits 1 when
 any row failed. `node move` and `agent stop` take at most 50 targets. A set update shares
 only `--color`, `--width`, `--height` and `--pinned`.
 
@@ -287,7 +290,9 @@ agent sees only its own project's entries.
 
 **fs / mount / endpoint.** File access through approved roots and mounts, remote Worker
 endpoints. `fs read|write|stat|ls` take a path (`opencove fs ls src`; relative to the CLI's working
-directory) or a `file://` URI; with `--mount` only the URI inside the mount is accepted. [Installation](INSTALLATION.md), [Connection and identity](CONNECTION.md).
+directory) or a `file://` URI; with `--mount` only the URI inside the mount is accepted. A path is
+used exactly as written, spaces at either end included (`'draft.txt '` is not `draft.txt`); an
+empty location is a usage error. [Installation](INSTALLATION.md), [Connection and identity](CONNECTION.md).
 
 **events.** Resumable read-only NDJSON observations: consume `stream.ready`, save each
 record's cursor, resume with `--cursor-file` or `--after`; `stream.gap` ends the stream.

@@ -1,4 +1,5 @@
 import type { CanvasNodeSummaryDto } from '../../../shared/contracts/dto/nodeControl'
+import { nodeState } from '../../../shared/contracts/dto/nodeTargetMatch'
 import { usage } from '../core/errors'
 import { workerLacksTerminalRuns } from './terminalRun'
 
@@ -48,16 +49,8 @@ export function validateStateFilter(kind: unknown, state: unknown): void {
   }
 }
 
-const STATE_READERS: Partial<Record<string, (node: CanvasNodeSummaryDto) => string | null>> = {
-  terminal: node => node.terminal?.state ?? 'unknown',
-  agent: node => node.status ?? null,
-  task: node => node.data?.status ?? null,
-}
-
-/** A node's state in the --state vocabulary of its kind; null for kinds without one. */
-export function nodeState(node: CanvasNodeSummaryDto): string | null {
-  return STATE_READERS[node.kind]?.(node) ?? null
-}
+/** A node's state in the --state vocabulary of its kind: the Worker's write check reads the same. */
+export { nodeState }
 
 /** Kinds whose state comes from a Worker run record that an older Worker does not send. */
 const RUN_RECORD_PRESENT: Partial<Record<string, (node: CanvasNodeSummaryDto) => boolean>> = {

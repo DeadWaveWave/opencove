@@ -432,18 +432,22 @@ function nextLines(
     })
 }
 
-/** The node kind a word names: a noun `node create` makes ("note", "terminal"). */
+/**
+ * The node kind a word names: a noun `node create` makes, in the singular or the plural ("note",
+ * "terminals"). The plural names the same kind, so both get the same answer.
+ */
 function kindNoun(commands: readonly Command[], word: string | undefined): string | undefined {
-  return word !== undefined && commands.some(c => c.path.join(' ') === `node create ${word}`)
-    ? word
-    : undefined
+  return commands
+    .filter(c => c.path.length === 3 && c.path[0] === 'node' && c.path[1] === 'create')
+    .map(c => c.path[2])
+    .find(kind => word !== undefined && (word === kind || word === pluralOf(kind)))
 }
 
 /**
- * The caller said which kind ("note rename Report", "terminal close --all"): every node command
- * that takes --kind carries it. Beside a named node it asserts the kind, so a node of another
- * kind with that name is refused instead of changed; beside a filter it keeps the set to that
- * kind. A --kind the caller wrote themselves is left as it is.
+ * The caller said which kind ("note rename Report", "terminals close --all"): every node command
+ * whose --kind is the kind of its target carries it. Beside a named node it asserts the kind, so
+ * a node of another kind with that name is refused instead of changed; beside a filter it keeps
+ * the set to that kind. A --kind the caller wrote themselves is left as it is.
  */
 function ofKind(
   commands: readonly Command[],
@@ -455,11 +459,8 @@ function ofKind(
   if (!kind || loose.options.kind) {
     return targets
   }
-  // The commands that name their nodes one way (--node, or a --kind filter confirmed by --all).
-  const selects = (path: readonly string[]) => {
-    const options = targetOf(commands, path)?.options
-    return path[0] === 'node' && Boolean(options?.node && options.kind && options.all)
-  }
+  const selects = (path: readonly string[]) =>
+    path[0] === 'node' && targetOf(commands, path)?.options?.kind?.targetKind === true
   return targets.map(target =>
     selects(target.path) && !target.fixed?.includes('--kind')
       ? { ...target, fixed: [...(target.fixed ?? []), '--kind', kind] }

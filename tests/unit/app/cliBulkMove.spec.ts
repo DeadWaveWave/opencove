@@ -49,6 +49,7 @@ it('moves every note of the caller Space in one write and reports the scope', as
       nodeIds: ['node-aaaaaa1', 'node-bbbbbb2'],
       to: { kind: 'space', spaceId: review.id },
       expectedKinds: ['note'],
+      expectedSpaceIds: [space.id],
     },
   ])
   expect(JSON.parse(f.out())).toMatchObject({

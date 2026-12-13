@@ -116,7 +116,7 @@ describe('an unknown command named after a node kind keeps that kind', () => {
       ],
     },
     {
-      // node convert names one node and takes no --kind: it does not get the flag.
+      // The --kind of node convert is the new kind, not the kind of its target: it is left out.
       argv: ['note', 'convert', 'Spec'],
       next: ['opencove node convert --node Spec'],
     },

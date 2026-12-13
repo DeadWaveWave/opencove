@@ -136,8 +136,24 @@ it('a dry run asks the Worker for each row and counts only the nodes that would 
     ),
   ).toBe(0)
   expect(f.sent('node.update')).toEqual([
-    { kind: 'task', nodeId: 'node-aaaaaa1', labelColorOverride: 'red', dryRun: true },
-    { kind: 'task', nodeId: 'node-cccccc3', labelColorOverride: 'red', dryRun: true },
+    {
+      kind: 'task',
+      nodeId: 'node-aaaaaa1',
+      labelColorOverride: 'red',
+      dryRun: true,
+      expectedKinds: ['task'],
+      expectedState: 'todo',
+      expectedSpaceIds: [space.id],
+    },
+    {
+      kind: 'task',
+      nodeId: 'node-cccccc3',
+      labelColorOverride: 'red',
+      dryRun: true,
+      expectedKinds: ['task'],
+      expectedState: 'todo',
+      expectedSpaceIds: [space.id],
+    },
   ])
   expect(JSON.parse(f.out())).toMatchObject({
     changed: 1,

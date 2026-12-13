@@ -47,7 +47,7 @@ after a move to another Space in the same project. It preserves history and
 receives exit 4 with `reason: not_current_holder` and current holder details; an Operator-level
 grant may release any holder's task.
 
-`task done`, `task todo` and `node update --status …` change the status and leave the link: status is shared content anyone who can edit the canvas may change, the link is who holds the task. When the new status is not `doing` and an agent still holds the task, stderr says so and names the command that ends the link (`opencove task release --task <id> --status <status>`); `-q` and previews print nothing extra.
+`task done`, `task update --status …` and `node update --status …` change the status and leave the link: status is shared content anyone who can edit the canvas may change, the link is who holds the task. When the new status is not `doing` and an agent still holds the task, stderr says so and names the command that ends the link (`opencove task release --task <id> --status <status>`); `-q` and previews print nothing extra.
 
 `opencove agent stop <agent>` is closing the agent's window: its process ends, and a linked task
 in `doing` goes back to `todo` (any other status stays). The result's `task` is

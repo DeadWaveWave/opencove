@@ -26,6 +26,7 @@ it.each([
   { kind: 'agent', data: { prompt: 'hi', provider: 'codex', model: null } },
   { kind: 'agent', data: { taskNodeId: 'task', agentFullAccess: false } },
   { kind: 'terminal', data: { shell: null, command: 'pwd', profileId: null } },
+  { kind: 'terminal', replaces: 'old', attemptId: 'restart-1', data: { command: 'pwd' } },
 ])('accepts caller create payload %j', input => {
   expect(
     create.input.safeParse({
@@ -49,6 +50,9 @@ it.each([
     data: { taskNodeId },
   })),
   { kind: 'terminal', data: { command: 1 } },
+  { kind: 'terminal', replaces: 'old', attemptId: '' },
+  { kind: 'terminal', replaces: 'old', attemptId: 'x'.repeat(129) },
+  { kind: 'note', attemptId: 'restart-1' },
   { kind: 'note', title: 1 },
   { kind: 'note', projectId: 1 },
   { kind: 'note', frame: { x: '1' } },

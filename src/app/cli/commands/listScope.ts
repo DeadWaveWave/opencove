@@ -9,6 +9,7 @@ import type {
   CanvasNodeSummaryDto,
   ListNodesResult,
 } from '../../../shared/contracts/dto/nodeControl'
+import { titleMatches } from '../../../shared/contracts/dto/nodeTargetMatch'
 
 /** Where a list or filtered bulk command looked: one Space, the root canvas, or the whole project. */
 export interface ListScope {
@@ -98,8 +99,9 @@ export function filterByTitle<T extends { title?: string | null }>(
   if (titles === undefined) {
     return nodes
   }
-  const wanted = new Set([titles].flat().map(title => String(title).toLocaleLowerCase()))
-  return nodes.filter(node => wanted.has((node.title ?? '').toLocaleLowerCase()))
+  // The Worker's write check compares titles the same way (titleMatches).
+  const wanted = [titles].flat().map(String)
+  return nodes.filter(node => titleMatches(node.title, wanted))
 }
 
 export const titleFilterOption = {

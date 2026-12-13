@@ -8,7 +8,7 @@ import {
   assertNamedKinds,
   bulkFilterOptions,
   elsewhereNext,
-  expectedKindsInput,
+  selectionExpectations,
   FILTER_KEYS,
   optionWords,
   selectTargets,
@@ -194,14 +194,11 @@ export const nodeMoveCommand = defineCommand({
     }
   },
   async execute(ctx) {
-    // The kinds the caller named go with the write: the Worker moves only nodes that still are.
-    const input = {
-      ...(ctx.input as Record<string, unknown>),
-      ...(await expectedKindsInput(ctx)),
-    }
+    const input = ctx.input as Record<string, unknown>
     if (ctx.options.node !== undefined) {
       await assertNamedKinds(ctx, [ctx.options.node].flat().map(String))
-      return await ctx.invoke('node.move', input)
+      // The kinds the caller named go with the write: the Worker moves only nodes that still are.
+      return await ctx.invoke('node.move', { ...input, ...(await selectionExpectations(ctx)) })
     }
     const { ids, selection } = await selectTargets(ctx, 'move', { rootCanvasScope: false })
     const { scope, elsewhere } = selection!
@@ -222,7 +219,13 @@ export const nodeMoveCommand = defineCommand({
         'Narrow the filter with --state, --title or --spawned-by, or move them in groups with --node.',
       )
     }
-    const moved = (await ctx.invoke('node.move', { ...input, nodeIds: ids })) as object
+    // What the caller selected with goes with the write: the Worker moves only nodes that still
+    // match it (kind, Space, state, title), or nothing.
+    const moved = (await ctx.invoke('node.move', {
+      ...input,
+      nodeIds: ids,
+      ...(await selectionExpectations(ctx, selection)),
+    })) as object
     return {
       ...moved,
       scope,

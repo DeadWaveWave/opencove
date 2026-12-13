@@ -21,6 +21,35 @@ it.each([
   expect(locationUri(value, '/work', path.posix)).toBe(uri)
 })
 
+// A path names its file by every character: a space at either end is part of the name.
+it.each([
+  ['draft.txt ', 'file:///work/draft.txt%20'],
+  [' draft.txt', 'file:///work/%20draft.txt'],
+  ['notes/draft.txt  ', 'file:///work/notes/draft.txt%20%20'],
+  ['/repo/draft.txt ', 'file:///repo/draft.txt%20'],
+  [' ', 'file:///work/%20'],
+])('keeps the spaces at the ends of a path: %j', (value, uri) => {
+  expect(locationUri(value, '/work', path.posix)).toBe(uri)
+  expect(locationUri(value, '/work', path.posix)).not.toBe(
+    locationUri(value.trim(), '/work', path.posix),
+  )
+})
+
+it('keeps a trailing space in a Windows path', () => {
+  expect(locationUri('C:\\repo\\draft.txt ', '/work', path.posix)).toBe(
+    'file:///C:/repo/draft.txt%20',
+  )
+})
+
+// A URI holds no raw space: one in a name is written %20, so one at its ends is not part of it.
+it.each([
+  [' file:///repo/a.txt', 'file:///repo/a.txt'],
+  ['file:///repo/a.txt ', 'file:///repo/a.txt'],
+  ['file:///repo/a.txt%20', 'file:///repo/a.txt%20'],
+])('reads a URI without the spaces around it: %j', (value, uri) => {
+  expect(locationUri(value, '/work', path.posix)).toBe(uri)
+})
+
 it.each([
   ['C:\\Users\\dev\\a b.txt', 'file:///C:/Users/dev/a%20b.txt'],
   ['\\\\server\\share\\a b.txt', 'file://server/share/a%20b.txt'],

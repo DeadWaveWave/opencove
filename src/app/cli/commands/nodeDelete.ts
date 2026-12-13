@@ -8,7 +8,6 @@ import { usage } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
 import {
   assertNamedKinds,
-  expectedKindsInput,
   BulkProgress,
   bulkExitCode,
   bulkFilterOptions,
@@ -16,6 +15,7 @@ import {
   elsewhereNext,
   FILTER_KEYS,
   selectFiltered,
+  selectionExpectations,
   usesFilter,
   validateBulkFilter,
 } from './bulkSelection'
@@ -251,9 +251,9 @@ export const nodeDeleteCommand = defineCommand({
       await assertNamedKinds(ctx, ids)
     }
     const unique = [...new Set(ids)]
-    // The kinds the caller named go with every request: a node converted since it was read or
-    // listed is refused by the Worker, in the write itself.
-    const expected = await expectedKindsInput(ctx)
+    // What the caller selected with goes with every request: a node converted, moved to another
+    // Space, renamed or changed state since it was listed is refused by the Worker, in the write.
+    const expected = await selectionExpectations(ctx, selection)
     if (o.node !== undefined && unique.length === 1) {
       // The single-node form keeps its original result fields (nodeId, runtimeCleanup, …).
       return await ctx.invoke('node.delete', {

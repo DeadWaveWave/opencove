@@ -62,8 +62,8 @@ Nothing was changed.` (with ` in shell "<shell>"` after the command when a shell
 mounts (`mount list`), or null when the Worker does not say; when it differs from `replaced.cwd`,
 `warnings` holds `cwd_changes` and the sentence ends `…, in "<cwd>" (it ran in "<old cwd>")`.
 
-A step that fails is told, never rolled back by guessing: a failed stop tries nothing else; a failed
-create says the old terminal is still there (stopped) and `next` is the `terminal run … --near`
+A step that fails is told, never rolled back by guessing: a failed stop tries nothing else; a create
+the Worker refused says the old terminal is still there (stopped) and `next` is the `terminal run … --near`
 command, unless the old terminal is gone by then: that is `terminal.restart_superseded`, exit 1,
 naming the terminal that holds its place if there is one (another terminal in its Space with its
 title and recorded command, whoever started it; `next`: `terminal get` on it, else `terminal list`
@@ -76,6 +76,21 @@ exists: if it is gone (the reply was lost), the restart goes on; if it is still 
 `terminal.restart_incomplete`, naming both IDs, `next` = `node delete --node <old id>`, the new
 terminal running. A move refused by the layout guard keeps the new terminal where it was placed,
 with `warnings: ["kept_near"]`.
+
+When the answer to the creation is lost (a timeout, a reset connection, an unreadable response: the
+error carries `details.outcome: "unknown"`), the Worker may have started the command. Each restart
+sends one `attemptId` with `replaces`, so it asks again with the same input, up to two more times
+after a short pause: the Worker answers with the terminal the first request started (`repeated:
+true`, nothing is started again) or creates it now if the first request never arrived, and the
+restart goes on as usual. When no answer comes at all, it exits with the transport error's code and
+exit code, says that the Worker did not answer whether it started the new terminal that takes the
+old one's place (and that the old terminal was stopped, when it was), keeps
+`details.outcome: "unknown"`, and `next` is the `terminal list` of the Space (or of the root
+canvas), never `terminal run`: read the terminals before running the command again. An interrupt
+(Ctrl-C, exit 130) after the creation was sent is the same unknown outcome, and the creation is
+not asked again. Once an answer was lost, no later message of that restart says that it started
+nothing. A lost answer to the delete of the old terminal is not called a failed delete: the
+restart reads the old terminal again and says that no answer came on whether it was deleted.
 
 Single-terminal results share one shape:
 `{node: {id, title, projectId, spaceId}, sessionId, state, exitCode, startedAt, endedAt, command}`.

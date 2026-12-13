@@ -74,6 +74,9 @@ options. `node update <kind>` keeps working unchanged. With `--node`, `--kind` i
 is changed unless every named node is of that kind (`node.unsupported_operation`, `"Spec" is a task,
 not a note. Nothing was changed.`). `node.update` carries the kind, so the Worker refuses a node
 that was converted since; among several nodes that one is a failed row and the others are written.
+The filter form also sends what it selected with (see [Selection kept until the
+write](#selection-kept-until-the-write)): a node that no longer matches is refused
+(`Note "Draft A" is in another Space now. Nothing was changed.`) and is that target's failed row.
 
 `node.update` returns `{changed, dryRun?, revision, node, previous?, warnings?}`. `previous` holds
 what was replaced: only the fields the write changed (`title`, `frame`, `labelColor` (`null` =
@@ -230,7 +233,9 @@ Task creation keeps these result fields even without `--frame`.
 { "nodeIds": ["node-123"],                 // 1–50 nodes, all in one project
   "to": { "kind": "space", "spaceId": "space-456" } | { "kind": "root" },
   "placement": { "kind": "near", "nodeId": "node-789" } | { "kind": "at", "x": 0, "y": 0 },
-  "allowOverlap": true, "dryRun": true }     // all optional except nodeIds and to
+  "allowOverlap": true, "dryRun": true,      // all optional except nodeIds and to
+  "expectedKinds": ["note"], "expectedState": "done", "expectedTitles": ["Draft A"],
+  "expectedSpaceIds": ["space-123", null] }  // optional: what the caller selected by
 ```
 
 - `to` may be omitted only with near placement: the destination is the reference's own container.
@@ -250,6 +255,10 @@ Task creation keeps these result fields even without `--frame`.
 - A task that is `doing` or linked to a running agent is refused (`node.unsupported_operation`), as
   on the canvas. Agents and terminals keep their session; like a canvas drop, their expected
   directory becomes the destination's directory.
+- Every target must still match the `expected…` fields on the snapshot the move writes on
+  (re-checked on every replay); one that does not refuses the whole move with
+  `node.unsupported_operation` and nothing moves (see [Selection kept until the
+  write](#selection-kept-until-the-write)).
 - Already in the destination with no placement: success with `changed: false` and no write.
   `dryRun` returns the planned result and writes nothing. Otherwise the request is one CAS write.
 - Result: `{changed, dryRun, revision, projectId, spaceId, nodes: [{id, kind, title, fromSpaceId,
@@ -257,7 +266,7 @@ Task creation keeps these result fields even without `--frame`.
   run lists what it would push).
 
 The CLI `node move` requires the operation in the Worker catalog (older Worker: exit 5 before any
-write). `--to` takes a Space selector, `--root-canvas` the root canvas, `--node` repeats. A named node cannot be combined with the filters `--state`, `--all`, `--title` and `--spawned-by` (`Cannot use --node and --title together`); with `--node`, `--kind` is a check: nothing moves unless every named node is of that kind (`node.unsupported_operation`, `"Plan" is a task, not a note. Nothing was changed.`). `--near` names a node in the destination: it is looked up in `--to` (in the whole project when only `--near` is given), never in `--space`, which says where the nodes to move are. `--space` without a destination is refused, and the corrected command in `next` (`--to` in its place, `--project` kept) is a preview, since it looks the nodes up without `--space`. The kinds the caller named travel with the request as `expectedKinds`, so a node converted between the lookup and the write is refused by the Worker and nothing moves.
+write). `--to` takes a Space selector, `--root-canvas` the root canvas, `--node` repeats. A named node cannot be combined with the filters `--state`, `--all`, `--title` and `--spawned-by` (`Cannot use --node and --title together`); with `--node`, `--kind` is a check: nothing moves unless every named node is of that kind (`node.unsupported_operation`, `"Plan" is a task, not a note. Nothing was changed.`). `--near` names a node in the destination: it is looked up in `--to` (in the whole project when only `--near` is given), never in `--space`, which says where the nodes to move are. `--space` without a destination is refused, and the corrected command in `next` (`--to` in its place, `--project` kept) is a preview, since it looks the nodes up without `--space`. The kinds the caller named travel with the request as `expectedKinds`, so a node converted between the lookup and the write is refused by the Worker and nothing moves; the filter form also sends its `--state`, `--title` and the Space it looked in.
 
 ## Deleting nodes (`node.delete`)
 
@@ -265,7 +274,9 @@ write). `--to` takes a Space selector, `--root-canvas` the root canvas, `--node`
 
 ```jsonc
 { "nodeIds": ["node-123", "node-456"],   // or the original { "nodeId": "node-123" }
-  "dryRun": true, "includingSelf": true } // both optional
+  "dryRun": true, "includingSelf": true,  // both optional
+  "expectedKinds": ["task"], "expectedState": "done", "expectedTitles": ["Fix login"],
+  "expectedSpaceIds": ["space-123"] }     // optional: what the caller selected by
 ```
 
 - Relations are cleaned by the shared planner `planNodeRemoval`
@@ -278,6 +289,11 @@ write). `--to` takes a Space selector, `--root-canvas` the root canvas, `--node`
   nothing is stopped.
 - Unknown IDs in `nodeIds` are per-target failures (`ok: false`, `error.code: "node.not_found"`);
   the others are still deleted. The single `nodeId` form keeps failing with `node.not_found`.
+- A target that no longer matches the `expected…` fields on the snapshot the delete writes on is a
+  failed row (`ok: false`, `error: {code: "node.unsupported_operation", reason, message}`, for
+  example `Task "Fix login" is todo now, not done. It was not deleted.`); the others are deleted.
+  The single `nodeId` form refuses and changes nothing. See [Selection kept until the
+  write](#selection-kept-until-the-write).
 - A set containing the session grant's own node is refused with `common.invalid_input`
   (`details.reason: "including_self_required"`) and nothing changes, unless `includingSelf`.
 - `dryRun` writes nothing and reports `requiresIncludingSelf`.
@@ -302,8 +318,43 @@ the whole project) unless `--space`, `--project` or `--root-canvas`
 is given (a filter never widens it: `--spawned-by` selects within that scope), and `elsewhere > 0`
 adds the same command for the whole project to `next`, always as `--project "@self" --dry-run` (also when the caller ran without a preview; for `node move` the suggestion keeps `--root-canvas`, the destination). Rows already committed are always printed; after a failure the rest are `…_not_sent` rows,
 and the exit code is the first failed row's own. Matches are written 50
-per request; self-protection is checked across all batches before the first write. With `--node`, `--kind` is an assertion: nothing is deleted unless every named node is of that kind (`node.unsupported_operation`, for example `"Fix login" is a task, not a note. Nothing was changed.`, with `next` `node list --kind …` and `node get --node …`). The kinds named with `--kind` are sent as `expectedKinds`, so the Worker refuses a node that was converted after the CLI read it. The kind shortcuts (`note rm`, `task rm`, `terminal rm`, …) carry their kind, so `note rm Report` never deletes a task named Report; the guesses that land on `node update`, `node move` and `node delete` (`note rename`, `note move`, `terminal close --all`) carry it the same way. Exit 1 when any
+per request; self-protection is checked across all batches before the first write. With `--node`, `--kind` is an assertion: nothing is deleted unless every named node is of that kind (`node.unsupported_operation`, for example `"Fix login" is a task, not a note. Nothing was changed.`, with `next` `node list --kind …` and `node get --node …`). The kinds named with `--kind` are sent as `expectedKinds`, so the Worker refuses a node that was converted after the CLI read it; the filter form also sends its `--state`, `--title` and the Space it looked in, so a node moved, reopened or renamed after the CLI listed it is kept and reported. The kind shortcuts (`note rm`, `task rm`, `terminal rm`, …) carry their kind, so `note rm Report` never deletes a task named Report; the guesses that land on `node update`, `node move`, `node delete` and `node copy` (`note rename`, `note move`, `note duplicate`, `terminal close --all`) carry it the same way, in the singular or the plural and in either word order (`terminals close --all`, `close terminals --all`): one intent, however it is spelled, acts on one kind. Exit 1 when any
 target failed. `agent stop` accepts `--including-self` for the caller's own agent window.
+
+### Selection kept until the write
+
+A set write selects its targets in the CLI (`node.list` and the filters), then names them by ID.
+Rule: when the write commits, every target must still match what the caller's filter and scope
+selected; a target that no longer matches is not written and is reported. `node delete`,
+`node move`, `node update` and `agent stop` (which closes through `node.delete`) send:
+
+| Field | Sent when | A target is refused when |
+| --- | --- | --- |
+| `expectedKinds` | `--kind` (`agent stop`: `agent`) | it is of another kind (`unexpected_kind`) |
+| `expectedState` | `--state` | its state (the `--state` words of its kind) differs (`unexpected_state`) |
+| `expectedTitles` | `--title` | its title is none of them, any case (`unexpected_title`) |
+| `expectedSpaceIds` | the filter looked in one Space or on the root canvas, not with `--project` | it is in another Space or on the root canvas (`unexpected_space`; `null` is the root canvas) |
+
+With `--node` only `expectedKinds` is sent. The Worker reads state and title with the same code the
+CLI filters use (`src/shared/contracts/dto/nodeTargetMatch.ts`), checks in the order kind, Space,
+state, title, and answers `node.unsupported_operation` with `details: {reason, nodeId, kind,
+<current>, <expected>}` (for example `{reason: "unexpected_state", nodeId, kind: "task", state:
+"todo", expectedState: "done"}`). The sentence names the node by kind and title and what it is now:
+`Note "Draft A" is in another Space now.`, `… is on the root canvas now.`, `Task "Fix login" is todo
+now, not done.`, `Note "Draft A" is titled "Final" now.`, followed by `It was not deleted.` (a row of
+a several-node delete) or `Nothing was changed.` (a move, an update, a one-node delete). A Worker
+that does not advertise `controlSurfaceInputsV2` is sent the write without these fields: the
+selection was checked when it was read. Whether the Worker advertises it is itself read before the
+write: when that read gets no answer, the write is not sent (a Worker that answers without the
+flag, or does not know the read, is the older Worker above). `terminal stop` sends
+`session.stopNode` per terminal, which is bound to the session it read (`sessionId`), and does not
+take these fields.
+
+In the CLI a refused row keeps the Worker's sentence and adds `error.reason` (`node delete`,
+`node update`, `agent stop`); `node move` moves all of its targets or none. A refusal of the whole
+command prints the sentence as `message`, a hint per reason (for example `The node changed state
+after this command selected it. Read it with the next command.`) and `next`
+`opencove node get --node <id>`.
 
 ### State filter
 
@@ -370,7 +421,7 @@ grows or moves add up) is refused with reason `outside_canvas_domain`. The plann
 or allocate over canvas units (grow, corners, the arrange grid, at most 64 columns) also end for
 any finite input; an arrange too large for the grid is refused with reason `arrange_too_large`.
 
-`node copy` keeps the source's label color, and a website copy keeps its pin, session mode and profile; the result shows the copy with its color. `node copy --dry-run` is answered by the CLI after it read the source: `node.create` has no dry
+`node copy` keeps the source's label color, and a website copy keeps its pin, session mode and profile; the result shows the copy with its color. `node copy --kind <kind>` copies the node only if it is of that kind (`"Report" is a task, not a note. Nothing was changed.`), which is how a copy asked by kind (`note copy Report`, `notes duplicate Report`) never copies a same-named node of another kind. `node copy --dry-run` is answered by the CLI after it read the source: `node.create` has no dry
 run, so the result says `workerChecked: false` and the sentence says that the Worker did not
 check the copy: access, the destination and placement are checked by the real copy.
 

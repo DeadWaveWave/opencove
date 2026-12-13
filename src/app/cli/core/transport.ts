@@ -10,6 +10,7 @@ import {
 } from '../../../shared/errors/agentPromptError'
 import { isAppErrorDescriptor, formatAppErrorMessage } from '../../../shared/errors/appError'
 import { nodeParentErrorPresentation } from '../../../shared/errors/nodeParentError'
+import { nodeTargetChangedPresentation } from '../../../shared/errors/nodeTargetChangedError'
 import { CONTROL_SURFACE_PROTOCOL_VERSION } from '../../../shared/contracts/controlSurface/protocol'
 import type { Connection } from './context'
 import { get } from './render'
@@ -18,6 +19,23 @@ import { CliError, inputChoiceIssues, inputErrorMessage, validationError } from 
 import { shellWord } from './shellWord'
 import { authorizationError } from './authorizationError'
 import { initialPromptErrorPresentation } from '../../../shared/errors/initialPromptFeedback'
+/** The hint of a command that may have been applied although no answer came back. */
+export const COMMAND_OUTCOME_UNKNOWN_HINT =
+  'The Worker may have applied this request: read the current state before sending it again.'
+
+/**
+ * Whether a request reached the Worker with no answer about what it did: `details.outcome` (any
+ * command) or `details.deliveryOutcome` (agent.prompt) is `unknown`. Such a failure must not be
+ * reported as "nothing happened"; only the same request with the same identity is safe to repeat.
+ */
+export function outcomeUnknown(error: unknown): boolean {
+  if (!(error instanceof CliError)) {
+    return false
+  }
+  const details = error.details as { outcome?: unknown; deliveryOutcome?: unknown } | undefined
+  return details?.outcome === 'unknown' || details?.deliveryOutcome === 'unknown'
+}
+
 export async function invoke(
   connection: Connection,
   request: { kind: string; id: string; payload: unknown },
@@ -30,6 +48,8 @@ export async function invoke(
   },
 ) {
   const prompt = request.id === 'agent.prompt'
+  // A command whose answer is lost may still have been applied (agent.prompt has its own marker).
+  const mutation = request.kind === 'command' && !prompt
   let dispatched = false
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), options.timeoutMs)
@@ -143,16 +163,17 @@ export async function invoke(
             : undefined
       const claim = taskClaimErrorPresentation(error)
       const spawn = agentSpawnErrorPresentation(error)
-      // The Worker found a target of another kind than the request named (it was converted after
-      // the caller read it): its own sentence, and the read of the node as it is.
-      const kindChanged =
-        error.details?.reason === 'unexpected_kind' && typeof error.details.nodeId === 'string'
-          ? {
-              message: error.debugMessage ?? formatAppErrorMessage(error),
-              hint: 'The node is not of the kind this command named. Read it with the next command.',
-              next: [`opencove node get --node ${shellWord(error.details.nodeId)}`],
-            }
-          : undefined
+      // The Worker found a target that no longer is what the request selected it by (converted,
+      // moved, renamed or in another state since the caller read it): its own sentence, what
+      // changed, and the read of the node as it is.
+      const changed = nodeTargetChangedPresentation(error)
+      const targetChanged = changed
+        ? {
+            message: error.debugMessage ?? formatAppErrorMessage(error),
+            hint: changed.hint,
+            next: [`opencove node get --node ${shellWord(changed.nodeId)}`],
+          }
+        : undefined
       const promptError =
         prompt && isAppErrorDescriptor(error) ? agentPromptErrorPresentation(error) : undefined
       const attemptsKnown =
@@ -173,7 +194,7 @@ export async function invoke(
         // agent.prompt renders its own recovery text; other commands keep target-aware messages.
         claim?.message ??
           spawn?.message ??
-          kindChanged?.message ??
+          targetChanged?.message ??
           (prompt
             ? (promptError?.message ??
               (!attemptsKnown
@@ -191,7 +212,7 @@ export async function invoke(
                   (error.code ? formatAppErrorMessage(error) : 'Operation failed'))),
         claim?.hint ??
           spawn?.hint ??
-          kindChanged?.hint ??
+          targetChanged?.hint ??
           (prompt
             ? (promptError?.hint ?? promptUnknownRecovery)
             : error.code === 'common.approved_path_required'
@@ -205,8 +226,8 @@ export async function invoke(
             ? { ...error.details, ...targetDetails }
             : error.details,
         prompt ? error.debugMessage : undefined,
-        kindChanged
-          ? kindChanged.next
+        targetChanged
+          ? targetChanged.next
           : !prompt && target
             ? [target.listCommand]
             : error.code === 'common.approved_path_required'
@@ -231,11 +252,29 @@ export async function invoke(
           dispatched ? { deliveryOutcome: 'unknown' } : undefined,
         )
       }
-      throw new CliError('cli.interrupted', 130, 'Interrupted')
+      // Interrupted after it was sent: the Worker may still apply it, so nothing says it did not.
+      const sent = mutation && dispatched
+      throw new CliError(
+        'cli.interrupted',
+        130,
+        'Interrupted',
+        sent ? COMMAND_OUTCOME_UNKNOWN_HINT : undefined,
+        sent ? { outcome: 'unknown' } : undefined,
+      )
     }
     if (error instanceof CliError) {
       if (!prompt) {
-        throw error
+        throw mutation && error.code === 'transport.invalid_response'
+          ? new CliError(
+              error.code,
+              error.exitCode,
+              error.message,
+              error.hint ?? COMMAND_OUTCOME_UNKNOWN_HINT,
+              { ...(error.details as object | undefined), outcome: 'unknown' },
+              error.debugMessage,
+              error.next,
+            )
+          : error
       }
       if (error.code !== 'transport.invalid_response') {
         throw error
@@ -255,14 +294,18 @@ export async function invoke(
         request.id === 'agent.prompt'
           ? 'Timed out waiting for the delivery result. The outcome is unknown.'
           : 'Request timed out',
-        prompt ? promptUnknownRecovery : undefined,
+        prompt ? promptUnknownRecovery : mutation ? COMMAND_OUTCOME_UNKNOWN_HINT : undefined,
         prompt
           ? { deliveryOutcome: 'unknown' }
           : request.kind === 'query'
             ? { reason: 'read_timeout' }
-            : undefined,
+            : mutation
+              ? { outcome: 'unknown' }
+              : undefined,
       )
     }
+    // A refused connection sent nothing; any other failure may have reached the Worker.
+    const refused = isConnectionRefused(error)
     throw new CliError(
       'context.unreachable',
       3,
@@ -271,14 +314,18 @@ export async function invoke(
         : `OpenCove endpoint ${connection.endpoint} is unreachable.`,
       request.id === 'agent.prompt'
         ? promptUnknownRecovery
-        : 'Check the endpoint URL and ensure the OpenCove app or worker is running.',
+        : mutation && !refused
+          ? COMMAND_OUTCOME_UNKNOWN_HINT
+          : 'Check the endpoint URL and ensure the OpenCove app or worker is running.',
       {
         endpoint: connection.endpoint,
         ...(prompt
           ? { deliveryOutcome: 'unknown' }
-          : request.kind === 'query' && isConnectionRefused(error)
+          : request.kind === 'query' && refused
             ? { reason: 'connection_refused' }
-            : {}),
+            : mutation && !refused
+              ? { outcome: 'unknown' }
+              : {}),
       },
     )
   } finally {

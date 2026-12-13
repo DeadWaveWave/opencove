@@ -230,6 +230,43 @@ test('"Start an agent on that task" runs it once; a second run is refused', asyn
   )
 })
 
+test('a task run sends the requirement as it is when the run starts, on a first and on a later run', async () => {
+  await withAgentRequest(
+    { nodes: [task('task-fix', 'Fix login')], mainNodeIds: ['task-fix'] },
+    async ({ cli }) => {
+      const requirement = async (text: string) => {
+        const updated = await cli.run([
+          'task',
+          'update',
+          '--node',
+          'task-fix',
+          '--requirement',
+          text,
+        ])
+        expect(updated.status, updated.stderr).toBe(0)
+      }
+      const run = async () => {
+        const started = await cli.run(['task', 'run', '--task', 'task-fix', '--wait', '--read'])
+        expect(started.status, started.stderr).toBe(0)
+        return started.json() as { reply: { message: string }; node: { id: string } }
+      }
+
+      await requirement('Fix the sign-in page')
+      const first = await run()
+      expect(first.reply.message).toBe('Stub reply to: Fix the sign-in page')
+
+      // The agent is closed, the requirement changes, the task runs again: the new agent gets
+      // the requirement as it is now, never the one an earlier run was started with.
+      const closed = await cli.run(['agent', 'stop', '--node', first.node.id])
+      expect(closed.status, closed.stderr).toBe(0)
+      await requirement('Fix the sign-up page')
+      const second = await run()
+      expect(second.node.id).not.toBe(first.node.id)
+      expect(second.reply.message).toBe('Stub reply to: Fix the sign-up page')
+    },
+  )
+})
+
 test('"Open the docs page in the preview window" saves the address; no window means no reload', async () => {
   await withAgentRequest(
     {

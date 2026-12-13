@@ -94,6 +94,8 @@ profile) and deletes the old one. The result is `terminal run`'s plus `replaced`
 `outputTail` keeps the old last lines); `-q` prints the new ID; `--wait`/`--until` wait as
 `terminal run` does. A shell without a command is refused: there is nothing to run again. The
 terminal you run in is refused (exit 2, `restart_self`): restart it from another terminal. `node delete` removes the window and ends its process.
+A restart that fails with `details.outcome: "unknown"` may have started the new terminal: run its
+`next` (`terminal list`) and look for one with the same title and command before running anything.
 
 ## Terminals and agents
 

@@ -168,11 +168,19 @@ Canvas node control:
 - `node.delete`
 - `canvas.focus`
 
-`node.delete` and `node.move` name their targets by ID only. Both accept `expectedKinds` (the
-kinds the caller read), which the Worker checks on the same snapshot the write commits on, so a
-node converted since (note to task) is refused with `node.unsupported_operation`
-(`details.reason: "unexpected_kind"`): a move then changes nothing, and a delete of several nodes
-reports that target as a failed row and removes the others.
+`node.delete`, `node.move` and `node.update` name their targets by ID only. Rule: when the write
+commits, every target must still match what the caller selected it by; a target that no longer
+matches is not written and is reported. The caller states it with optional fields, all checked by
+the Worker on the same snapshot the write commits on (re-checked on every compare-and-set replay):
+`expectedKinds` (the kinds), `expectedState` (the state in the `--state` words of the node's kind,
+read as `node.list` reports it, terminal runs included), `expectedTitles` (exact title, any case)
+and `expectedSpaceIds` (the Spaces; `null` is the root canvas). The CLI's filters and the Worker's
+check share one reader and one title comparison (`src/shared/contracts/dto/nodeTargetMatch.ts`). A
+target that no longer matches is refused with `node.unsupported_operation` and
+`details.reason` `unexpected_kind`, `unexpected_space`, `unexpected_state` or `unexpected_title`
+(checked in that order; `details` carry `nodeId`, `kind`, and the current and expected values): a
+move or an update then changes nothing, a one-node delete changes nothing, and a delete of several
+nodes reports that target as a failed row (`It was not deleted.`) and removes the others.
 
 Project, workspace, sync, worktree and integrations are also exposed through dedicated handlers where implemented.
 
@@ -498,6 +506,7 @@ per asynchronous invocation. Caller environment variables never determine identi
 The workspace owner revalidates reference geometry and target identity before launch and on every CAS attempt;
 frame, membership and ancestor growth share one creation write. Runtime launch is never replayed.
 The terminal variant also accepts `replaces: <terminal node id>`, the terminal the new one takes the place of (a restart). While that replacement exists, no other terminal may replace the same one (`node.unsupported_operation`, `details.reason: "already_replaced"`, `details.replacedBy`), and nothing is started.
+With `replaces` (and only with it) a caller may send `attemptId`, an opaque string of 1–128 characters it picks once per restart. The Worker keeps it with the replacement: a creation that names the same terminal and the same `attemptId` while both terminals exist starts nothing and answers with the earlier terminal as a normal `node.create` result (`pushed: []`, no `placement` or `warnings`) plus `repeated: true`; another or no `attemptId` is refused as above. A client whose answer was lost asks again with the same input and learns what its own request did.
 CLI dispatch requires `nodeNearPlacementV1`, including raw API calls. Near does not change authenticated
 creator identity, grants or remote routing; details: [near placement](../cli/CANVAS_NODE_CONTROL.md#near-placement-v1).
 

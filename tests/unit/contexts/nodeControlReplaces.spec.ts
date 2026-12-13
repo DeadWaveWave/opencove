@@ -129,3 +129,87 @@ it('replaces names a terminal, for a terminal only', async () => {
   expect(parse({ kind: 'terminal', replaces: 'old' })).toBe(true)
   expect(parse({ kind: 'note', replaces: 'old' })).toBe(false)
 })
+
+it('the same attempt asked again starts nothing and answers with the terminal it started', async () => {
+  const f = restartFixture()
+  const first = await f.create({ attemptId: 'attempt-1' })
+  expect(first).not.toHaveProperty('repeated')
+  const again = await f.create({ attemptId: 'attempt-1' })
+  expect(again).toMatchObject({
+    repeated: true,
+    pushed: [],
+    projectId: first.projectId,
+    spaceId: first.spaceId,
+    node: { id: first.node.id, kind: 'terminal', sessionId: first.node.sessionId },
+  })
+  expect(again).not.toHaveProperty('warnings')
+  expect(again).not.toHaveProperty('placement')
+  expect(f.runtime.spawnTerminal).toHaveBeenCalledTimes(1)
+  expect(f.state().workspaces[0].nodes.map(node => node.id)).toEqual(['old', first.node.id])
+})
+
+it('another attempt, or none, is refused as already replaced', async () => {
+  const f = restartFixture()
+  const first = await f.create({ attemptId: 'attempt-1' })
+  for (const input of [{ attemptId: 'attempt-2' }, {}]) {
+    await expect(f.create(input)).rejects.toMatchObject({
+      code: 'node.unsupported_operation',
+      details: { reason: 'already_replaced', nodeId: 'old', replacedBy: first.node.id },
+    })
+  }
+  // A replacement made without an attempt is never handed to a caller that names one.
+  const g = restartFixture()
+  await g.create()
+  await expect(g.create({ attemptId: 'attempt-1' })).rejects.toMatchObject({
+    details: { reason: 'already_replaced' },
+  })
+  expect(f.runtime.spawnTerminal).toHaveBeenCalledTimes(1)
+  expect(g.runtime.spawnTerminal).toHaveBeenCalledTimes(1)
+})
+
+it('the same attempt is not answered once either terminal is gone', async () => {
+  const f = restartFixture()
+  const first = await f.create({ attemptId: 'attempt-1' })
+  f.remove(first.node.id)
+  // The replacement is gone: the record is forgotten and this is a new creation.
+  const second = await f.create({ attemptId: 'attempt-1' })
+  expect(second).not.toHaveProperty('repeated')
+  expect(second.node.id).not.toBe(first.node.id)
+  expect(f.runtime.spawnTerminal).toHaveBeenCalledTimes(2)
+  // The old terminal is gone: nothing to replace, nothing starts.
+  f.remove('old')
+  await expect(
+    f.create({
+      near: undefined,
+      space: { kind: 'spaceId', spaceId: 'space' },
+      attemptId: 'attempt-1',
+    }),
+  ).rejects.toMatchObject({
+    code: 'node.not_found',
+    details: { reason: 'replaced_node_gone' },
+  })
+  expect(f.runtime.spawnTerminal).toHaveBeenCalledTimes(2)
+})
+
+it('attemptId belongs to a replacement: refused without replaces, and bounded', async () => {
+  expect(
+    normalizeCreatePayload({ kind: 'terminal', replaces: 'old', attemptId: ' a ' }).attemptId,
+  ).toBe(' a ')
+  expect(normalizeCreatePayload({ kind: 'terminal', replaces: 'old' })).not.toHaveProperty(
+    'attemptId',
+  )
+  for (const payload of [
+    { kind: 'terminal', attemptId: 'a' },
+    { kind: 'terminal', replaces: 'old', attemptId: '' },
+    { kind: 'terminal', replaces: 'old', attemptId: 'x'.repeat(129) },
+    { kind: 'terminal', replaces: 'old', attemptId: 7 },
+  ]) {
+    expect(() => normalizeCreatePayload(payload)).toThrow(
+      expect.objectContaining({ code: 'common.invalid_input' }),
+    )
+  }
+  const parse = (payload: unknown) => nodeCreateOperation.input.safeParse(payload).success
+  expect(parse({ kind: 'terminal', replaces: 'old', attemptId: 'x'.repeat(128) })).toBe(true)
+  expect(parse({ kind: 'terminal', replaces: 'old', attemptId: 'x'.repeat(129) })).toBe(false)
+  expect(parse({ kind: 'note', attemptId: 'a' })).toBe(false)
+})

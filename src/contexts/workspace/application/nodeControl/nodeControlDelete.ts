@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type {
+  CanvasNodeSummaryDto,
   DeleteNodeInput,
   DeleteNodeResult,
   DeleteNodeTargetDto,
@@ -23,7 +24,7 @@ import { findNodeForNodeControl, toCanvasNodeDetail, toCanvasNodeSummary } from 
 import { planNodeRemoval, type NodeRemovalShape } from '../../domain/nodeRemovalPlan'
 import type { NodeControlRuntimeDeps } from './nodeControlUseCases'
 import { isNodeSessionLive, sessionMayBeLive } from './nodeSessionLive'
-import { assertExpectedKind, unexpectedKind } from './nodeExpectedKind'
+import { assertNodeTargetMatches, nodeTargetMismatch } from './nodeTargetExpectations'
 import {
   grantTargetRefusal,
   grantTargetRefusalDetails,
@@ -72,14 +73,14 @@ export async function deleteNodeForNodeControl(options: {
   const expectedRevision = await options.store.readAppStateRevision()
   const state = requireNodeControlState(await options.store.readAppState())
   const described = describeTargets(state, targets, options.store)
-  if (single && !described[0].node) {
+  if (single && !described[0].summary) {
     throw createAppError('node.not_found')
   }
   if (single) {
-    assertExpectedKind(described[0].node!, input.expectedKinds)
+    assertNodeTargetMatches(described[0].summary!, input)
   }
-  const kindChecked = refuseUnexpectedKinds(described, input.expectedKinds)
-  const planned = await refuseForeignSessions(kindChecked, options.mayEndSession, nodeId => {
+  const matched = refuseChangedTargets(described, input)
+  const planned = await refuseForeignSessions(matched, options.mayEndSession, nodeId => {
     const found = findNodeForNodeControl(state.workspaces, nodeId)
     return !!found && sessionMayBeLive(found.node, options.store.observeTerminalRun)
   })
@@ -183,14 +184,17 @@ function withSingleFields(single: boolean, result: DeleteNodeResult): DeleteNode
   }
 }
 
-/** Rows whose node is no longer of a kind the caller named become failed rows, never written. */
-function refuseUnexpectedKinds(
-  rows: DeleteNodeTargetResult[],
-  expectedKinds: DeleteNodeInput['expectedKinds'],
+/**
+ * Rows whose node no longer matches what the caller selected it by (kind, Space, state, title),
+ * read from the snapshot this delete writes on, become failed rows, never written.
+ */
+function refuseChangedTargets(
+  described: DescribedTarget[],
+  input: DeleteNodeInput,
 ): DeleteNodeTargetResult[] {
-  return rows.map(row => {
-    const refusal = row.ok && row.node ? unexpectedKind(row.node, expectedKinds) : null
-    if (!refusal) {
+  return described.map(({ row, summary }) => {
+    const mismatch = row.ok && summary ? nodeTargetMismatch(summary, input) : null
+    if (!mismatch) {
       return row
     }
     return {
@@ -198,8 +202,8 @@ function refuseUnexpectedKinds(
       ok: false,
       error: {
         code: 'node.unsupported_operation',
-        reason: 'unexpected_kind',
-        message: `${refusal.message} It was not deleted.`,
+        reason: mismatch.reason,
+        message: `${mismatch.message} It was not deleted.`,
       },
     }
   })
@@ -235,22 +239,31 @@ async function refuseForeignSessions(
   )
 }
 
+/** A target's row, and the summary (as node list shows it) its match is checked on. */
+type DescribedTarget = { row: DeleteNodeTargetResult; summary?: CanvasNodeSummaryDto }
+
 function describeTargets(
   state: NodeControlAppState,
   targets: string[],
   store: NodeControlAppStateStore,
-): DeleteNodeTargetResult[] {
+): DescribedTarget[] {
   return targets.map(target => {
     const found = findNodeForNodeControl(state.workspaces, target)
     if (!found) {
       return {
-        target,
-        ok: false,
-        changed: false,
-        error: { code: 'node.not_found', message: `Node ${JSON.stringify(target)} was not found.` },
+        row: {
+          target,
+          ok: false,
+          changed: false,
+          error: {
+            code: 'node.not_found',
+            message: `Node ${JSON.stringify(target)} was not found.`,
+          },
+        },
       }
     }
-    return { target, ok: true, changed: false, node: describeNode(found, store) }
+    const { node, summary } = describeNode(found, store)
+    return { row: { target, ok: true, changed: false, node }, summary }
   })
 }
 
@@ -266,7 +279,7 @@ const CONTENT_KINDS: ReadonlySet<string> = new Set([
 function describeNode(
   found: NonNullable<ReturnType<typeof findNodeForNodeControl>>,
   store: NodeControlAppStateStore,
-): DeleteNodeTargetDto {
+): { node: DeleteNodeTargetDto; summary: CanvasNodeSummaryDto } {
   const dto = {
     node: found.node,
     workspace: found.workspace,
@@ -278,7 +291,7 @@ function describeNode(
   // The same truth the real run's session report reads (authority uses sessionMayBeLive, which
   // also counts a session the runtime cannot show ended).
   const runningSession = isNodeSessionLive(found.node, store.observeTerminalRun)
-  return {
+  const node: DeleteNodeTargetDto = {
     id: found.node.id,
     kind: summary.kind,
     title: found.node.title,
@@ -294,6 +307,7 @@ function describeNode(
     // What node get shows in node.data, read from the snapshot the delete writes from.
     ...(CONTENT_KINDS.has(summary.kind) ? { data: toCanvasNodeDetail(dto).data } : {}),
   }
+  return { node, summary }
 }
 
 /** The status before the removal; the removal itself applies taskStatusAfterAgentRemoval. */

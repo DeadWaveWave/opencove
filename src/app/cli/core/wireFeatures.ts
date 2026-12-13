@@ -29,17 +29,25 @@ const V2: FeatureFlag = 'controlSurfaceInputsV2'
 export const GATED_INPUT_FIELDS: Partial<Record<OperationId, Record<string, Gate>>> = {
   'node.create': {
     allowOverlap: V2,
+    attemptId: { feature: V2, option: '--node', words: 'a restart' },
     replaces: { feature: V2, option: '--node', words: 'a restart' },
   },
   'node.delete': {
     dryRun: V2,
     expectedKinds: { feature: V2, option: '--kind' },
+    expectedSpaceIds: { feature: V2, option: '--space', words: 'a filter in one Space' },
+    expectedState: { feature: V2, option: '--state' },
+    expectedTitles: { feature: V2, option: '--title' },
     includingSelf: V2,
     nodeIds: { feature: V2, option: '--node', words: 'several --node or a filter' },
   },
   'node.update': {
     allowOverlap: V2,
     dryRun: V2,
+    expectedKinds: { feature: V2, option: '--kind' },
+    expectedSpaceIds: { feature: V2, option: '--space', words: 'a filter in one Space' },
+    expectedState: { feature: V2, option: '--state' },
+    expectedTitles: { feature: V2, option: '--title' },
     labelColorOverride: { feature: V2, option: '--color' },
   },
   'session.kill': { includingSelf: V2 },
@@ -75,17 +83,27 @@ export const GATED_INPUT_VALUES: Partial<
   'node.update': { kind: { document: V2, folder: V2 } },
 }
 
+/** What a Worker from before the capabilities read answers it with. */
+const NO_CAPABILITIES_READ = 'Unknown control surface query: system.capabilities'
+
 /**
  * Whether this Worker advertises the fields added after the last release. For a field that only
  * tightens a request (a precondition): a Worker that predates it is sent the request without it,
  * and the command keeps the check it makes itself. One capabilities read per run.
+ *
+ * Only a Worker's own answer makes it an older one: it lists no such flag, or it has no
+ * capabilities read at all. A read that got no answer says nothing about the Worker, so the error
+ * stands and the write is not sent without its precondition.
  */
 export async function workerTakesNewInputs(invoke: Invoke): Promise<boolean> {
   try {
     const result = (await invoke('system.capabilities', {})) as ControlSurfaceCapabilitiesResult
     return result?.features?.[V2] === true
-  } catch {
-    return false
+  } catch (error) {
+    if (error instanceof CliError && error.debugMessage === NO_CAPABILITIES_READ) {
+      return false
+    }
+    throw error
   }
 }
 
