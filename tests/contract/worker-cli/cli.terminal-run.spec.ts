@@ -2,8 +2,10 @@ import { expect, test } from '@playwright/test'
 import type { GetNodeResult } from '../../../src/shared/contracts/dto/nodeControl'
 import { shellWord } from '../../../src/app/cli/core/shellWord'
 import { terminalCommand } from './terminal'
-import { createOutputTerminal, projectId, withOutputWorkspace } from './cli.output.helpers'
-import type { Binding, WorkerFixture } from './fixture'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { createOutputTerminal, projectId, spaceId, withOutputWorkspace } from './cli.output.helpers'
+import { withWorker, type Binding, type WorkerFixture } from './fixture'
 
 /** The framed output of one CLI call: its exit status and the JSON it printed (stdout or stderr). */
 function framed(raw: string): { exit: number; json: Record<string, unknown> } {
@@ -327,5 +329,68 @@ test('terminal restart of an exited terminal reports its exit code', async () =>
       replaced: { nodeId: oldId, state: 'exited', exitCode: 3 },
     })
     expect((restarted.json.node as { id: string }).id).not.toBe(oldId)
+  })
+})
+
+test('terminal restart of a terminal moved into a Space of another directory runs it there and says so', async () => {
+  test.skip(process.platform === 'win32', 'POSIX shell command lines; see the report')
+  await withWorker(async worker => {
+    const src = join(worker.workspace, 'src')
+    await mkdir(src)
+    await worker.seed(
+      projectId,
+      [],
+      [
+        {
+          id: spaceId,
+          name: 'Main',
+          directoryPath: worker.workspace,
+          nodeIds: [],
+          rect: { x: 0, y: 0, width: 8000, height: 8000 },
+        },
+        {
+          id: 'space-front',
+          name: 'Front',
+          directoryPath: src,
+          nodeIds: [],
+          rect: { x: 9000, y: 0, width: 3000, height: 3000 },
+        },
+      ],
+    )
+    const shell = await createOutputTerminal(worker)
+    const started = await cli(worker, shell, 'opencove terminal run pwd --title Pwd --wait', 'PWD')
+    expect(started).toMatchObject({ exit: 0, json: { cwd: worker.workspace } })
+    const oldId = (started.json.node as { id: string }).id
+    const moved = await cli(worker, shell, `opencove node move --node ${oldId} --to Front`, 'MOVE')
+    expect(moved.exit).toBe(0)
+
+    const preview = await cli(
+      worker,
+      shell,
+      `opencove terminal restart --node ${oldId} --dry-run -o json`,
+      'PREVIEW',
+    )
+    expect(preview).toMatchObject({
+      exit: 0,
+      json: {
+        dryRun: true,
+        cwd: src,
+        replaced: { cwd: worker.workspace },
+        warnings: ['cwd_changes'],
+      },
+    })
+
+    const restarted = await cli(
+      worker,
+      shell,
+      `opencove terminal restart --node ${oldId} --wait --timeout 15s -o json`,
+      'RESTART',
+    )
+    expect(restarted).toMatchObject({
+      exit: 0,
+      json: { cwd: src, replaced: { nodeId: oldId, cwd: worker.workspace } },
+    })
+    expect(restarted.json.warnings).toContain('cwd_changed')
+    expect(restarted.json.outputTail).toContain(src)
   })
 })

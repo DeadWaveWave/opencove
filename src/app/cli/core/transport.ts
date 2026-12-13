@@ -15,6 +15,7 @@ import type { Connection } from './context'
 import { get } from './render'
 import type { ErrorTarget, OptionSpec } from './command'
 import { CliError, inputChoiceIssues, inputErrorMessage, validationError } from './errors'
+import { shellWord } from './shellWord'
 import { authorizationError } from './authorizationError'
 import { initialPromptErrorPresentation } from '../../../shared/errors/initialPromptFeedback'
 export async function invoke(
@@ -142,6 +143,16 @@ export async function invoke(
             : undefined
       const claim = taskClaimErrorPresentation(error)
       const spawn = agentSpawnErrorPresentation(error)
+      // The Worker found a target of another kind than the request named (it was converted after
+      // the caller read it): its own sentence, and the read of the node as it is.
+      const kindChanged =
+        error.details?.reason === 'unexpected_kind' && typeof error.details.nodeId === 'string'
+          ? {
+              message: error.debugMessage ?? formatAppErrorMessage(error),
+              hint: 'The node is not of the kind this command named. Read it with the next command.',
+              next: [`opencove node get --node ${shellWord(error.details.nodeId)}`],
+            }
+          : undefined
       const promptError =
         prompt && isAppErrorDescriptor(error) ? agentPromptErrorPresentation(error) : undefined
       const attemptsKnown =
@@ -162,6 +173,7 @@ export async function invoke(
         // agent.prompt renders its own recovery text; other commands keep target-aware messages.
         claim?.message ??
           spawn?.message ??
+          kindChanged?.message ??
           (prompt
             ? (promptError?.message ??
               (!attemptsKnown
@@ -179,6 +191,7 @@ export async function invoke(
                   (error.code ? formatAppErrorMessage(error) : 'Operation failed'))),
         claim?.hint ??
           spawn?.hint ??
+          kindChanged?.hint ??
           (prompt
             ? (promptError?.hint ?? promptUnknownRecovery)
             : error.code === 'common.approved_path_required'
@@ -192,11 +205,13 @@ export async function invoke(
             ? { ...error.details, ...targetDetails }
             : error.details,
         prompt ? error.debugMessage : undefined,
-        !prompt && target
-          ? [target.listCommand]
-          : error.code === 'common.approved_path_required'
-            ? ['opencove mount list']
-            : undefined,
+        kindChanged
+          ? kindChanged.next
+          : !prompt && target
+            ? [target.listCommand]
+            : error.code === 'common.approved_path_required'
+              ? ['opencove mount list']
+              : undefined,
       )
     }
     if (!response.ok || result?.ok !== true || (prompt && !isPromptDeliveryResult(result.value))) {

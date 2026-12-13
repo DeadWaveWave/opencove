@@ -718,23 +718,18 @@ function genericRedirects(commands: readonly Command[], curated: readonly Comman
         create?.message ?? `${article} ${kind} is created with "opencove node create ${kind}".`,
       targets: create?.targets ?? [{ path: ['node', 'create', kind] }],
     })
-    // The caller said which kind: a delete carries it, so a node of another kind with that name
-    // is refused instead of removed ("note rm Report" never deletes a task named Report).
-    const ofKind = (target: RedirectTarget): RedirectTarget =>
-      target.path.join(' ') === 'node delete'
-        ? { ...target, fixed: [...(target.fixed ?? []), '--kind', kind] }
-        : target
+    // The kind the caller said goes with the answer where it is rendered: every node command
+    // that takes --kind carries it ("note rm Report" never deletes a task named Report).
     for (const command of commands.filter(c => c.path.length === 2 && c.path[0] === 'node')) {
       add({
         paths: [[kind, command.path[1]]],
         message: `${article} ${kind} is a node: the command is "opencove node ${command.path[1]}".`,
-        targets: [ofKind({ path: command.path, ...positionalSelector(command) })],
+        targets: [{ path: command.path, ...positionalSelector(command) }],
       })
     }
     for (const redirect of nodeRedirects) {
       add({
         ...redirect,
-        targets: redirect.targets.map(ofKind),
         paths: redirect.paths.filter(p => p.length === 2 && p[0] === 'node').map(p => [kind, p[1]]),
       })
     }

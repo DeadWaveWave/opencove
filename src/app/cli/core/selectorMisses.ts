@@ -1,6 +1,7 @@
 import { CliError } from './errors'
 import { shellWord } from './shellWord'
 import { editDistance } from './suggestions'
+import { previewWords, setOption } from './wordEdits'
 
 /** What a not-found or ambiguous answer shows of a target: enough to pick it, nothing else. */
 export interface CompactCandidate {
@@ -79,48 +80,6 @@ export function nearMatches<T extends { id: string; title?: string; name?: strin
 }
 
 /**
- * Rebuild argv in place: set `--option value` (replacing every spelling of it, inline or not),
- * or drop it with null. Words after `--` are never touched. isFlag: a boolean option, written
- * alone, followed by true|false, or negated (`--no-option`).
- */
-export function setOption(
-  words: string[],
-  option: string,
-  value: string | null,
-  isFlag = false,
-): void {
-  const flag = `--${option}`
-  let placed = false
-  for (let index = 0; index < words.length; index += 1) {
-    const word = words[index]
-    if (word === '--') {
-      break
-    }
-    if (isFlag && word === `--no-${option}`) {
-      words.splice(index, 1)
-      index -= 1
-      continue
-    }
-    const inline = word.startsWith(`${flag}=`)
-    if (word !== flag && !inline) {
-      continue
-    }
-    const width = inline || (isFlag && !['true', 'false'].includes(words[index + 1] ?? '')) ? 1 : 2
-    if (value === null || placed) {
-      words.splice(index, width)
-      index -= 1
-      continue
-    }
-    words.splice(index, width, ...(inline ? [`${flag}=${value}`] : [flag, value]))
-    placed = true
-  }
-  if (!placed && value !== null) {
-    const end = words.indexOf('--')
-    words.splice(end === -1 ? words.length : end, 0, flag, value)
-  }
-}
-
-/**
  * How many words right after the selector complete the matched title: a title written without
  * quotes ("node delete Write docs --dry-run"). Options and words after `--` are never counted.
  */
@@ -159,7 +118,7 @@ export function retargetedCommand(
   retarget: Omit<Retarget, 'ids' | 'lead'>,
   id: string,
 ): string | undefined {
-  const words = [...argv]
+  let words = [...argv]
   const flag = `--${retarget.option}`
   const hits = words.flatMap((word, index) =>
     word === retarget.selector || word === `${flag}=${retarget.selector}` ? [index] : [],
@@ -175,7 +134,11 @@ export function retargetedCommand(
     setOption(words, option, value)
   }
   for (const extra of retarget.flags ?? []) {
-    if (!words.includes(extra)) {
+    if (extra === '--dry-run') {
+      // A target the caller did not name is seen before it is written: the rebuilt command is a
+      // preview whatever the caller's own --dry-run said ("--dry-run false" included).
+      words = previewWords(words)
+    } else if (!words.includes(extra)) {
       const end = words.indexOf('--')
       words.splice(end === -1 ? words.length : end, 0, extra)
     }

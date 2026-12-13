@@ -23,6 +23,7 @@ import { findNodeForNodeControl, toCanvasNodeDetail, toCanvasNodeSummary } from 
 import { planNodeRemoval, type NodeRemovalShape } from '../../domain/nodeRemovalPlan'
 import type { NodeControlRuntimeDeps } from './nodeControlUseCases'
 import { isNodeSessionLive, sessionMayBeLive } from './nodeSessionLive'
+import { assertExpectedKind, unexpectedKind } from './nodeExpectedKind'
 import {
   grantTargetRefusal,
   grantTargetRefusalDetails,
@@ -74,7 +75,11 @@ export async function deleteNodeForNodeControl(options: {
   if (single && !described[0].node) {
     throw createAppError('node.not_found')
   }
-  const planned = await refuseForeignSessions(described, options.mayEndSession, nodeId => {
+  if (single) {
+    assertExpectedKind(described[0].node!, input.expectedKinds)
+  }
+  const kindChecked = refuseUnexpectedKinds(described, input.expectedKinds)
+  const planned = await refuseForeignSessions(kindChecked, options.mayEndSession, nodeId => {
     const found = findNodeForNodeControl(state.workspaces, nodeId)
     return !!found && sessionMayBeLive(found.node, options.store.observeTerminalRun)
   })
@@ -176,6 +181,28 @@ function withSingleFields(single: boolean, result: DeleteNodeResult): DeleteNode
     runtimeCleanup: first.runtimeCleanup ?? { attempted: false, ok: true },
     ...(first.session ? { session: first.session } : {}),
   }
+}
+
+/** Rows whose node is no longer of a kind the caller named become failed rows, never written. */
+function refuseUnexpectedKinds(
+  rows: DeleteNodeTargetResult[],
+  expectedKinds: DeleteNodeInput['expectedKinds'],
+): DeleteNodeTargetResult[] {
+  return rows.map(row => {
+    const refusal = row.ok && row.node ? unexpectedKind(row.node, expectedKinds) : null
+    if (!refusal) {
+      return row
+    }
+    return {
+      ...row,
+      ok: false,
+      error: {
+        code: 'node.unsupported_operation',
+        reason: 'unexpected_kind',
+        message: `${refusal.message} It was not deleted.`,
+      },
+    }
+  })
 }
 
 /** Rows whose live session the caller may not end become failed rows, nothing else changes. */

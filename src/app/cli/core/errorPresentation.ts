@@ -50,12 +50,14 @@ function stringList(value: unknown): string[] {
 /**
  * What an error says once: Worker-suggested commands (details.next) become the top-level next,
  * a hint already contained in the message is dropped, details that repeat the message, hint or
- * next are dropped, and empty details are omitted. Every `next` (also inside details) is rendered
- * for the caller's shell here, the one place an error's commands leave the process.
+ * next are dropped, and empty details are omitted. Every `next` (also inside details) is spelled
+ * canonically and rendered for the caller's shell here, the one place an error's commands leave
+ * the process.
  */
 export function presentedError(
   error: CliError,
   flavour: ShellFlavour = 'posix',
+  canonical?: (line: string) => string,
 ): {
   hint?: string
   next?: string[]
@@ -96,6 +98,7 @@ export function presentedError(
       ...(details !== undefined ? { details } : {}),
     },
     flavour,
+    canonical,
   )
 }
 

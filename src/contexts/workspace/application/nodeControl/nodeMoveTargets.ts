@@ -7,6 +7,7 @@ import type {
   NodeControlWorkspace,
 } from './nodeControlState'
 import { findNodeForNodeControl, isManagedNodeKind } from './nodeDtos'
+import { assertExpectedKind } from './nodeExpectedKind'
 
 export type MoveTarget = { node: NodeControlNode; fromSpaceId: string | null }
 
@@ -32,6 +33,8 @@ export function resolveMoveTargets(
         details: { nodeId },
       })
     }
+    // Part of the pure plan, so every compare-and-set replay checks the snapshot it writes on.
+    assertExpectedKind(found.node, input.expectedKinds)
     return found
   })
   const workspace = targets[0].workspace

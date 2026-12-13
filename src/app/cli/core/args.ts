@@ -16,6 +16,7 @@ import { applySelfDefaults, spaceLocatorGiven } from './selectors'
 import { extraWords, takePositionalTarget, targetAliases } from './positionalTarget'
 import { shellWord } from './shellWord'
 import { unknownOptionError } from './optionGuesses'
+import { readsAsOption } from './wordEdits'
 import { validateRenderOptions } from './render'
 import {
   checkWaitBudget,
@@ -80,12 +81,15 @@ const negativeNumber = /^-\d+(?:\.\d+)?$/
 /** Marks a negative number for parseArgs, which would read it as a short option. */
 const valueMark = '\u0000'
 
-export function parse(
-  argv: string[],
+/**
+ * The caller's words as node's parseArgs takes them: every option value joined to its option, so
+ * a value keeps its leading dashes, and every boolean spelling reduced to the flag. `origin`
+ * holds the caller's own tokens behind each literal argument, `negated` the booleans turned off.
+ */
+function literalWords(
+  argv: readonly string[],
   specs: Record<string, OptionSpec>,
-  path: string[] = [],
   command?: Command,
-  env: CliIo['env'] = {},
 ) {
   // A command's own --json before a positional value keeps "true"/"false" as that value.
   const literalBooleans = new Set(
@@ -186,6 +190,40 @@ export function parse(
       push(arg, [given])
     }
   }
+  return { literalArgs, origin, negated, options, aliases }
+}
+
+/**
+ * The caller's words as a command can be rebuilt from them word by word. An option value that
+ * would read as an option on its own is joined to its option, the way the parser reads it:
+ * `--title --dry-run` is the title "--dry-run", written `--title=--dry-run`. Every other word
+ * stays as typed. Before the `--` separator, a word of the result that starts with `--` is
+ * therefore always an option, so adding, dropping or reading a flag never touches a value.
+ */
+export function canonicalWords(
+  argv: readonly string[],
+  specs: Record<string, OptionSpec>,
+  command?: Command,
+): string[] {
+  const { literalArgs, origin } = literalWords(argv, specs, command)
+  return origin.flatMap((from, index) =>
+    from.length === 2 &&
+    from[0].startsWith('--') &&
+    literalArgs[index].includes('=') &&
+    readsAsOption(from[1])
+      ? [`${from[0]}=${from[1]}`]
+      : from,
+  )
+}
+
+export function parse(
+  argv: string[],
+  specs: Record<string, OptionSpec>,
+  path: string[] = [],
+  command?: Command,
+  env: CliIo['env'] = {},
+) {
+  const { literalArgs, origin, negated, options, aliases } = literalWords(argv, specs, command)
   try {
     const result = parseArgs({
       args: literalArgs,

@@ -19,16 +19,25 @@ const isCommand = (value: unknown): value is string =>
   typeof value === 'string' && value.startsWith('opencove ')
 
 /**
- * The value with every command under a `next` key, at any depth, rendered for `flavour`. Results
- * and errors leave the process through this, once; the builders write the canonical form. Objects
- * without a command to change are returned as they are.
+ * The value with every command under a `next` key, at any depth, as it leaves the process: first
+ * in the one spelling `canonical` gives it (no option value that reads as an option), then
+ * rendered for `flavour`. Results and errors leave through this, once. Objects without a command
+ * to change are returned as they are.
  */
-export function renderNextIn<T>(value: T, flavour: ShellFlavour): T {
-  if (flavour === 'posix' || !value || typeof value !== 'object') {
+export function renderNextIn<T>(
+  value: T,
+  flavour: ShellFlavour,
+  canonical?: (line: string) => string,
+): T {
+  if ((flavour === 'posix' && !canonical) || !value || typeof value !== 'object') {
     return value
   }
+  const written = (line: string) => {
+    const spelled = canonical ? canonical(line) : line
+    return flavour === 'posix' ? spelled : renderShellCommand(spelled, flavour)
+  }
   if (Array.isArray(value)) {
-    const items = value.map(item => renderNextIn(item, flavour))
+    const items = value.map(item => renderNextIn(item, flavour, canonical))
     return (items.some((item, index) => item !== value[index]) ? items : value) as T
   }
   const prototype = Object.getPrototypeOf(value)
@@ -38,14 +47,17 @@ export function renderNextIn<T>(value: T, flavour: ShellFlavour): T {
   const record = value as Record<string, unknown>
   let rendered: Record<string, unknown> | undefined
   for (const [key, item] of Object.entries(record)) {
-    const next =
-      key !== 'next'
-        ? renderNextIn(item, flavour)
-        : isCommand(item)
-          ? renderShellCommand(item, flavour)
-          : Array.isArray(item) && item.some(isCommand)
-            ? item.map(entry => (isCommand(entry) ? renderShellCommand(entry, flavour) : entry))
-            : renderNextIn(item, flavour)
+    let next: unknown
+    if (key !== 'next') {
+      next = renderNextIn(item, flavour, canonical)
+    } else if (isCommand(item)) {
+      next = written(item)
+    } else if (Array.isArray(item) && item.some(isCommand)) {
+      const lines = item.map(entry => (isCommand(entry) ? written(entry) : entry))
+      next = lines.some((line, index) => line !== item[index]) ? lines : item
+    } else {
+      next = renderNextIn(item, flavour, canonical)
+    }
     if (next !== item) {
       rendered = { ...(rendered ?? record), [key]: next }
     }

@@ -318,6 +318,11 @@ function prepared(command: Command, flag: string, kind: string, form: string) {
   if (command.path.join(' ') === 'agent get') {
     f.values['node.get'] = { node: { ...node, kind: 'agent' } }
   }
+  if (command.path.join(' ') === 'node update') {
+    // node update names notes with --kind, which it asserts against the node.
+    f.values['node.get'] = { node: { ...node, kind: 'note' } }
+    f.values['node.list'] = { nodes: [{ ...node, kind: 'note' }] }
+  }
   if (command.path[0] === 'terminal') {
     // Terminal commands require the run state a current Worker reports for terminal nodes; an
     // ended run keeps wait and stop from polling, a running one is what send types into.

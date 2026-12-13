@@ -4,7 +4,7 @@ import { CliError } from '../core/errors'
 import { shellWord } from '../core/shellWord'
 import { identifyInitialTurn, TURN_REPORTING_PROVIDERS } from '../core/agentInitialTurn'
 import { opencoveLine } from '../core/choiceCorrections'
-import { setOption } from '../core/selectorMisses'
+import { setOption } from '../core/wordEdits'
 import {
   isSelectableAgentProvider,
   resolveSelectableAgentProvider,

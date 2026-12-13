@@ -68,6 +68,7 @@ export const nodeDeleteOperation = defineOperation({
   legacyNormalize: withStrictInput(nodeDeleteInput, normalizeNodeDeleteInput),
   errors: [
     'node.not_found',
+    'node.unsupported_operation',
     'persistence.unavailable',
     'persistence.invalid_state',
     'persistence.io_failed',

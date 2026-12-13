@@ -62,8 +62,8 @@ is Run in the app: it starts an agent linked to the task in the task's Space (th
 root task), with the task requirement as the prompt unless `--prompt` is given, and the task moves
 to `doing`. The agent is titled like the canvas titles it: `<provider> · <task title>`. It
 composes `node.get` and `node.create` (`taskNodeId`). A task still linked to an agent window is
-refused before anything starts: `next` offers reading or prompting that agent while it runs, or
-releasing the task, running it again or restarting the agent once it ended. The app's Run reuses
+refused before anything starts: `next` offers reading that agent while it runs (and prompting it with the
+caller's own `--prompt`, if given), or releasing the task, running it again or restarting the agent once it ended. The app's Run reuses
 the window; the CLI cannot. `task run` has no `--dry-run`. `--wait`, `--read`, `--timeout` and `-q`
 behave as in `node create agent`.
 

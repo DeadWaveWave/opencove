@@ -108,7 +108,7 @@ Examples:
   opencove node move --node node-123 --root-canvas --near @self
 
 Options:
-  --node <selector>        Node to move; repeat for several (up to 50)
+  --node <selector>        Node to move; repeat for up to 50 (with --kind: only if it is that kind)
   --kind <kind>            Move only these kinds (a,b; needs --all)
   --state <state>          Only this state; needs --kind (see help selectors)
   --title <text>           Exact title, any case; repeat for any of several
@@ -143,7 +143,7 @@ Examples:
   opencove node update --kind task --state done --color green --all --dry-run
 
 Options:
-  --node <selector>         Target node; repeat for several
+  --node <selector>         Target node; repeat for several (with --kind: only if it is that kind)
   --title <text>            Set the title
   --text <text>, --text-file <path|->  Note text
   --requirement <text>, --requirement-file <path|->  Task requirement

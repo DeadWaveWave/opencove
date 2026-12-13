@@ -7,7 +7,7 @@ import type {
 import { defineCommand, type Command, type CommandArgs, type CommandContext } from '../core/command'
 import { resolveCurrentContainer } from '../core/currentContainer'
 import { CliError, usage, withMessage } from '../core/errors'
-import { setOption } from '../core/selectorMisses'
+import { setOption } from '../core/wordEdits'
 import { resolveNear } from './spaceLifecycle'
 import { resolveSelectors } from '../core/selectors'
 import { declaredOutput } from './declaredOutput'

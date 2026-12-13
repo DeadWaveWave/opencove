@@ -4,6 +4,7 @@ import { validateTurnWaitOptions } from '../core/agentTurnComposition'
 import { defineCommand, type CommandContext } from '../core/command'
 import { CliError, usage } from '../core/errors'
 import { commandLine } from '../core/shellWord'
+import { optionWord } from '../core/wordEdits'
 import { mutateNode } from './nodeMutation'
 import { createdAgentWaitOutput, nodeKindOutput } from './outputContracts'
 
@@ -37,7 +38,8 @@ async function assertTaskHasNoAgent(ctx: CommandContext, task: GetNodeResult['no
     return
   }
   const live = LIVE_AGENT_STATUSES.has(agent.status ?? '')
-  const requirement = 'requirement' in task.data ? task.data.requirement.trim() : ''
+  // Only the caller's own prompt is offered back: the running agent already got the requirement.
+  const prompt = typeof ctx.options.prompt === 'string' ? ctx.options.prompt : ''
   throw new CliError(
     'task.already_claimed',
     1,
@@ -50,7 +52,7 @@ async function assertTaskHasNoAgent(ctx: CommandContext, task: GetNodeResult['no
     live
       ? [
           commandLine('opencove', 'agent', 'read', '--node', agent.id),
-          ...(requirement
+          ...(prompt
             ? [
                 commandLine(
                   'opencove',
@@ -58,8 +60,7 @@ async function assertTaskHasNoAgent(ctx: CommandContext, task: GetNodeResult['no
                   'prompt',
                   '--node',
                   agent.id,
-                  '--text',
-                  requirement,
+                  ...optionWord('text', prompt),
                 ),
               ]
             : []),

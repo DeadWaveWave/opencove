@@ -10,6 +10,9 @@ import type {
   TerminalRunDto,
   UpdateNodeResult,
 } from '../../../shared/contracts/dto/nodeControl'
+import type { GetSpaceResult } from '../../../shared/contracts/dto/controlSurface'
+import type { ListMountsResult } from '../../../shared/contracts/dto/topology'
+import { isSameScopePath } from '../../../shared/utils/mountPathScope'
 import { defineCommand, type CommandContext } from '../core/command'
 import { CliError, usage, withMessage } from '../core/errors'
 import { requireWorkerOperation } from '../core/operationDiscovery'
@@ -31,7 +34,10 @@ import {
   type TerminalNode,
 } from './terminalRun'
 
-/** What the restart replaced: the old terminal as it ended, with its last lines. */
+/**
+ * What the restart replaced: the old terminal as it ended, with its last lines and the directory
+ * it ran in (null when not recorded), always present so a caller compares it with `cwd` directly.
+ */
 function replacedFacts(node: TerminalNode, tail: string[]) {
   return {
     nodeId: node.id,
@@ -39,7 +45,49 @@ function replacedFacts(node: TerminalNode, tail: string[]) {
     ...(node.terminal.stopped ? { stopped: true } : {}),
     exitCode: node.terminal.exitCode,
     outputTail: tail,
+    cwd: terminalCwd(node),
   }
+}
+
+/** The folder scope a Space's boundary gives its target mount, which a launch takes first. */
+function boundaryScopeRoot(space: GetSpaceResult['space']): string | null {
+  const mountId = space.targetMountId?.trim()
+  const boundary = space.boundary as Partial<GetSpaceResult['space']['boundary']> | undefined
+  if (!mountId || !boundary?.allowedMountIds?.includes(mountId)) {
+    return null
+  }
+  const root = boundary.scopesByMountId?.[mountId]?.rootPath
+  return typeof root === 'string' && root.trim() ? root : null
+}
+
+/**
+ * The directory a terminal created next to `old` starts in, read from what the Worker resolves it
+ * from when it creates one (nodeCreationTarget, resolveSpaceMountContext): in a Space, the folder
+ * scope of its mount or else its directory; on the root canvas, the project's first mount. A
+ * terminal records the directory of the Space it started in, not of the Space it was moved to, so
+ * the old terminal's own `cwd` cannot tell. Null when the reads do not say (an older Worker, a
+ * Space without a directory): the preview then claims none.
+ */
+async function newTerminalCwd(ctx: CommandContext, old: TerminalNode): Promise<string | null> {
+  try {
+    if (old.spaceId) {
+      const { space } = (await ctx.invoke('space.get', { spaceId: old.spaceId })) as GetSpaceResult
+      const directory = typeof space?.directoryPath === 'string' ? space.directoryPath.trim() : ''
+      return (space && boundaryScopeRoot(space)) ?? (directory ? space.directoryPath : null)
+    }
+    const { mounts } = (await ctx.invoke('mount.list', {
+      projectId: old.projectId,
+    })) as Partial<ListMountsResult>
+    const root = Array.isArray(mounts) ? mounts[0]?.rootPath : undefined
+    return typeof root === 'string' && root.trim() ? root : null
+  } catch {
+    return null
+  }
+}
+
+/** Whether the new terminal's directory is known to differ from the one the old terminal ran in. */
+function cwdDiffers(cwd: string | null, replacedCwd: string | null): boolean {
+  return cwd !== null && replacedCwd !== null && !isSameScopePath(cwd, replacedCwd)
 }
 
 function noCommand(node: TerminalNode): CliError {
@@ -388,15 +436,18 @@ async function restart(ctx: CommandContext) {
   }
   const title = old.title
   if (o['dry-run'] === true) {
-    // The new terminal does not exist yet: node is the old one, whose place it would take.
+    // The new terminal does not exist yet: node is the old one, whose place it would take; cwd is
+    // where the new one would start, which is the old one's only while it stayed in its Space.
+    const cwd = await newTerminalCwd(ctx, old)
+    const replaced = replacedFacts(old, await outputTail(ctx, old))
     return {
       changed: true,
       dryRun: true,
       ...terminalResult(old),
       ...recordedRun(old),
-      cwd: terminalCwd(old),
-      replaced: replacedFacts(old, await outputTail(ctx, old)),
-      warnings: [],
+      cwd,
+      replaced,
+      warnings: cwdDiffers(cwd, replaced.cwd) ? ['cwd_changes'] : [],
     }
   }
   const wasRunning = old.terminal.state === 'running' && !!old.terminal.sessionId
@@ -468,6 +519,13 @@ async function restart(ctx: CommandContext) {
   }
   const placed = await takePlace(ctx, created, old)
   warnings.push(...placed.warnings)
+  const cwd = terminalCwd(created)
+  if (cwdDiffers(cwd, replaced.cwd)) {
+    warnings.push('cwd_changed')
+    ctx.io.stderr.write(
+      `Notice: ${created.id} runs in ${JSON.stringify(cwd)}; the old terminal ran in ${JSON.stringify(replaced.cwd)}.\n`,
+    )
+  }
   if (removedMeanwhile) {
     ctx.io.stderr.write(
       `Notice: the old terminal ${old.id} was removed by someone else meanwhile; ${created.id} took its place.\n`,
@@ -485,7 +543,7 @@ async function restart(ctx: CommandContext) {
     ...terminalResult(created),
     command,
     ...recordedRun(old),
-    cwd: terminalCwd(created),
+    cwd,
     replaced,
     pushed,
   }
@@ -519,6 +577,9 @@ function restartClause(value: unknown): string | undefined {
     state?: string
     command?: string | null
     shell?: string
+    cwd?: string | null
+    replaced?: { cwd?: string | null }
+    warnings?: string[]
   }
   if (!result.node?.title || !result.command) {
     return undefined
@@ -527,9 +588,13 @@ function restartClause(value: unknown): string | undefined {
   // A recorded shell is not the default: named, since the caller did not type it.
   const shell = result.shell ? ` in shell ${JSON.stringify(result.shell)}` : ''
   const again = `run ${JSON.stringify(result.command)}${shell} again in a new terminal that takes`
+  // The terminal was moved to a Space of another directory: the command would run there.
+  const moved = result.warnings?.includes('cwd_changes')
+    ? `, in ${JSON.stringify(result.cwd)} (it ran in ${JSON.stringify(result.replaced?.cwd)})`
+    : ''
   return result.state === 'running'
-    ? `would stop ${terminal} and ${again} its place`
-    : `would ${again} the place of ${terminal}`
+    ? `would stop ${terminal} and ${again} its place${moved}`
+    : `would ${again} the place of ${terminal}${moved}`
 }
 
 export const terminalRestartCommand = defineCommand({
@@ -576,6 +641,7 @@ export const terminalRestartCommand = defineCommand({
       'replaced.stopped',
       'replaced.exitCode',
       'replaced.outputTail',
+      'replaced.cwd',
       'revision',
       'outputTail',
       'matched',

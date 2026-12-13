@@ -70,7 +70,10 @@ the node overrides its Space color.
 The kind-agnostic `node update --node <selector>` reads the node with `node get`, then sends the same
 `node.update` payload as `node update <kind>`. Options of another kind are refused before anything is
 written (exit 2), naming the options that apply to that kind. Agent and terminal nodes take no data
-options. `node update <kind>` keeps working unchanged.
+options. `node update <kind>` keeps working unchanged. With `--node`, `--kind` is a check: nothing
+is changed unless every named node is of that kind (`node.unsupported_operation`, `"Spec" is a task,
+not a note. Nothing was changed.`). `node.update` carries the kind, so the Worker refuses a node
+that was converted since; among several nodes that one is a failed row and the others are written.
 
 `node.update` returns `{changed, dryRun?, revision, node, previous?, warnings?}`. `previous` holds
 what was replaced: only the fields the write changed (`title`, `frame`, `labelColor` (`null` =
@@ -254,7 +257,7 @@ Task creation keeps these result fields even without `--frame`.
   run lists what it would push).
 
 The CLI `node move` requires the operation in the Worker catalog (older Worker: exit 5 before any
-write). `--to` takes a Space selector, `--root-canvas` the root canvas, `--node` repeats. A named node cannot be combined with the filters (`--kind`, `--state`, `--all`, `--title`, `--spawned-by`): `Cannot use --node and --title together`.
+write). `--to` takes a Space selector, `--root-canvas` the root canvas, `--node` repeats. A named node cannot be combined with the filters `--state`, `--all`, `--title` and `--spawned-by` (`Cannot use --node and --title together`); with `--node`, `--kind` is a check: nothing moves unless every named node is of that kind (`node.unsupported_operation`, `"Plan" is a task, not a note. Nothing was changed.`). `--near` names a node in the destination: it is looked up in `--to` (in the whole project when only `--near` is given), never in `--space`, which says where the nodes to move are. `--space` without a destination is refused, and the corrected command in `next` (`--to` in its place, `--project` kept) is a preview, since it looks the nodes up without `--space`. The kinds the caller named travel with the request as `expectedKinds`, so a node converted between the lookup and the write is refused by the Worker and nothing moves.
 
 ## Deleting nodes (`node.delete`)
 
@@ -294,11 +297,12 @@ CLI: `node delete --node <selector>…` (repeatable) or the filter form
 `node delete --kind <kind> [--state <state>] [--space <selector>|--project <selector>] --all`, with
 `--dry-run` and `--including-self`; the filters are `--kind`, `--state`, `--title`, `--spawned-by` and
 `--root-canvas`. The filter form needs `--all` (without it the answer keeps the caller's scope in
-`next`); its scope is the caller's current Space unless `--space`, `--project` or `--root-canvas`
+`next`); its scope is the caller's current Space (the root canvas for a caller outside every Space, never
+the whole project) unless `--space`, `--project` or `--root-canvas`
 is given (a filter never widens it: `--spawned-by` selects within that scope), and `elsewhere > 0`
 adds the same command for the whole project to `next`, always as `--project "@self" --dry-run` (also when the caller ran without a preview; for `node move` the suggestion keeps `--root-canvas`, the destination). Rows already committed are always printed; after a failure the rest are `…_not_sent` rows,
 and the exit code is the first failed row's own. Matches are written 50
-per request; self-protection is checked across all batches before the first write. With `--node`, `--kind` is an assertion: nothing is deleted unless every named node is of that kind (`node.unsupported_operation`, for example `"Fix login" is a task, not a note. Nothing was changed.`, with `next` `node list --kind …` and `node get --node …`). The kind shortcuts (`note rm`, `task rm`, `terminal rm`, …) carry their kind, so `note rm Report` never deletes a task named Report. Exit 1 when any
+per request; self-protection is checked across all batches before the first write. With `--node`, `--kind` is an assertion: nothing is deleted unless every named node is of that kind (`node.unsupported_operation`, for example `"Fix login" is a task, not a note. Nothing was changed.`, with `next` `node list --kind …` and `node get --node …`). The kinds named with `--kind` are sent as `expectedKinds`, so the Worker refuses a node that was converted after the CLI read it. The kind shortcuts (`note rm`, `task rm`, `terminal rm`, …) carry their kind, so `note rm Report` never deletes a task named Report; the guesses that land on `node update`, `node move` and `node delete` (`note rename`, `note move`, `terminal close --all`) carry it the same way. Exit 1 when any
 target failed. `agent stop` accepts `--including-self` for the caller's own agent window.
 
 ### State filter
@@ -352,7 +356,10 @@ from `findNewSiblingSpaceOverlaps`; parent/child containment and touching edges 
   coordinates pointed into, then (sibling overlap only) with `--allow-overlap`.
 
 A node selected with `--space S` that lives elsewhere answers `node.not_found` naming its real
-container, with `opencove node move --node <id> --to <S>` in `next`.
+container. A read is offered again on the match. A write is shown first: `next` holds
+`opencove node get --node <id>` and, when the command has `--dry-run`, the caller's command on that
+node as a preview; the same holds when only a similar title exists or the title was found outside
+the project that was searched. A create whose Space name exists only in another project gets reads.
 
 Canvas numbers have one domain (`canvasDomain.ts`): a coordinate (`x`, `y`) is at most ±10,000,000
 and a width, height, offset (`--by`) or `--grow` at most 1,000,000. A value outside it is refused
@@ -363,7 +370,7 @@ grows or moves add up) is refused with reason `outside_canvas_domain`. The plann
 or allocate over canvas units (grow, corners, the arrange grid, at most 64 columns) also end for
 any finite input; an arrange too large for the grid is refused with reason `arrange_too_large`.
 
-`node copy` keeps the source's label color. `node copy --dry-run` is answered by the CLI after it read the source: `node.create` has no dry
+`node copy` keeps the source's label color, and a website copy keeps its pin, session mode and profile; the result shows the copy with its color. `node copy --dry-run` is answered by the CLI after it read the source: `node.create` has no dry
 run, so the result says `workerChecked: false` and the sentence says that the Worker did not
 check the copy: access, the destination and placement are checked by the real copy.
 

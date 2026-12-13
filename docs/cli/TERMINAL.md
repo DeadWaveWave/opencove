@@ -44,8 +44,12 @@ does what a careful agent does by hand, from operations that are already guarded
 
 Result: the shape `terminal run` returns, plus `replaced`: `{changed: true, revision, node: {id,
 title, projectId, spaceId}, sessionId, state, exitCode, startedAt, endedAt, command, shell?, profile?, cwd,
-pushed, replaced: {nodeId, state, stopped?, exitCode, outputTail}, warnings}`; `replaced.outputTail` holds
-the old terminal's last 20 lines. `shell` and `profile` appear when the old terminal recorded them:
+pushed, replaced: {nodeId, state, stopped?, exitCode, outputTail, cwd}, warnings}`; `replaced.outputTail` holds
+the old terminal's last 20 lines. `cwd` is where the new terminal runs: the directory of the Space it
+is in now (or of the project's first mount on the root canvas), so a terminal moved into a Space of
+another directory runs there; `replaced.cwd` is where the old one ran (null when not recorded), and
+when the two differ `warnings` holds `cwd_changed` and stderr says `Notice: <new id> runs in
+"<cwd>"; the old terminal ran in "<old cwd>".`. `shell` and `profile` appear when the old terminal recorded them:
 the new terminal runs with them although the caller did not type them, so the dry run shows them
 too. `--wait` and `--until` wait on the new terminal exactly as `terminal run` does (same fields,
 same exit codes, 124 with a `terminal wait` `next`). `-q` prints the new node ID; otherwise stderr
@@ -53,7 +57,10 @@ says `Restarted "<title>": "<command>" runs again in new terminal <id>, which to
 <old id>.`. `--dry-run` returns `dryRun: true` with the old terminal in `node` (the place the new
 one would take) and `replaced`, stops nothing, and names the command before it runs: `Dry run:
 would stop terminal "<title>" and run "<command>" again in a new terminal that takes its place.
-Nothing was changed.` (with ` in shell "<shell>"` after the command when a shell is recorded).
+Nothing was changed.` (with ` in shell "<shell>"` after the command when a shell is recorded). Its
+`cwd` is where the new terminal would start, read from its Space (`space get`) or the project's
+mounts (`mount list`), or null when the Worker does not say; when it differs from `replaced.cwd`,
+`warnings` holds `cwd_changes` and the sentence ends `…, in "<cwd>" (it ran in "<old cwd>")`.
 
 A step that fails is told, never rolled back by guessing: a failed stop tries nothing else; a failed
 create says the old terminal is still there (stopped) and `next` is the `terminal run … --near`

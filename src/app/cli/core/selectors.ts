@@ -64,10 +64,13 @@ async function exactTarget(kind: 'node' | 'space', selector: string, invoke: Inv
   }
 }
 
+const OUTSIDE_HINT =
+  'The match shown is outside where you looked: the first next command reads it; a preview of your command on it follows when the command has one.'
+
 /**
  * An exact node ID outside the selected Space: the same answer as a title found elsewhere. The
- * message says where it is, the first next command is the caller's own with that Space (or
- * without --space for the root canvas), then the list of the Space searched.
+ * message says where it is. A read is offered again with that Space (or without --space for the
+ * root canvas); a write is shown first (`seenFirst`); then the list of the Space searched.
  */
 async function wrongSpace(
   invoke: Invoke,
@@ -76,8 +79,11 @@ async function wrongSpace(
   nodeId: string,
   spaceId: string | null,
   selected: string,
-  writes: boolean,
+  command: { writes: boolean; dryRun: boolean; reference: boolean },
 ) {
+  const { writes } = command
+  // The Space the caller named says where the targets are: only a target's own answer moves it.
+  const scope: Record<string, string | null> = command.reference ? {} : { space: spaceId }
   const { node } = (await invoke('node.get', { nodeId })) as GetNodeResult
   const spaces = await spaceNames(invoke, node.projectId)
   const where =
@@ -94,7 +100,7 @@ async function wrongSpace(
       'node.not_found',
       1,
       `${subject}. It is ${where}.${writes ? ' Nothing was changed.' : ''}`,
-      'The first next command uses the match shown.',
+      writes ? OUTSIDE_HINT : 'The first next command uses the match shown.',
       {
         candidates: [
           compact('node', { id: nodeId, kind: node.kind, title: node.title, spaceId }, spaces),
@@ -103,7 +109,9 @@ async function wrongSpace(
       undefined,
       [`opencove node list --space ${shellWord(selected)}`],
     ),
-    { option: key, selector, ids: [nodeId], scope: { space: spaceId } },
+    writes
+      ? seenFirst({ kind: 'node', key, dryRun: command.dryRun }, { selector, ids: [nodeId], scope })
+      : { option: key, selector, ids: [nodeId], scope },
   )
 }
 
@@ -162,6 +170,26 @@ interface LookupScope {
   dryRun: boolean
   /** A node selector that names one kind (--task, agent --node): names resolve among these. */
   nodeKinds?: readonly string[]
+  /**
+   * The selector is a placement reference (--near), not the command's target: an answer puts the
+   * match in its place and leaves the scope options, which say where the targets are, alone.
+   */
+  reference?: boolean
+}
+
+/**
+ * A write whose target is not what the caller named (a near-name guess, or a match found outside
+ * the Space or project the caller looked in) is never handed back ready to run: the read command
+ * first and, when the command declares --dry-run, the caller's command on the match as a preview.
+ */
+function seenFirst(
+  scope: Pick<LookupScope, 'kind' | 'key' | 'dryRun'>,
+  match: Pick<Retarget, 'selector' | 'ids' | 'label' | 'scope'>,
+): Retarget {
+  const lead = [readCommand(scope.kind, match.ids[0])]
+  return scope.dryRun
+    ? { option: scope.key, ...match, flags: ['--dry-run'], lead }
+    : { option: scope.key, selector: match.selector, ids: [], lead }
 }
 
 const scopeLabel = (scope: LookupScope) =>
@@ -354,6 +382,7 @@ async function notFound(
   let outsideText = ''
   let outsideCandidates: CompactCandidate[] = []
   let retarget: Retarget | undefined
+  let outsideWrite = false
   if (outside.length) {
     const first = outside[0]
     const sameProject = first.projectId === scope.projectId
@@ -371,16 +400,19 @@ async function notFound(
             : 'on the root canvas'
           : `in project ${JSON.stringify(otherProject ?? first.projectId)}`
       }.`
-      retarget = {
-        option: scope.key,
+      const match = {
         selector,
         ids: [first.candidate.id],
         label: outsideCandidates[0].title ?? outsideCandidates[0].name,
-        scope: {
-          ...(scope.spaceId !== undefined ? { space: first.candidate.spaceId ?? null } : {}),
-          ...(scope.explicitProject ? { project: first.projectId } : {}),
-        },
+        scope: scope.reference
+          ? {}
+          : {
+              ...(scope.spaceId !== undefined ? { space: first.candidate.spaceId ?? null } : {}),
+              ...(scope.explicitProject ? { project: first.projectId } : {}),
+            },
       }
+      outsideWrite = scope.writes
+      retarget = scope.writes ? seenFirst(scope, match) : { option: scope.key, ...match }
     } else {
       outsideText = ` ${outside.length} matches are outside that scope.`
     }
@@ -397,17 +429,7 @@ async function notFound(
     const nearLabel = near[0].title ?? near[0].name
     if (scope.writes) {
       guessed = true
-      const lead = [readCommand(kind, near[0].id)]
-      retarget = scope.dryRun
-        ? {
-            option: scope.key,
-            selector,
-            ids: [near[0].id],
-            label: nearLabel,
-            flags: ['--dry-run'],
-            lead,
-          }
-        : { option: scope.key, selector, ids: [], lead }
+      retarget = seenFirst(scope, { selector, ids: [near[0].id], label: nearLabel })
     } else {
       retarget = { option: scope.key, selector, ids: [near[0].id], label: nearLabel }
     }
@@ -423,9 +445,11 @@ async function notFound(
         : '',
       guessed
         ? 'The match shown is a guess: the first next command reads it.'
-        : retarget
-          ? 'The first next command uses the match shown.'
-          : 'List the available targets with the next command.',
+        : outsideWrite
+          ? OUTSIDE_HINT
+          : retarget
+            ? 'The first next command uses the match shown.'
+            : 'List the available targets with the next command.',
     ]
       .filter(Boolean)
       .join(' '),
@@ -468,7 +492,12 @@ export async function resolveSelectors(
     key: string,
     selector: string,
     all: Candidate[],
-    lookup: { projectId?: string; spaceId?: string; explicitProject?: boolean },
+    lookup: {
+      projectId?: string
+      spaceId?: string
+      explicitProject?: boolean
+      reference?: boolean
+    },
   ) => {
     // An exact ID is the caller's own choice of target: the command checks its kind.
     const nodeKinds =
@@ -488,6 +517,7 @@ export async function resolveSelectors(
       writes,
       dryRun: command.options?.['dry-run'] !== undefined,
       ...(nodeKinds ? { nodeKinds } : {}),
+      ...(lookup.reference ? { reference: true } : {}),
     }
     if (matches.length === 1) {
       return matches[0].id
@@ -557,18 +587,26 @@ export async function resolveSelectors(
     const caller = await identity.whoami()
     return caller.caller === 'session-grant' ? (caller.projectId ?? undefined) : projectId
   }
+  // A command with a destination (--to) uses --space only to say where its targets are.
+  const hasDestination = command.options?.to?.selector === 'space'
   const selectorKeys = [
     'space',
     'node',
+    // A move destination is a target Space, resolved after the nodes it receives and before
+    // the reference the nodes are placed beside, which is looked up in it.
+    ...(hasDestination ? ['to'] : []),
     ...Object.keys(command.options ?? {}).filter(
       key => key !== 'node' && command.options?.[key].selector === 'node',
     ),
-    // A move destination is a target Space, resolved after the nodes it receives.
-    ...(command.options?.to?.selector === 'space' ? ['to'] : []),
   ]
   for (const key of selectorKeys) {
     const kind = command.options?.[key]?.selector as 'space' | 'node'
     const isTarget = key === kind || key === 'near' || key === 'to'
+    // A placement reference is looked up where the nodes land: in the destination when the
+    // command has one (anywhere in the project when none is given), never in the Space that
+    // scopes the targets. A command without a destination creates in --space, reference included.
+    const reference = key === 'near' && hasDestination
+    const lookupSpace = !(kind === 'node' && isTarget) ? undefined : reference ? o.to : o.space
     if (
       (currentContainer && kind === 'space') ||
       !command.options?.[key]?.selector ||
@@ -635,9 +673,7 @@ export async function resolveSelectors(
       const project = await (isTarget ? scopeProject() : scopeCreatorLookup())
       const result = (await invoke(kind === 'space' ? 'space.list' : 'node.list', {
         projectId: project,
-        ...(kind === 'node' && isTarget && o.space !== undefined
-          ? { space: { kind: 'spaceId', spaceId: o.space } }
-          : {}),
+        ...(lookupSpace !== undefined ? { space: { kind: 'spaceId', spaceId: lookupSpace } } : {}),
       })) as ListSpacesResult | ListNodesResult
       const candidates =
         kind === 'space' ? (result as ListSpacesResult).spaces : (result as ListNodesResult).nodes
@@ -653,8 +689,9 @@ export async function resolveSelectors(
       }
       return scopedMatch(kind, key, selector, candidates, {
         projectId: project ?? result.projectId ?? undefined,
-        spaceId: kind === 'node' && isTarget && o.space !== undefined ? String(o.space) : undefined,
+        spaceId: lookupSpace !== undefined ? String(lookupSpace) : undefined,
         explicitProject,
+        reference: key === 'near',
       })
     }
     const given = [o[key]].flat().map(String)
@@ -670,7 +707,7 @@ export async function resolveSelectors(
         o.project = target.projectId
       }
     }
-    if (kind === 'node' && isTarget && explicitSpace) {
+    if (kind === 'node' && isTarget && explicitSpace && !reference) {
       // All selector forms pass the same membership check before execution.
       // Exact-ID probes are reused by the per-run read cache.
       await Promise.all(
@@ -695,7 +732,11 @@ export async function resolveSelectors(
               String(id),
               target.spaceId ?? null,
               String(o.space),
-              writes,
+              {
+                writes,
+                dryRun: command.options?.['dry-run'] !== undefined,
+                reference: key === 'near',
+              },
             )
           }
         }),

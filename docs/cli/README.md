@@ -112,7 +112,9 @@ with `candidates`; a miss returns near matches and `next`. Details:
 `tree` and `search` cover the whole project. Every list and every filter covers your
 current Space unless you pass `--project`, `--space` or `--root-canvas`. Results carry
 `scope`; when matches exist outside it they also carry `elsewhere: n` and a `next`
-command for the whole project. Outside every Space a list covers your project. `tree` lists
+command for the whole project. Outside every Space a list covers your project, and a filter
+that writes (`node delete`, `node move`, `node update`, `agent stop`, `terminal stop` with
+`--all`) covers the root canvas only: name the whole project with `--project`. `tree` lists
 nodes outside every Space under `(not in a Space)`.
 Outside OpenCove, `tree` and `search` with several projects and no `--project` exit 6
 (`cli.ambiguous`): `candidates` lists the projects and `next` repeats your command with
@@ -123,7 +125,9 @@ Outside OpenCove, `tree` and `search` with several projects and no `--project` e
 `node update`, `node move`, `node delete`, `agent stop` and `terminal stop` accept
 repeated `--node`, or a filter (`--kind`, `--state`, `--title`, `--spawned-by`) confirmed
 with `--all`. A filter only narrows: the set stays in your current Space until you name
-another with `--space` or the whole project with `--project`. A set result is `{changed, failed, dryRun, results: [...]}` and exits 1 when
+another with `--space` or the whole project with `--project`. With `--node`, `--kind` is a
+check, not a filter: `node delete`, `node move` and `node update` change nothing unless every
+named node is of that kind, and the Worker checks it again when it writes. A set result is `{changed, failed, dryRun, results: [...]}` and exits 1 when
 any row failed. `node move` and `agent stop` take at most 50 targets. A set update shares
 only `--color`, `--width`, `--height` and `--pinned`.
 

@@ -84,9 +84,10 @@ export function errorEnvelope(
   error: CliError,
   safeToRepeat = true,
   flavour: ShellFlavour = 'posix',
+  canonical?: (line: string) => string,
 ) {
   const candidates = errorCandidates(error)
-  const { hint, next, details } = presentedError(error, flavour)
+  const { hint, next, details } = presentedError(error, flavour, canonical)
   return {
     code: error.code,
     retryable: errorRetryable(error, safeToRepeat),
@@ -98,7 +99,13 @@ export function errorEnvelope(
     ...(error.debugMessage ? { debugMessage: error.debugMessage } : {}),
   }
 }
-export function printError(io: CliIo, error: CliError, json: boolean, safeToRepeat = true) {
+export function printError(
+  io: CliIo,
+  error: CliError,
+  json: boolean,
+  safeToRepeat = true,
+  canonical?: (line: string) => string,
+) {
   const candidates = errorCandidates(error)
   const profiles =
     error.details &&
@@ -123,7 +130,7 @@ export function printError(io: CliIo, error: CliError, json: boolean, safeToRepe
         : ''
   const lastKnown = flags.lastKnown ? `  lastKnown: ${JSON.stringify(flags.lastKnown)}\n` : ''
   const flavour = shellFlavour(io.env)
-  const presented = presentedError(error, flavour)
+  const presented = presentedError(error, flavour, canonical)
   const next = (presented.next ?? [])
     .map(command => `  next: ${safeTerminalText(command)}\n`)
     .join('')
@@ -136,7 +143,7 @@ export function printError(io: CliIo, error: CliError, json: boolean, safeToRepe
   io.stderr.write(
     io.stderr.isTTY && !json
       ? `error[${error.code}]: ${visibleText(error.message)}\n${searched}${dispatch}${lastKnown}${candidateText(candidates)}${hint}${next}`
-      : `${JSON.stringify({ error: errorEnvelope(error, safeToRepeat, flavour) })}\n`,
+      : `${JSON.stringify({ error: errorEnvelope(error, safeToRepeat, flavour, canonical) })}\n`,
   )
 }
 

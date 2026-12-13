@@ -43,12 +43,13 @@ it.each(['00000000-0000-4000-8000-000000000001', 'legacy-outside'])(
   async id => {
     const f = targets(id)
     expect(await run(['node', 'delete', '--node', id, '--space', 'Main'], f.io)).toBe(1)
-    // Answered like a title found elsewhere: where it is, then the command with that Space.
+    // Answered like a title found elsewhere: where it is, then a read of the node and a preview.
     expect(f.error()).toMatchObject({
       code: 'node.not_found',
       message: expect.stringContaining('It is in Space "space-other"'),
       next: [
-        `opencove node delete --node ${id} --space space-other`,
+        `opencove node get --node ${id}`,
+        `opencove node delete --node ${id} --space space-other --dry-run`,
         `opencove node list --space ${space.id}`,
       ],
     })
@@ -83,7 +84,7 @@ it('rejects an ungrouped exact node with explicit space', async () => {
   const f = targets('ungrouped', null)
   expect(await run(['node', 'delete', '--node', 'ungrouped', '--space', 'Main'], f.io)).toBe(1)
   expect(f.error().message).toContain('It is on the root canvas.')
-  expect(f.error().next[0]).toBe('opencove node delete --node ungrouped')
+  expect(f.error().next[0]).toBe('opencove node get --node ungrouped')
 })
 
 it.each(['project', 'node'])(
@@ -154,7 +155,8 @@ it('enforces membership even if a list response includes a node outside the requ
     message:
       'No node titled "Shell" in Space "Main". It is in Space "outside". Nothing was changed.',
     next: [
-      'opencove node delete --node node-123456 --space outside',
+      'opencove node get --node node-123456',
+      'opencove node delete --node node-123456 --space outside --dry-run',
       `opencove node list --space ${space.id}`,
     ],
   })

@@ -78,16 +78,29 @@ it.each([
   expect(f.error().message).toContain('Nothing was started.')
   expect(f.error().next).toEqual(
     status === 'running'
-      ? [
-          'opencove agent read --node agent-888888',
-          "opencove agent prompt --node agent-888888 --text 'Review the release notes'",
-        ]
+      ? ['opencove agent read --node agent-888888']
       : [
           `opencove task release --task ${task.id}`,
           `opencove task run --task ${task.id}`,
           'opencove agent restart --node agent-888888',
         ],
   )
+  expect(f.sent('node.create')).toEqual([])
+})
+
+it("a refusal for a running agent offers the caller's own prompt, not the requirement", async () => {
+  const f = fixture({ data: { ...task.data, linkedAgentNodeId: 'agent-888888' } }, 'running')
+  expect(
+    await run(
+      ['task', 'run', '--task', task.id, '--prompt', "Only review the diff, it's small"],
+      f.io,
+    ),
+  ).toBe(1)
+  expect(f.error()).toMatchObject({ code: 'task.already_claimed' })
+  expect(f.error().next).toEqual([
+    'opencove agent read --node agent-888888',
+    'opencove agent prompt --node agent-888888 --text "Only review the diff, it\'s small"',
+  ])
   expect(f.sent('node.create')).toEqual([])
 })
 

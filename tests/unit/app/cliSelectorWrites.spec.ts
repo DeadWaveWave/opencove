@@ -238,16 +238,18 @@ describe('an exact ID in another Space gets the same answer as a title found the
       message:
         'No node with ID "node-elsewhr" in Space "Main". It is in Space "Side". Nothing was changed.',
       next: [
+        'opencove node get --node node-elsewhr',
         `opencove node delete --node node-elsewhr --space ${side.id} --dry-run`,
         `opencove node list --space ${space.id}`,
       ],
+      hint: 'The match shown is outside where you looked: the first next command reads it; a preview of your command on it follows when the command has one.',
     },
-  ])('$argv', async ({ argv, message, next }) => {
+  ])('$argv', async ({ argv, message, next, hint }) => {
     const f = fixture()
     expect(await run(argv, f.io)).toBe(1)
     expect(f.error()).toMatchObject({ code: 'node.not_found', message, next })
     expect(f.error().candidates).toHaveLength(1)
-    expect(f.error().hint).toBe('The first next command uses the match shown.')
+    expect(f.error().hint).toBe(hint ?? 'The first next command uses the match shown.')
   })
 })
 

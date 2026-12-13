@@ -24,7 +24,15 @@ export function isManagedCanvasNodeKind(value: unknown): value is ManagedCanvasN
   return (MANAGED_CANVAS_NODE_KINDS as readonly unknown[]).includes(value)
 }
 
-export type ReadableCanvasNodeKind = ManagedCanvasNodeKind | 'plugin' | 'image' | 'role'
+/** Kinds a node can have on the canvas: what node get and node list report. */
+export const READABLE_CANVAS_NODE_KINDS = [
+  ...MANAGED_CANVAS_NODE_KINDS,
+  'plugin',
+  'image',
+  'role',
+] as const
+
+export type ReadableCanvasNodeKind = (typeof READABLE_CANVAS_NODE_KINDS)[number]
 
 export type UpdatableCanvasNodeKind = ManagedCanvasNodeKind
 
@@ -322,6 +330,12 @@ export interface MoveNodesInput {
   placement?: MoveNodesPlacement
   allowOverlap?: boolean
   dryRun?: boolean
+  /**
+   * 1–N distinct kinds every target must have in the snapshot the move plans on, re-checked on
+   * every replay: a caller that read the kinds earlier is refused (`node.unsupported_operation`,
+   * `details.reason: "unexpected_kind"`) when a node was converted since. Nothing is moved.
+   */
+  expectedKinds?: ReadableCanvasNodeKind[]
 }
 
 export interface MovedNodeDto {
@@ -364,6 +378,13 @@ export interface DeleteNodeInput {
   dryRun?: true
   /** Allow the set to contain the caller's own node. */
   includingSelf?: true
+  /**
+   * 1–N distinct kinds every target must have in the snapshot the delete plans and writes on, so
+   * a node converted after the caller read it is never removed. A target of another kind fails
+   * (`node.unsupported_operation`, `reason: "unexpected_kind"`): the single-node form changes
+   * nothing, the several-node form reports a failed row and removes the other targets.
+   */
+  expectedKinds?: ReadableCanvasNodeKind[]
 }
 
 /** What a delete removes (or would remove, in a dry run). */

@@ -2,6 +2,7 @@ import type {
   CanvasNodeDetailDto,
   GetNodeResult,
   ManagedCanvasNodeKind,
+  UpdateNodeResult,
 } from '../../../shared/contracts/dto/nodeControl'
 import { defineCommand, type Command, type CommandContext } from '../core/command'
 import { thingName } from '../core/dryRun'
@@ -19,7 +20,8 @@ type CopiedKind = Extract<
 /**
  * What a copy carries per kind, as the options and words `node create <kind>` takes: the content
  * a person sees, never runtime state (a task starts as todo with no agent; a website without its
- * session or history).
+ * live session or history). How a website browses (pin, session mode, profile) is a setting, so
+ * it is copied.
  */
 const COPIED: Record<
   CopiedKind,
@@ -29,7 +31,14 @@ const COPIED: Record<
   task: data => ({
     options: { requirement: data.requirement ?? '', priority: data.priority, tag: data.tags },
   }),
-  website: data => ({ options: { url: data.url } }),
+  website: data => ({
+    options: {
+      url: data.url,
+      pinned: data.pinned,
+      'session-mode': data.sessionMode,
+      ...(typeof data.profileId === 'string' ? { profile: data.profileId } : {}),
+    },
+  }),
   document: data => ({ path: data.path }),
   folder: data => ({ path: data.path }),
 }
@@ -136,25 +145,29 @@ async function copyNode(ctx: CommandContext) {
     node: { id: string }
     warnings?: string[]
   }
-  // The copy exists from here on: a failed color must not fail the command (a retry would copy
-  // twice), so the result says the color is missing.
-  const colored =
-    source.labelColor === undefined ||
-    (await ctx
-      .invoke('node.update', {
-        kind,
-        nodeId: created.node.id,
-        labelColorOverride: source.labelColor,
-      })
-      .then(
-        () => true,
-        () => false,
-      ))
-  return {
-    ...created,
-    copiedFrom,
-    ...(colored ? {} : { warnings: [...(created.warnings ?? []), 'label_color_not_copied'] }),
+  if (source.labelColor === undefined) {
+    return { ...created, copiedFrom }
   }
+  // The copy exists from here on: a failed color must not fail the command (a retry would copy
+  // twice), so the result says the color is missing. When it lands, the result is the copy as
+  // stored: the node and revision of that write.
+  const updated = await ctx
+    .invoke('node.update', {
+      kind,
+      nodeId: created.node.id,
+      labelColorOverride: source.labelColor,
+    })
+    .then(
+      value => value as UpdateNodeResult,
+      () => null,
+    )
+  return updated
+    ? { ...created, node: updated.node, revision: updated.revision, copiedFrom }
+    : {
+        ...created,
+        copiedFrom,
+        warnings: [...(created.warnings ?? []), 'label_color_not_copied'],
+      }
 }
 
 export const nodeCopyCommand = defineCommand({

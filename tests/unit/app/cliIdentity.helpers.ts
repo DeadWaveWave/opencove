@@ -3,7 +3,7 @@ import { encodeEventCursor } from '../../../src/shared/contracts/dto/eventStream
 import { afterEach, expect, vi } from 'vitest'
 import type { CliIo } from '../../../src/app/cli/core/io'
 import { run } from '../../../src/app/cli/core/run'
-import { commandWords, globals } from '../../../src/app/cli/core/args'
+import { canonicalWords, commandWords, globals } from '../../../src/app/cli/core/args'
 import { resolveCommandPath } from '../../../src/app/cli/core/commandResolution'
 import { commands } from '../../../src/app/cli/commands'
 import { shellFlavour } from '../../../src/app/cli/core/shellFlavour'
@@ -16,6 +16,10 @@ import { decodeShellWords } from '../../../src/shared/utils/shellCommand'
  * usage error (exit 2) before it asks for anything outside itself (the Worker, a file, stdin);
  * such a `next` fails the test that printed it. A line that is not an `opencove` command, and a
  * line printed for PowerShell (the same words, rendered once at the exit), are not judged here.
+ *
+ * Every such line is also spelled canonically: no option value stands as a word that reads as an
+ * option (`--title=--dry-run`, never `--title --dry-run`), so a reader who adds, drops or looks
+ * for a flag word by word sees what the parser sees.
  */
 const fixtures: Array<{ env: CliIo['env']; printed: () => string[]; foreignNext: boolean }> = []
 const specs = { ...globals, ...Object.assign({}, ...commands.map(c => c.options)) }
@@ -96,8 +100,22 @@ export async function refusalOfOwnLine(
   return refusal
 }
 
+/** The line's words when a value in them reads as an option; undefined when it is canonical. */
+export function looseSpelling(line: string, env: CliIo['env']): string[] | undefined {
+  const words =
+    line.startsWith('opencove ') && shellFlavour(env) === 'posix' && decodeShellWords(line)
+  const command = words && resolveCommandPath(commands, commandWords(words.slice(1), specs))
+  if (!words || !command) {
+    return undefined
+  }
+  const written = words.slice(1)
+  const canonical = canonicalWords(written, { ...globals, ...command.options }, command)
+  return canonical.length === written.length ? undefined : canonical
+}
+
 afterEach(async () => {
   const refused: string[] = []
+  const loose: string[] = []
   for (const fixture of fixtures.splice(0)) {
     if (fixture.foreignNext) {
       continue
@@ -108,9 +126,14 @@ afterEach(async () => {
       if (refusal !== undefined) {
         refused.push(`${line}  =>  ${refusal}`)
       }
+      const canonical = looseSpelling(line, fixture.env)
+      if (canonical) {
+        loose.push(`${line}  =>  ${canonical.join(' ')}`)
+      }
     }
   }
   expect(refused, 'a printed `next` that the CLI itself refuses').toEqual([])
+  expect(loose, 'a printed `next` whose option value reads as an option').toEqual([])
 })
 export const who = {
   kind: 'session-grant',

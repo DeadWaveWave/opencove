@@ -1,5 +1,5 @@
 import type { CommandContext } from '../core/command'
-import { setOption } from '../core/selectorMisses'
+import { setOption } from '../core/wordEdits'
 import { shellWord } from '../core/shellWord'
 import type {
   GetSpaceResult,

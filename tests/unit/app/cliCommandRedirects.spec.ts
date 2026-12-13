@@ -605,11 +605,11 @@ it.each([
   ],
   [
     ['note', 'move', 'Progress', '--to', 'Review'],
-    ['opencove node move --node Progress --to Review'],
+    ['opencove node move --node Progress --to Review --kind note'],
   ],
   [
     ['task', 'rename', 'Fix login', 'Fix signin'],
-    ["opencove node update --node 'Fix login' --title 'Fix signin'"],
+    ["opencove node update --node 'Fix login' --title 'Fix signin' --kind task"],
   ],
   [['note', 'add', '--text', 'x'], ['opencove node create note --text x']],
   [['task', 'add', 'Fix it'], ["opencove node create task --requirement 'Fix it'"]],

@@ -11,7 +11,14 @@ import { listLimitNotice, cappedListNotice } from './listOutput'
 import { promptValidationPresentation } from '../../../shared/errors/agentPromptError'
 import { commands } from '../commands'
 import { getControlSurfaceOperation } from '../../../shared/contracts/controlSurface/operations'
-import { commandHelpNext, commandWords, globalArgv, globals, parseCommand } from './args'
+import {
+  canonicalWords,
+  commandHelpNext,
+  commandWords,
+  globalArgv,
+  globals,
+  parseCommand,
+} from './args'
 import {
   knownGroupDepth,
   looseArgs,
@@ -35,7 +42,8 @@ import { requireNodeNearPlacement } from './nodeNearPlacement'
 import { requireBoundedAgentSpawningForRequest } from './boundedAgentSpawning'
 import { sessionIdentity, selfUnavailable } from './identity'
 import { withIncludingSelfNext } from './includingSelf'
-import { withPreviewNext } from './previewNext'
+import { canonicalLine, withPreviewNext } from './previewNext'
+import { resultIntentNext, withIntentNext, type CallerIntent } from './intentNext'
 import { closedIo, withAcceptedNext, type LineRefusal } from './acceptedNext'
 import { withSelectorNext } from './selectorMisses'
 import { withScopeNext } from '../commands/listScope'
@@ -161,9 +169,12 @@ async function ownRefusal(words: readonly string[], io: CliIo): Promise<LineRefu
     : undefined
 }
 
+/** Every `next` leaves the process in its one spelling; see `canonicalLine`. */
+const canonicalNext = (line: string) => canonicalLine(line, commands)
+
 async function runGuarded(argv: string[], io: CliIo, check?: LineCheck): Promise<number> {
   // Every `next` is rebuilt from these words: the caller's command without its credential.
-  const nextWords = callerWords(argv)
+  let nextWords = callerWords(argv)
   let json = false,
     promptCommand = false,
     invokeStarted = false,
@@ -171,6 +182,7 @@ async function runGuarded(argv: string[], io: CliIo, check?: LineCheck): Promise
     creates = false
   let scope: { dispose(): void } | undefined
   let resolved: Command | undefined
+  let intent: CallerIntent | undefined
   try {
     const specs = { ...globals, ...Object.assign({}, ...commands.map(c => c.options)) }
     const words = commandWords(argv, specs)
@@ -178,6 +190,10 @@ async function runGuarded(argv: string[], io: CliIo, check?: LineCheck): Promise
     // never as an unknown option of a command that does not exist.
     const command = resolveCommandPath(commands, words)
     resolved = command
+    if (command) {
+      // Read as this command reads them, so a value that looks like a flag is never taken for one.
+      nextWords = canonicalWords(nextWords, { ...globals, ...command.options }, command)
+    }
     promptCommand = words[0] === 'agent' && words[1] === 'prompt'
     const globalOptions = await parseCommand(
       globalArgv(argv, specs),
@@ -237,6 +253,13 @@ async function runGuarded(argv: string[], io: CliIo, check?: LineCheck): Promise
     }
     const args = await parseCommand(argv, command, io)
     json = args.options.output === 'json'
+    intent = {
+      command,
+      typed: Object.fromEntries(
+        Object.entries(args.options).filter(([key]) => args.explicitOptions?.has(key)),
+      ),
+      current: args.options,
+    }
     if (args.options.help) {
       io.stdout.write(help(commands, command.path))
       return 0
@@ -255,6 +278,10 @@ async function runGuarded(argv: string[], io: CliIo, check?: LineCheck): Promise
         : (command.selectOperation?.(args) ?? command.operation)
     const operation = (id ? getControlSurfaceOperation(id) : undefined) as CliOperation | undefined
     creates = id === 'node.create'
+    if (creates) {
+      // A create has no targets to look up: its --space is where the new node goes.
+      intent = undefined
+    }
     if (id && !operation) {
       unknownOperation(id)
     }
@@ -481,10 +508,16 @@ async function runGuarded(argv: string[], io: CliIo, check?: LineCheck): Promise
         ? presentDryRun(command, computed, args.options)
         : undefined
     const outputValue = dryRun ? dryRun.value : computed
-    // Every `next` in the result leaves the process here, rendered for the caller's shell.
+    // Every `next` in the result leaves the process here, in its one spelling for the caller's shell.
     const value = renderNextIn(
-      command.scopedList ? withScopeNext(outputValue, nextWords, io.env) : outputValue,
+      resultIntentNext(
+        command.scopedList ? withScopeNext(outputValue, nextWords, io.env) : outputValue,
+        intent,
+        commands,
+        io.env,
+      ),
       shellFlavour(io.env),
+      canonicalNext,
     )
     // Apply display defaults only after execution: selectors and internal reads stay complete.
     if (args.options.limit === undefined && renderSpec?.defaultLimit && !args.options.full) {
@@ -572,13 +605,14 @@ async function runGuarded(argv: string[], io: CliIo, check?: LineCheck): Promise
       cliError = withRefusedCreateNext(cliError, nextWords)
     }
     cliError = withPreviewNext(cliError, nextWords, commands)
+    cliError = withIntentNext(cliError, intent, commands, io.env)
     const caller = io
     cliError = await withAcceptedNext(
       cliError,
       words => ownRefusal(words, caller),
-      line => renderNextIn({ next: [line] }, shellFlavour(caller.env)).next[0],
+      line => renderNextIn({ next: [line] }, shellFlavour(caller.env), canonicalNext).next[0],
     )
-    printError(io, cliError, json, !mutationStarted)
+    printError(io, cliError, json, !mutationStarted, canonicalNext)
     return cliError.exitCode
   } finally {
     scope?.dispose()

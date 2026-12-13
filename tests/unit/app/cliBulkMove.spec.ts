@@ -45,7 +45,11 @@ it('moves every note of the caller Space in one write and reports the scope', as
     space: { kind: 'spaceId', spaceId: space.id },
   })
   expect(f.sent('node.move')).toEqual([
-    { nodeIds: ['node-aaaaaa1', 'node-bbbbbb2'], to: { kind: 'space', spaceId: review.id } },
+    {
+      nodeIds: ['node-aaaaaa1', 'node-bbbbbb2'],
+      to: { kind: 'space', spaceId: review.id },
+      expectedKinds: ['note'],
+    },
   ])
   expect(JSON.parse(f.out())).toMatchObject({
     changed: true,
@@ -82,5 +86,5 @@ it('--root-canvas stays the destination in the filter form', async () => {
 it('--space without a destination keeps the filter in the suggested move', async () => {
   const f = fixture()
   expect(await run(['node', 'move', '--kind', 'note', '--all', '--space', 'Review'], f.io)).toBe(2)
-  expect(f.error().next).toEqual(['opencove node move --kind note --all --to Review'])
+  expect(f.error().next).toEqual(['opencove node move --kind note --all --to Review --dry-run'])
 })

@@ -9,9 +9,9 @@ import { declaredOutput } from './declaredOutput'
 import { spawnedByOption } from '../core/nodeLineage'
 import { commandLine } from '../core/shellWord'
 import { kindWithArticle } from '../core/kindWording'
-import { previewWords } from '../core/previewNext'
 import { wrongKindError } from '../core/wrongKind'
-import { setOption } from '../core/selectorMisses'
+import { workerTakesNewInputs } from '../core/wireFeatures'
+import { optionWord, previewWords, setOption } from '../core/wordEdits'
 import {
   filterByState,
   NODE_STATES_BY_KIND,
@@ -102,18 +102,48 @@ function filterKinds(o: Record<string, unknown>): string[] {
   return o.kind === undefined ? [] : kindList([o.kind].flat())
 }
 
+/** Whether the caller selects by a filter. Beside --node, --kind only asserts what is named. */
 export function usesFilter(o: Record<string, unknown>, { title = true } = {}): boolean {
-  return o.kind !== undefined || (title && o.title !== undefined) || o['spawned-by'] !== undefined
+  return (
+    o.node === undefined &&
+    (o.kind !== undefined || (title && o.title !== undefined) || o['spawned-by'] !== undefined)
+  )
+}
+
+/**
+ * The kinds the caller named, as the write's own precondition: the Worker changes only nodes
+ * that still are of one of them when it commits, whatever happened since they were read. A
+ * Worker that predates the precondition is sent the write without it: the kinds were checked
+ * when the nodes were read, which is all an older Worker ever had.
+ */
+export async function expectedKindsInput(
+  ctx: Pick<CommandContext, 'options' | 'invoke'>,
+): Promise<{ expectedKinds?: string[] }> {
+  const kinds = filterKinds(ctx.options)
+  return kinds.length && (await workerTakesNewInputs(ctx.invoke)) ? { expectedKinds: kinds } : {}
 }
 
 /** Where the caller said to look, in their own words: kept in every `next` command. */
 const SCOPE_KEYS = ['space', 'space-name', 'project', 'root-canvas']
 
-/** The filter and scope words the caller gave, unquoted: `commandLine` quotes them once. */
-function filterWords(o: Record<string, unknown>, impliedKind?: string): string[] {
+/**
+ * The filter and scope words the caller gave, unquoted: `commandLine` quotes them once.
+ * --root-canvas is among them only where it says where to look (for `node move` it is the
+ * destination, which the command re-spells itself).
+ */
+function filterWords(
+  o: Record<string, unknown>,
+  impliedKind?: string,
+  rootCanvasScope = true,
+): string[] {
   return [
     ...(impliedKind ? [] : filterKinds(o).flatMap(kind => ['--kind', kind])),
-    ...optionWords(o, ['state', 'title', 'spawned-by', ...SCOPE_KEYS]),
+    ...optionWords(o, [
+      'state',
+      'title',
+      'spawned-by',
+      ...SCOPE_KEYS.filter(key => rootCanvasScope || key !== 'root-canvas'),
+    ]),
   ]
 }
 
@@ -127,6 +157,7 @@ export function validateBulkFilter(
   command: string,
   rest: string[] = [],
   impliedKind?: string,
+  { rootCanvasScope = true }: { rootCanvasScope?: boolean } = {},
 ): void {
   const kinds = filterKinds(o)
   if (!impliedKind && kinds.length > 1 && o.state !== undefined) {
@@ -141,7 +172,7 @@ export function validateBulkFilter(
         commandLine(
           'opencove',
           ...command.split(' '),
-          ...filterWords(o, impliedKind),
+          ...filterWords(o, impliedKind, rootCanvasScope),
           ...rest,
           '--all',
           '--dry-run',
@@ -201,37 +232,42 @@ export function optionWords(o: Record<string, unknown>, keys: string[]): string[
         ? [`--${key}`]
         : o[key] === false
           ? [`--no-${key}`]
-          : [o[key]].flat().flatMap(value => [`--${key}`, String(value)]),
+          : [o[key]].flat().flatMap(value => optionWord(key, String(value))),
   )
 }
 
-/** Where the filter form looks: an explicit Space or project, else the caller's own Space. */
+/**
+ * Where the filter form looks: an explicit Space or project, else the caller's own container
+ * (its Space, or the root canvas for a caller outside every Space). `rootCanvas`: only the nodes
+ * outside every Space are selected from the project read.
+ */
 async function filterTarget(
   ctx: CommandContext,
   verbNoun: string,
   rootCanvas: boolean,
-): Promise<Record<string, unknown>> {
+): Promise<{ target: Record<string, unknown>; rootCanvas: boolean }> {
   const o = ctx.options
   if (o.space !== undefined) {
-    return { space: { kind: 'spaceId', spaceId: o.space } }
+    return { target: { space: { kind: 'spaceId', spaceId: o.space } }, rootCanvas }
   }
   // A relationship filter resolves its creator's project into the options, which is how a list
   // spans it. A set write keeps the caller's own Space until the caller names the project.
   const projectNamed = ctx.explicitOptions?.has('project') ?? o.project !== undefined
   if (projectNamed && o.project !== undefined) {
-    return { projectId: o.project }
+    return { target: { projectId: o.project }, rootCanvas }
   }
   requireScopeOutside(ctx.io.env, verbNoun)
   if (rootCanvas) {
-    return { projectId: await ctx.self('project') }
+    return { target: { projectId: await ctx.self('project') }, rootCanvas }
   }
   const { node } = (await ctx.invoke('node.get', {
     nodeId: await ctx.self('node'),
   })) as GetNodeResult
-  // A caller outside every Space gets the project.
+  // A caller outside every Space gets its own container too, the root canvas: a set write
+  // reaches the nodes inside the project's Spaces only when the caller names the project.
   return node.spaceId
-    ? { space: { kind: 'spaceId', spaceId: node.spaceId } }
-    : { projectId: node.projectId }
+    ? { target: { space: { kind: 'spaceId', spaceId: node.spaceId } }, rootCanvas }
+    : { target: { projectId: node.projectId }, rootCanvas: true }
 }
 
 /** The nodes a filter selects in scope, plus the scope envelope and the revision read at. */
@@ -241,17 +277,18 @@ export async function selectFiltered(
   { rootCanvasScope = true, kind }: { rootCanvasScope?: boolean; kind?: string } = {},
 ): Promise<BulkSelection> {
   const o = ctx.options
-  const rootCanvas = rootCanvasScope && o['root-canvas'] === true
   // Several kinds: one read of every kind, kept to the kinds named.
   const kinds = kind ? [kind] : filterKinds(o)
   const query = {
     kind: kinds.length === 1 ? kinds[0] : undefined,
     ...(o['spawned-by'] !== undefined ? { spawnedByNodeId: o['spawned-by'] } : {}),
   }
-  const listed = (await ctx.invoke('node.list', {
-    ...query,
-    ...(await filterTarget(ctx, verbNoun, rootCanvas)),
-  })) as ListNodesResult
+  const { target, rootCanvas } = await filterTarget(
+    ctx,
+    verbNoun,
+    rootCanvasScope && o['root-canvas'] === true,
+  )
+  const listed = (await ctx.invoke('node.list', { ...query, ...target })) as ListNodesResult
   const keep = (nodes: CanvasNodeSummaryDto[]) =>
     filterByTitle(filterByState(nodes, o.state), o.title).filter(
       node => kinds.length < 2 || kinds.includes(node.kind),
@@ -404,7 +441,7 @@ function wholeProjectCommand(
     setOption(words, 'root-canvas', null, true)
   }
   const end = words.indexOf('--')
-  words.splice(end === -1 ? words.length : end, 0, '--project', project)
+  words.splice(end === -1 ? words.length : end, 0, ...optionWord('project', project))
   return commandLine('opencove', ...previewWords(words))
 }
 
@@ -520,20 +557,32 @@ const LISTED_KINDS = ['task', 'note', 'website', 'terminal', 'agent']
  * answer, before anything changes ("note delete Report" never deletes a task named Report).
  */
 export async function assertNamedKinds(ctx: CommandContext, ids: readonly string[]): Promise<void> {
-  const kinds = filterKinds(ctx.options)
-  if (!kinds.length) {
+  if (!filterKinds(ctx.options).length) {
     return
   }
   const nodes = await Promise.all(
     ids.map(async id => ((await ctx.invoke('node.get', { nodeId: id })) as GetNodeResult).node),
   )
-  const other = nodes.find(node => !kinds.includes(node.kind))
-  if (!other) {
-    return
+  for (const node of nodes) {
+    const error = namedKindError(ctx.options, node)
+    if (error) {
+      throw error
+    }
+  }
+}
+
+/** The refusal for a named node that is not of a kind the caller's --kind names; else undefined. */
+export function namedKindError(
+  o: Record<string, unknown>,
+  other: Pick<GetNodeResult['node'], 'id' | 'kind' | 'title' | 'projectId'>,
+): CliError | undefined {
+  const kinds = filterKinds(o)
+  if (!kinds.length || kinds.includes(other.kind)) {
+    return undefined
   }
   const name = other.title || other.id
   if (LISTED_KINDS.includes(kinds[0])) {
-    throw wrongKindError({
+    return wrongKindError({
       name,
       wanted: kinds[0],
       nodes: [{ id: other.id, kind: other.kind }],
@@ -541,7 +590,7 @@ export async function assertNamedKinds(ctx: CommandContext, ids: readonly string
       writes: true,
     })
   }
-  throw new CliError(
+  return new CliError(
     'node.unsupported_operation',
     1,
     `${JSON.stringify(name)} is ${kindWithArticle(other.kind)}, not ${kindWithArticle(kinds[0])}. Nothing was changed.`,
@@ -562,7 +611,9 @@ export async function selectTargets(
   filter: { rootCanvasScope?: boolean; kind?: string } = {},
 ): Promise<{ ids: string[]; selection?: BulkSelection }> {
   if (ctx.options.node !== undefined) {
-    return { ids: [...new Set([ctx.options.node].flat().map(String))] }
+    const ids = [...new Set([ctx.options.node].flat().map(String))]
+    await assertNamedKinds(ctx, ids)
+    return { ids }
   }
   const selection = await selectFiltered(ctx, verbNoun, filter)
   return { ids: selection.ids, selection }

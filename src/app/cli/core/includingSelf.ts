@@ -37,7 +37,11 @@ export function withIncludingSelfNext(
   ) {
     return error
   }
-  const repeat = ['opencove', ...argv.map(shellWord), '--including-self'].join(' ')
+  // Before a `--` separator: after it the flag would be one more word of the command's text.
+  const end = argv.indexOf('--')
+  const words = [...argv]
+  words.splice(end === -1 ? words.length : end, 0, '--including-self')
+  const repeat = ['opencove', ...words.map(shellWord)].join(' ')
   return new CliError(
     error.code,
     error.exitCode,

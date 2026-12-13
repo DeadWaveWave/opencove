@@ -3,6 +3,7 @@ import { CliError } from './errors'
 import { pluralOf, positionalSelector, redirectFor, type RedirectTarget } from './commandRedirects'
 import { shellWord } from './shellWord'
 import { editDistance, plausibleNames } from './suggestions'
+import { optionWord } from './wordEdits'
 import { MANAGED_CANVAS_NODE_KINDS } from '../../../shared/contracts/dto/nodeControl'
 import { globals } from './args'
 import { getControlSurfaceOperation } from '../../../shared/contracts/controlSurface/operations'
@@ -210,7 +211,7 @@ function targetWords(
         return undefined
       }
       usedOptions.add(`${name}-file`)
-      flags.push(`--${name}-file`, file[0])
+      flags.push(...optionWord(`${name}-file`, file[0]))
       continue
     }
     if (found === undefined) {
@@ -234,7 +235,7 @@ function targetWords(
         return undefined
       }
       flags.push(
-        ...(item === true || spec.type === 'boolean' ? [`--${name}`] : [`--${name}`, item]),
+        ...(item === true || spec.type === 'boolean' ? [`--${name}`] : optionWord(name, item)),
       )
     }
   }
@@ -431,6 +432,41 @@ function nextLines(
     })
 }
 
+/** The node kind a word names: a noun `node create` makes ("note", "terminal"). */
+function kindNoun(commands: readonly Command[], word: string | undefined): string | undefined {
+  return word !== undefined && commands.some(c => c.path.join(' ') === `node create ${word}`)
+    ? word
+    : undefined
+}
+
+/**
+ * The caller said which kind ("note rename Report", "terminal close --all"): every node command
+ * that takes --kind carries it. Beside a named node it asserts the kind, so a node of another
+ * kind with that name is refused instead of changed; beside a filter it keeps the set to that
+ * kind. A --kind the caller wrote themselves is left as it is.
+ */
+function ofKind(
+  commands: readonly Command[],
+  targets: readonly RedirectTarget[],
+  noun: string | undefined,
+  loose: LooseArgs,
+): readonly RedirectTarget[] {
+  const kind = kindNoun(commands, noun)
+  if (!kind || loose.options.kind) {
+    return targets
+  }
+  // The commands that name their nodes one way (--node, or a --kind filter confirmed by --all).
+  const selects = (path: readonly string[]) => {
+    const options = targetOf(commands, path)?.options
+    return path[0] === 'node' && Boolean(options?.node && options.kind && options.all)
+  }
+  return targets.map(target =>
+    selects(target.path) && !target.fixed?.includes('--kind')
+      ? { ...target, fixed: [...(target.fixed ?? []), '--kind', kind] }
+      : target,
+  )
+}
+
 function redirectError(
   commands: readonly Command[],
   guess: readonly string[],
@@ -439,10 +475,13 @@ function redirectError(
   loose: LooseArgs,
   answer?: true,
 ): CliError {
+  // The noun comes first or, in a verb-first guess ("delete note Report"), second.
+  const noun = guess.slice(0, 2).find(word => kindNoun(commands, word) !== undefined)
+  const carried = ofKind(commands, targets, noun, loose)
   return usageRedirect(
     guess,
-    `${message}${droppedOptions(commands, targets, loose)}`,
-    nextLines(commands, targets, loose, answer),
+    `${message}${droppedOptions(commands, carried, loose)}`,
+    nextLines(commands, carried, loose, answer),
   )
 }
 
@@ -640,7 +679,9 @@ export function unknownCommandError(
   const answers = bareVerbAnswers(commands, words)
   if (answers.length) {
     const loose = args(1)
-    const lines = answers.map(answer => nextLines(commands, answer.targets, loose))
+    const lines = answers.map(answer =>
+      nextLines(commands, ofKind(commands, answer.targets, answer.noun, loose), loose),
+    )
     // Two nouns whose answers build the same commands are one answer.
     const distinct = answers.filter(
       (_, i) => !lines.slice(0, i).some(seen => seen.join('\n') === lines[i].join('\n')),

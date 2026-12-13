@@ -34,7 +34,13 @@ const sources: Record<string, Record<string, unknown>> = {
     id: 'web-123',
     kind: 'website',
     title: 'Docs',
-    data: { kind: 'website', url: 'https://example.com/', pinned: true, sessionMode: 'profile' },
+    data: {
+      kind: 'website',
+      url: 'https://example.com/',
+      pinned: true,
+      sessionMode: 'profile',
+      profileId: 'profile-work',
+    },
   },
   'doc-123': {
     ...base,
@@ -117,13 +123,56 @@ it('copies a task as todo without its agent or sessions, renamed with --title', 
   expect(sent(f, 'node.update')).toEqual([])
 })
 
-it('copies a website by its address only', async () => {
+it('copies a website with its address, pin, session mode and profile', async () => {
   const f = fixture()
   expect(await run(['node', 'copy', 'web-123'], f.io)).toBe(0)
   expect(sent(f, 'node.create')[0]).toMatchObject({
     kind: 'website',
     title: 'Docs',
-    data: { url: 'https://example.com/', pinned: false, sessionMode: 'shared' },
+    data: {
+      url: 'https://example.com/',
+      pinned: true,
+      sessionMode: 'profile',
+      profileId: 'profile-work',
+    },
+  })
+})
+
+it('copies an unpinned incognito website without a profile', async () => {
+  const f = fixture()
+  const source = sources['web-123']
+  sources['web-123'] = {
+    ...source,
+    data: {
+      kind: 'website',
+      url: 'https://example.com/',
+      pinned: false,
+      sessionMode: 'incognito',
+      profileId: null,
+    },
+  }
+  try {
+    expect(await run(['node', 'copy', 'web-123'], f.io)).toBe(0)
+  } finally {
+    sources['web-123'] = source
+  }
+  const [input] = sent(f, 'node.create')
+  expect(input.data).toMatchObject({ pinned: false, sessionMode: 'incognito' })
+  expect(input.data).not.toHaveProperty('profileId', 'profile-work')
+})
+
+it('the result shows the copy with its color and the revision of the color write', async () => {
+  const f = fixture()
+  f.values['node.update'] = {
+    revision: 5,
+    node: { ...base, id: 'copy-456', kind: 'note', labelColor: 'green' },
+  }
+  expect(await run(['node', 'copy', 'note-123'], f.io)).toBe(0)
+  expect(JSON.parse(f.out())).toMatchObject({
+    changed: true,
+    revision: 5,
+    node: { id: 'copy-456', labelColor: 'green' },
+    copiedFrom: { id: 'note-123', title: 'Meeting notes' },
   })
 })
 
@@ -222,7 +271,9 @@ it('a failed label color after the copy exists keeps the copy and warns (no seco
     changed: true,
     node: { id: 'copy-456' },
     copiedFrom: { id: 'note-123', title: 'Meeting notes' },
+    revision: 4,
     warnings: ['label_color_not_copied'],
   })
+  expect(JSON.parse(f.out()).node).not.toHaveProperty('labelColor')
   expect(sent(f, 'node.create')).toHaveLength(1)
 })

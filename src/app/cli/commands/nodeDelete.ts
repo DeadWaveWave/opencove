@@ -8,6 +8,7 @@ import { usage } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
 import {
   assertNamedKinds,
+  expectedKindsInput,
   BulkProgress,
   bulkExitCode,
   bulkFilterOptions,
@@ -250,12 +251,16 @@ export const nodeDeleteCommand = defineCommand({
       await assertNamedKinds(ctx, ids)
     }
     const unique = [...new Set(ids)]
+    // The kinds the caller named go with every request: a node converted since it was read or
+    // listed is refused by the Worker, in the write itself.
+    const expected = await expectedKindsInput(ctx)
     if (o.node !== undefined && unique.length === 1) {
       // The single-node form keeps its original result fields (nodeId, runtimeCleanup, …).
       return await ctx.invoke('node.delete', {
         nodeId: unique[0],
         ...(dryRun ? { dryRun: true } : {}),
         ...(o['including-self'] ? { includingSelf: true } : {}),
+        ...expected,
       })
     }
     const batches: string[][] = []
@@ -266,6 +271,7 @@ export const nodeDeleteCommand = defineCommand({
       const flags = {
         ...(preview ? { dryRun: true } : {}),
         ...(o['including-self'] ? { includingSelf: true } : {}),
+        ...expected,
       }
       if (nodeIds.length !== 1) {
         return (await ctx.invoke('node.delete', { nodeIds, ...flags })) as DeleteNodeResult

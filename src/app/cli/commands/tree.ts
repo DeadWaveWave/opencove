@@ -1,6 +1,6 @@
 import { defineCommand, type CommandContext } from '../core/command'
 import { CliError, usage } from '../core/errors'
-import { setOption } from '../core/selectorMisses'
+import { setOption } from '../core/wordEdits'
 import { shellWord } from '../core/shellWord'
 import { buildTree, treeText, type TreeInput, type TreeResult } from './treeModel'
 import type { AgentRunSnapshot } from '../../../shared/contracts/dto/agentRunState'

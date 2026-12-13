@@ -1,68 +1,15 @@
 import { decodeShellWords } from '../../../shared/utils/shellCommand'
+import { canonicalWords, globals } from './args'
 import type { Command } from './command'
 import { guessMayRun, resolveCommandPath } from './commandResolution'
 import type { CliError } from './errors'
-import { setOption } from './selectorMisses'
 import { commandLine } from './shellWord'
+import { flagValue, previewWords } from './wordEdits'
 
 const PREVIEW = 'dry-run'
 
-/**
- * A boolean option as the parser reads the caller's words, in every spelling it accepts
- * (`--x`, `--x=true|false`, `--x true|false`, `--no-x`): undefined when the option is absent,
- * false when any spelling turns it off.
- */
-export function flagValue(words: readonly string[], option: string): boolean | undefined {
-  const flag = `--${option}`
-  let on = false
-  let off = false
-  for (let index = 0; index < words.length; index += 1) {
-    const word = words[index]
-    if (word === '--') {
-      break
-    }
-    if (word === `--no-${option}` || word === `${flag}=false`) {
-      off = true
-    } else if (word === `${flag}=true`) {
-      on = true
-    } else if (word === flag) {
-      const next = words[index + 1]
-      if (next === 'false') {
-        off = true
-      } else {
-        on = true
-      }
-    }
-  }
-  return off ? false : on ? true : undefined
-}
-
-/**
- * The words as a preview: every spelling of --dry-run replaced by one, before a `--`. Words that
- * already carry the one plain --dry-run are returned as they are, in the caller's order.
- */
-export function previewWords(words: readonly string[]): string[] {
-  const end = words.indexOf('--')
-  const options = end === -1 ? words : words.slice(0, end)
-  const spelled = options.flatMap((word, index) =>
-    new RegExp(`^--(no-)?${PREVIEW}(=|$)`).test(word) ? [index] : [],
-  )
-  if (
-    spelled.length === 1 &&
-    options[spelled[0]] === `--${PREVIEW}` &&
-    !['true', 'false'].includes(options[spelled[0] + 1] ?? '')
-  ) {
-    return [...words]
-  }
-  const preview = [...words]
-  setOption(preview, PREVIEW, null, true)
-  const separator = preview.indexOf('--')
-  preview.splice(separator === -1 ? preview.length : separator, 0, `--${PREVIEW}`)
-  return preview
-}
-
 /** The command a printed `opencove …` line runs, with its words; undefined for any other line. */
-function printedCommand(line: string, commands: readonly Command[]) {
+export function printedCommand(line: string, commands: readonly Command[]) {
   const words = decodeShellWords(line)
   if (!words || words[0] !== 'opencove') {
     return undefined
@@ -73,7 +20,23 @@ function printedCommand(line: string, commands: readonly Command[]) {
     commands,
     firstOption === -1 ? rest : rest.slice(0, firstOption),
   )
-  return command ? { command, words: rest } : undefined
+  // Read with the command's own options: a value that looks like a flag stays a value.
+  return command
+    ? { command, words: canonicalWords(rest, { ...globals, ...command.options }, command) }
+    : undefined
+}
+
+/**
+ * A printed `opencove …` line in its one spelling: an option value that would read as an option
+ * is joined to its option (`--title=--dry-run`), so the line reads the same word by word as the
+ * parser reads it. Any other line, and a line already spelled that way, is returned as it is.
+ */
+export function canonicalLine(line: string, commands: readonly Command[]): string {
+  const printed = printedCommand(line, commands)
+  const written = printed && decodeShellWords(line)
+  return printed && written && printed.words.length !== written.length - 1
+    ? commandLine('opencove', ...printed.words)
+    : line
 }
 
 /**

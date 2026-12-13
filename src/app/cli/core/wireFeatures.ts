@@ -33,6 +33,7 @@ export const GATED_INPUT_FIELDS: Partial<Record<OperationId, Record<string, Gate
   },
   'node.delete': {
     dryRun: V2,
+    expectedKinds: { feature: V2, option: '--kind' },
     includingSelf: V2,
     nodeIds: { feature: V2, option: '--node', words: 'several --node or a filter' },
   },
@@ -72,6 +73,20 @@ export const GATED_INPUT_VALUES: Partial<
 > = {
   'node.create': { kind: { document: V2, folder: V2 } },
   'node.update': { kind: { document: V2, folder: V2 } },
+}
+
+/**
+ * Whether this Worker advertises the fields added after the last release. For a field that only
+ * tightens a request (a precondition): a Worker that predates it is sent the request without it,
+ * and the command keeps the check it makes itself. One capabilities read per run.
+ */
+export async function workerTakesNewInputs(invoke: Invoke): Promise<boolean> {
+  try {
+    const result = (await invoke('system.capabilities', {})) as ControlSurfaceCapabilitiesResult
+    return result?.features?.[V2] === true
+  } catch {
+    return false
+  }
 }
 
 const featureOf = (gate: Gate) => (typeof gate === 'string' ? gate : gate.feature)

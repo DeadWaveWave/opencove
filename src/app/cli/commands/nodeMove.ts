@@ -1,11 +1,14 @@
 import { defineCommand } from '../core/command'
 import { commandLine } from '../core/shellWord'
 import { usage } from '../core/errors'
+import { optionWord } from '../core/wordEdits'
 import { declaredOutput } from './declaredOutput'
 import { allowOverlapOption } from './nodeGeometry'
 import {
+  assertNamedKinds,
   bulkFilterOptions,
   elsewhereNext,
+  expectedKindsInput,
   FILTER_KEYS,
   optionWords,
   selectTargets,
@@ -82,9 +85,10 @@ export const nodeMoveCommand = defineCommand({
       type: 'string',
       valueName: 'selector',
       multiple: true,
-      description: 'Node to move; repeat for several (up to 50)',
-      // --root-canvas is this command's destination, so it goes with a named node.
-      conflicts: FILTER_KEYS.filter(key => key !== 'root-canvas'),
+      description: 'Node to move; repeat for up to 50 (with --kind: only if it is that kind)',
+      // --root-canvas is this command's destination, so it goes with a named node; --kind stays
+      // with one too, where it asserts the kind instead of selecting by it.
+      conflicts: FILTER_KEYS.filter(key => key !== 'root-canvas' && key !== 'kind'),
     },
     ...bulkFilterOptions(MOVABLE_KINDS, 'move', { rootCanvas: false }),
     to: {
@@ -128,12 +132,33 @@ export const nodeMoveCommand = defineCommand({
     const scope = o.space ?? o['space-name']
     if (o.to === undefined && !o['root-canvas'] && o.near === undefined && scope !== undefined) {
       // A usability study: agents read --space as the destination. Answer with their own words.
-      const nodes = optionWords(o, ['node', 'kind', 'state', 'title', 'spawned-by', 'all'])
-      const rest = optionWords(o, ['x', 'y', 'allow-overlap', 'dry-run'])
+      // The project stays: without it the node would be looked up in the caller's own project.
+      const nodes = optionWords(o, [
+        'project',
+        'node',
+        'kind',
+        'state',
+        'title',
+        'spawned-by',
+        'all',
+      ])
+      const rest = optionWords(o, ['x', 'y', 'allow-overlap'])
+      // Without --space the nodes are looked up somewhere else than the caller wrote, so the
+      // corrected command is a preview: it shows which nodes would move before any does.
       usage(
         '--space only narrows where the node is looked up; to move it there use --to. Nothing was changed.',
-        undefined,
-        [commandLine('opencove', 'node', 'move', ...nodes, '--to', String(scope), ...rest)],
+        'The next command previews that move: it looks the node up without --space.',
+        [
+          commandLine(
+            'opencove',
+            'node',
+            'move',
+            ...nodes,
+            ...optionWord('to', String(scope)),
+            ...rest,
+            '--dry-run',
+          ),
+        ],
       )
     }
     if (o.to === undefined && !o['root-canvas'] && o.near === undefined) {
@@ -142,11 +167,14 @@ export const nodeMoveCommand = defineCommand({
       ])
     }
     if (o.node === undefined) {
+      // --root-canvas is this command's destination: the filter's own words leave it out.
       validateBulkFilter(
         o,
         env,
         'node move',
         optionWords(o, ['to', 'root-canvas', 'near', 'x', 'y', 'allow-overlap']),
+        undefined,
+        { rootCanvasScope: false },
       )
     }
     return {
@@ -166,8 +194,13 @@ export const nodeMoveCommand = defineCommand({
     }
   },
   async execute(ctx) {
-    const input = ctx.input as Record<string, unknown>
+    // The kinds the caller named go with the write: the Worker moves only nodes that still are.
+    const input = {
+      ...(ctx.input as Record<string, unknown>),
+      ...(await expectedKindsInput(ctx)),
+    }
     if (ctx.options.node !== undefined) {
+      await assertNamedKinds(ctx, [ctx.options.node].flat().map(String))
       return await ctx.invoke('node.move', input)
     }
     const { ids, selection } = await selectTargets(ctx, 'move', { rootCanvasScope: false })

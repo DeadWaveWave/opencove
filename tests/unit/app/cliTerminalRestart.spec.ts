@@ -195,6 +195,7 @@ describe('terminal restart', () => {
         stopped: true,
         exitCode: null,
         outputTail: ['up 101'],
+        cwd: '/repo',
       },
       warnings: [],
     })
@@ -275,7 +276,13 @@ describe('terminal restart', () => {
       shell: '/bin/sh',
       profile: 'bash',
       cwd: '/repo',
-      replaced: { nodeId: OLD, state: 'running', exitCode: null, outputTail: ['up 101'] },
+      replaced: {
+        nodeId: OLD,
+        state: 'running',
+        exitCode: null,
+        outputTail: ['up 101'],
+        cwd: '/repo',
+      },
       warnings: [],
     })
     // The one dry-run sentence names the command that would run again and what happens first.
@@ -291,6 +298,124 @@ describe('terminal restart', () => {
     expect(f.err()).toBe(
       'Dry run: would run "npm run dev" again in a new terminal that takes the place of terminal "Dev server". Nothing was changed.\n',
     )
+  })
+
+  describe('the directory the new terminal starts in', () => {
+    /** The old terminal, as node get reports it, with its own Space (null: the root canvas). */
+    const oldIn = (spaceId: string | null, executionDirectory = '/repo') => ({
+      'node.get': (payload: Record<string, unknown>) =>
+        payload.nodeId === OLD
+          ? {
+              node: {
+                ...terminalNode(OLD, OLD_FRAME, {}),
+                spaceId,
+                data: { kind: 'terminal', profileId: 'bash', executionDirectory },
+              },
+            }
+          : failure(404, { code: 'node.not_found', debugMessage: 'not found' }),
+    })
+    const spaceAt = (fields: Record<string, unknown>) => ({
+      'space.get': () => ({
+        projectId: who.projectId,
+        activeSpaceId: who.spaceId,
+        space: { id: who.spaceId, name: 'Front', nodeIds: [OLD], nodes: [], ...fields },
+      }),
+    })
+
+    it('--dry-run reports the Space directory it would run in and the one it ran in', async () => {
+      const f = fixture({ handlers: spaceAt({ directoryPath: '/repo/src' }) })
+      expect(await run(['terminal', 'restart', OLD, '--dry-run', '-o', 'json'], f.io)).toBe(0)
+      expect(JSON.parse(f.out())).toMatchObject({
+        dryRun: true,
+        cwd: '/repo/src',
+        replaced: { nodeId: OLD, cwd: '/repo' },
+        warnings: ['cwd_changes'],
+      })
+      expect(f.err()).toBe(
+        'Dry run: would stop terminal "Dev server" and run "npm run dev" in shell "/bin/sh" again in a new terminal that takes its place, in "/repo/src" (it ran in "/repo"). Nothing was changed.\n',
+      )
+    })
+
+    it('--dry-run in a Space of the same directory warns of nothing', async () => {
+      const f = fixture({ handlers: spaceAt({ directoryPath: '/repo/' }) })
+      expect(await run(['terminal', 'restart', OLD, '--dry-run', '-o', 'json'], f.io)).toBe(0)
+      expect(JSON.parse(f.out())).toMatchObject({
+        cwd: '/repo/',
+        replaced: { cwd: '/repo' },
+        warnings: [],
+      })
+      expect(f.err()).not.toContain('it ran in')
+    })
+
+    it('--dry-run takes the Space folder scope of its mount over its directory, as a launch does', async () => {
+      const f = fixture({
+        handlers: spaceAt({
+          directoryPath: '/repo',
+          targetMountId: 'mount-1',
+          boundary: {
+            allowedMountIds: ['mount-1'],
+            scopesByMountId: { 'mount-1': { rootPath: '/repo/app', rootUri: 'file:///repo/app' } },
+            allowedPluginIds: null,
+            capabilities: null,
+            trustLevel: null,
+          },
+        }),
+      })
+      expect(await run(['terminal', 'restart', OLD, '--dry-run', '-o', 'json'], f.io)).toBe(0)
+      expect(JSON.parse(f.out())).toMatchObject({ cwd: '/repo/app', warnings: ['cwd_changes'] })
+    })
+
+    it('--dry-run on the root canvas reads the project’s first mount', async () => {
+      const f = fixture({ handlers: oldIn(null, '/repo/src') })
+      f.values['mount.list'] = {
+        mounts: [
+          { mountId: 'm1', rootPath: '/repo', endpointId: 'local' },
+          { mountId: 'm2', rootPath: '/elsewhere', endpointId: 'local' },
+        ],
+      }
+      expect(await run(['terminal', 'restart', OLD, '--dry-run', '-o', 'json'], f.io)).toBe(0)
+      expect(JSON.parse(f.out())).toMatchObject({
+        cwd: '/repo',
+        replaced: { cwd: '/repo/src' },
+        warnings: ['cwd_changes'],
+      })
+      expect(f.requests.find(r => r.id === 'mount.list')?.payload).toEqual({
+        projectId: who.projectId,
+      })
+    })
+
+    it('--dry-run claims no directory when the Worker does not say which', async () => {
+      const f = fixture({
+        handlers: { 'space.get': () => failure(500, { code: 'common.unexpected' }) },
+      })
+      expect(await run(['terminal', 'restart', OLD, '--dry-run', '-o', 'json'], f.io)).toBe(0)
+      const result = JSON.parse(f.out())
+      expect(result).toMatchObject({ cwd: null, replaced: { cwd: '/repo' }, warnings: [] })
+      expect(f.err()).not.toContain('it ran in')
+    })
+
+    it('the real run reports the directory it ran in before, and warns that it changed', async () => {
+      const moved = terminalNode(NEW, NEAR_FRAME, {})
+      const f = fixture({
+        handlers: {
+          'node.create': () => ({
+            revision: 8,
+            projectId: who.projectId,
+            spaceId: who.spaceId,
+            node: { ...moved, data: { ...moved.data, executionDirectory: '/repo/src' } },
+          }),
+        },
+      })
+      expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(0)
+      expect(JSON.parse(f.out())).toMatchObject({
+        cwd: '/repo/src',
+        replaced: { nodeId: OLD, cwd: '/repo' },
+        warnings: ['cwd_changed'],
+      })
+      expect(f.err()).toContain(
+        `Notice: ${NEW} runs in "/repo/src"; the old terminal ran in "/repo".`,
+      )
+    })
   })
 
   it('names, for every fact node get reports about a terminal, whether a restart carries it', () => {

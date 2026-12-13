@@ -75,8 +75,9 @@ on Space updates. Put things back from those values; a node created again gets a
 
 `node update`, `node move`, `node delete`, `agent stop` and `terminal stop` take one target,
 repeated `--node`, or a filter (`--kind`, `--state`, `--title`, `--spawned-by`) confirmed with
-`--all`. A filter covers your current Space unless `--space`, `--project` or `--root-canvas`.
-Preview with `--dry-run`. The result has `changed` and `failed` counts and one row per node in
+`--all`. A filter covers your current Space (the root canvas when you are outside every Space)
+unless `--space`, `--project` or `--root-canvas`. With `--node`, `--kind` is a check: nothing
+changes unless the node is of that kind. Preview with `--dry-run`. The result has `changed` and `failed` counts and one row per node in
 `results`; exit 1 if any row failed. Several nodes share only `--color`, `--width`, `--height`
 and `--pinned`. States are listed by `opencove help selectors`.
 

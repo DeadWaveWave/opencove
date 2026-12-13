@@ -1,5 +1,5 @@
 import { CliError } from './errors'
-import { setOption } from './selectorMisses'
+import { setOption } from './wordEdits'
 import { shellWord } from './shellWord'
 
 /** Options that name the container of a created node. */

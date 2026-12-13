@@ -10,6 +10,7 @@ import { kindWithArticle } from '../core/kindWording'
 import {
   BulkProgress,
   bulkResult,
+  namedKindError,
   notChanged,
   optionWords,
   selectTargets,
@@ -100,6 +101,11 @@ async function updateOne(
     return failed(error)
   }
   const summary = { id: node.id, kind: node.kind, title: node.title }
+  // Read again per target: a node converted since the set was checked is a failed row.
+  const otherKind = namedKindError(o, node)
+  if (otherKind) {
+    return failed(otherKind, summary)
+  }
   if (!UPDATABLE.includes(node.kind)) {
     return failed(
       new CliError(

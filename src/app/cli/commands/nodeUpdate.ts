@@ -23,6 +23,7 @@ import {
   bulkOutput,
   FILTER_KEYS_WITHOUT_TITLE,
   isBulk,
+  namedKindError,
 } from './bulkSelection'
 import { executeBulkUpdate, validateBulkUpdate } from './nodeUpdateBulk'
 
@@ -47,8 +48,9 @@ const options: Record<string, OptionSpec> = {
   node: {
     ...stringOption('Node ID'),
     multiple: true,
-    description: 'Target node; repeat for several',
-    conflicts: [...FILTER_KEYS_WITHOUT_TITLE],
+    description: 'Target node; repeat for several (with --kind: only if it is that kind)',
+    // --kind stays with a named node: there it asserts the kind instead of selecting by it.
+    conflicts: FILTER_KEYS_WITHOUT_TITLE.filter(key => key !== 'kind'),
   },
   title: {
     ...stringOption('Title'),
@@ -189,6 +191,12 @@ export const nodeUpdateCommand = defineCommand({
     }
     const nodeId = String([o.node].flat()[0])
     const { node } = (await ctx.invoke('node.get', { nodeId })) as GetNodeResult
+    // The kind the caller named is checked here, and again by the Worker: the update carries the
+    // kind that was read, and a node converted since then is refused in the write.
+    const otherKind = namedKindError(o, node)
+    if (otherKind) {
+      throw otherKind
+    }
     assertOptionsApply(node.kind, o, nodeId)
     const kind = node.kind as ManagedCanvasNodeKind
     const frame = requestedFrame(o)

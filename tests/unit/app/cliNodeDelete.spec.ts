@@ -63,7 +63,11 @@ it('selects by --kind and --state in the chosen project before deleting', async 
   ).toBe(0)
   expect(f.sent('node.list').at(-1)).toEqual({ kind: 'terminal', projectId: project.id })
   expect(f.sent('node.delete')).toEqual([
-    { nodeIds: ['node-aaaaaa1', 'node-cccccc3'], includingSelf: true },
+    {
+      nodeIds: ['node-aaaaaa1', 'node-cccccc3'],
+      includingSelf: true,
+      expectedKinds: ['terminal'],
+    },
   ])
 })
 
@@ -127,7 +131,7 @@ function namedFixture() {
 it('--kind with a named node deletes it when it is that kind', async () => {
   const f = namedFixture()
   expect(await run(['node', 'delete', '--node', 'Build', '--kind', 'terminal'], f.io)).toBe(0)
-  expect(f.sent('node.delete')).toEqual([{ nodeId: 'node-aaaaaa1' }])
+  expect(f.sent('node.delete')).toEqual([{ nodeId: 'node-aaaaaa1', expectedKinds: ['terminal'] }])
 })
 
 it.each([

@@ -168,6 +168,12 @@ Canvas node control:
 - `node.delete`
 - `canvas.focus`
 
+`node.delete` and `node.move` name their targets by ID only. Both accept `expectedKinds` (the
+kinds the caller read), which the Worker checks on the same snapshot the write commits on, so a
+node converted since (note to task) is refused with `node.unsupported_operation`
+(`details.reason: "unexpected_kind"`): a move then changes nothing, and a delete of several nodes
+reports that target as a failed row and removes the others.
+
 Project, workspace, sync, worktree and integrations are also exposed through dedicated handlers where implemented.
 
 ## Topology And Mounts

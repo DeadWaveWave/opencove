@@ -237,7 +237,7 @@ it.each([['--space']])('explains that %s is lookup scope, not the destination', 
     message: expect.stringContaining(
       '--space only narrows where the node is looked up; to move it there use --to',
     ),
-    next: ['opencove node move --node Shell --to Review'],
+    next: ['opencove node move --node Shell --to Review --dry-run'],
   })
   expect(f.sent('node.move')).toEqual([])
 })
