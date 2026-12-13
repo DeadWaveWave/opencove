@@ -30,6 +30,7 @@ const settingsReasons = new Set([
   'unknown_setting_entry',
   'unknown_setting_section',
   'setting_value_not_canonical',
+  'setting_value_not_allowed',
   'missing_setting_value',
   'duplicate_setting',
 ])

@@ -491,6 +491,7 @@ per asynchronous invocation. Caller environment variables never determine identi
 `node.create` accepts request-only `near: {nodeId, target}` (`reference-container` or `root-canvas`).
 The workspace owner revalidates reference geometry and target identity before launch and on every CAS attempt;
 frame, membership and ancestor growth share one creation write. Runtime launch is never replayed.
+The terminal variant also accepts `replaces: <terminal node id>`, the terminal the new one takes the place of (a restart). While that replacement exists, no other terminal may replace the same one (`node.unsupported_operation`, `details.reason: "already_replaced"`, `details.replacedBy`), and nothing is started.
 CLI dispatch requires `nodeNearPlacementV1`, including raw API calls. Near does not change authenticated
 creator identity, grants or remote routing; details: [near placement](../cli/CANVAS_NODE_CONTROL.md#near-placement-v1).
 

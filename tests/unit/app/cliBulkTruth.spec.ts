@@ -252,7 +252,7 @@ it('a filtered result that left matches out names the whole-project command and 
   const out = JSON.parse(f.out())
   expect(out).toMatchObject({ changed: 0, elsewhere: 2 })
   expect(out.next).toEqual([
-    'opencove node update --kind task --all --color red -o json --project @self --dry-run',
+    'opencove node update --kind task --all --color red -o json --project "@self" --dry-run',
   ])
   expect(stderr).toBe('Nothing matched in Space "Main"; 2 match elsewhere in this project.\n')
   expect(f.sent('node.update')).toEqual([])
@@ -272,7 +272,7 @@ it('drops --space and --root-canvas from the whole-project command', async () =>
   }
   expect(await run(argv, f.io)).toBe(0)
   expect(JSON.parse(f.out()).next).toEqual([
-    'opencove node delete --kind task --all --dry-run --project @self',
+    'opencove node delete --kind task --all --dry-run --project "@self"',
   ])
 })
 

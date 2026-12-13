@@ -1,6 +1,7 @@
 export { claimTask, releaseTask } from './nodeControl/nodeTaskMutations'
 export { appendNote } from './nodeControl/nodeNoteAppend'
 export { AgentSpawnAdmissionOwner } from './nodeSpawn/AgentSpawnAdmissionOwner'
+export { TerminalReplacements } from './nodeControl/terminalReplacements'
 export type { AgentSpawnRuntimePort } from './nodeSpawn/AgentSpawnRuntimePort'
 export { resolveCallerParent } from './nodeLineage/NodeLineageOwner'
 export {

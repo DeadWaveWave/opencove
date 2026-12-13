@@ -34,3 +34,16 @@ export function normalizeAgentWorkerAccess(settings: Record<string, unknown>): b
   const value = settings.agentWorkerAccess
   return value === undefined ? true : value === true
 }
+
+/**
+ * Whether the saved settings let an agent open a Web session: the Operator level with the Worker
+ * setting on. A Web session acts as the person, so the Worker ends the ones an agent opened as
+ * soon as this turns false.
+ */
+export function agentsMayOpenWebSessions(settings: unknown): boolean {
+  const saved =
+    settings && typeof settings === 'object' && !Array.isArray(settings)
+      ? (settings as Record<string, unknown>)
+      : {}
+  return normalizeAgentControlLevel(saved) === 'operator' && normalizeAgentWorkerAccess(saved)
+}

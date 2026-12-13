@@ -2,7 +2,7 @@ import * as z from 'zod'
 import type { CommandArgs, CommandContext, TextOutputContext } from '../core/command'
 import type { CliIo } from '../core/io'
 import type { CreateNodeResult } from '../../../shared/contracts/dto/nodeControl'
-import { CliError, printError, usage } from '../core/errors'
+import { CliError, printError, usage, withMessage } from '../core/errors'
 import { safeTerminalText } from '../core/errorPresentation'
 import { assertProviderInitialPrompt } from '../../../shared/utils/providerInitialPromptPolicy'
 import {
@@ -17,6 +17,7 @@ import { formatAppErrorMessage, toAppErrorDescriptor } from '../../../shared/err
 import { applyNodeMutation } from './nodeMutation'
 import {
   assertWaitSupported,
+  withoutWait,
   createdAgentWaitDeadline,
   waitForCreatedAgent,
 } from './nodeCreateAgentWait'
@@ -150,8 +151,23 @@ export async function createAgentBatch(ctx: CommandContext): Promise<BatchResult
   const { entries } = ctx.prepared as PreparedBatch
   const caller = await ctx.whoami()
   validateBatchPrompts(entries, ctx.options.provider, caller.caller === 'session-grant')
-  // Every entry is waited on: one answer for the batch, before the first window exists.
-  await assertWaitSupported(ctx)
+  // Every entry is waited on: one answer for the batch, before the first window exists. Each
+  // entry's way on is its own command: the file as a whole has none without the wait.
+  try {
+    await assertWaitSupported(ctx)
+  } catch (error) {
+    if (!(error instanceof CliError) || error.code !== 'agent.wait_unsupported') {
+      throw error
+    }
+    return {
+      entries: entries.map((entry, index) => {
+        const line = withoutWait(ctx.argv ?? [], entry)
+        const own = withMessage(error, error.message, error.hint, line ? [line] : [])
+        return { index, title: entry.title ?? null, ...failure(ctx.io, own, false) }
+      }),
+      interrupted: false,
+    }
+  }
   const pending: Promise<BatchEntry>[] = []
   for (const [index, entry] of entries.entries()) {
     const label = { index, title: entry.title ?? null }

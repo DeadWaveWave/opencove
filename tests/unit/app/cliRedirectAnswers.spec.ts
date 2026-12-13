@@ -1,15 +1,17 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
+import { resolveCommandPath } from '../../../src/app/cli/core/commandResolution'
+import { commands } from '../../../src/app/cli/commands'
 import type { CliIo } from '../../../src/app/cli/core/io'
 
 /** Answers to commands that do not exist: refused before connecting, with their next commands. */
-function fixture() {
+function fixture(env: Record<string, string> = {}) {
   let stderr = ''
   const io: CliIo = {
     stdout: { write: () => undefined },
     stderr: { write: s => void (stderr += s) },
-    env: {},
+    env,
     now: Date.now,
     fetch: vi.fn(),
     readTextFile: vi.fn(async () => 'text'),
@@ -19,7 +21,13 @@ function fixture() {
 }
 
 async function refused(argv: string[]) {
-  const f = fixture()
+  // The caller is inside OpenCove, where the corrected line is complete.
+  const f = fixture({
+    OPENCOVE_ENV: '1',
+    OPENCOVE_NODE_ID: 'node-123456',
+    OPENCOVE_SPACE_ID: 'space-123456',
+    OPENCOVE_PROJECT_ID: 'project-123456',
+  })
   expect(await run(argv, f.io), argv.join(' ')).toBe(2)
   expect(f.io.fetch).not.toHaveBeenCalled()
   return f.error()
@@ -76,4 +84,37 @@ it.each([
     `opencove canvas arrange${target} --dry-run`,
     `opencove canvas arrange${target}`,
   ])
+})
+
+it('reads the word after canvas focus as a name; the group alone and other groups keep answers', async () => {
+  const f = fixture()
+  // "canvas focus Docs" is the by-name command (cliCanvasFocus.spec.ts): no kind word needed.
+  expect(resolveCommandPath(commands, ['canvas', 'focus', 'Docs'])?.path).toEqual([
+    'canvas',
+    'focus',
+  ])
+  expect(f.io.fetch).not.toHaveBeenCalled()
+  // The group alone and other groups keep their answers.
+  const alone = fixture()
+  expect(await run(['canvas', 'focus'], alone.io)).toBe(2)
+  expect(alone.error().message).toBe(
+    '"opencove canvas focus" needs a node or Space name, or a command: node, space.',
+  )
+  const other = fixture()
+  expect(await run(['agent', 'history', 'Helper'], other.io)).toBe(2)
+  expect(other.error().next).toEqual(['opencove agent history --help'])
+})
+
+it.each([
+  [['canvas', 'focus', 'nod', 'Docs'], 'node', ['opencove canvas focus node --node Docs']],
+  [['canvas', 'focus', 'note', 'Docs'], 'node', ['opencove canvas focus node --node Docs']],
+  [['canvas', 'focus', 'spac', 'Docs'], 'space', ['opencove canvas focus space --space Docs']],
+])('reads %j as a kind typo and keeps the target word', async (argv, kind, next) => {
+  const f = fixture()
+  expect(await run(argv, f.io)).toBe(2)
+  expect(f.io.fetch).not.toHaveBeenCalled()
+  expect(f.error().message).toBe(
+    `"opencove canvas focus ${argv[2]}" is not a command: the kind is "${kind}". Nothing was changed.`,
+  )
+  expect(f.error().next).toEqual(next)
 })

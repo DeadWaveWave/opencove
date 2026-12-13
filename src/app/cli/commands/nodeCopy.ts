@@ -142,6 +142,7 @@ async function copyNode(ctx: CommandContext) {
     source.labelColor === undefined ||
     (await ctx
       .invoke('node.update', {
+        kind,
         nodeId: created.node.id,
         labelColorOverride: source.labelColor,
       })

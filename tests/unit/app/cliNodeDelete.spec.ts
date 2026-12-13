@@ -96,13 +96,75 @@ it.each([
   [['--kind', 'terminal', '--state', 'doing', '--all'], 'Valid terminal states'],
   [['--kind', 'note', '--state', 'done', '--all'], 'no state'],
   [['--state', 'exited', '--all'], 'Choose what to delete'],
-  [['--node', 'node-aaaaaa1', '--kind', 'terminal'], 'Cannot use'],
+  [['--node', 'node-aaaaaa1', '--state', 'exited'], 'Cannot use'],
+  [['--node', 'node-aaaaaa1', '--title', 'Build'], 'Cannot use'],
+  [['--node', 'node-aaaaaa1', '--all'], 'Cannot use'],
   [['--kind', 'terminal', '--all'], 'needs a scope'],
 ])('refuses %j before deleting', async (args, message) => {
   const f = fixture()
   expect(await run(['node', 'delete', ...args], f.io)).toBe(2)
   const error = f.error()
   expect(`${error.message} ${error.hint ?? ''}`).toContain(message)
+  expect(f.sent('node.delete')).toEqual([])
+})
+
+/** node.get answers with the named terminal, as the Worker does. */
+function namedFixture() {
+  const f = fixture()
+  const original = f.io.fetch
+  f.io.fetch = async (url, init) => {
+    const request = init?.body ? JSON.parse(String(init.body)) : undefined
+    const named = terminals.find(item => item.id === request?.payload?.nodeId)
+    if (request?.id === 'node.get' && named) {
+      await original(url, init)
+      return new Response(JSON.stringify({ ok: true, value: { node: named } }))
+    }
+    return original(url, init)
+  }
+  return f
+}
+
+it('--kind with a named node deletes it when it is that kind', async () => {
+  const f = namedFixture()
+  expect(await run(['node', 'delete', '--node', 'Build', '--kind', 'terminal'], f.io)).toBe(0)
+  expect(f.sent('node.delete')).toEqual([{ nodeId: 'node-aaaaaa1' }])
+})
+
+it.each([
+  [
+    'note',
+    '"Build" is a terminal, not a note. Nothing was changed.',
+    ['opencove note list --project project-123456', 'opencove node get --node node-aaaaaa1'],
+  ],
+  [
+    'document',
+    '"Build" is a terminal, not a document. Nothing was changed.',
+    [
+      'opencove node list --kind document --project project-123456',
+      'opencove node get --node node-aaaaaa1',
+    ],
+  ],
+])(
+  '--kind %s with a named node of another kind is refused before deleting',
+  async (kind, message, next) => {
+    const f = namedFixture()
+    for (const preview of [[], ['--dry-run']]) {
+      // eslint-disable-next-line no-await-in-loop -- one run at a time shares the fixture's output
+      expect(
+        await run(['node', 'delete', '--node', 'Build', '--kind', kind, ...preview], f.io),
+      ).toBe(1)
+      const error = f.error()
+      expect(error).toMatchObject({ code: 'node.unsupported_operation', message, next })
+    }
+    expect(f.sent('node.delete')).toEqual([])
+  },
+)
+
+it('--kind with several named nodes refuses all when one is another kind', async () => {
+  const f = namedFixture()
+  const argv = ['node', 'delete', '--node', 'Build', '--node', 'Lint', '--kind', 'task']
+  expect(await run(argv, f.io)).toBe(1)
+  expect(f.error().message).toBe('"Build" is a terminal, not a task. Nothing was changed.')
   expect(f.sent('node.delete')).toEqual([])
 })
 

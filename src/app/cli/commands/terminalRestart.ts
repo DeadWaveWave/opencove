@@ -248,6 +248,30 @@ async function supersededError(
   )
 }
 
+/** The terminal the Worker says already took the old one's place, from its refusal. */
+function alreadyReplacedBy(error: CliError): string | undefined {
+  const details = error.details as { reason?: unknown; replacedBy?: unknown } | undefined
+  return details?.reason === 'already_replaced' && typeof details.replacedBy === 'string'
+    ? details.replacedBy
+    : undefined
+}
+
+/**
+ * Another restart of the same terminal got there first: its terminal already runs the command,
+ * and the Worker refused this one before starting anything. The command ran once.
+ */
+function restartUnderWay(old: TerminalNode, by: string): CliError {
+  return new CliError(
+    'terminal.restart_superseded',
+    1,
+    `Terminal ${old.id} is already being restarted: terminal ${by} was started in its place and runs ${JSON.stringify(old.terminal.command)}; this restart started nothing.`,
+    `If ${old.id} is still there once that restart has ended, it was left incomplete: delete ${old.id}.`,
+    { reason: 'restart_under_way', replacedNodeId: old.id, nodeId: by },
+    undefined,
+    [commandLine('opencove', 'terminal', 'get', '--node', by)],
+  )
+}
+
 /**
  * The delete of the old terminal found it gone and `holder` (same Space, title and command) holds
  * its place, as when another restart replaced it while this one was creating its own. This
@@ -282,11 +306,16 @@ async function loseRace(
   )
 }
 
-/** Step b: the same command, shell, profile and title as the old terminal, placed next to it. */
+/**
+ * Step b: the same command, shell, profile and title as the old terminal, placed next to it.
+ * `replaces` makes the Worker the judge of which restart this is: it starts nothing when another
+ * terminal already took the old one's place.
+ */
 export function restartCreateInput(old: TerminalNode): CreateNodeInput {
   return {
     kind: 'terminal',
     near: { nodeId: old.id, target: 'reference-container' },
+    replaces: old.id,
     title: old.title,
     data: {
       shell: old.terminal.shell ?? null,
@@ -386,6 +415,10 @@ async function restart(ctx: CommandContext) {
   } catch (error) {
     if (!(error instanceof CliError)) {
       throw error
+    }
+    const replacedBy = alreadyReplacedBy(error)
+    if (replacedBy) {
+      throw restartUnderWay(old, replacedBy)
     }
     throw (await oldStillThere(ctx, old))
       ? withMessage(

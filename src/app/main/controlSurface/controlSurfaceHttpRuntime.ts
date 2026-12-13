@@ -48,6 +48,7 @@ import type {
 } from './controlSurfaceHttpRuntime.contract'
 import { createControlSurfaceHttpRequestHandler } from './controlSurfaceHttpRequestHandler'
 import { readGrantControl } from './http/sessionGrantControlLevel'
+import { agentsMayOpenWebSessions } from '../../../contexts/settings/domain'
 import { GrantActivityLog } from './http/grantActivityLog'
 import { createControlSurfaceHttpListener } from './controlSurfaceHttpListener'
 import { ControlSurfaceAcceptedRequestOwner } from './controlSurfaceAcceptedRequestOwner'
@@ -225,12 +226,21 @@ export function createControlSurfaceHttpRuntime(
     earlyCommittedState = state
   }
   let earlyCommittedState: NormalizedPersistedAppState | null = null
+  /** The terminal streams of Web sessions an agent opened end with those sessions. */
+  const endAgentWebStreams = (ended: { previousGeneration: number } | null): void => {
+    if (ended) {
+      ptyStreamService.closeClients({ webSessionGeneration: ended.previousGeneration })
+    }
+  }
   const { syncClients, syncEventBuffer, commitPublisher, managedClaude, getPersistenceStore } =
     createManagedClaudeDeliveryRuntime({
       getStore: withAgentRunBindings(turnArchive.getPersistenceStore, agentRuns, state => {
         exitRecorder.reconcile(state)
         geometryRecorder.reconcile(state)
         observeCommittedState(state)
+        endAgentWebStreams(
+          webSessions.setAgentSessionsAllowed(agentsMayOpenWebSessions(state.settings)),
+        )
       }),
       killExactRuntime: async id => {
         ptyRuntime.kill(id)
@@ -501,7 +511,10 @@ export function createControlSurfaceHttpRuntime(
       ctx.capabilities.webShell = policy.enabled
     },
     getWebAccessPolicy: () => ({ ...webAccessPolicy }),
-    rotateWebSessionGeneration: () => webSessions.invalidateAll(),
+    rotateWebSessionGeneration: () => {
+      endAgentWebStreams(webSessions.endAgentSessions())
+      return webSessions.invalidateAll()
+    },
     closePtyStreamClients: filter => ptyStreamService.closeClients(filter),
     getPtyStreamInstanceId: () => ptyStreamService.instanceId,
     dispose: async () => {

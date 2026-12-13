@@ -134,6 +134,14 @@ export const nodeCreateInput = z.discriminatedUnion('kind', [
   z.strictObject({
     ...create,
     kind: z.literal('terminal'),
+    replaces: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'The terminal this one takes the place of, as a restart does. Nothing is started when it is gone, or when another terminal already replaced it and still exists',
+      ),
     data: z
       .strictObject({
         shell: optionalText('Shell executable path'),

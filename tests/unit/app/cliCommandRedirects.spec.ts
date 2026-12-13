@@ -18,6 +18,14 @@ import { commands } from '../../../src/app/cli/commands'
 import type { CliIo } from '../../../src/app/cli/core/io'
 import type { Command } from '../../../src/app/cli/core/command'
 
+/** An agent inside OpenCove: its own node, Space and project complete every corrected line. */
+const insideOpenCove = {
+  OPENCOVE_ENV: '1',
+  OPENCOVE_NODE_ID: 'node-123456',
+  OPENCOVE_SPACE_ID: 'space-123456',
+  OPENCOVE_PROJECT_ID: 'project-123456',
+}
+
 function fixture(env: Record<string, string> = {}) {
   let stderr = '',
     stdout = ''
@@ -75,7 +83,9 @@ async function guessAnswer(argv: string[]) {
       next: [['opencove', ...ran.argv.map(shellWord)].join(' ')],
     }
   }
-  const f = fixture()
+  // Asked from inside OpenCove, where a command works in the caller's own Space: the corrected
+  // line is complete as it stands, so it is offered as `next`.
+  const f = fixture(insideOpenCove)
   expect(await run(argv, f.io), argv.join(' ')).toBe(2)
   expect(f.io.fetch).not.toHaveBeenCalled()
   return { ran: false, ...f.error() }
@@ -114,12 +124,21 @@ it('builds next commands that parse against the real registry', async () => {
           }
         }
       }
+      // space update refuses a line that changes nothing: the guess names something to change.
+      if (redirect.targets.some(target => target.path.join(' ') === 'space update')) {
+        given.set('name', 'Sample value')
+      }
       const positionals = Math.max(
         0,
         // A conditional target (open a folder or a file) is walked by its own test below.
         ...redirect.targets
           .filter(target => !target.when)
-          .map(target => targetOf(target.path)!.positionals?.filter(p => p.required).length ?? 0),
+          .map(target =>
+            // settings set takes --value too, so its value is not declared required, yet a line without one is refused.
+            target.path.join(' ') === 'settings set'
+              ? 2
+              : (targetOf(target.path)!.positionals?.filter(p => p.required).length ?? 0),
+          ),
       )
       const argv = [
         ...guess,
@@ -360,7 +379,8 @@ it.each([
   [['node', 'edit', 'abc', '--bogus', '1'], 'opencove node update --help', null],
   [['node', 'edit', 'abc', '-x'], 'opencove node update --help', null],
 ])('builds a next that re-parses to the guess: %j', async (argv, next, parsed) => {
-  const f = fixture()
+  // The caller is inside OpenCove, where the corrected line is complete.
+  const f = fixture(insideOpenCove)
   expect(await run(argv, f.io)).toBe(2)
   expect(f.io.fetch).not.toHaveBeenCalled()
   // A removal comes back as its --dry-run preview first, then the command checked here.
@@ -571,13 +591,16 @@ it('sends a kind noun’s missing node verbs to the node command built from the 
 it.each([
   [
     ['note', 'delete', 'Scratch'],
-    ['opencove node delete --node Scratch --dry-run', 'opencove node delete --node Scratch'],
+    [
+      'opencove node delete --node Scratch --kind note --dry-run',
+      'opencove node delete --node Scratch --kind note',
+    ],
   ],
   [
     ['task', 'delete', 'Fix login'],
     [
-      "opencove node delete --node 'Fix login' --dry-run",
-      "opencove node delete --node 'Fix login'",
+      "opencove node delete --node 'Fix login' --kind task --dry-run",
+      "opencove node delete --node 'Fix login' --kind task",
     ],
   ],
   [
@@ -592,11 +615,17 @@ it.each([
   [['task', 'add', 'Fix it'], ["opencove node create task --requirement 'Fix it'"]],
   [
     ['terminal', 'rm', 'Shell'],
-    ['opencove node delete --node Shell --dry-run', 'opencove node delete --node Shell'],
+    [
+      'opencove node delete --node Shell --kind terminal --dry-run',
+      'opencove node delete --node Shell --kind terminal',
+    ],
   ],
   [
     ['website', 'close', 'Docs'],
-    ['opencove node delete --node Docs --dry-run', 'opencove node delete --node Docs'],
+    [
+      'opencove node delete --node Docs --kind website --dry-run',
+      'opencove node delete --node Docs --kind website',
+    ],
   ],
   [
     ['website', 'open', 'https://example.com'],
@@ -922,39 +951,6 @@ it.each([
   expect(await run(same, viaSingular.io)).toBe(0)
   expect(viaPlural.out()).toBe(viaSingular.out())
   expect(viaPlural.out()).not.toBe('')
-})
-
-it('reads the word after canvas focus as a name; the group alone and other groups keep answers', async () => {
-  const f = fixture()
-  // "canvas focus Docs" is the by-name command (cliCanvasFocus.spec.ts): no kind word needed.
-  expect(resolveCommandPath(commands, ['canvas', 'focus', 'Docs'])?.path).toEqual([
-    'canvas',
-    'focus',
-  ])
-  expect(f.io.fetch).not.toHaveBeenCalled()
-  // The group alone and other groups keep their answers.
-  const alone = fixture()
-  expect(await run(['canvas', 'focus'], alone.io)).toBe(2)
-  expect(alone.error().message).toBe(
-    '"opencove canvas focus" needs a node or Space name, or a command: node, space.',
-  )
-  const other = fixture()
-  expect(await run(['agent', 'history', 'Helper'], other.io)).toBe(2)
-  expect(other.error().next).toEqual(['opencove agent history --help'])
-})
-
-it.each([
-  [['canvas', 'focus', 'nod', 'Docs'], 'node', ['opencove canvas focus node --node Docs']],
-  [['canvas', 'focus', 'note', 'Docs'], 'node', ['opencove canvas focus node --node Docs']],
-  [['canvas', 'focus', 'spac', 'Docs'], 'space', ['opencove canvas focus space --space Docs']],
-])('reads %j as a kind typo and keeps the target word', async (argv, kind, next) => {
-  const f = fixture()
-  expect(await run(argv, f.io)).toBe(2)
-  expect(f.io.fetch).not.toHaveBeenCalled()
-  expect(f.error().message).toBe(
-    `"opencove canvas focus ${argv[2]}" is not a command: the kind is "${kind}". Nothing was changed.`,
-  )
-  expect(f.error().next).toEqual(next)
 })
 
 it('says what canvas focus --node ran without claiming canvas focus does not exist', async () => {

@@ -20,6 +20,7 @@ import {
 import { quotedText } from '../core/visibleText'
 import { frameNotice } from './nodeFrame'
 import { labelColorInput, requestedFrame } from './nodeGeometry'
+import type { CliIo } from '../core/io'
 
 /** What a set of nodes can share; everything else names one node and is refused on a set. */
 const SET_KEYS = ['color', 'width', 'height', 'pinned']
@@ -41,7 +42,7 @@ const ONE_NODE_KEYS = [
 ]
 
 /** Before connecting: the bulk form takes set attributes only, and a filter needs --all. */
-export function validateBulkUpdate(o: Record<string, unknown>): void {
+export function validateBulkUpdate(o: Record<string, unknown>, env: CliIo['env']): void {
   const single = ONE_NODE_KEYS.filter(key => o[key] !== undefined)
   if (single.length) {
     usage(
@@ -60,7 +61,7 @@ export function validateBulkUpdate(o: Record<string, unknown>): void {
   }
   requestedFrame(o)
   if (usesFilter(o, { title: false })) {
-    validateBulkFilter(o, 'node update', optionWords(o, PASS_KEYS))
+    validateBulkFilter(o, env, 'node update', optionWords(o, PASS_KEYS))
   }
 }
 

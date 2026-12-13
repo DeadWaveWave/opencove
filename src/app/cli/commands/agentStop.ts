@@ -269,7 +269,7 @@ export const agentStopCommand = defineCommand({
   selectRender: ({ options: o }) => (bulkForm(o) ? bulkStopRender : singleStopRender),
   dryRunClause,
   exitCode: bulkExitCode,
-  validateBeforeConnect: ({ options: o }) => {
+  validateBeforeConnect: ({ options: o }, env) => {
     if (o.node === undefined && !usesKindFilter(o)) {
       usage(
         'Choose what to stop: --node <selector> (repeatable), or a filter such as --spawned-by @self --all.',
@@ -277,7 +277,7 @@ export const agentStopCommand = defineCommand({
       )
     }
     if (o.node === undefined) {
-      validateBulkFilter(o, 'agent stop', [], 'agent')
+      validateBulkFilter(o, env, 'agent stop', [], 'agent')
     }
   },
   render: singleStopRender,

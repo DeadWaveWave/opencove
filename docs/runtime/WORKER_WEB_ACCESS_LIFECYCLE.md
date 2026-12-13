@@ -123,6 +123,7 @@ Old listener generations have a bounded transport drain deadline. Final listener
 - Cookie-authenticated Web clients cannot change Worker listener or credential configuration.
 - One-time tickets and cookie sessions carry an auth generation.
 - Password change and disable invalidate previous Web generations server-side.
+- A ticket issued to an agent's session grant opens a Web session marked as the agent's, with a generation line of its own. Turning `agentWorkerAccess` off, or lowering the agent control level below Operator, ends those sessions and their unclaimed tickets and closes their terminal streams; no such ticket is claimed while it is off. Web sessions a person opened are not members of that line.
 - Every accepted password request captures the listener auth revision. A hash result that completes after policy rotation cannot mint a new cookie.
 - Removing LAN exposure also revokes accepted non-loopback Web sockets.
 - Private-listener bearer-authenticated Desktop/CLI sockets are not members of Web auth generations. A bearer/query-token transport intentionally opened through the Web listener still belongs to that listener's enable/LAN lifecycle.

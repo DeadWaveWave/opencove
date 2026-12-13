@@ -41,6 +41,13 @@ it('never resolves a bare path inside a mount: the mount needs its URI', async (
   const f = identityFixture(false)
   expect(await run(['fs', 'read', 'README.md', '--mount', 'mount-123456'], f.io)).toBe(2)
   expect(f.error().message).toContain('absolute file:// URI')
-  expect(f.error().next).toEqual(['opencove mount list --fields mountId,rootUri'])
+  // Outside OpenCove the mount list lacks its project: next is its help.
+  expect(f.error().next).toEqual(['opencove mount list --help'])
+  expect(f.error().hint).toContain(
+    'The command for that, opencove mount list --fields mountId,rootUri, would be refused as written: Missing required option --project for "opencove mount list".',
+  )
   expect(f.fetch).not.toHaveBeenCalled()
+  const inside = identityFixture()
+  expect(await run(['fs', 'read', 'README.md', '--mount', 'mount-123456'], inside.io)).toBe(2)
+  expect(inside.error().next).toEqual(['opencove mount list --fields mountId,rootUri'])
 })

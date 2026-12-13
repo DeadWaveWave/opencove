@@ -286,6 +286,36 @@ function refuseNormalizedValue(change: PlannedChange, stored: unknown): never {
   })
 }
 
+/**
+ * A write chooses among the values the setting lists. Normalization may keep more for a value
+ * saved long ago (a default provider that no longer starts): that one still reads, and is not
+ * chosen again.
+ */
+function refuseUnlistedValue(change: PlannedChange): void {
+  const { path } = change
+  const { type } = path.descriptor
+  if (
+    change.reset ||
+    path.entry !== null ||
+    type.kind !== 'enum' ||
+    typeof change.value !== 'string' ||
+    type.values.includes(change.value)
+  ) {
+    return
+  }
+  const text = settingPathText(path)
+  throw createAppError('common.invalid_input', {
+    debugMessage: `Invalid value for ${text}: ${JSON.stringify(change.value)}. Allowed: ${allowedSettingValues(path)}. Nothing was changed.`,
+    details: {
+      reason: 'setting_value_not_allowed',
+      key: text,
+      allowed: allowedSettingValues(path),
+      values: type.values,
+      next: [`opencove settings get ${text}`],
+    },
+  })
+}
+
 function planChanges(
   input: { changes: { key: string; value?: unknown }[] },
   reset: boolean,
@@ -366,6 +396,7 @@ async function commitChanges(
     const nextRecord = next as unknown as Record<string, unknown>
     refuseWorkerAccessFromGrant(caller, current, nextRecord)
     const results = planned.map(change => {
+      refuseUnlistedValue(change)
       const value = readSettingPath(nextRecord, change.path)
       if (!change.reset && !areNormalizedSettingsValuesEqual(value, change.value)) {
         refuseNormalizedValue(change, value)

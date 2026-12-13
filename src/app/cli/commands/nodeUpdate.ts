@@ -2,9 +2,10 @@ import type {
   GetNodeResult,
   ManagedCanvasNodeKind,
 } from '../../../shared/contracts/dto/nodeControl'
-import { defineCommand, type OptionSpec } from '../core/command'
+import { defineCommand, type CommandContext, type OptionSpec } from '../core/command'
 import { CliError, usage } from '../core/errors'
 import { kindWithArticle } from '../core/kindWording'
+import { commandLine } from '../core/shellWord'
 import {
   allowOverlapOption,
   colorOption,
@@ -168,9 +169,9 @@ export const nodeUpdateCommand = defineCommand({
   exitCode: bulkExitCode,
   // Frame combinations need no Worker: a bad one is a usage error (exit 2), not unreachable.
   // Options of another kind are refused in execute, once the node's kind is read.
-  validateBeforeConnect: ({ options: o }) => {
+  validateBeforeConnect: ({ options: o }, env) => {
     if (bulkForm(o)) {
-      validateBulkUpdate(o)
+      validateBulkUpdate(o, env)
       return
     }
     if (o.node === undefined) {
@@ -202,6 +203,35 @@ export const nodeUpdateCommand = defineCommand({
       ...(kindKeys[kind].length ? { data: data(kind, o, false) } : {}),
     }
     const result = await ctx.invoke('node.update', input)
+    noteTaskStillHeld(ctx, result)
     return reportNodeFrame(result, ctx, kind)
   },
 })
+
+/**
+ * A status written to a task leaves its agent link as it is, as the app's status steps do. When
+ * the task is no longer "doing" and an agent still holds it, the two no longer say the same thing:
+ * the caller is told, and told what ends the link (who may is task release's own answer).
+ */
+function noteTaskStillHeld(ctx: CommandContext, result: unknown): void {
+  const { dryRun, node } = result as {
+    dryRun?: boolean
+    node?: { id?: string; title?: string; data?: { status?: unknown; linkedAgentNodeId?: unknown } }
+  }
+  const holder = node?.data?.linkedAgentNodeId
+  const status = node?.data?.status
+  if (
+    ctx.options.status === undefined ||
+    dryRun ||
+    ctx.options['dry-run'] === true ||
+    ctx.options.quiet === true ||
+    typeof holder !== 'string' ||
+    typeof status !== 'string' ||
+    status === 'doing'
+  ) {
+    return
+  }
+  ctx.io.stderr.write(
+    `${JSON.stringify(node?.title || node?.id)} is ${status} and agent ${holder} still holds it: the status changed, the link did not. To end the link: ${commandLine('opencove', 'task', 'release', '--task', String(node?.id), '--status', status)}\n`,
+  )
+}

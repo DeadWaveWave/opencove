@@ -36,8 +36,10 @@ async function withTransport(
     passwordRequired?: boolean
   },
   run: (context: {
-    call: (id: string, payload?: unknown) => Promise<Response>
+    call: (id: string, payload?: unknown, authorization?: string) => Promise<Response>
     requestShutdown: ReturnType<typeof vi.fn>
+    origin: string
+    webSessions: WebSessionManager
   }) => Promise<void>,
 ) {
   const requestShutdown = vi.fn()
@@ -94,10 +96,12 @@ async function withTransport(
     }
     await run({
       requestShutdown,
-      call: async (id, payload = null) =>
+      origin: `http://127.0.0.1:${address.port}`,
+      webSessions,
+      call: async (id, payload = null, authorization = `Bearer ${token}`) =>
         await fetch(`http://127.0.0.1:${address.port}/invoke`, {
           method: 'POST',
-          headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+          headers: { authorization, 'content-type': 'application/json' },
           body: JSON.stringify({
             kind: id === 'auth.issueWebSessionTicket' ? 'query' : 'command',
             id,
@@ -192,6 +196,40 @@ describe('the Worker runtime for an agent, over HTTP', () => {
     await withTransport({ control: operator }, async ({ call }) => {
       expect((await call('auth.issueWebSessionTicket', {})).status).toBe(403)
     })
+  })
+})
+
+describe('a Web session opened by an agent', () => {
+  it('ends when agents may no longer open one; the session the app opened stays', async () => {
+    await withTransport(
+      { control: operatorWithWorker, role: 'web' },
+      async ({ call, origin, webSessions }) => {
+        const open = async (authorization?: string) => {
+          const issued = await call('auth.issueWebSessionTicket', {}, authorization)
+          const { value } = (await issued.json()) as { value: { ticket: string } }
+          const claimed = await fetch(`${origin}/auth/claim?ticket=${value.ticket}`, {
+            redirect: 'manual',
+          })
+          return claimed.headers.get('set-cookie')!.split(';')[0]
+        }
+        // Signed in or not is the transport's answer: 401 without a session, anything else with.
+        const signedIn = async (cookie: string) =>
+          (
+            await fetch(`${origin}/invoke`, {
+              method: 'POST',
+              headers: { cookie, origin, 'content-type': 'application/json' },
+              body: JSON.stringify({ kind: 'query', id: 'system.ping', payload: null }),
+            })
+          ).status !== 401
+        const agent = await open()
+        const app = await open('Bearer owner-token')
+        expect([await signedIn(agent), await signedIn(app)]).toEqual([true, true])
+
+        webSessions.setAgentSessionsAllowed(false)
+
+        expect([await signedIn(agent), await signedIn(app)]).toEqual([false, true])
+      },
+    )
   })
 })
 

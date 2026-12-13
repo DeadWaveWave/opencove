@@ -84,7 +84,7 @@ If provider selection uses private Settings (omitted, empty or a legacy provider
 checks every possible selectable provider conservatively. Choose `--provider` explicitly for
 provider-specific literal text. `--wait` is required. Do not combine it with `--prompt`,
 `--prompt-file`, `--title`, `--task`, `--frame`, `-q`, `--fields`, `--focus` or `--limit`.
-Target selection, provider, model and Full Access options apply to every entry.
+With a provider that cannot wait, the batch is refused with `agent.wait_unsupported` before any window exists; each entry's row carries its own runnable command (`--prompt <entry> --title <entry>`, without `--wait`, `--read`, `--timeout` and `--prompts-file`). Target selection, provider, model and Full Access options apply to every entry.
 Combine `--prompts-file` with `--near @self` (or another node selector) to place each helper
 near the reference. Every sequential create finds a free slot using the current canvas,
 including earlier entries in the batch. Add `--root-canvas` to place outside Spaces.

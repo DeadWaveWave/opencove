@@ -7,7 +7,10 @@ import type { CommandContext, OptionSpec } from '../core/command'
 import { CliError, usage } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
 import { spawnedByOption } from '../core/nodeLineage'
-import { commandLine, shellWord } from '../core/shellWord'
+import { commandLine } from '../core/shellWord'
+import { kindWithArticle } from '../core/kindWording'
+import { previewWords } from '../core/previewNext'
+import { wrongKindError } from '../core/wrongKind'
 import { setOption } from '../core/selectorMisses'
 import {
   filterByState,
@@ -22,6 +25,7 @@ import {
   titleFilterOption,
   type ScopedEnvelope,
 } from './listScope'
+import type { CliIo } from '../core/io'
 
 /**
  * One way to name a set of nodes on every bulk verb: repeated --node, or a filter (--kind,
@@ -119,6 +123,7 @@ function filterWords(o: Record<string, unknown>, impliedKind?: string): string[]
  */
 export function validateBulkFilter(
   o: Record<string, unknown>,
+  env: CliIo['env'] | undefined,
   command: string,
   rest: string[] = [],
   impliedKind?: string,
@@ -142,6 +147,22 @@ export function validateBulkFilter(
           '--dry-run',
         ),
       ],
+    )
+  }
+  // Checked before connecting, so a line that names no scope is refused by the same rule
+  // whether the caller wrote it or an answer was about to suggest it. Where the environment is
+  // not known (one command building another's input), the read that resolves the scope checks.
+  if (env && o.space === undefined && o.project === undefined) {
+    requireScopeOutside(env, command.split(' ').at(-1)!)
+  }
+}
+
+/** Outside OpenCove a set write has no Space of its own to default to. */
+function requireScopeOutside(env: CliIo['env'], verbNoun: string): void {
+  if (env.OPENCOVE_ENV !== '1') {
+    usage(
+      `A filtered ${verbNoun} needs a scope: add --space <selector> or --project <selector>.`,
+      'Inside OpenCove it defaults to your own Space.',
     )
   }
 }
@@ -200,12 +221,7 @@ async function filterTarget(
   if (projectNamed && o.project !== undefined) {
     return { projectId: o.project }
   }
-  if (ctx.io.env.OPENCOVE_ENV !== '1') {
-    usage(
-      `A filtered ${verbNoun} needs a scope: add --space <selector> or --project <selector>.`,
-      'Inside OpenCove it defaults to your own Space.',
-    )
-  }
+  requireScopeOutside(ctx.io.env, verbNoun)
   if (rootCanvas) {
     return { projectId: await ctx.self('project') }
   }
@@ -369,24 +385,27 @@ export const notChanged =
     message: `Not sent because an earlier target failed (${cause.code}). This node was not changed.`,
   })
 
-/** The caller's command over the whole project, as a dry run: its scope words swapped. */
-function wholeProjectCommand(argv: readonly string[], project: string): string {
+/**
+ * The caller's command over the whole project, always as a dry run: a write that reaches further
+ * than the one that ran is seen before it is run, whatever the caller's own --dry-run said. Its
+ * scope words are swapped; --root-canvas goes with them only where it says where to look (for
+ * `node move` it is the destination).
+ */
+function wholeProjectCommand(
+  argv: readonly string[],
+  project: string,
+  rootCanvasScope: boolean,
+): string {
   const words = [...argv]
   setOption(words, 'space', null)
   setOption(words, 'space-name', null)
   setOption(words, 'project', null)
-  for (let index = 0; index < words.length; index += 1) {
-    if (words[index] === '--') {
-      break
-    }
-    if (words[index] === '--root-canvas' || words[index].startsWith('--root-canvas=')) {
-      const width = ['true', 'false'].includes(words[index + 1] ?? '') ? 2 : 1
-      words.splice(index, words[index] === '--root-canvas' ? width : 1)
-      index -= 1
-    }
+  if (rootCanvasScope) {
+    setOption(words, 'root-canvas', null, true)
   }
-  const tail = words.includes('--dry-run') ? [] : ['--dry-run']
-  return ['opencove', ...words.map(shellWord), '--project', project, ...tail].join(' ')
+  const end = words.indexOf('--')
+  words.splice(end === -1 ? words.length : end, 0, '--project', project)
+  return commandLine('opencove', ...previewWords(words))
 }
 
 /**
@@ -396,6 +415,7 @@ function wholeProjectCommand(argv: readonly string[], project: string): string {
 export function elsewhereNext(
   ctx: Pick<CommandContext, 'io' | 'argv'>,
   selection: Pick<ScopedEnvelope, 'scope' | 'elsewhere'> & { ids: string[] },
+  { rootCanvasScope = true }: { rootCanvasScope?: boolean } = {},
 ): { next?: string[] } {
   const { scope, elsewhere } = selection
   if (!(elsewhere > 0) || !scope.project || !ctx.argv) {
@@ -406,9 +426,7 @@ export function elsewhereNext(
     ctx.io.stderr.write(`Nothing matched ${here}; ${elsewhere} match elsewhere in this project.\n`)
   }
   const project = projectSelector(ctx.io.env, scope.project.id)
-  return {
-    next: [wholeProjectCommand(ctx.argv, project === '@self' ? project : shellWord(project))],
-  }
+  return { next: [wholeProjectCommand(ctx.argv, project, rootCanvasScope)] }
 }
 
 /** Rows plus the envelope every bulk verb returns; the exit code is the first failed row's. */
@@ -492,6 +510,49 @@ export function bulkOutput(extraRowFields: string[] = []) {
 /** Several explicit targets or a filter: the bulk form of a verb. */
 export function isBulk(o: Record<string, unknown>, filter: { title?: boolean } = {}): boolean {
   return usesFilter(o, filter) || [o.node ?? []].flat().length > 1
+}
+
+/** The kinds that are nouns with a list of their own; any other kind is listed by `node list`. */
+const LISTED_KINDS = ['task', 'note', 'website', 'terminal', 'agent']
+
+/**
+ * --kind given with --node asserts instead of selecting: a named node of another kind is the
+ * answer, before anything changes ("note delete Report" never deletes a task named Report).
+ */
+export async function assertNamedKinds(ctx: CommandContext, ids: readonly string[]): Promise<void> {
+  const kinds = filterKinds(ctx.options)
+  if (!kinds.length) {
+    return
+  }
+  const nodes = await Promise.all(
+    ids.map(async id => ((await ctx.invoke('node.get', { nodeId: id })) as GetNodeResult).node),
+  )
+  const other = nodes.find(node => !kinds.includes(node.kind))
+  if (!other) {
+    return
+  }
+  const name = other.title || other.id
+  if (LISTED_KINDS.includes(kinds[0])) {
+    throw wrongKindError({
+      name,
+      wanted: kinds[0],
+      nodes: [{ id: other.id, kind: other.kind }],
+      projectId: other.projectId,
+      writes: true,
+    })
+  }
+  throw new CliError(
+    'node.unsupported_operation',
+    1,
+    `${JSON.stringify(name)} is ${kindWithArticle(other.kind)}, not ${kindWithArticle(kinds[0])}. Nothing was changed.`,
+    undefined,
+    { nodeId: other.id, kind: other.kind },
+    undefined,
+    [
+      commandLine('opencove', 'node', 'list', '--kind', kinds[0], '--project', other.projectId),
+      commandLine('opencove', 'node', 'get', '--node', other.id),
+    ],
+  )
 }
 
 /** The selected node IDs: the filter's matches in scope, or the explicit --node values. */

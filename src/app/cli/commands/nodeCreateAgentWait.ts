@@ -45,10 +45,7 @@ export async function assertWaitSupported(ctx: CommandContext): Promise<void> {
   if (!provider || TURN_REPORTING_PROVIDERS.includes(provider)) {
     return
   }
-  const words = [...(ctx.argv ?? [])]
-  setOption(words, 'wait', null, true)
-  setOption(words, 'read', null, true)
-  setOption(words, 'timeout', null)
+  const line = withoutWait(ctx.argv ?? [])
   throw new CliError(
     'agent.wait_unsupported',
     1,
@@ -56,8 +53,42 @@ export async function assertWaitSupported(ctx: CommandContext): Promise<void> {
     'Without --wait the command returns as soon as the agent window exists.',
     { reason: 'provider_unsupported', provider },
     undefined,
-    words.length ? [opencoveLine(words)] : undefined,
+    line ? [line] : undefined,
   )
+}
+
+/**
+ * The caller's command without the wait and what needs it. A prompts file needs the wait too: one
+ * of its entries is started with that entry's own prompt and title in the file's place, and the
+ * file as a whole has no command without the wait.
+ */
+export function withoutWait(
+  argv: readonly string[],
+  entry?: { prompt: string; title?: string },
+): string | undefined {
+  const words = [...argv]
+  if (!words.length) {
+    return undefined
+  }
+  setOption(words, 'wait', null, true)
+  setOption(words, 'read', null, true)
+  setOption(words, 'timeout', null)
+  const count = words.length
+  setOption(words, 'prompts-file', null)
+  if (words.length !== count) {
+    if (!entry) {
+      return undefined
+    }
+    const end = words.indexOf('--')
+    words.splice(
+      end === -1 ? words.length : end,
+      0,
+      '--prompt',
+      entry.prompt,
+      ...(entry.title ? ['--title', entry.title] : []),
+    )
+  }
+  return opencoveLine(words)
 }
 
 /** Options have already been parsed and validated by the command framework. */

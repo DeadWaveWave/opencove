@@ -11,7 +11,7 @@ import { listLimitNotice, cappedListNotice } from './listOutput'
 import { promptValidationPresentation } from '../../../shared/errors/agentPromptError'
 import { commands } from '../commands'
 import { getControlSurfaceOperation } from '../../../shared/contracts/controlSurface/operations'
-import { commandWords, globalArgv, globals, parseCommand } from './args'
+import { commandHelpNext, commandWords, globalArgv, globals, parseCommand } from './args'
 import {
   knownGroupDepth,
   looseArgs,
@@ -36,6 +36,7 @@ import { requireBoundedAgentSpawningForRequest } from './boundedAgentSpawning'
 import { sessionIdentity, selfUnavailable } from './identity'
 import { withIncludingSelfNext } from './includingSelf'
 import { withPreviewNext } from './previewNext'
+import { closedIo, withAcceptedNext, type LineRefusal } from './acceptedNext'
 import { withSelectorNext } from './selectorMisses'
 import { withScopeNext } from '../commands/listScope'
 import { wireFeatureGate } from './wireFeatures'
@@ -139,7 +140,28 @@ export function run(argv: string[], io: CliIo): Promise<number> {
   return runGuarded(argv, guardedStderr(io))
 }
 
-async function runGuarded(argv: string[], io: CliIo): Promise<number> {
+/**
+ * A run that only checks a line: it goes through everything a run settles before it connects
+ * (the parse, the command's own rules, the input the operation takes) and ends there, keeping
+ * the refusal instead of printing it. Nothing is sent or started.
+ */
+interface LineCheck {
+  refusal?: CliError
+  /** The command the refused line names, when it names one. */
+  path?: readonly string[]
+}
+
+/** What this CLI answers a printed line with before it would connect; undefined when it takes it. */
+async function ownRefusal(words: readonly string[], io: CliIo): Promise<LineRefusal | undefined> {
+  const check: LineCheck = {}
+  const closed = closedIo(io)
+  const code = await runGuarded(words.slice(1), closed.io, check)
+  return code === 2 && !closed.asked() && check.refusal
+    ? { message: check.refusal.message, help: check.path && commandHelpNext(check.path)[0] }
+    : undefined
+}
+
+async function runGuarded(argv: string[], io: CliIo, check?: LineCheck): Promise<number> {
   // Every `next` is rebuilt from these words: the caller's command without its credential.
   const nextWords = callerWords(argv)
   let json = false,
@@ -183,7 +205,7 @@ async function runGuarded(argv: string[], io: CliIo): Promise<number> {
         return parsed.options.help ? 0 : 2
       }
       if (words[0] === 'help') {
-        return await helpWord(argv, words.slice(1), io)
+        return await helpWord(argv, words.slice(1), io, check)
       }
       if (globalOptions.options.help && knownGroupDepth(commands, words) === words.length) {
         io.stdout.write(help(commands, words))
@@ -204,7 +226,7 @@ async function runGuarded(argv: string[], io: CliIo): Promise<number> {
               : `there is no "${guessed.typed.join(' ')}"`
           }).\n`,
         )
-        return await runGuarded(guessed.argv, io)
+        return await runGuarded(guessed.argv, io, check)
       }
       throw unknownCommandError(
         commands,
@@ -220,13 +242,13 @@ async function runGuarded(argv: string[], io: CliIo): Promise<number> {
       return 0
     }
     command.validateBeforeConnect?.(args, io.env)
-    const execution = command.executionScope?.(args, io)
+    const execution = check ? undefined : command.executionScope?.(args, io)
     if (execution) {
       scope = execution
       io = execution.io
     }
     const prepared = await command.prepare?.(args, io)
-    let input = command.buildInput?.(args)
+    let input = command.buildInput?.(args, io.env)
     const id =
       command.path.join(' ') === 'api call'
         ? args.positionals[0]
@@ -337,6 +359,10 @@ async function runGuarded(argv: string[], io: CliIo): Promise<number> {
         selfUnavailable(spec.selector)
       }
     }
+    if (check) {
+      // Everything the CLI checks on its own is done: the next step would connect.
+      return 0
+    }
     let result: unknown
     try {
       const needsConnection =
@@ -420,7 +446,7 @@ async function runGuarded(argv: string[], io: CliIo): Promise<number> {
       if (!command.resolveInExecute) {
         await resolveSelectors(command, args, io, call, identity)
       }
-      input = command.buildInput?.(args)
+      input = command.buildInput?.(args, io.env)
       mutationStarted ||= command.mutation === true
       result = command.execute
         ? await command.execute({
@@ -536,11 +562,22 @@ async function runGuarded(argv: string[], io: CliIo): Promise<number> {
         'Retry when ready.',
       )
     }
+    if (check) {
+      check.refusal = cliError
+      check.path = resolved?.path
+      return cliError.exitCode
+    }
     cliError = withIncludingSelfNext(withSelectorNext(cliError, nextWords), nextWords, resolved)
     if (creates) {
       cliError = withRefusedCreateNext(cliError, nextWords)
     }
     cliError = withPreviewNext(cliError, nextWords, commands)
+    const caller = io
+    cliError = await withAcceptedNext(
+      cliError,
+      words => ownRefusal(words, caller),
+      line => renderNextIn({ next: [line] }, shellFlavour(caller.env)).next[0],
+    )
     printError(io, cliError, json, !mutationStarted)
     return cliError.exitCode
   } finally {
@@ -552,7 +589,12 @@ async function runGuarded(argv: string[], io: CliIo): Promise<number> {
  * "opencove help [words]" prints what "opencove [words] --help" prints; a single word that is a
  * bundled skill topic and not a command prints that topic, like "opencove skill <topic>".
  */
-async function helpWord(argv: string[], typed: string[], io: CliIo): Promise<number> {
+async function helpWord(
+  argv: string[],
+  typed: string[],
+  io: CliIo,
+  check?: LineCheck,
+): Promise<number> {
   // "help tasks" is "help task": a plural noun is read as its singular.
   const words = singularFirstNoun(commands, typed)
   const command = resolveCommandPath(commands, words)
@@ -568,7 +610,7 @@ async function helpWord(argv: string[], typed: string[], io: CliIo): Promise<num
   const skill = resolveCommandPath(commands, ['skill'])
   if (skill && words.length === 1 && isSkillTopic(skill, words[0], io)) {
     const at = argv.indexOf('help')
-    return run([...argv.slice(0, at), 'skill', ...argv.slice(at + 1)], io)
+    return runGuarded([...argv.slice(0, at), 'skill', ...argv.slice(at + 1)], io, check)
   }
   throw unknownCommandError(
     commands,

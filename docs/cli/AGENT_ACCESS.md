@@ -160,10 +160,12 @@ command of their own; an agent calls them through `opencove api call`.
 - `worker.shutdown` stops the Worker, and with it every session on it, the caller's own included.
 - The token saved for a remote Worker is never shown to an agent. `worker.config.get` and a
   refused `worker.config.set` return `{ "set": true }` in its place.
-- `auth.issueWebSessionTicket` opens a signed-in Web session. That session is not an agent
-  session: the level and this switch do not limit it, and it stays valid for up to eight hours
-  after you lower either. Restart the Worker, or change the Browser Access password, to end the
-  Web sessions that exist. While Browser Access has a password, nobody is issued a ticket.
+- `auth.issueWebSessionTicket` opens a signed-in Web session. That session acts as you, not
+  as an agent, and it ends with your setting: turning **Agents manage the Worker** off, or lowering
+  the level to Collaborator, ends every Web session opened from a ticket an agent issued, and every
+  unclaimed ticket, at once; no ticket an agent issued can be claimed while either is off. Web
+  sessions you opened yourself are not affected. Restart the Worker, or change the Browser Access
+  password, to end all Web sessions. While Browser Access has a password, nobody is issued a ticket.
 - A browser session and the Web UI's own listener never reach these operations.
 
 Two things are the same at every level. Agents never read `secret` settings, and

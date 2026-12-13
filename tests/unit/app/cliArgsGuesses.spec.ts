@@ -74,7 +74,13 @@ it.each([
   [['project', 'add', '--dir', '/tmp/x'], '--path', ['opencove project add --path /tmp/x']],
   [['node', 'get', '--nod', 'node-123'], '--node', ['opencove node get --node node-123']],
 ])('names the declared option for %j', async (argv, option, next) => {
-  const f = fixture()
+  // The caller is inside OpenCove, where each corrected line is complete.
+  const f = fixture({
+    ...inside,
+    OPENCOVE_NODE_ID: 'node-123456',
+    OPENCOVE_SPACE_ID: 'space-123456',
+    OPENCOVE_PROJECT_ID: 'project-123456',
+  })
   expect(await run(argv, f.io)).toBe(2)
   expect(f.io.fetch).not.toHaveBeenCalled()
   const error = f.error()

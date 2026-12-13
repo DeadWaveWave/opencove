@@ -259,10 +259,14 @@ async function withRequiredOptions(command: Command, tail: string[]): Promise<st
   const words = [...command.path]
   for (let round = 0; round < 3; round++) {
     try {
-      await parseCommand([...words, ...tail], command, { env: {} } as CliIo)
+      const args = await parseCommand([...words, ...tail], command, { env: {} } as CliIo)
+      // A command's own rule can ask for an option too ("node update" its --node).
+      command.validateBeforeConnect?.(args, {})
       break
     } catch (error) {
-      const missing = /^Missing required option (--[\w-]+)/.exec(String((error as Error).message))
+      const missing = /^Missing (?:required option )?(--[\w-]+)/.exec(
+        String((error as Error).message),
+      )
       if (!missing) {
         break
       }

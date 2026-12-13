@@ -87,13 +87,23 @@ it('names the missing verb of a group and completes it from the options given', 
   })
   expect(bare.error().hint).not.toContain('Did you mean')
   // The option names the kind, so "canvas focus --node Review" runs canvas focus node
-  // (cliGuessedReads.spec.ts); a non-kind option still completes the command in next.
-  const given = fixture()
-  expect(await run(['canvas', 'focus', '--worker', 'Home'], given.io)).toBe(2)
+  // (cliGuessedReads.spec.ts); a non-kind option completes the command in next.
+  const inside = {
+    OPENCOVE_ENV: '1',
+    OPENCOVE_NODE_ID: 'node-123456',
+    OPENCOVE_SPACE_ID: 'space-123456',
+    OPENCOVE_PROJECT_ID: 'project-123456',
+  }
+  const given = fixture({ env: inside })
+  expect(await run(['canvas', 'focus', '--worker', 'Home', '--path', '/repo'], given.io)).toBe(2)
   expect(given.error().next).toEqual([
-    'opencove canvas focus space --worker Home',
+    'opencove canvas focus space --worker Home --path /repo',
     'opencove canvas focus --help',
   ])
+  // A locator the command itself refuses (--worker without its --path) is not completed.
+  const partial = fixture({ env: inside })
+  expect(await run(['canvas', 'focus', '--worker', 'Home'], partial.io)).toBe(2)
+  expect(partial.error().next).toEqual(['opencove canvas focus --help'])
 })
 
 it('moves one stray positional into a required selector that is not the primary target', async () => {

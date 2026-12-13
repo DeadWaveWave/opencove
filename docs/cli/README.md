@@ -200,7 +200,9 @@ A command takes `--dry-run` only where its help lists it: the result starts with
 print (as "would …"). Closing or deleting
 your own node, or the Space or project that holds it, is refused (`including_self_required`)
 unless you pass `--including-self`; so is `session kill` of your own session.
-`opencove help dry-run` lists the commands. Any
+`opencove help dry-run` lists the commands. Every command a refusal of a preview suggests is itself
+a preview or a read, whichever way the preview was spelled; `--dry-run false` and `--no-dry-run`
+mean a real run. Any
 other command refuses `--dry-run` (exit 2, `"opencove task claim" has no dry run. Nothing was sent.`) with
 `next` `opencove help dry-run`.
 

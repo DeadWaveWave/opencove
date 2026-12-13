@@ -254,7 +254,7 @@ Task creation keeps these result fields even without `--frame`.
   run lists what it would push).
 
 The CLI `node move` requires the operation in the Worker catalog (older Worker: exit 5 before any
-write). `--to` takes a Space selector, `--root-canvas` the root canvas, `--node` repeats.
+write). `--to` takes a Space selector, `--root-canvas` the root canvas, `--node` repeats. A named node cannot be combined with the filters (`--kind`, `--state`, `--all`, `--title`, `--spawned-by`): `Cannot use --node and --title together`.
 
 ## Deleting nodes (`node.delete`)
 
@@ -296,9 +296,9 @@ CLI: `node delete --node <selector>…` (repeatable) or the filter form
 `--root-canvas`. The filter form needs `--all` (without it the answer keeps the caller's scope in
 `next`); its scope is the caller's current Space unless `--space`, `--project` or `--root-canvas`
 is given (a filter never widens it: `--spawned-by` selects within that scope), and `elsewhere > 0`
-adds the same command for the whole project with `--dry-run` to `next`. Rows already committed are always printed; after a failure the rest are `…_not_sent` rows,
+adds the same command for the whole project to `next`, always as `--project "@self" --dry-run` (also when the caller ran without a preview; for `node move` the suggestion keeps `--root-canvas`, the destination). Rows already committed are always printed; after a failure the rest are `…_not_sent` rows,
 and the exit code is the first failed row's own. Matches are written 50
-per request; self-protection is checked across all batches before the first write. Exit 1 when any
+per request; self-protection is checked across all batches before the first write. With `--node`, `--kind` is an assertion: nothing is deleted unless every named node is of that kind (`node.unsupported_operation`, for example `"Fix login" is a task, not a note. Nothing was changed.`, with `next` `node list --kind …` and `node get --node …`). The kind shortcuts (`note rm`, `task rm`, `terminal rm`, …) carry their kind, so `note rm Report` never deletes a task named Report. Exit 1 when any
 target failed. `agent stop` accepts `--including-self` for the caller's own agent window.
 
 ### State filter
@@ -363,7 +363,7 @@ grows or moves add up) is refused with reason `outside_canvas_domain`. The plann
 or allocate over canvas units (grow, corners, the arrange grid, at most 64 columns) also end for
 any finite input; an arrange too large for the grid is refused with reason `arrange_too_large`.
 
-`node copy --dry-run` is answered by the CLI after it read the source: `node.create` has no dry
+`node copy` keeps the source's label color. `node copy --dry-run` is answered by the CLI after it read the source: `node.create` has no dry
 run, so the result says `workerChecked: false` and the sentence says that the Worker did not
 check the copy: access, the destination and placement are checked by the real copy.
 

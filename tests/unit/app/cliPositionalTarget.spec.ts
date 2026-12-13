@@ -312,7 +312,13 @@ it.each([
 )
 
 it('names unquoted words after a value and offers the quoted command', async () => {
-  const f = fixture()
+  // The caller is inside OpenCove, where the quoted line is complete.
+  const f = fixture({
+    OPENCOVE_ENV: '1',
+    OPENCOVE_NODE_ID: 'node-123456',
+    OPENCOVE_SPACE_ID: 'space-123456',
+    OPENCOVE_PROJECT_ID: 'project-123456',
+  })
   const argv = ['node', 'create', 'agent', '--title', 'README', 'reader', '--prompt', 'Read it']
   expect(await run(argv, f.io)).toBe(2)
   const error = f.error()

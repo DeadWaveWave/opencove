@@ -27,7 +27,10 @@ type Gate = FeatureFlag | { feature: FeatureFlag; option: string; words?: string
 /** Fields added after the last release (origin/main eeba8a4); one flag for the generation. */
 const V2: FeatureFlag = 'controlSurfaceInputsV2'
 export const GATED_INPUT_FIELDS: Partial<Record<OperationId, Record<string, Gate>>> = {
-  'node.create': { allowOverlap: V2 },
+  'node.create': {
+    allowOverlap: V2,
+    replaces: { feature: V2, option: '--node', words: 'a restart' },
+  },
   'node.delete': {
     dryRun: V2,
     includingSelf: V2,

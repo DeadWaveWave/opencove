@@ -72,7 +72,7 @@ export const globals: Record<string, OptionSpec> = {
 }
 /** Usage errors name the command's help as a `next` command, never inside the hint. */
 const HELP_HINT = 'The next command lists its options.'
-function commandHelpNext(path: readonly string[]): string[] {
+export function commandHelpNext(path: readonly string[]): string[] {
   return [`opencove${path.length ? ' ' + path.join(' ') : ''} --help`]
 }
 /** A negative number is a value, never a flag ("plugin prefs set p k -5"). */

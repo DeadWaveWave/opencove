@@ -79,16 +79,17 @@ it.each([
   expect(await run(args, f.io)).toBe(2)
   expect(f.requests).toEqual([])
 })
+// Each row is one argument, the list of flags: a bare list would be spread into several.
 it.each([
-  ['--prompt', 'hi'],
-  ['--prompt-file', 'a'],
-  ['--title', 'a'],
-  ['--task', 'a'],
-  ['--frame', '{}'],
-  ['-q'],
-  ['--fields', 'id'],
-  ['--limit', '1'],
-  ['--focus'],
+  [['--prompt', 'hi']],
+  [['--prompt-file', 'a']],
+  [['--title', 'a']],
+  [['--task', 'a']],
+  [['--frame', '{}']],
+  [['-q']],
+  [['--fields', 'id']],
+  [['--limit', '1']],
+  [['--focus']],
 ])('rejects unsafe shared options: %j', async flags => {
   const f = fixture()
   f.io.readTextFile = vi.fn(async () => 'hi')

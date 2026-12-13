@@ -12,6 +12,7 @@ import {
   type BulkRow,
 } from './bulkSelection'
 import { readTerminalNode, terminalResult, type TerminalNode } from './terminalRun'
+import type { CliIo } from '../core/io'
 
 /** Options terminal stop adds for several terminals or a filter. */
 export const terminalStopBulkOptions: Record<string, OptionSpec> = {
@@ -29,7 +30,7 @@ export const terminalStopBulkRender = bulkOutput(['state', 'stopped', 'exitCode'
 export const isBulkTerminalStop = (o: Record<string, unknown>) =>
   usesKindFilter(o) || [o.node ?? []].flat().length !== 1
 
-export function validateBulkTerminalStop(o: Record<string, unknown>): void {
+export function validateBulkTerminalStop(o: Record<string, unknown>, env: CliIo['env']): void {
   if (o.node === undefined && !usesKindFilter(o)) {
     usage(
       'Choose what to stop: --node <selector> (repeatable), or a filter such as --state running --all.',
@@ -37,7 +38,7 @@ export function validateBulkTerminalStop(o: Record<string, unknown>): void {
     )
   }
   if (o.node === undefined) {
-    validateBulkFilter(o, 'terminal stop', [], 'terminal')
+    validateBulkFilter(o, env, 'terminal stop', [], 'terminal')
   }
 }
 

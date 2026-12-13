@@ -166,6 +166,31 @@ describe('kind verbs are the node verbs with the kind fixed', () => {
     expect(JSON.parse(result.out).node.data.status).toBe('done')
   })
 
+  it('says so when the status changed and an agent still holds the task', async () => {
+    const held = defaultNodes.map(item =>
+      item.id === 'node-task01'
+        ? { ...item, data: { ...item.data, status: 'doing', linkedAgentNodeId: 'node-agent1' } }
+        : item,
+    )
+    const notice = async (argv: string[]) => {
+      const f = fixture(held)
+      expect(await run(argv, f.io)).toBe(0)
+      return f.err()
+    }
+    const line =
+      '"Review" is done and agent node-agent1 still holds it: the status changed, the link did not. To end the link: opencove task release --task node-task01 --status done\n'
+    expect(await notice(['task', 'done', 'Review'])).toBe(line)
+    expect(await notice(['node', 'update', '--node', 'Review', '--status', 'done'])).toBe(line)
+    expect(await notice(['task', 'update', 'Review', '--status', 'ai_done'])).toContain(
+      'is ai_done and agent node-agent1 still holds it',
+    )
+    // Nothing to say: the task is still doing, the write was only planned, or it changed no status.
+    expect(await notice(['task', 'update', 'Review', '--status', 'doing'])).toBe('')
+    expect(await notice(['task', 'done', 'Review', '--dry-run'])).not.toContain('still holds')
+    expect(await notice(['task', 'update', 'Review', '--priority', 'high'])).toBe('')
+    expect(await notice(['task', 'done', 'Review', '-q'])).toBe('')
+  })
+
   it('refuses options of another kind before connecting', async () => {
     const result = await outcome(['note', 'update', 'Progress', '--priority', 'high'])
     expect(result.code).toBe(2)

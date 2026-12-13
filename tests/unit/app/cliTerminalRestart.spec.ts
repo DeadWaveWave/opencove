@@ -159,9 +159,11 @@ describe('terminal restart', () => {
     const payload = (id: string, real = true) =>
       f.requests.find(r => r.id === id && (!real || !r.payload.dryRun))?.payload
     expect(payload('session.stopNode')).toEqual({ nodeId: OLD, sessionId: 'session-old' })
+    // `replaces` lets the Worker refuse a second restart of the same terminal before it starts.
     expect(payload('node.create')).toEqual({
       kind: 'terminal',
       near: { nodeId: OLD, target: 'reference-container' },
+      replaces: OLD,
       title: 'Dev server',
       data: { shell: '/bin/sh', command: 'npm run dev', profileId: 'bash' },
     })
@@ -400,6 +402,31 @@ describe('terminal restart', () => {
         `opencove terminal run 'npm run dev' --near ${OLD} --title 'Dev server' --shell /bin/sh --profile bash`,
       ],
     })
+    expect(f.steps()).toEqual(['node.delete(dryRun)', 'session.stopNode', 'node.create'])
+  })
+
+  it('when another restart already started its terminal, starts nothing and points at that one', async () => {
+    const f = fixture({
+      handlers: {
+        // The Worker's answer to a second replacement of a terminal that is still there.
+        'node.create': () =>
+          failure(400, {
+            code: 'node.unsupported_operation',
+            details: { reason: 'already_replaced', nodeId: OLD, replacedBy: 'node-winner' },
+          }),
+      },
+    })
+    expect(await run(['terminal', 'restart', OLD, '-o', 'json'], f.io)).toBe(1)
+    const error = f.error()
+    expect(error).toMatchObject({
+      code: 'terminal.restart_superseded',
+      retryable: false,
+      message: `Terminal ${OLD} is already being restarted: terminal node-winner was started in its place and runs "npm run dev"; this restart started nothing.`,
+      hint: `If ${OLD} is still there once that restart has ended, it was left incomplete: delete ${OLD}.`,
+      details: { reason: 'restart_under_way', replacedNodeId: OLD, nodeId: 'node-winner' },
+      next: ['opencove terminal get --node node-winner'],
+    })
+    // Nothing of this restart exists: no delete of the old terminal, no cleanup to do.
     expect(f.steps()).toEqual(['node.delete(dryRun)', 'session.stopNode', 'node.create'])
   })
 

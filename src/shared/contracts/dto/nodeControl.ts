@@ -221,6 +221,11 @@ export interface CreateNodeInput {
   data?: unknown
   /** Accept explicit coordinates that make sibling Spaces overlap. */
   allowOverlap?: boolean
+  /**
+   * Terminal only: the terminal this one takes the place of, as a restart does. Nothing is started
+   * when that terminal is gone, or when another terminal already replaced it and still exists.
+   */
+  replaces?: string
 }
 
 /** Automatic placement could not avoid a new sibling-Space overlap. */

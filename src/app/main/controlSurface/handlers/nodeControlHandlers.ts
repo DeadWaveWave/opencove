@@ -40,6 +40,7 @@ import {
   releaseTask,
   appendNote,
   AgentSpawnAdmissionOwner,
+  TerminalReplacements,
   type AgentSpawnRuntimePort,
   resolveCallerParent,
   createNodeForNodeControl,
@@ -199,6 +200,8 @@ export function registerNodeControlHandlers(
     )
   }
   const mutationQueue = { current: Promise.resolve() }
+  // Creations run one at a time (the queue above): the record decides the one restart.
+  const replacements = new TerminalReplacements()
   const websiteIntents = registerWebsiteLiveViewIntents(controlSurface, deps)
   const withDeps = async (ctx: ControlSurfaceContext, access: { write: string } | 'read') => ({
     store: await readStore(),
@@ -322,6 +325,7 @@ export function registerNodeControlHandlers(
           input,
           now: ctx.now(),
           admission,
+          replacements,
           authority: ctx.requestAuth?.kind === 'session-grant' ? ctx.requestAuth.grant : undefined,
           callerNodeId:
             ctx.requestAuth?.kind === 'session-grant' ? ctx.requestAuth.grant.nodeId : null,

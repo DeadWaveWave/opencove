@@ -31,6 +31,7 @@ import {
   hasExplicitPosition,
 } from './nodeCreateCommit'
 import { assertTaskCanTakeAgent } from './nodeTaskLink'
+import { assertReplaceable, type TerminalReplacements } from './terminalReplacements'
 import { uncreatedRuntimeError } from './nodeCreateRuntimeFailure'
 import {
   listSpacesForNodeControl,
@@ -191,6 +192,8 @@ export async function createNodeForNodeControl(options: {
   callerNodeId?: string | null
   authority?: GrantCreationAuthority
   admission?: AgentSpawnAdmissionOwner
+  /** Who replaced which terminal: makes one restart of a terminal start its command once. */
+  replacements?: TerminalReplacements
 }): Promise<CreateNodeResult> {
   assertNoFolderTitle(options.input.kind, options.input.title)
   // Read before the state: a placement planned on this revision is reused by the commit.
@@ -207,6 +210,11 @@ export async function createNodeForNodeControl(options: {
     })
     createData = checked.data
     filesystemBinding = checked.workerBinding
+  }
+  const replaces = options.input.replaces
+  if (replaces !== undefined) {
+    // Before anything is launched: the creation that replaces a terminal is the only one.
+    assertReplaceable(resolved.workspace, replaces, options.replacements)
   }
   const taskNodeId = createData.kind === 'agent' ? createData.taskNodeId : undefined
   if (taskNodeId !== undefined) {
@@ -338,7 +346,7 @@ export async function createNodeForNodeControl(options: {
       throw uncreatedRuntimeError(error)
     }
     try {
-      return await commitCreatedNode({
+      const committed = await commitCreatedNode({
         ...options,
         node,
         lineage,
@@ -346,6 +354,10 @@ export async function createNodeForNodeControl(options: {
         initialTarget: resolved,
         planned: { revision: plannedRevision, placement },
       })
+      if (replaces !== undefined) {
+        options.replacements?.record(resolved.workspace.id, replaces, canvasNodeId)
+      }
+      return committed
     } catch (error) {
       return cleanupFailedNodeCreation(options.store, options.runtime, node, error)
     }

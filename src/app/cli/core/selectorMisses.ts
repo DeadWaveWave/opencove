@@ -81,7 +81,7 @@ export function nearMatches<T extends { id: string; title?: string; name?: strin
 /**
  * Rebuild argv in place: set `--option value` (replacing every spelling of it, inline or not),
  * or drop it with null. Words after `--` are never touched. isFlag: a boolean option, written
- * alone or followed by true|false.
+ * alone, followed by true|false, or negated (`--no-option`).
  */
 export function setOption(
   words: string[],
@@ -95,6 +95,11 @@ export function setOption(
     const word = words[index]
     if (word === '--') {
       break
+    }
+    if (isFlag && word === `--no-${option}`) {
+      words.splice(index, 1)
+      index -= 1
+      continue
     }
     const inline = word.startsWith(`${flag}=`)
     if (word !== flag && !inline) {

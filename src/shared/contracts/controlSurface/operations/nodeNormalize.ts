@@ -76,8 +76,17 @@ export function normalizeCreatePayload(payload: unknown): CreateNodeInput {
     }
     near = { nodeId: value.nodeId.trim(), target: value.target }
   }
+  const replaces = optionalString(payload.replaces)
+  if (payload.replaces !== undefined) {
+    if (payload.kind !== 'terminal' || replaces === null) {
+      throw createAppError('common.invalid_input', {
+        debugMessage: 'replaces names the terminal a new terminal takes the place of.',
+      })
+    }
+  }
   return {
     ...(near === undefined ? {} : { near }),
+    ...(replaces === null ? {} : { replaces }),
     kind: managedKind(payload.kind),
     space:
       payload.space === null || payload.space === undefined

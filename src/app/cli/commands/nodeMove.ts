@@ -6,7 +6,7 @@ import { allowOverlapOption } from './nodeGeometry'
 import {
   bulkFilterOptions,
   elsewhereNext,
-  FILTER_KEYS_WITHOUT_TITLE,
+  FILTER_KEYS,
   optionWords,
   selectTargets,
   usesFilter,
@@ -83,7 +83,8 @@ export const nodeMoveCommand = defineCommand({
       valueName: 'selector',
       multiple: true,
       description: 'Node to move; repeat for several (up to 50)',
-      conflicts: FILTER_KEYS_WITHOUT_TITLE.filter(key => key !== 'root-canvas'),
+      // --root-canvas is this command's destination, so it goes with a named node.
+      conflicts: FILTER_KEYS.filter(key => key !== 'root-canvas'),
     },
     ...bulkFilterOptions(MOVABLE_KINDS, 'move', { rootCanvas: false }),
     to: {
@@ -117,7 +118,7 @@ export const nodeMoveCommand = defineCommand({
       )
     }
   },
-  buildInput: ({ options: o }) => {
+  buildInput: ({ options: o }, env) => {
     if ((o.x === undefined) !== (o.y === undefined)) {
       usage('Use --x and --y together.', 'Omit both to let OpenCove find a free slot.')
     }
@@ -143,6 +144,7 @@ export const nodeMoveCommand = defineCommand({
     if (o.node === undefined) {
       validateBulkFilter(
         o,
+        env,
         'node move',
         optionWords(o, ['to', 'root-canvas', 'near', 'x', 'y', 'allow-overlap']),
       )
@@ -178,7 +180,7 @@ export const nodeMoveCommand = defineCommand({
         scope,
         elsewhere,
         warnings: [],
-        ...elsewhereNext(ctx, selection!),
+        ...elsewhereNext(ctx, selection!, { rootCanvasScope: false }),
       }
     }
     if (ids.length > MOVE_MAX_TARGETS) {
@@ -188,6 +190,11 @@ export const nodeMoveCommand = defineCommand({
       )
     }
     const moved = (await ctx.invoke('node.move', { ...input, nodeIds: ids })) as object
-    return { ...moved, scope, elsewhere, ...elsewhereNext(ctx, selection!) }
+    return {
+      ...moved,
+      scope,
+      elsewhere,
+      ...elsewhereNext(ctx, selection!, { rootCanvasScope: false }),
+    }
   },
 })

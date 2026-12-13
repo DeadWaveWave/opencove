@@ -7,6 +7,7 @@ import { defineCommand } from '../core/command'
 import { usage } from '../core/errors'
 import { declaredOutput } from './declaredOutput'
 import {
+  assertNamedKinds,
   BulkProgress,
   bulkExitCode,
   bulkFilterOptions,
@@ -216,8 +217,9 @@ export const nodeDeleteCommand = defineCommand({
       type: 'string',
       valueName: 'selector',
       multiple: true,
-      description: 'Node to delete; repeat for several',
-      conflicts: [...FILTER_KEYS],
+      description: 'Node to delete; repeat for several (with --kind: only if it is that kind)',
+      // --kind stays with a named node: there it asserts the kind instead of selecting by it.
+      conflicts: FILTER_KEYS.filter(key => key !== 'kind'),
     },
     ...bulkFilterOptions(NODE_KINDS, 'delete'),
     'dry-run': { type: 'boolean', description: 'Report what would change without writing' },
@@ -226,7 +228,7 @@ export const nodeDeleteCommand = defineCommand({
       description: 'Allow it to include your own node (ends your session)',
     },
   },
-  validateBeforeConnect: ({ options: o }) => {
+  validateBeforeConnect: ({ options: o }, env) => {
     if (o.node !== undefined) {
       return
     }
@@ -236,7 +238,7 @@ export const nodeDeleteCommand = defineCommand({
         'Preview a filtered delete with --dry-run.',
       )
     }
-    validateBulkFilter(o, 'node delete')
+    validateBulkFilter(o, env, 'node delete')
   },
   exitCode: bulkExitCode,
   async execute(ctx) {
@@ -244,6 +246,9 @@ export const nodeDeleteCommand = defineCommand({
     const dryRun = o['dry-run'] === true
     const selection = o.node !== undefined ? undefined : await selectFiltered(ctx, 'delete')
     const ids = selection ? selection.ids : [o.node].flat().map(String)
+    if (!selection) {
+      await assertNamedKinds(ctx, ids)
+    }
     const unique = [...new Set(ids)]
     if (o.node !== undefined && unique.length === 1) {
       // The single-node form keeps its original result fields (nodeId, runtimeCleanup, …).

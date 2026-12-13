@@ -152,7 +152,7 @@ export interface Command {
     error: unknown,
     context: CommandArgs & { prepared: unknown; io: CliIo },
   ): CommandResult | undefined
-  buildInput?(args: CommandArgs): unknown
+  buildInput?(args: CommandArgs, env?: CliIo['env']): unknown
   /** Map an internal execution result to its public output, retaining it for exitCode. */
   outputValue?(result: unknown): unknown
   /**

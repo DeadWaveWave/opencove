@@ -789,7 +789,7 @@ const stopCommand = defineCommand({
   selectRender: ({ options: o }) =>
     isBulkTerminalStop(o) ? terminalStopBulkRender : singleStopRender,
   exitCode: bulkExitCode,
-  validateBeforeConnect: ({ options: o }) => validateBulkTerminalStop(o),
+  validateBeforeConnect: ({ options: o }, env) => validateBulkTerminalStop(o, env),
   async execute(ctx) {
     if (isBulkTerminalStop(ctx.options)) {
       return executeBulkTerminalStop(ctx)

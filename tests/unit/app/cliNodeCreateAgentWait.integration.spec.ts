@@ -50,14 +50,15 @@ it('creates once and projects a fast ended initial reply alongside existing crea
   expect(f.requests.some(r => r.id === 'agent.prompt')).toBe(false)
   expect(f.requests.find(r => r.id === 'agent.get')?.payload).toEqual({ sessionId: 's' })
 })
+// Each row is one argument, the list of flags: a bare list would be spread into several.
 it.each([
-  ['--wait'],
-  ['--read'],
-  ['--wait', '--prompt', ''],
-  ['--wait', '--prompt', '   '],
-  ['--wait', '--prompt', 'x', '--timeout', '249ms'],
-  ['--wait', '--prompt', 'x', '--timeout', '2147483648ms'],
-  ['--wait', '--prompt', 'x', '--fields', 'reply.invalid'],
+  [['--wait']],
+  [['--read']],
+  [['--wait', '--prompt', '']],
+  [['--wait', '--prompt', '   ']],
+  [['--wait', '--prompt', 'x', '--timeout', '249ms']],
+  [['--wait', '--prompt', 'x', '--timeout', '2147483648ms']],
+  [['--wait', '--prompt', 'x', '--fields', 'reply.invalid']],
 ])('rejects invalid composition before connection: %j', async flags => {
   const f = fixture()
   expect(await run(['node', 'create', 'agent', ...flags], f.io)).toBe(2)

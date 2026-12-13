@@ -94,7 +94,9 @@ it('copies a note next to its source with its text, title and label color', asyn
     }),
   ])
   expect(sent(f, 'node.create')[0]).not.toHaveProperty('space')
-  expect(sent(f, 'node.update')).toEqual([{ nodeId: 'copy-456', labelColorOverride: 'green' }])
+  expect(sent(f, 'node.update')).toEqual([
+    { kind: 'note', nodeId: 'copy-456', labelColorOverride: 'green' },
+  ])
   expect(JSON.parse(f.out())).toMatchObject({
     changed: true,
     node: { id: 'copy-456' },

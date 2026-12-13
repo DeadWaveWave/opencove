@@ -13,7 +13,11 @@ export function registerAuthHandlers(
   registerOperation(controlSurface, authIssueWebSessionTicketOperation, {
     handle: (ctx, payload): IssueWebSessionTicketResult => {
       deps.webSessions.cleanup(ctx.now())
-      return deps.webSessions.issueTicket(ctx.now(), payload.redirectPath ?? null)
+      // The session it opens acts as the person: one an agent asked for is marked, and ends when
+      // the person's settings stop letting agents open one.
+      return deps.webSessions.issueTicket(ctx.now(), payload.redirectPath ?? null, {
+        byAgent: ctx.requestAuth?.kind === 'session-grant',
+      })
     },
     defaultErrorCode: 'common.unexpected',
   })

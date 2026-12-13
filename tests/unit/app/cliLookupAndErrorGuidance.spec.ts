@@ -64,8 +64,15 @@ it('gives actionable URI errors before IO', async () => {
   expect(await run(readFileCall('README.md'), f.io)).toBe(2)
   expect(f.error().message).toContain('absolute file:// URI')
   expect(f.error().hint).toContain('README.md')
-  expect(f.error().next).toEqual(['opencove mount list --fields mountId,rootUri'])
+  // Outside OpenCove the mount list lacks its project: next is its help.
+  expect(f.error().next).toEqual(['opencove mount list --help'])
+  expect(f.error().hint).toContain(
+    'The command for that, opencove mount list --fields mountId,rootUri, would be refused as written: Missing required option --project for "opencove mount list".',
+  )
   expect(f.fetch).not.toHaveBeenCalled()
+  const inside = identityFixture()
+  expect(await run(readFileCall('README.md'), inside.io)).toBe(2)
+  expect(inside.error().next).toEqual(['opencove mount list --fields mountId,rootUri'])
 })
 
 it('suggests close names only and reports the search scope', async () => {

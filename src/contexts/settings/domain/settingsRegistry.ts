@@ -1,7 +1,11 @@
 import { APP_UPDATE_CHANNELS, APP_UPDATE_POLICIES } from '../../../shared/contracts/dto'
 import { AGENT_CONTROL_LEVELS } from './agentControlLevel'
 import { DEFAULT_AGENT_SETTINGS } from './agentSettings.defaults'
-import { AGENT_PROVIDERS, TASK_TITLE_PROVIDERS } from './agentSettings.providers'
+import {
+  AGENT_PROVIDERS,
+  SELECTABLE_AGENT_PROVIDERS,
+  TASK_TITLE_PROVIDERS,
+} from './agentSettings.providers'
 import { NOTIFICATION_SOUNDS, WINDOW_MATERIALS, type AgentSettings } from './agentSettings.types'
 import { BROWSER_SEARCH_ENGINES } from './browserSettings'
 import { CANVAS_BACKGROUND_STYLES } from './canvasBackgroundSettings'
@@ -185,11 +189,15 @@ const DEFINITIONS = {
   ),
   archiveSpaceDeleteBranchByDefault: humanOnly(define('canvas', 'Delete branch by default', bool)),
 
-  defaultProvider: define('agent', 'Default Agent', enumOf(AGENT_PROVIDERS), 'new-agents', [
-    'provider',
-    'claude',
-    'codex',
-  ]),
+  // The providers that start as named; a retired one saved long ago still reads, and no write
+  // chooses it again.
+  defaultProvider: define(
+    'agent',
+    'Default Agent',
+    enumOf(SELECTABLE_AGENT_PROVIDERS),
+    'new-agents',
+    ['provider', 'claude', 'codex'],
+  ),
   agentProviderOrder: define('agent', 'Agent Menu Order', list),
   // Global sandbox and approval default for every agent, including ones a person starts.
   agentFullAccess: humanOnly(
