@@ -21,7 +21,7 @@
 
 ## 📣 重要公告
 
-**OpenCove 0.5.3 让以前打不开的终端文件链接可以打开，CLI 和桌面端各自只使用自己的配置，并修复了 Windows 上的安装 CLI。在画布终端中运行 `opencove skill` 了解 Agent 如何使用画布。**
+**OpenCove 0.6.0 让 Agent 可以用 `opencove` 命令行完成你在应用里能做的事：查看整张画布、整理窗口和 Space、在终端里运行命令。所有安装默认是“操作员”级别，Agent 可以做你能做的所有事；在 设置 → Agent → 权限 → Agent 控制 中选择“协作者”，可以把 Agent 限制在它自己的项目内。现在需要 macOS 13 或更高版本。**
 
 ## 📖 什么是 OpenCove？
 

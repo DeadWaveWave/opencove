@@ -150,10 +150,10 @@
     "ai-naming-temporary-flag": {
       "kind": "kill-switch",
       "expires": {
-        "until": "0.6.0"
+        "until": "0.8.0"
       },
-      "reason": "Temporary switches that keep task title generation and worktree name suggestion off while the AI naming flows are refactored.",
-      "decidedIn": "#642"
+      "reason": "Temporary switches that keep task title generation and worktree name suggestion off until the AI naming flows are rebuilt. Renewed when 0.6.0 was prepared: the rebuild has not started, so both flows stay off.",
+      "decidedIn": "#951"
     },
     "codex-legacy-notify-bridge": {
       "kind": "third-party",

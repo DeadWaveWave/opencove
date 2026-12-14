@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "version": "0.6.0",
+  "channel": "stable",
+  "publishedAt": "2026-12-14T00:00:00.000Z",
+  "provenance": "curated",
+  "defaultLocale": "en",
+  "compareUrl": "https://github.com/DeadWaveWave/opencove/compare/v0.5.3...v0.6.0",
+  "locales": {
+    "en": {
+      "summary": "OpenCove 0.6.0 lets agents do from the opencove command line what you do in the app, adds Agent control levels that decide how far they may go, lets you add your own programs to Open in, moves to Electron 45, and fixes many terminal, sync and canvas issues.",
+      "items": [
+        {
+          "kind": "added",
+          "summary": "Agents started in OpenCove can do from the opencove command line what you do in the app: opencove tree shows the whole canvas, opencove search finds windows and Spaces by the words you remember, and commands move, rename, copy and arrange windows, create and archive Spaces, and rename or remove projects.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/941",
+          "prNumber": 941,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "Agent control decides how far agents may go, and every install starts at Operator: an agent can do everything you can do in the app, in any project, including changing settings, turning plugins on and adding projects. Choose Collaborator in Settings → Agent → Permissions → Agent control to keep agents to their own project and to what they started.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/941",
+          "prNumber": 941,
+          "sha": null
+        },
+        {
+          "kind": "added",
+          "summary": "Agents can run a command in a terminal you can see and get its exit code and last lines back with opencove terminal run \"<command>\" --wait, or return as soon as a dev server prints that it is ready with --until.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/941",
+          "prNumber": 941,
+          "sha": null
+        },
+        {
+          "kind": "added",
+          "summary": "Claude Code, Codex, Pi and OpenCode agents are told at session start that the opencove command exists, and Claude Code agents no longer ask permission for its read-only queries, file reads and non-destructive canvas edits.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/941",
+          "prNumber": 941,
+          "sha": null
+        },
+        {
+          "kind": "added",
+          "summary": "Add your own programs to a Space's Open in menu in Settings → Open in. WezTerm now shows there on Windows, macOS and Linux whenever it is installed.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/890",
+          "prNumber": 890,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "OpenCove now runs on Electron 45. macOS 13 (Ventura) or later is required; on macOS 12 the app does not start.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/864",
+          "prNumber": 864,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "A project folder is approved for terminals and file access only when you, or an agent at the Operator level, approve it on purpose, no longer because it appears in saved data. Projects you already had are approved once when you upgrade.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/908",
+          "prNumber": 908,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "A terminal started from the command line keeps its output after OpenCove restarts, and a terminal whose command finished early keeps its last screen.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/928",
+          "prNumber": 928,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "A restored terminal starts at a size that fits its window and no longer shows \"Terminal size could not be confirmed\" after a restart; terminal notices float over the terminal instead of cutting off its last lines.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/916",
+          "prNumber": 916,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "Terminals no longer leave stale characters behind redrawn text, most visible on Windows with Claude Code, and emoji take two columns as they do in VS Code and Windows Terminal.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/885",
+          "prNumber": 885,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "The mouse wheel scrolls full-screen terminal programs such as Codex on Windows, and in wide terminals on every platform.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/847",
+          "prNumber": 847,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "The animated background stops while OpenCove is not the focused window, so OpenCove uses far less CPU and GPU while you work in other apps.",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/882",
+          "prNumber": 882,
+          "sha": null
+        }
+      ]
+    },
+    "zh-CN": {
+      "summary": "OpenCove 0.6.0 让 Agent 可以用 opencove 命令行完成你在应用里能做的事，新增决定 Agent 能做到哪一步的“Agent 控制”级别，可以把自己的程序加入“打开方式”，升级到 Electron 45，并修复了终端、同步和画布的多项问题。",
+      "items": [
+        {
+          "kind": "added",
+          "summary": "在 OpenCove 中启动的 Agent 可以用 opencove 命令行完成你在应用里能做的事：opencove tree 一次显示整张画布，opencove search 按你记得的词查找窗口和 Space，还可以用命令移动、重命名、复制和整理窗口，创建和归档 Space，重命名或移除项目。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/941",
+          "prNumber": 941,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "“Agent 控制”决定 Agent 能做到哪一步，所有安装默认是“操作员”：Agent 可以在任何项目中做你在应用里能做的所有事，包括更改设置、启用插件和添加项目。在 设置 → Agent → 权限 → Agent 控制 中选择“协作者”，可以把 Agent 限制在它自己的项目和它自己启动的内容之内。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/941",
+          "prNumber": 941,
+          "sha": null
+        },
+        {
+          "kind": "added",
+          "summary": "Agent 可以用 opencove terminal run \"<命令>\" --wait 在你看得见的终端里运行命令，并拿到退出码和最后几行输出；加上 --until，可以在开发服务器打印出就绪信息时立即返回。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/941",
+          "prNumber": 941,
+          "sha": null
+        },
+        {
+          "kind": "added",
+          "summary": "Claude Code、Codex、Pi 和 OpenCode Agent 在会话开始时会被告知 opencove 命令的存在；Claude Code Agent 使用它的只读查询、文件读取和非破坏性画布编辑时不再请求权限。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/941",
+          "prNumber": 941,
+          "sha": null
+        },
+        {
+          "kind": "added",
+          "summary": "在 设置 → 打开方式 中，可以把自己的程序加入 Space 的“打开方式”菜单。只要安装了 WezTerm，它就会出现在 Windows、macOS 和 Linux 的这个菜单里。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/890",
+          "prNumber": 890,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "OpenCove 现在运行在 Electron 45 上。需要 macOS 13（Ventura）或更高版本；在 macOS 12 上应用无法启动。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/864",
+          "prNumber": 864,
+          "sha": null
+        },
+        {
+          "kind": "changed",
+          "summary": "项目文件夹只有在你或操作员级别的 Agent 明确授权后，才能用于终端和文件访问，不再因为出现在已保存的数据中而自动获得授权。升级时，已有的项目会被授权一次。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/908",
+          "prNumber": 908,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "从命令行启动的终端在 OpenCove 重启后仍保留输出；命令很早就结束的终端也会保留最后一屏内容。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/928",
+          "prNumber": 928,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "恢复的终端会以适合窗口的尺寸启动，重启后不再显示“终端尺寸未能确认”；终端的提示浮在终端上方，不再挤掉最后几行。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/916",
+          "prNumber": 916,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "终端重绘文字后不再残留旧字符（在 Windows 上运行 Claude Code 时最明显）；emoji 与 VS Code 和 Windows Terminal 一样占两列。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/885",
+          "prNumber": 885,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "在 Windows 上，鼠标滚轮可以滚动 Codex 等全屏终端程序；在所有平台上，宽终端里也可以滚动。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/847",
+          "prNumber": 847,
+          "sha": null
+        },
+        {
+          "kind": "fixed",
+          "summary": "OpenCove 不是当前窗口时，动态背景会暂停，因此你在其他应用中工作时，OpenCove 占用的 CPU 和 GPU 大幅减少。",
+          "url": "https://github.com/DeadWaveWave/opencove/pull/882",
+          "prNumber": 882,
+          "sha": null
+        }
+      ]
+    }
+  }
+}

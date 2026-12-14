@@ -1,6 +1,6 @@
 {
   "name": "opencove",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "productName": "OpenCove",
   "desktopName": "OpenCove.desktop",
   "description": "An infinite canvas for Claude Code, Codex, terminals, tasks, and notes.",
