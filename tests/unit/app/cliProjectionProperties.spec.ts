@@ -2,6 +2,8 @@
 import { expect, it, vi } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
 import type { CliIo } from '../../../src/app/cli/core/io'
+import { CliError } from '../../../src/app/cli/core/errors'
+import { validateRenderOptions } from '../../../src/app/cli/core/render'
 
 const names = ['constructor', 'toString', '__proto__']
 const modes = ['json', 'tty', 'tty-json'] as const
@@ -108,23 +110,25 @@ it.each(names.flatMap(field => modes.map(mode => ({ field, mode }))))(
   },
 )
 
-it.each(modes)('retains a declared hint after an inherited name (%s)', async mode => {
-  const f = fixture({}, mode)
-  expect(
-    await run(
-      [
-        'node',
-        'list',
-        '--fields',
-        'toString,data.text',
-        ...(mode === 'tty-json' ? ['-o', 'json'] : []),
-      ],
-      f.io,
-    ),
-  ).toBe(2)
-  assertDiagnostic(f.err(), mode, 'Unknown fields: toString, data.text. Available fields:')
-  expect(f.err()).toContain('opencove node get --node <id> --fields data.text')
-  expect(f.out()).toBe('')
+// node list now selects data.text itself, so no command declares a hint; check the renderer.
+it('retains a declared hint after an inherited name', () => {
+  const spec = {
+    listKey: 'nodes',
+    fields: ['id', 'title'],
+    fieldHints: { 'data.text': 'opencove node get --node <id> --fields data.text' },
+  }
+  let error: unknown
+  try {
+    validateRenderOptions({ fields: 'toString,data.text' }, spec)
+  } catch (caught) {
+    error = caught
+  }
+  expect(error).toBeInstanceOf(CliError)
+  expect(error).toMatchObject({
+    code: 'cli.usage',
+    message: expect.stringContaining('Unknown fields: toString, data.text. Available fields:'),
+    hint: 'opencove node get --node <id> --fields data.text',
+  })
 })
 
 it.each(names)('preserves legitimate own response properties named %s', async field => {

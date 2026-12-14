@@ -1,4 +1,10 @@
+import { useEffect } from 'react'
 import type { WorkspaceCanvasInnerProps } from '../types'
+import {
+  readAgentReloadOutcome,
+  registerAgentReloadExecutor,
+} from '../../../utils/agentReloadRequests'
+import { findAgentNode } from './useAgentNodeLifecycle.support'
 import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
 import { useWorkspaceCanvasAgentSupport } from './useCanvasAgentSupport'
 import { useWorkspaceCanvasTaskUi } from './useCanvasTaskUi'
@@ -58,6 +64,19 @@ export function useWorkspaceCanvasLaunchFeatures({
     environmentVariables,
     onShowMessage,
   })
+  // `opencove agent restart` reaches this canvas's Reload session through the Worker's claim.
+  const { reloadAgentNode } = agentSupport
+  useEffect(
+    () =>
+      registerAgentReloadExecutor(workspaceId, {
+        hasAgentNode: nodeId => findAgentNode(nodeId, readDocument().nodes) !== null,
+        reload: async nodeId => {
+          await reloadAgentNode(nodeId)
+          return readAgentReloadOutcome(findAgentNode(nodeId, readDocument().nodes))
+        },
+      }),
+    [workspaceId, readDocument, reloadAgentNode],
+  )
   const taskUi = useWorkspaceCanvasTaskUi({
     agentTaskTagOptions: agentSettings.taskTagOptions,
     readAgentSettings,

@@ -18,61 +18,59 @@ export const eventsCommand = defineCommand({
   resolveInExecute: true,
   executionScope: streamLifetime,
   description:
-    'Write compact NDJSON, starting with stream.ready. Resume with --cursor-file <path>, or --after and the last printed cursor. Ctrl-C closes observation (130); pipes keep NDJSON on stdout. A gap is terminal (exit 1); a lost connection exits 3. Scoped streams include only events published after binding. Turn completion reports an observation; inspect its outcome. Timeout or signals close observation without stopping agents.',
+    'Writes NDJSON, starting with stream.ready; a scoped stream has only later events. Resume with --cursor-file or --after. A gap ends it with exit 1, a lost connection with 3. A completed turn is an observation: check its outcome. Ending the stream (timeout, Ctrl-C) never stops an agent.',
   options: {
     type: {
       type: 'string',
       multiple: true,
       choices: eventTypes,
-      description: 'Include an exact agent event type; repeat to include both',
+      description: 'Only this event type (repeatable)',
     },
-    project: selector('Filter event-time project membership'),
-    space: selector('Filter event-time Space membership'),
+    project: selector('Only events in this project'),
+    space: selector('Only events in this Space'),
     node: {
-      ...selector('Filter observations by node; repeat with --until-each-turn'),
+      ...selector('Only events of this node (repeatable)'),
       multiple: true,
     },
     'cursor-file': {
       type: 'string',
       valueName: 'path',
-      description:
-        'Atomically save each complete record cursor; resume from this file unless --after is explicit',
+      description: 'Save each cursor here; resume from it unless --after',
     },
     'until-each-turn': {
       type: 'boolean',
       conflicts: ['count', 'until'],
-      description:
-        'Wait for one turn completion per explicit --node after ready; final node/session/turn/outcome summaries go to stderr',
+      description: 'Stop after one ended turn per --node; summaries go to stderr',
     },
     'spawned-by': {
-      ...selector('Filter direct creation children, including children created later'),
+      ...selector('Only nodes this node created directly, also later ones'),
       selector: 'node',
       conflicts: ['lineage'],
     },
     lineage: {
-      ...selector('Filter a node and its transitive creation descendants'),
+      ...selector('This node and everything it created, transitively'),
       selector: 'node',
       conflicts: ['spawned-by'],
     },
     after: {
       type: 'string',
       valueName: 'cursor',
-      description: 'Replay after a saved cursor; inherit its selection unless explicitly supplied',
+      description: 'Resume after this cursor, with its filters',
     },
     count: {
       type: 'number',
       valueName: 'n',
-      description: 'Stop after writing n data records; requires a positive whole number',
+      description: 'Stop after n records',
     },
     until: {
       type: 'string',
       choices: eventTypes,
-      description: 'Stop after writing the first selected event of this type',
+      description: 'Stop after the first event of this type',
     },
     timeout: {
       type: 'number',
       valueName: 'duration',
-      description: 'Set an overall deadline, e.g. 30s or 2m (minimum: 250ms; default: unlimited)',
+      description: 'Stop after this long, e.g. 2m (default: never)',
     },
   },
   render: {
@@ -127,7 +125,10 @@ export const eventsCommand = defineCommand({
       usage('--until-each-turn requires at least one explicit --node.')
     }
     if (nodes.length > 1 && !o['until-each-turn']) {
-      usage('Repeated --node requires --until-each-turn.')
+      // The nodes may be bare words ("opencove events Helper Reviewer"): never "repeated".
+      usage(
+        `"opencove events" got ${nodes.length} targets: ${nodes.join(', ')}; several need --until-each-turn.`,
+      )
     }
     if (o['until-each-turn'] && o.type && !(o.type as string[]).includes('agent.turn_completed')) {
       usage('--until-each-turn requires agent.turn_completed in --type.')

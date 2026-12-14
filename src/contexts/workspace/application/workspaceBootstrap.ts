@@ -1,6 +1,8 @@
 import type {
   AddProjectResult,
-  CreateSpaceResult,
+  CreateSpaceInput,
+  CreateTopLevelSpaceResult,
+  SpaceCreatePlacement,
 } from '../../../shared/contracts/dto/workspaceBootstrap'
 import type { WorkspaceBootstrapMutationOwner } from './workspaceBootstrapMutationOwner'
 import { DEFAULT_AGENT_SETTINGS, normalizeAgentSettings } from '../../settings/domain/agentSettings'
@@ -17,6 +19,9 @@ import {
   type NodeControlWorkspace,
 } from './nodeControl/nodeControlState'
 import type { MountDto } from '../../../shared/contracts/dto'
+import { planSpaceGroup } from './nodeControl/spaceCreateGroup'
+import { placeSpaceNear, resolveSpaceNearAnchor } from './nodeControl/spaceCreateNear'
+import { computeSpaceRectFromNodes } from '../domain/workspaceSpaceLayout'
 
 export interface WorkspaceBootstrapPorts {
   mutationOwner: WorkspaceBootstrapMutationOwner
@@ -36,8 +41,24 @@ function newSpace(
   input: { name: string; directoryPath?: string },
   settings: unknown,
   createId: () => string,
+  /** Places a Space of the default size elsewhere (`near`) instead of the next free slot. */
+  place?: (size: { width: number; height: number }) => {
+    x: number
+    y: number
+    width: number
+    height: number
+  },
 ) {
   const size = emptySpaceSize(normalizeAgentSettings(settings).standardWindowSizeBucket)
+  if (place) {
+    return createTopLevelSpaceRecord({
+      id: createId(),
+      name: input.name,
+      directoryPath: input.directoryPath ?? mount.rootPath,
+      targetMountId: mount.mountId,
+      rect: place(size),
+    })
+  }
   const result = resolveWorkspaceNodesPlacement({
     anchor: { x: Math.round(-size.width / 2), y: Math.round(-size.height / 2) },
     size,
@@ -128,8 +149,8 @@ async function addProjectMutation(
 
 async function createSpaceMutation(
   ports: WorkspaceBootstrapPorts,
-  input: { projectId: string; name: string; directoryPath?: string },
-): Promise<CreateSpaceResult> {
+  input: CreateSpaceInput,
+): Promise<CreateTopLevelSpaceResult> {
   const revision = await ports.store.readAppStateRevision()
   const state = await ports.store.readAppState()
   const workspace = state?.workspaces.find(item => item.id === input.projectId)
@@ -140,26 +161,65 @@ async function createSpaceMutation(
   if (!mount) {
     throw createAppError('common.invalid_input', { debugMessage: 'Project has no default mount.' })
   }
+  const nodeIds = input.nodeIds ?? []
+  // Refused before any other check or write: an anchor on another level or in another project.
+  const anchor = input.near
+    ? resolveSpaceNearAnchor(state, workspace, input.near, nodeIds)
+    : undefined
   const directoryPath = await ports.validateSpaceDirectory(mount, input.directoryPath)
-  const space = newSpace(
+  let placement: SpaceCreatePlacement | undefined
+  const placeNear = anchor
+    ? (defaultSize: { width: number; height: number }) => {
+        const frames = workspace.nodes
+          .filter(node => nodeIds.includes(node.id))
+          .map(node => ({ ...node.position, width: node.width, height: node.height }))
+        // Sized as the app sizes a Space wrapped around the nodes; empty: the default size.
+        const size = frames.length ? computeSpaceRectFromNodes(frames) : defaultSize
+        const near = placeSpaceNear({
+          workspace,
+          anchor,
+          size: { width: size.width, height: size.height },
+          nodeIds,
+        })
+        placement = { near: anchor.near, side: near.side }
+        return near.rect
+      }
+    : undefined
+  const placed = newSpace(
     workspace,
     mount,
     { ...input, directoryPath },
     state.settings,
     ports.createId,
+    placeNear,
   )
-  ports.assertActive?.()
-  await persistNodeControlState(
-    ports.store,
-    {
-      ...state,
-      workspaces: state.workspaces.map(item =>
-        item.id === workspace.id ? { ...item, spaces: [...item.spaces, space] } : item,
-      ),
-    },
-    revision,
-  )
-  return { projectId: workspace.id, spaceId: space.id, mountId: mount.mountId, space }
+  const plan = planSpaceGroup({
+    state,
+    workspace,
+    space: placed,
+    nodeIds,
+    allowOverlap: input.allowOverlap,
+    placedNear: !!anchor,
+  })
+  const dryRun = input.dryRun === true
+  let nextRevision = revision
+  if (!dryRun) {
+    ports.assertActive?.()
+    nextRevision = await persistNodeControlState(ports.store, plan.state, revision)
+  }
+  return {
+    projectId: workspace.id,
+    spaceId: plan.space.id,
+    mountId: mount.mountId,
+    space: plan.space,
+    dryRun,
+    revision: nextRevision,
+    wrappedNodeIds: plan.wrappedNodeIds,
+    movedNodeIds: plan.movedNodeIds,
+    pushed: plan.pushed,
+    ...(placement ? { placement } : {}),
+    warnings: plan.warnings,
+  }
 }
 
 export function addProject(ports: WorkspaceBootstrapPorts, input: { path: string; name?: string }) {
@@ -168,7 +228,7 @@ export function addProject(ports: WorkspaceBootstrapPorts, input: { path: string
 
 export function createSpace(
   ports: WorkspaceBootstrapPorts,
-  input: { projectId: string; name: string; directoryPath?: string },
-): Promise<CreateSpaceResult> {
+  input: CreateSpaceInput,
+): Promise<CreateTopLevelSpaceResult> {
   return ports.mutationOwner.run(() => createSpaceMutation(ports, input))
 }

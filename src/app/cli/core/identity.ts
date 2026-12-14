@@ -7,12 +7,48 @@ export interface CallerIdentity {
   lineageQuota?: LineageQuota
   /** False when this terminal runs for a canvas on another Worker; absent on older Workers. */
   canvasReachable?: boolean
+  /** Effective agent control level of this caller; absent on older Workers and non-grant callers. */
+  controlLevel?: string
+  /** The person's saved level; null when the Worker could not read it. */
+  controlLevelSetting?: string | null
   caller: string
   scope: string
   projectId: string | null
   spaceId: string | null
   nodeId: string | null
   sessionId: string | null
+}
+
+/** The guide that states the access rules in full. */
+export const ACCESS_GUIDE = 'opencove skill access'
+
+/**
+ * What each agent control level allows, in the words of the access guide; the one source for
+ * whoami's `access.allows` and the errors topic. `person` is a caller without a session grant.
+ */
+export const ACCESS_LEVEL_RULES = {
+  collaborator:
+    'Writes only in its own project; ends or restarts only sessions it or an agent it started began; settings, plugins and adding projects are refused.',
+  operator:
+    'Everything a person can do in the app, in any project: plugins, settings, projects, any agent (stop, restart, claim or release its task).',
+  person: 'No session grant: a person’s terminal or token, not limited by an agent level.',
+} as const
+
+export interface CallerAccess {
+  level: string | null
+  allows: string
+  guide: string
+}
+
+/** The caller's level in words; undefined when a grant's level is not reported (older Worker). */
+export function callerAccess(identity: CallerIdentity): CallerAccess | undefined {
+  if (identity.caller !== 'session-grant') {
+    return { level: null, allows: ACCESS_LEVEL_RULES.person, guide: ACCESS_GUIDE }
+  }
+  const level = identity.controlLevel
+  return level === 'collaborator' || level === 'operator'
+    ? { level, allows: ACCESS_LEVEL_RULES[level], guide: ACCESS_GUIDE }
+    : undefined
 }
 
 /** Only these public fields may leave the CLI; credentials never enter the projection. */
@@ -55,6 +91,10 @@ export function callerIdentity(value: unknown, includeTree = false): CallerIdent
     nodeId: id('nodeId'),
     sessionId: id('sessionId'),
     ...(typeof wire.canvasReachable === 'boolean' ? { canvasReachable: wire.canvasReachable } : {}),
+    ...(typeof wire.controlLevel === 'string' ? { controlLevel: wire.controlLevel } : {}),
+    ...(typeof wire.controlLevelSetting === 'string' || wire.controlLevelSetting === null
+      ? { controlLevelSetting: wire.controlLevelSetting }
+      : {}),
   }
 }
 
@@ -67,6 +107,8 @@ export const identityFields = [
   'sessionId',
   'lineageQuota',
   'canvasReachable',
+  'controlLevel',
+  'controlLevelSetting',
   ...['depth', 'maxDepth', 'liveInTree', 'maxLiveInTree', 'remainingLiveInTree'].map(
     field => `lineageQuota.${field}`,
   ),
@@ -107,7 +149,8 @@ export function sessionIdentity(env: Record<string, string | undefined>, invoke:
       if (identity.caller === 'session-grant' && kind === 'space' && !id) {
         usage(
           'This OpenCove terminal does not belong to a space.',
-          'Use --space <selector> to choose a space, or run "opencove context" to inspect your project.',
+          'Use --space <selector> to choose a space, or inspect your project context.',
+          ['opencove context'],
         )
       }
       if (identity.caller !== 'session-grant' || !id) {
@@ -130,7 +173,19 @@ export function identityText(
   if (!io.stdout.isTTY || options.pretty || options.output || options.fields !== undefined) {
     return undefined
   }
-  const result = value as { self?: CallerIdentity; lineageQuota?: LineageQuota }
+  const result = value as {
+    self?: CallerIdentity
+    lineageQuota?: LineageQuota
+    access?: CallerAccess
+  }
   const quota = (result.self ?? result).lineageQuota
-  return quota ? render() + lineageQuotaSummary(quota) : undefined
+  const lines = [
+    ...(quota ? [lineageQuotaSummary(quota)] : []),
+    ...(result.access ? [accessSummary(result.access)] : []),
+  ]
+  return lines.length ? render() + lines.join('') : undefined
+}
+
+function accessSummary(access: CallerAccess): string {
+  return `Access: ${access.level ?? 'no grant'}. ${access.allows} (${access.guide})\n`
 }

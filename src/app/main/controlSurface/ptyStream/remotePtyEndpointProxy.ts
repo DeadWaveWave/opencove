@@ -488,9 +488,13 @@ export class RemotePtyEndpointProxy {
   }
 
   public kill(remoteSessionId: string): void {
-    void this.resolveEndpointOrThrow()
-      .then(async endpoint => await killRemotePtyEndpointSession({ endpoint, remoteSessionId }))
-      .catch(() => undefined)
+    void this.killConfirmed(remoteSessionId).catch(() => undefined)
+  }
+
+  /** The kill, answered: resolves once the remote Worker confirmed it, rejects when it failed. */
+  public async killConfirmed(remoteSessionId: string): Promise<void> {
+    const endpoint = await this.resolveEndpointOrThrow()
+    await killRemotePtyEndpointSession({ endpoint, remoteSessionId })
   }
 
   public dispose(): void {

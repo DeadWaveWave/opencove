@@ -1,7 +1,12 @@
 import type { RenderSpec } from './command'
+import { displayWidth, padEndDisplay } from './displayWidth'
+import { visibleText } from './visibleText'
 import { limitOutput } from './listOutput'
 import { usage } from './errors'
 import { hasPath, outputPaths, project } from './projection'
+import { aliasNote, contentField, fieldCorrection, rowFieldPath } from './fieldAliases'
+import { opencoveLine, correcting } from './choiceCorrections'
+import { validateOutputForm, type OutputFormCommand } from './outputForms'
 
 function ownValue<T>(dictionary: Record<string, T> | undefined, key: string): T | undefined {
   return dictionary && Object.hasOwn(dictionary, key) ? dictionary[key] : undefined
@@ -40,11 +45,54 @@ export function get(value: unknown, key: string): unknown {
       value,
     )
 }
-function selectedFields(options: Record<string, unknown>, spec: RenderSpec): string[] | undefined {
+/** The caller's command with each unknown field replaced by its correction, when all have one. */
+function correctedFieldsCommand(
+  argv: readonly string[] | undefined,
+  corrections: ReadonlyMap<string, string | undefined>,
+): string[] | undefined {
+  const at = argv?.findIndex(arg => arg === '--fields' || arg.startsWith('--fields=')) ?? -1
+  if (!argv || at === -1 || [...corrections.values()].some(value => value === undefined)) {
+    return undefined
+  }
+  const inline = argv[at] !== '--fields'
+  const value = inline ? argv[at].slice('--fields='.length) : argv[at + 1]
+  if (value === undefined) {
+    return undefined
+  }
+  const fixed = value
+    .split(',')
+    .map(field => corrections.get(field.trim()) ?? field.trim())
+    .join(',')
+  const words = [...argv]
+  words.splice(at, inline ? 1 : 2, ...(inline ? [`--fields=${fixed}`] : ['--fields', fixed]))
+  return words
+}
+/**
+ * The top-level keys an item or list result carries beside its item. --fields always keeps the
+ * envelope, so naming one of these selects nothing more, and it is not an unknown field.
+ */
+export const ENVELOPE_KEYS: ReadonlySet<string> = new Set([
+  'changed',
+  'revision',
+  'warnings',
+  'previous',
+  'notice',
+  'total',
+  'narrow',
+  'truncated',
+  'dryRun',
+  'pushed',
+  'placement',
+])
+function selectedFields(
+  options: Record<string, unknown>,
+  spec: RenderSpec,
+  argv?: readonly string[],
+): string[] | undefined {
   if (options.fields === undefined) {
     return spec.defaultFields
   }
-  const requested = String(options.fields)
+  let requested = String(options.fields)
     .split(',')
     .map(key => key.trim())
   if (requested.some(key => key.split('.').some(part => /^-?\d+$/.test(part)))) {
@@ -58,24 +106,48 @@ function selectedFields(options: Record<string, unknown>, spec: RenderSpec): str
   if (!spec.fields) {
     usage('--fields is unavailable for this command. Available fields: none', spec.unavailable)
   }
-  const keys = requested.map(key => {
-    const itemKey = spec.listKey ?? spec.itemKey
-    return itemKey && key.startsWith(itemKey + '.') ? key.slice(itemKey.length + 1) : key
-  })
+  const itemKey = spec.listKey ?? spec.itemKey
+  const envelopeKey = (key: string) =>
+    Boolean(itemKey) && ENVELOPE_KEYS.has(key) && !spec.fields!.includes(key)
+  const keys = requested
+    .filter(key => !envelopeKey(key))
+    .map(key => {
+      const relative =
+        itemKey && key.startsWith(itemKey + '.') ? key.slice(itemKey.length + 1) : key
+      return contentField(relative, spec.fields!)
+    })
+  requested = requested.filter(key => !envelopeKey(key))
   const unknown = keys.filter(key => !spec.fields!.includes(key))
   if (unknown.length) {
-    usage(
-      `Unknown fields: ${unknown.join(', ')}. Available fields: ${spec.fields.join(', ')}`,
-      unknown.map(key => ownValue(spec.fieldHints, key)).find(Boolean),
+    // Keyed by the words as typed, so the corrected command keeps every other field as written.
+    const corrections = new Map(
+      requested
+        .filter((_, i) => !spec.fields!.includes(keys[i]))
+        .map((typed, i) => [typed, fieldCorrection(unknown[i], spec.fields!)]),
+    )
+    const named = [...corrections].flatMap(([typed, field]) =>
+      field ? [`"${typed}" is "${field}" here`] : [],
+    )
+    const next = correctedFieldsCommand(argv, corrections)
+    correcting(next && named.length ? { words: next, note: named.join('; ') } : undefined, () =>
+      usage(
+        `Unknown fields: ${unknown.join(', ')}. Available fields: ${spec.fields!.join(', ')}`,
+        unknown.map(key => ownValue(spec.fieldHints, key)).find(Boolean) ??
+          (named.length ? `${named.join('; ')}.` : aliasNote(unknown, spec.fields!)),
+        next && [opencoveLine(next)],
+      ),
     )
   }
   return keys.map(key => ownValue(spec.aliases, key) ?? key)
 }
-export function validateRenderOptions(options: Record<string, unknown>, spec: RenderSpec = {}) {
-  selectedFields(options, spec)
-  if (options.output === 'table' && !spec.columns?.length) {
-    usage('Table output is unavailable for this command')
-  }
+export function validateRenderOptions(
+  options: Record<string, unknown>,
+  spec: RenderSpec = {},
+  argv?: readonly string[],
+  command?: OutputFormCommand,
+) {
+  validateOutputForm(options, spec, argv, command)
+  selectedFields(options, spec, argv)
 }
 export function render(value: unknown, options: Record<string, unknown>, spec: RenderSpec = {}) {
   validateRenderOptions(options, spec)
@@ -86,7 +158,9 @@ export function render(value: unknown, options: Record<string, unknown>, spec: R
       : (spec.listKey ?? spec.itemKey)
   const list = itemKey ? get(value, itemKey) : value
   const isList = !!spec.listKey || spec.list
-  const rows = (isList ? (Array.isArray(list) ? list : []) : [list]).map(row => {
+  // A command may say which rows its table shows (e.g. two lists of the result, merged).
+  const tableRows = options.output === 'table' ? spec.tableRows?.(value) : undefined
+  const rows = (tableRows ?? (isList ? (Array.isArray(list) ? list : []) : [list])).map(row => {
     if (!spec.envelopeFields) {
       return row
     }
@@ -129,6 +203,9 @@ export function render(value: unknown, options: Record<string, unknown>, spec: R
     }
     keys = resolved
   }
+  // Node rows answer a field they lack with their own data.<field> (a task's status), in JSON and
+  // in a table alike.
+  const declared = !spec.rawPaths && ['node', 'nodes'].includes(itemKey ?? '') ? spec.fields : []
   if (keys) {
     const envelopeFields = new Set(spec.projectedEnvelopeFields ?? [])
     const envelopeKeys = keys.filter(key => envelopeFields.has(key))
@@ -136,7 +213,7 @@ export function render(value: unknown, options: Record<string, unknown>, spec: R
     const projected = rows.map(row =>
       project(
         row,
-        itemKeys.map(key => key.split('.')),
+        itemKeys.map(key => rowFieldPath(row, key, declared ?? []).split('.')),
       ),
     )
     const narrowed = isList ? projected : projected[0]
@@ -158,36 +235,52 @@ export function render(value: unknown, options: Record<string, unknown>, spec: R
     }
   }
   if (options.output === 'table') {
-    const columns = options.fields !== undefined ? keys! : spec.columns!
+    const columns =
+      options.fields !== undefined ? keys! : (spec.tableColumns?.(value) ?? spec.columns!)
     const cells = [
       columns.map(column => column.toUpperCase()),
       ...rows.slice(0, Number(options.limit) > 0 ? Number(options.limit) : undefined).map(row =>
         columns.map(key => {
-          const paths = ownValue(spec.tableFields, key) ?? [key]
+          // Cells are data: escaped so no title drives the terminal or starts a row.
+          const computed = spec.tableCell?.(key, row)
+          if (computed !== undefined) {
+            return visibleText(computed)
+          }
+          const paths = ownValue(spec.tableFields, key) ?? [rowFieldPath(row, key, declared ?? [])]
           const v = paths
             .map(path => get(row, path))
             .find(item => item !== undefined && item !== null)
-          return v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)
+          return visibleText(
+            v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v),
+          )
         }),
       ),
     ]
-    const widths = columns.map((_, i) => Math.max(...cells.map(row => row[i].length)))
+    const widths = columns.map((_, i) => Math.max(...cells.map(row => displayWidth(row[i]))))
+    const footer = spec.tableFooter?.(value, rows.length)
     return (
       cells
         .map(row =>
           row
-            .map((cell, i) => cell.padEnd(widths[i]))
+            .map((cell, i) => padEndDisplay(cell, widths[i]))
             .join('  ')
             .trimEnd(),
         )
-        .join('\n') + '\n'
+        .join('\n') +
+      '\n' +
+      (footer ? footer + '\n' : '')
     )
   }
+  // JSON escapes C0 controls itself; the rest (C1, bidi, U+2028/9) get the same `\u` escapes, so
+  // the bytes cannot reorder or drive a terminal and still parse to the same value.
   return (
-    JSON.stringify(
-      limitOutput(value ?? null, options.limit, spec.defaultLimit ? spec.listKey : undefined),
-      null,
-      options.pretty ? 2 : undefined,
+    visibleText(
+      JSON.stringify(
+        limitOutput(value ?? null, options.limit, spec.defaultLimit ? spec.listKey : undefined),
+        null,
+        options.pretty ? 2 : undefined,
+      ),
+      { keepLines: true },
     ) + '\n'
   )
 }

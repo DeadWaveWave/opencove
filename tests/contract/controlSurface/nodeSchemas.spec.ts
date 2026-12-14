@@ -5,12 +5,13 @@ import {
   nodeCreateOperation as create,
   nodeUpdateOperation as update,
 } from '../../../src/shared/contracts/controlSurface/operations/domains/node'
+import { nodeMoveOperation as move } from '../../../src/shared/contracts/controlSurface/operations/domains/nodeMove'
 // Compare the entire wire schema without a multi-thousand-line pretty-printed golden.
 expect.addSnapshotSerializer({
   test: value => !!value && typeof value === 'object' && '$schema' in value,
   serialize: value => JSON.stringify(value),
 })
-it.each([create, update])('$id exports a strict JSON Schema', op => {
+it.each([create, update, move])('$id exports a strict JSON Schema', op => {
   expect(z.toJSONSchema(op.input, { io: 'input', unrepresentable: 'throw' })).toMatchSnapshot()
 })
 // CLI and pluginCanvasHost both forward these same kind-specific data objects.
@@ -25,6 +26,7 @@ it.each([
   { kind: 'agent', data: { prompt: 'hi', provider: 'codex', model: null } },
   { kind: 'agent', data: { taskNodeId: 'task', agentFullAccess: false } },
   { kind: 'terminal', data: { shell: null, command: 'pwd', profileId: null } },
+  { kind: 'terminal', replaces: 'old', attemptId: 'restart-1', data: { command: 'pwd' } },
 ])('accepts caller create payload %j', input => {
   expect(
     create.input.safeParse({
@@ -48,6 +50,9 @@ it.each([
     data: { taskNodeId },
   })),
   { kind: 'terminal', data: { command: 1 } },
+  { kind: 'terminal', replaces: 'old', attemptId: '' },
+  { kind: 'terminal', replaces: 'old', attemptId: 'x'.repeat(129) },
+  { kind: 'note', attemptId: 'restart-1' },
   { kind: 'note', title: 1 },
   { kind: 'note', projectId: 1 },
   { kind: 'note', frame: { x: '1' } },

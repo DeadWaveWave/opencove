@@ -2,96 +2,62 @@
 
 exports[`documents context offline 1`] = `
 "Usage: opencove context [options]
-
-Show your project, space and neighboring nodes
-
-With no explicit target, inside OpenCove defaults to your own space. Terminals outside any space show their project with space: null and no neighbors. Outside OpenCove, provide --space or --project. An explicit project selects its active space. self contains your caller identity and node summary in self.node (null without a canvas node); project and space describe the target you asked about, which may differ from self. For agent nodes, state is the Worker run state (idle, working, waiting, exited or unknown) from agent.list; missing observations are unknown, never inferred from lifecycle. sessionStatus preserves the lifecycle of the agent window, recorded by the Worker (running or standby while its process runs, exited or failed after it ends, stopped when recovery could not resume it); terminal windows report none. For tasks, state is task status; for terminals, state remains session lifecycle; for other nodes it is null. agentState {state, quality, turnId} exposes work state for agent nodes and observed agents in terminals: working means the agent is working. taskNodeId is the reverse task link, or null when absent or ambiguous. self.lineageQuota shows the caller’s depth and live descendant budget from the same Worker census as admission; older Workers omit it.
-
-When no project is given, inside OpenCove defaults to your own project.
-
-Options:
-  --space <id>    Orient yourself in this space; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-  --project <id>  Orient yourself in this project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-
-List output: --limit <n> keeps up to n items per list; 0 means all. Cut object lists add top-level truncated totals; bare arrays keep their shape and write one stderr notice. Cut tables also write one stderr notice.
-
-Table output (-o table): not supported.
-Projectable fields: self, self.caller, self.scope, self.projectId, self.spaceId, self.nodeId, self.sessionId, self.lineageQuota, self.canvasReachable, self.lineageQuota.depth, self.lineageQuota.maxDepth, self.lineageQuota.liveInTree, self.lineageQuota.maxLiveInTree, self.lineageQuota.remainingLiveInTree, self.node, self.node.id, self.node.kind, self.node.title, self.node.state, self.node.spawnedBy, self.node.lineageDepth, self.node.lineageStatus, self.node.sessionStatus, self.node.agentState, self.node.agentState.state, self.node.agentState.quality, self.node.agentState.turnId, self.node.taskNodeId, project, project.id, project.name, project.path, space, space.id, space.name, space.directoryPath, nodes, nodes.id, nodes.kind, nodes.title, nodes.state, nodes.spawnedBy, nodes.lineageDepth, nodes.lineageStatus, nodes.sessionStatus, nodes.agentState, nodes.agentState.state, nodes.agentState.quality, nodes.agentState.turnId, nodes.taskNodeId, next
-
-Field descriptions:
-  self.node.spawnedBy      ID of the node that created this node; null for a root or unavailable lineage
-  self.node.lineageDepth   A node started by the user has lineageDepth 1; each agent-created generation adds one. Null when lineage is unavailable
-  self.node.lineageStatus  recorded when creation is recorded, root when no parent is recorded, unavailable when lineage cannot be read
-  nodes.spawnedBy          ID of the node that created this node; null for a root or unavailable lineage
-  nodes.lineageDepth       A node started by the user has lineageDepth 1; each agent-created generation adds one. Null when lineage is unavailable
-  nodes.lineageStatus      recorded when creation is recorded, root when no parent is recorded, unavailable when lineage cannot be read
-
-Projection example:
-  opencove context --space "@self" --fields space.name
-  {"space":{"name":"Main"}}
+Show your Space, its project and the nodes around you
 
 Examples:
-  opencove context --space "@self"
+  opencove context
+  opencove context --space "@self" --fields space,nodes
   opencove context --project project-123 --fields project,space,next
 
-Global options: see "opencove --help".
+Options:
+  --space <selector>    Show this Space instead of yours
+  --project <selector>  Show this project (its active Space) (default: @self)
+
+Inside OpenCove it shows your own Space (space: null outside every Space); outside, pass --space or --project. self is you; project and space are what you asked about. A node state is the task status, an agent work state (unknown when not observed) or a terminal session lifecycle. For the whole project use tree.
+
+Result: {self, nodes{spawnedBy, lineageDepth, lineageStatus, …}, project, space, next}
+
+More: opencove help selectors | output | errors | options
 "
 `;
 
 exports[`documents node get offline 1`] = `
-"Usage: opencove node get --node <id> [options]
-
-Get a canvas node
-
-Content by kind: note → data.text; task → data.requirement, data.status, data.priority, data.tags; website → data.url; agent/terminal → status, sessionId. node list returns summaries: use node get for full note text and other content. A requested field absent on a returned kind produces one stderr notice; stdout remains projected JSON.
-
-Options:
-  --node <id>         Select a canvas node by its ID; also accepts @self, @parent, an exact name or a unique ID prefix (6+ characters) (required)
-  --space <selector>  Require every node selector, including full IDs, to belong to this space; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-  --project <id>      Narrow target lookup to a project; also accepts @self, an exact name or a unique ID prefix (6+ characters)
-
-Table output (-o table): not supported.
-Projectable fields: id, kind, title, projectId, spaceId, frame, frame.x, frame.y, frame.width, frame.height, status, sessionId, exitCode, endedAt, spawnedBy, lineageDepth, lineageStatus, data, data.kind, data.content, data.text, data.requirement, data.status, data.priority, data.tags, data.linkedAgentNodeId, data.url, data.pinned, data.sessionMode, data.profileId, data.provider, data.prompt, data.model, data.effectiveModel, data.executionDirectory, data.expectedDirectory, data.taskId, data.runtimeKind
-
-Field descriptions:
-  spawnedBy      ID of the node that created this node; null for a root or unavailable lineage
-  lineageDepth   A node started by the user has lineageDepth 1; each agent-created generation adds one. Null when lineage is unavailable
-  lineageStatus  recorded when creation is recorded, root when no parent is recorded, unavailable when lineage cannot be read
-
-Projection example:
-  opencove node get --node '<id>' --fields id,title
-  {"node":{"id":"n","title":"Note"}}
+"Usage: opencove node get --node <selector> [options]
+Read one node with its content
 
 Examples:
-  opencove node get --node node-123
-  opencove node get --node node-123 --fields node.id,node.title
+  opencove node get Progress
+  opencove node get node-123 --fields node.data
 
-Global options: see "opencove --help".
+Options:
+  --node <selector>     Target node (required)
+  --space <selector>    Only match in this Space
+  --project <selector>  Look up in this project
+
+Content by kind: note → data.text; task → data.requirement, data.status, data.priority, data.tags; website → data.url; document/folder → data.path; agent/terminal → status, sessionId.
+
+Result: {node{id, kind, title, spawnedBy, lineageDepth, lineageStatus, …, data{kind, content, text, requirement, status, priority, tags, linkedAgentNodeId, …}}}
+
+More: opencove help selectors | output | errors | options
 "
 `;
 
 exports[`documents whoami offline 1`] = `
 "Usage: opencove whoami [options]
-
-Show your caller identity and permission scope
-
-Inside an OpenCove terminal, caller is session-grant and scope is interact. With a desktop token, caller is bearer and scope is admin. projectId, spaceId, nodeId and sessionId are null when the caller has no session identity; spaceId is also null outside any Space. Standalone sessions keep their interact grant and project/Space identity, with nodeId: null. Credentials are never printed. lineageQuota shows {depth, maxDepth, liveInTree, maxLiveInTree, remainingLiveInTree} from the Worker admission census; the user root has depth 1 and does not consume a descendant slot. Older Workers omit it. Use --tree before delegating to see every slot occupant and its work state. Idle agents still occupy slots; check before stopping. Tree view requires an updated Worker. Without a canvas session identity, --tree returns the ordinary identity without a tree. canvasReachable is false in a terminal that runs on another Worker than the one that owns its canvas: canvas and agent commands are refused there with common.forbidden and details.reason canvas_unreachable, while files and Git on that machine stay available. Older Workers omit canvasReachable.
-
-Options:
-  --tree  Show quota occupants, work states and commands to stop them
-
-Table output (-o table): not supported.
-Projectable fields: caller, scope, projectId, spaceId, nodeId, sessionId, lineageQuota, canvasReachable, lineageQuota.depth, lineageQuota.maxDepth, lineageQuota.liveInTree, lineageQuota.maxLiveInTree, lineageQuota.remainingLiveInTree, tree, tree.occupants
-
-Projection example:
-  opencove whoami --fields caller,scope
-  {"caller":"session-grant","scope":"interact"}
+Show who you are to OpenCove: node, Space, project and access
 
 Examples:
   opencove whoami
   opencove whoami --tree
   opencove whoami --fields caller,scope,nodeId
 
-Global options: see "opencove --help".
+Options:
+  --tree  Show who holds each agent slot, its work state and how to stop it
+
+In an OpenCove terminal caller is session-grant (scope interact); with a desktop token, bearer (admin). IDs are null without a session identity. access says what your level allows. canvasReachable: false means this terminal runs on another Worker than its canvas: canvas and agent commands are refused there, files and Git work. lineageQuota is how many more agents your tree may start; idle agents count.
+
+Result: {caller, scope, projectId, spaceId, nodeId, sessionId, lineageQuota, canvasReachable, controlLevel, controlLevelSetting, access, tree}
+
+More: opencove help output | errors | options
 "
 `;

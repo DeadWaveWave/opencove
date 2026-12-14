@@ -1,4 +1,5 @@
 import { AGENT_PROVIDER_DESCRIPTORS } from '../../../../../shared/contracts/agentProviderDescriptors'
+import { createClaudePreallowedRules } from './claudePreallowedCommands'
 import { managedHookCoverage } from '../shared/ManagedHookCoverage'
 import { randomUUID } from 'node:crypto'
 import type { AgentHookChannel } from '../../../../../shared/runtime/agentHook/agentHookChannel'
@@ -121,7 +122,10 @@ export class ClaudeCodeAgentProviderContribution implements AgentProviderContrib
       this.artifactRoot,
       'opencove-claude-settings-',
       'settings.json',
-      JSON.stringify({ hooks: createClaudeHooks(relay.command, relay.args) }),
+      JSON.stringify({
+        hooks: createClaudeHooks(relay.command, relay.args),
+        permissions: { allow: createClaudePreallowedRules() },
+      }),
     )
     command.artifacts.track('claude-hook-settings', settings)
     return {

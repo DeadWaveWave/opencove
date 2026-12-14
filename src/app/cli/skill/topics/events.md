@@ -35,11 +35,6 @@ includes setup and output waits. SIGINT (130), SIGTERM (143) and timeout (124) o
 stop observation, never an agent. Do not poll agent.list/get, agent wait or screens
 to drive stream completion. The stream contains no final replies or terminal bytes.
 
-中文：先消费 stream.ready，再开始工作；断线后用最后一条完整记录的 cursor 手动恢复。
-stream.gap 表示连续性无法保证，应显式决定恢复方式，不要静默跳过。范围筛选只保证绑定后的
-事件；可靠收集初始回复请用 node create agent --wait --read。回合结束不等于任务成功，
-请检查 outcome。退出观察不会停止 Agent。
-
 ## Automatic cursor files and several nodes
 
 Use `opencove events --cursor-file ./events.cursor | tee events.ndjson`. After

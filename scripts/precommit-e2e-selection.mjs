@@ -78,6 +78,7 @@ export const QUICK_E2E_GROUPS = {
       e2e('workspace-canvas.website-window.freeze'),
       e2e('workspace-canvas.website-window.iframe'),
       e2e('workspace-canvas.website-window.project-switch'),
+      e2e('workspace-canvas.website-window.cli'),
       e2e('workspace-canvas.far-view'),
       e2e('recovery.managed-claude-convergence'),
     ],

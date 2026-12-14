@@ -1,9 +1,24 @@
 import { taskNoteCommands } from './taskNotes'
+import { projectForRead, treeCommand } from './tree'
+import { searchCommand } from './search'
 import { eventsCommand } from './events'
 import { spaceUpdateCommand } from './spaceUpdate'
+import { canvasArrangeCommand } from './canvasArrange'
+import { canvasFocusByNameCommand } from './canvasFocus'
 import { spaceCreateCommand } from './spaces'
-import { projectAddCommand } from './projects'
+import { readSpaceGit } from './spaceGit'
+import { worktreeRenameBranchCommand } from './worktreeRenameBranch'
+import {
+  projectAddCommand,
+  projectGetCommand,
+  projectRemoveCommand,
+  projectRenameCommand,
+} from './projects'
+import { spaceArchiveCommand, spaceMoveCommand } from './spaceLifecycle'
+import { archivedOption, archivedRender, listArchived } from './spaceArchives'
 import { agentStopCommand } from './agentStop'
+import { agentRestartCommand } from './agentRestart'
+import { activityListCommand } from './activity'
 import { operationAccessCatalog, operationAccessInfo } from './operationAccessCatalog'
 import { agentHistoryClearCommand } from './agentHistory'
 import type { GetSpaceResult } from '../../../shared/contracts/dto'
@@ -20,6 +35,7 @@ import { ptyAttach } from './pty'
 import { pluginCommands } from './plugins'
 import { remoteCommands } from './remote'
 import { filesystemCommands } from './filesystem'
+import { settingsCommands } from './settings'
 import * as z from 'zod'
 import {
   CONTROL_SURFACE_OPERATIONS,
@@ -29,25 +45,52 @@ import { defineCommand, type Command, type CommandContext } from '../core/comman
 import { unknownOperation } from '../core/operationErrors'
 import { CliError } from '../core/errors'
 import { nodeCommands, stringOption } from './nodes'
+import { nodeUpdateCommand } from './nodeUpdate'
+import { nodeCreateFilesystemCommands } from './nodeCreateFilesystem'
+import { nodeMoveCommand } from './nodeMove'
+import { nodeConvertCommand } from './nodeConvert'
+import { nodeCopyCommand } from './nodeCopy'
+import { terminalCommands } from './terminal'
+import { websiteCommands } from './website'
 export const commands: Command[] = [
   eventsCommand,
   spaceCreateCommand,
   spaceUpdateCommand,
+  spaceMoveCommand,
+  spaceArchiveCommand,
+  canvasArrangeCommand,
+  canvasFocusByNameCommand,
   projectAddCommand,
+  projectGetCommand,
+  projectRenameCommand,
+  projectRemoveCommand,
   ...identityCommands,
   agentPromptCommand,
   agentStopCommand,
+  agentRestartCommand,
+  activityListCommand,
   agentDeliveryCommand,
   agentHistoryClearCommand,
   ...agentQueryCommands,
   skillCommand,
   ...nodeCommands,
+  ...nodeCreateFilesystemCommands,
+  nodeUpdateCommand,
+  nodeMoveCommand,
+  nodeConvertCommand,
+  nodeCopyCommand,
+  ...terminalCommands,
+  ...websiteCommands,
   ...taskNoteCommands,
+  treeCommand,
+  searchCommand,
   ...lifecycleCommands,
   ptyAttach,
   ...pluginCommands,
   ...remoteCommands,
+  worktreeRenameBranchCommand,
   ...filesystemCommands,
+  ...settingsCommands,
   ...(
     [
       ['ping', 'system.ping'],
@@ -88,7 +131,7 @@ export const commands: Command[] = [
   ),
   defineCommand({
     path: ['project', 'list'],
-    summary: 'List projects',
+    summary: 'List the projects open in OpenCove',
     connect: true,
     operation: 'project.list',
     buildInput: () => null,
@@ -96,18 +139,27 @@ export const commands: Command[] = [
   }),
   defineCommand({
     path: ['space', 'list'],
-    summary: 'List spaces',
+    summary: 'List the Spaces of a project',
     connect: true,
     operation: 'space.list',
-    options: { project: stringOption('Project ID') },
+    operationAliases: ['space.listArchived'],
+    // Without --project the archive read finds its project first, as the plain list does.
+    selectOperation: ({ options: o }) =>
+      o.archived && o.project !== undefined ? 'space.listArchived' : 'space.list',
+    options: { project: stringOption('Project ID'), archived: archivedOption },
     buildInput: ({ options: o }) => (o.project ? { projectId: o.project } : null),
     render: spaceListOutput,
+    selectRender: ({ options: o }) => (o.archived ? archivedRender : spaceListOutput),
     description:
-      'Lists space IDs, names, directories, nodeIds and nodeCount without full nodes. rect is {x,y,width,height} in canvas coordinates, or null when no geometry is saved. boundary describes the Space’s access scope. Use --fields nodes to include node objects.',
-    async execute({ input, invoke, options }) {
+      'Rows carry nodeIds and nodeCount, not the nodes (--fields nodes adds them). rect is {x,y,width,height} in canvas coordinates, or null; boundary describes the Space’s access scope.',
+    async execute(ctx) {
+      const { input, invoke, options } = ctx
+      if (options.archived) {
+        return listArchived(ctx)
+      }
       const result = (await invoke(
         'space.list',
-        input,
+        input ?? { projectId: await projectForRead(ctx, 'space list') },
       )) as import('../../../shared/contracts/dto').ListSpacesResult
       const includeNodes = String(options.fields ?? '')
         .split(',')
@@ -125,31 +177,44 @@ export const commands: Command[] = [
   }),
   defineCommand({
     path: ['space', 'get'],
-    summary: 'Get a space',
+    summary: 'Read one Space: rectangle, directory, members; --git adds branch and changes',
     description:
-      'Includes rect: {x,y,width,height} in canvas coordinates, or null when no geometry is saved. boundary describes the Space’s access scope.',
+      'rect is {x,y,width,height} in canvas coordinates, or null if never saved; boundary describes the Space’s access scope.',
     connect: true,
     operation: 'space.get',
     render: spaceGetOutput,
-    options: { space: stringOption('Space ID', true) },
+    options: {
+      space: stringOption('Space ID', true),
+      git: {
+        type: 'boolean',
+        description: 'Add branch, changes and pull request (Git reads)',
+      },
+    },
     buildInput: ({ options: o }) => ({ spaceId: o.space }),
-    async execute({ invoke, input }) {
-      const result = (await invoke('space.get', input)) as GetSpaceResult
-      return {
-        ...result,
-        space: {
-          ...result.space,
-          projectId: result.projectId,
-          nodeCount: result.space.nodeIds?.length ?? result.space.nodes?.length ?? 0,
-        },
+    async execute({ invoke, input, options }) {
+      // activeSpaceId is the project's default Space, not the one read: it is left out.
+      const { activeSpaceId: _projectDefault, ...result } = (await invoke(
+        'space.get',
+        input,
+      )) as GetSpaceResult
+      const space = {
+        ...result.space,
+        projectId: result.projectId,
+        nodeCount: result.space.nodeIds?.length ?? result.space.nodes?.length ?? 0,
       }
+      if (!options.git) {
+        return { ...result, space }
+      }
+      const { git, warnings } = await readSpaceGit(invoke, result.space, result.projectId)
+      return { ...result, space: { ...space, git }, warnings }
     },
   }),
   defineCommand({
     path: ['api', 'ops'],
+    readOnly: true,
     summary: 'List Control Surface operations with their kind, contract and CLI command',
     get description() {
-      return `The full JSON catalog is large (about ${Math.round(Buffer.byteLength(JSON.stringify(operationCatalog())) / 1024)} KB). Start with --domains, then narrow with --prefix or --search and --fields. Each operation includes scope (read, interact or admin); inside OpenCove, access comes from the Worker policy (allowed, denied or constrained). Offline or with an older Worker, access is unknown. The allowed flag is omitted for unknown or constrained access.\n\nWith --domains, output is an array of summaries with these projectable fields:\n  domain: Operation ID prefix before the first dot\n  operations: Total operations in the domain after filtering\n  schema: Operations with a schema input contract\n  commandOperations: Command-kind operations, not dedicated CLI commands`
+      return `The full catalog is large, about ${Math.round(Buffer.byteLength(JSON.stringify(operationCatalog())) / 1024)} KB: start with --domains (rows: domain, operations, schema, commandOperations), then --prefix or --search with --fields. Inside OpenCove access is your Worker policy: allowed, denied or constrained; offline it is unknown.`
     },
     connect: false,
     options: {
@@ -240,12 +305,14 @@ export const commands: Command[] = [
         'reason',
         'policyVersion',
         'rejectedFields',
+        'class',
       ],
       columns: ['id', 'kind', 'contract', 'cliCommand', 'scope', 'access'],
     },
   }),
   defineCommand({
     path: ['api', 'schema'],
+    readOnly: true,
     render: declaredOutput(
       [
         '$schema',
@@ -268,12 +335,13 @@ export const commands: Command[] = [
         'reason',
         'policyVersion',
         'rejectedFields',
+        'class',
       ],
       { $schema: 'https://json-schema.org/draft/2020-12/schema' },
     ),
     summary: 'Show the input JSON Schema for an operation',
     description:
-      'Inside OpenCove, access, reason, policyVersion and rejectedFields describe your Worker permissions; a field in the schema may still be refused. Outside OpenCove this command works offline.',
+      'Works offline. Inside OpenCove, access, reason and rejectedFields describe your permissions; a field in the schema may still be refused.',
     connect: false,
     positionals: [{ name: 'operation-id', required: true }],
     options: {
@@ -314,7 +382,7 @@ export const commands: Command[] = [
     serverValidation: true,
     summary: 'Invoke a registered operation',
     description:
-      'The input is sent as-is: IDs must be full IDs. Selectors such as @self, names and ID prefixes work only in the dedicated commands; resolve one first, for example: opencove node get --node "@self" --fields id',
+      'The input is sent as-is: IDs must be full IDs; @self, names and ID prefixes work only in the dedicated commands (node get --node "@self" --fields id resolves one).',
     connect: true,
     positionals: [{ name: 'operation-id', required: true }],
     options: {

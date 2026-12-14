@@ -79,16 +79,17 @@ it.each([
   expect(await run(args, f.io)).toBe(2)
   expect(f.requests).toEqual([])
 })
+// Each row is one argument, the list of flags: a bare list would be spread into several.
 it.each([
-  ['--prompt', 'hi'],
-  ['--prompt-file', 'a'],
-  ['--title', 'a'],
-  ['--task', 'a'],
-  ['--frame', '{}'],
-  ['-q'],
-  ['--fields', 'id'],
-  ['--limit', '1'],
-  ['--focus'],
+  [['--prompt', 'hi']],
+  [['--prompt-file', 'a']],
+  [['--title', 'a']],
+  [['--task', 'a']],
+  [['--frame', '{}']],
+  [['-q']],
+  [['--fields', 'id']],
+  [['--limit', '1']],
+  [['--focus']],
 ])('rejects unsafe shared options: %j', async flags => {
   const f = fixture()
   f.io.readTextFile = vi.fn(async () => 'hi')
@@ -803,12 +804,22 @@ it.each([
         title,
         ok: false,
         exitCode,
-        error: { error: single.error() },
+        error: { error: withoutOwnCommand(single.error()) },
       })),
     )
     expect(batch.requests.some(request => request.id === 'node.create')).toBe(false)
   },
 )
+/**
+ * A single command's selector error repeats the caller's own command with each candidate ID;
+ * a batch entry has no command line of its own, so it keeps every other part of the error.
+ */
+function withoutOwnCommand(error: { next?: string[] }) {
+  const next = error.next?.filter(command => !command.startsWith('opencove node create agent '))
+  const rest = { ...error }
+  delete rest.next
+  return next?.length ? { ...rest, next } : rest
+}
 it.each(['\u202e', '\u2067'])(
   'escapes bidi %j in batch titles and replies while preserving JSON',
   async control => {

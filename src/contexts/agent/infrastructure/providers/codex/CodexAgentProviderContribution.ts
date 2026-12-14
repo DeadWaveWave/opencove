@@ -1,3 +1,4 @@
+import type { ResidentContext } from '../../../../../shared/runtime/agentHook/residentContext'
 import type { AgentLaunchArtifactRoot } from '../shared/AgentLaunchArtifactFile'
 import { AGENT_PROVIDER_DESCRIPTORS } from '../../../../../shared/contracts/agentProviderDescriptors'
 import { managedHookCoverage } from '../shared/ManagedHookCoverage'
@@ -110,7 +111,7 @@ export class CodexAgentProviderContribution implements AgentProviderContribution
       CreateAgentLaunchPlanCommand,
       'artifacts' | 'executablePathOverride' | 'workspaceDirectory'
     > & {
-      readonly residentContext?: 'canvas' | 'none'
+      readonly residentContext?: ResidentContext
       readonly isInvocationCurrent?: () => boolean
       readonly codexReuseRunningAppServer?: boolean
       readonly environment?: Readonly<NodeJS.ProcessEnv>

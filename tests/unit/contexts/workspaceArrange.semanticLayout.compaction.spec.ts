@@ -1,8 +1,8 @@
 import type { Node } from '@xyflow/react'
 import { describe, expect, it } from 'vitest'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
-import type { WorkspaceArrangeSemanticGroup } from '../../../src/contexts/workspace/presentation/renderer/utils/workspaceArrange.semantic'
-import { resolveWorkspaceArrangeSemanticGridPlacements } from '../../../src/contexts/workspace/presentation/renderer/utils/workspaceArrange.semanticLayout'
+import type { WorkspaceArrangeSemanticGroup } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.semantic'
+import { resolveWorkspaceArrangeSemanticGridPlacements } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.semanticLayout'
 
 function makeNode(id: string, kind: TerminalNodeData['kind']): Node<TerminalNodeData> {
   return {

@@ -85,6 +85,10 @@ export function createSettingsPanelUpdaters({
       updateSetting('canvasBackgroundStyle', style),
     updateAgentResidentContext: (mode: AgentSettings['agentResidentContext']): void =>
       updateSetting('agentResidentContext', mode),
+    updateAgentControlLevel: (level: AgentSettings['agentControlLevel']): void =>
+      updateSetting('agentControlLevel', level),
+    updateAgentWorkerAccess: (enabled: boolean): void =>
+      updateSetting('agentWorkerAccess', enabled),
     updateCodexReuseRunningAppServer: (enabled: boolean): void =>
       updateSetting('codexReuseRunningAppServer', enabled),
     updateAgentFullAccess: (enabled: boolean): void => updateSetting('agentFullAccess', enabled),

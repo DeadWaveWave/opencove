@@ -12,8 +12,13 @@ import {
   requireNodeControlState,
   type NodeControlAppStateStore,
   type NodeControlNode,
+  type NodeControlWorkspace,
 } from './nodeControlState'
+import { guardNodeLayout } from './nodeLayoutGuard'
+import { refusedCreate } from './nodeCreateRefusal'
 import { resolvePlacement, workspaceWithNode } from './nodeCreatePlacement'
+import { pushedBystanders } from './nodePlacementPushAway'
+import { nodeNearPlacement } from './nodeNearSide'
 import { resolveCreateFrame } from './nodeDataFactory'
 import { toCanvasNodeDetail } from './nodeDtos'
 import { assertTaskCanTakeAgent, linkAgentToTask } from './nodeTaskLink'
@@ -42,6 +47,8 @@ export async function commitCreatedNode(options: {
   now: Date
   lineage?: NodeLineageRecord | null
   callerNodeId?: string | null
+  /** The placement planned on `revision`; reused while the stored revision is unchanged. */
+  planned?: { revision: number; placement: ReturnType<typeof resolvePlacement> }
 }): Promise<CreateNodeResult> {
   for (let attempt = 0; attempt < 3; attempt++) {
     options.runtime.assertActive?.()
@@ -62,15 +69,18 @@ export async function commitCreatedNode(options: {
         debugMessage: 'New node identity already exists; creation was not replayed.',
       })
     }
-    const placement = resolvePlacement({
-      workspace: current.workspace,
-      space: current.space,
-      kind: options.input.kind,
-      bucket: normalizeAgentSettings(state.settings).standardWindowSizeBucket,
-      frame: options.input.frame,
-      callerNodeId: options.callerNodeId,
-      reference: current.reference,
-    })
+    const placement =
+      options.planned?.revision === expectedRevision
+        ? options.planned.placement
+        : resolvePlacement({
+            workspace: current.workspace,
+            space: current.space,
+            kind: options.input.kind,
+            bucket: normalizeAgentSettings(state.settings).standardWindowSizeBucket,
+            frame: options.input.frame,
+            callerNodeId: options.callerNodeId,
+            reference: current.reference,
+          })
     const frame = resolveCreateFrame({
       kind: options.input.kind,
       size: placement.size,
@@ -95,8 +105,9 @@ export async function commitCreatedNode(options: {
       current.workspace,
       node,
       spaceId,
-      Boolean(options.input.near),
+      !hasExplicitPosition(options.input),
     )
+    const warnings = guardCreatedNodeLayout(current.workspace, inserted, options.input, node)
     const workspace =
       options.taskNodeId === undefined
         ? inserted
@@ -120,9 +131,19 @@ export async function commitCreatedNode(options: {
         spaceId,
         node: (
           await projectNodeLineages(options.store, [
-            toCanvasNodeDetail({ node, workspace, spaceId }),
+            toCanvasNodeDetail({
+              node,
+              workspace,
+              spaceId,
+              observeTerminalRun: options.store.observeTerminalRun,
+            }),
           ])
         )[0],
+        pushed: pushedBystanders(current.workspace, inserted, spaceId, new Set([node.id])),
+        ...(options.input.near && current.reference
+          ? { placement: nearPlacement(workspace, current.reference, node) }
+          : {}),
+        ...(warnings.length ? { warnings } : {}),
       }
     }
     if (!isNodeControlRevisionConflict(result.error) || attempt === 2) {
@@ -130,6 +151,34 @@ export async function commitCreatedNode(options: {
     }
   }
   throw new Error('Node creation persistence attempts exhausted.')
+}
+
+const finite = (value: unknown) => typeof value === 'number' && Number.isFinite(value)
+
+/** Explicit x or y is the caller's geometry; without both, placement is automatic. */
+export const hasExplicitPosition = (input: CreateNodeInput) =>
+  finite(input.frame?.x) || finite(input.frame?.y)
+const spaceIdOf = (workspace: NodeControlWorkspace, nodeId: string) =>
+  workspace.spaces.find(space => space.nodeIds.includes(nodeId))?.id ?? null
+
+/** Explicit x/y are the caller's geometry; every other creation uses automatic placement. */
+export function guardCreatedNodeLayout(
+  before: NodeControlWorkspace,
+  after: NodeControlWorkspace,
+  input: CreateNodeInput,
+  node: Pick<NodeControlNode, 'id' | 'kind'>,
+) {
+  try {
+    return guardNodeLayout({
+      before,
+      after,
+      explicit: hasExplicitPosition(input),
+      allowOverlap: input.allowOverlap,
+      placed: { nodeIds: [node.id], destinationId: spaceIdOf(after, node.id) },
+    })
+  } catch (error) {
+    throw refusedCreate(error, after, node, before)
+  }
 }
 
 /** An unknown write outcome must not tear down a session that may already belong to a window. */
@@ -177,4 +226,14 @@ export async function cleanupFailedNodeCreation(
     ...descriptor,
     debugMessage: `${persisted ? 'The node was found in persisted state' : 'The persistence outcome could not be confirmed'}; ${node.sessionId ? 'session retained' : 'creation was not replayed'}. Inspect node ${node.id} before retrying creation. Original error: ${(descriptor.debugMessage ?? 'Node persistence failed.').slice(0, 1000)}`,
   })
+}
+
+/** The anchor where it is after the write (a push may have moved it), and the side the node took. */
+function nearPlacement(
+  workspace: NodeControlWorkspace,
+  reference: NodeControlNode,
+  node: NodeControlNode,
+) {
+  const anchor = workspace.nodes.find(candidate => candidate.id === reference.id) ?? reference
+  return nodeNearPlacement(anchor, node)
 }

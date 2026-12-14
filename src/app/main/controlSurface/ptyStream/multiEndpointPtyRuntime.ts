@@ -29,6 +29,12 @@ export type MultiEndpointPtyRuntime = ControlSurfacePtyRuntime & {
   /** Query identity only; retained remote identity does not imply a live PTY. */
   getSessionRoute?: (sessionId: string) => SessionRoute | null
   registerRemoteSession: (options: { endpointId: string; remoteSessionId: string }) => string
+  /**
+   * `kill` that answers: a local kill as `kill` does (it throws when it fails); a remote kill
+   * resolves once the remote Worker confirmed it and rejects when it failed. `kill` itself stays
+   * fire-and-forget for remote routes.
+   */
+  killConfirmed: (sessionId: string) => Promise<void>
   restoreRemoteSession: (options: {
     homeSessionId: string
     endpointId: string
@@ -158,7 +164,7 @@ export function createMultiEndpointPtyRuntime(options: {
 
   const agentSourceDisposers = subscribeAgentSources(options, stateListeners, metadataListeners)
 
-  return {
+  const runtime: MultiEndpointPtyRuntime = {
     listProfiles: async () =>
       options.localRuntime.listProfiles
         ? await options.localRuntime.listProfiles()
@@ -328,6 +334,14 @@ export function createMultiEndpointPtyRuntime(options: {
         sessionId: input.sessionId,
       }
     },
+    killConfirmed: async sessionId => {
+      const route = routes.get(sessionId)
+      if (route && route.kind !== 'local') {
+        await getProxy(route.endpointId).killConfirmed(route.remoteSessionId)
+        return
+      }
+      runtime.kill(sessionId)
+    },
     kill: sessionId => {
       // Exited remote windows retain a cursor identity, not a live route. Cleanup
       // must still reach the Worker that owns their observed descendants.
@@ -428,4 +442,5 @@ export function createMultiEndpointPtyRuntime(options: {
       }
     },
   }
+  return runtime
 }

@@ -1,5 +1,6 @@
 import { assertPluginRuntimeGeneration } from './PluginRuntimeState'
 import type { PluginPublicationExpectation } from '../domain/pluginDistributionTypes'
+import { PluginAlreadyInstalledError } from '../domain/pluginCodeAuthority'
 import type {
   PluginFilesPort,
   PluginInstallationRecord,
@@ -130,7 +131,7 @@ export function assertPluginPublication(
     throw new Error('A built-in plugin already uses this id.')
   }
   if (!expected && previous) {
-    throw new Error('Plugin already installed.')
+    throw new PluginAlreadyInstalledError(snapshot.package.id, previous.record.enabled)
   }
   if (expected) {
     if (

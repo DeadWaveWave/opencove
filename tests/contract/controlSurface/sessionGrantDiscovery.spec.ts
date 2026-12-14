@@ -9,6 +9,7 @@ import {
 } from '../../../src/shared/contracts/controlSurface/operations/domains/session'
 import { createControlSurfaceHttpServerContext } from '../../../src/app/main/controlSurface/controlSurfaceHttpServerContext'
 import { SessionGrantRegistry } from '../../../src/app/main/controlSurface/http/sessionGrantRegistry'
+import { SESSION_GRANT_CONTROL_LEVEL_PATH as controlLevelPath } from '../../../src/app/main/controlSurface/http/sessionGrantLaunchPolicy'
 import { enSettingsPanel } from '../../../src/app/renderer/i18n/locales/en.settingsPanel'
 
 const base = createControlSurfaceHttpServerContext({
@@ -161,7 +162,7 @@ it.each([sessionLaunchAgentOperation, sessionLaunchAgentInMountOperation])(
           details: {
             reason: 'field_denied',
             field,
-            message: `${op.id}.${field} is not available to agent terminals: ${fields[field]}.`,
+            message: `${op.id}.${field} is not available to agent terminals: ${fields[field]}. Nothing was changed.`,
           },
         },
       })
@@ -169,18 +170,31 @@ it.each([sessionLaunchAgentOperation, sessionLaunchAgentInMountOperation])(
   },
 )
 
-it('distinguishes message delivery from user-only permission prompts and dialogs', async () => {
+it('offers a human-class operation to an Operator-level agent and names the level to a Collaborator', async () => {
   const f = fixture()
+  const request = { kind: 'command' as const, id: 'session.writeNode', payload: null }
+  const collaborator = { level: 'collaborator', setting: 'collaborator', hostsAgent: true } as const
   expect(
-    await f.surface.invoke(grantCtx, { kind: 'command', id: 'session.writeNode', payload: null }),
+    await f.surface.invoke(
+      { ...grantCtx, requestAuth: { kind: 'session-grant', grant, control: collaborator } },
+      request,
+    ),
   ).toMatchObject({
+    ok: false,
     error: {
       details: {
-        message:
-          'session.writeNode is not available to agent terminals: send messages with opencove agent prompt; only the user can answer permission prompts and dialogs in OpenCove.',
+        requires: 'operator_level',
+        message: `session.writeNode is not available to agent terminals: it needs the Operator agent control level; a person can turn it on in ${controlLevelPath}. Nothing was changed.`,
       },
     },
   })
+  const operator = { level: 'operator', setting: 'operator', hostsAgent: true } as const
+  expect(
+    await f.surface.invoke(
+      { ...grantCtx, requestAuth: { kind: 'session-grant', grant, control: operator } },
+      request,
+    ),
+  ).toMatchObject({ ok: true })
 })
 it.each(['sync.writeState', 'sync.writeWorkspaceStateRaw'])(
   '%s names the actual full-access Settings path in one sentence',
@@ -189,7 +203,7 @@ it.each(['sync.writeState', 'sync.writeWorkspaceStateRaw'])(
     expect(await f.surface.invoke(grantCtx, { kind: 'command', id, payload: null })).toMatchObject({
       error: {
         details: {
-          message: `${id} is not available to agent terminals: only the user can change settings; agent permissions are in ${fullAccessPath}.`,
+          message: `${id} is not available to agent terminals: OpenCove's windows write this state; settings change through the settings operations, and agent permissions are in ${fullAccessPath}. Nothing was changed.`,
         },
       },
     })
@@ -199,7 +213,7 @@ it.each([sessionLaunchAgentOperation, sessionLaunchAgentInMountOperation])(
   '$id advertises Full Access as a supported per-launch override',
   async op => {
     const result = await fixture().describe(op.id)
-    expect(result).toMatchObject({ value: { policyVersion: 's1d-v5' } })
+    expect(result).toMatchObject({ value: { policyVersion: 's2-v1' } })
     expect(result).not.toHaveProperty('value.rejectedFields.agentFullAccess')
   },
 )

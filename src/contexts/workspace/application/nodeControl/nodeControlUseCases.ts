@@ -18,14 +18,22 @@ import {
   requireNodeControlState,
   type NodeControlAppStateStore,
   type NodeControlNode,
+  type NodeControlWorkspace,
 } from './nodeControlState'
 import { resolveNodeCreationTarget, type ResolvedNodeCreationTarget } from './nodeCreationTarget'
 import type { TerminalPtyGeometry } from '../../../../shared/contracts/dto'
 import { resolveNodeInitialTerminalPtyGeometry } from '../../domain/terminalPtyGeometry'
 import { normalizeAgentSettings } from '../../../settings/domain/agentSettings'
-import { resolvePlacement } from './nodeCreatePlacement'
-import { commitCreatedNode, cleanupFailedNodeCreation } from './nodeCreateCommit'
+import { resolvePlacement, workspaceWithNode } from './nodeCreatePlacement'
+import {
+  commitCreatedNode,
+  cleanupFailedNodeCreation,
+  guardCreatedNodeLayout,
+  hasExplicitPosition,
+} from './nodeCreateCommit'
 import { assertTaskCanTakeAgent } from './nodeTaskLink'
+import { assertReplaceable, type TerminalReplacements } from './terminalReplacements'
+import { uncreatedRuntimeError } from './nodeCreateRuntimeFailure'
 import {
   listSpacesForNodeControl,
   resolveSpaceLocatorForNodeControl,
@@ -38,8 +46,16 @@ import {
   toCanvasNodeSummary,
 } from './nodeDtos'
 import {
+  assertNoFolderTitle,
+  resolveFilesystemCreateData,
+  type StatFilesystemEntry,
+} from './nodeCreateFilesystem'
+import type { NodeWorkerBinding } from '../../../../shared/types/nodeWorkerBinding'
+import {
+  isFilesystemCreateData,
   makeNode,
   normalizeCreateNodeData,
+  pinsGivenTitle,
   resolveCreateFrame,
   resolveNodeTitle,
   type AgentNodeRuntimeData,
@@ -52,6 +68,8 @@ export interface NodeControlRuntimeDeps {
   withSpawnPermit?: <T>(permit: AgentSpawnPermit, execute: () => Promise<T>) => Promise<T>
   assertActive?: () => void
   validateTarget?: (target: ResolvedNodeCreationTarget) => Promise<void>
+  /** Documents and folders: `filesystem.stat` (or `statInMount`) with the caller's authority. */
+  statFilesystemEntry?: StatFilesystemEntry
   launchAgent: (
     resolved: ResolvedNodeCreationTarget & { canvasNodeId?: string },
     data: Extract<NodeControlCreateData, { kind: 'agent' }>,
@@ -63,6 +81,11 @@ export interface NodeControlRuntimeDeps {
     geometry: TerminalPtyGeometry,
   ) => Promise<TerminalNodeRuntimeData>
   killSession: (sessionId: string) => Promise<void> | void
+  /**
+   * Stop a managed Claude runtime once its node is gone: the managed owner kills it when no node
+   * references it any more (the same cleanup its commit observer starts; calls join).
+   */
+  cleanupManagedSession?: (sessionId: string) => Promise<unknown>
   closePluginNode?: (nodeId: string) => Promise<void> | void
   closeWebsiteNode?: (nodeId: string) => Promise<void> | void
 }
@@ -72,6 +95,8 @@ export async function listNodesForNodeControl(options: {
   locatorDeps: SpaceLocatorResolverDeps
   input: ListNodesInput
 }): Promise<ListNodesResult> {
+  // Read the revision first: the listed state is at least as new as the reported revision.
+  const revision = await options.store.readAppStateRevision()
   const state = requireNodeControlState(await options.store.readAppState())
   const kind = options.input.kind ?? null
 
@@ -85,6 +110,7 @@ export async function listNodesForNodeControl(options: {
     return {
       projectId: resolved.workspace.id,
       spaceId: resolved.space.id,
+      revision,
       nodes: await projectNodeLineages(
         options.store,
         resolved.space.nodeIds
@@ -96,6 +122,7 @@ export async function listNodesForNodeControl(options: {
               node,
               workspace: resolved.workspace,
               spaceId: resolved.space.id,
+              observeTerminalRun: options.store.observeTerminalRun,
             }),
           ),
         options.input.spawnedByNodeId,
@@ -118,6 +145,7 @@ export async function listNodesForNodeControl(options: {
   return {
     projectId,
     spaceId: null,
+    revision,
     nodes: await projectNodeLineages(
       options.store,
       workspaces.flatMap(workspace =>
@@ -125,7 +153,12 @@ export async function listNodesForNodeControl(options: {
           .filter(node => isReadableNodeKind(node.kind))
           .filter(node => !kind || node.kind === kind)
           .map(node =>
-            toCanvasNodeSummary({ node, workspace, spaceId: spaceByNodeId.get(node.id) ?? null }),
+            toCanvasNodeSummary({
+              node,
+              workspace,
+              spaceId: spaceByNodeId.get(node.id) ?? null,
+              observeTerminalRun: options.store.observeTerminalRun,
+            }),
           ),
       ),
       options.input.spawnedByNodeId,
@@ -143,7 +176,11 @@ export async function getNodeForNodeControl(options: {
     throw createAppError('node.not_found')
   }
 
-  return { node: (await projectNodeLineages(options.store, [toCanvasNodeDetail(matched)]))[0] }
+  const detail = toCanvasNodeDetail({
+    ...matched,
+    observeTerminalRun: options.store.observeTerminalRun,
+  })
+  return { node: (await projectNodeLineages(options.store, [detail]))[0] }
 }
 
 export async function createNodeForNodeControl(options: {
@@ -156,10 +193,39 @@ export async function createNodeForNodeControl(options: {
   callerNodeId?: string | null
   authority?: GrantCreationAuthority
   admission?: AgentSpawnAdmissionOwner
+  /** Who replaced which terminal: makes one restart of a terminal start its command once. */
+  replacements?: TerminalReplacements
 }): Promise<CreateNodeResult> {
+  assertNoFolderTitle(options.input.kind, options.input.title)
+  // Read before the state: a placement planned on this revision is reused by the commit.
+  const plannedRevision = await options.store.readAppStateRevision()
   const state = requireNodeControlState(await options.store.readAppState())
   const resolved = await resolveNodeCreationTarget(state, options.locatorDeps, options.input)
-  const createData = normalizeCreateNodeData(options.input.kind, options.input.data)
+  let createData = normalizeCreateNodeData(options.input.kind, options.input.data)
+  let filesystemBinding: NodeWorkerBinding | null = null
+  if (isFilesystemCreateData(createData)) {
+    const checked = await resolveFilesystemCreateData({
+      target: resolved,
+      data: createData,
+      stat: options.runtime.statFilesystemEntry,
+    })
+    createData = checked.data
+    filesystemBinding = checked.workerBinding
+  }
+  const replaces = options.input.replaces
+  if (replaces !== undefined) {
+    // Before anything is launched: the creation that replaces a terminal is the only one.
+    const earlier = assertReplaceable(
+      resolved.workspace,
+      replaces,
+      options.replacements,
+      options.input.attemptId,
+    )
+    if (earlier !== null) {
+      // The same attempt asked again: it started its terminal already; nothing starts now.
+      return await repeatedReplacement(options.store, resolved.workspace, earlier, plannedRevision)
+    }
+  }
   const taskNodeId = createData.kind === 'agent' ? createData.taskNodeId : undefined
   if (taskNodeId !== undefined) {
     assertTaskCanTakeAgent({
@@ -184,6 +250,30 @@ export async function createNodeForNodeControl(options: {
     placement: placement.placement,
     frame: options.input.frame,
   })
+
+  // Refuse an overlapping explicit frame before any process is launched; the commit rechecks.
+  guardCreatedNodeLayout(
+    resolved.workspace,
+    workspaceWithNode(
+      resolved.workspace,
+      {
+        ...makeNode({
+          kind: options.input.kind,
+          title: '',
+          frame,
+          data: createData,
+          now: options.now.toISOString(),
+          agentRuntime: null,
+          terminalRuntime: null,
+        }),
+        id: '',
+      },
+      resolved.space?.id ?? null,
+      !hasExplicitPosition(options.input),
+    ),
+    options.input,
+    { id: '', kind: options.input.kind },
+  )
 
   // One size for both runtime kinds: the estimate for the created frame and the font size (#905).
   const spawnGeometry = resolveNodeInitialTerminalPtyGeometry({
@@ -240,36 +330,85 @@ export async function createNodeForNodeControl(options: {
       }
       node = makeNode({
         id: canvasNodeId,
-        titlePinnedByUser:
-          (options.input.kind === 'agent' || options.input.kind === 'terminal') &&
-          Boolean(options.input.title?.trim()),
+        // A caller-named agent, terminal or note keeps its name, as a GUI rename pins it.
+        titlePinnedByUser: pinsGivenTitle(options.input.kind, options.input.title),
         kind: options.input.kind,
         title: resolveNodeTitle({
           kind: options.input.kind,
           title: options.input.title,
           data: createData,
           agentRuntime,
+          taskTitle:
+            taskNodeId === undefined
+              ? null
+              : (resolved.workspace.nodes.find(candidate => candidate.id === taskNodeId)?.title ??
+                null),
         }),
         frame,
         data: createData,
         now: options.now.toISOString(),
         agentRuntime,
         terminalRuntime,
+        workerBinding: filesystemBinding,
       })
     } catch (error) {
       await options.runtime.cleanupUncommittedSpawn?.(canvasNodeId)
-      throw error
+      throw uncreatedRuntimeError(error)
     }
     try {
-      return await commitCreatedNode({
+      const committed = await commitCreatedNode({
         ...options,
         node,
         lineage,
         taskNodeId,
         initialTarget: resolved,
+        planned: { revision: plannedRevision, placement },
       })
+      if (replaces !== undefined) {
+        options.replacements?.record(
+          resolved.workspace.id,
+          replaces,
+          canvasNodeId,
+          options.input.attemptId,
+        )
+      }
+      return committed
     } catch (error) {
       return cleanupFailedNodeCreation(options.store, options.runtime, node, error)
     }
+  }
+}
+
+/**
+ * The answer to a replacement asked again with the same attempt: the terminal that attempt
+ * started, as node.create reports a node, marked `repeated`. Nothing was placed or pushed now.
+ */
+async function repeatedReplacement(
+  store: NodeControlAppStateStore,
+  workspace: NodeControlWorkspace,
+  nodeId: string,
+  revision: number,
+): Promise<CreateNodeResult> {
+  const node = workspace.nodes.find(candidate => candidate.id === nodeId)
+  if (!node) {
+    // liveReplacement only answers with a node that exists in this workspace.
+    throw createAppError('persistence.invalid_state', {
+      debugMessage: 'The recorded replacement is not in the project. Nothing was started.',
+    })
+  }
+  const spaceId = workspace.spaces.find(space => space.nodeIds.includes(nodeId))?.id ?? null
+  const detail = toCanvasNodeDetail({
+    node,
+    workspace,
+    spaceId,
+    observeTerminalRun: store.observeTerminalRun,
+  })
+  return {
+    revision,
+    projectId: workspace.id,
+    spaceId,
+    node: (await projectNodeLineages(store, [detail]))[0],
+    pushed: [],
+    repeated: true,
   }
 }

@@ -136,10 +136,12 @@ opencove plugin run <id> select --node <node-id> --params '{"itemId":"example"}'
 opencove plugin run <id> select --node <node-id> --view <view-id> --params '{"itemId":"example"}'
 ```
 
-`open` accepts `--project` and `--space` for placement, or `--node` to select an
-existing window. Creating any new window requires `--project`, including when
-only one project exists. Each UI client has its own active project, which the CLI
-does not infer.
+`open` accepts `--project` and `--space` for placement, `--near <node>` to place a
+new window beside a node (in that node's project and Space), or `--node` to select
+an existing window. Inside an OpenCove terminal a new window defaults to the
+caller's own project and Space. Outside OpenCove, creating any new window requires
+`--project`, including when only one project exists: each UI client has its own
+active project, which the CLI does not infer.
 It returns the durable node identity and requests focus. A singleton's existing
 node is reused across projects. `windows` lists those durable nodes and their
 current view IDs/readiness; `--project` filters the listing.

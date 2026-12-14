@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest'
-import { waitForCreatedAgent } from '../../../src/app/cli/commands/nodeCreateAgentWait'
+import {
+  assertWaitSupported,
+  waitForCreatedAgent,
+} from '../../../src/app/cli/commands/nodeCreateAgentWait'
 import { waitForAgents } from '../../../src/app/cli/core/agentWait'
 import { CliError } from '../../../src/app/cli/core/errors'
 import type { CommandContext } from '../../../src/app/cli/core/command'
@@ -133,7 +136,9 @@ it.each([
       turnId: 't',
       targets: [{ blockedSummary: { kind: 'plan' } }],
     },
-    hint: expect.stringContaining('opencove agent wait --node n --turn t'),
+    ...(code === 'agent.wait_attention'
+      ? { next: ['opencove agent wait --node n --turn t'] }
+      : { hint: expect.stringContaining('opencove agent wait --node n --turn t') }),
   })
   expect(f.invoke.mock.calls.filter(c => c[0] === 'agent.get')).toHaveLength(1)
 })
@@ -220,6 +225,44 @@ it('refuses unsupported providers after creation with a typed error', async () =
     hint: expect.stringContaining('was created'),
   })
   expect(f.invoke).not.toHaveBeenCalled()
+})
+const beforeCreate = (options: Record<string, unknown>, setting: unknown) => {
+  const invoke = vi.fn(async () => {
+    if (setting instanceof Error) {
+      throw setting
+    }
+    return setting
+  })
+  const words = ['node', 'create', 'agent', '--prompt', 'Say hi', '--wait', '--read']
+  const ctx = {
+    options: { wait: true, read: true, timeout: 120000, ...options },
+    argv: [...words, '--timeout', '2m'],
+    invoke,
+  } as unknown as CommandContext
+  return { ctx, invoke }
+}
+it.each([
+  ['named with --provider', { provider: 'opencode' }, undefined, 'opencode'],
+  ['the default in Settings', {}, { key: 'defaultProvider', value: 'pi' }, 'pi'],
+])('refuses --wait before anything is created (%s)', async (_, options, setting, provider) => {
+  const { ctx, invoke } = beforeCreate(options, setting)
+  const error = await assertWaitSupported(ctx).then(
+    () => undefined,
+    (thrown: CliError) => thrown,
+  )
+  expect(error).toMatchObject({ code: 'agent.wait_unsupported', exitCode: 1 })
+  expect(error?.message).toContain(`${provider} would start here. Nothing was started.`)
+  expect(error?.details).toEqual({ reason: 'provider_unsupported', provider })
+  // The way on is the caller's own command without the wait and what needs it.
+  expect(error?.next).toEqual(["opencove node create agent --prompt 'Say hi'"])
+  expect(invoke.mock.calls.map(call => call[0])).toEqual(setting ? ['settings.get'] : [])
+})
+it.each([
+  ['a provider that reports its turns', { provider: 'codex' }, undefined],
+  ['a default that reports its turns', {}, { key: 'defaultProvider', value: 'claude-code' }],
+  ['a Worker that cannot say which provider', {}, new Error('unknown operation')],
+])('lets the create go ahead with --wait for %s', async (_, options, setting) => {
+  await expect(assertWaitSupported(beforeCreate(options, setting).ctx)).resolves.toBeUndefined()
 })
 it('returns exit 11 when the new session exits without a turn', async () => {
   const f = fixture()

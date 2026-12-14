@@ -160,14 +160,14 @@ it.each(['idle', 'working', 'waiting', 'unknown'])(
     expect(await run(['agent', 'read', '--node', '@self'], f.io)).toBe(1)
     const error = f.error()
     expect(error.code).toBe('session.transcript_not_ready')
-    expect(error.hint).toContain('--screen')
+    expect(error.next).toContainEqual(expect.stringContaining('--screen'))
     if (state === 'idle') {
       expect(error.message).toContain('provider has not written a readable transcript')
       expect(error.hint).toContain('transcript saving')
       expect(error.hint).not.toContain('wait')
       expect(error).toMatchSnapshot()
     } else if (state === 'working') {
-      expect(error.hint).toContain('--until idle')
+      expect(error.next[0]).toContain('--until idle')
     } else {
       expect(error.hint).not.toContain('agent wait')
     }
@@ -223,7 +223,7 @@ it('preserves the transcript error if its diagnostic run-state query fails', asy
   expect(await run(['agent', 'read', '--node', '@self'], f.io)).toBe(1)
   expect(f.error()).toMatchObject({
     code: 'session.transcript_not_ready',
-    hint: expect.stringContaining('--screen'),
+    next: [expect.stringContaining('--screen')],
   })
   expect(f.error().hint).not.toContain('agent wait')
 })

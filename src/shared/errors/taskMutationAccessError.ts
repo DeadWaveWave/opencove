@@ -14,5 +14,8 @@ export function taskMutationAccessErrorPresentation(error: { code?: string; deta
   if (details.reason !== 'agent_identity_mismatch' && details.reason !== 'not_current_holder') {
     return undefined
   }
-  return { message: taskMutationAccessMessage, hint: taskMutationAccessHint }
+  // A current Worker states the refusal in full (grantTargetRefusal.ts); older ones do not.
+  return typeof details.message === 'string'
+    ? { message: details.message, hint: undefined }
+    : { message: taskMutationAccessMessage, hint: taskMutationAccessHint }
 }

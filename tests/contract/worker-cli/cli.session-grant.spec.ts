@@ -74,9 +74,7 @@ test('session grants preserve backend workflows, deny authority changes and revo
         await success('api', 'schema', 'node.create')
         expect(await object('api', 'schema', 'session.writeNode')).toMatchObject({
           access: 'denied',
-          reason: expect.stringContaining(
-            'only the user can answer permission prompts and dialogs',
-          ),
+          reason: expect.stringContaining('Operator agent control level'),
           policyVersion: expect.any(String),
         })
         await assertGrantLaunchPolicy({
@@ -288,7 +286,28 @@ test('session grants preserve backend workflows, deny authority changes and revo
         await worker.invoke('plugin.install', { directory: plugin.directory })
         const pluginDenied = await command('plugin', 'run', plugin.id, 'inspect')
         expect(pluginDenied).toMatch(/\bexit=4\b/)
-        expect(pluginDenied.replaceAll('\n', '')).toContain('plugin authority')
+        // A plain terminal stays at Collaborator whatever the setting says.
+        expect(pluginDenied.replaceAll('\n', '')).toContain('Operator agent control level')
+        expect(await object('whoami')).toMatchObject({ controlLevel: 'collaborator' })
+        expect(
+          await object(
+            'activity',
+            'list',
+            '--decision',
+            'denied',
+            '--operation',
+            'plugin.command.run',
+          ),
+        ).toMatchObject({
+          entries: [
+            expect.objectContaining({
+              class: 'configure',
+              reason: 'operation_denied',
+              nodeId: binding.nodeId,
+              sessionId: binding.sessionId,
+            }),
+          ],
+        })
         expect(await readFile(record, 'utf8')).toBe(before)
         const capturedGrant = await assertLiveProviderGrant(
           worker,
@@ -353,7 +372,11 @@ test('session grants preserve backend workflows, deny authority changes and revo
         expect(await object('session', 'final', '--session', sessionId)).toMatchObject({
           message: 'Grant transcript reply',
         })
-        await success('session', 'kill', '--session', sessionId)
+        // A session no window owns is not this terminal's to end: refused, and the person ends it.
+        const killRefused = await command('session', 'kill', '--session', sessionId)
+        expect(killRefused).toMatch(/\bexit=4\b/)
+        expect(killRefused.replaceAll('\n', '')).toContain('Nothing was changed.')
+        await worker.invoke('session.kill', { sessionId })
       } finally {
         if (pluginDirectory) {
           await rm(pluginDirectory, { recursive: true, force: true })

@@ -318,6 +318,20 @@ export async function createGitWorktree(input: CreateGitWorktreeInput): Promise<
     throw new Error(`Branch "${branchName}" is already checked out at ${alreadyCheckedOut.path}`)
   }
 
+  if (input.branchMode.kind === 'new') {
+    // A bad start point would otherwise surface as git's raw "invalid reference" after the
+    // worktrees root was created; a leading dash must never reach git as an option.
+    const startPoint = input.branchMode.startPoint.trim()
+    const resolved = await runGit(
+      ['rev-parse', '--verify', '--quiet', `${startPoint}^{commit}`],
+      normalizedRepoPath,
+      { intent: 'observation' },
+    )
+    if (resolved.exitCode !== 0) {
+      throw new Error(`Base "${startPoint}" is not a branch, tag or commit in this repository`)
+    }
+  }
+
   await mkdir(normalizedWorktreesRoot, { recursive: true })
 
   const comparableWorktreePath = await allocateWorktreePath({
@@ -328,7 +342,14 @@ export async function createGitWorktree(input: CreateGitWorktreeInput): Promise<
 
   const args =
     input.branchMode.kind === 'new'
-      ? ['worktree', 'add', '-b', branchName, comparableWorktreePath, input.branchMode.startPoint]
+      ? [
+          'worktree',
+          'add',
+          '-b',
+          branchName,
+          comparableWorktreePath,
+          input.branchMode.startPoint.trim(),
+        ]
       : ['worktree', 'add', comparableWorktreePath, branchName]
 
   const result = await runGit(args, normalizedRepoPath, { intent: 'mutation' })
@@ -336,9 +357,14 @@ export async function createGitWorktree(input: CreateGitWorktreeInput): Promise<
     throw new Error(normalizeOptionalText(result.stderr) ?? 'git worktree add failed')
   }
 
+  // The commit the new worktree is on, as `worktree list` reports it; null only if Git cannot say.
+  const head = await runGit(['rev-parse', 'HEAD'], comparableWorktreePath, {
+    intent: 'observation',
+  })
+
   return {
     path: comparableWorktreePath,
-    head: null,
+    head: head.exitCode === 0 ? normalizeOptionalText(head.stdout) : null,
     branch: branchName,
   }
 }

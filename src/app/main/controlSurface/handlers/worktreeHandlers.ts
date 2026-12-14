@@ -32,13 +32,31 @@ import {
 } from '../../../../contexts/worktree/infrastructure/git/GitWorktreeService'
 import { getGitDefaultBranch } from '../../../../contexts/worktree/infrastructure/git/GitWorktreeDefaultBranch'
 import { suggestWorktreeNames } from '../../../../contexts/worktree/infrastructure/git/WorktreeNameSuggester'
-import { computeSpaceDirectoryUpdate } from '../../../../contexts/space/application/updateSpaceDirectory'
 import { resolveWorktreesRoot } from '../../../../contexts/worktree/application/resolveWorktreesRoot'
 import { randomUUID } from 'node:crypto'
+import { toNodeControlStateStore } from './nodeControlStateStore'
+import { bindSpaceToWorktree, unbindSpaceFromWorktree } from './worktreeSpaceBinding'
+import { gitPreflightRefusal, spaceHasDirectoryRefusal } from './worktreeCreateRefusals'
+import { branchNameRefusal } from '../../../../shared/utils/gitBranchName'
 
-function resolveCandidateBranchName(spaceName: string, nameOverride: string | null): string {
-  const base = nameOverride?.trim() || spaceName.trim()
-  const slug = base
+/**
+ * The branch a new worktree gets. A name the caller wrote is the branch as written (Git's rules,
+ * not a slug: "fix/login" stays "fix/login"); only its directory is made filesystem-safe. Without
+ * one the branch is derived from the Space name.
+ */
+function resolveNewBranchName(spaceName: string, nameOverride: string | null): string {
+  const explicit = nameOverride?.trim()
+  if (explicit) {
+    const refusal = branchNameRefusal(explicit)
+    if (refusal) {
+      throw createAppError('common.invalid_input', {
+        debugMessage: `${refusal} Nothing was changed.`,
+      })
+    }
+    return explicit
+  }
+  const slug = spaceName
+    .trim()
     .toLowerCase()
     .replace(/[\s._/\\]+/g, '-')
     .replace(/[^a-z0-9-]/g, '-')
@@ -47,17 +65,6 @@ function resolveCandidateBranchName(spaceName: string, nameOverride: string | nu
     .slice(0, 48)
 
   return slug.length > 0 ? slug : `space-${randomUUID().slice(0, 8)}`
-}
-
-async function persistNextAppState(
-  store: PersistenceStore,
-  nextState: unknown,
-  expectedRevision: number,
-): Promise<void> {
-  const result = await store.writeAppState(nextState, { expectedRevision })
-  if (!result.ok) {
-    throw createAppError(result.error)
-  }
 }
 
 function createDefaultGitWorktreePort(): GitWorktreePort {
@@ -131,7 +138,6 @@ export function registerWorktreeHandlers(
   registerOperation(controlSurface, worktreeCreateOperation, {
     handle: async (_ctx, payload): Promise<CreateWorktreeResult> => {
       const store = await deps.getPersistenceStore()
-      const expectedRevision = await store.readAppStateRevision()
       const normalized = normalizePersistedAppState(await store.readAppState())
       const workspaces = normalized?.workspaces ?? []
 
@@ -157,14 +163,9 @@ export function registerWorktreeHandlers(
 
       const { workspace, space } = matched
 
-      const effectiveDirectory = space.directoryPath.trim().length > 0 ? space.directoryPath : ''
-      if (effectiveDirectory && effectiveDirectory !== workspace.path) {
-        throw createAppError('common.invalid_input', {
-          debugMessage: 'worktree.create requires a root-bound space (directoryPath matches repo).',
-        })
-      }
-
       const repoPath = workspace.path
+      const listWorktrees = async () =>
+        (await listGitWorktreesUseCase(gitWorktreePort, { repoPath })).worktrees
       const worktreesRoot = resolveWorktreesRoot(workspace.path, workspace.worktreesRoot)
 
       const [repoApproved, worktreesRootApproved] = await Promise.all([
@@ -178,62 +179,63 @@ export function registerWorktreeHandlers(
         })
       }
 
+      const effectiveDirectory = space.directoryPath.trim().length > 0 ? space.directoryPath : ''
+      if (effectiveDirectory && effectiveDirectory !== workspace.path) {
+        throw spaceHasDirectoryRefusal({
+          space,
+          worktrees: await listWorktrees().catch(() => []),
+        })
+      }
+
       const { mounts } = await deps.topology.listMounts({ projectId: workspace.id })
 
-      const branchName = resolveCandidateBranchName(space.name, payload.name ?? null)
+      const existingBranch = payload.branch ?? null
+      if (existingBranch) {
+        // The service reuses an existing checkout of the branch; this operation refuses instead,
+        // because the Space would then be bound to a directory another worktree already owns.
+        const holder = (await listWorktrees()).find(entry => entry.branch === existingBranch)
+        if (holder) {
+          throw createAppError('worktree.create_failed', {
+            debugMessage: `Branch "${existingBranch}" is already checked out at ${holder.path}. Nothing was changed.`,
+          })
+        }
+      }
+      const branchName = existingBranch ?? resolveNewBranchName(space.name, payload.name ?? null)
       const created = await createGitWorktreeUseCase(gitWorktreePort, {
         repoPath,
         worktreesRoot,
-        branchMode: { kind: 'new', name: branchName, startPoint: 'HEAD' },
+        branchMode: existingBranch
+          ? { kind: 'existing', name: existingBranch }
+          : { kind: 'new', name: branchName, startPoint: payload.base ?? 'HEAD' },
+      }).catch(async error => {
+        throw await gitPreflightRefusal({ error, spaceId: space.id, worktrees: listWorktrees })
       })
       await deps.approvedWorkspaces.registerRoot(created.worktree.path)
 
-      const nextSpaceName = created.worktree.branch?.trim() || branchName
-      const update = computeSpaceDirectoryUpdate({
-        workspacePath: workspace.path,
-        spaces: workspace.spaces,
+      const branchSpaceName = created.worktree.branch?.trim() || branchName
+      // After the Git step nothing may fail silently: the binding rebases onto concurrent writes and
+      // reports a Space that is gone instead of leaving a worktree half-made.
+      const binding = await bindSpaceToWorktree({
+        store: toNodeControlStateStore(store),
+        projectId: workspace.id,
+        projectPath: workspace.path,
         spaceId: space.id,
-        directoryPath: created.worktree.path,
-        // A worktree outside the mount root leaves the Space with no mount, so the stored state is
-        // right when it is written, not only after the next repair.
-        options: { renameSpaceTo: nextSpaceName, mounts },
+        spaceName: space.name,
+        worktree: created.worktree,
+        renameTo: payload.keepSpaceName ? null : branchSpaceName,
+        mounts,
       })
-
-      if (!update) {
-        throw createAppError('space.not_found', {
-          debugMessage: `worktree.create: space not found after creation: ${payload.spaceId}`,
-        })
-      }
-
-      const nextWorkspace = {
-        ...workspace,
-        spaces: update.nextSpaces,
-      }
-
-      const nextState = normalized
-        ? {
-            ...normalized,
-            workspaces: normalized.workspaces.map(candidate =>
-              candidate.id === workspace.id ? nextWorkspace : candidate,
-            ),
-          }
-        : null
-
-      if (!nextState) {
-        throw createAppError('persistence.invalid_state', {
-          debugMessage: 'worktree.create: missing persisted app state.',
-        })
-      }
-
-      await persistNextAppState(store, nextState, expectedRevision)
 
       return {
         projectId: workspace.id,
-        activeSpaceId: workspace.activeSpaceId,
+        activeSpaceId: binding.activeSpaceId,
         spaceId: space.id,
         worktree: created.worktree,
         spaceDirectoryPath: created.worktree.path,
-        spaceName: nextSpaceName,
+        spaceName: binding.spaceName,
+        // The Space takes the branch name, as in the app, unless keepSpaceName; say when it changed.
+        spaceRenamed: binding.spaceName !== binding.previousSpaceName,
+        previousSpaceName: binding.previousSpaceName,
       }
     },
     defaultErrorCode: 'worktree.create_failed',
@@ -242,7 +244,6 @@ export function registerWorktreeHandlers(
   registerOperation(controlSurface, worktreeArchiveOperation, {
     handle: async (_ctx, payload): Promise<ArchiveWorktreeResult> => {
       const store = await deps.getPersistenceStore()
-      const expectedRevision = await store.readAppStateRevision()
       const normalized = normalizePersistedAppState(await store.readAppState())
       const workspaces = normalized?.workspaces ?? []
 
@@ -292,47 +293,23 @@ export function registerWorktreeHandlers(
             deleteBranch: payload.deleteBranch ?? undefined,
           })
 
-      const update = computeSpaceDirectoryUpdate({
-        workspacePath: workspace.path,
-        spaces: workspace.spaces,
+      // Git cannot be undone by a failed write: the Space follows by compare-and-swap, rebased
+      // onto concurrent canvas writes, and a Space gone meanwhile is reported, not overwritten.
+      const unbound = await unbindSpaceFromWorktree({
+        store: toNodeControlStateStore(store),
+        projectId: workspace.id,
         spaceId: space.id,
-        directoryPath: workspace.path,
+        spaceName: space.name,
+        worktreePath,
+        removed,
       })
-
-      if (!update) {
-        throw createAppError('space.not_found', {
-          debugMessage: `worktree.archive: space not found after archive: ${payload.spaceId}`,
-        })
-      }
-
-      const nextWorkspace = {
-        ...workspace,
-        spaces: update.nextSpaces,
-      }
-
-      const nextState = normalized
-        ? {
-            ...normalized,
-            workspaces: normalized.workspaces.map(candidate =>
-              candidate.id === workspace.id ? nextWorkspace : candidate,
-            ),
-          }
-        : null
-
-      if (!nextState) {
-        throw createAppError('persistence.invalid_state', {
-          debugMessage: 'worktree.archive: missing persisted app state.',
-        })
-      }
-
-      await persistNextAppState(store, nextState, expectedRevision)
 
       return {
         projectId: workspace.id,
-        activeSpaceId: workspace.activeSpaceId,
+        activeSpaceId: unbound.activeSpaceId,
         spaceId: space.id,
         removed,
-        spaceDirectoryPath: workspace.path,
+        spaceDirectoryPath: unbound.spaceDirectoryPath,
       }
     },
     defaultErrorCode: 'worktree.remove_failed',

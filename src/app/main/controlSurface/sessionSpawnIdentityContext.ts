@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import type { ResidentContext } from '../../../shared/runtime/agentHook/residentContext'
 
 /** Session authority is independent of an optional canvas-node binding. */
 export interface CanvasSpawnIdentity {
@@ -17,7 +18,8 @@ export const canvasSpawnOperations = new Set([
   'session.launchAgentInMount',
 ])
 
-export function localCanvasResidentContext(): 'canvas' | 'none' {
+/** IDs only: the resident primer never receives titles or other user-controlled text. */
+export function localCanvasResidentContext(): ResidentContext {
   const identity = canvasSpawnIdentity.getStore()
-  return identity?.nodeId && !identity.delegated ? 'canvas' : 'none'
+  return identity?.nodeId && !identity.delegated ? { nodeId: identity.nodeId } : 'none'
 }

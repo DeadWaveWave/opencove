@@ -128,6 +128,7 @@ for (const caller of ['grant', 'bearer', 'cookie'] as const) {
         let stderr = ''
         printError(
           {
+            env: {},
             stderr: {
               isTTY: format === 'tty',
               write: text => {

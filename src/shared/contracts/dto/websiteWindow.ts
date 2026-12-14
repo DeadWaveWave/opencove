@@ -156,3 +156,43 @@ export type WebsiteWindowEventPayload =
   | WebsiteWindowFindRequestEvent
   | WebsiteWindowDownloadEvent
   | WebsiteWindowPermissionRequestEvent
+
+/** An action a connected client applies to its own live view of a website node. */
+export type WebsiteLiveViewAction = 'navigate' | 'reload' | 'back' | 'forward' | 'stop'
+
+export interface WebsiteNavigateInput {
+  nodeId: string
+  url: string
+}
+
+export interface WebsiteControlInput {
+  nodeId: string
+  action: Exclude<WebsiteLiveViewAction, 'navigate'>
+}
+
+/**
+ * `applied` counts the OpenCove windows that hold a live page for the node and acted on the
+ * intent, as they reported it to the Worker. `notes` explains a warning in one sentence.
+ */
+export interface WebsiteLiveViewResult {
+  changed: boolean
+  revision: number
+  node: { id: string; title: string; url: string }
+  applied: number
+  warnings: string[]
+  notes?: string[]
+}
+
+/** One window's answer to a website.liveView event. */
+export interface WebsiteLiveViewAckInput {
+  requestId: string
+  /** False when this window holds no live page for the node. */
+  applied: boolean
+  /** Why acting on the live page failed, when it did. */
+  error?: string
+  /** `received` claims before acting; `acted` reports the outcome of that claim. */
+  phase?: 'received' | 'acted'
+  claimId?: string
+  /** Stable ID of the answering window. */
+  clientId?: string
+}

@@ -4,7 +4,7 @@ import { runWithTargetFixtures as run } from './cliTargetFixtures.helpers'
 import { commands } from '../../../src/app/cli/commands'
 import { globals } from '../../../src/app/cli/core/args'
 import type { CliIo } from '../../../src/app/cli/core/io'
-import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto'
+import { SELECTABLE_AGENT_PROVIDERS } from '../../../src/shared/contracts/agentProviderSelection'
 import { getControlSurfaceOperation } from '../../../src/shared/contracts/controlSurface/operations'
 import { createControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
 import { registerOperation } from '../../../src/app/main/controlSurface/registerOperation'
@@ -58,12 +58,6 @@ it.each([
     '--session-mode',
     'private',
     'shared, incognito, profile',
-  ],
-  [
-    ['node', 'update', 'website', '--node', 'n', '--pinned', 'yes'],
-    '--pinned',
-    'yes',
-    'true, false',
   ],
   [['plugin', 'install-git', 'repo', '--build', 'yarn'], '--build', 'yarn', 'none, npm, pnpm'],
   [['node', 'list', '-o', 'csv'], '--output', 'csv', 'json, table'],
@@ -141,12 +135,16 @@ it.each([
   ['node', 'create', 'agent', '--space', 's'],
   ['session', 'run-agent', '--space', 's', '--prompt', 'Review'],
 ])('declares provider choices for %j', async (...args) => {
-  const f = fixture()
-  expect(await run([...args, '--provider', 'unknown'], f.io)).toBe(2)
-  expect(f.error().message).toBe(
-    `Invalid --provider "unknown": expected one of ${AGENT_PROVIDER_IDS.join(', ')}, ""`,
-  )
-  expect(f.fetch).not.toHaveBeenCalled()
+  // gemini: a provider OpenCove no longer starts is refused like an unknown one, never replaced.
+  for (const provider of ['unknown', 'gemini']) {
+    const f = fixture()
+    // eslint-disable-next-line no-await-in-loop -- One CLI run per refused value.
+    expect(await run([...args, '--provider', provider], f.io)).toBe(2)
+    expect(f.error().message).toBe(
+      `Invalid --provider "${provider}": expected one of ${SELECTABLE_AGENT_PROVIDERS.join(', ')}, ""`,
+    )
+    expect(f.fetch).not.toHaveBeenCalled()
+  }
 })
 
 it.each([' codex ', ''])('preserves session provider normalization: %j', async provider => {
@@ -193,9 +191,9 @@ it('projects domain summaries and lists their fields on errors', async () => {
   ).toBe(0)
   expect(JSON.parse(f.out())).toContainEqual({
     domain: 'node',
-    operations: 7,
-    schema: 7,
-    commandOperations: 3,
+    operations: 9,
+    schema: 9,
+    commandOperations: 5,
   })
   const g = fixture()
   expect(await run(['api', 'ops', '--domains', '--fields', 'id'], g.io)).toBe(2)
@@ -367,14 +365,14 @@ it.each([
     { spaceId: 's', prompt: 'Review', provider: 'unknown' },
     'provider',
     'unknown',
-    `${AGENT_PROVIDER_IDS.join(', ')}, ""`,
+    `${SELECTABLE_AGENT_PROVIDERS.join(', ')}, ""`,
   ],
   [
     'session.launchAgent',
     { spaceId: 's', prompt: 'Review', provider: ' unknown ' },
     'provider',
     ' unknown ',
-    `${AGENT_PROVIDER_IDS.join(', ')}, ""`,
+    `${SELECTABLE_AGENT_PROVIDERS.join(', ')}, ""`,
   ],
 ])('formats real registered enum failures for %s', async (id, payload, field, value, allowed) => {
   const descriptor = await registeredError(id as string, payload)
@@ -418,15 +416,13 @@ it('keeps generic mutation projection unavailable before IO', async () => {
 })
 
 it.each(['data.text', 'nodes.data.text', 'data.prompt'])(
-  'directs omitted content to node get: %s',
+  'selects content only node get carries, read per listed node: %s',
   async field => {
+    // Was refused with a hint to node get; an explicit --fields now reads it per node.
     const f = fixture()
-    expect(await run(['node', 'list', '--fields', field], f.io)).toBe(2)
-    expect(f.error().hint).toContain(
-      `opencove node get --node <id> --fields ${field.replace(/^nodes\./, '')}`,
-    )
-    expect(f.fetch).not.toHaveBeenCalled()
-    expect(f.out()).toBe('')
+    await run(['node', 'list', '--fields', field], f.io)
+    expect(f.err()).not.toContain('Unknown fields')
+    expect(f.fetch).toHaveBeenCalled()
   },
 )
 
@@ -447,9 +443,13 @@ it.each([
   expect(f.io.readTextFile).not.toHaveBeenCalled()
 })
 
-it.each([[], ['api']])('leads with filtered discovery: %j', async (...path) => {
+// The root help became a capability map; discovery moved to the "help options" topic.
+it.each([
+  ['help', 'options'],
+  ['api', '--help'],
+])('leads with filtered discovery: %s %s', async (...argv) => {
   const f = fixture()
-  expect(await run([...path, '--help'], f.io)).toBe(0)
+  expect(await run(argv, f.io)).toBe(0)
   expect(f.out()).toContain('opencove api ops --domains')
   expect(f.out()).toContain('opencove api ops --prefix node --fields id,cliCommand')
 })

@@ -46,7 +46,7 @@ it.each([null, '', ' \r\n '])(
     expect(session.error()).toMatchObject({
       code: 'session.transcript_not_ready',
       message: expect.stringContaining('No readable final message is available for this session.'),
-      hint: expect.stringContaining('--screen'),
+      next: [expect.stringContaining('--screen')],
     })
     expect(session.error().hint).not.toContain('wait')
   },
@@ -57,7 +57,7 @@ it('applies the same working-state recovery to both commands', async () => {
   await run(['agent', 'read', '--node', '@self'], a.io)
   await run(['session', 'final', '--session', reply.sessionId], s.io)
   expect(a.error()).toEqual(s.error())
-  expect(s.error().hint).toContain('--until idle')
+  expect(s.error().next[0]).toContain('--until idle')
 })
 it.each([
   ['agent', 'read', '--node', '@self'],

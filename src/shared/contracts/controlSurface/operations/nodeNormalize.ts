@@ -2,7 +2,11 @@ import { hasNodeFrameCoordinates, NODE_NEAR_FRAME_ERROR } from '../../../utils/n
 import { createAppError } from '../../../errors/appError'
 import { assertInitialPromptText } from '../../../utils/initialPromptValidation'
 import type { CreateNodeInput, ManagedCanvasNodeKind } from '../../dto'
+import { isManagedCanvasNodeKind } from '../../dto/nodeControl'
 import { normalizeSpaceLocator } from './spaceLocator'
+/** The longest `attemptId` a creation takes (the wire schema says the same). */
+const MAX_ATTEMPT_ID_LENGTH = 128
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
@@ -16,13 +20,7 @@ function optionalString(value: unknown): string | null {
 }
 
 function managedKind(value: unknown): ManagedCanvasNodeKind {
-  if (
-    value === 'note' ||
-    value === 'task' ||
-    value === 'website' ||
-    value === 'agent' ||
-    value === 'terminal'
-  ) {
+  if (isManagedCanvasNodeKind(value)) {
     return value
   }
   throw createAppError('common.invalid_input', { debugMessage: 'Invalid node kind.' })
@@ -81,8 +79,32 @@ export function normalizeCreatePayload(payload: unknown): CreateNodeInput {
     }
     near = { nodeId: value.nodeId.trim(), target: value.target }
   }
+  const replaces = optionalString(payload.replaces)
+  if (payload.replaces !== undefined) {
+    if (payload.kind !== 'terminal' || replaces === null) {
+      throw createAppError('common.invalid_input', {
+        debugMessage: 'replaces names the terminal a new terminal takes the place of.',
+      })
+    }
+  }
+  const attemptId = payload.attemptId
+  if (attemptId !== undefined) {
+    if (
+      replaces === null ||
+      typeof attemptId !== 'string' ||
+      attemptId.length < 1 ||
+      attemptId.length > MAX_ATTEMPT_ID_LENGTH
+    ) {
+      throw createAppError('common.invalid_input', {
+        debugMessage:
+          'attemptId names one attempt of a replacement: 1 to 128 characters, sent with replaces.',
+      })
+    }
+  }
   return {
     ...(near === undefined ? {} : { near }),
+    ...(replaces === null ? {} : { replaces }),
+    ...(typeof attemptId === 'string' ? { attemptId } : {}),
     kind: managedKind(payload.kind),
     space:
       payload.space === null || payload.space === undefined
@@ -92,5 +114,6 @@ export function normalizeCreatePayload(payload: unknown): CreateNodeInput {
     title: optionalString(payload.title),
     frame: normalizeFrame(payload.frame),
     data: payload.data ?? null,
+    ...(payload.allowOverlap === true ? { allowOverlap: true } : {}),
   }
 }

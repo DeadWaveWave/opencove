@@ -72,7 +72,7 @@ for (const scenario of [
               ],
             },
           })
-          expect(error.hint).toContain(
+          expect(error.next.join('\n')).toContain(
             `agent wait --node ${error.details.nodeId} --turn ${error.details.turnId}`,
           )
         } else {

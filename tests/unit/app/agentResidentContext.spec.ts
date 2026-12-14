@@ -1,3 +1,4 @@
+import { TEST_RESIDENT_IDENTITY, fromEnabled } from '../../support/residentIdentity'
 import {
   inMemoryClaudeHookChannel,
   inMemoryCodexHookChannel,
@@ -16,7 +17,7 @@ describe.each(['claude', 'codex'] as const)('%s resident context', provider => {
       expect(before.headers['content-type']).toBe('application/json')
       expect(JSON.parse(before.body)).toMatchObject({
         v: 1,
-        context: expect.stringContaining('opencove whoami'),
+        context: expect.stringContaining('opencove tree'),
       })
       expect(Buffer.byteLength(JSON.parse(before.body).context)).toBeLessThanOrEqual(2048)
       reservation.commit('pty')
@@ -86,7 +87,7 @@ describe.each(['claude', 'codex'] as const)('%s resident context', provider => {
     try {
       const reservation = await f.reserve()
       expect((await f.post(reservation)).status).toBe(204)
-      f.channel.setResidentContextEnabled!(async () => true)
+      f.channel.setResidentContextSettings!(fromEnabled(async () => true))
       reservation.commit('rejected', {
         provider: provider === 'claude' ? 'claude-code' : 'codex',
         invocationId: 'rejected',
@@ -101,9 +102,9 @@ describe.each(['claude', 'codex'] as const)('%s resident context', provider => {
   })
   it('reinjects the same template on clear, resume and compact while ignoring stale lifecycle events', async () => {
     const f = (provider === 'claude' ? inMemoryClaudeHookChannel : inMemoryCodexHookChannel)()
-    f.channel.setResidentContextEnabled!(async () => true)
+    f.channel.setResidentContextSettings!(fromEnabled(async () => true))
     try {
-      const reservation = await f.channel.reserveSpawn({ residentContext: 'canvas' })
+      const reservation = await f.channel.reserveSpawn({ residentContext: TEST_RESIDENT_IDENTITY })
       const token = reservation.env![`OPENCOVE_${provider.toUpperCase()}_HOOK_TOKEN`]!
       reservation.commit('lifecycle')
       const results = []

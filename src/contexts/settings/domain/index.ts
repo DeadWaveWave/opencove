@@ -1,2 +1,8 @@
 export { normalizeAgentSettings } from './agentSettings'
 export { mergeAgentSettings } from './terminalDisplayReferenceMerge'
+export {
+  agentsMayOpenWebSessions,
+  normalizeAgentControlLevel,
+  normalizeAgentWorkerAccess,
+} from './agentControlLevel'
+export type { AgentControlLevel } from './agentControlLevel'

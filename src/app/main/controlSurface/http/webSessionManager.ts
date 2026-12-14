@@ -37,11 +37,15 @@ type TicketRecord = {
   redirectPath: string
   expiresAtMs: number
   generation: number
+  /** Issued to an agent's session grant, not to the app or to a person who signed in. */
+  byAgent: boolean
 }
 
 type SessionRecord = {
   expiresAtMs: number
   generation: number
+  /** Opened by a ticket an agent was issued. */
+  byAgent: boolean
 }
 
 export interface IssuedWebSessionTicket {
@@ -68,6 +72,12 @@ export class WebSessionManager {
     }
   }
   private generation = 0
+  /**
+   * Sessions an agent's ticket opened keep a generation line of their own (negative numbers), so
+   * they end alone and their open streams are named by it.
+   */
+  private agentGeneration = -1
+  private agentSessionsAllowed = true
   private readonly sessionCookieName: string
 
   public constructor(profileScope?: string) {
@@ -82,13 +92,22 @@ export class WebSessionManager {
     return this.sessionCookieName
   }
 
-  public issueTicket(now: Date, redirectPath: string | null): IssuedWebSessionTicket {
+  private currentGeneration(byAgent: boolean): number {
+    return byAgent ? this.agentGeneration : this.generation
+  }
+
+  public issueTicket(
+    now: Date,
+    redirectPath: string | null,
+    { byAgent = false }: { byAgent?: boolean } = {},
+  ): IssuedWebSessionTicket {
     const expiresAtMs = nowMs(now) + WEB_SESSION_TICKET_TTL_MS
     const ticket = randomBytes(24).toString('base64url')
     this.tickets.set(ticket, {
       expiresAtMs,
       redirectPath: normalizeRedirectPath(redirectPath),
-      generation: this.generation,
+      generation: this.currentGeneration(byAgent),
+      byAgent,
     })
 
     return {
@@ -108,18 +127,29 @@ export class WebSessionManager {
 
     this.tickets.delete(ticket)
 
-    if (record.expiresAtMs <= nowMs(now) || record.generation !== this.generation) {
+    if (
+      record.expiresAtMs <= nowMs(now) ||
+      record.generation !== this.currentGeneration(record.byAgent) ||
+      (record.byAgent && !this.agentSessionsAllowed)
+    ) {
       return null
     }
 
-    const session = this.issueSession(now)
+    const session = this.issueSession(now, { byAgent: record.byAgent })
     return { ...session, redirectPath: record.redirectPath }
   }
 
-  public issueSession(now: Date): { cookieValue: string; expiresAt: string } {
+  public issueSession(
+    now: Date,
+    { byAgent = false }: { byAgent?: boolean } = {},
+  ): { cookieValue: string; expiresAt: string } {
     const expiresAtMs = nowMs(now) + WEB_SESSION_TTL_MS
     const cookieValue = randomBytes(32).toString('base64url')
-    this.sessions.set(cookieValue, { expiresAtMs, generation: this.generation })
+    this.sessions.set(cookieValue, {
+      expiresAtMs,
+      generation: this.currentGeneration(byAgent),
+      byAgent,
+    })
 
     return {
       cookieValue,
@@ -133,7 +163,10 @@ export class WebSessionManager {
       return null
     }
 
-    if (record.expiresAtMs <= nowMs(now) || record.generation !== this.generation) {
+    if (
+      record.expiresAtMs <= nowMs(now) ||
+      record.generation !== this.currentGeneration(record.byAgent)
+    ) {
       this.sessions.delete(cookieValue)
       return null
     }
@@ -145,9 +178,44 @@ export class WebSessionManager {
     return this.resolveCookieGeneration(now, cookieValue) !== null
   }
 
+  /**
+   * Whether an agent may open a Web session now: the person's settings (the Operator level with
+   * the Worker setting on). A Web session acts as the person, so one an agent opened must not
+   * outlive that: turning it off ends those sessions and tickets, and only those.
+   */
+  public setAgentSessionsAllowed(allowed: boolean): { previousGeneration: number } | null {
+    this.agentSessionsAllowed = allowed
+    return allowed ? null : this.endAgentSessions()
+  }
+
+  /** Ends what an agent's ticket opened; the generation returned names its open streams. */
+  public endAgentSessions(): { previousGeneration: number } | null {
+    let ended = false
+    for (const [ticket, record] of this.tickets) {
+      if (record.byAgent) {
+        this.tickets.delete(ticket)
+        ended = true
+      }
+    }
+    for (const [cookieValue, record] of this.sessions) {
+      if (record.byAgent) {
+        this.sessions.delete(cookieValue)
+        ended = true
+      }
+    }
+    if (!ended) {
+      return null
+    }
+    const previousGeneration = this.agentGeneration
+    this.agentGeneration -= 1
+    this.notifyInvalidation()
+    return { previousGeneration }
+  }
+
   public invalidateAll(): { previousGeneration: number; generation: number } {
     const previousGeneration = this.generation
     this.generation += 1
+    this.agentGeneration -= 1
     this.tickets.clear()
     this.sessions.clear()
     this.notifyInvalidation()

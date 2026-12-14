@@ -1,0 +1,114 @@
+# Connection, identity and context
+
+How the CLI finds a Worker, what identity an OpenCove terminal carries, and what
+`whoami` and `context` report. Installation: [CLI installation](INSTALLATION.md).
+Who may call what: [Agent access](AGENT_ACCESS.md).
+
+## Finding a Worker
+
+- Inside an OpenCove terminal the CLI reads `OPENCOVE_CONTROL_URL` and the session's
+  `OPENCOVE_CONTROL_TOKEN`; nothing else is needed. The environment token is used only
+  with `OPENCOVE_CONTROL_URL`.
+- An explicit `--endpoint` always needs `--token`, even when the URL matches the
+  environment. Profile discovery uses that profile's own token, never the environment's.
+- Without a URL, `--user-data` wins over `OPENCOVE_USER_DATA_DIR`; an explicit profile
+  never falls back to another directory.
+- With no profile given, the CLI uses its channel's default profile: an installed CLI
+  (`packaged`, `standalone`) uses `opencove` in the platform's application data directory;
+  a CLI built from a source checkout uses `opencove-dev` (`opencove` with
+  `OPENCOVE_DEV_USE_SHARED_USER_DATA=1`; `OPENCOVE_DEV_USER_DATA_DIR` points elsewhere).
+  It connects to that one profile only. When that profile has no running Worker but
+  another has, the CLI exits 3 with `context.unreachable`, the hint
+  `A Worker is running for <path>. Pass --user-data "<path>" to use it.`, and
+  `details.running` listing `{userData, pid, startedBy}` (never a token).
+- Ordinary commands read `control-surface.json` and `worker-control-surface.json`,
+  ignore invalid or exited PIDs, and fail as ambiguous when several valid records exist.
+
+## Local Worker lifecycle
+
+`worker start` runs in the foreground with the resolved profile and prints a status
+result when it ends. `worker status` lists every known profile; `worker stop` acts inside
+the resolved profile only and refuses a managed Worker (`startedBy: "managed"`) without
+`--force`. `worker stop` first asks the Worker to shut down through its control surface,
+on every platform, and falls back to `SIGTERM` (`--force`: `SIGKILL`) only when the
+request cannot be delivered or the Worker does not exit in time. A CLI-started Worker
+that loses a start race waits up to about 3 seconds: if the other Worker publishes its
+connection, the CLI prints it and exits 0; otherwise it starts or refuses (exit 1).
+`worker status` and `worker stop` do not accept `--endpoint`.
+
+`runtime prepare` reads a managed deployment JSON on stdin and returns
+`{"status":"prepared"}`. In machine mode, child-process diagnostics go into the final
+`error.details.diagnostics` (at most 16,384 UTF-16 code units; `diagnosticsTruncated: true`
+when cut). `--stream-progress` on `worker start` and `runtime verify|prepare` streams raw
+progress to stderr instead and appends the error JSON on failure.
+
+## Terminal identity
+
+When the Worker starts a canvas terminal it injects `OPENCOVE_ENV=1`, `OPENCOVE_NODE_ID`,
+`OPENCOVE_SPACE_ID` (empty outside every Space), `OPENCOVE_PROJECT_ID`,
+`OPENCOVE_CONTROL_URL`, a session-scoped `OPENCOVE_CONTROL_TOKEN`, `OPENCOVE_CLI` and,
+once the PTY host assigns it, `OPENCOVE_SESSION_ID`. The Worker's full-access bearer never
+enters that environment, and caller-supplied identity variables are overwritten. A shim
+directory with `opencove` (POSIX sh) and `opencove.cmd` is first on `PATH`.
+
+The node ID is reserved before the spawn; the token becomes valid once the spawn is
+registered and is revoked when the session fails, exits or is killed, or the hosting Worker
+shuts down. `whoami` returns the caller identity, `scopeTier`, `instanceId`, `appVersion`,
+the agent control level and, for session callers, `canvasReachable`; never a token.
+
+A terminal running on a remote Worker (a delegated session) carries the home project,
+Space and node IDs, but the canvas lives on the home Worker: `whoami` shows
+`canvasReachable: false`, and canvas and agent commands exit 4 with
+`details.reason: canvas_unreachable`, never `not_found`. File and Git operations still
+work, and `api ops` marks the refused operations `denied`. See
+[Control Surface](../architecture/CONTROL_SURFACE.md), "Delegated sessions (D7)".
+
+Starting a canvas PTY directly as `wsl.exe` on Windows refuses scoped identity, because
+the Windows shim path and loopback URL may not work inside WSL. Run the hosting Worker
+inside WSL and reach it through a mount.
+
+A standalone `session run-agent --space <selector>` has project and Space identity but no
+canvas node; see [standalone sessions](OUTPUT.md#standalone-sessions-and-runtime-creation).
+
+## What `context` reports
+
+With no target, `context` describes your own Space; a terminal outside every Space sees
+its project with `space: null` and no neighbours. Outside OpenCove give `--space` or
+`--project`. `self` is the caller (`self.node` is a compact `{id, kind, title, state}`,
+null without a canvas node, also when the node was deleted); `project` and `space`
+describe the target you asked about, which may differ.
+
+- For agent neighbours `state` is the Worker run state (idle, working, waiting, exited or
+  unknown); missing observations are unknown and lifecycle is never used as readiness
+  evidence. `sessionStatus` keeps the raw session lifecycle.
+- Terminals keep lifecycle in `state`, tasks their task status, other nodes null.
+- `agentState: {state, quality, turnId}` appears on agent nodes and on terminals with an
+  observed agent: `working` means the agent is working, while `sessionStatus: running` only
+  means the session is alive.
+- `node list` keeps `status` (session lifecycle) and adds `sessionStatus`. An agent
+  window whose process ended records `exited` (code 0) or `failed` with `exitCode` and
+  `endedAt`; `stopped` means recovery could not resume the agent.
+
+```sh
+opencove context --fields self.node.id,self.node.state
+opencove context --fields nodes.id,nodes.state,nodes.sessionStatus
+opencove context --project @self
+```
+
+## Selecting nodes across Spaces
+
+`--space <selector>` with any `--node` selector resolves names and prefixes inside that
+Space, and also checks full IDs and `@self`: a node outside it fails with
+`node.not_found` naming both Spaces. Drop `--space` to address full IDs across Spaces.
+Missing selectors report where they searched, suggest up to three near names, and name
+known IDs of a different kind; suggestions never resolve automatically.
+
+```sh
+opencove node get --node "Progress" --space "Main" --fields id,data.text
+opencove space list --project "@self" --limit 10 --fields id,name,directoryPath,nodeCount
+opencove mount list --project "@self" --fields mountId,rootUri
+opencove fs read --uri file:///workspace/README.md
+```
+
+File URIs must be absolute `file://` URIs, also with `--mount`; errors build an example
+from your input with `/path/to/project` as placeholder.

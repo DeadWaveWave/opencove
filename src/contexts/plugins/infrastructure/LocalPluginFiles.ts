@@ -57,12 +57,35 @@ export async function writePluginJson(path: string, value: unknown): Promise<voi
   }
 }
 
+async function artifactFiles(root: string, relative = ''): Promise<string[]> {
+  const entries = await readdir(join(root, relative), { withFileTypes: true })
+  const files: string[] = []
+  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    const path = relative ? `${relative}/${entry.name}` : entry.name
+    files.push(...(entry.isDirectory() ? await artifactFiles(root, path) : [path]))
+  }
+  return files
+}
+
+function referencedRevisions(records: readonly PluginInstallationRecord[]): Set<string> {
+  return new Set(
+    records.flatMap(record => [
+      record.revision,
+      ...(record.history ?? []).map(item => item.revision),
+    ]),
+  )
+}
+
 function missing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException)?.code === 'ENOENT'
 }
 
+const REVISION = /^[a-f0-9]{64}$/
+
 export class LocalPluginFiles implements PluginFilesPort {
   private readonly root: string
+  /** Snapshots taken by this process that no registry write has referenced or discarded yet. */
+  private readonly unpublished = new Set<string>()
   constructor(
     userDataPath: string,
     private readonly platform = process.platform,
@@ -143,6 +166,45 @@ export class LocalPluginFiles implements PluginFilesPort {
 
   async writeRegistry(records: PluginInstallationRecord[]): Promise<void> {
     await writePluginJson(join(this.root, 'installed.json'), { version: 1, plugins: records })
+    for (const revision of referencedRevisions(records)) {
+      this.unpublished.delete(revision)
+    }
+  }
+
+  async discard(snapshot: PluginSnapshot): Promise<void> {
+    try {
+      if (!REVISION.test(snapshot.revision)) {
+        return
+      }
+      // An unreadable registry cannot prove the artifact is unused: keep it.
+      if (referencedRevisions(await this.readRegistry()).has(snapshot.revision)) {
+        return
+      }
+      await rm(join(this.root, 'artifacts', snapshot.revision), { recursive: true, force: true })
+      this.unpublished.delete(snapshot.revision)
+    } catch {
+      /* Cleanup never replaces the outcome the caller reports. */
+    }
+  }
+
+  async prune(): Promise<void> {
+    try {
+      const referenced = referencedRevisions(await this.readRegistry())
+      const entries = await readdir(join(this.root, 'artifacts')).catch(error => {
+        if (missing(error)) {
+          return []
+        }
+        throw error
+      })
+      for (const name of entries) {
+        // Only artifact names this class writes; an in-flight snapshot is not garbage yet.
+        if (REVISION.test(name) && !referenced.has(name) && !this.unpublished.has(name)) {
+          await rm(join(this.root, 'artifacts', name), { recursive: true, force: true })
+        }
+      }
+    } catch {
+      /* An unreadable registry or directory leaves every artifact in place. */
+    }
   }
 
   async snapshot(directory: string): Promise<PluginSnapshot> {
@@ -223,6 +285,7 @@ export class LocalPluginFiles implements PluginFilesPort {
       await compilePluginThemeResources(temporary, pkg.id, pkg.contributes?.themes)
       const revision = digest.digest('hex')
       const artifact = join(this.root, 'artifacts', revision)
+      this.unpublished.add(revision)
       await mkdir(dirname(artifact), { recursive: true })
       try {
         await rename(temporary, artifact)
@@ -253,6 +316,27 @@ export class LocalPluginFiles implements PluginFilesPort {
     }
     await compilePluginThemeResources(directory, artifact.id, artifact.contributes?.themes)
     return { ...record, directory }
+  }
+
+  /** Whether two artifacts hold byte-identical files (revisions are salted, so they differ). */
+  async sameContent(a: PluginSnapshot, b: PluginSnapshot): Promise<boolean> {
+    const [left, right] = await Promise.all([
+      artifactFiles(a.directory),
+      artifactFiles(b.directory),
+    ])
+    if (left.length !== right.length || left.some((path, index) => path !== right[index])) {
+      return false
+    }
+    for (const path of left) {
+      const [x, y] = await Promise.all([
+        readFile(join(a.directory, path)),
+        readFile(join(b.directory, path)),
+      ])
+      if (!x.equals(y)) {
+        return false
+      }
+    }
+    return true
   }
 
   async readResource(snapshot: PluginSnapshot, relative: string): Promise<PluginResource> {

@@ -1,6 +1,7 @@
 import type { CliIo } from './io'
 import type { CommandArgs } from './command'
 import { CliError } from './errors'
+import { durationText } from './waitBudget'
 export function streamLifetime(args: CommandArgs, io: CliIo) {
   const controller = new AbortController()
   const abort = () =>
@@ -18,7 +19,13 @@ export function streamLifetime(args: CommandArgs, io: CliIo) {
       ? undefined
       : setTimeout(
           () =>
-            controller.abort(new CliError('events.timeout', 124, 'Event stream deadline expired.')),
+            controller.abort(
+              new CliError(
+                'events.timeout',
+                124,
+                `Event stream deadline expired after ${durationText(Number(args.options.timeout))}.`,
+              ),
+            ),
           Number(args.options.timeout),
         )
   const race = <T>(promise: Promise<T>) => abortable(promise, controller.signal)

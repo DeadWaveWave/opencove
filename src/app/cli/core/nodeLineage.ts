@@ -37,6 +37,5 @@ export const spawnedByOption = {
   type: 'string' as const,
   selector: 'node' as const,
   valueName: 'selector',
-  description:
-    'Filter direct children; --project filters results. Creator names use your project, or the selected Space’s project',
+  description: 'Only nodes this node created directly',
 }

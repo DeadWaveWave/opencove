@@ -25,14 +25,24 @@ export async function updateSpace(options: {
     throw createAppError('space.not_found')
   }
   const planned = planSpaceUpdate(workspace, options.input)
-  options.assertActive?.()
-  await persistNodeControlState(
-    options.store,
-    replaceNodeControlWorkspace(state, planned.workspace),
-    expectedRevision,
-  )
+  const before = workspace.spaces.find(space => space.id === options.input.spaceId)!
+  const changed = JSON.stringify(workspace.spaces) !== JSON.stringify(planned.workspace.spaces)
+  const dryRun = options.input.dryRun === true
+  let revision = expectedRevision
+  // A dry run, or an update that changes nothing, writes nothing.
+  if (changed && !dryRun) {
+    options.assertActive?.()
+    revision = await persistNodeControlState(
+      options.store,
+      replaceNodeControlWorkspace(state, planned.workspace),
+      expectedRevision,
+    )
+  }
   const { space } = planned
   return {
+    changed,
+    dryRun,
+    revision,
     id: space.id,
     name: space.name,
     projectId: workspace.id,
@@ -40,6 +50,7 @@ export async function updateSpace(options: {
     rect: space.rect,
     directoryPath: space.directoryPath,
     movedNodeIds: [],
+    ...(options.input.labelColor !== undefined ? { labelColor: space.labelColor } : {}),
     ...(options.input.frame && space.rect
       ? {
           appliedFrame: space.rect,
@@ -50,5 +61,10 @@ export async function updateSpace(options: {
           ),
         }
       : {}),
+    from: before.rect,
+    to: space.rect,
+    ...(planned.grown ? { grown: planned.grown, limitedBy: planned.limitedBy } : {}),
+    ...(planned.ancestorsGrown ? { ancestorsGrown: planned.ancestorsGrown } : {}),
+    warnings: planned.warnings,
   }
 }

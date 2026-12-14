@@ -4,6 +4,8 @@ import { run } from '../../src/app/cli/core/run'
 import { identityFixture } from '../unit/app/cliIdentity.helpers'
 import { createControlSurface } from '../../src/app/main/controlSurface/controlSurface'
 import { registerNodeControlHandlers } from '../../src/app/main/controlSurface/handlers/nodeControlHandlers'
+import { registerProjectHandlers } from '../../src/app/main/controlSurface/handlers/projectHandlers'
+import { registerSpaceHandlers } from '../../src/app/main/controlSurface/handlers/spaceHandlers'
 import { createControlSurfaceHttpServerContext } from '../../src/app/main/controlSurface/controlSurfaceHttpServerContext'
 import type { WorkerTopologyStore } from '../../src/app/main/controlSurface/topology/topologyStore'
 import {
@@ -39,6 +41,9 @@ async function fixture(transient = false) {
       listMounts,
     } as unknown as WorkerTopologyStore,
   })
+  // A list names its scope: it also reads the Space and the project list.
+  registerProjectHandlers(surface, async () => store)
+  registerSpaceHandlers(surface, async () => store)
   const f = identityFixture(false)
   let refused = false
   f.io.fetch = async (_url, init) => {

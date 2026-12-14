@@ -4,6 +4,20 @@ export const enSettingsPanelAgent = {
   residentContextOff: 'Off',
   residentContextHelp:
     'Give supported local agents a short guide to the canvas. Changes apply when a session starts or its context resets. Turning this off does not remove guidance already sent.',
+  controlLevelLabel: 'Agent control',
+  controlLevelOperator: 'Operator',
+  controlLevelCollaborator: 'Collaborator',
+  controlLevelHelp: 'Choose what agents on the canvas may change in OpenCove.',
+  controlLevelOperatorHelp:
+    'Operator: agents on the canvas can do everything you can do in OpenCove, including changing settings, enabling plugins, adding projects and connections, and changing this level.',
+  controlLevelCollaboratorHelp:
+    'Collaborator: agents work with the canvas, files, terminals and other agents, but cannot change plugins or settings, add projects or connections, or change this level.',
+  workerAccessLabel: 'Agents manage the Worker',
+  workerAccessHelp: 'Let Operator agents manage the Worker itself.',
+  workerAccessOnHelp:
+    'On: Operator agents can also change the Worker configuration, shut the Worker down, change Browser Access and open a signed-in Web session. A Web session an agent opens is not limited by the level.',
+  workerAccessOffHelp:
+    'Off: only you manage the Worker, in Settings → Worker. An agent can turn this off, but only you can turn it on.',
   title: 'Agent',
   defaultAgentLabel: 'Default Agent',
   defaultAgentHelp: 'The default AI provider for new tasks and terminals.',

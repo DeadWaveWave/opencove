@@ -15,7 +15,12 @@ describe('session address schemas', () => {
     '$id exports fields and normalizes exclusive addresses',
     operation => {
       const schema = z.toJSONSchema(operation.input)
-      expect(Object.keys(schema.properties ?? {}).sort()).toEqual(['nodeId', 'sessionId'])
+      // session.kill also takes includingSelf (the self-protection shared with session.stopNode).
+      expect(Object.keys(schema.properties ?? {}).sort()).toEqual(
+        operation === sessionKillOperation
+          ? ['includingSelf', 'nodeId', 'sessionId']
+          : ['nodeId', 'sessionId'],
+      )
       expect(schema.required ?? []).toEqual([])
       for (const field of ['sessionId', 'nodeId']) {
         expect(schema.properties?.[field]).toMatchObject({

@@ -311,6 +311,138 @@ describe('task relationship CAS', () => {
   })
 })
 
+describe('task claim and release: who may act for whom, and where', () => {
+  const operator = { projectId: 'project', nodeId: 'a', anyProject: true, hostsAgent: true }
+  const collaborator = { projectId: 'project', nodeId: 'a', hostsAgent: true }
+  const claimAs = (
+    f: ReturnType<typeof setup>,
+    authority: Parameters<typeof claimTask>[0]['authority'],
+    agentNodeId?: string,
+  ) => claimTask({ store: f.store, now, authority, input: { taskNodeId: 'task', agentNodeId } })
+
+  it('lets an Operator-level agent claim and release for a peer, keeping every other rule', async () => {
+    const f = setup()
+    expect(await claimAs(f, operator, 'b')).toMatchObject({
+      changed: true,
+      node: { data: { linkedAgentNodeId: 'b', status: 'doing' } },
+    })
+    // Still one holder: the peer holds it, so the Operator cannot claim it for itself.
+    await expect(claimAs(f, operator)).rejects.toMatchObject({ code: 'task.already_claimed' })
+    expect(
+      await releaseTask({
+        store: f.store,
+        now,
+        authority: operator,
+        input: { taskNodeId: 'task', status: 'todo' },
+      }),
+    ).toMatchObject({ changed: true, node: { data: { linkedAgentNodeId: null } } })
+    expect(f.node('b').agent).toEqual({ taskId: null })
+  })
+
+  it('refuses a Collaborator with the Operator sentence and the fact that the agent can claim itself', async () => {
+    const f = setup()
+    const refused = claimAs(f, collaborator, 'b')
+    await expect(refused).rejects.toMatchObject({
+      code: 'common.forbidden',
+      details: { reason: 'agent_identity_mismatch' },
+    })
+    const message = String(
+      ((await refused.catch(e => e)) as { details: { message: string } }).details.message,
+    )
+    expect(message).toMatch(/Operator agent control level/)
+    expect(message).toMatch(/that agent can also claim it itself/)
+    expect(message).toMatch(/Nothing was changed\.$/)
+    await claimAs(f, undefined, 'b')
+    const release = releaseTask({
+      store: f.store,
+      now,
+      authority: collaborator,
+      input: { taskNodeId: 'task' },
+    })
+    const released = (await release.catch(e => e)) as { details: Record<string, unknown> }
+    expect(released.details).toMatchObject({
+      reason: 'not_current_holder',
+      holder: { nodeId: 'b' },
+    })
+    expect(String(released.details.message)).toMatch(/Operator agent control level/)
+    expect(f.write).toHaveBeenCalledTimes(1)
+  })
+
+  it('never offers the Operator level to a caller that hosts no agent, nor acts for a grant without a node', async () => {
+    const f = setup()
+    const plain = { projectId: 'project', nodeId: 'a', hostsAgent: false }
+    const refused = (await claimAs(f, plain, 'b').catch(e => e)) as {
+      details: { message: string }
+    }
+    expect(refused.details.message).toMatch(/this terminal did not start/)
+    expect(refused.details.message).not.toMatch(/Operator/)
+    await expect(
+      claimAs(f, { projectId: 'project', nodeId: null, hostsAgent: false }, 'b'),
+    ).rejects.toMatchObject({ code: 'common.forbidden' })
+    await expect(
+      claimAs(f, { ...operator, nodeId: null, hostsAgent: false }, 'b'),
+    ).rejects.toMatchObject({ code: 'common.forbidden' })
+    expect(f.write).not.toHaveBeenCalled()
+  })
+
+  it('names both Spaces when the task and the agent are in different Spaces', async () => {
+    const f = setup()
+    f.advance(s => {
+      const w = s.workspaces[0]
+      w.spaces[0].nodeIds = w.spaces[0].nodeIds.filter(id => id !== 'task')
+      w.spaces.push({
+        ...structuredClone(w.spaces[0]),
+        id: 'review',
+        name: 'Review',
+        nodeIds: ['task'],
+      })
+      w.nodes.find(n => n.id === 'task')!.title = 'Update deps'
+      w.nodes.find(n => n.id === 'a')!.title = 'Lead'
+    })
+    const refused = (await claimAs(f, operator).catch(e => e)) as {
+      code: string
+      debugMessage: string
+      details: unknown
+    }
+    expect(refused.code).toBe('common.invalid_input')
+    expect(refused.debugMessage).toBe(
+      'Task "Update deps" is in Space "Review"; agent "Lead" is in Space "Main". An agent claims tasks in its own Space. Moving the task changes the person\'s canvas. Nothing was changed.',
+    )
+    expect(refused.details).toEqual({
+      reason: 'different_space',
+      task: { id: 'task', title: 'Update deps', space: { id: 'review', name: 'Review' } },
+      agent: { id: 'a', title: 'Lead', space: { id: 'space', name: 'Main' } },
+    })
+    f.advance(s => {
+      s.workspaces[0].spaces[0].nodeIds = []
+    })
+    const rootAgent = (await claimAs(f, undefined, 'a').catch(e => e)) as {
+      debugMessage: string
+      details: { agent: { space: unknown } }
+    }
+    expect(rootAgent.debugMessage).toMatch(/agent "Lead" is on the root canvas\./)
+    expect(rootAgent.details.agent.space).toBeNull()
+    expect(f.write).not.toHaveBeenCalled()
+  })
+
+  it('names the node and its kind when the chosen agent is not an agent', async () => {
+    const f = setup()
+    f.node('note').title = 'Notes'
+    const refused = (await claimAs(f, undefined, 'note').catch(e => e)) as {
+      code: string
+      debugMessage: string
+      details: unknown
+    }
+    expect(refused.code).toBe('node.unsupported_operation')
+    expect(refused.debugMessage).toBe('"Notes" is a note, not an agent. Nothing was changed.')
+    expect(refused.details).toEqual({
+      reason: 'not_an_agent',
+      node: { id: 'note', title: 'Notes', kind: 'note' },
+      projectId: 'project',
+    })
+  })
+})
+
 describe('note append CAS', () => {
   it('preserves concurrent payloads once each in commit order', async () => {
     const f = setup()
@@ -369,5 +501,80 @@ describe('note append CAS', () => {
         authority: { projectId: 'project', nodeId: null },
       }),
     ).toMatchObject({ totalBytes: 1 })
+  })
+})
+
+describe('task claim and release: the result tells the whole truth', () => {
+  const collaborator = { projectId: 'project', nodeId: 'a', hostsAgent: true }
+  const operator = { ...collaborator, anyProject: true }
+
+  it('a claim says the status changes to doing; a release says what it changed to', async () => {
+    const f = setup()
+    expect(await f.claim()).toMatchObject({ status: { from: 'todo', to: 'doing' } })
+    // Claimed again by its holder: nothing changes, and the status says so.
+    expect(await f.claim()).toMatchObject({
+      changed: false,
+      status: { from: 'doing', to: 'doing' },
+    })
+    expect(await f.release()).toMatchObject({ status: { from: 'doing', to: 'ai_done' } })
+  })
+
+  it('a claim for another agent says that agent was not told; a claim for yourself does not', async () => {
+    const f = setup()
+    const own = await claimTask({
+      store: f.store,
+      now,
+      authority: operator,
+      input: { taskNodeId: 'task' },
+    })
+    expect(own).not.toHaveProperty('notified')
+    await f.release()
+    const other = await claimTask({
+      store: f.store,
+      now,
+      authority: operator,
+      input: { taskNodeId: 'task', agentNodeId: 'b' },
+    })
+    expect(other).toMatchObject({ notified: false, agent: { id: 'b', title: 'b' } })
+    // A person claiming for an agent: the agent is not told either.
+    const g = setup()
+    expect(await g.claim('b')).toMatchObject({ notified: false, agent: { id: 'b' } })
+  })
+
+  it('below Operator, the refusal for an agent outside the tree also states the Space mismatch', async () => {
+    const f = setup()
+    f.advance(s => {
+      const w = s.workspaces[0]
+      w.spaces[0].nodeIds = w.spaces[0].nodeIds.filter(id => id !== 'task')
+      w.spaces.push({
+        ...structuredClone(w.spaces[0]),
+        id: 'review',
+        name: 'Review',
+        nodeIds: ['task'],
+      })
+      w.nodes.find(n => n.id === 'task')!.title = 'Update deps'
+    })
+    const refused = (await claimTask({
+      store: f.store,
+      now,
+      authority: collaborator,
+      input: { taskNodeId: 'task', agentNodeId: 'b' },
+    }).catch(e => e)) as { code: string; details: { message: string; reason: string } }
+    expect(refused.code).toBe('common.forbidden')
+    expect(refused.details.reason).toBe('agent_identity_mismatch')
+    expect(refused.details.message).toMatch(
+      / Task "Update deps" is in Space "Review"; agent "b" is in Space "Main", and an agent claims tasks in its own Space\. Nothing was changed\.$/,
+    )
+    expect(refused.details).not.toHaveProperty('next')
+    // Same Space: the refusal is unchanged.
+    const g = setup()
+    const plain = (await claimTask({
+      store: g.store,
+      now,
+      authority: collaborator,
+      input: { taskNodeId: 'task', agentNodeId: 'b' },
+    }).catch(e => e)) as { details: { message: string } }
+    expect(plain.details.message).not.toMatch(/own Space/)
+    expect(f.write).not.toHaveBeenCalled()
   })
 })

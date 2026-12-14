@@ -5,7 +5,11 @@ import type {
   SpaceResolutionCandidate,
   WorkerEndpointDto,
 } from '../../../../shared/contracts/dto'
-import { createAppError } from '../../../../shared/errors/appError'
+import { createAppError, OpenCoveAppError } from '../../../../shared/errors/appError'
+import {
+  grantTargetRefusal,
+  otherProjectRefusalKind,
+} from '../../../../shared/errors/grantTargetRefusal'
 import {
   isPathWithinRoot,
   isSameScopePath,
@@ -17,6 +21,7 @@ import type {
   NodeControlWorkspace,
 } from './nodeControlState'
 import { resolveSpaceMountContext } from '../../../space/application/resolveSpaceMountContext'
+import { assertMutationProject, type NodeMutationAuthority } from './nodeMutationCommit'
 
 type Workspace = NodeControlWorkspace
 type Space = NodeControlSpace
@@ -31,7 +36,23 @@ export interface ResolvedSpaceForNodeControl {
   withinMount: boolean
 }
 
+/**
+ * Whom a resolution serves. The resolver checks every Space it resolves against this caller, so
+ * there is no unchecked resolution to call: a new locator consumer cannot forget the project rule.
+ */
+export interface SpaceLocatorCaller {
+  /** The operation the resolution serves; a refusal names it. */
+  readonly operationId: string
+  /**
+   * A session grant's write authority: its own project is searched first, and a result in another
+   * project is refused below the Operator level. Null when no project binds the result (a person,
+   * or a read).
+   */
+  readonly authority: NodeMutationAuthority | null
+}
+
 export interface SpaceLocatorResolverDeps {
+  caller: SpaceLocatorCaller
   listEndpoints: () => Promise<WorkerEndpointDto[]>
   listMounts: (projectId: string) => Promise<MountDto[]>
   listWorktreesForMount: (mountId: string) => Promise<GitWorktreeInfo[]>
@@ -329,7 +350,31 @@ async function resolveByWorkerBranch(
   throwNotFound()
 }
 
-export async function resolveSpaceLocatorForNodeControl(
+function isAppErrorCode(error: unknown, code: string): boolean {
+  return error instanceof OpenCoveAppError && error.code === code
+}
+
+async function resolveInScope(
+  state: NodeControlAppState,
+  deps: SpaceLocatorResolverDeps,
+  locator: Exclude<SpaceLocator, { kind: 'spaceId' }>,
+): Promise<ResolvedSpaceForNodeControl> {
+  if (locator.kind === 'spaceName') {
+    return await resolveBySpaceName(state, deps, locator)
+  }
+  if (locator.kind === 'workerPath') {
+    return await resolveByWorkerPath(state, deps, locator)
+  }
+  return await resolveByWorkerBranch(state, deps, locator)
+}
+
+/**
+ * A grant's locator without a project looks in the grant's own project first: one match there is
+ * the answer, several are ambiguous among themselves. With none there, every project is searched
+ * as for anyone; below the Operator level a match elsewhere is refused (several, too: none of them
+ * is the caller's).
+ */
+async function resolveForCaller(
   state: NodeControlAppState,
   deps: SpaceLocatorResolverDeps,
   locator: SpaceLocator,
@@ -337,16 +382,41 @@ export async function resolveSpaceLocatorForNodeControl(
   if (locator.kind === 'spaceId') {
     return await resolveBySpaceId(state, deps, locator.spaceId)
   }
-
-  if (locator.kind === 'spaceName') {
-    return await resolveBySpaceName(state, deps, locator)
+  const { authority, operationId } = deps.caller
+  if (!authority || normalizeOptionalString(locator.projectId)) {
+    return await resolveInScope(state, deps, locator)
   }
-
-  if (locator.kind === 'workerPath') {
-    return await resolveByWorkerPath(state, deps, locator)
+  try {
+    return await resolveInScope(state, deps, { ...locator, projectId: authority.projectId })
+  } catch (error) {
+    if (!isAppErrorCode(error, 'space.not_found')) {
+      throw error
+    }
   }
+  try {
+    return await resolveInScope(state, deps, locator)
+  } catch (error) {
+    if (!authority.anyProject && isAppErrorCode(error, 'space.ambiguous')) {
+      throw grantTargetRefusal(otherProjectRefusalKind(authority.hostsAgent), operationId)
+    }
+    throw error
+  }
+}
 
-  return await resolveByWorkerBranch(state, deps, locator)
+/** Resolves a Space locator for its caller; a grant's result outside its project is refused. */
+export async function resolveSpaceLocatorForNodeControl(
+  state: NodeControlAppState,
+  deps: SpaceLocatorResolverDeps,
+  locator: SpaceLocator,
+): Promise<ResolvedSpaceForNodeControl> {
+  const resolved = await resolveForCaller(state, deps, locator)
+  assertCallerProject(resolved.workspace.id, deps.caller)
+  return resolved
+}
+
+/** The own-project rule for whatever a caller's request resolved to (a Space, or a project). */
+export function assertCallerProject(projectId: string, caller: SpaceLocatorCaller): void {
+  assertMutationProject(projectId, caller.authority ?? undefined, caller.operationId)
 }
 
 export async function listSpacesForNodeControl(

@@ -2,6 +2,10 @@ import { isWorkerConnectionRefusal } from '@shared/sync/managedClaudeWorkerCompa
 import { rebaseConnectMetadata } from './workerSync/workspaceRefreshProjection'
 import { applyWorkerSyncState } from './workerSync/applyWorkerSyncState'
 import {
+  applyWebsiteLiveViewIntent,
+  claimAgentReloadRequest,
+} from '@contexts/workspace/presentation/renderer'
+import {
   reportWorkerConnectionFailure,
   clearWorkerConnectionFailure,
 } from './workerSync/workerConnectionState'
@@ -159,6 +163,11 @@ export function useWorkerSyncStateUpdates(options: { enabled: boolean }): void {
                 ? Math.floor(event.revision)
                 : null
 
+            if (event.type === 'website.liveView') {
+              applyWebsiteLiveViewIntent(event)
+              return
+            }
+
             if (event.type === 'canvas.focus') {
               const store = useAppStore.getState()
               store.setActiveWorkspaceId(event.projectId)
@@ -177,6 +186,11 @@ export function useWorkerSyncStateUpdates(options: { enabled: boolean }): void {
                       sequence: (prev?.sequence ?? 0) + 1,
                     },
               )
+              return
+            }
+
+            if (event.type === 'agent.reload_requested') {
+              claimAgentReloadRequest(event, () => lastAppliedRevisionRef.current)
               return
             }
 

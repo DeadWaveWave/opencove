@@ -58,6 +58,22 @@ export const AGENT_SETTINGS_SEARCH_ENTRY_DEFINITIONS: AgentSettingsSearchEntryDe
     keywords: ['context', 'hook', 'skill', 'opencove', 'canvas', '上下文', '画布'],
   },
   {
+    id: 'agent.control-level',
+    pageId: 'agent',
+    titleKey: 'settingsPanel.agent.controlLevelLabel',
+    descriptionKey: 'settingsPanel.agent.controlLevelHelp',
+    anchorId: 'settings-agent-control-level',
+    keywords: ['operator', 'collaborator', 'control', 'permission', '操作员', '协作者', '权限'],
+  },
+  {
+    id: 'agent.worker-access',
+    pageId: 'agent',
+    titleKey: 'settingsPanel.agent.workerAccessLabel',
+    descriptionKey: 'settingsPanel.agent.workerAccessHelp',
+    anchorId: 'settings-agent-worker-access',
+    keywords: ['worker', 'shutdown', 'browser access', 'operator', '关闭', '浏览器访问', '权限'],
+  },
+  {
     id: 'agent.full-access',
     pageId: 'agent',
     titleKey: 'settingsPanel.agent.fullAccessLabel',

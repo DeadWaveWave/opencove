@@ -33,6 +33,8 @@ function createProps(): Props {
     onChangeAgentProviderOrder: vi.fn(),
     onChangeAgentFullAccess: vi.fn(),
     onChangeAgentResidentContext: vi.fn(),
+    onChangeAgentControlLevel: vi.fn(),
+    onChangeAgentWorkerAccess: vi.fn(),
     onChangeCodexReuseRunningAppServer: vi.fn(),
     onToggleCustomModelEnabled: vi.fn(),
     onSelectProviderModel: vi.fn(),
@@ -82,6 +84,38 @@ describe('Agent list and provider detail', () => {
     },
   )
 
+  it.each([
+    ['en', 'operator', 'Collaborator', 'collaborator'],
+    ['zh-CN', 'operator', '协作者', 'collaborator'],
+    ['en', 'collaborator', 'Operator', 'operator'],
+  ] as const)(
+    'changes the agent control level in %s from %s without changing other settings',
+    async (language, from, option, to) => {
+      await applyUiLanguage(language)
+      const props = createProps()
+      props.settings = { ...props.settings, agentControlLevel: from }
+      render(<AgentSettingsPage {...props} />)
+      fireEvent.click(screen.getByTestId('settings-agent-control-level-trigger'))
+      fireEvent.click(screen.getByRole('option', { name: option }))
+      expect(props.onChangeAgentControlLevel).toHaveBeenCalledExactlyOnceWith(to)
+      expect(props.onChangeAgentResidentContext).not.toHaveBeenCalled()
+      expect(props.onChangeAgentFullAccess).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    ['operator', /can do everything you can do in OpenCove/],
+    ['collaborator', /cannot change plugins or settings, add projects or connections/],
+  ] as const)('describes the %s level next to its control', (level, help) => {
+    const props = createProps()
+    props.settings = { ...props.settings, agentControlLevel: level }
+    render(<AgentSettingsPage {...props} />)
+    expect(screen.getByTestId('settings-agent-control-level-help')).toHaveTextContent(help)
+    expect(screen.getByTestId('settings-agent-control-level-trigger')).toHaveAccessibleDescription(
+      screen.getByTestId('settings-agent-control-level-help').textContent!,
+    )
+  })
+
   it.each([false, true])(
     'toggles Codex daemon reuse with an accessible warning when enabled=%s',
     enabled => {
@@ -116,6 +150,26 @@ describe('Agent list and provider detail', () => {
     expect(toggle).toHaveAccessibleDescription(
       '复用正在运行的 Codex app-server 时，OpenCove 无法向 Agent 发送提示词，状态跟踪也受限。仅对新启动的 Agent 生效。',
     )
+  })
+
+  it.each([true, false])('shows and changes whether agents manage the Worker (%s)', enabled => {
+    const props = createProps()
+    props.settings = { ...props.settings, agentWorkerAccess: enabled }
+    const { container } = render(<AgentSettingsPage {...props} />)
+    const toggle = screen.getByRole('switch', { name: 'Agents manage the Worker', exact: true })
+    const help = screen.getByTestId('settings-agent-worker-access-help')
+
+    if (enabled) {
+      expect(toggle).toBeChecked()
+    } else {
+      expect(toggle).not.toBeChecked()
+    }
+    expect(toggle).toHaveAccessibleDescription(help.textContent!)
+    expect(container.querySelector('#settings-agent-worker-access')).toContainElement(toggle)
+    expect(help).toHaveTextContent(enabled ? /shut the Worker down/ : /only you can turn it on/)
+    fireEvent.click(screen.getByText('Agents manage the Worker', { selector: 'label' }))
+    expect(props.onChangeAgentWorkerAccess).toHaveBeenCalledExactlyOnceWith(!enabled)
+    expect(props.onChangeAgentControlLevel).not.toHaveBeenCalled()
   })
 
   it.each([false, true])('associates the full access label and help when enabled=%s', enabled => {

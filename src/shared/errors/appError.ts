@@ -24,6 +24,7 @@ function createMessageMap(): Record<AppErrorCode, string> {
       'This Worker was started outside OpenCove Desktop. Stop it where it was started, for example with opencove worker stop.',
     'worker.unavailable': 'Worker is unavailable.',
     'endpoint.operation_in_progress': 'Another endpoint operation is already in progress.',
+    'project.not_found': 'Project not found.',
     'space.not_found': 'Space not found.',
     'space.ambiguous': 'Space locator matched multiple spaces.',
     'agent.spawn_depth_limit': 'This runtime would exceed the maximum agent lineage depth of 3.',
@@ -33,6 +34,9 @@ function createMessageMap(): Record<AppErrorCode, string> {
     'task.already_claimed': 'This task is already claimed.',
     'node.not_found': 'Node not found.',
     'node.unsupported_operation': 'This node operation is not supported.',
+    'website.no_live_view': 'No OpenCove window is showing this website node. Nothing was changed.',
+    'layout.would_overlap':
+      'This change would make two sibling Spaces overlap. Nothing was changed.',
     'session.transcript_not_ready': 'Session transcript is not available yet.',
     'session.not_found': 'Session not found.',
     'control_surface.unauthorized': 'Unauthorized request.',

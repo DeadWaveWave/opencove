@@ -2,6 +2,10 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { agentRunSnapshotSchema } from '../../../shared/contracts/dto/agentRunStateSchema'
 import type { CommandContext } from './command'
 import { CliError } from './errors'
+import { durationText } from './waitBudget'
+
+/** Providers whose turns OpenCove observes: a wait on any other has no end to wait for. */
+export const TURN_REPORTING_PROVIDERS: readonly string[] = ['claude-code', 'codex']
 
 /** Session-addressed reads cannot follow a node into a replacement session. */
 export async function identifyInitialTurn(
@@ -49,7 +53,7 @@ export async function identifyInitialTurn(
         snapshot.sessionId === ids.sessionId &&
         (snapshot.nodeId === null || snapshot.nodeId === ids.nodeId)
       ) {
-        if (!['claude-code', 'codex'].includes(snapshot.provider)) {
+        if (!TURN_REPORTING_PROVIDERS.includes(snapshot.provider)) {
           throw new CliError(
             'agent.wait_unsupported',
             1,
@@ -82,7 +86,7 @@ export async function identifyInitialTurn(
       throw new CliError(
         'agent.wait_timeout',
         124,
-        'No first turn was observed before the deadline. Lifecycle telemetry may be unavailable; the agent may still be running or may have finished.',
+        `No first turn was observed within ${durationText(Number(ctx.options.timeout ?? 20000))}. Lifecycle telemetry may be unavailable; the agent may still be running or may have finished.`,
         'Do not recreate the node or resend the prompt. Inspect the existing session before continuing.',
         { reason: 'wait_timeout' },
       )

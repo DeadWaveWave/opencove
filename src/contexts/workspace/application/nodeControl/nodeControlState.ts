@@ -65,7 +65,19 @@ export type NodeControlAppState = {
   settings: unknown
 }
 
+/** Worker runtime view of a terminal's session; absent outside the Worker (tests, plugins). */
+export type NodeControlTerminalRunObserver = (
+  nodeId: string,
+  sessionId: string,
+) => {
+  session: import('../../../terminal/domain').TerminalSessionObservation
+  command: string | null
+  /** The shell the command was given (absent: the default shell). */
+  shell?: string | null
+}
+
 export interface NodeControlAppStateStore {
+  observeTerminalRun?: NodeControlTerminalRunObserver
   isRuntimeReferenced?: (id: string) => boolean
   isManagedNode?: (id: string) => boolean
   nodeLineage?: import('../nodeLineage/NodeLineageRepository').NodeLineageRepository
@@ -81,7 +93,7 @@ export interface NodeControlAppStateStore {
   readAppStateRevision: () => Promise<number>
   writeAppState: (
     state: NodeControlAppState,
-    options?: { expectedRevision?: number },
+    options?: { expectedRevision?: number; allowEmptyWorkspaceOverwrite?: boolean },
   ) => Promise<PersistWriteResult>
 }
 

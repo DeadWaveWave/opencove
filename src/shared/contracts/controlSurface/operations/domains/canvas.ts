@@ -3,6 +3,7 @@ import { withStrictInput } from './nodeInputValidation'
 import { normalizeFocusPayload } from '../nodeQueriesNormalize'
 import * as z from 'zod'
 import { defineOperation } from '../defineOperation'
+import { canvasArrangeInput, normalizeCanvasArrangeInput } from '../canvasArrangeInput'
 const focusInput = z.strictObject({
   target: z.discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('node'), nodeId: z.string() }),
@@ -33,4 +34,20 @@ export const canvasFocusOperation = defineOperation({
     'persistence.io_failed',
   ],
 })
-export const canvasOperations = [canvasFocusOperation] as const
+export const canvasArrangeOperation = defineOperation({
+  id: 'canvas.arrange',
+  kind: 'command',
+  scope: 'interact',
+  availability: 'always',
+  summary: "Arrange a project's root canvas or one space as the GUI's Arrange does",
+  input: canvasArrangeInput,
+  normalize: normalizeCanvasArrangeInput,
+  errors: [
+    'space.not_found',
+    'persistence.invalid_state',
+    'persistence.io_failed',
+    'persistence.unavailable',
+    'persistence.payload_too_large',
+  ],
+})
+export const canvasOperations = [canvasFocusOperation, canvasArrangeOperation] as const

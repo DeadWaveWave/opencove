@@ -14,6 +14,7 @@ import { PiAgentProviderContribution } from '../pi/PiAgentProviderContribution'
 import { CatalogTerminalCliProvider } from './CatalogTerminalCliProvider'
 import type { BuiltinAgentCommandProviderId } from '../../cli/AgentCommandFactory'
 import type { AgentLaunchArtifactRoot } from '../shared/AgentLaunchArtifactFile'
+import type { ResidentPrimerSource } from '../shared/ResidentPrimerDelivery'
 
 export function createAgentLaunchArtifactRoot(userDataPath: string): AgentLaunchArtifactRoot {
   if (!userDataPath.trim()) {
@@ -29,6 +30,8 @@ export interface BuiltinAgentProviderCatalogOptions {
   readonly runtimeExecutable?: string
   readonly runtimePlatform?: NodeJS.Platform
   readonly codexSessionDiscovery?: CodexSessionFileDiscovery
+  /** Resident primer for providers without a hook channel (OpenCode, Gemini). */
+  readonly residentPrimer?: ResidentPrimerSource
 }
 
 const genericDescriptors = [
@@ -71,7 +74,14 @@ export function createBuiltinAgentProviderContributions(
     ['kimi', new KimiAgentProviderContribution()],
   ])
   const generic = new Map<AgentProviderId, AgentProviderContribution>(
-    genericDescriptors.map(entry => [entry.id, new CatalogTerminalCliProvider(entry)]),
+    genericDescriptors.map(entry => [
+      entry.id,
+      new CatalogTerminalCliProvider(entry, {
+        artifactRoot: options.artifactRoot,
+        residentPrimer: options.residentPrimer,
+        runtimePlatform: options.runtimePlatform,
+      }),
+    ]),
   )
   return resolveAgentProviderCatalog(AGENT_PROVIDER_IDS, formal, generic)
 }

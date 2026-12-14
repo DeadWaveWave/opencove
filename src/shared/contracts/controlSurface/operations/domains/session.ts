@@ -97,10 +97,19 @@ export const sessionGetOperation = defineOperation({
 })
 export const sessionKillOperation = defineOperation({
   id: 'session.kill',
-  input: sessionAddressSchema,
-  normalize: normalizeSessionAddress,
+  input: sessionAddressSchema.extend({
+    includingSelf: z
+      .boolean()
+      .optional()
+      .describe("Allow killing the calling session grant's own session"),
+  }),
+  normalize: input => ({
+    ...normalizeSessionAddress(input),
+    ...(input.includingSelf !== undefined ? { includingSelf: input.includingSelf } : {}),
+  }),
   errors: [
     'common.invalid_input',
+    'common.forbidden',
     'session.not_found',
     'worker.unavailable',
     'persistence.unavailable',
@@ -307,6 +316,14 @@ export const sessionStopNodeOperation = defineOperation({
     z.looseObject({
       nodeId: z.string().describe('Canvas node that owns the session'),
       sessionId: z.string().describe('Terminal or agent session identifier'),
+      includingSelf: z
+        .boolean()
+        .optional()
+        .describe("Allow stopping the calling session grant's own node"),
+      dryRun: z
+        .boolean()
+        .optional()
+        .describe('Answer as the stop would, refusals included, without stopping anything'),
     }),
     z.array(z.unknown()),
   ]),
@@ -314,6 +331,8 @@ export const sessionStopNodeOperation = defineOperation({
   compat: 'control-surface-legacy-validation',
   legacyNormalize: normalizeStopNode,
   errors: [
+    'common.invalid_input',
+    'common.forbidden',
     'session.not_found',
     'terminal.kill_failed',
     'persistence.unavailable',

@@ -163,6 +163,7 @@ Renderer 不拥有恢复判定。它消费 worker result，展示 placeholder/re
 | task-agent relation | durable fact | task/agent usecase | launch/bind/close mutation | SQLite |
 | agent session metadata | durable fact | agent/session owner | launch/resume/prepare | SQLite |
 | agent observed lifecycle (`status` exited/failed, `exitCode`, `endedAt`) | durable observation | Worker agent-exit recorder | PTY exit of the bound session, CAS on `sessionId` | SQLite; a Worker restart writes nothing and recovery publication replaces it |
+| terminal run record (`exitCode`, `endedAt`; `status` unused) | durable observation | Worker session-exit recorder (same as agents) | PTY exit of the bound session, CAS on `sessionId` | SQLite; shutdown kills are not recorded, so an unobservable session without a record reads `unknown` (`docs/cli/TERMINAL.md`) |
 | abandoned conversation (`status = stopped`) | durable recovery outcome | Worker recovery | prepare fallback branch | SQLite; never resumed |
 | user's stop intent | durable fact | workspace owner | node deletion: UI Close (renderer) or `node.delete` (Worker; `opencove agent stop`) | SQLite; an absent node is never resumed |
 | turn history (ended-turn replies) | durable private data | executing Worker (registry + archive) | turn end of a member node | archive file; removed only by `agent history clear`, 30 days, 60 per node and the global caps. Close removes nothing |

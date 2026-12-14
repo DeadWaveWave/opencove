@@ -5,7 +5,7 @@ import {
   workspaceWithNode,
   resolvePlacement,
 } from '../../../src/contexts/workspace/application/nodeControl/nodeCreatePlacement'
-import { nearGrowthRanker } from '../../../src/contexts/workspace/application/nodeControl/nodeCreateSpaceGrowth'
+import { spaceGrowthRanker } from '../../../src/contexts/workspace/application/nodeControl/nodeCreateSpaceGrowth'
 import { nodeNearSpaceRects } from '../../../src/contexts/workspace/application/nodeControl/nodeNearSpaceRects'
 import { isRectInsideRect } from '../../../src/contexts/space/application/spaceContainment'
 
@@ -52,7 +52,6 @@ it('reproduces Trial 2 and chooses safe horizontal growth instead of growing Mai
     w,
     { ...template, id: 'created-agent', position: placed.placement, ...placed.size },
     w.spaces[0].id,
-    true,
   )
   expect(intersects(committed.spaces[0].rect!, docs)).toBe(false)
   expect(isRectInsideRect({ ...placed.placement, ...placed.size }, committed.spaces[0].rect!)).toBe(
@@ -230,7 +229,7 @@ it.each(['target', 'ancestor'] as const)(
     next.spaces.forEach(space => expect(space.rect).toEqual(effective.get(space.id)))
     expect(next.nodes.slice(0, -1)).toEqual(before.nodes)
     expect(w).toEqual(before)
-    const rank = nearGrowthRanker(w, 'space', effective)
+    const rank = spaceGrowthRanker(w, 'space', effective)
     expect(rank(node.frame)).toBe(0)
     expect(rank({ ...node.frame, x: 3324, y: 2000 })).toBe(1)
   },
@@ -250,7 +249,7 @@ it('uses derived bounds of a null-rect sibling when distinguishing safe from int
   const effective = nodeNearSpaceRects(w),
     before = structuredClone(w)
   expect(effective.get('sibling')).toMatchObject({ x: 1000, y: 2400 })
-  const rank = nearGrowthRanker(w, 'space', effective)
+  const rank = spaceGrowthRanker(w, 'space', effective)
   expect(rank({ x: 3324, y: 2000, width: 252, height: 172 })).toBe(0)
   expect(rank({ x: 6000, y: 2000, width: 252, height: 172 })).toBe(1)
   // The new node misses both the sibling's content and effective rect, but the grown target intersects it.

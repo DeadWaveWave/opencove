@@ -104,6 +104,10 @@ export async function startWorkerFixture(
     root,
     workspace,
     profile,
+    token,
+    port: () => handle.port,
+    /** Control Surface URL of the running Worker, for CLI processes started by a test. */
+    endpoint: () => `http://127.0.0.1:${handle.port}`,
     invoke,
     async seed(
       projectId: string,
@@ -140,17 +144,20 @@ export async function startWorkerFixture(
       projectId: string,
       kind: 'terminal' | 'agent' = 'terminal',
       spaceId?: string,
+      /** A terminal's shell; `/bin/bash` is one whose agent activity the Worker observes. */
+      shell?: string,
     ): Promise<Binding> {
       const result = await invoke<CreateNodeResult>('node.create', {
         projectId,
         kind,
         title: kind === 'agent' ? 'Reader' : 'Shell',
         ...(spaceId ? { space: { kind: 'spaceId', spaceId } } : {}),
-        frame: { x: kind === 'agent' ? 850 : 20, y: 20, width: 760, height: 540 },
+        // No x/y: the Worker places the node, as it does for a caller that names no position.
+        frame: { width: 760, height: 540 },
         data:
           kind === 'agent'
             ? { provider: 'codex', prompt: '' }
-            : { shell: process.platform === 'win32' ? 'powershell.exe' : '/bin/sh' },
+            : { shell: shell ?? (process.platform === 'win32' ? 'powershell.exe' : '/bin/sh') },
       })
       expect(result.node.sessionId, 'Created node owns a real PTY').toBeTruthy()
       return { nodeId: result.node.id, sessionId: result.node.sessionId! }

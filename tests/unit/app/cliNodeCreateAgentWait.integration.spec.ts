@@ -37,6 +37,7 @@ it('creates once and projects a fast ended initial reply alongside existing crea
   const f = fixture()
   expect(await run([...args, '--fields', 'id,turnId,outcome,reply.message'], f.io)).toBe(0)
   expect(JSON.parse(f.out())).toEqual({
+    changed: true,
     revision: 1,
     projectId: 'p',
     spaceId: 'space-123456',
@@ -49,14 +50,15 @@ it('creates once and projects a fast ended initial reply alongside existing crea
   expect(f.requests.some(r => r.id === 'agent.prompt')).toBe(false)
   expect(f.requests.find(r => r.id === 'agent.get')?.payload).toEqual({ sessionId: 's' })
 })
+// Each row is one argument, the list of flags: a bare list would be spread into several.
 it.each([
-  ['--wait'],
-  ['--read'],
-  ['--wait', '--prompt', ''],
-  ['--wait', '--prompt', '   '],
-  ['--wait', '--prompt', 'x', '--timeout', '249ms'],
-  ['--wait', '--prompt', 'x', '--timeout', '2147483648ms'],
-  ['--wait', '--prompt', 'x', '--fields', 'reply.invalid'],
+  [['--wait']],
+  [['--read']],
+  [['--wait', '--prompt', '']],
+  [['--wait', '--prompt', '   ']],
+  [['--wait', '--prompt', 'x', '--timeout', '249ms']],
+  [['--wait', '--prompt', 'x', '--timeout', '2147483648ms']],
+  [['--wait', '--prompt', 'x', '--fields', 'reply.invalid']],
 ])('rejects invalid composition before connection: %j', async flags => {
   const f = fixture()
   expect(await run(['node', 'create', 'agent', ...flags], f.io)).toBe(2)
@@ -115,8 +117,9 @@ it('attention preserves blockedSummary and all known IDs without retrying creati
   ).toHaveLength(1)
   expect(f.error().message).toBe('The agent needs the user’s approval or input in OpenCove.')
   expect(f.error().hint).toBe(
-    `The agent node was created. Do not repeat node create agent. Resume with opencove agent wait --node ${node.id} --turn t.`,
+    'The agent node was created. Do not repeat node create agent; resume waiting on its turn.',
   )
+  expect(f.error().next).toEqual([`opencove agent wait --node ${node.id} --turn t`])
   expect(f.requests.filter(r => r.id === 'node.create')).toHaveLength(1)
   expect(stream.streams[0].cancelled).toBe(true)
 })
@@ -128,7 +131,7 @@ it('no initial turn times out with IDs and cannot be retried as a create', async
     code: 'agent.wait_timeout',
     retryable: false,
     message:
-      'No first turn was observed before the deadline. Lifecycle telemetry may be unavailable; the agent may still be running or may have finished.',
+      'No first turn was observed within 250ms. Lifecycle telemetry may be unavailable; the agent may still be running or may have finished.',
     hint: expect.stringContaining('Do not recreate the node or resend the prompt'),
     details: { nodeId: node.id, sessionId: 's' },
   })
@@ -243,6 +246,7 @@ it.each(['id', 'node.id', 'id,reply.message', 'reply.message'])(
     ).toBe(0)
     const output = JSON.parse(f.out())
     expect(output).toEqual({
+      changed: true,
       revision: 1,
       projectId: 'p',
       spaceId: 'space-123456',

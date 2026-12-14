@@ -7,7 +7,11 @@ import type { CommandContext } from '../core/command'
 import { CliError } from '../core/errors'
 import { retainTurnError, turnContinuation } from '../core/agentTurnComposition'
 import { reportNodeFrame } from './nodeFrame'
-import { createdAgentWaitDeadline, waitForCreatedAgent } from './nodeCreateAgentWait'
+import {
+  assertWaitSupported,
+  createdAgentWaitDeadline,
+  waitForCreatedAgent,
+} from './nodeCreateAgentWait'
 
 function nodeMutationPolicy(kind: ManagedCanvasNodeKind) {
   switch (kind) {
@@ -18,6 +22,8 @@ function nodeMutationPolicy(kind: ManagedCanvasNodeKind) {
     case 'note':
     case 'terminal':
     case 'website':
+    case 'document':
+    case 'folder':
       return { initialTurn: false, defaultCreateFrame: false }
     default:
       return assertNever(kind)
@@ -71,7 +77,19 @@ export async function applyNodeMutation(
     ...(wait ? { timeoutMs: 20000 } : {}),
     onDispatch,
   })
-  let value = reportNodeFrame(result, ctx, kind, create && policy.defaultCreateFrame)
+  // A create is a write like any other: its result says so (the Worker reports only the node).
+  let value = reportNodeFrame(
+    create ? { changed: true, ...(result as object) } : result,
+    ctx,
+    kind,
+    create && policy.defaultCreateFrame,
+  )
+  if (create) {
+    const notice = nearNotice(result as CreateNodeResult)
+    if (notice) {
+      ctx.io.stderr.write(notice)
+    }
+  }
   if (create && ctx.options.focus) {
     value = await focusCreatedNode(ctx, value, wait)
   }
@@ -83,8 +101,27 @@ export async function mutateNode(
   kind: ManagedCanvasNodeKind,
   create: boolean,
 ) {
+  const waits = Boolean(create && nodeMutationPolicy(kind).initialTurn && ctx.options.wait)
+  if (waits) {
+    await assertWaitSupported(ctx)
+  }
   const value = await applyNodeMutation(ctx, kind, create)
-  return create && nodeMutationPolicy(kind).initialTurn && ctx.options.wait
+  return waits
     ? waitForCreatedAgent(ctx, value as CreateNodeResult, createdAgentWaitDeadline(ctx))
     : value
+}
+
+/** The gap automatic placement leaves beside an anchor (SPACE_NODE_PADDING on the Worker). */
+const BESIDE_GAP = 24
+
+/**
+ * `--near` puts a node directly beside its anchor while a side is free; when the free sides were
+ * taken it lands farther out or diagonally, and only then is there something to say.
+ */
+function nearNotice(result: CreateNodeResult): string | null {
+  const placement = result.placement
+  if (!placement || (!placement.side.includes('-') && placement.distance <= BESIDE_GAP)) {
+    return null
+  }
+  return `Notice: the space beside ${JSON.stringify(placement.near.name)} was taken; the node is ${placement.side} of it, ${placement.distance} away.\n`
 }

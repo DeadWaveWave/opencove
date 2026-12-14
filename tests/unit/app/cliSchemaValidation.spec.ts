@@ -119,10 +119,10 @@ it('exports reusable schema references', async () => {
   const schema = JSON.parse(f.out())
   expect(schema.$defs).toBeDefined()
   expect(f.out()).toContain('"$ref":"#/$defs/')
-  expect(schema.oneOf).toHaveLength(5)
+  expect(schema.oneOf).toHaveLength(7)
   expect(f.fetch).not.toHaveBeenCalled()
 })
-it.each(['note', 'task', 'website', 'agent', 'terminal'])(
+it.each(['note', 'task', 'website', 'agent', 'terminal', 'document', 'folder'])(
   'exports only the %s schema variant',
   async kind => {
     const f = fixture()
@@ -133,7 +133,7 @@ it.each(['note', 'task', 'website', 'agent', 'terminal'])(
   },
 )
 it.each([
-  ['node.create', 'bogus', 'note, task, website, agent, terminal'],
+  ['node.create', 'bogus', 'note, task, website, agent, terminal, document, folder'],
   ['node.get', 'note', 'none'],
   ['system.homeDirectory', 'note', 'none'],
 ])('lists available variants for %s', async (id, variant, variants) => {
@@ -153,14 +153,19 @@ it.each(
   const f = fixture()
   expect(await run(['node', action, kind, '--help'], f.io)).toBe(0)
   expect(f.out()).toMatchSnapshot(`${action} ${kind}`)
-  const fields = f
-    .out()
-    .split('\n')
-    .find(line => line.startsWith('Projectable fields:'))!
-  expect(fields.includes('data.text')).toBe(kind === 'note')
-  expect(fields.includes('data.url')).toBe(kind === 'website')
-  expect(fields.includes('data.tags')).toBe(kind === 'task')
-  expect(f.out()).toContain(`"title":"${kind[0].toUpperCase() + kind.slice(1)}"`)
+  // "Result:" names the kind's own data fields inside data{…}.
+  const data = /data\{([^}]*)\}/
+    .exec(
+      f
+        .out()
+        .split('\n')
+        .find(line => line.startsWith('Result:'))!,
+    )![1]
+    .split(', ')
+  expect(data.includes('text')).toBe(kind === 'note')
+  expect(data.includes('url')).toBe(kind === 'website')
+  expect(data.includes('tags')).toBe(kind === 'task')
+  expect(f.out()).toContain('node{id, kind, title')
 })
 it('rejects fields from another node kind before mutation', async () => {
   const f = fixture()

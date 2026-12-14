@@ -36,7 +36,14 @@ it.each([
       spaceId: 's',
       nodes: [{ id: 'n', title: 'Task', data: { status: 'doing', tags: [] } }],
     },
-    expected: { projectId: 'p', spaceId: 's', nodes: [{ id: 'n', data: { status: 'doing' } }] },
+    // scope and elsewhere are envelope fields: projection keeps them.
+    expected: {
+      projectId: 'p',
+      spaceId: 's',
+      scope: expect.any(Object),
+      elsewhere: 0,
+      nodes: [{ id: 'n', data: { status: 'doing' } }],
+    },
   },
   {
     args: ['node', 'get', '--node', 'n'],
@@ -48,7 +55,7 @@ it.each([
     args: ['node', 'create', 'note', '--space', 's'],
     fields: 'node.id',
     value: { revision: 4, node: { id: 'n', title: 'N' } },
-    expected: { revision: 4, node: { id: 'n' } },
+    expected: { changed: true, revision: 4, node: { id: 'n' } },
   },
   {
     args: ['node', 'update', 'note', '--node', 'n', '--text', 'hi'],
@@ -109,7 +116,8 @@ it('renders not-found sentences while preserving recovery data', async () => {
 it('suggests a misspelled nested command', async () => {
   const f = fixture()
   expect(await run(['node', 'creat'], f.io)).toBe(2)
-  expect(f.error().hint).toContain('Did you mean node create?')
+  expect(f.error().hint).toContain('Did you mean "node create"?')
+  expect(f.error().next).toEqual(['opencove node create --help'])
 })
 it('reports JSON line, column and parser reason', async () => {
   const f = fixture()
@@ -121,7 +129,21 @@ it('reports JSON line, column and parser reason', async () => {
 it('explains approved roots and conflicting locator flags', async () => {
   const f = fixture(null, { code: 'common.approved_path_required' })
   expect(await run(['fs', 'read', '--uri', 'file:///outside'], f.io)).toBe(1)
-  expect(f.error().hint).toContain('opencove mount list --project <id>')
+  expect(f.error().hint).toContain('approved root')
+  // Outside OpenCove the mount list lacks its project: next is its help.
+  expect(f.error().next).toEqual(['opencove mount list --help'])
+  expect(f.error().hint).toContain(
+    'The command for that, opencove mount list, would be refused as written: Missing required option --project for "opencove mount list".',
+  )
+  const inside = fixture(null, { code: 'common.approved_path_required' })
+  Object.assign(inside.io.env, {
+    OPENCOVE_ENV: '1',
+    OPENCOVE_NODE_ID: 'node-123456',
+    OPENCOVE_SPACE_ID: 'space-123456',
+    OPENCOVE_PROJECT_ID: 'project-123456',
+  })
+  expect(await run(['fs', 'read', '--uri', 'file:///outside'], inside.io)).toBe(1)
+  expect(inside.error().next).toEqual(['opencove mount list'])
   const g = fixture()
   expect(await run(['node', 'list', '--space', 's', '--space-name', 'Main'], g.io)).toBe(2)
   expect(g.error().message).toContain('--space, --space-name')
@@ -141,7 +163,7 @@ it('includes dedicated commands by default and summarizes operation domains', as
   const g = fixture()
   expect(await run(['api', 'ops', '--domains', '--prefix', 'node'], g.io)).toBe(0)
   expect(JSON.parse(g.out())).toEqual([
-    { domain: 'node', operations: 7, schema: 7, commandOperations: 3 },
+    { domain: 'node', operations: 9, schema: 9, commandOperations: 5 },
   ])
 })
 it('shows task state in node tables without changing runtime status', async () => {

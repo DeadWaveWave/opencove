@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { expect, it } from 'vitest'
 import { run } from '../../../src/app/cli/core/run'
+import { ACCESS_LEVEL_RULES } from '../../../src/app/cli/core/identity'
 import { identityFixture, who } from './cliIdentity.helpers'
 const rows = [
   {
@@ -70,14 +71,17 @@ it('joins census rows by node and session without dropping unmatched occupants',
   ])
   expect(f.requests.filter(r => r.id === 'agent.list')).toHaveLength(1)
 })
-it('renders a safe indented tree with fresh terminal lookup', async () => {
+it('renders a safe indented tree with one stop command per kind', async () => {
   const f = fixture()
   f.io.stdout.isTTY = true
   expect(await run(['whoami', '--tree'], f.io)).toBe(0)
   expect(f.out()).toContain('Agents: 2 of 6 running in your tree; depth 1 of 3')
   expect(f.out()).toContain('4 more can start')
   expect(f.out()).toContain('waiting (permission)')
-  expect(f.out()).toContain('opencove node get --node shell --fields sessionId')
+  // One complete command per occupant, by kind: no lookup step, no <placeholder>.
+  expect(f.out()).toContain('— opencove terminal stop --node shell')
+  expect(f.out()).toContain('— opencove agent stop --node child')
+  expect(f.out()).not.toMatch(/<[a-z]+>|session kill/i)
   expect(f.out()).not.toContain('stale')
   expect(f.out()).not.toContain('\u001b')
   expect(f.out()).toContain('Idle agents still occupy slots; check before stopping.')
@@ -102,6 +106,8 @@ it('keeps the existing empty identity path outside a canvas grant', async () => 
     sessionId: null,
     projectId: null,
     spaceId: null,
+    // A caller without a grant says so in the place a grant states its level.
+    access: { level: null, allows: ACCESS_LEVEL_RULES.person, guide: 'opencove skill access' },
   })
   expect(f.requests.some(r => r.id === 'agent.list')).toBe(false)
 })

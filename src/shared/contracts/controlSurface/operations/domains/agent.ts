@@ -162,6 +162,62 @@ export const agentDeliveryGetOperation = defineOperation({
   errors: [],
   input: z.strictObject({ deliveryId: id }),
 })
+export const agentReloadOperation = defineOperation({
+  id: 'agent.reload',
+  kind: 'command',
+  scope: 'interact',
+  availability: 'always',
+  summary: 'Ask the window showing an agent to reload its session (Reload session)',
+  errors: [
+    'node.not_found',
+    'node.unsupported_operation',
+    'persistence.unavailable',
+    'common.unavailable',
+  ],
+  input: z.strictObject({
+    nodeId: id.describe('Canvas agent node ID'),
+    includingSelf: z
+      .boolean()
+      .optional()
+      .describe("Allow a session grant to reload its own agent, which ends the caller's turn"),
+    timeoutMs: z
+      .number()
+      .int()
+      .min(1000)
+      .max(60000)
+      .optional()
+      .describe("How long to wait for the window's reload outcome (default 30000, at most 60000)"),
+  }),
+})
+export const agentReloadClaimOperation = defineOperation({
+  id: 'agent.reload.claim',
+  kind: 'command',
+  scope: 'interact',
+  availability: 'always',
+  summary: 'Claim a pending agent reload request; exactly one window is granted each request',
+  errors: [],
+  input: z.strictObject({
+    requestId: id.describe('Request ID from the agent.reload_requested event'),
+    decline: z
+      .boolean()
+      .optional()
+      .describe('This window does not show the agent; lets the Worker stop waiting for it'),
+  }),
+})
+export const agentReloadCompleteOperation = defineOperation({
+  id: 'agent.reload.complete',
+  kind: 'command',
+  scope: 'interact',
+  availability: 'always',
+  summary: 'Report the outcome of a claimed agent reload request',
+  errors: [],
+  input: z.strictObject({
+    requestId: id.describe('Request ID from the agent.reload_requested event'),
+    claimId: id.describe('Claim ID returned by agent.reload.claim'),
+    ok: z.boolean().describe('Whether the reload started a new session'),
+    message: z.string().max(2000).optional().describe('Why the reload failed'),
+  }),
+})
 export const agentOperations = [
   agentHistoryClearOperation,
   agentDeliveryGetOperation,
@@ -170,4 +226,7 @@ export const agentOperations = [
   agentListSessionsOperation,
   agentGetOperation,
   agentListOperation,
+  agentReloadOperation,
+  agentReloadClaimOperation,
+  agentReloadCompleteOperation,
 ] as const

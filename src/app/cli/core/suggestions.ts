@@ -12,11 +12,32 @@ export function editDistance(a: string, b: string): number {
   }
   return row[b.length]
 }
-export function closeNames(value: string, names: string[]): string[] {
-  return [...new Set(names)]
-    .map(name => ({ name, distance: editDistance(value.toLowerCase(), name.toLowerCase()) }))
-    .filter(item => item.distance <= 2)
-    .sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name))
-    .slice(0, 3)
-    .map(item => item.name)
+
+/**
+ * The names a mistyped word plausibly meant, best first: a name the word starts (prefix), then
+ * within one edit for a word of four characters or fewer, two for a longer one. A rare name
+ * (such as an Advanced command) is offered only within one edit.
+ */
+export function plausibleNames(
+  typed: string,
+  names: readonly string[],
+  rare: (name: string) => boolean = () => false,
+): string[] {
+  const limit = typed.length <= 4 ? 1 : 2
+  return names
+    .map(name => ({
+      name,
+      distance: editDistance(typed, name),
+      prefix: typed.length >= 2 && name.startsWith(typed),
+    }))
+    .filter(({ name, distance, prefix }) =>
+      rare(name) ? distance <= 1 : distance <= limit || prefix,
+    )
+    .sort(
+      (a, b) =>
+        Number(b.prefix) - Number(a.prefix) ||
+        a.distance - b.distance ||
+        a.name.localeCompare(b.name),
+    )
+    .map(({ name }) => name)
 }

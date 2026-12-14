@@ -1,7 +1,140 @@
 import { CONTROL_SURFACE_OPERATIONS } from '../../../src/shared/contracts/controlSurface/operations'
 import { encodeEventCursor } from '../../../src/shared/contracts/dto/eventStream'
-import { vi } from 'vitest'
+import { afterEach, expect, vi } from 'vitest'
 import type { CliIo } from '../../../src/app/cli/core/io'
+import { run } from '../../../src/app/cli/core/run'
+import { canonicalWords, commandWords, globals } from '../../../src/app/cli/core/args'
+import { resolveCommandPath } from '../../../src/app/cli/core/commandResolution'
+import { commands } from '../../../src/app/cli/commands'
+import { shellFlavour } from '../../../src/app/cli/core/shellFlavour'
+import { decodeShellWords } from '../../../src/shared/utils/shellCommand'
+
+/**
+ * Every `next` command the CLI prints is one the CLI itself accepts. Checked after each test for
+ * everything a fixture's CLI printed, in every spec that uses this fixture: the line is run with
+ * the caller's environment and nothing to talk to. A line is refused when the CLI answers with a
+ * usage error (exit 2) before it asks for anything outside itself (the Worker, a file, stdin);
+ * such a `next` fails the test that printed it. A line that is not an `opencove` command, and a
+ * line printed for PowerShell (the same words, rendered once at the exit), are not judged here.
+ *
+ * Every such line is also spelled canonically: no option value stands as a word that reads as an
+ * option (`--title=--dry-run`, never `--title --dry-run`), so a reader who adds, drops or looks
+ * for a flag word by word sees what the parser sees.
+ */
+const fixtures: Array<{ env: CliIo['env']; printed: () => string[]; foreignNext: boolean }> = []
+const specs = { ...globals, ...Object.assign({}, ...commands.map(c => c.options)) }
+/** Per environment and line: undefined when accepted, else the CLI's own usage error. */
+const verdicts = new Map<string, string | undefined>()
+
+function nextLines(value: unknown, found: string[] = []): string[] {
+  if (Array.isArray(value)) {
+    value.forEach(item => nextLines(item, found))
+  } else if (value && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value)) {
+      if (key === 'next' && Array.isArray(item)) {
+        found.push(...item.filter((line): line is string => typeof line === 'string'))
+      } else {
+        nextLines(item, found)
+      }
+    }
+  }
+  return found
+}
+
+function printedJson(text: string): unknown[] {
+  const whole = text.trim()
+  if (!whole) {
+    return []
+  }
+  try {
+    return [JSON.parse(whole)]
+  } catch {
+    return whole.split('\n').flatMap(line => {
+      try {
+        return [JSON.parse(line)]
+      } catch {
+        return []
+      }
+    })
+  }
+}
+
+/** The usage error the CLI answers its own line with, or undefined when it accepts it. */
+export async function refusalOfOwnLine(
+  line: string,
+  env: CliIo['env'],
+): Promise<string | undefined> {
+  if (!line.startsWith('opencove ') || shellFlavour(env) !== 'posix') {
+    return undefined
+  }
+  const words = decodeShellWords(line)
+  if (!words) {
+    return 'not a command line built from quoted words'
+  }
+  // Only a command that talks to the Worker is run here: it stops at its first request. One that
+  // works on this machine (it starts a process) is never run by a test that merely printed it.
+  if (!resolveCommandPath(commands, commandWords(words.slice(1), specs))?.connect) {
+    return undefined
+  }
+  const key = JSON.stringify([env, line])
+  if (verdicts.has(key)) {
+    return verdicts.get(key)
+  }
+  let asked = false
+  let err = ''
+  const outside = async (): Promise<never> => {
+    asked = true
+    throw new Error('Nothing outside the CLI in this check.')
+  }
+  const code = await run(words.slice(1), {
+    stdout: { write: () => {} },
+    stderr: { write: text => void (err += text) },
+    fetch: outside,
+    now: Date.now,
+    readStdinText: outside,
+    readTextFile: outside,
+    env,
+  })
+  const refusal = asked || code !== 2 ? undefined : err.trim().split('\n').at(-1)
+  verdicts.set(key, refusal)
+  return refusal
+}
+
+/** The line's words when a value in them reads as an option; undefined when it is canonical. */
+export function looseSpelling(line: string, env: CliIo['env']): string[] | undefined {
+  const words =
+    line.startsWith('opencove ') && shellFlavour(env) === 'posix' && decodeShellWords(line)
+  const command = words && resolveCommandPath(commands, commandWords(words.slice(1), specs))
+  if (!words || !command) {
+    return undefined
+  }
+  const written = words.slice(1)
+  const canonical = canonicalWords(written, { ...globals, ...command.options }, command)
+  return canonical.length === written.length ? undefined : canonical
+}
+
+afterEach(async () => {
+  const refused: string[] = []
+  const loose: string[] = []
+  for (const fixture of fixtures.splice(0)) {
+    if (fixture.foreignNext) {
+      continue
+    }
+    for (const line of new Set(fixture.printed().flatMap(text => nextLines(printedJson(text))))) {
+      // eslint-disable-next-line no-await-in-loop -- one CLI run at a time
+      const refusal = await refusalOfOwnLine(line, fixture.env)
+      if (refusal !== undefined) {
+        refused.push(`${line}  =>  ${refusal}`)
+      }
+      const canonical = looseSpelling(line, fixture.env)
+      if (canonical) {
+        loose.push(`${line}  =>  ${canonical.join(' ')}`)
+      }
+    }
+  }
+  expect(refused, 'a printed `next` that the CLI itself refuses').toEqual([])
+  expect(loose, 'a printed `next` whose option value reads as an option').toEqual([])
+})
 export const who = {
   kind: 'session-grant',
   scopeTier: 'interact',
@@ -25,7 +158,8 @@ export const node = {
   title: 'Shell',
   status: 'running',
 }
-export function identityFixture(inside = true) {
+/** `foreignNext`: the test's Worker double answers with `next` lines that are not CLI commands. */
+export function identityFixture(inside = true, { foreignNext = false } = {}) {
   let out = '',
     err = ''
   const values: Record<string, unknown> = {
@@ -36,6 +170,7 @@ export function identityFixture(inside = true) {
         boundedAgentSpawningV1: true,
         eventStreamV1: true,
         nodeNearPlacementV1: true,
+        controlSurfaceInputsV2: true,
       },
     },
     'system.whoami': inside ? who : { kind: 'bearer', scopeTier: 'admin' },
@@ -115,12 +250,14 @@ export function identityFixture(inside = true) {
         : {}),
     },
   }
+  fixtures.push({ env: io.env, printed: () => [out, err], foreignNext })
   return {
     io,
     values,
     fetch,
     requests,
     out: () => out,
+    err: () => err,
     error: () => JSON.parse(err.trim().split('\n').at(-1)!).error,
   }
 }

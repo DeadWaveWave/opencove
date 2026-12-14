@@ -81,6 +81,7 @@ it('never marks a wait timeout after delivery as retryable, since repeating woul
   expect(f.out()).toBe('')
   expect(f.error()).toMatchObject({
     code: 'agent.wait_timeout',
+    message: expect.stringMatching(/^Timed out after 300ms waiting for /),
     retryable: false,
     details: { deliveryId: 'd', turnId: 't' },
   })

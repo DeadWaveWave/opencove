@@ -344,6 +344,7 @@ describe('plugin command facade ownership', () => {
       input: { kind: 'terminal', space: { kind: 'spaceId', spaceId: 'first-space' }, data: {} },
       now: ctx.now(),
       locatorDeps: {
+        caller: { operationId: 'node.create', authority: null },
         listEndpoints: async () => [
           {
             endpointId: 'local',

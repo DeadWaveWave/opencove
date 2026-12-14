@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { TEST_RESIDENT_IDENTITY, fromEnabled } from '../../support/residentIdentity'
 import { expect, it, vi } from 'vitest'
 import { inMemoryClaudeHookChannel } from '../../support/inMemoryClaudeHookChannel'
 import { promptDeliveryRuntimeFixture } from '../../support/promptDeliveryRuntimeFixture'
@@ -22,11 +23,11 @@ it.each([
   vi.setSystemTime(100000)
   const f = inMemoryClaudeHookChannel(),
     run = promptDeliveryRuntimeFixture(undefined, 'claude-code', false)
-  const reservation = await f.channel.reserveSpawn({ residentContext: 'canvas' })
+  const reservation = await f.channel.reserveSpawn({ residentContext: TEST_RESIDENT_IDENTITY })
   const token = reservation.env!.OPENCOVE_CLAUDE_HOOK_TOKEN!
   f.channel.onState(event => run.runtime.observe(event))
   f.channel.onClaudeTranscript?.(record => run.runtime.observeClaudeTranscript(record))
-  f.channel.setResidentContextEnabled!(async () => true)
+  f.channel.setResidentContextSettings!(fromEnabled(async () => true))
   reservation.commit('s')
   const send = (id: string, name: string, at: number, source?: string) =>
     f.postReply(token, name, String(100000 + at), {
@@ -51,7 +52,7 @@ it.each([
       reading.resolve()
       return setting.promise
     })
-    f.channel.setResidentContextEnabled!(readSetting)
+    f.channel.setResidentContextSettings!(fromEnabled(readSetting))
     const b = send('B', 'SessionStart', 20, 'clear')
     await reading.promise
     if (mode === 'rejected-later') {
