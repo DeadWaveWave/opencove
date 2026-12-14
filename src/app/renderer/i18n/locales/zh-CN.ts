@@ -363,6 +363,10 @@ export const zhCN = {
     externalChangeMessage: '重新加载可获取最新版本，或用你的修改覆盖文件。',
     reloadFromDisk: '重新加载',
     externalChangeSaveBlocked: '该文件已在磁盘上变更。请重新加载，或覆盖你的修改。',
+    markdownPreview: '预览',
+    markdownSource: '源码',
+    markdownShowPreview: '显示渲染预览',
+    markdownShowSource: '显示 Markdown 源码',
   },
   imageNode: {
     title: '图片',

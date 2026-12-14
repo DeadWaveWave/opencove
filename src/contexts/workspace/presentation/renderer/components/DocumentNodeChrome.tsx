@@ -1,6 +1,8 @@
 import type { DocumentNavigationProps } from './useDocumentNodeNavigation'
 import type { CSSProperties, JSX } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
+import { Button } from '@app/renderer/components/ui/Button'
+import { Tooltip } from '@app/renderer/components/ui/Tooltip'
 import type { LabelColor } from '@shared/types/labelColor'
 import { DocumentNodeBody } from './DocumentNodeBody'
 import type { DocumentNodeInteractionOptions } from './DocumentNode.helpers'
@@ -28,6 +30,10 @@ export interface DocumentNodeChromeProps extends DocumentNavigationProps {
   hasExternalConflict: boolean
   saveError: string | null
   content: string
+  /** Null when the document is not markdown. */
+  markdownPreview: boolean | null
+  onMarkdownPreviewChange: (preview: boolean) => void
+  onOpenLinkedDocument?: (uri: string) => void
   onContentChange: (next: string) => void
   onRetry: () => void
   onReloadFromDisk: () => void
@@ -63,6 +69,9 @@ export function DocumentNodeChrome({
   hasExternalConflict,
   saveError,
   content,
+  markdownPreview,
+  onMarkdownPreviewChange,
+  onOpenLinkedDocument,
   onContentChange,
   onRetry,
   onReloadFromDisk,
@@ -95,7 +104,11 @@ export function DocumentNodeChrome({
         }
 
         if (event.target.closest(`.${interactiveContentClassName}`)) {
-          event.stopPropagation()
+          // Rendered markdown handles its own link clicks, so it stops the click
+          // itself once its links have seen it.
+          if (!event.target.closest('.document-node__markdown')) {
+            event.stopPropagation()
+          }
           onInteractionStart?.({
             normalizeViewport: true,
             clearSelection: true,
@@ -137,6 +150,35 @@ export function DocumentNodeChrome({
         trailingClassName="document-node__actions"
         actions={
           <>
+            {showsEditorActions && markdownPreview !== null ? (
+              <Tooltip
+                content={
+                  markdownPreview
+                    ? t('documentNode.markdownShowSource')
+                    : t('documentNode.markdownShowPreview')
+                }
+              >
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="document-node__action document-node__action--secondary"
+                  data-testid="document-node-markdown-toggle"
+                  onPointerDown={event => {
+                    event.stopPropagation()
+                  }}
+                  onClick={event => {
+                    event.stopPropagation()
+                    onMarkdownPreviewChange(!markdownPreview)
+                  }}
+                  aria-pressed={markdownPreview}
+                >
+                  {markdownPreview
+                    ? t('documentNode.markdownSource')
+                    : t('documentNode.markdownPreview')}
+                </Button>
+              </Tooltip>
+            ) : null}
+
             {showsEditorActions ? (
               <button
                 type="button"
@@ -261,6 +303,8 @@ export function DocumentNodeChrome({
         onReloadFromDisk={onReloadFromDisk}
         saveError={saveError}
         content={content}
+        markdownPreview={markdownPreview === true}
+        onOpenLinkedDocument={onOpenLinkedDocument}
         onContentChange={onContentChange}
         onSaveShortcut={onSaveShortcut}
         onMediaError={onMediaError}

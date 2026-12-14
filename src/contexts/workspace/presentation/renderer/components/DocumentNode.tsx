@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import type { FileSystemStat } from '@shared/contracts/dto'
 import { useTranslation } from '@app/renderer/i18n'
 import { toErrorMessage } from '@app/renderer/shell/utils/format'
 import { DocumentNodeChrome } from './DocumentNodeChrome'
 import { createMediaObjectUrl } from './DocumentNode.media'
+import { isMarkdownDocumentUri } from './DocumentNode.markdown'
+import { DocumentMarkdownRendererContext } from './DocumentNode.markdownRenderer'
 import type { DocumentNodeUnsupportedKind, LoadedDocumentMediaSource } from './DocumentNode.shared'
 import {
   useDocumentNodeExternalRefresh,
@@ -38,8 +40,25 @@ export function DocumentNode({
   onClose,
   onResize,
   onInteractionStart,
+  onOpenLinkedDocument,
 }: DocumentNodeProps): JSX.Element {
   const { t } = useTranslation()
+  const hasMarkdownRenderer = useContext(DocumentMarkdownRendererContext) !== null
+  const isMarkdown = useMemo(
+    () => hasMarkdownRenderer && isMarkdownDocumentUri(uri),
+    [hasMarkdownRenderer, uri],
+  )
+  const [showsMarkdownSource, setShowsMarkdownSource] = useState(false)
+  const activeNavigation =
+    navigation?.uri === uri && navigation.mountId === mountId ? navigation : null
+  // A link to a specific line can only be honoured by the editor.
+  const navigationTargetsLine = activeNavigation?.line !== undefined
+  useEffect(() => {
+    if (navigationTargetsLine) {
+      setShowsMarkdownSource(true)
+    }
+  }, [navigationTargetsLine])
+  const markdownPreview = isMarkdown ? !showsMarkdownSource && !navigationTargetsLine : null
   const [content, setContent] = useState('')
   const [savedContent, setSavedContent] = useState('')
   const [isLoading, setIsLoading] = useState(true)
@@ -398,7 +417,12 @@ export function DocumentNode({
 
   return (
     <DocumentNodeChrome
-      navigation={navigation?.uri === uri && navigation.mountId === mountId ? navigation : null}
+      navigation={activeNavigation}
+      markdownPreview={markdownPreview}
+      onMarkdownPreviewChange={preview => {
+        setShowsMarkdownSource(!preview)
+      }}
+      onOpenLinkedDocument={onOpenLinkedDocument}
       onNavigationApplied={onNavigationApplied}
       title={title}
       uri={uri}

@@ -41,6 +41,13 @@ export function WorkspaceCanvasDocumentNodeType({
         void windowCommands.close(id)
       }}
       onResize={frame => windowCommands.resize(id, frame)}
+      onOpenLinkedDocument={linkedUri => {
+        void navigation?.openFileLink(id, {
+          uri: linkedUri,
+          mountId: mountId ?? null,
+          kind: 'file',
+        })
+      }}
       onInteractionStart={options => {
         if (options?.clearSelection === true) {
           window.setTimeout(() => {

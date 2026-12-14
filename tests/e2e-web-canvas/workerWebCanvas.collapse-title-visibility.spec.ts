@@ -40,7 +40,7 @@ test('restores window titles after persisted, interrupted, and push-away expansi
   await page.setViewportSize({ width: 1600, height: 1000 })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const workspacePath = await createWorkspaceDir('collapse-title-visibility')
-  const documentPath = `${workspacePath}/README.md`
+  const documentPath = `${workspacePath}/README.txt`
   await writeTextFile(documentPath, '# Visible document title\n')
   await writeAppState(page.request, () =>
     buildAppState({
@@ -59,7 +59,7 @@ test('restores window titles after persisted, interrupted, and push-away expansi
         },
         {
           id: 'title-document',
-          title: 'README.md',
+          title: 'README.txt',
           kind: 'document',
           position: { x: 460, y: 80 },
           width: 460,
@@ -123,7 +123,7 @@ test('restores window titles after persisted, interrupted, and push-away expansi
       const peerState = await readTitle(peerTitle)
       samples.push({ scenario, documentState, peerState })
       expect(documentState).toMatchObject({
-        text: 'README.md',
+        text: 'README.txt',
         visibility: 'visible',
         opacity: '1',
         runtimeVisibility: 'visible',

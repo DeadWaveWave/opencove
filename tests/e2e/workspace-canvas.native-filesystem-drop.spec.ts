@@ -74,7 +74,9 @@ test('native files and folders outside the project drop as compact references an
 
     await fileIcon.getByTestId('node-expand').click()
     const document = window.locator('.document-node').filter({ hasText: 'README.md' })
-    await expect(document.locator('.monaco-editor')).toContainText('Canvas files')
+    await expect(document.locator('[data-testid="document-node-markdown-preview"]')).toContainText(
+      'Canvas files',
+    )
     const expandedFile = await readLocatorClientRect(document)
     expect(expandedFile.width / viewport.zoom).toBeGreaterThan(128)
     await document.getByTestId('node-collapse').click()
@@ -131,7 +133,9 @@ test('native files and folders outside the project drop as compact references an
     await window.reload()
     await expect(compact).toHaveCount(2)
     await fileIcon.getByTestId('node-expand').click()
-    await expect(document.locator('.monaco-editor')).toContainText('Canvas files')
+    await expect(document.locator('[data-testid="document-node-markdown-preview"]')).toContainText(
+      'Canvas files',
+    )
   } finally {
     await electronApp.close()
     await project.cleanup()

@@ -421,7 +421,7 @@ test.describe('Worker web canvas sync resilience', () => {
 
   test('keeps closed document nodes closed after a sync refresh', async ({ page }) => {
     const workspacePath = await createWorkspaceDir('document-close-refresh')
-    const documentPath = `${workspacePath}/readme.md`
+    const documentPath = `${workspacePath}/readme.txt`
     await writeTextFile(documentPath, '# doc\n')
 
     await writeAppState(page.request, () =>
@@ -448,7 +448,7 @@ test.describe('Worker web canvas sync resilience', () => {
           },
           {
             id: 'doc-1',
-            title: 'readme.md',
+            title: 'readme.txt',
             kind: 'document',
             position: { x: 220, y: 160 },
             width: 420,
