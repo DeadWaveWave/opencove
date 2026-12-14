@@ -5,6 +5,8 @@ export interface DocumentMarkdownRendererProps {
   /** Maps a link to the id of a document that can be opened in place, or null. */
   resolveDocumentLink?: (href: string) => string | null
   onOpenDocument?: (id: string) => void
+  /** Rewrites a URL before it is used; `kind` is the attribute it is for (`href`, `src`). */
+  resolveUrl?: (url: string, kind: string) => string
 }
 
 export type DocumentMarkdownRenderer = ComponentType<DocumentMarkdownRendererProps>

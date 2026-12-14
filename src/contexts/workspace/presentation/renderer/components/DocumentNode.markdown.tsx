@@ -33,6 +33,15 @@ export function resolveMarkdownDocumentLink(documentUri: string, href: string): 
   }
 }
 
+/**
+ * A document on disk is not vetted content: it can come from a cloned repository or be written by
+ * an agent. Loading an image from it would tell a remote server that the file was opened, and
+ * could carry data out in the URL, so the preview loads no images and shows their alt text.
+ */
+export function resolveMarkdownDocumentUrl(url: string, kind: string): string {
+  return kind === 'src' ? '' : url
+}
+
 export function DocumentNodeMarkdownPreview({
   uri,
   content,
@@ -61,6 +70,7 @@ export function DocumentNodeMarkdownPreview({
       <MarkdownRenderer
         markdown={content}
         resolveDocumentLink={resolveDocumentLink}
+        resolveUrl={resolveMarkdownDocumentUrl}
         onOpenDocument={onOpenLinkedDocument}
       />
     </div>

@@ -123,6 +123,18 @@ describe('DocumentNode markdown preview', () => {
     expect(await screen.findByTestId('editor')).toBeVisible()
   })
 
+  it('loads no images from a document and shows their alt text instead', async () => {
+    mocks.readFileText.mockResolvedValue({
+      content:
+        '# Report\n\n![tracking pixel](https://example.com/p.png?d=secret)\n\n![local](./a.png)\n',
+    })
+    render(<DocumentNode {...props} />)
+    expect(await screen.findByRole('heading', { name: 'Report' })).toBeVisible()
+    expect(document.querySelector('[data-testid="document-node-markdown-preview"] img')).toBeNull()
+    expect(screen.getByText('tracking pixel')).toBeVisible()
+    expect(screen.getByText('local')).toBeVisible()
+  })
+
   it('opens markdown in the editor when no renderer is supplied', async () => {
     render(<BareDocumentNode {...props} />)
     expect(await screen.findByTestId('editor')).toBeVisible()
