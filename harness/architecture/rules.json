@@ -288,6 +288,17 @@
           "toPatterns": ["src/app/renderer/components/ui/Button.tsx"]
         },
         {
+          "fromPatterns": [
+            "src/contexts/workspace/presentation/renderer/components/DocumentNodeChrome.tsx"
+          ],
+          "reason": "The Preview / Source switch of a markdown document is a header control with a hint, and the UI markup ratchet requires the shared design-system Button and Tooltip for it. Both live in app/renderer, as do the shared components the baselined canvas views already import; only Button.tsx and Tooltip.tsx are opened, and only to this file.",
+          "toLayers": ["app-renderer"],
+          "toPatterns": [
+            "src/app/renderer/components/ui/Button.tsx",
+            "src/app/renderer/components/ui/Tooltip.tsx"
+          ]
+        },
+        {
           "fromPatterns": ["src/app/renderer/shell/hooks/useWorkspaceMountRepair.ts"],
           "reason": "Renderer composition hook that injects the workspace mount-repair application owner; the owner stays the single writer and the hook only wires it.",
           "toLayers": ["application"],

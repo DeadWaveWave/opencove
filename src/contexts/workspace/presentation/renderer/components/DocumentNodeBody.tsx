@@ -5,6 +5,7 @@ import { WindowPlate } from './shared/WindowPlate'
 import { DocumentNodeSystemOpen } from './DocumentNodeSystemOpen'
 import { DocumentNodeFilePlaceholder } from './DocumentNodeFilePlaceholder'
 import { DocumentNodeMonacoEditor } from './DocumentNode.monaco'
+import { DocumentNodeMarkdownPreview } from './DocumentNode.markdown'
 import type { DocumentNodeUnsupportedKind, LoadedDocumentMediaSource } from './DocumentNode.shared'
 
 export function DocumentNodeBody({
@@ -23,6 +24,8 @@ export function DocumentNodeBody({
   onReloadFromDisk,
   saveError,
   content,
+  markdownPreview = false,
+  onOpenLinkedDocument,
   onContentChange,
   onSaveShortcut,
   onMediaError,
@@ -40,16 +43,33 @@ export function DocumentNodeBody({
   onReloadFromDisk: () => void
   saveError: string | null
   content: string
+  markdownPreview?: boolean
+  onOpenLinkedDocument?: (uri: string) => void
   onContentChange: (next: string) => void
   onSaveShortcut: () => void
   onMediaError: () => void
 }): JSX.Element {
   const { t } = useTranslation()
   useEffect(() => {
-    if (!isLoading && !loadError && (mediaSource || unsupportedKind) && navigation?.uri === uri) {
+    // No editor mounts for these views, so nothing else acknowledges the navigation.
+    if (
+      !isLoading &&
+      !loadError &&
+      (mediaSource || unsupportedKind || markdownPreview) &&
+      navigation?.uri === uri
+    ) {
       onNavigationApplied?.(navigation.requestId)
     }
-  }, [isLoading, loadError, mediaSource, navigation, onNavigationApplied, unsupportedKind, uri])
+  }, [
+    isLoading,
+    loadError,
+    markdownPreview,
+    mediaSource,
+    navigation,
+    onNavigationApplied,
+    unsupportedKind,
+    uri,
+  ])
 
   return (
     <>
@@ -185,14 +205,22 @@ export function DocumentNodeBody({
                 event.stopPropagation()
               }}
             >
-              <DocumentNodeMonacoEditor
-                navigation={navigation}
-                onNavigationApplied={onNavigationApplied}
-                uri={uri}
-                content={content}
-                onContentChange={onContentChange}
-                onSaveShortcut={onSaveShortcut}
-              />
+              {markdownPreview ? (
+                <DocumentNodeMarkdownPreview
+                  uri={uri}
+                  content={content}
+                  onOpenLinkedDocument={onOpenLinkedDocument}
+                />
+              ) : (
+                <DocumentNodeMonacoEditor
+                  navigation={navigation}
+                  onNavigationApplied={onNavigationApplied}
+                  uri={uri}
+                  content={content}
+                  onContentChange={onContentChange}
+                  onSaveShortcut={onSaveShortcut}
+                />
+              )}
             </div>
           </>
         )}

@@ -12,7 +12,7 @@ export async function createDirtyDocumentFixture() {
     await mkdtemp(path.join(resolveE2ETmpDir(), 'opencove-compact-document-')),
   )
   await writeFile(
-    path.join(repo, 'README.md'),
+    path.join(repo, 'README.txt'),
     '# Glacier workspace\n\nA shared surface for parallel work.\n\n- Keep terminal sessions alive.\n- Review changes in an isolated worktree.\n- Keep documents and decisions together.\n',
   )
   return { repo, cleanup: () => removePathWithRetry(repo) }
@@ -84,12 +84,12 @@ export async function seedDirtyDocumentFixture(page: Page, fixture: { repo: stri
   seeded.workspaces.find(workspace => workspace.id === projectId)!.nodes = [
     {
       id: 'pixel-material-document',
-      title: 'README.md',
+      title: 'README.txt',
       kind: 'document',
       position: { x: 52, y: 392 },
       width: 420,
       height: 260,
-      task: { uri: toFileUri(path.join(fixture.repo, 'README.md')) },
+      task: { uri: toFileUri(path.join(fixture.repo, 'README.txt')) },
     },
   ]
   await resetWorkspaceState(page, seeded)

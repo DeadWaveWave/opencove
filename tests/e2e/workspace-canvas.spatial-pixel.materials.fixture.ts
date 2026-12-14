@@ -38,7 +38,7 @@ export async function createMaterialFixture() {
   const repo = path.join(directory, 'project')
   const worktree = path.join(repo, '.opencove', 'worktrees', 'review')
   await mkdir(repo, { recursive: true })
-  const documentPath = path.join(repo, 'README.md')
+  const documentPath = path.join(repo, 'README.txt')
   await writeFile(
     documentPath,
     '# Glacier workspace\n\nA shared surface for parallel work.\n\n- Keep terminal sessions alive.\n- Review changes in an isolated worktree.\n- Keep documents and decisions together.\n',
@@ -81,7 +81,7 @@ export async function createMaterialFixture() {
       terminal: 'Build terminal',
       agent: 'Review Agent',
       task: 'Release checklist',
-      document: 'README.md',
+      document: 'README.txt',
       note: 'Design notes',
       role: 'Code reviewer',
       website: 'Workspace handbook',

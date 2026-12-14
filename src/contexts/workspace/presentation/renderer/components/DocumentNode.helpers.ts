@@ -24,6 +24,7 @@ export interface DocumentNodeProps extends DocumentNavigationProps {
   onClose: () => void
   onResize: (frame: NodeFrame) => void
   onInteractionStart?: (options?: DocumentNodeInteractionOptions) => void
+  onOpenLinkedDocument?: (uri: string) => void
 }
 
 export interface DocumentNodeFilesystemApi {

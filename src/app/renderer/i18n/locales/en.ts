@@ -370,6 +370,10 @@ export const en = {
       'Reload to get the latest version, or overwrite the file with your edits.',
     reloadFromDisk: 'Reload',
     externalChangeSaveBlocked: 'This file changed on disk. Reload it or overwrite your edits.',
+    markdownPreview: 'Preview',
+    markdownSource: 'Source',
+    markdownShowPreview: 'Show rendered preview',
+    markdownShowSource: 'Show markdown source',
   },
   imageNode: {
     title: 'image',

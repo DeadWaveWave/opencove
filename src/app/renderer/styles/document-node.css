@@ -72,6 +72,11 @@
   color: var(--cove-text-muted);
 }
 
+.document-node__action.cove-button {
+  height: auto;
+  font-weight: 400;
+}
+
 .document-node__action:focus-visible,
 .document-node__close-prompt-action:focus-visible,
 .document-node__state-action:focus-visible {
@@ -161,6 +166,21 @@
 .document-node__interactive {
   flex: 1;
   min-height: 0;
+}
+
+.document-node__markdown {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--cove-spacing-4) var(--cove-spacing-5) var(--cove-spacing-6);
+  cursor: auto;
+}
+
+.document-node__markdown .plugin-readme {
+  max-width: 860px;
+  color: var(--cove-text);
+  line-height: 1.7;
 }
 
 .document-node__monaco-shell {

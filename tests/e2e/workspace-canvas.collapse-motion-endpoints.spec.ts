@@ -153,7 +153,7 @@ test('dirty Document disclosure hands its title back beside the unsaved indicato
     await expect(node.locator('.monaco-editor')).toBeVisible()
     await window.locator('.react-flow__controls-fitview').click()
     await window.emulateMedia({ reducedMotion: 'no-preference' })
-    const documentPath = path.join(fixture.repo, 'README.md')
+    const documentPath = path.join(fixture.repo, 'README.txt')
     const savedContent = await readFile(documentPath, 'utf8')
     // Endpoint measurements may take longer than the real 650ms autosave delay.
     // Preserve this test's dirty-state premise without racing or disabling autosave.

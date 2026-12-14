@@ -55,6 +55,15 @@ Document Node 持久化的是：
 - 非文本结果消费终端的 transient navigation intent，但不创建 Monaco 或暴露保存操作。
 - 不支持预览或解码失败时，只有 Electron 确认 HomeWorker 与来源 mount 都在本机，才显示显式的系统默认应用打开操作。Web、远程来源不允许打开客户端同名路径，Main 继续校验 approved path。
 
+## Markdown Preview
+
+`.md`、`.markdown`、`.mdown`、`.mkd` 文本文档默认以渲染后的预览打开：
+
+- 标题栏的 Preview / Source 按钮在渲染预览与 Monaco 源码之间切换；这个选择是 renderer-local 状态，不持久化，重新打开后回到预览。
+- 预览复用插件文档的 Markdown 渲染器（`PluginReadme`）。内容真相仍是文件文本，读取、自动保存、磁盘刷新与冲突规则不变。
+- 预览中指向其他文件的相对链接走与终端文件链接相同的文档导航入口，在画布上打开目标文件并保持同一 mount；外部链接交给浏览器，锚点链接留在当前文档。
+- 带行号的导航只能由编辑器执行，因此会直接切到源码视图；不带行号的导航由预览确认消费。
+
 ## Space Explorer Integration
 
 Space Explorer 是 Document Node 的主要入口：
