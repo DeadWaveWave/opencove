@@ -26,7 +26,10 @@ import { resolveSessionFilePath } from '../../../agent/infrastructure/watchers/S
 import { resolveDiscoveredSessionId } from './sessionStateWatcherDiscovery'
 import { shouldBroadcastOptimisticWorkingFromInteraction } from './sessionStateWatcherInteraction'
 import { resolveSessionStateWatcherRetryDelay } from './sessionStateWatcherShared'
-import { createSessionFileStateWatcher } from './sessionStateWatcherProvider'
+import {
+  createSessionFileStateWatcher,
+  resolveSessionStateObservationKind,
+} from './sessionStateWatcherProvider'
 import { SessionFileReadHistory } from './sessionFileReadHistory'
 
 const SESSION_STATE_WATCHER_LOCATE_TIMEOUT_MS = 1_500
@@ -257,7 +260,7 @@ export function createSessionStateWatcherController({
       stateWatcherResolvedResumeSessionIdBySession.set(sessionId, resolvedSessionId)
       broadcastSessionMetadataOnce(sessionId, resolvedSessionId)
 
-      if (input.provider === 'opencode') {
+      if (resolveSessionStateObservationKind(input.provider) === 'provider-api') {
         if (!input.opencodeBaseUrl) {
           reportIssue(`[opencove] state watcher missing opencode baseUrl for session ${sessionId}`)
           return
@@ -339,6 +342,13 @@ export function createSessionStateWatcherController({
         onError: handleWatcherError,
       })
 
+      if (!watcher) {
+        reportIssue(
+          `[opencove] state watcher has no session-file observer for ${input.provider} session ${sessionId}`,
+        )
+        return
+      }
+
       if (!isCurrent()) {
         watcher.dispose()
         return
@@ -357,6 +367,10 @@ export function createSessionStateWatcherController({
 
   const start = (input: SessionStateWatcherStartInput): void => {
     clearSessionStateWatcher(input.sessionId, { disposeStartInput: true })
+    if (resolveSessionStateObservationKind(input.provider) === 'none') {
+      // Nothing to discover or watch; never poll for a file that cannot exist.
+      return
+    }
     const ownedInput = { ...input, discovery: sessionDiscovery?.capture(input.sessionId) ?? null }
     stateWatcherStartInputBySession.set(input.sessionId, ownedInput)
     stateWatcherLastInteractionAtMsBySession.set(input.sessionId, input.startedAtMs)

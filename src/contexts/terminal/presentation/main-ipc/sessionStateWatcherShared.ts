@@ -1,5 +1,3 @@
-import type { AgentProviderId } from '../../../../shared/contracts/dto'
-
 const SESSION_STATE_WATCHER_RETRY_BASE_DELAY_MS = 250
 const SESSION_STATE_WATCHER_RETRY_MAX_DELAY_MS = 15_000
 
@@ -31,8 +29,4 @@ export function logSessionStateWatcherDiagnostics(
     details,
   })
   process.stdout.write(`[opencove-terminal-diagnostics] ${line}\n`)
-}
-
-export function isJsonlProvider(provider: AgentProviderId): boolean {
-  return provider === 'claude-code' || provider === 'codex'
 }

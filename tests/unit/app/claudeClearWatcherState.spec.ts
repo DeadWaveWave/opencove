@@ -9,9 +9,13 @@ import {
 import type { TerminalSessionStateEvent } from '../../../src/shared/contracts/dto'
 import { clearIngressFixture } from './claudeClearIngress.helpers'
 
-vi.mock('../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcherProvider', () => ({
-  createSessionFileStateWatcher: vi.fn(() => ({ start: vi.fn(), dispose: vi.fn() })),
-}))
+vi.mock(
+  '../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcherProvider',
+  async original => ({
+    ...(await original<object>()),
+    createSessionFileStateWatcher: vi.fn(() => ({ start: vi.fn(), dispose: vi.fn() })),
+  }),
+)
 const cleanups: (() => Promise<void>)[] = []
 afterEach(async () => {
   await Promise.all(cleanups.splice(0).map(close => close()))

@@ -39,41 +39,47 @@ async function findCodexResumeSessionId(
   })
 }
 
+type ResumeSessionLocator = (
+  cwd: string,
+  startedAtMs: number,
+  signal?: AbortSignal,
+) => Promise<string | null>
+
+/**
+ * Directory-and-time discovery of a provider's resume id. `null` means the provider's
+ * conversation identity never comes from discovery (a missing entry is a compile error).
+ */
+const RESUME_SESSION_LOCATORS: Readonly<Record<AgentProviderId, ResumeSessionLocator | null>> = {
+  // A directory and timestamp cannot identify which Claude invocation owns a transcript.
+  // Managed launches supply --session-id; SessionStart hooks identify terminal launches.
+  'claude-code': null,
+  codex: findCodexResumeSessionId,
+  opencode: async (cwd, startedAtMs, signal) =>
+    await findOpenCodeResumeSessionId(cwd, startedAtMs, signal),
+  gemini: async (cwd, startedAtMs) => await findGeminiResumeSessionId(cwd, startedAtMs),
+  pi: async (cwd, startedAtMs) => await findPiResumeSessionId(cwd, startedAtMs),
+  kimi: async (cwd, startedAtMs) => await findKimiResumeSessionId(cwd, startedAtMs),
+}
+
 async function tryFindResumeSessionId(
-  provider: AgentProviderId,
+  locator: ResumeSessionLocator,
   cwd: string,
   startedAtMs: number,
   signal?: AbortSignal,
 ): Promise<string | null> {
   signal?.throwIfAborted()
-  if (provider === 'codex') {
-    return await findCodexResumeSessionId(cwd, startedAtMs, signal)
-  }
-
-  if (provider === 'opencode') {
-    return await findOpenCodeResumeSessionId(cwd, startedAtMs, signal)
-  }
-
-  if (provider === 'pi') {
-    return await findPiResumeSessionId(cwd, startedAtMs)
-  }
-
-  if (provider === 'kimi') {
-    return await findKimiResumeSessionId(cwd, startedAtMs)
-  }
-
-  return await findGeminiResumeSessionId(cwd, startedAtMs)
+  return await locator(cwd, startedAtMs, signal)
 }
 
 async function pollResumeSessionId(
-  provider: AgentProviderId,
+  locator: ResumeSessionLocator,
   cwd: string,
   startedAtMs: number,
   deadline: number,
   signal?: AbortSignal,
 ): Promise<string | null> {
   signal?.throwIfAborted()
-  const detected = await tryFindResumeSessionId(provider, cwd, startedAtMs, signal)
+  const detected = await tryFindResumeSessionId(locator, cwd, startedAtMs, signal)
   signal?.throwIfAborted()
   if (detected) {
     return detected
@@ -84,7 +90,7 @@ async function pollResumeSessionId(
   }
 
   await waitForSessionReadRetry(POLL_INTERVAL_MS, signal)
-  return await pollResumeSessionId(provider, cwd, startedAtMs, deadline, signal)
+  return await pollResumeSessionId(locator, cwd, startedAtMs, deadline, signal)
 }
 
 export async function locateAgentResumeSessionId({
@@ -95,18 +101,17 @@ export async function locateAgentResumeSessionId({
   signal,
 }: LocateAgentResumeSessionInput): Promise<string | null> {
   signal?.throwIfAborted()
-  // A directory and timestamp cannot identify which Claude invocation owns a transcript.
-  // Managed launches supply --session-id; SessionStart hooks identify terminal launches.
-  if (provider === 'claude-code') {
+  const locator = RESUME_SESSION_LOCATORS[provider]
+  if (!locator) {
     return null
   }
 
   if (timeoutMs <= 0) {
-    const detected = await tryFindResumeSessionId(provider, cwd, startedAtMs, signal)
+    const detected = await tryFindResumeSessionId(locator, cwd, startedAtMs, signal)
     signal?.throwIfAborted()
     return detected
   }
 
   const deadline = Date.now() + timeoutMs
-  return await pollResumeSessionId(provider, cwd, startedAtMs, deadline, signal)
+  return await pollResumeSessionId(locator, cwd, startedAtMs, deadline, signal)
 }

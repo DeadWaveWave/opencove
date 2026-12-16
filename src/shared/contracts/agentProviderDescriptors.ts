@@ -13,6 +13,11 @@ export interface AgentProviderCapabilities {
   readonly experimental: boolean
   /** The terminal reports this provider's activity through the launch shim. */
   readonly terminalActivityShim: boolean
+  /**
+   * A launch with an initial prompt starts as `working` before any observation arrives. `false`
+   * starts as `standby` and waits for an authoritative observation instead of claiming work.
+   */
+  readonly promptLaunchAssumesWorking: boolean
 }
 
 export interface AgentProviderStaticDescriptor {
@@ -50,6 +55,7 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       runtimeObservation: 'jsonl',
       experimental: false,
       terminalActivityShim: true,
+      promptLaunchAssumesWorking: true,
     },
   },
   codex: {
@@ -68,6 +74,7 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       runtimeObservation: 'jsonl',
       experimental: false,
       terminalActivityShim: true,
+      promptLaunchAssumesWorking: true,
     },
   },
   opencode: {
@@ -86,6 +93,7 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       runtimeObservation: 'provider-api',
       experimental: false,
       terminalActivityShim: false,
+      promptLaunchAssumesWorking: true,
     },
   },
   gemini: {
@@ -104,6 +112,7 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       runtimeObservation: 'none',
       experimental: false,
       terminalActivityShim: false,
+      promptLaunchAssumesWorking: true,
     },
   },
   pi: {
@@ -122,6 +131,7 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       runtimeObservation: 'jsonl',
       experimental: false,
       terminalActivityShim: true,
+      promptLaunchAssumesWorking: false,
     },
   },
   kimi: {
@@ -140,6 +150,7 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       runtimeObservation: 'jsonl',
       experimental: false,
       terminalActivityShim: false,
+      promptLaunchAssumesWorking: false,
     },
   },
 } as const satisfies Readonly<Record<AgentProviderId, AgentProviderStaticDescriptor>>
