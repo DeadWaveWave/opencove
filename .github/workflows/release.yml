@@ -127,10 +127,46 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: ${{ matrix.build_command }}
 
+      # The macOS builds carry an ad-hoc signature (build.mac.identity "-"), not a Developer ID.
+      # electron-builder 26.15 stopped adding it on its own when no identity is found; 0.6.0 then
+      # shipped an arm64 app whose main binary had only the linker's signature and whose bundle
+      # was never sealed, and Gatekeeper called the download damaged. The smoke below cannot see
+      # that: a build that was never downloaded has no quarantine attribute, so Gatekeeper never
+      # checks it and the kernel runs the linker-signed binary. This checks the app inside each
+      # shipped archive (zip and DMG): the signature verifies and seals the bundle's resources.
+      - name: Verify macOS app signatures
+        if: startsWith(matrix.artifact_name, 'macos-')
+        shell: bash
+        run: |
+          set -euo pipefail
+          verify() {
+            codesign --verify --deep --strict --verbose=2 "$1"
+            details="$(codesign --display --verbose=2 "$1" 2>&1)"
+            printf '%s\n' "$details"
+            if ! grep -q '^Sealed Resources version=' <<<"$details"; then
+              echo "::error::$2: the app bundle is not sealed (no Sealed Resources in its signature)"
+              exit 1
+            fi
+          }
+          zip="$(find dist -maxdepth 1 -name 'OpenCove-*-mac-*.zip' -print -quit)"
+          dmg="$(find dist -maxdepth 1 -name 'OpenCove-*-mac-*.dmg' -print -quit)"
+          test -n "$zip" || { echo "::error::No macOS zip in dist"; exit 1; }
+          test -n "$dmg" || { echo "::error::No macOS DMG in dist"; exit 1; }
+          extract="$RUNNER_TEMP/opencove-signature-zip"
+          rm -rf "$extract"
+          mkdir -p "$extract"
+          ditto -x -k "$zip" "$extract"
+          verify "$extract/OpenCove.app" "$zip"
+          mount="$RUNNER_TEMP/opencove-signature-dmg"
+          mkdir -p "$mount"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg" >/dev/null
+          trap 'hdiutil detach "$mount" -force >/dev/null || true' EXIT
+          verify "$mount/OpenCove.app" "$dmg"
+
       # Launches the app as it ships (Windows: the NSIS installer, installed silently) and proves
       # the window renders, a terminal runs (node-pty), data survives a restart (better-sqlite3)
       # and the bundled CLI answers. Linux also opens a profile written by the previous release.
-      # The builds are unsigned; this makes no claim about signing or notarization.
+      # It makes no claim about signing or notarization; the step above checks the macOS seal.
       - name: Smoke packaged desktop app (Linux)
         if: matrix.artifact_name == 'linux'
         timeout-minutes: 10
