@@ -78,6 +78,7 @@ describe('computeHydratedCliPath', () => {
       'C:\\Users\\tester\\AppData\\Roaming\\npm',
       'C:\\Users\\tester\\AppData\\Local\\pnpm',
       'C:\\Users\\tester\\AppData\\Local\\Volta\\bin',
+      'C:\\Users\\tester\\AppData\\Local\\agy\\bin',
       'C:\\Users\\tester\\scoop\\shims',
     ])
     expect(path.split(';')).not.toContain('/Users/tester/.npm-global/bin')
@@ -129,6 +130,7 @@ describe('buildAdditionalPathSegments', () => {
       'C:\\Windows\\System32\\OpenSSH',
       'C:\\Users\\tester\\AppData\\Roaming\\npm',
       'C:\\Users\\tester\\AppData\\Local\\Volta\\bin',
+      'C:\\Users\\tester\\AppData\\Local\\agy\\bin',
       'C:\\Users\\tester\\scoop\\shims',
       'C:\\ProgramData\\scoop\\shims',
       'C:\\ProgramData\\chocolatey\\bin',

@@ -87,9 +87,12 @@ export function buildAdditionalPathSegments(
     appendJoinedPathSegment(segments, env.APPDATA, 'npm')
     appendJoinedPathSegment(segments, env.LOCALAPPDATA, 'pnpm')
     appendJoinedPathSegment(segments, env.LOCALAPPDATA, 'Volta', 'bin')
+    // The Antigravity CLI installer (install.ps1) puts agy.exe here.
+    appendJoinedPathSegment(segments, env.LOCALAPPDATA, 'agy', 'bin')
     appendJoinedPathSegment(segments, homeDir, 'AppData', 'Roaming', 'npm')
     appendJoinedPathSegment(segments, homeDir, 'AppData', 'Local', 'pnpm')
     appendJoinedPathSegment(segments, homeDir, 'AppData', 'Local', 'Volta', 'bin')
+    appendJoinedPathSegment(segments, homeDir, 'AppData', 'Local', 'agy', 'bin')
     appendJoinedPathSegment(segments, homeDir, 'scoop', 'shims')
     appendJoinedPathSegment(segments, env.SCOOP, 'shims')
     appendJoinedPathSegment(segments, env.ProgramData, 'scoop', 'shims')

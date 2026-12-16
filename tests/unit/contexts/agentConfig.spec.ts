@@ -49,6 +49,7 @@ describe('agent settings normalization', () => {
       'opencode',
       'pi',
       'kimi',
+      'antigravity',
     ])
   })
 

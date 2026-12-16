@@ -68,6 +68,16 @@ const PROVIDER_MARKS: Record<AgentProvider, ProviderMark> = {
       { d: 'M108 29.5A6.5 6.5 0 1 1 95 29.5A6.5 6.5 0 1 1 108 29.5Z' },
     ],
   },
+  // No one-colour vector mark is published. This is the arch agy itself draws at sign-in, traced
+  // from its half-block terminal art (12 by 10 cells, centred on a 12-cell square).
+  antigravity: {
+    viewBox: '1 1 12 12',
+    paths: [
+      {
+        d: 'M6 2h2v1h-2zM5 3h4v1h-4zM4 4h6v1h-6zM4 5h6v1h-6zM3 6h8v1h-8zM3 7h3v1h-3zM8 7h3v1h-3zM3 8h2v1h-2zM9 8h2v1h-2zM2 9h3v1h-3zM9 9h3v1h-3zM2 10h2v1h-2zM10 10h2v1h-2zM1 11h2v1h-2zM11 11h2v1h-2z',
+      },
+    ],
+  },
 }
 
 export function hasAgentProviderMark(provider: string): provider is AgentProvider {

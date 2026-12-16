@@ -22,6 +22,7 @@ describe('session state observation table', () => {
       gemini: 'session-file',
       pi: 'session-file',
       kimi: 'session-file',
+      antigravity: 'program-status',
     })
   })
 

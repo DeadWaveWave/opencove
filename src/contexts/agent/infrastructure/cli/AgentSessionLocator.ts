@@ -59,6 +59,9 @@ const RESUME_SESSION_LOCATORS: Readonly<Record<AgentProviderId, ResumeSessionLoc
   gemini: async (cwd, startedAtMs) => await findGeminiResumeSessionId(cwd, startedAtMs),
   pi: async (cwd, startedAtMs) => await findPiResumeSessionId(cwd, startedAtMs),
   kimi: async (cwd, startedAtMs) => await findKimiResumeSessionId(cwd, startedAtMs),
+  // agy reports its conversation id itself (title command); a directory scan cannot tell which
+  // agy window owns a conversation.
+  antigravity: null,
 }
 
 async function tryFindResumeSessionId(

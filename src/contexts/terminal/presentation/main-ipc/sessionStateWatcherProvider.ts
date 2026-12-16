@@ -106,6 +106,8 @@ const SESSION_STATE_OBSERVATION: Readonly<Record<AgentProviderId, SessionStateOb
         onError: options.onError,
       }),
   },
+  // agy pushes every transition on its own PTY when launched with AGY_CLI_OSC7501=on.
+  antigravity: { kind: 'program-status', app: 'antigravity' },
 }
 
 export function resolveSessionStateObservationKind(

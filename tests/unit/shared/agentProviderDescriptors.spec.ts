@@ -29,6 +29,7 @@ describe('agent provider descriptors', () => {
       gemini: 'none',
       pi: 'none',
       kimi: 'none',
+      antigravity: 'none',
     })
     expect(AGENT_PROVIDER_IDS.filter(tracksClaudeConversations)).toEqual(['claude-code'])
     expect(tracksClaudeConversations(null)).toBe(false)

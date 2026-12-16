@@ -62,6 +62,9 @@ for (const provider of createBuiltinAgentProviderContributions({
           )
         } else if (id === 'kimi') {
           expect(args.slice(-2)).toEqual(['--prompt', prompt])
+        } else if (id === 'antigravity') {
+          // Go's flag package takes an attached value verbatim, whatever it starts with.
+          expect(args.at(-1)).toBe(`--prompt-interactive=${prompt}`)
         } else {
           expect(args.at(-1)).toBe(prompt)
           if (id === 'codex' || id === 'claude-code') {
@@ -131,7 +134,7 @@ it('covers every registered built-in provider', () => {
   ).toEqual([...AGENT_PROVIDER_IDS].sort())
 })
 
-for (const id of ['opencode', 'gemini'] as const) {
+for (const id of ['opencode', 'gemini', 'antigravity'] as const) {
   it.each(['--continue', '--approve', '--dangerously-skip-permissions', '-p'])(
     `${id} keeps the sibling model value %j literal`,
     async model => {

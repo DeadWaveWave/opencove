@@ -11,6 +11,7 @@ import type { WorkerTopologyStore } from '../../src/app/main/controlSurface/topo
 import { createManagedAgentLaunchPlan } from '../../src/contexts/agent/application/use-cases/createManagedAgentLaunchPlan'
 import { ClaudeCodeAgentProviderContribution } from '../../src/contexts/agent/infrastructure/providers/claude-code/ClaudeCodeAgentProviderContribution'
 import { CodexAgentProviderContribution } from '../../src/contexts/agent/infrastructure/providers/codex/CodexAgentProviderContribution'
+import { AntigravityAgentProviderContribution } from '../../src/contexts/agent/infrastructure/providers/antigravity/AntigravityAgentProviderContribution'
 import { KimiAgentProviderContribution } from '../../src/contexts/agent/infrastructure/providers/kimi/KimiAgentProviderContribution'
 import { PiAgentProviderContribution } from '../../src/contexts/agent/infrastructure/providers/pi/PiAgentProviderContribution'
 import type { AgentProviderId } from '../../src/shared/contracts/dto'
@@ -22,6 +23,10 @@ const globalConfigRelativePaths = [
   ['.pi', 'agent', 'settings.json'],
   ['.kimi-code', 'config.toml'],
   ['.kimi-code', 'tui.toml'],
+  // agy: the user's settings, its global hooks, and workspace hooks (the workspace is HOME here).
+  ['.gemini', 'antigravity-cli', 'settings.json'],
+  ['.gemini', 'config', 'hooks.json'],
+  ['.agents', 'hooks.json'],
 ] as const
 
 afterEach(() => {
@@ -142,6 +147,21 @@ describe('ephemeral Agent Provider launch', () => {
         launchArtifacts: kimi.artifacts,
       })
 
+      const antigravity = await createManagedAgentLaunchPlan(
+        new AntigravityAgentProviderContribution(),
+        launchCommand('antigravity'),
+      )
+      expect(antigravity.plan).toMatchObject({ command: 'agy' })
+      const antigravitySession = await runtime.spawnSession({
+        cwd: testHome,
+        cols: 80,
+        rows: 24,
+        command: antigravity.plan.command,
+        args: [...antigravity.plan.args],
+        env: { ...antigravity.plan.env },
+        launchArtifacts: antigravity.artifacts,
+      })
+
       const after = await Promise.all(globalConfigPaths.map(async path => await readFile(path)))
       expect(after).toEqual(before)
 
@@ -149,12 +169,14 @@ describe('ephemeral Agent Provider launch', () => {
       emitExit?.({ sessionId: codexSession.sessionId, exitCode: 0 })
       emitExit?.({ sessionId: piSession.sessionId, exitCode: 0 })
       emitExit?.({ sessionId: kimiSession.sessionId, exitCode: 0 })
+      emitExit?.({ sessionId: antigravitySession.sessionId, exitCode: 0 })
       await vi.waitFor(async () => {
         await expect(access(settingsPath)).rejects.toMatchObject({ code: 'ENOENT' })
         expect(claude.artifacts.isDisposed).toBe(true)
         expect(codex.artifacts.isDisposed).toBe(true)
         expect(pi.artifacts.isDisposed).toBe(true)
         expect(kimi.artifacts.isDisposed).toBe(true)
+        expect(antigravity.artifacts.isDisposed).toBe(true)
       })
     } finally {
       runtime.dispose()

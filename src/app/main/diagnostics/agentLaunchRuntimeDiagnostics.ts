@@ -19,6 +19,7 @@ const VALUE_ARG_FLAGS = new Set([
   '--sandbox',
 ])
 const SENSITIVE_VALUE_ARG_FLAGS = new Set([
+  '--conversation',
   '--prompt',
   '--prompt-interactive',
   '--resume',

@@ -359,6 +359,8 @@ const AGENT_MODEL_LISTERS: Readonly<Record<AgentProviderId, AgentModelLister>> =
   gemini: listGeminiModels,
   pi: listNoModels,
   kimi: listNoModels,
+  // `agy models` needs a signed-in account; the model is chosen in agy or typed as a custom one.
+  antigravity: listNoModels,
 }
 
 export async function listAgentModels(

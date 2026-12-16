@@ -6,6 +6,7 @@ import type {
   AgentProviderContribution,
   AgentProviderDescriptor,
 } from '../../../application/ports/AgentProviderContribution'
+import { AntigravityAgentProviderContribution } from '../antigravity/AntigravityAgentProviderContribution'
 import { ClaudeCodeAgentProviderContribution } from '../claude-code/ClaudeCodeAgentProviderContribution'
 import { CodexAgentProviderContribution } from '../codex/CodexAgentProviderContribution'
 import type { CodexSessionFileDiscovery } from '../../cli/CodexSessionFileDiscovery'
@@ -72,6 +73,7 @@ export function createBuiltinAgentProviderContributions(
       }),
     ],
     ['kimi', new KimiAgentProviderContribution()],
+    ['antigravity', new AntigravityAgentProviderContribution()],
   ])
   const generic = new Map<AgentProviderId, AgentProviderContribution>(
     genericDescriptors.map(entry => [
