@@ -7,6 +7,7 @@ import type {
   AgentProviderDescriptor,
 } from '../../../application/ports/AgentProviderContribution'
 import { AntigravityAgentProviderContribution } from '../antigravity/AntigravityAgentProviderContribution'
+import { AntigravityGlobalHookInstaller } from '../antigravity/AntigravityGlobalHookInstaller'
 import { ClaudeCodeAgentProviderContribution } from '../claude-code/ClaudeCodeAgentProviderContribution'
 import { CodexAgentProviderContribution } from '../codex/CodexAgentProviderContribution'
 import type { CodexSessionFileDiscovery } from '../../cli/CodexSessionFileDiscovery'
@@ -33,6 +34,25 @@ export interface BuiltinAgentProviderCatalogOptions {
   readonly codexSessionDiscovery?: CodexSessionFileDiscovery
   /** Resident primer for providers without a hook channel (OpenCode, Gemini). */
   readonly residentPrimer?: ResidentPrimerSource
+  /**
+   * Where agy's global SessionStart hook script lives. Only the Worker composition root passes it;
+   * without it agy launches get no canvas guidance and `~/.gemini/config/hooks.json` is never touched.
+   */
+  readonly antigravityGlobalHookDirectory?: string
+}
+
+function createAntigravityGlobalHook(
+  options: BuiltinAgentProviderCatalogOptions,
+): AntigravityGlobalHookInstaller | undefined {
+  const scriptDirectory = options.antigravityGlobalHookDirectory
+  if (!scriptDirectory || !options.runtimeExecutable) {
+    return undefined
+  }
+  return new AntigravityGlobalHookInstaller({
+    scriptDirectory,
+    runtimeExecutable: options.runtimeExecutable,
+    platform: options.runtimePlatform ?? process.platform,
+  })
 }
 
 const genericDescriptors = [
@@ -78,6 +98,7 @@ export function createBuiltinAgentProviderContributions(
       new AntigravityAgentProviderContribution({
         artifactRoot: options.artifactRoot,
         channel: options.channels?.antigravity,
+        globalHook: createAntigravityGlobalHook(options),
         runtimeExecutable: options.runtimeExecutable,
         runtimePlatform: options.runtimePlatform,
       }),

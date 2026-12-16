@@ -156,7 +156,11 @@ describe('Antigravity conversation binding', () => {
 
   async function createProvider(
     channel: AgentHookChannel,
-    options: { userSettings?: string; artifactRoot?: string } = {},
+    options: {
+      userSettings?: string
+      artifactRoot?: string
+      globalHook?: { ensure: () => Promise<'installed' | 'declined' | 'unsupported' | 'error'> }
+    } = {},
   ) {
     const root = await mkdtemp(join(tmpdir(), 'opencove-agy-binding-'))
     cleanups.push(async () => await rm(root, { recursive: true, force: true }))
@@ -170,6 +174,7 @@ describe('Antigravity conversation binding', () => {
       runtimeExecutable: '/opt/OpenCove/opencove',
       runtimePlatform: 'linux',
       userSettingsPath,
+      globalHook: options.globalHook,
     })
   }
 
@@ -241,6 +246,44 @@ describe('Antigravity conversation binding', () => {
     expect(reservation.dispose).toHaveBeenCalled()
     expect(plan).toMatchObject({ env: PROGRAM_STATUS_ENV, hookInstallState: 'error' })
     expect(plan.args).toEqual(['--prompt-interactive=Explain the change'])
+  })
+
+  describe('resident canvas guidance', () => {
+    const residentContext = { nodeId: 'node-agy-1' }
+
+    it.each([
+      ['installed', residentContext],
+      ['declined', 'none'],
+      ['unsupported', 'none'],
+      ['error', 'none'],
+    ] as const)(
+      'reserves the launch with the canvas identity only when the global hook is %s',
+      async (state, reserved) => {
+        const { channel } = fakeChannel()
+        const ensure = vi.fn(async () => state)
+        const provider = await createProvider(channel, { globalHook: { ensure } })
+
+        await provider.launcher.createLaunchPlan(launchCommand({ residentContext }))
+
+        expect(ensure).toHaveBeenCalledTimes(1)
+        expect(channel.reserveSpawn).toHaveBeenCalledWith(
+          expect.objectContaining({ residentContext: reserved }),
+        )
+      },
+    )
+
+    it('does not touch the global hook for a launch without guidance', async () => {
+      const { channel } = fakeChannel()
+      const ensure = vi.fn(async () => 'installed' as const)
+      const provider = await createProvider(channel, { globalHook: { ensure } })
+
+      await provider.launcher.createLaunchPlan(launchCommand({ residentContext: 'none' }))
+
+      expect(ensure).not.toHaveBeenCalled()
+      expect(channel.reserveSpawn).toHaveBeenCalledWith(
+        expect.objectContaining({ residentContext: 'none' }),
+      )
+    })
   })
 
   describe('a user-typed agy in a terminal', () => {

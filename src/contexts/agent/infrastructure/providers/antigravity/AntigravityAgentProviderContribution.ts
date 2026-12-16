@@ -21,6 +21,7 @@ import {
   TerminalCliAgentProviderContribution,
   type TerminalCliAgentProviderOptions,
 } from '../terminal-cli/TerminalCliContribution'
+import type { AntigravityGlobalHookInstaller } from './AntigravityGlobalHookInstaller'
 import { resolveAntigravityInvocationArguments } from './AntigravityInvocationArguments'
 import { antigravityTitleRelaySource } from './AntigravityTitleRelay'
 
@@ -51,6 +52,8 @@ export interface AntigravityAgentProviderOptions {
   readonly runtimePlatform?: NodeJS.Platform
   /** The user's agy settings, read (never written) for their own title command. */
   readonly userSettingsPath?: string
+  /** Keeps agy's global SessionStart hook, which delivers the resident primer. */
+  readonly globalHook?: Pick<AntigravityGlobalHookInstaller, 'ensure'>
 }
 
 export class AntigravityAgentProviderContribution extends TerminalCliAgentProviderContribution {
@@ -150,9 +153,16 @@ export class AntigravityAgentProviderContribution extends TerminalCliAgentProvid
     if (!channel || !artifactRoot) {
       return withoutBinding('not_installed')
     }
+    // The primer reaches agy only through its global SessionStart hook; without a current entry
+    // the launch is reserved without a resident context and the hook, if any, gets no reply.
+    const wantsPrimer = command.residentContext !== undefined && command.residentContext !== 'none'
+    const primerHook = wantsPrimer
+      ? ((await this.options.globalHook?.ensure()) ?? 'unsupported')
+      : 'unsupported'
     const reservation = await channel.reserveSpawn({
       environment: command.environment,
       isInvocationCurrent: command.isInvocationCurrent,
+      residentContext: primerHook === 'installed' ? command.residentContext : 'none',
     })
     if (!reservation.usesHook) {
       return withoutBinding(reservation.installState)

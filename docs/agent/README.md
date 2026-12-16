@@ -143,8 +143,8 @@ Standby; `clear` changes nothing. The host never writes a reply.
 The conversation binding comes from agy's `title` command, the one hook agy runs from settings it
 accepts for a single launch. Each launch writes a private `settings.json` holding only
 `{"title":{"type":"command","command":…}}` and passes it as `--settings=<file>`; agy applies it to
-that session and never saves it. No user, global (`~/.gemini/config/hooks.json`) or workspace
-(`<ws>/.agents/hooks.json`) file is written. agy runs the command through `sh -c` with the session
+that session and never saves it. No workspace (`<ws>/.agents/hooks.json`) file is written; the one
+global entry is described under canvas guidance below. agy runs the command through `sh -c` with the session
 JSON on stdin. The relay posts only `conversation_id` and `cwd` to the token-authenticated loopback
 `POST /hooks/antigravity`, then runs the user's own `title` command from
 `~/.gemini/antigravity-cli/settings.json` (unless it is disabled) and prints its first line, or
@@ -163,13 +163,35 @@ session, read the way agy reads its arguments. Subcommands (`login`, `update`, `
 OpenCove's and would replace it, and the shim cannot remove it: that session keeps run state but
 stays unbound.
 
-Known limits: a conversation started inside agy (`/new`) does not rebind the window; no resident
-canvas guidance is delivered; on native Windows agy runs the title command through `cmd /c`, which
-is not yet verified; WSL profiles run agy untouched apart from the OSC 7501 switch.
+Canvas guidance (the resident primer) reaches agy through a SessionStart hook, because agy reads
+hooks only from `~/.gemini/config/hooks.json` and `<workspace>/.agents/hooks.json` and the per-launch
+`--settings` file ignores them. When a launch is eligible for the primer, the Worker makes sure the
+global file holds one entry named `opencove-canvas-guidance`:
+`{"SessionStart":[{"type":"command","command":…,"timeout":5}]}`. The command does nothing unless
+`OPENCOVE_ANTIGRAVITY_HOOK_TOKEN` is set, so an agy started outside OpenCove prints `{}` and is
+untouched. Inside an OpenCove launch it runs a private script (under the app's `runtime/antigravity-hook`)
+that posts `conversationId` and `cwd` as a `SessionStart` envelope to `POST /hooks/antigravity`; the
+Worker replies with the primer for that launch's canvas identity, and the script prints
+`{"injectSteps":[{"systemMessage":{"systemMessage":<primer>}}]}`. Any failure prints `{}` and exits
+0, and agy itself ignores hook failures. The SessionStart envelope also binds the conversation, as
+the title relay does, so whichever arrives first binds.
+
+The file is edited only through a re-read, compare and rename, keeping other hooks, the file's mode
+and a symlinked file's target. An unreadable, oversized or non-object file is left untouched and that
+launch gets no primer. Setting `"enabled": false` on the entry opts out: OpenCove never re-enables
+or rewrites it, and launches then get no primer. Native Windows gets no entry. Removing OpenCove
+leaves the inert entry behind; delete it from the file by hand.
+
+Known limits: a conversation started inside agy (`/new`) does not rebind the window; whether agy
+passes its environment to hooks, fires SessionStart again on `/new`, `/clear` or resume, and shows
+the injected system message to the model has been read from agy's documentation, not run against a
+signed-in agy; on native Windows agy runs the title command through `cmd /c`, which is not yet
+verified; WSL profiles run agy untouched apart from the OSC 7501 switch.
 
 Validation: `antigravityAgentProviderContribution.spec.ts`, `antigravityInvocationArguments.spec.ts`
 (against the Go `flag` port in `tests/fixtures/provider-argv/goFlag.mjs`),
-`antigravityTitleRelay.posix.spec.ts`, `terminalAgentShim.antigravity.posix.spec.ts`,
+`antigravityTitleRelay.posix.spec.ts`, `antigravitySessionStartHook.posix.spec.ts`,
+`antigravityGlobalHookInstaller.spec.ts`, `terminalAgentShim.antigravity.posix.spec.ts`,
 `programStatusOsc7501.spec.ts` and `workspace-canvas.agent-status-watcher.antigravity.spec.ts`,
 which drives a stub that writes OSC 7501. None of them runs a real, signed-in agy.
 
@@ -199,7 +221,10 @@ kill, spawn failure, or Worker shutdown. Payloads are size-bounded and runtime v
 can emit a state observation.
 
 The provider contribution injects private per-launch configuration and relay files; it does not
-install new hooks into user-level settings. Existing unrelated user hooks remain provider-owned.
+install new hooks into user-level settings. The one exception is Antigravity, which reads hooks from
+no per-launch source: its single token-gated SessionStart entry in `~/.gemini/config/hooks.json` is
+inert outside an OpenCove launch and can be disabled by the user (see the Antigravity section).
+Existing unrelated user hooks remain provider-owned.
 Launch artifacts are disposed with the session, and restored sessions generate fresh artifacts and
 credentials. Existing live CLI processes retain their original injected configuration until relaunched.
 An unavailable receiver or unsupported provider hook configuration fails open to the session-file detector.
@@ -328,8 +353,9 @@ terminals. Cwd-only launches, delegated remote identities, WSL profiles, Codex s
 reuse, notify-only integration and Windows Codex file-observation mode receive no primer.
 Delivery always fails open: an unavailable Worker, a slow or failed settings read (250 ms
 budget), an invalid reply or an artifact error launches the agent exactly as without the primer.
-The primer is never part of the user-visible initial prompt, and nothing is written to user or
-project configuration or to `AGENTS.md`, `GEMINI.md` or `CLAUDE.md`.
+The primer is never part of the user-visible initial prompt, and nothing is written to project
+configuration or to `AGENTS.md`, `GEMINI.md` or `CLAUDE.md`. User configuration is untouched except
+for Antigravity's single token-gated entry in `~/.gemini/config/hooks.json`, which holds no primer.
 
 | Provider | Mechanism | When | Verified by | Test |
 | --- | --- | --- | --- | --- |
@@ -338,17 +364,17 @@ project configuration or to `AGENTS.md`, `GEMINI.md` or `CLAUDE.md`.
 | Pi | The private `-e` status extension embeds the primer and returns `{ systemPrompt: event.systemPrompt + primer }` from `before_agent_start` | every turn (Pi applies a returned system prompt to that turn only, chained across extensions) | [Pi extension docs](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/extensions.md) | `piAgentStatusExtension.spec.ts`, `piAgentHookInjection.spec.ts` |
 | OpenCode | `OPENCODE_CONFIG_CONTENT={"instructions":["<private file>"]}`; skipped when the launch already sets that variable | launch | [config precedence](https://opencode.ai/docs/config/), [instructions are combined across config documents](https://opencode.ai/docs/rules/) | `residentPrimerDelivery.spec.ts` |
 | Gemini CLI | `GEMINI_CLI_SYSTEM_DEFAULTS_PATH` points at a private settings file with one SessionStart command hook that prints the primer as `hookSpecificOutput.additionalContext`; POSIX only; skipped when the variable is set or a real system-defaults file exists | every SessionStart (startup, resume, clear) | [configuration](https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/configuration.md), [hooks reference](https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/reference.md), hook arrays concatenate across layers (`settingsSchema.ts`) | `residentPrimerDelivery.spec.ts` |
-| Antigravity CLI (`agy`) | none | — | the per-launch `--settings` file carries only the `title` relay that binds the conversation; no primer is added | `antigravityAgentProviderContribution.spec.ts` (settings file holds `title` only) |
+| Antigravity CLI (`agy`) | One token-gated SessionStart entry in `~/.gemini/config/hooks.json`; its script asks `POST /hooks/antigravity` for the primer and prints `injectSteps[].systemMessage`; POSIX only; none when the user disabled the entry or the file cannot be read | each SessionStart (documented as once per new conversation; repeats on `/new`, `/clear` and resume not verified) | [hooks](https://antigravity.google/docs/hooks/); not run against a signed-in agy | `antigravitySessionStartHook.posix.spec.ts`, `antigravityGlobalHookInstaller.spec.ts`, `antigravityAgentProviderContribution.spec.ts` |
 | Kimi Code | none | — | no per-launch mechanism: hooks only in `~/.kimi-code/config.toml` or plugins, `--agent-file` replaces the main agent and excludes resume, `KIMI_CODE_HOME` replaces the whole home ([hooks](https://moonshotai.github.io/kimi-code/en/customization/hooks.html), [CLI](https://moonshotai.github.io/kimi-code/en/reference/kimi-command.html)) | `residentPrimerDelivery.spec.ts` (unchanged launch) |
 
 `claude`, `codex`, `pi` and `agy` typed into a canvas terminal are adopted by the PATH shim;
 the first three receive the primer for that terminal's canvas identity through the same planners,
-and `agy` gets the same launch material as an Agent window (run state and conversation binding,
-no primer). Typed `opencode`, `gemini` and `kimi` are not adopted and receive nothing. Claude and Codex receive the primer
+and `agy` gets the same launch material as an Agent window (run state, conversation binding and
+the token that enables the global SessionStart entry). Typed `opencode`, `gemini` and `kimi` are not adopted and receive nothing. Claude and Codex receive the primer
 again when the provider resets context on clear, resume or compaction; Pi re-applies it every
-turn; OpenCode reads it at startup; Gemini receives it on each SessionStart.
+turn; OpenCode reads it at startup; Gemini and agy receive it on each SessionStart.
 
-Still uncovered: Kimi Code; Antigravity CLI; typed `opencode`, `gemini` and `kimi`; Gemini on native Windows; Gemini
+Still uncovered: Kimi Code; Antigravity CLI on native Windows; typed `opencode`, `gemini` and `kimi`; Gemini on native Windows; Gemini
 releases older than its hooks support (behaviour with the private layer not verified); and agents
 whose identity is delegated from a remote Worker. The bundled guide is not installed as a native
 Claude Code skill.

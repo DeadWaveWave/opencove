@@ -1,7 +1,7 @@
 import { createWorkerParentShutdown } from '../../shared/runtime/workerParentShutdown'
 import { createPiHookChannel } from '../main/controlSurface/agentHook/piHookChannel'
 import { createAntigravityHookChannel } from '../main/controlSurface/agentHook/antigravityHookChannel'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { registerControlSurfaceHttpServer } from '../main/controlSurface/controlSurfaceHttpServer'
 import {
@@ -206,6 +206,11 @@ async function main(): Promise<void> {
       codexSessionDiscovery,
       runtimeExecutable: process.execPath,
       runtimePlatform: process.platform,
+      antigravityGlobalHookDirectory:
+        // Tests run with the developer's HOME unless they opt in with an isolated one.
+        process.env.NODE_ENV !== 'test' || process.env.OPENCOVE_TEST_ANTIGRAVITY_GLOBAL_HOOK === '1'
+          ? join(userDataPath, 'runtime', 'antigravity-hook')
+          : undefined,
       // Every hook channel receives the same Worker setting resolver from the activity runtime.
       residentPrimer: async residentContext =>
         (await claudeHookChannel.resolveResidentPrimer?.(residentContext)) ?? null,
