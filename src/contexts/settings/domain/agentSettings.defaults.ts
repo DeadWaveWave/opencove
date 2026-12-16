@@ -43,6 +43,7 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
     gemini: false,
     pi: false,
     kimi: false,
+    antigravity: false,
   },
   customModelByProvider: {
     'claude-code': '',
@@ -51,6 +52,7 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
     gemini: '',
     pi: '',
     kimi: '',
+    antigravity: '',
   },
   customModelOptionsByProvider: {
     'claude-code': [],
@@ -59,6 +61,7 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
     gemini: [],
     pi: [],
     kimi: [],
+    antigravity: [],
   },
   taskTitleProvider: 'default',
   taskTitleModel: '',

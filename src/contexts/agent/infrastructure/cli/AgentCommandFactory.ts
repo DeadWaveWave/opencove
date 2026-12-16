@@ -2,7 +2,7 @@ import { assertProviderInitialPrompt } from '../../domain/providerInitialPromptP
 import type { AgentLaunchMode, AgentProviderId } from '@shared/contracts/dto'
 import type { CommandFileArgument } from '../../../../shared/types/commandFileArgument'
 
-export type BuiltinAgentCommandProviderId = Exclude<AgentProviderId, 'pi' | 'kimi'>
+export type BuiltinAgentCommandProviderId = Exclude<AgentProviderId, 'pi' | 'kimi' | 'antigravity'>
 
 interface OpenCodeServerBinding {
   hostname: string
@@ -37,6 +37,7 @@ export function resolveAgentCliCommand(provider: AgentProviderId): string {
     gemini: 'gemini',
     pi: 'pi',
     kimi: 'kimi',
+    antigravity: 'agy',
   }
   return commands[provider]
 }

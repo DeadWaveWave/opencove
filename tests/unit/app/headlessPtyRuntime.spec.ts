@@ -20,6 +20,7 @@ describe('headless PTY runtime', () => {
     try {
       const watcherStart = vi.fn()
       const watcherNoteInteraction = vi.fn()
+      const watcherNoteOutput = vi.fn()
       const watcherDisposeSession = vi.fn()
       const watcherDispose = vi.fn()
 
@@ -42,6 +43,7 @@ describe('headless PTY runtime', () => {
           return {
             start: watcherStart,
             noteInteraction: watcherNoteInteraction,
+            noteOutput: watcherNoteOutput,
             disposeSession: watcherDisposeSession,
             dispose: watcherDispose,
           }
@@ -174,6 +176,8 @@ describe('headless PTY runtime', () => {
       runtime.dispose()
 
       expect(observedData).toEqual([{ sessionId: 'session-1', data: 'hello from worker\n' }])
+      // The state watcher reads the same visible output the renderer receives.
+      expect(watcherNoteOutput).toHaveBeenCalledWith('session-1', 'hello from worker\n')
       expect(observedState).toEqual([
         {
           sessionId: 'session-2',
@@ -278,6 +282,7 @@ describe('headless PTY runtime', () => {
       createSessionStateWatcherController: vi.fn(() => ({
         start: vi.fn(),
         noteInteraction: vi.fn(),
+        noteOutput: vi.fn(),
         disposeSession: vi.fn(),
         dispose: vi.fn(),
       })),
@@ -419,6 +424,7 @@ describe('headless PTY runtime', () => {
     const createSessionStateWatcherController = vi.fn(() => ({
       start: vi.fn(),
       noteInteraction: vi.fn(),
+      noteOutput: vi.fn(),
       disposeSession: vi.fn(),
       dispose: vi.fn(),
     }))

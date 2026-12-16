@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Agents: the Antigravity CLI (`agy`) is a new, experimental agent provider. Its window shows when agy is working, waiting for you or idle, from the status agy reports in its own output, and is bound to its conversation, so Resume and restart reopen the same one. An `agy` typed into a canvas terminal is picked up the same way. On macOS and Linux agy also receives OpenCove's canvas guidance: OpenCove adds one hook named `opencove-canvas-guidance` to `~/.gemini/config/hooks.json`, which does nothing outside an agy started by OpenCove. Set `"enabled": false` on it to turn the guidance off; OpenCove will not turn it back on. A conversation started inside agy with `/new` does not move the window's binding.
+
 ### Fixed
 
 - macOS: the Apple Silicon download is signed as a whole again, so macOS no longer says the app is damaged. 0.6.0 and nightlies since 2 December shipped with only part of the app signed. The release build now checks the app's signature in every macOS download before publishing. (#953)

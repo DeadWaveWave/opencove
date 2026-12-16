@@ -12,6 +12,7 @@ export const DEFAULT_AGENT_EXECUTABLE_PATH_OVERRIDE_BY_PROVIDER: AgentExecutable
     gemini: '',
     pi: '',
     kimi: '',
+    antigravity: '',
   }
 
 export function normalizeAgentExecutablePathOverrideByProvider(

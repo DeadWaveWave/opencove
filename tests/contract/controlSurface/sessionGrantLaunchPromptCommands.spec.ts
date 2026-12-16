@@ -74,6 +74,7 @@ const inputs = {
   pi: ['! printenv X', '!! printenv X', '/settings change policy'],
   kimi: ['/yolo on'],
   gemini: ['! printenv X', '/approvals change policy'],
+  antigravity: ['! printenv X', '/permissions change policy'],
 }
 for (const route of routes) {
   for (const provider of AGENT_PROVIDER_IDS) {

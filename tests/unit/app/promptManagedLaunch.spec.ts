@@ -11,6 +11,7 @@ vi.mock('../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatche
   createSessionStateWatcherController: () => ({
     start() {},
     noteInteraction() {},
+    noteOutput() {},
     disposeSession() {},
     dispose() {},
   }),

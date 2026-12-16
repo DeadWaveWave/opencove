@@ -31,5 +31,9 @@ export function resolveTerminalProviderHintFromCommand(command: string): AgentPr
     return executableName
   }
 
+  if (executableName === 'agy') {
+    return 'antigravity'
+  }
+
   return null
 }

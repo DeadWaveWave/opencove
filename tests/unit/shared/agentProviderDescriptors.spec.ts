@@ -29,6 +29,7 @@ describe('agent provider descriptors', () => {
       gemini: 'none',
       pi: 'none',
       kimi: 'none',
+      antigravity: 'none',
     })
     expect(AGENT_PROVIDER_IDS.filter(tracksClaudeConversations)).toEqual(['claude-code'])
     expect(tracksClaudeConversations(null)).toBe(false)
@@ -46,7 +47,7 @@ describe('agent provider descriptors', () => {
 
   it('derives the terminal activity shim set from the capability', () => {
     const shim = AGENT_PROVIDER_IDS.filter(id => isTerminalAgentShimProvider(id))
-    expect(shim).toEqual(['claude-code', 'codex', 'pi'])
+    expect(shim).toEqual(['claude-code', 'codex', 'pi', 'antigravity'])
     for (const value of ['constructor', 'Codex', '', null, 3]) {
       expect(isTerminalAgentShimProvider(value)).toBe(false)
     }

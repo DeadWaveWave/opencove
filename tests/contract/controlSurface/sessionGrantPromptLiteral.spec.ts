@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest'
 import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto'
+import { isSelectableAgentProvider } from '../../../src/shared/contracts/agentProviderSelection'
+import { resolveAgentCliCommand } from '../../../src/contexts/agent/infrastructure/cli/AgentCommandFactory'
 import { createPromptWorker, cwd, rootUri } from './sessionGrantPromptLiteral.testUtils'
 
 const remote = vi.hoisted(() => vi.fn())
@@ -105,13 +107,13 @@ for (const route of ['direct', 'mount', 'node', 'mounted-node', 'remote', 'remot
             expect(home.spawn).not.toHaveBeenCalled()
           }
           const args = worker.spawn.mock.calls[0][0].args
-          // Gemini is legacy-only: new launches deliberately resolve it to the default provider.
-          const selected = provider === 'gemini' ? 'codex' : provider
-          expect(worker.spawn.mock.calls[0][0].command).toBe(
-            selected === 'claude-code' ? 'claude' : selected,
-          )
+          // A provider outside the selectable set (legacy Gemini) resolves to the default provider.
+          const selected = isSelectableAgentProvider(provider) ? provider : 'codex'
+          expect(worker.spawn.mock.calls[0][0].command).toBe(resolveAgentCliCommand(selected))
           if (selected === 'opencode' && prompt.startsWith('-')) {
             expect(args).toContain(`--prompt=${prompt}`)
+          } else if (selected === 'antigravity') {
+            expect(args.at(-1)).toBe(`--prompt-interactive=${prompt}`)
           } else if (selected === 'kimi') {
             expect(args.slice(-2)).toEqual(['--prompt', prompt])
           } else {
@@ -123,9 +125,11 @@ for (const route of ['direct', 'mount', 'node', 'mounted-node', 'remote', 'remot
           const optionArgs =
             selected === 'kimi'
               ? args.slice(0, -2)
-              : selected === 'claude-code' || selected === 'codex'
-                ? args.slice(0, args.indexOf('--') < 0 ? -1 : args.indexOf('--'))
-                : args
+              : selected === 'antigravity'
+                ? args.slice(0, -1)
+                : selected === 'claude-code' || selected === 'codex'
+                  ? args.slice(0, args.indexOf('--') < 0 ? -1 : args.indexOf('--'))
+                  : args
           expect(optionArgs).not.toContain('--resume')
           expect(optionArgs).not.toContain('--continue')
           expect(optionArgs).not.toContain('--approve')

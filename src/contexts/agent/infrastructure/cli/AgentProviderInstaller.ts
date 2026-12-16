@@ -29,6 +29,8 @@ const AGENT_PROVIDER_NPM_PACKAGES: Record<AgentProviderId, string | null> = {
   gemini: '@google/gemini-cli',
   pi: '@earendil-works/pi-coding-agent',
   kimi: null,
+  // agy ships as a native binary with its own installer; OpenCove does not run it.
+  antigravity: null,
 }
 
 interface CommandOutput {

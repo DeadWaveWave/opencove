@@ -114,3 +114,48 @@ it.each([
     terminal.release()
   },
 )
+
+it('observes a terminal-typed agy only while its invocation runs', async () => {
+  const registry = new TerminalAgentInvocationRegistry({ now: () => 300 })
+  const invoke = vi.fn(async () => undefined)
+  const owner = createTerminalAgentWatcherOwner({ invoke })
+  let workspaces = [createTerminalAgentWorkspace('codex')]
+  workspaces[0].nodes[0].data.agentOverlay = null
+  workspaces[0].nodes[0].data.terminalAgentBinding = null
+  const unsubscribe = registry.onMetadata(event => {
+    workspaces = updateWorkspacesWithTerminalAgentActivityMetadata({
+      workspaces,
+      event: event as never,
+    }).nextWorkspaces
+    owner.sync(workspaces)
+  })
+  const terminal = registry.reserve({ sourceId: 'terminal-shim' })
+  terminal.bind('pty-1')
+  const invocation = terminal.beginInvocation({
+    provider: 'antigravity',
+    invocationId: 'invocation-agy',
+    launchMode: 'new',
+  })!
+
+  // The Worker's state watcher reads OSC 7501 from this terminal for antigravity.
+  await vi.waitFor(() =>
+    expect(invoke).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'session.attachAgentStateWatcher',
+        payload: expect.objectContaining({ sessionId: 'pty-1', provider: 'antigravity' }),
+      }),
+    ),
+  )
+  terminal.complete({ invocationId: 'invocation-agy', generation: invocation.generation })
+  await vi.waitFor(() =>
+    expect(invoke).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        id: 'session.detachAgentStateWatcher',
+        payload: { sessionId: 'pty-1' },
+      }),
+    ),
+  )
+  unsubscribe()
+  owner.dispose()
+  terminal.release()
+})

@@ -175,7 +175,7 @@ describe.skipIf(process.platform === 'win32')('terminal Agent POSIX shim', () =>
     },
   )
 
-  it.each(['claude', 'pi'])(
+  it.each(['claude', 'pi', 'agy'])(
     'survives bash rc PATH replacement and preserves %s binary, args, and exit code',
     async command => {
       const root = await mkdtemp(join(tmpdir(), 'opencove-terminal-shim-'))

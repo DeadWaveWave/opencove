@@ -50,13 +50,15 @@ describe('built-in Agent Provider catalog', () => {
       'gemini',
       'pi',
       'kimi',
+      'antigravity',
     ])
 
     const registry = new AgentProviderRegistry(contributions)
     expect(registry.require('claude-code')).toBe(contributions[0])
     expect(registry.require('pi').descriptor.launch.executable).toBe('pi')
     expect(registry.require('kimi').descriptor.launch.executable).toBe('kimi')
-    expect(registry.listDescriptors()).toHaveLength(6)
+    expect(registry.require('antigravity').descriptor.launch.executable).toBe('agy')
+    expect(registry.listDescriptors()).toHaveLength(7)
   })
 
   it('throws immediately when the union has no formal or generic entry', () => {

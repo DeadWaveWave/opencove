@@ -2,6 +2,7 @@
 import { createTestAgentLaunchArtifactRoot } from '../../support/agentLaunchArtifactRoot'
 import { expect, it } from 'vitest'
 import { parseClaude } from '../../fixtures/provider-argv/claudeParser.mjs'
+import { parseGoFlags } from '../../fixtures/provider-argv/goFlag.mjs'
 import { parseArgs } from '../../fixtures/provider-argv/pi.mjs'
 import { parsePackageCommand } from '../../fixtures/provider-argv/piPackage.mjs'
 import { parseCodex, parseStringOptions } from '../../fixtures/provider-argv/stringOptions.mjs'
@@ -76,6 +77,12 @@ for (const provider of createBuiltinAgentProviderContributions({
           expect(parsed.fileArgs).toEqual([])
           expect(parsed.unknownFlags.size).toBe(0)
           expect(parsed.model).toBe(model ?? undefined)
+        } else if (id === 'antigravity') {
+          const parsed = parseGoFlags(args)
+          expect(parsed.values['--prompt-interactive']).toBe(prompt)
+          expect(parsed.values['--model']).toBe(model ?? undefined)
+          expect(parsed.positionals).toEqual([])
+          expect(parsed.command).toBeUndefined()
         } else if (id === 'codex') {
           expect(parseCodex(args)).toMatchObject({
             prompt,
@@ -109,6 +116,15 @@ it('negative controls independently expose delimiter, collision and raw-argv pro
   expect(() => parseStringOptions('gemini', ['--prompt-interactive', '--model=other'])).toThrow()
   expect(parseStringOptions('kimi', ['--prompt', '--model=other']).values['--prompt']).toBe(
     '--model=other',
+  )
+  expect(parseGoFlags(['update']).command).toBe('update')
+  expect(parseGoFlags(['--', 'update']).command).toBe('update')
+  expect(parseGoFlags(['--model=x', 'login']).command).toBe('login')
+  expect(() => parseGoFlags(['--help'])).toThrow('help requested')
+  expect(() => parseGoFlags(['--approve'])).toThrow('flag provided but not defined')
+  expect(() => parseGoFlags(['---prompt-interactive=x'])).toThrow('bad flag syntax')
+  expect(parseGoFlags(['--prompt-interactive', '--help']).values['--prompt-interactive']).toBe(
+    '--help',
   )
 })
 

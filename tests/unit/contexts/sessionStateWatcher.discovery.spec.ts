@@ -4,9 +4,13 @@ import { createSessionStateWatcherController } from '../../../src/contexts/termi
 import { createSessionFileStateWatcher } from '../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcherProvider'
 import { resolveSessionFilePath } from '../../../src/contexts/agent/infrastructure/watchers/SessionFileResolver'
 
-vi.mock('../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcherProvider', () => ({
-  createSessionFileStateWatcher: vi.fn(() => ({ start: vi.fn(), dispose: vi.fn() })),
-}))
+vi.mock(
+  '../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcherProvider',
+  async original => ({
+    ...(await original<object>()),
+    createSessionFileStateWatcher: vi.fn(() => ({ start: vi.fn(), dispose: vi.fn() })),
+  }),
+)
 vi.mock('../../../src/contexts/agent/infrastructure/watchers/SessionFileResolver', () => ({
   resolveSessionFilePath: vi.fn(),
 }))

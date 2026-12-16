@@ -22,6 +22,7 @@ describe('agent provider preference', () => {
       'opencode',
       'claude-code',
       'kimi',
+      'antigravity',
     ])
     expect(normalizeAgentSettings(settings)).toEqual(settings)
     expect(normalizeSelectableAgentProviderOrder(settings.agentProviderOrder)[0]).toBe('pi')
@@ -56,7 +57,15 @@ describe('agent provider preference', () => {
     expect(onChange).toHaveBeenCalledWith({
       ...settings,
       defaultProvider: 'kimi',
-      agentProviderOrder: ['kimi', 'gemini', 'pi', 'codex', 'claude-code', 'opencode'],
+      agentProviderOrder: [
+        'kimi',
+        'gemini',
+        'pi',
+        'codex',
+        'claude-code',
+        'opencode',
+        'antigravity',
+      ],
     })
     expect(settings.defaultProvider).toBe('codex')
   })

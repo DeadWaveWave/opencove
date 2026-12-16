@@ -3,6 +3,7 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promise
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createAntigravityHookChannel } from '../../src/app/main/controlSurface/agentHook/antigravityHookChannel'
 import { createClaudeHookChannel } from '../../src/app/main/controlSurface/agentHook/claudeHookChannel'
 import { createCodexHookChannel } from '../../src/app/main/controlSurface/agentHook/codexHookChannel'
 import type { ControlSurfacePtyRuntime } from '../../src/app/main/controlSurface/handlers/sessionPtyRuntime'
@@ -11,6 +12,7 @@ import type { WorkerTopologyStore } from '../../src/app/main/controlSurface/topo
 import { createManagedAgentLaunchPlan } from '../../src/contexts/agent/application/use-cases/createManagedAgentLaunchPlan'
 import { ClaudeCodeAgentProviderContribution } from '../../src/contexts/agent/infrastructure/providers/claude-code/ClaudeCodeAgentProviderContribution'
 import { CodexAgentProviderContribution } from '../../src/contexts/agent/infrastructure/providers/codex/CodexAgentProviderContribution'
+import { AntigravityAgentProviderContribution } from '../../src/contexts/agent/infrastructure/providers/antigravity/AntigravityAgentProviderContribution'
 import { KimiAgentProviderContribution } from '../../src/contexts/agent/infrastructure/providers/kimi/KimiAgentProviderContribution'
 import { PiAgentProviderContribution } from '../../src/contexts/agent/infrastructure/providers/pi/PiAgentProviderContribution'
 import type { AgentProviderId } from '../../src/shared/contracts/dto'
@@ -22,6 +24,10 @@ const globalConfigRelativePaths = [
   ['.pi', 'agent', 'settings.json'],
   ['.kimi-code', 'config.toml'],
   ['.kimi-code', 'tui.toml'],
+  // agy: the user's settings, its global hooks, and workspace hooks (the workspace is HOME here).
+  ['.gemini', 'antigravity-cli', 'settings.json'],
+  ['.gemini', 'config', 'hooks.json'],
+  ['.agents', 'hooks.json'],
 ] as const
 
 afterEach(() => {
@@ -48,6 +54,7 @@ describe('ephemeral Agent Provider launch', () => {
 
     const claudeChannel = createClaudeHookChannel({})
     const codexChannel = createCodexHookChannel({})
+    const antigravityChannel = createAntigravityHookChannel()
     let emitExit: ((event: { sessionId: string; exitCode: number }) => void) | null = null
     let nextSessionId = 0
     const localRuntime = {
@@ -142,6 +149,29 @@ describe('ephemeral Agent Provider launch', () => {
         launchArtifacts: kimi.artifacts,
       })
 
+      const antigravity = await createManagedAgentLaunchPlan(
+        new AntigravityAgentProviderContribution({
+          artifactRoot: createTestAgentLaunchArtifactRoot(),
+          channel: antigravityChannel,
+          runtimeExecutable: '/runtime/node',
+          runtimePlatform: 'linux',
+        }),
+        launchCommand('antigravity'),
+      )
+      expect(antigravity.plan).toMatchObject({ command: 'agy' })
+      const antigravitySettingsPath = antigravity.plan.args[0]!.replace(/^--settings=/u, '')
+      await expect(access(antigravitySettingsPath)).resolves.toBeUndefined()
+      const antigravitySession = await runtime.spawnSession({
+        cwd: testHome,
+        cols: 80,
+        rows: 24,
+        command: antigravity.plan.command,
+        args: [...antigravity.plan.args],
+        env: { ...antigravity.plan.env },
+        launchArtifacts: antigravity.artifacts,
+      })
+      antigravity.plan.onStarted?.(antigravitySession.sessionId)
+
       const after = await Promise.all(globalConfigPaths.map(async path => await readFile(path)))
       expect(after).toEqual(before)
 
@@ -149,16 +179,23 @@ describe('ephemeral Agent Provider launch', () => {
       emitExit?.({ sessionId: codexSession.sessionId, exitCode: 0 })
       emitExit?.({ sessionId: piSession.sessionId, exitCode: 0 })
       emitExit?.({ sessionId: kimiSession.sessionId, exitCode: 0 })
+      emitExit?.({ sessionId: antigravitySession.sessionId, exitCode: 0 })
       await vi.waitFor(async () => {
         await expect(access(settingsPath)).rejects.toMatchObject({ code: 'ENOENT' })
         expect(claude.artifacts.isDisposed).toBe(true)
         expect(codex.artifacts.isDisposed).toBe(true)
         expect(pi.artifacts.isDisposed).toBe(true)
         expect(kimi.artifacts.isDisposed).toBe(true)
+        expect(antigravity.artifacts.isDisposed).toBe(true)
+        await expect(access(antigravitySettingsPath)).rejects.toMatchObject({ code: 'ENOENT' })
       })
     } finally {
       runtime.dispose()
-      await Promise.all([claudeChannel.dispose(), codexChannel.dispose()])
+      await Promise.all([
+        claudeChannel.dispose(),
+        codexChannel.dispose(),
+        antigravityChannel.dispose(),
+      ])
       await rm(testHome, { recursive: true, force: true })
     }
   })

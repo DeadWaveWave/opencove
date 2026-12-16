@@ -10,6 +10,7 @@ export const AGENT_PROVIDER_IDS = [
   'gemini',
   'pi',
   'kimi',
+  'antigravity',
 ] as const
 export type AgentProviderId = (typeof AGENT_PROVIDER_IDS)[number]
 

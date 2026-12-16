@@ -39,6 +39,7 @@ describe('agent provider selection compatibility', () => {
       'opencode',
       'pi',
       'kimi',
+      'antigravity',
     ])
     expect(normalizeSelectableAgentProviderOrder(settings.agentProviderOrder)).toEqual([
       'claude-code',
@@ -46,6 +47,7 @@ describe('agent provider selection compatibility', () => {
       'opencode',
       'pi',
       'kimi',
+      'antigravity',
     ])
     expect(
       mergeSelectableAgentProviderOrder(settings.agentProviderOrder, [
@@ -53,7 +55,7 @@ describe('agent provider selection compatibility', () => {
         'claude-code',
         'codex',
       ]),
-    ).toEqual(['gemini', 'opencode', 'claude-code', 'codex', 'pi', 'kimi'])
+    ).toEqual(['gemini', 'opencode', 'claude-code', 'codex', 'pi', 'kimi', 'antigravity'])
     expect(settings.defaultProvider).toBe('gemini')
     expect(settings.agentProviderOrder[0]).toBe('gemini')
   })
@@ -66,7 +68,15 @@ describe('agent provider selection compatibility', () => {
       }),
     ).toMatchObject({
       defaultProvider: DEFAULT_AGENT_SETTINGS.defaultProvider,
-      agentProviderOrder: ['codex', 'kimi', 'claude-code', 'opencode', 'gemini', 'pi'],
+      agentProviderOrder: [
+        'codex',
+        'kimi',
+        'claude-code',
+        'opencode',
+        'gemini',
+        'pi',
+        'antigravity',
+      ],
     })
   })
 })
@@ -102,6 +112,7 @@ describe('normalizeAgentSettings', () => {
       gemini: '',
       pi: '',
       kimi: '',
+      antigravity: '',
     })
   })
 
@@ -352,6 +363,7 @@ describe('normalizeAgentSettings', () => {
       gemini: '',
       pi: '',
       kimi: '',
+      antigravity: '',
     })
   })
 

@@ -95,7 +95,7 @@ const output = await host.terminals.read({ nodeId: terminal.node.id });
   timestamps atomically with the agent node. Failed launches leave the task untouched; omitted
   IDs preserve existing behavior. Creation preserves session history and the caller's prompt.
   Supported provider IDs are `claude-code`, `codex`, `opencode`, `gemini`, `pi`,
-  and `kimi` (availability depends on the target Worker).
+  `kimi` and `antigravity` (availability depends on the target Worker).
   Optional `agentFullAccess` must be boolean. An explicit true or false overrides Settings for
   this agent and is saved on its node for relaunch, resume and restart recovery. Omission follows
   the current Settings value. Settings are never changed; `nodes.update` cannot change this choice.
