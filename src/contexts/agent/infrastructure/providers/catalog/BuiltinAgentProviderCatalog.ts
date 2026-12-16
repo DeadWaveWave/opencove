@@ -73,7 +73,15 @@ export function createBuiltinAgentProviderContributions(
       }),
     ],
     ['kimi', new KimiAgentProviderContribution()],
-    ['antigravity', new AntigravityAgentProviderContribution()],
+    [
+      'antigravity',
+      new AntigravityAgentProviderContribution({
+        artifactRoot: options.artifactRoot,
+        channel: options.channels?.antigravity,
+        runtimeExecutable: options.runtimeExecutable,
+        runtimePlatform: options.runtimePlatform,
+      }),
+    ],
   ])
   const generic = new Map<AgentProviderId, AgentProviderContribution>(
     genericDescriptors.map(entry => [

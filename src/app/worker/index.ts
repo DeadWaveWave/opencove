@@ -1,5 +1,6 @@
 import { createWorkerParentShutdown } from '../../shared/runtime/workerParentShutdown'
 import { createPiHookChannel } from '../main/controlSurface/agentHook/piHookChannel'
+import { createAntigravityHookChannel } from '../main/controlSurface/agentHook/antigravityHookChannel'
 import { resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { registerControlSurfaceHttpServer } from '../main/controlSurface/controlSurfaceHttpServer'
@@ -188,8 +189,10 @@ async function main(): Promise<void> {
       : {}),
   })
   const piHookChannel = createPiHookChannel()
+  const antigravityHookChannel = createAntigravityHookChannel()
   const agentHookChannels = {
     pi: piHookChannel,
+    antigravity: antigravityHookChannel,
     'claude-code': claudeHookChannel,
     codex: codexHookChannel,
   }
@@ -254,7 +257,7 @@ async function main(): Promise<void> {
       : () => {
           void disposeAndExit(0)
         },
-    agentHookChannels: [claudeHookChannel, codexHookChannel, piHookChannel],
+    agentHookChannels: [claudeHookChannel, codexHookChannel, piHookChannel, antigravityHookChannel],
     agentProviderRegistry,
   }
   const startServer = async () => {
