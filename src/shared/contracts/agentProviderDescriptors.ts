@@ -169,7 +169,7 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       worktreeNameSuggestion: false,
       runtimeObservation: 'program-status',
       experimental: true,
-      terminalActivityShim: false,
+      terminalActivityShim: true,
       promptLaunchAssumesWorking: false,
     },
   },

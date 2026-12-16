@@ -243,6 +243,48 @@ describe('Antigravity conversation binding', () => {
     expect(plan.args).toEqual(['--prompt-interactive=Explain the change'])
   })
 
+  describe('a user-typed agy in a terminal', () => {
+    async function prepareTyped(args: readonly string[]) {
+      const { channel, reservation } = fakeChannel()
+      const artifacts = new AgentLaunchArtifactScope()
+      cleanups.push(async () => await artifacts.dispose())
+      const provider = await createProvider(channel)
+      const plan = await provider.hookInjection.prepareHookInjection({
+        arguments: args,
+        artifacts,
+        environment: {},
+        workspaceDirectory: '/work',
+      })
+      return { channel, plan, reservation }
+    }
+
+    it('adopts an interactive session with the same settings file as a managed launch', async () => {
+      const { plan, reservation } = await prepareTyped(['--model', 'm', '-c'])
+
+      expect(plan.args).toHaveLength(1)
+      expect(plan.args[0]).toMatch(/^--settings=.*settings\.json$/u)
+      expect(plan.env).toEqual({ ...PROGRAM_STATUS_ENV, ...reservation.env })
+      expect(plan.onStarted).toBe(reservation.commit)
+    })
+
+    it.each([[['login']], [['-p', 'hi']], [['--hub']], [['--help']], [['--bogus']]])(
+      'runs %j exactly as typed',
+      async args => {
+        const { channel, plan } = await prepareTyped(args)
+
+        expect(channel.reserveSpawn).not.toHaveBeenCalled()
+        expect(plan).toEqual({ args: [], env: {}, hookInstallState: 'skipped' })
+      },
+    )
+
+    it("keeps run state but no binding when the user's own settings would replace ours", async () => {
+      const { channel, plan } = await prepareTyped(['--settings', '{"theme":"dark"}'])
+
+      expect(channel.reserveSpawn).not.toHaveBeenCalled()
+      expect(plan).toEqual({ args: [], env: PROGRAM_STATUS_ENV, hookInstallState: 'skipped' })
+    })
+  })
+
   it.each([
     ['missing', undefined, null],
     ['not JSON', '{', null],

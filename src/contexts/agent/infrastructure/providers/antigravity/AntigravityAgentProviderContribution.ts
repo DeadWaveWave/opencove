@@ -21,6 +21,7 @@ import {
   TerminalCliAgentProviderContribution,
   type TerminalCliAgentProviderOptions,
 } from '../terminal-cli/TerminalCliContribution'
+import { resolveAntigravityInvocationArguments } from './AntigravityInvocationArguments'
 import { antigravityTitleRelaySource } from './AntigravityTitleRelay'
 
 const antigravityLaunch = {
@@ -61,7 +62,21 @@ export class AntigravityAgentProviderContribution extends TerminalCliAgentProvid
   } as const
 
   readonly hookInjection: AgentHookInjectionPlanner = {
-    prepareHookInjection: async command => await this.prepareLaunchInjection(command),
+    // A user-typed `agy` reaches here through the terminal shim, which puts the returned args
+    // before the user's own.
+    prepareHookInjection: async command => {
+      const typed = resolveAntigravityInvocationArguments(command.arguments ?? [])
+      if (typed.kind === 'passthrough') {
+        // A subcommand, a headless or Web UI run, or a line this table cannot read runs as typed.
+        return { args: [], env: {}, hookInstallState: 'skipped' }
+      }
+      if (typed.userSettings) {
+        // The user's `--settings` follows ours and replaces it, and the shim cannot drop it: keep
+        // run state, leave the conversation unbound.
+        return withoutBinding('skipped')
+      }
+      return await this.prepareLaunchInjection(command)
+    },
   }
 
   private readonly options: AntigravityAgentProviderOptions

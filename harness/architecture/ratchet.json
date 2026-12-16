@@ -746,7 +746,6 @@
     "src/contexts/agent/infrastructure/cli/AgentSessionLocatorProviders.gemini.ts": 1,
     "src/contexts/agent/infrastructure/providers/shared/ManagedHookCoverage.ts": 1,
     "src/contexts/agent/infrastructure/terminal-activity/TerminalAgentActivityGateway.ts": 1,
-    "src/contexts/agent/infrastructure/terminal-activity/TerminalAgentInvocationArguments.ts": 2,
     "src/contexts/agent/infrastructure/watchers/GeminiSessionStateWatcher.ts": 2,
     "src/contexts/agent/infrastructure/watchers/SessionFileResolver.ts": 5,
     "src/contexts/agent/infrastructure/watchers/SessionLastAssistantMessage.extractors.ts": 6,

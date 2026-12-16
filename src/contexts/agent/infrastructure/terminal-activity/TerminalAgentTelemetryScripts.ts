@@ -1,5 +1,20 @@
 import { terminalEnvironment } from '../../../../shared/runtime/terminalEnvironment.mjs'
 import { posix } from 'node:path'
+import { AGENT_PROVIDER_IDS } from '../../../../shared/contracts/dto'
+import {
+  isTerminalAgentShimProvider,
+  type TerminalAgentShimProvider,
+} from '../../../../shared/contracts/agentProviderDescriptors'
+import { resolveAgentCliCommand } from '../cli/AgentCommandFactory'
+
+/** The command each shimmed provider is typed as, derived from the provider table. */
+export const TERMINAL_AGENT_SHIM_COMMANDS: Readonly<Record<TerminalAgentShimProvider, string>> =
+  Object.fromEntries(
+    AGENT_PROVIDER_IDS.filter(isTerminalAgentShimProvider).map(provider => [
+      provider,
+      resolveAgentCliCommand(provider),
+    ]),
+  ) as Record<TerminalAgentShimProvider, string>
 
 export const terminalAgentLauncherScript = String.raw`
 import { accessSync, constants, realpathSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -8,6 +23,8 @@ import { randomUUID } from 'node:crypto';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Declared before the top-level await below, which runs the launch before later bindings.
+const PROVIDER_COMMANDS = ${JSON.stringify(TERMINAL_AGENT_SHIM_COMMANDS)};
 const operation = process.argv[2];
 if (operation === '--prepare-windows') await prepareWindows(process.argv[3], process.argv[4], process.argv.slice(5));
 else if (operation === '--complete-windows') await completeWindows(process.argv[3]);
@@ -169,11 +186,12 @@ function ownShimDirectories() {
   ];
 }
 function normalizeProvider(value) {
-  if (value === 'claude' || value === 'claude-code') return 'claude-code';
-  if (value === 'codex' || value === 'pi') return value;
+  for (const [provider, command] of Object.entries(PROVIDER_COMMANDS)) {
+    if (value === provider || value === command) return provider;
+  }
   throw new Error('Unsupported terminal Agent provider.');
 }
-function providerCommand(provider) { return provider === 'claude-code' ? 'claude' : provider; }
+function providerCommand(provider) { return PROVIDER_COMMANDS[provider]; }
 function validEnv(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value) &&
     Object.values(value).every((entry) => typeof entry === 'string');
@@ -190,7 +208,7 @@ function signalExitCode(signal) {
 export function createPosixShimScript(
   runtimeExecutable: string,
   launcherPath: string,
-  providerCommand: 'claude' | 'codex' | 'pi',
+  providerCommand: string,
 ): string {
   return [
     '#!/bin/sh',
@@ -204,7 +222,7 @@ export function createPosixShimScript(
 export function createPowerShellShimScript(
   runtimeExecutable: string,
   launcherPath: string,
-  providerCommand: 'claude' | 'codex' | 'pi',
+  providerCommand: string,
   planDirectory: string,
 ): string {
   const runtime = quotePowerShell(runtimeExecutable)

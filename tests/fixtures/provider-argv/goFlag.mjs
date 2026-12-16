@@ -12,6 +12,35 @@ const ANTIGRAVITY_FLAGS = new Map([
   ['settings', 'string'],
 ])
 
+// Every flag `agy --help` lists. Kinds are read from the help text: a flag that takes no value is
+// documented as a switch. --print and --prompt are left out: their kind is not documented, and a
+// terminal invocation that names them runs as typed either way.
+export const ANTIGRAVITY_HELP_FLAGS = new Map([
+  ...ANTIGRAVITY_FLAGS,
+  ['add-dir', 'string'],
+  ['agent', 'string'],
+  ['c', 'bool'],
+  ['continue', 'bool'],
+  ['disable-slash-commands', 'bool'],
+  ['effort', 'string'],
+  ['hub', 'bool'],
+  ['hub-port', 'string'],
+  ['i', 'string'],
+  ['input-format', 'string'],
+  ['json-schema', 'string'],
+  ['log-file', 'string'],
+  ['mode', 'string'],
+  ['new-project', 'bool'],
+  ['output-format', 'string'],
+  ['print-timeout', 'string'],
+  ['project', 'string'],
+  ['r', 'string'],
+  ['remote-agent', 'bool'],
+  ['remote-control', 'bool'],
+  ['resume', 'string'],
+  ['sandbox', 'bool'],
+])
+
 const ANTIGRAVITY_SUBCOMMANDS = new Set([
   'acp',
   'agent',

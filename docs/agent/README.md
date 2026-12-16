@@ -290,15 +290,17 @@ project configuration or to `AGENTS.md`, `GEMINI.md` or `CLAUDE.md`.
 | Pi | The private `-e` status extension embeds the primer and returns `{ systemPrompt: event.systemPrompt + primer }` from `before_agent_start` | every turn (Pi applies a returned system prompt to that turn only, chained across extensions) | [Pi extension docs](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/extensions.md) | `piAgentStatusExtension.spec.ts`, `piAgentHookInjection.spec.ts` |
 | OpenCode | `OPENCODE_CONFIG_CONTENT={"instructions":["<private file>"]}`; skipped when the launch already sets that variable | launch | [config precedence](https://opencode.ai/docs/config/), [instructions are combined across config documents](https://opencode.ai/docs/rules/) | `residentPrimerDelivery.spec.ts` |
 | Gemini CLI | `GEMINI_CLI_SYSTEM_DEFAULTS_PATH` points at a private settings file with one SessionStart command hook that prints the primer as `hookSpecificOutput.additionalContext`; POSIX only; skipped when the variable is set or a real system-defaults file exists | every SessionStart (startup, resume, clear) | [configuration](https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/configuration.md), [hooks reference](https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/reference.md), hook arrays concatenate across layers (`settingsSchema.ts`) | `residentPrimerDelivery.spec.ts` |
+| Antigravity CLI (`agy`) | none | — | the per-launch `--settings` file carries only the `title` relay that binds the conversation; no primer is added | `antigravityAgentProviderContribution.spec.ts` (settings file holds `title` only) |
 | Kimi Code | none | — | no per-launch mechanism: hooks only in `~/.kimi-code/config.toml` or plugins, `--agent-file` replaces the main agent and excludes resume, `KIMI_CODE_HOME` replaces the whole home ([hooks](https://moonshotai.github.io/kimi-code/en/customization/hooks.html), [CLI](https://moonshotai.github.io/kimi-code/en/reference/kimi-command.html)) | `residentPrimerDelivery.spec.ts` (unchanged launch) |
 
-`claude`, `codex` and `pi` typed into a canvas terminal are adopted by the PATH shim and receive
-the primer for that terminal's canvas identity through the same planners. Typed `opencode`,
-`gemini` and `kimi` are not adopted and receive nothing. Claude and Codex receive the primer
+`claude`, `codex`, `pi` and `agy` typed into a canvas terminal are adopted by the PATH shim;
+the first three receive the primer for that terminal's canvas identity through the same planners,
+and `agy` gets the same launch material as an Agent window (run state and conversation binding,
+no primer). Typed `opencode`, `gemini` and `kimi` are not adopted and receive nothing. Claude and Codex receive the primer
 again when the provider resets context on clear, resume or compaction; Pi re-applies it every
 turn; OpenCode reads it at startup; Gemini receives it on each SessionStart.
 
-Still uncovered: Kimi Code; typed `opencode`, `gemini` and `kimi`; Gemini on native Windows; Gemini
+Still uncovered: Kimi Code; Antigravity CLI; typed `opencode`, `gemini` and `kimi`; Gemini on native Windows; Gemini
 releases older than its hooks support (behaviour with the private layer not verified); and agents
 whose identity is delegated from a remote Worker. The bundled guide is not installed as a native
 Claude Code skill.
