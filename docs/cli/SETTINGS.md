@@ -37,7 +37,7 @@ opencove settings reset <key>
   result with `dryRun: true` and the current `revision`; `changed` says what would change and
   nothing is written.
 - `defaultProvider` accepts only a provider that can be selected (`claude-code`, `codex`,
-  `opencode`, `pi`, `kimi`). Another value is refused with reason `setting_value_not_allowed`, the
+  `opencode`, `pi`, `kimi`, `antigravity`). Another value is refused with reason `setting_value_not_allowed`, the
   allowed values and `next` `opencove settings get defaultProvider`; nothing is changed.
 - `effect` says when a change applies, checked against the code that reads each key:
 

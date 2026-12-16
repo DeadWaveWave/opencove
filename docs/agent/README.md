@@ -4,7 +4,8 @@ Agent nodes launch external AI CLIs through the Worker/session runtime. The publ
 
 ## Current Capabilities
 
-- Providers: `claude-code`, `codex`, `opencode`, `gemini`, `pi`, `kimi`.
+- Providers: `claude-code`, `codex`, `opencode`, `gemini`, `pi`, `kimi`, `antigravity`
+  (the Antigravity CLI, `agy`; experimental).
 - Provider executable discovery uses `AgentExecutableResolver`.
 - Provider model list, session discovery, and AI helper CLI paths use host executable
   diagnostics from `AgentExecutableResolver`.
@@ -124,6 +125,53 @@ The real-model test requires POSIX and network access and may incur model usage.
 rendered Pi editor as well as the native startup snapshot before typing; native `session_start`
 alone does not establish input readiness. It does not establish older-Pi, Windows, Linux, or full
 reference lifecycle parity.
+
+## Antigravity CLI Observation Contract
+
+The `antigravity` provider launches Google's Antigravity CLI (`agy`). Compatibility is pinned to
+agy 1.5.32, whose argument parser is Go's `flag` package: OpenCove passes every value attached
+(`--name=value`), so no prompt or conversation id can be read as a flag or a subcommand.
+
+Run state comes from the program itself. Each launch sets `AGY_CLI_OSC7501=on` and
+`AGY_CLI_OSC7501_MESSAGES=brief`, and agy then reports its state in its own output with the OSC 7501
+Program Status Protocol (`ESC ] 7501 ; key=value(:key=value)* ST`, spec rev 0.4). The Worker reads
+those reports from the PTY output while the session state watcher is attached, that is while the
+Agent window runs or while a terminal-typed `agy` invocation is live, and only root reports with
+`app=antigravity`. `working` is Working, `blocked` is Waiting, and `idle`, `done` and `error` are
+Standby; `clear` changes nothing. The host never writes a reply.
+
+The conversation binding comes from agy's `title` command, the one hook agy runs from settings it
+accepts for a single launch. Each launch writes a private `settings.json` holding only
+`{"title":{"type":"command","command":…}}` and passes it as `--settings=<file>`; agy applies it to
+that session and never saves it. No user, global (`~/.gemini/config/hooks.json`) or workspace
+(`<ws>/.agents/hooks.json`) file is written. agy runs the command through `sh -c` with the session
+JSON on stdin. The relay posts only `conversation_id` and `cwd` to the token-authenticated loopback
+`POST /hooks/antigravity`, then runs the user's own `title` command from
+`~/.gemini/antigravity-cli/settings.json` (unless it is disabled) and prints its first line, or
+`agy` when there is none. A two-second deadline always prints a title, so agy never waits on
+OpenCove. The channel is identity-only: it binds the launch's first conversation id (a UUID) as the
+resume id and never reports state.
+
+Resume always names the bound conversation: `--conversation=<uuid>`. `--continue` is never used,
+because the most recent conversation in a directory may belong to another window.
+
+An `agy` typed into a canvas terminal is adopted through the PATH shim only for a plain interactive
+session, read the way agy reads its arguments. Subcommands (`login`, `update`, `conversations`, …),
+`-p`/`--print`/`--prompt`, `--hub`, help and any line with an unknown flag run exactly as typed.
+`--conversation`, `-r` and `--resume` name the conversation the invocation must bind; `-c` and
+`--continue` resume without naming one. When the user passes `--settings` themselves, it follows
+OpenCove's and would replace it, and the shim cannot remove it: that session keeps run state but
+stays unbound.
+
+Known limits: a conversation started inside agy (`/new`) does not rebind the window; no resident
+canvas guidance is delivered; on native Windows agy runs the title command through `cmd /c`, which
+is not yet verified; WSL profiles run agy untouched apart from the OSC 7501 switch.
+
+Validation: `antigravityAgentProviderContribution.spec.ts`, `antigravityInvocationArguments.spec.ts`
+(against the Go `flag` port in `tests/fixtures/provider-argv/goFlag.mjs`),
+`antigravityTitleRelay.posix.spec.ts`, `terminalAgentShim.antigravity.posix.spec.ts`,
+`programStatusOsc7501.spec.ts` and `workspace-canvas.agent-status-watcher.antigravity.spec.ts`,
+which drives a stub that writes OSC 7501. None of them runs a real, signed-in agy.
 
 ## Main Owners
 

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Agents: the Antigravity CLI (`agy`) is a new, experimental agent provider. Its window shows when agy is working, waiting for you or idle, from the status agy reports in its own output, and is bound to its conversation, so Resume and restart reopen the same one. An `agy` typed into a canvas terminal is picked up the same way. OpenCove writes nothing to agy's own settings or hooks. Agy does not receive OpenCove's canvas guidance, and a conversation started inside agy with `/new` does not move the window's binding.
+
 ## [0.6.0] - 2026-12-14
 
 OpenCove 0.6.0 lets agents do from the `opencove` command line what you do in the app, adds Agent control levels that decide how far they may go, lets you add your own programs to Open in, moves to Electron 45, and fixes many terminal, sync and canvas issues.

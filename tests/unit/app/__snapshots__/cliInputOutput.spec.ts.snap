@@ -179,7 +179,7 @@ Options:
   --wait                    Wait for the first turn
   --read                    Include the first turn's reply; needs --wait
   --timeout <duration>      First-turn wait budget (default 20s)
-  --provider <id>           claude-code|codex|opencode|pi|kimi (default: Settings)
+  --provider <id>           claude-code|codex|opencode|pi|kimi|antigravity (default: Settings)
   --model <id>              Agent model
   --task <selector>         Link a task (to run one: opencove task run --task <task>)
   --full-access             Turn Full Access on (--no-full-access: off); omit to follow Settings

@@ -17,7 +17,7 @@ async function beginKeyboardSort(page: Page, provider: string) {
 async function openAgents(page: Page) {
   await page.getByTestId('app-header-settings').click()
   await page.getByTestId('settings-section-nav-agent').click()
-  await expect(rows(page)).toHaveCount(5)
+  await expect(rows(page)).toHaveCount(6)
 }
 
 async function readPreference(page: Page) {
@@ -42,7 +42,15 @@ test.describe('Agent preference order', () => {
       await clearAndSeedWorkspace(window, [], {
         settings: {
           defaultProvider: 'pi',
-          agentProviderOrder: ['codex', 'gemini', 'claude-code', 'opencode', 'pi', 'kimi'],
+          agentProviderOrder: [
+            'codex',
+            'gemini',
+            'claude-code',
+            'opencode',
+            'pi',
+            'kimi',
+            'antigravity',
+          ],
           uiTheme: 'dark',
         },
       })
@@ -75,7 +83,15 @@ test.describe('Agent preference order', () => {
         .poll(() => readPreference(window))
         .toEqual({
           defaultProvider: 'codex',
-          agentProviderOrder: ['codex', 'gemini', 'pi', 'claude-code', 'opencode', 'kimi'],
+          agentProviderOrder: [
+            'codex',
+            'gemini',
+            'pi',
+            'claude-code',
+            'opencode',
+            'kimi',
+            'antigravity',
+          ],
         })
 
       await beginKeyboardSort(window, 'pi')
@@ -117,7 +133,15 @@ test.describe('Agent preference order', () => {
         .poll(() => readPreference(window))
         .toEqual({
           defaultProvider: 'opencode',
-          agentProviderOrder: ['opencode', 'gemini', 'codex', 'pi', 'claude-code', 'kimi'],
+          agentProviderOrder: [
+            'opencode',
+            'gemini',
+            'codex',
+            'pi',
+            'claude-code',
+            'kimi',
+            'antigravity',
+          ],
         })
       await testInfo.attach('agent-order-pixel', {
         body: await window.getByTestId('settings-panel').screenshot(),

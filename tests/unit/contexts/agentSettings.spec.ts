@@ -47,6 +47,7 @@ describe('agent provider selection compatibility', () => {
       'opencode',
       'pi',
       'kimi',
+      'antigravity',
     ])
     expect(
       mergeSelectableAgentProviderOrder(settings.agentProviderOrder, [
