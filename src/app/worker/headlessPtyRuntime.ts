@@ -126,6 +126,7 @@ export function createHeadlessPtyRuntime(options: {
       return
     }
 
+    sessionStateWatcher.noteOutput(event.sessionId, visibleData)
     dataListeners.forEach(listener => listener({ ...event, data: visibleData }))
   })
 

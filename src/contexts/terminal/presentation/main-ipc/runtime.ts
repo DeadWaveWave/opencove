@@ -224,6 +224,7 @@ export function createPtyRuntime(deps: {
       return
     }
 
+    sessionStateWatcher.noteOutput(sessionId, visibleData)
     manager.handleData(sessionId, visibleData)
 
     externalDataListeners.forEach(listener => {

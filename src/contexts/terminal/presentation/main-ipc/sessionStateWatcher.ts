@@ -28,8 +28,10 @@ import { shouldBroadcastOptimisticWorkingFromInteraction } from './sessionStateW
 import { resolveSessionStateWatcherRetryDelay } from './sessionStateWatcherShared'
 import {
   createSessionFileStateWatcher,
+  resolveProgramStatusApp,
   resolveSessionStateObservationKind,
 } from './sessionStateWatcherProvider'
+import { ProgramStatusStateWatcher } from '../../domain/programStatusStateWatcher'
 import { SessionFileReadHistory } from './sessionFileReadHistory'
 
 const SESSION_STATE_WATCHER_LOCATE_TIMEOUT_MS = 1_500
@@ -37,7 +39,12 @@ const SESSION_STATE_WATCHER_FILE_TIMEOUT_MS = 1_500
 const SESSION_STATE_WATCHER_RETRY_MAX_IDLE_MS = 30 * 60_000
 
 type SendToAllWindows = <Payload>(channel: string, payload: Payload) => void
-type DisposableSessionWatcher = { dispose: () => void; noteInteraction?: (data?: string) => void }
+type DisposableSessionWatcher = {
+  dispose: () => void
+  noteInteraction?: (data?: string) => void
+  /** Terminal output of the observed session, for watchers that read the PTY stream. */
+  noteOutput?: (data: string) => void
+}
 
 export function createSessionStateWatcherController({
   sendToAllWindows,
@@ -56,6 +63,7 @@ export function createSessionStateWatcherController({
 }): {
   start: (input: SessionStateWatcherStartInput) => void
   noteInteraction: SessionInteraction
+  noteOutput: (sessionId: string, data: string) => void
   disposeSession: (sessionId: string, forgetHistory?: boolean) => void
   dispose: () => void
 } {
@@ -376,6 +384,29 @@ export function createSessionStateWatcherController({
     stateWatcherLastInteractionAtMsBySession.set(input.sessionId, input.startedAtMs)
 
     const watcherVersion = stateWatcherVersionBySession.get(input.sessionId) ?? 0
+    const programStatusApp = resolveProgramStatusApp(input.provider)
+    if (programStatusApp) {
+      // The provider pushes every transition into its own output: nothing to discover or poll.
+      const observation = captureSessionStateObservation(
+        ownedInput,
+        watcherVersion,
+        onClaudeTranscript,
+        broadcastSessionState,
+      )
+      const watcher = new ProgramStatusStateWatcher({
+        sessionId: input.sessionId,
+        app: programStatusApp,
+        onState: (sessionId, state) => {
+          if ((stateWatcherVersionBySession.get(sessionId) ?? 0) === watcherVersion) {
+            observation.state(sessionId, state)
+          }
+        },
+      })
+      stateWatcherBySession.set(input.sessionId, watcher)
+      watcher.start()
+      return
+    }
+
     if (input.provider === 'gemini' && input.launchMode === 'new' && !input.resumeSessionId) {
       // Recapturing after launch can miss Gemini's new file; explicit null also skips capture.
       if (input.geminiDiscoveryCursor !== undefined) {
@@ -475,6 +506,10 @@ export function createSessionStateWatcherController({
     )
   }
 
+  const noteOutput = (sessionId: string, data: string): void => {
+    stateWatcherBySession.get(sessionId)?.noteOutput?.(data)
+  }
+
   const disposeSession = (sessionId: string, forgetHistory = false): void => {
     clearSessionStateWatcher(sessionId, { disposeStartInput: true })
     readHistory.release(sessionId, forgetHistory)
@@ -506,6 +541,7 @@ export function createSessionStateWatcherController({
   return {
     start,
     noteInteraction,
+    noteOutput,
     disposeSession,
     dispose,
   }

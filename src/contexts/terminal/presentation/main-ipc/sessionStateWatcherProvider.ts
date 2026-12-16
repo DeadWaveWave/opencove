@@ -42,12 +42,14 @@ type SessionFileStateWatcherFactory = (
 
 /**
  * How the session-state controller observes a provider. `session-file` resolves the provider's
- * session file and watches it; `provider-api` is OpenCode's session status API; `none` starts
- * nothing. A provider without an entry is a compile error, never a silent fallback.
+ * session file and watches it; `provider-api` is OpenCode's session status API; `program-status`
+ * reads the provider's OSC 7501 reports from its own terminal output; `none` starts nothing. A provider without an entry is a compile error, never a silent fallback.
  */
 type SessionStateObservation =
   | { readonly kind: 'session-file'; readonly createWatcher: SessionFileStateWatcherFactory }
   | { readonly kind: 'provider-api' }
+  /** The provider reports its own status over OSC 7501 in its PTY output, as `app`. */
+  | { readonly kind: 'program-status'; readonly app: string }
   | { readonly kind: 'none' }
 
 const createTurnStateWatcher: SessionFileStateWatcherFactory = options =>
@@ -110,6 +112,12 @@ export function resolveSessionStateObservationKind(
   provider: AgentProviderId,
 ): SessionStateObservation['kind'] {
   return SESSION_STATE_OBSERVATION[provider].kind
+}
+
+/** The OSC 7501 `app` a provider reports as, or `null` when it is observed another way. */
+export function resolveProgramStatusApp(provider: AgentProviderId): string | null {
+  const observation = SESSION_STATE_OBSERVATION[provider]
+  return observation.kind === 'program-status' ? observation.app : null
 }
 
 /** Returns `null` when the provider is not observed through a session file. */
