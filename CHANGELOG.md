@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- macOS: the Apple Silicon download is signed as a whole again, so macOS no longer says the app is damaged. 0.6.0 and nightlies since 2 December shipped with only part of the app signed. The release build now checks the app's signature in every macOS download before publishing. (#953)
+
 ## [0.6.0] - 2026-12-14
 
 OpenCove 0.6.0 lets agents do from the `opencove` command line what you do in the app, adds Agent control levels that decide how far they may go, lets you add your own programs to Open in, moves to Electron 45, and fixes many terminal, sync and canvas issues.
