@@ -91,6 +91,17 @@
   height: 100%;
 }
 
+/* A pile drawn after the card appeared settles in instead of popping; a cached one shows at once. */
+.cove-collapsed-card__pile > img[data-fresh] {
+  animation: cove-card-pile-in var(--cove-motion-normal) var(--cove-ease-standard);
+}
+
+@keyframes cove-card-pile-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* The pile dissolves into the card: a veil of the plate keeps the text side calm. */
 .cove-collapsed-card__veil {
   position: absolute;
@@ -479,7 +490,8 @@
     transition: none;
   }
 
-  .cove-collapsed-card .cove-collapsed-card__slot-frame {
+  .cove-collapsed-card .cove-collapsed-card__slot-frame,
+  .cove-collapsed-card__pile > img {
     animation: none !important;
   }
 }

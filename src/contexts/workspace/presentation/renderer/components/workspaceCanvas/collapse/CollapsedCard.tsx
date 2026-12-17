@@ -258,7 +258,15 @@ export function CollapsedCard({
           data-cove-part="compact-pixels"
           aria-hidden="true"
         >
-          {pile ? <img src={pile} alt="" draggable={false} decoding="async" /> : null}
+          {pile ? (
+            <img
+              src={pile.url}
+              alt=""
+              draggable={false}
+              decoding="async"
+              data-fresh={pile.fresh || undefined}
+            />
+          ) : null}
           {motion ? (
             <canvas ref={motionCanvas} width={504} height={160} data-card-motion={motion} />
           ) : null}

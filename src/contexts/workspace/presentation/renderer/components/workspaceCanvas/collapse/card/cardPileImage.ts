@@ -136,12 +136,22 @@ function release(key: string): void {
   }
 }
 
-/** The pile bitmap's URL, or null while it draws (and where there is no canvas, as in tests). */
-export function usePileImage(source: PileSource): string | null {
+interface PileImage {
+  url: string
+  /** Drawn while this card watched, not taken from the cache: the card fades it in. */
+  fresh: boolean
+}
+
+/**
+ * The pile bitmap, or null while it draws (and where there is no canvas, as in tests). A bitmap
+ * already in the cache shows at once; only one that arrives after the card mounted is `fresh`, so a
+ * card scrolling back into view or a workspace switch does not fade its pile again.
+ */
+export function usePileImage(source: PileSource): PileImage | null {
   const key = pileKey(source)
-  const [loaded, setLoaded] = useState<{ key: string; url: string | null } | null>(() => {
-    const entry = entries.get(key)
-    return entry?.url ? { key, url: entry.url } : null
+  const [loaded, setLoaded] = useState<{ key: string; image: PileImage | null } | null>(() => {
+    const url = entries.get(key)?.url
+    return url ? { key, image: { url, fresh: false } } : null
   })
   useEffect(() => {
     let entry = entries.get(key)
@@ -154,10 +164,11 @@ export function usePileImage(source: PileSource): string | null {
       entry = created
     }
     entry.refs += 1
+    const fresh = entry.url === null
     let live = true
     void entry.ready.then(url => {
       if (live) {
-        setLoaded({ key, url })
+        setLoaded({ key, image: url ? { url, fresh } : null })
       }
     })
     return () => {
@@ -167,5 +178,9 @@ export function usePileImage(source: PileSource): string | null {
     // The key names everything the bitmap is drawn from.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
-  return loaded?.key === key ? loaded.url : (entries.get(key)?.url ?? null)
+  if (loaded?.key === key) {
+    return loaded.image
+  }
+  const cached = entries.get(key)?.url
+  return cached ? { url: cached, fresh: false } : null
 }

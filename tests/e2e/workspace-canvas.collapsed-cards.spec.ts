@@ -305,6 +305,9 @@ test('cards that still sit on the old icon grid open apart, inside their Space, 
     }
 
     if (process.env.CARD_SHOTS) {
+      // Piles draw after the cards appear; the picture waits for every one and its fade.
+      await expect(window.locator('.cove-collapsed-card__pile img')).toHaveCount(ids.length)
+      await window.waitForTimeout(300)
       await window.screenshot({ path: `${process.env.CARD_SHOTS}/cards-repaired.png` })
     }
 
