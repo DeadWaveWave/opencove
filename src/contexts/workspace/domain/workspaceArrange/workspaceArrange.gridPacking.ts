@@ -204,6 +204,50 @@ export function resolveDenseGridAutoPlacement({
   return { placements, columnsUsed, rowsUsed }
 }
 
+/** Row counts a column-first placement tries: the tallest item up to every item in one column. */
+function resolveColumnFirstRowCandidates({
+  items,
+  floorRows,
+}: {
+  items: GridItem[]
+  floorRows: number
+}): number[] {
+  const minRows = Math.max(1, ...items.map(item => Math.max(1, Math.floor(item.rowSpan))))
+  const totalRows = items.reduce((sum, item) => sum + Math.max(1, Math.floor(item.rowSpan)), 0)
+  const rows = new Set<number>()
+  for (let rowCount = minRows; rowCount <= Math.min(totalRows, minRows + 8); rowCount += 1) {
+    rows.add(rowCount)
+  }
+  if (floorRows >= minRows && floorRows <= totalRows) {
+    rows.add(floorRows)
+  }
+
+  return [...rows].sort((left, right) => left - right)
+}
+
+/**
+ * Dense placement that fills each column top to bottom before the next one: the row-first
+ * placement run on the transposed grid, transposed back.
+ */
+function resolveColumnFirstDenseGridPlacement({
+  items,
+  rowCount,
+}: {
+  items: GridItem[]
+  rowCount: number
+}): DenseGridPackingResult {
+  const transposed = resolveDenseGridAutoPlacement({
+    items: items.map(item => ({ id: item.id, colSpan: item.rowSpan, rowSpan: item.colSpan })),
+    columnCount: rowCount,
+  })
+  const placements = new Map<string, GridPlacement>()
+  for (const [id, placement] of transposed.placements.entries()) {
+    placements.set(id, { col: placement.row, row: placement.col })
+  }
+
+  return { placements, columnsUsed: transposed.rowsUsed, rowsUsed: transposed.columnsUsed }
+}
+
 export function resolveBestDenseGridPacking({
   items,
   start,
@@ -214,6 +258,7 @@ export function resolveBestDenseGridPacking({
   maxHeight,
   compactAreaTolerance = COMPACT_AREA_TOLERANCE,
   occupiedRegions = [],
+  minBounds,
 }: {
   items: GridItem[]
   start: { x: number; y: number }
@@ -224,6 +269,13 @@ export function resolveBestDenseGridPacking({
   maxHeight?: number
   compactAreaTolerance?: number
   occupiedRegions?: GridOccupiedRegion[]
+  /**
+   * The size the packing's container never shrinks below (a Space's content area at its minimum
+   * size). Candidates are then scored by the container they leave, so one that fills the floor
+   * beats a narrower one the floor would pad with empty space; column-first placements are tried
+   * as well, since they fill a floor that is wider than one column of items.
+   */
+  minBounds?: { width: number; height: number }
 }): { placements: Map<string, { x: number; y: number }>; bounding: Rect } | null {
   if (items.length === 0) {
     return { placements: new Map(), bounding: { x: start.x, y: start.y, width: 0, height: 0 } }
@@ -240,6 +292,14 @@ export function resolveBestDenseGridPacking({
       : COMPACT_AREA_TOLERANCE
 
   const safeOccupiedRegions = Array.isArray(occupiedRegions) ? occupiedRegions : []
+  const safeMinBounds =
+    minBounds &&
+    Number.isFinite(minBounds.width) &&
+    Number.isFinite(minBounds.height) &&
+    minBounds.width > 0 &&
+    minBounds.height > 0
+      ? minBounds
+      : null
   const minColumnsFromOccupied =
     safeOccupiedRegions.length > 0
       ? Math.max(
@@ -326,17 +386,7 @@ export function resolveBestDenseGridPacking({
   const sortedCandidates = [...columnCandidates].sort((a, b) => a - b)
 
   const candidates: DenseGridCandidate[] = []
-
-  for (const columnCount of sortedCandidates) {
-    if (columnCount < minColumns) {
-      continue
-    }
-
-    const gridPlacement = resolveDenseGridAutoPlacement({
-      items,
-      columnCount,
-      occupiedRegions: safeOccupiedRegions,
-    })
+  const pushCandidate = (gridPlacement: DenseGridPackingResult) => {
     const width =
       gridPlacement.columnsUsed > 0
         ? gridPlacement.columnsUsed * safeCellWidth + (gridPlacement.columnsUsed - 1) * safeGap
@@ -348,20 +398,48 @@ export function resolveBestDenseGridPacking({
 
     if (typeof maxHeight === 'number' && Number.isFinite(maxHeight) && maxHeight >= 0) {
       if (height > maxHeight) {
-        continue
+        return
       }
     }
+    if (gridPlacement.columnsUsed > maxColumnsLimit) {
+      return
+    }
 
+    const containerWidth = Math.max(width, safeMinBounds?.width ?? 0)
+    const containerHeight = Math.max(height, safeMinBounds?.height ?? 0)
     candidates.push({
       placements: gridPlacement,
-      area: width * height,
+      area: containerWidth * containerHeight,
       aspectPenalty: resolveAspectPenalty(
-        height > 0 ? width / height : Number.POSITIVE_INFINITY,
+        containerHeight > 0 ? containerWidth / containerHeight : Number.POSITIVE_INFINITY,
         safeAspect,
       ),
       width,
       height,
     })
+  }
+
+  for (const columnCount of sortedCandidates) {
+    if (columnCount < minColumns) {
+      continue
+    }
+
+    pushCandidate(
+      resolveDenseGridAutoPlacement({
+        items,
+        columnCount,
+        occupiedRegions: safeOccupiedRegions,
+      }),
+    )
+  }
+
+  if (safeMinBounds && safeOccupiedRegions.length === 0) {
+    for (const rowCount of resolveColumnFirstRowCandidates({
+      items,
+      floorRows: Math.floor((safeMinBounds.height + safeGap) / (safeCellHeight + safeGap)),
+    })) {
+      pushCandidate(resolveColumnFirstDenseGridPlacement({ items, rowCount }))
+    }
   }
 
   const minArea = Math.min(...candidates.map(candidate => candidate.area))

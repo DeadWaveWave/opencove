@@ -118,6 +118,7 @@ export function resolveWorkspaceArrangeSemanticGridPlacements({
   maxColumns,
   maxHeight,
   compactAreaTolerance,
+  minBounds,
 }: {
   groups: WorkspaceArrangeSemanticGroup[]
   start: { x: number; y: number }
@@ -127,6 +128,8 @@ export function resolveWorkspaceArrangeSemanticGridPlacements({
   maxColumns?: number
   maxHeight?: number
   compactAreaTolerance?: number
+  /** The size the container never shrinks below; see `resolveBestDenseGridPacking`. */
+  minBounds?: { width: number; height: number }
 }): { placements: Map<string, { x: number; y: number }>; bounding: Rect } | null {
   if (groups.length === 0) {
     return {
@@ -146,6 +149,7 @@ export function resolveWorkspaceArrangeSemanticGridPlacements({
       maxColumns,
       ...(typeof maxHeight === 'number' ? { maxHeight } : {}),
       ...(typeof compactAreaTolerance === 'number' ? { compactAreaTolerance } : {}),
+      ...(minBounds ? { minBounds } : {}),
     })
   }
 
@@ -189,6 +193,7 @@ export function resolveWorkspaceArrangeSemanticGridPlacements({
       maxColumns: safeMaxColumns,
       ...(typeof maxHeight === 'number' ? { maxHeight } : {}),
       ...(typeof compactAreaTolerance === 'number' ? { compactAreaTolerance } : {}),
+      ...(minBounds ? { minBounds } : {}),
     })
   }
 

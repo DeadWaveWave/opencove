@@ -2,7 +2,11 @@ import type { StandardWindowSizeBucket } from '../../../settings/domain/agentSet
 import { OpenCoveAppError } from '../../../../shared/errors/appError'
 import { arrangeTooLargeError } from './workspaceArrange.gridPacking'
 import type { Size } from '../workspaceNodeSizing'
-import { computeSpaceRectFromNodes } from '../workspaceSpaceLayout'
+import {
+  computeSpaceRectFromNodes,
+  SPACE_MIN_SIZE,
+  SPACE_NODE_PADDING,
+} from '../workspaceSpaceLayout'
 import {
   resolveBoundedFlowPacking,
   resolveFlowPacking,
@@ -74,6 +78,7 @@ function resolveSpaceNodeGroupPlacements({
   spaceFit,
   canonicalBucket,
   viewport,
+  contentMinSize,
 }: {
   innerRect: Rect
   semanticGroups: WorkspaceArrangeSemanticGroup[]
@@ -83,6 +88,8 @@ function resolveSpaceNodeGroupPlacements({
   /** The bucket windows snap to, or null when window sizes are preserved. */
   canonicalBucket: StandardWindowSizeBucket | null
   viewport?: Partial<Size>
+  /** The content size a Space at its minimum size holds; a tight fit never shrinks below it. */
+  contentMinSize: Size
 }): Map<string, { x: number; y: number }> | null {
   const maxCanonicalColumns = (() => {
     if (!canonicalBucket) {
@@ -147,6 +154,7 @@ function resolveSpaceNodeGroupPlacements({
       targetAspect,
       maxColumns: maxCanonicalColumns,
       compactAreaTolerance: SPACE_CANONICAL_PACKING_AREA_TOLERANCE,
+      minBounds: contentMinSize,
     })
 
     if (packed) {
@@ -325,6 +333,10 @@ export function arrangeWorkspaceInSpace<
             spaceFit: resolvedStyle.spaceFit,
             canonicalBucket: resolvedStyle.alignCanonicalSizes ? canonicalBucket : null,
             viewport,
+            contentMinSize: {
+              width: SPACE_MIN_SIZE.width - SPACE_NODE_PADDING * 2,
+              height: SPACE_MIN_SIZE.height - SPACE_NODE_PADDING * 2,
+            },
           }),
         )
 
