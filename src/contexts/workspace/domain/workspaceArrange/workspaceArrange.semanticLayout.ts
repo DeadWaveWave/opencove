@@ -85,12 +85,32 @@ export function createWorkspaceArrangeSemanticFlowItems({
   }))
 }
 
+/** A window spans its kind's cells; a card block spans the cells its own size covers. */
+function resolveMemberGridSpan(
+  member: WorkspaceArrangeSemanticGroup['members'][number],
+  cell: { width: number; height: number },
+  gap: number,
+): { colSpan: number; rowSpan: number } {
+  const { data } = member.node
+  if (data.presentation !== 'card') {
+    return resolveCanonicalNodeGridSpan(member.kind)
+  }
+  return {
+    colSpan: Math.max(1, Math.ceil((data.width + gap) / (cell.width + gap))),
+    rowSpan: Math.max(1, Math.ceil((data.height + gap) / (cell.height + gap))),
+  }
+}
+
 export function createWorkspaceArrangeSemanticGridItems(
   groups: WorkspaceArrangeSemanticGroup[],
+  cell: { width: number; height: number },
+  gap: number,
 ): GridItem[] {
   return groups.map(group => {
     const [firstMember, secondMember] = group.members
-    const firstSpan = resolveCanonicalNodeGridSpan(firstMember?.kind ?? 'terminal')
+    const firstSpan = firstMember
+      ? resolveMemberGridSpan(firstMember, cell, gap)
+      : resolveCanonicalNodeGridSpan('terminal')
 
     if (group.kind !== 'taskAgentPair' || !secondMember) {
       return {
@@ -100,7 +120,7 @@ export function createWorkspaceArrangeSemanticGridItems(
       }
     }
 
-    const secondSpan = resolveCanonicalNodeGridSpan(secondMember.kind)
+    const secondSpan = resolveMemberGridSpan(secondMember, cell, gap)
     return {
       id: group.key,
       colSpan: firstSpan.colSpan + secondSpan.colSpan,
@@ -141,7 +161,7 @@ export function resolveWorkspaceArrangeSemanticGridPlacements({
   const { ideaGroups, workGroups, contentGroups } = partitionWorkspaceArrangeSemanticLanes(groups)
   if ((ideaGroups.length === 0 && workGroups.length === 0) || contentGroups.length === 0) {
     return resolveBestDenseGridPacking({
-      items: createWorkspaceArrangeSemanticGridItems(groups),
+      items: createWorkspaceArrangeSemanticGridItems(groups, cell, gap),
       start,
       cell,
       gap,
@@ -155,11 +175,11 @@ export function resolveWorkspaceArrangeSemanticGridPlacements({
 
   const strideX = cell.width + gap
   const strideY = cell.height + gap
-  const allItems = createWorkspaceArrangeSemanticGridItems(groups)
+  const allItems = createWorkspaceArrangeSemanticGridItems(groups, cell, gap)
   const itemById = new Map(allItems.map(item => [item.id, item]))
-  const ideaItems = createWorkspaceArrangeSemanticGridItems(ideaGroups)
-  const workItems = createWorkspaceArrangeSemanticGridItems(workGroups)
-  const contentItems = createWorkspaceArrangeSemanticGridItems(contentGroups)
+  const ideaItems = createWorkspaceArrangeSemanticGridItems(ideaGroups, cell, gap)
+  const workItems = createWorkspaceArrangeSemanticGridItems(workGroups, cell, gap)
+  const contentItems = createWorkspaceArrangeSemanticGridItems(contentGroups, cell, gap)
   const singleIdeaColumnWidth =
     ideaItems.length > 0 ? Math.max(...ideaItems.map(item => item.colSpan)) : 0
   const preferredIdeaColumnWidth =

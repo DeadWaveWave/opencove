@@ -2,11 +2,7 @@ import type { StandardWindowSizeBucket } from '../../../settings/domain/agentSet
 import { OpenCoveAppError } from '../../../../shared/errors/appError'
 import { arrangeTooLargeError } from './workspaceArrange.gridPacking'
 import type { Size } from '../workspaceNodeSizing'
-import {
-  computeSpaceRectFromNodes,
-  SPACE_MIN_SIZE,
-  SPACE_NODE_PADDING,
-} from '../workspaceSpaceLayout'
+import { computeSpaceRectFromNodes, SPACE_NODE_PADDING } from '../workspaceSpaceLayout'
 import {
   resolveBoundedFlowPacking,
   resolveFlowPacking,
@@ -43,6 +39,7 @@ import {
   WORKSPACE_CANONICAL_GUTTER_PX,
 } from '../workspaceNodeSizing'
 import { normalizeWorkspaceNodesToCanonicalSizing } from './workspaceArrange.canonicalSizing'
+import { arrangeWithCardBlocks, resolveArrangeSpaceMinSize } from './workspaceArrange.cardBlocks'
 import { MAX_GRID_COLUMNS } from './workspaceArrange.gridPacking'
 
 const SPACE_CANONICAL_PACKING_AREA_TOLERANCE = 1.4
@@ -195,7 +192,34 @@ function namingSpaceWhenTooLarge<T>(
   }
 }
 
+/**
+ * Arranges one Space's own windows and child Spaces. The collapsed windows in `cardNodeIds` take
+ * part as cards: the Space's own as one block (workspaceArrange.cardBlocks).
+ */
 export function arrangeWorkspaceInSpace<
+  N extends WorkspaceArrangeNode,
+  S extends WorkspaceArrangeSpace,
+>(
+  input: Parameters<typeof arrangeWorkspaceInSpaceLayout<N, S>>[0] & {
+    cardNodeIds?: ReadonlySet<string>
+  },
+): WorkspaceArrangeResult<N, S> {
+  const { cardNodeIds, ...layout } = input
+  return arrangeWithCardBlocks(
+    {
+      nodes: layout.nodes,
+      spaces: layout.spaces,
+      cardNodeIds,
+      scope: { kind: 'space', spaceId: layout.spaceId },
+      alignCanonicalSizes: resolveArrangeStyle(layout.style).alignCanonicalSizes,
+      standardWindowSizeBucket: layout.standardWindowSizeBucket,
+    },
+    (nodes, spaces) => arrangeWorkspaceInSpaceLayout({ ...layout, nodes, spaces }),
+  )
+}
+
+/** The arrange of one Space, every window at the size its data gives. */
+export function arrangeWorkspaceInSpaceLayout<
   N extends WorkspaceArrangeNode,
   S extends WorkspaceArrangeSpace,
 >({
@@ -253,17 +277,21 @@ export function arrangeWorkspaceInSpace<
     .map(nodeId => normalizedNodeById.get(nodeId))
     .filter((node): node is N => Boolean(node))
 
+  const spaceMinSize = resolveArrangeSpaceMinSize(normalizedOwnedNodes, childSpaces.length)
   const resolvedSpaceRect =
     targetSpace.rect ??
-    computeSpaceRectFromNodes([
-      ...normalizedOwnedNodes.map(node => ({
-        x: node.position.x,
-        y: node.position.y,
-        width: node.data.width,
-        height: node.data.height,
-      })),
-      ...childSpaces.map(child => child.rect!),
-    ])
+    computeSpaceRectFromNodes(
+      [
+        ...normalizedOwnedNodes.map(node => ({
+          x: node.position.x,
+          y: node.position.y,
+          width: node.data.width,
+          height: node.data.height,
+        })),
+        ...childSpaces.map(child => child.rect!),
+      ],
+      spaceMinSize,
+    )
 
   const innerRect: Rect = {
     x: resolvedSpaceRect.x + padding,
@@ -334,8 +362,8 @@ export function arrangeWorkspaceInSpace<
             canonicalBucket: resolvedStyle.alignCanonicalSizes ? canonicalBucket : null,
             viewport,
             contentMinSize: {
-              width: SPACE_MIN_SIZE.width - SPACE_NODE_PADDING * 2,
-              height: SPACE_MIN_SIZE.height - SPACE_NODE_PADDING * 2,
+              width: Math.max(0, spaceMinSize.width - SPACE_NODE_PADDING * 2),
+              height: Math.max(0, spaceMinSize.height - SPACE_NODE_PADDING * 2),
             },
           }),
         )
@@ -404,17 +432,20 @@ export function arrangeWorkspaceInSpace<
       .filter((node): node is N => Boolean(node))
     const childIdSet = new Set(childSpaces.map(child => child.id))
 
-    return computeSpaceRectFromNodes([
-      ...placedOwnedNodes.map(node => ({
-        x: node.position.x,
-        y: node.position.y,
-        width: node.data.width,
-        height: node.data.height,
-      })),
-      ...translated.spaces.flatMap(space =>
-        childIdSet.has(space.id) && space.rect ? [space.rect] : [],
-      ),
-    ])
+    return computeSpaceRectFromNodes(
+      [
+        ...placedOwnedNodes.map(node => ({
+          x: node.position.x,
+          y: node.position.y,
+          width: node.data.width,
+          height: node.data.height,
+        })),
+        ...translated.spaces.flatMap(space =>
+          childIdSet.has(space.id) && space.rect ? [space.rect] : [],
+        ),
+      ],
+      spaceMinSize,
+    )
   })()
 
   const fittedSpaces =
