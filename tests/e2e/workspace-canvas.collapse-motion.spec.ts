@@ -19,6 +19,9 @@ import {
   spaceSelector,
   terminalSelector,
 } from './workspace-canvas.collapse-motion.helpers'
+import { getCollapsedNodeSize } from '../../src/contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 test('morphs a live terminal into its icon and back without remounting or resizing the PTY', async ({
   browserName: _browserName,
@@ -32,7 +35,7 @@ test('morphs a live terminal into its icon and back without remounting or resizi
     const collapse = await sampleAnimatedPresentation(window, () =>
       node.getByTestId('node-collapse').click(),
     )
-    expectContinuousSizeChange(collapse, expanded, { width: 112, height: 96 })
+    expectContinuousSizeChange(collapse, expanded, CARD)
     expectRuntimeUnchanged(collapse, identity)
     const compact = window.getByTestId(`collapsed-node-${EXPANSION_TERMINAL}`)
     await expect(compact.getByTestId('node-expand')).toBeVisible()
@@ -142,7 +145,7 @@ test('Space fold arranges real compact windows and leaves an ordinary movable re
     await window.getByTestId(`workspace-space-collapse-arrange-${MOTION_SPACE}`).click()
     await expect
       .poll(async () => (await readPresentationFrame(window, spaceSelector)).width)
-      .toBeCloseTo(224, 0)
+      .toBeCloseTo(CARD.width + 48, 0)
     await expect
       .poll(
         async () =>
@@ -194,10 +197,12 @@ test('a rapid reversal and reduced motion leave the final geometry and live runt
     )
     expectRuntimeUnchanged(reduced, identity)
     expect(
-      reduced.filter(sample => sample.shell.width > 130 && sample.shell.width < expanded.width - 2),
+      reduced.filter(
+        sample => sample.shell.width > CARD.width + 18 && sample.shell.width < expanded.width - 2,
+      ),
       'Reduced motion commits the final presentation without traversing an animated size',
     ).toEqual([])
-    expect(reduced.at(-1)?.shell.width).toBeCloseTo(112, 0)
+    expect(reduced.at(-1)?.shell.width).toBeCloseTo(CARD.width, 0)
     await compact.getByTestId('node-expand').click()
     await expect
       .poll(() => readPresentationFrame(window))

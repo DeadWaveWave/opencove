@@ -53,9 +53,12 @@ function windowScene() {
     <div class="cove-node-presentation__runtime" style="width:640px;height:480px">
       <span class="cove-node-kind-icon"></span><span class="note-node__title">Draft</span>
     </div>
-    <div class="cove-collapsed-window">
-      <span class="cove-collapsed-window__icon"><svg></svg></span>
-      <span class="cove-collapsed-window__title">Draft</span>
+    <div class="cove-collapsed-card">
+      <div class="cove-collapsed-card__launch">
+        <span class="cove-collapsed-card__pile"></span>
+        <span class="cove-collapsed-card__title">Draft</span>
+        <span class="cove-collapsed-card__slot"><svg></svg></span>
+      </div>
     </div>`
   document.body.append(shell)
   vi.spyOn(shell, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 420, 300))
@@ -67,7 +70,7 @@ function windowScene() {
         collapsed,
         false,
         { width: 640, height: 480 },
-        { width: 128, height: 112 },
+        { width: 252, height: 80 },
         0,
       ),
     { initialProps: { collapsed: false } },

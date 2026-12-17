@@ -8,6 +8,9 @@ import {
   MATERIAL_TERMINAL,
 } from './workspace-canvas.spatial-pixel.materials.fixture'
 import { openPixelAppearance } from './workspace-canvas.pixel-effects.helpers'
+import { getCollapsedNodeSize } from '../../src/contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 async function identity(page: Page) {
   return page.evaluate(id => {
@@ -54,7 +57,7 @@ test('collapses all window kinds without remounting editors or resizing a live P
             })),
           { message: `${kind} display frame settles to its compact dimensions` },
         )
-        .toEqual({ width: 112, height: 96 })
+        .toEqual(CARD)
     }
     expect(await terminals.count()).toBe(count)
     expect(await identity(window)).toEqual(original)
@@ -81,7 +84,7 @@ test('collapses all window kinds without remounting editors or resizing a live P
         ),
       },
     )
-    await expect(compactTerminal.locator('.cove-collapsed-window__icon')).toHaveAttribute(
+    await expect(compactTerminal.locator('.cove-collapsed-card__slot')).toHaveAttribute(
       'data-output-active',
       'true',
     )
@@ -149,7 +152,7 @@ test('collapses all window kinds without remounting editors or resizing a live P
     const before = await readNodePositions()
     await window.getByTestId('workspace-space-collapse-arrange-pixel-build-space').click()
     await expect(compactTerminal).toBeVisible()
-    await expect.poll(() => terminalNode.evaluate(element => element.clientWidth)).toBe(112)
+    await expect.poll(() => terminalNode.evaluate(element => element.clientWidth)).toBe(CARD.width)
     await expect(window.getByTestId('workspace-space-collapse-pixel-build-space')).toHaveCount(0)
     await expect(window.getByTestId('workspace-space-undo-arrange-pixel-build-space')).toHaveCount(
       0,

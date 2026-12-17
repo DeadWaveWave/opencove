@@ -62,6 +62,53 @@ describe('Tide daylight wall', () => {
     }
   })
 
+  it('drops a card patch just below it at half strength in daylight, leaving dark unchanged', () => {
+    const grid = resolveWallGrid({ x: 0, y: 0, zoom: 1, width: 1440, height: 900 })
+    const frame = { x: 400, y: 300, width: 252, height: 80 }
+    const light = { color: [250, 80, 120] as const, intensity: 0.8 }
+    for (const appearance of ['light', 'dark'] as const) {
+      const palette = { ...plain, appearance }
+      const noLight = fillWallCells(grid, palette, null, { windows: [frame] })
+      const asWindow = fillWallCells(grid, palette, null, { windows: [{ ...frame, light }] })
+      const asCard = fillWallCells(grid, palette, null, {
+        windows: [{ ...frame, light, card: true }],
+      })
+      if (appearance === 'dark') {
+        expect(Array.from(asCard)).toEqual(Array.from(asWindow))
+        continue
+      }
+      const fall = Math.max(30, 0.7 * 19.5)
+      let checked = 0
+      for (let row = 0; row < grid.rows; row++) {
+        for (let column = 0; column < grid.columns; column++) {
+          const wx = (column + 0.5) * grid.worldCell
+          const wy = (row + 0.5) * grid.worldCell
+          const dx = Math.max(frame.x + 8 - wx, 0, wx - frame.x - 8 - frame.width)
+          const dy = Math.max(frame.y + 10 - wy, 0, wy - frame.y - 10 - frame.height)
+          const k = 0.4 * PIXEL_WALL.light.workA * Math.exp(-(dx * dx + dy * dy) / (fall * fall))
+          const d = Math.hypot(
+            Math.max(frame.x - wx, 0, wx - frame.x - frame.width),
+            Math.max(frame.y - wy, 0, wy - frame.y - frame.height),
+          )
+          if (d <= 2 * grid.worldCell || k < 0.01) {
+            continue
+          }
+          const at = (row * grid.columns + column) * 4
+          expect(asCard[at]!).toBeCloseTo(Math.round(noLight[at]! + (250 - noLight[at]!) * k), 0)
+          checked++
+        }
+      }
+      expect(checked).toBeGreaterThan(0)
+      // The softer patch tints less of the wall than a window of the same size would.
+      const tinted = (cells: Uint8ClampedArray) =>
+        cells.reduce(
+          (sum, value, index) => sum + (index % 4 === 0 ? Math.abs(value - noLight[index]!) : 0),
+          0,
+        )
+      expect(tinted(asCard)).toBeLessThan(tinted(asWindow) * 0.6)
+    }
+  })
+
   it('uses viewport dimensions for the top-left daylight gradient, leaving dark unchanged', () => {
     const grid = resolveWallGrid({ x: -7, y: -13, zoom: 1, width: 973, height: 713 })
     // Compare a fixed world cell between differently sized viewports. Cloud/jitter are identical.

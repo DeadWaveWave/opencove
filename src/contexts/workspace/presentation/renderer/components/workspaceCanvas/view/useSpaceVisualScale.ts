@@ -1,7 +1,16 @@
 import { useLayoutEffect, type RefObject } from 'react'
 import { useStoreApi } from '@xyflow/react'
 import { resolveSpaceVisualScale, SPACE_VISUAL_SCALE_EVENT } from './spaceVisualScale'
-import { CANVAS_LOD_ATTRIBUTE, resolveCanvasLod, type CanvasLod } from './canvasLod'
+import {
+  CANVAS_LOD_ATTRIBUTE,
+  CARD_LOD_ATTRIBUTE,
+  CARD_ZOOM_PROPERTY,
+  quantizeCardZoom,
+  resolveCanvasLod,
+  resolveCardLod,
+  type CanvasLod,
+  type CardLod,
+} from './canvasLod'
 
 /** Space regions render through React Flow's viewport portal, outside the window tree. */
 const SPACE_LAYER_SELECTOR = '.react-flow__viewport-portal'
@@ -17,7 +26,8 @@ interface InlineWrite {
  * Canvas projection owns these transient values independently of themes and effects. Zoom is read
  * from the store without rendering. Values that follow every zoom step live on the Space layer; the
  * canvas root, which every window inherits from, changes only when the stripe, overview or level of
- * detail steps. It is the only writer of the level of detail (`data-cove-lod`).
+ * detail steps. It is the only writer of the levels of detail (`data-cove-lod`, and the cards'
+ * `data-cove-card-lod` with its stepped `--cove-card-zoom`).
  */
 export function useSpaceVisualScale(
   scopeRef: RefObject<HTMLDivElement | null>,
@@ -30,6 +40,7 @@ export function useSpaceVisualScale(
     let zoom = Number.NaN
     let layer: HTMLElement | null = null
     let lod: CanvasLod = 'near'
+    let cardLod: CardLod = 'full'
     const properties = new Map<HTMLElement, Map<string, InlineWrite>>()
     const attributes = new Map<string, { element: HTMLElement; write: InlineWrite }>()
 
@@ -78,6 +89,14 @@ export function useSpaceVisualScale(
       writeAttribute(scope, OVERVIEW_ATTRIBUTE, String(scale.overview))
       lod = resolveCanvasLod(nextZoom, lod, farViewEnabled)
       writeAttribute(scope, CANVAS_LOD_ATTRIBUTE, lod)
+      cardLod = resolveCardLod(nextZoom, cardLod)
+      writeAttribute(scope, CARD_LOD_ATTRIBUTE, cardLod)
+      // Full cards draw at canvas size; the zoom is only needed (and only written) below that.
+      writeProperty(
+        scope,
+        CARD_ZOOM_PROPERTY,
+        cardLod === 'full' ? '1' : quantizeCardZoom(nextZoom),
+      )
       scope.dispatchEvent(new Event(SPACE_VISUAL_SCALE_EVENT))
       return true
     }

@@ -6,6 +6,9 @@ import type {
 } from '@contexts/workspace/presentation/renderer/types'
 import type { CanvasCollapseState } from '@contexts/workspace/presentation/renderer/utils/canvasCollapse'
 import { planNodeExpansion } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/planNodeExpansion'
+import { getCollapsedNodeSize } from '@contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 const node = (id: string, x = 0, y = 0): Node<TerminalNodeData> => ({
   id,
@@ -72,7 +75,7 @@ describe('collapsed node expansion layout', () => {
   it.each(['push-away', 'find-space'] as const)(
     'uses a compact neighbor’s visible frame in %s mode',
     behavior => {
-      const nodes = [node('a', 250), node('b')]
+      const nodes = [node('a', CARD.width + 8), node('b')]
       const collapsed = { ...state, collapsedNodeIds: { a: true as const, b: true as const } }
       const plan = planNodeExpansion('a', nodes, [], collapsed, behavior)!
       expect(plan.nodes).toEqual(nodes)
@@ -152,7 +155,7 @@ describe('collapsed node expansion layout', () => {
       expect(plan.nodes[0].data).toBe(nodes[0].data)
       const compactPeer = {
         ...plan.nodes[1],
-        data: { ...plan.nodes[1].data, width: 112, height: 96 },
+        data: { ...plan.nodes[1].data, ...CARD },
       }
       expect(overlaps(plan.nodes[0], compactPeer)).toBe(false)
       expect(plan.spaces.map(item => item.nodeIds)).toEqual(spaces.map(item => item.nodeIds))

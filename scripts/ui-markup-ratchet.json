@@ -127,7 +127,7 @@
     "src/contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeHeader.tsx": 3,
     "src/contexts/workspace/presentation/renderer/components/WebsiteNode.browserTools.tsx": 5,
     "src/contexts/workspace/presentation/renderer/components/WebsiteNode.tsx": 4,
-    "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/CollapsedWindow.tsx": 2,
+    "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/CollapsedCard.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceCanvasActionBar.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceCanvasTopOverlays.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceContextMenuParts.tsx": 1,

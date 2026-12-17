@@ -15,6 +15,9 @@ import {
   seedIdentityEndpointFixture,
   seekCollapseEndpoint,
 } from './workspace-canvas.collapse-motion-endpoints.helpers'
+import { getCollapsedNodeSize } from '../../src/contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 const cases = [
   { kind: 'terminal', title: 'Shell', fontScale: 1 },
@@ -106,13 +109,12 @@ for (const { kind, title, fontScale } of cases) {
         })
         expectIdentityEndpointContinuous(lastAnimated, settled)
         if (kind === 'agent' && direction === 'collapse') {
-          const icon = node.locator('.cove-collapsed-window [data-cove-node-kind-icon="agent"]')
+          const icon = node.locator('.cove-collapsed-card [data-cove-node-kind-icon="agent"]')
           await expect(icon).toHaveAttribute('data-agent-provider', 'codex')
           await expect(icon).not.toHaveAttribute('data-cove-pixel-glyph')
-          await expect(node.locator('.cove-collapsed-window__title')).toHaveText(title)
-          await expect(node.locator('.cove-collapsed-window__message')).toHaveCount(0)
-          await expect(node.locator('.cove-collapsed-window')).toHaveCSS('height', '96px')
-          await expect(node.locator('.cove-collapsed-window__pixels')).toBeVisible()
+          await expect(node.locator('.cove-collapsed-card__title')).toHaveText(title)
+          await expect(node.locator('.cove-collapsed-card')).toHaveCSS('height', `${CARD.height}px`)
+          await expect(node.locator('.cove-collapsed-card__pile')).toBeVisible()
         }
       }
     } finally {

@@ -7,6 +7,9 @@ import {
   seedWorkspaceState,
 } from './workspace-canvas.helpers'
 import { createFilesystemNodeFixture } from './workspace-canvas.filesystem-nodes.helpers'
+import { getCollapsedNodeSize } from '../../src/contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 async function dropNativePaths(page: Page, paths: string[], point: { x: number; y: number }) {
   const session = await page.context().newCDPSession(page)
@@ -51,12 +54,12 @@ test('native files and folders outside the project drop as compact references an
     const point = { x: bounds.x + bounds.width * 0.45, y: bounds.y + bounds.height * 0.45 }
     const viewport = await readCanvasViewport(window)
     await dropNativePaths(window, [external.readme, external.docs], point)
-    const compact = window.locator('.cove-collapsed-window')
+    const compact = window.locator('.cove-collapsed-card')
     await expect(compact).toHaveCount(2)
     const fileIcon = compact.filter({ hasText: 'README.md' })
     const folderIcon = compact.filter({ hasText: 'docs' })
-    await expect(fileIcon).toHaveText('README.md')
-    await expect(folderIcon).toHaveText('docs')
+    await expect(fileIcon.locator('.cove-collapsed-card__title')).toHaveText('README.md')
+    await expect(folderIcon.locator('.cove-collapsed-card__title')).toHaveText('docs')
     const firstBox = await readLocatorClientRect(fileIcon)
     expect(
       Math.hypot(
@@ -64,8 +67,8 @@ test('native files and folders outside the project drop as compact references an
         firstBox.y + firstBox.height / 2 - point.y,
       ),
     ).toBeLessThan(3)
-    expect(firstBox.width / viewport.zoom).toBeCloseTo(112, 0)
-    expect(firstBox.height / viewport.zoom).toBeCloseTo(96, 0)
+    expect(firstBox.width / viewport.zoom).toBeCloseTo(CARD.width, 0)
+    expect(firstBox.height / viewport.zoom).toBeCloseTo(CARD.height, 0)
     expect(await readCanvasViewport(window)).toEqual(viewport)
     await testInfo.attach('native-compact-files', {
       body: await window.screenshot(),

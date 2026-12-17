@@ -48,6 +48,42 @@ export const PIXEL_GLYPHS = {
     '#.......#',
     '#########',
   ],
+  // Task states on the collapsed card: the box is the task, what is inside says where it is. Done
+  // is the task glyph itself (the ticked box).
+  taskTodo: [
+    '#########',
+    '#.......#',
+    '#.......#',
+    '#.......#',
+    '#.......#',
+    '#.......#',
+    '#.......#',
+    '#.......#',
+    '#########',
+  ],
+  taskDoing: [
+    '#########',
+    '#.......#',
+    '#.......#',
+    '#..###..#',
+    '#..###..#',
+    '#..###..#',
+    '#.......#',
+    '#.......#',
+    '#########',
+  ],
+  // AI done: the work is in, the box is not closed until you say so (dashed).
+  taskReview: [
+    '#.#.#.#.#',
+    '.........',
+    '#......##',
+    '......#..',
+    '##...#..#',
+    '..#.#....',
+    '#..#....#',
+    '.........',
+    '#.#.#.#.#',
+  ],
   note: [
     '#########',
     '#.......#',

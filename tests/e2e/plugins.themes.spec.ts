@@ -33,6 +33,9 @@ import {
   readIdentityFrame,
   seekCollapseEndpoint,
 } from './workspace-canvas.collapse-motion-endpoints.helpers'
+import { getCollapsedNodeSize } from '../../src/contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 test('independent theme plugins reproduce both Cove bases and recover persisted selection', async ({
   browserName: _browserName,
@@ -177,8 +180,10 @@ test('author CSS, assets and metrics follow real window geometry and the live if
     await expect(noteIcon).toHaveCSS('background-image', /url\("data:image\/svg\+xml/)
     await expect(noteIcon.locator(':scope > *').first()).toHaveCSS('visibility', 'hidden')
     const compact = page.getByTestId(`collapsed-node-${themeCompactId}`)
-    await expect(compact.locator('[data-cove-part="icon"]')).toHaveCSS('width', '30px')
-    expect(await layoutSize(compact)).toEqual({ width: 112, height: 96 })
+    // The theme's 30px compact glyph metric scales the glyph inside the card's 22px cell (the
+    // default 25px draws 18px); the theme skins it like the header icon.
+    await expect(compact.locator('[data-cove-part="icon"]')).toHaveCSS('width', '22px')
+    expect(await layoutSize(compact)).toEqual(CARD)
     await expect(page.locator('[data-cove-part="sidebar"]')).toHaveCSS(
       'background-color',
       'rgb(23, 35, 42)',

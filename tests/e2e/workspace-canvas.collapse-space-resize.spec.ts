@@ -16,6 +16,9 @@ import {
   terminalSelector,
 } from './workspace-canvas.collapse-motion.helpers'
 import { readZoomClickEvidenceLine, startZoomClickEvidence } from './zoom-click-evidence'
+import { getCollapsedNodeSize } from '../../src/contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 async function shrinkSpace(page: Page, edge: 'right' | 'bottom', distance: number) {
   const handle = await readLocatorClientRect(
@@ -75,7 +78,10 @@ for (const nesting of ['root', 'nested'] as const) {
         .click()
       await expect
         .poll(() => readPresentationFrame(window))
-        .toMatchObject({ width: expect.closeTo(112, 0), height: expect.closeTo(96, 0) })
+        .toMatchObject({
+          width: expect.closeTo(CARD.width, 0),
+          height: expect.closeTo(CARD.height, 0),
+        })
 
       // No arrange action: each window retains its original position. The right
       // edge must stop at the note's compact extent, not its original width.
@@ -119,10 +125,10 @@ for (const nesting of ['root', 'nested'] as const) {
       await shrinkSpace(window, 'right', 750)
       await expect
         .poll(async () => (await readPresentationFrame(window, spaceSelector)).width)
-        .toBeCloseTo(224, 0)
+        .toBeCloseTo(CARD.width + 32, 0)
       await expect
         .poll(async () => (await readChildSpaceSnapshot(window)).spaces[MOTION_SPACE])
-        .toMatchObject({ x: 40, y: 50, width: 224, height: expect.any(Number) })
+        .toMatchObject({ x: 40, y: 50, width: CARD.width + 32, height: expect.any(Number) })
       expect((await readChildSpaceSnapshot(window)).spaces[MOTION_SPACE].height).toBeLessThan(240)
       await expect(window.getByTestId(`workspace-space-label-${MOTION_SPACE}`)).toBeVisible()
       await expect(window.getByTestId(`workspace-space-menu-${MOTION_SPACE}`)).toBeVisible()

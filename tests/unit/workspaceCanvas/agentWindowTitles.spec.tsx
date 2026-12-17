@@ -6,7 +6,7 @@ import type { TerminalNodeData } from '@contexts/workspace/presentation/renderer
 import type { TerminalNodeProps } from '@contexts/workspace/presentation/renderer/components/TerminalNode.types'
 import { WorkspaceCanvasTerminalNodeType } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/nodeTypes.terminal'
 import { NodeCommandsProvider, withTerminalCommands } from '../../support/nodeCommandsFixture'
-import { CollapsedWindow } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/CollapsedWindow'
+import { CollapsedCard } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/CollapsedCard'
 import { WorkspaceCollapseContext } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/WorkspaceCollapseContext'
 import { TerminalNodeHeader } from '@contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeHeader'
 
@@ -121,7 +121,7 @@ function renderTitles(data: TerminalNodeData, linkedTaskTitle?: string) {
     <NodeCommandsProvider commands={withTerminalCommands({ renameTitle: rename })}>
       <WorkspaceCollapseContext.Provider value={collapse}>
         <WorkspaceCanvasTerminalNodeType {...props} />
-        <CollapsedWindow id="agent" data={data} onExpand={vi.fn()} />
+        <CollapsedCard id="agent" data={data} onExpand={vi.fn()} />
       </WorkspaceCollapseContext.Provider>
     </NodeCommandsProvider>,
   )
@@ -161,7 +161,7 @@ describe('Agent window title presentation', () => {
       const data = nodeData({ title, titlePinnedByUser: pinned, titleIsLiteral: literal })
       const { container, rename } = renderTitles(data, linked)
       expect(screen.getByTestId('terminal-node-title-display').textContent).toBe(expected)
-      expect(container.querySelector('.cove-collapsed-window__title')?.textContent).toBe(expected)
+      expect(container.querySelector('.cove-collapsed-card__title')?.textContent).toBe(expected)
       expect(container.querySelector('.terminal-node__title-prefix')).toBeNull()
       expect(data.title).toBe(title)
       const icons = container.querySelectorAll('[data-cove-node-kind-icon="agent"]')
@@ -195,7 +195,7 @@ describe('Agent window title presentation', () => {
       const { container } = renderTitles(data)
       const expected = active ? 'Review API' : 'Claude Code · Review API'
       expect(screen.getByTestId('terminal-node-title-display').textContent).toBe(expected)
-      expect(container.querySelector('.cove-collapsed-window__title')?.textContent).toBe(expected)
+      expect(container.querySelector('.cove-collapsed-card__title')?.textContent).toBe(expected)
       expect(data.title).toBe('Claude Code · Review API')
     },
   )

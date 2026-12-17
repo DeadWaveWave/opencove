@@ -65,11 +65,11 @@ for (const theme of ['dark', 'light'] as const) {
       if (!id) {
         throw new Error('Created folder node has no canvas identity')
       }
-      const compact = folderHost.locator('.cove-collapsed-window')
+      const compact = folderHost.locator('.cove-collapsed-card')
       await expect(compact).toBeVisible()
-      await expect(compact).toHaveText('docs')
+      await expect(compact.locator('.cove-collapsed-card__title')).toHaveText('docs')
       await expect(compact.locator('[data-cove-pixel-glyph="folder"]')).toBeVisible()
-      await expect(compact.locator('.cove-collapsed-window__pixel-corner:visible')).toHaveCount(2)
+      await expect(compact).toHaveAttribute('data-card-tone', 'neutral')
       await explorer
         .locator('.workspace-space-explorer__header')
         .getByRole('button', { name: 'Close', exact: true })
@@ -148,7 +148,7 @@ for (const theme of ['dark', 'light'] as const) {
 
       await folder.getByTestId('node-collapse').click()
       await expect(compact).toBeVisible()
-      await expect(compact).toHaveText('docs')
+      await expect(compact.locator('.cove-collapsed-card__title')).toHaveText('docs')
       await expect(folderHost.locator('[data-cove-collapse-motion]')).toHaveCount(0)
       await testInfo.attach(`${theme}-folder-desktop-icon`, {
         body: await folderHost.screenshot({

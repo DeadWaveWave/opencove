@@ -12,6 +12,9 @@ import {
   directoryEntry,
   FILESYSTEM_SPACE,
 } from './workspace-canvas.filesystem-nodes.helpers'
+import { getCollapsedNodeSize } from '../../src/contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 const PROJECT = 'filesystem-drop-project'
 const PEER = 'large-collapsed-note'
@@ -88,7 +91,7 @@ async function blankPointInsideHiddenPeerFrame(page: Page) {
     const viewport = flow.querySelector('.react-flow__viewport')!
     const transform = new DOMMatrixReadOnly(getComputedStyle(viewport).transform)
     // Every candidate is inside the old large note rectangle, but has room for
-    // a 112 x 96 icon and is well clear of its actual collapsed corner.
+    // a collapsed card and is well clear of its actual collapsed corner.
     const offsets = [
       [450, 350],
       [650, 350],
@@ -176,9 +179,9 @@ for (const zoom of [0.65, 1.2]) {
       const compact = window
         .locator('.react-flow__node')
         .filter({ has: window.locator('.folder-node') })
-        .locator('.cove-collapsed-window')
+        .locator('.cove-collapsed-card')
       await expect(compact).toBeVisible()
-      await expect(compact).toHaveText('docs')
+      await expect(compact.locator('.cove-collapsed-card__title')).toHaveText('docs')
       const released = await window.evaluate(
         () => (window as DropProbeWindow).__filesystemDropPoint,
       )
@@ -194,8 +197,8 @@ for (const zoom of [0.65, 1.2]) {
         .toBeLessThan(3)
       expect(await readCanvasViewport(window)).toEqual(viewportBefore)
       const compactBox = await readLocatorClientRect(compact)
-      expect(compactBox.width / zoom).toBeCloseTo(112, 0)
-      expect(compactBox.height / zoom).toBeCloseTo(96, 0)
+      expect(compactBox.width / zoom).toBeCloseTo(CARD.width, 0)
+      expect(compactBox.height / zoom).toBeCloseTo(CARD.height, 0)
       await expect
         .poll(() => readFolderPlacement(window))
         .toMatchObject({
@@ -206,10 +209,10 @@ for (const zoom of [0.65, 1.2]) {
       const folder = (await readFolderPlacement(window))!
       // The compact icon is intentionally inside the other node's durable
       // expanded frame: only visible geometry may participate in placement.
-      expect(folder.position.x).toBeGreaterThan(PEER_FRAME.x + 112)
-      expect(folder.position.x + 112).toBeLessThan(PEER_FRAME.x + PEER_FRAME.width)
-      expect(folder.position.y).toBeGreaterThan(PEER_FRAME.y + 96)
-      expect(folder.position.y + 96).toBeLessThan(PEER_FRAME.y + PEER_FRAME.height)
+      expect(folder.position.x).toBeGreaterThan(PEER_FRAME.x + CARD.width)
+      expect(folder.position.x + CARD.width).toBeLessThan(PEER_FRAME.x + PEER_FRAME.width)
+      expect(folder.position.y).toBeGreaterThan(PEER_FRAME.y + CARD.height)
+      expect(folder.position.y + CARD.height).toBeLessThan(PEER_FRAME.y + PEER_FRAME.height)
       await testInfo.attach(`folder-drop-at-mouse-${zoom}`, {
         body: await window.screenshot(),
         contentType: 'image/png',

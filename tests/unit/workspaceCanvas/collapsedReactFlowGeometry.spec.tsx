@@ -6,6 +6,9 @@ import {
   projectCollapsedNodes,
 } from '@contexts/workspace/presentation/renderer/utils/canvasCollapse'
 import { createNode } from '../contexts/workspaceNodeProjection.testUtils'
+import { getCollapsedNodeSize } from '@contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 describe('collapsed React Flow geometry', () => {
   it('keeps selection bounds compact through every controlled drag update before remeasurement', () => {
@@ -28,8 +31,7 @@ describe('collapsed React Flow geometry', () => {
       expect(result.current.flow.getNodesBounds(['node'])).toEqual({
         x,
         y: 120,
-        width: 112,
-        height: 96,
+        ...CARD,
       })
       expect(projected[0].data.width).toBe(640)
       expect(projected[0].data.height).toBe(480)
@@ -53,9 +55,9 @@ describe('collapsed React Flow geometry', () => {
       wrapper: ReactFlowProvider,
     })
     act(() => result.current.store.getState().setNodes([collapsed]))
-    expect(result.current.flow.getNodesBounds(['node'])).toMatchObject({ width: 112, height: 96 })
+    expect(result.current.flow.getNodesBounds(['node'])).toMatchObject(CARD)
 
-    const measuredCollapsed = { ...collapsed, measured: { width: 112, height: 96 } }
+    const measuredCollapsed = { ...collapsed, measured: CARD }
     const [expanded] = projectCollapsedNodes([measuredCollapsed], [], EMPTY_CANVAS_COLLAPSE)
     act(() => result.current.store.getState().setNodes([expanded]))
     expect(result.current.flow.getNodesBounds(['node'])).toMatchObject({ width: 640, height: 480 })

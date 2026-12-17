@@ -350,7 +350,7 @@ it('changes a compact Space boundary without moving or resizing its canonical te
   const f = fixture()
   const workspace = f.state.workspaces[0]
   workspace.spaces = workspace.spaces.slice(0, 2)
-  workspace.spaces[1].rect = { x: 40, y: 40, width: 224, height: 144 }
+  workspace.spaces[1].rect = { x: 40, y: 40, width: 320, height: 144 }
   workspace.nodes = [
     {
       ...workspace.nodes[0],
@@ -364,8 +364,8 @@ it('changes a compact Space boundary without moving or resizing its canonical te
   expect(await f.invoke({ spaceId: 's', frame: { x: 30 } })).toMatchObject({
     ok: true,
     value: {
-      rect: { x: 30, y: 40, width: 224, height: 144 },
-      appliedFrame: { x: 30, y: 40, width: 224, height: 144 },
+      rect: { x: 30, y: 40, width: 320, height: 144 },
+      appliedFrame: { x: 30, y: 40, width: 320, height: 144 },
       frameAdjusted: false,
       movedNodeIds: [],
     },
