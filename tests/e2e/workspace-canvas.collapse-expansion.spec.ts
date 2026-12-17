@@ -11,6 +11,9 @@ import {
   seedExpansionFixture,
   writeCollapsedTerminalMarker,
 } from './workspace-canvas.collapse-expansion.helpers'
+import { getCollapsedNodeSize } from '../../src/contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 for (const behavior of ['default', 'find-space'] as const) {
   test(`expanding a moved compact window ${behavior === 'default' ? 'pushes occupied peers away by default' : 'finds free space without moving peers'}`, async ({
@@ -28,9 +31,7 @@ for (const behavior of ['default', 'find-space'] as const) {
       await node.getByTestId('node-collapse').click()
       const compact = window.getByTestId(`collapsed-node-${EXPANSION_TERMINAL}`)
       await expect(compact).toBeVisible()
-      await expect
-        .poll(() => readNodeFrame(window, EXPANSION_TERMINAL))
-        .toMatchObject({ width: 112, height: 96 })
+      await expect.poll(() => readNodeFrame(window, EXPANSION_TERMINAL)).toMatchObject(CARD)
       await writeCollapsedTerminalMarker(window, identity.sessionId!, 'collapsed')
       const samples = await sampleCollapsedDrag(window)
       await testInfo.attach('collapsed-drag-frame-geometry', {
@@ -41,9 +42,11 @@ for (const behavior of ['default', 'find-space'] as const) {
       expect(samples.filter(sample => sample.selection).length).toBeGreaterThanOrEqual(20)
       const oversized = samples.filter(
         sample =>
-          sample.node.width > 132 ||
-          sample.node.height > 116 ||
-          (sample.selection && (sample.selection.width > 132 || sample.selection.height > 116)),
+          sample.node.width > CARD.width + 20 ||
+          sample.node.height > CARD.height + 20 ||
+          (sample.selection &&
+            (sample.selection.width > CARD.width + 20 ||
+              sample.selection.height > CARD.height + 20)),
       )
       expect(
         oversized,

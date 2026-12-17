@@ -76,14 +76,14 @@ test('node create document and folder open live windows that node delete removes
     const folderWindow = page.locator(`[data-id="${folderNode.id}"]`)
     await expect(folderWindow).toBeVisible({ timeout: 15_000 })
     // Dropping a folder from the Explorer opens it compact; expand it the way a person would.
-    const compact = folderWindow.locator('.cove-collapsed-window')
+    const compact = folderWindow.locator('.cove-collapsed-card')
     const openedCompact = await compact.isVisible()
     test.info().annotations.push({
       type: 'folder-opened',
       description: openedCompact ? 'compact' : 'expanded',
     })
     if (openedCompact) {
-      await expect(compact).toHaveText('src')
+      await expect(compact.locator('.cove-collapsed-card__title')).toHaveText('src')
       await page.locator('.react-flow__controls-fitview').click()
       await compact.getByTestId('node-expand').click()
     }

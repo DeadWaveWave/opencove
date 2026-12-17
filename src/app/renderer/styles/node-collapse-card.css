@@ -1,0 +1,552 @@
+/* The collapsed card: a solid plate with a piece of the pixel wall gathered at its right end,
+   around the kind's glyph. Colours come from the presentation's `--card-*` ramp
+   (`--cove-card-<tone>-*`); the pile itself is a bitmap drawn from the same tokens. */
+
+:root {
+  --cove-card-radius: var(--cove-radius-md);
+}
+
+/* The card's shadow and edge come with the generated ramps (`--cove-card-shadow`, `-edge`, each
+   with a `-hover`); the two appearances differ by `--cove-card-daylight` (0 dark, 1 light). */
+.cove-collapsed-card {
+  --card-day: var(--cove-card-daylight, 0);
+  /* Status ink: bright in dark themes, the deep end of the ramp in light ones. */
+  --card-ink: color-mix(in srgb, var(--card-5) calc(var(--card-day) * 100%), var(--card-4));
+  /* Cell outlines: level 3 on a dark plate, level 4 on a light one. */
+  --card-line: color-mix(in srgb, var(--card-4) calc(var(--card-day) * 100%), var(--card-3));
+  /* Halos: level 4 glows in the dark, the softer level 3 in daylight. */
+  --card-halo: color-mix(in srgb, var(--card-3) calc(var(--card-day) * 100%), var(--card-4));
+  --card-glow-share: calc(22% - 8% * var(--card-day));
+  --card-feather: 6px;
+  --card-mask-53: color-mix(in srgb, var(--cove-mask-opaque) 53%, transparent);
+  --card-mask-93: color-mix(in srgb, var(--cove-mask-opaque) 93%, transparent);
+  position: relative;
+  color: var(--cove-text);
+  font-family: var(--cove-font-ui);
+}
+
+.cove-collapsed-card__launch {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: var(--cove-card-radius);
+  box-shadow: var(--cove-card-shadow);
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  outline: none;
+  transition: box-shadow var(--cove-motion-fast) var(--cove-ease-standard);
+}
+
+/* Window material, card-sized: clear at the edge, solid 6px in (windows feather over 16px). */
+.cove-collapsed-card__launch::before,
+.cove-collapsed-card__pile {
+  --card-fade:
+    transparent, var(--card-mask-53) calc(var(--card-feather) * 0.35),
+    var(--card-mask-93) calc(var(--card-feather) * 0.7),
+    var(--cove-mask-opaque) var(--card-feather),
+    var(--cove-mask-opaque) calc(100% - var(--card-feather)),
+    var(--card-mask-93) calc(100% - var(--card-feather) * 0.7),
+    var(--card-mask-53) calc(100% - var(--card-feather) * 0.35), transparent;
+  mask: linear-gradient(90deg, var(--card-fade)), linear-gradient(var(--card-fade));
+  mask-composite: intersect;
+}
+
+.cove-collapsed-card__launch::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(
+      120px 90px at 100% 50%,
+      color-mix(in srgb, var(--card-3) var(--card-glow-share), transparent),
+      transparent 75%
+    ),
+    var(--card-plate);
+}
+
+.cove-collapsed-card__launch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--cove-card-edge);
+  pointer-events: none;
+  transition: box-shadow var(--cove-motion-fast) var(--cove-ease-standard);
+}
+
+.cove-collapsed-card__pile {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.cove-collapsed-card__pile > :is(img, canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The pile dissolves into the card: a veil of the plate keeps the text side calm. */
+.cove-collapsed-card__veil {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--card-plate) 0,
+    var(--card-plate) 8%,
+    color-mix(in srgb, var(--card-plate) 88%, transparent) 22%,
+    color-mix(in srgb, var(--card-plate) 66%, transparent) 36%,
+    color-mix(in srgb, var(--card-plate) 42%, transparent) 50%,
+    color-mix(in srgb, var(--card-plate) 22%, transparent) 64%,
+    color-mix(in srgb, var(--card-plate) 8%, transparent) 76%,
+    transparent 86%
+  );
+}
+
+.cove-collapsed-card__text {
+  position: absolute;
+  inset: 10px 58px 9px 13px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cove-collapsed-card__title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--cove-font-size-body);
+  font-weight: 600;
+  line-height: 19px;
+  letter-spacing: 0.1px;
+}
+
+/* No second line: a long name may take two lines. */
+.cove-collapsed-card__text[data-tall] .cove-collapsed-card__title {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.cove-collapsed-card__title[data-untitled] {
+  font-weight: 500;
+  color: color-mix(in srgb, var(--cove-text) 88%, transparent);
+}
+
+.cove-collapsed-card__title[data-done] {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--cove-text) 42%, transparent);
+}
+
+.cove-collapsed-card__second {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--cove-font-size-secondary);
+  line-height: 17px;
+  color: color-mix(in srgb, var(--cove-text) 64%, transparent);
+}
+
+.cove-collapsed-card__text[data-mono]
+  :is(.cove-collapsed-card__title, .cove-collapsed-card__second) {
+  font-family: var(--cove-font-mono);
+  font-size: var(--cove-font-size-secondary);
+}
+
+.cove-collapsed-card__text[data-mono] .cove-collapsed-card__second {
+  font-size: var(--cove-font-size-caption);
+}
+
+.cove-collapsed-card__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--cove-spacing-1);
+  margin-top: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: var(--cove-font-size-caption);
+  line-height: 16px;
+  color: color-mix(in srgb, var(--cove-text) 58%, transparent);
+}
+
+.cove-collapsed-card__sep {
+  font-weight: 400;
+  color: color-mix(in srgb, var(--cove-text) 30%, transparent);
+}
+
+.cove-collapsed-card__fact {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cove-spacing-1);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The only fact a task card shows is its priority. */
+.cove-collapsed-card[data-node-kind='task'] .cove-collapsed-card__fact {
+  font-weight: 600;
+  color: var(--card-ink);
+}
+
+.cove-collapsed-card__favicon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: var(--cove-radius-2xs);
+  background: var(--card-4);
+  color: var(--card-plate);
+  font-size: 8.5px;
+  font-weight: 800;
+}
+
+.cove-collapsed-card__favicon > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--card-plate);
+}
+
+.cove-collapsed-card__status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--cove-spacing-1);
+  font-weight: 600;
+  color: var(--card-ink);
+}
+
+.cove-collapsed-card__status > i {
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+}
+
+.cove-collapsed-card__status:is(
+    [data-card-status='working'],
+    [data-card-status='running'],
+    [data-card-status='doing'],
+    [data-card-status='done'],
+    [data-card-status='failed']
+  )
+  > i {
+  /* A lit dot in the dark; daylight needs no glow. */
+  box-shadow: 0 0 calc(5px * (1 - var(--card-day))) currentColor;
+}
+
+.cove-collapsed-card__status:is(
+  [data-card-status='idle'],
+  [data-card-status='exited'],
+  [data-card-status='restoring'],
+  [data-card-status='todo']
+) {
+  color: color-mix(in srgb, var(--cove-text) 62%, transparent);
+}
+
+.cove-collapsed-card__status:is(
+    [data-card-status='idle'],
+    [data-card-status='exited'],
+    [data-card-status='restoring'],
+    [data-card-status='todo'],
+    [data-card-status='ai_done']
+  )
+  > i {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
+.cove-collapsed-card__status[data-card-status='todo'] {
+  color: color-mix(in srgb, var(--card-ink) 70%, transparent);
+}
+
+.cove-collapsed-card__status[data-card-status='ai_done'] > i {
+  width: 4px;
+  height: 4px;
+  outline: 1px dashed currentColor;
+  outline-offset: 1px;
+}
+
+.cove-collapsed-card__status[data-card-status='dirty'] > i {
+  border-radius: 50%;
+}
+
+/* Needs you: the one call that reads as a label, amber on its own fill. */
+.cove-collapsed-card__status[data-card-status='waiting'] {
+  padding: 0 var(--cove-spacing-1);
+  border-radius: var(--cove-radius-2xs);
+  background: var(--card-4);
+  color: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--card-5) 55%, black) calc(var(--card-day) * 100%),
+    color-mix(in srgb, var(--card-0) 70%, black)
+  );
+}
+
+/* The glyph cell: exactly one wall cell, 12px from the right edge, vertically centred. */
+.cove-collapsed-card__slot-frame,
+.cove-collapsed-card__slot {
+  position: absolute;
+  left: 216px;
+  top: 28px;
+  width: 22px;
+  height: 22px;
+  border-radius: 2px;
+}
+
+.cove-collapsed-card__slot-frame {
+  background: var(--card-plate);
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--card-line) calc(40% + 5% * var(--card-day)), transparent);
+}
+
+.cove-collapsed-card__slot {
+  display: grid;
+  place-items: center;
+  color: var(--card-5);
+  pointer-events: none;
+}
+
+/* The theme's compact glyph metric (16–36, default 25) scales the glyph inside the 22px cell:
+   the default draws the designed 18px glyph, whole pixels so the pixel art stays crisp. */
+.cove-collapsed-card__slot :is(svg, img) {
+  width: 18px;
+  height: 18px;
+  width: clamp(14px, round(calc(var(--cove-compact-icon-size, 25px) * 0.72), 1px), 22px);
+  height: clamp(14px, round(calc(var(--cove-compact-icon-size, 25px) * 0.72), 1px), 22px);
+}
+
+.cove-collapsed-card__slot-frame[data-slot='glow'] {
+  box-shadow:
+    0 0 0 1px var(--card-4),
+    0 0 10px color-mix(in srgb, var(--card-halo) calc(60% + 10% * var(--card-day)), transparent);
+}
+
+.cove-collapsed-card__slot[data-slot='glow'] > :is(svg, img) {
+  filter: drop-shadow(0 0 calc(3px * (1 - var(--card-day))) var(--card-4));
+}
+
+.cove-collapsed-card__slot-frame[data-slot='on'] {
+  background: var(--card-4);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--card-4) calc(var(--card-day) * 100%), var(--card-5)),
+    0 0 calc(14px - 2px * var(--card-day))
+      color-mix(in srgb, var(--card-halo) calc(100% - 20% * var(--card-day)), transparent);
+}
+
+.cove-collapsed-card__slot[data-slot='on'] {
+  color: var(--card-plate);
+}
+
+.cove-collapsed-card__slot-frame[data-slot='dim'] {
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--card-3) calc(30% + 15% * var(--card-day)), transparent);
+}
+
+.cove-collapsed-card__slot[data-slot='dim'] {
+  color: var(--card-line);
+  opacity: calc(0.75 - 0.05 * var(--card-day));
+}
+
+/* Waiting for a look (AI done, unsaved): a lit outline on the plate. */
+.cove-collapsed-card__slot-frame[data-slot='ring'] {
+  box-shadow:
+    0 0 0 1.5px var(--card-4),
+    0 0 12px color-mix(in srgb, var(--card-halo) calc(55% + 15% * var(--card-day)), transparent);
+}
+
+/* The two calls also light the card's edge. */
+.cove-collapsed-card[data-card-tone='waiting'] .cove-collapsed-card__launch {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--card-5) calc(45% * var(--card-day)), transparent),
+    0 0 22px color-mix(in srgb, var(--card-4) calc(26% + 9% * var(--card-day)), transparent),
+    var(--cove-card-shadow);
+}
+
+.cove-collapsed-card[data-card-tone='waiting'] .cove-collapsed-card__launch::after {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--card-4) 60%, transparent);
+}
+
+.cove-collapsed-card[data-card-tone='failed'] .cove-collapsed-card__launch::after {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--card-4) 40%, transparent);
+}
+
+/* Hover: the card lifts a little and offers the way back to the window. */
+.cove-collapsed-card__hover-action {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--cove-radius-2xs);
+  background: color-mix(in srgb, var(--cove-window-surface) 85%, transparent);
+  box-shadow: inset 0 0 0 1px var(--cove-card-edge-hover);
+  color: var(--cove-text);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--cove-motion-fast) var(--cove-ease-standard);
+}
+
+.cove-collapsed-card__launch:hover {
+  box-shadow: var(--cove-card-shadow-hover);
+}
+
+.cove-collapsed-card__launch:hover::after {
+  box-shadow: inset 0 0 0 1px var(--cove-card-edge-hover);
+}
+
+.cove-collapsed-card__launch:hover .cove-collapsed-card__hover-action {
+  opacity: 1;
+}
+
+.cove-collapsed-card__launch:focus-visible::after {
+  box-shadow: inset 0 0 0 2px var(--cove-focus-ring);
+}
+
+.react-flow__node.selected .cove-collapsed-card__launch {
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--cove-accent) 20%, transparent),
+    var(--cove-card-shadow-hover);
+}
+
+.react-flow__node.selected .cove-collapsed-card__launch::after {
+  box-shadow: inset 0 0 0 1.5px var(--cove-accent);
+}
+
+/* Keep React Flow's selection geometry for dragging. Cards show their own selection; mixed or
+   expanded selections keep the frame. */
+.workspace-canvas:has(
+    .react-flow__node.selected > .cove-node-presentation[data-cove-collapsed]
+  ):not(:has(.react-flow__node.selected > .cove-node-presentation:not([data-cove-collapsed])))
+  .react-flow__nodesselection-rect {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The card toolbar belongs to a card selected alone. */
+.cove-collapsed-card__toolbar {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: none;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 var(--cove-spacing-1);
+  border-radius: var(--cove-radius-sm);
+  background: var(--cove-window-surface);
+  box-shadow:
+    inset 0 0 0 1px var(--cove-border),
+    0 6px 16px var(--cove-shadow-color-elevated);
+  color: var(--cove-text);
+}
+
+.workspace-canvas[data-selected-node-count='1']
+  .react-flow__node.selected
+  .cove-collapsed-card__toolbar {
+  display: flex;
+}
+
+/* Running cards: the lit glyph cell breathes in the same 2.4 s loop as the pile's motion. */
+.cove-collapsed-card[data-animated]
+  .cove-collapsed-card__slot-frame:is([data-slot='glow'], [data-slot='on']) {
+  animation: cove-card-slot var(--cove-compact-working-duration, 2.4s) ease-in-out infinite;
+}
+
+@keyframes cove-card-slot {
+  50% {
+    filter: brightness(1.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cove-collapsed-card__launch,
+  .cove-collapsed-card__launch::after,
+  .cove-collapsed-card__hover-action {
+    transition: none;
+  }
+
+  .cove-collapsed-card .cove-collapsed-card__slot-frame {
+    animation: none !important;
+  }
+}
+
+/* Far away the card simplifies in bands (`data-cove-card-lod`, written with a stepped
+   `--cove-card-zoom` by the canvas projection). Below 60%: one title line at 12 screen px and a
+   13 screen px glyph cell. In far view: no text, the name is the Space label's. Under 13 screen px
+   tall: the glyph cell is one lit pixel in the card's colour. */
+.workspace-canvas:not([data-cove-card-lod='full']) .cove-collapsed-card {
+  --card-cell-scale: max(1, calc(13 / (22 * var(--cove-card-zoom))));
+}
+
+.workspace-canvas:not([data-cove-card-lod='full'])
+  :is(
+    .cove-collapsed-card__second,
+    .cove-collapsed-card__meta,
+    .cove-collapsed-card__hover-action
+  ) {
+  display: none;
+}
+
+.workspace-canvas:not([data-cove-card-lod='full'])
+  :is(.cove-collapsed-card__slot, .cove-collapsed-card__slot-frame) {
+  transform: scale(var(--card-cell-scale));
+  transform-origin: center;
+}
+
+.workspace-canvas[data-cove-card-lod='title'] .cove-collapsed-card__text {
+  justify-content: center;
+}
+
+.workspace-canvas[data-cove-card-lod='title'] .cove-collapsed-card__title {
+  display: block;
+  white-space: nowrap;
+  font-size: calc(var(--cove-font-size-secondary) / var(--cove-card-zoom));
+  line-height: 1.25;
+}
+
+.workspace-canvas:is([data-cove-card-lod='glyph'], [data-cove-card-lod='dot'])
+  .cove-collapsed-card__text,
+.workspace-canvas:is([data-cove-card-lod='glyph'], [data-cove-card-lod='dot'])
+  .cove-collapsed-card__pile
+  > canvas {
+  /* Hidden motion leaves the shared clock: its visibility observer reports it off screen. */
+  display: none;
+}
+
+.workspace-canvas[data-cove-card-lod='dot'] .cove-collapsed-card__slot {
+  display: none;
+}
+
+.workspace-canvas[data-cove-card-lod='dot'] .cove-collapsed-card__slot-frame {
+  background: var(--card-ink);
+  box-shadow: 0 0 calc(4px / var(--cove-card-zoom)) var(--card-ink);
+  transform: scale(1.8);
+}
+
+/* Far away, a running card keeps only a slow breath in its glyph cell. */
+.workspace-canvas:is([data-cove-card-lod='glyph'], [data-cove-card-lod='dot'])
+  .cove-collapsed-card[data-animated]
+  .cove-collapsed-card__slot-frame {
+  animation: cove-card-breathe calc(var(--cove-compact-working-duration, 2.4s) * 2) ease-in-out
+    infinite;
+}
+
+@keyframes cove-card-breathe {
+  50% {
+    filter: brightness(1.35);
+  }
+}

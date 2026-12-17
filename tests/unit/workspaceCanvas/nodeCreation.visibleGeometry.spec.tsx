@@ -15,6 +15,9 @@ import {
   createCanvasDocumentHarness,
   renderCanvasNodeStore,
 } from '../../support/canvasDocumentHarness'
+import { getCollapsedNodeSize } from '@contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 vi.mock('@app/renderer/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 const workspaceId = 'creation-visible-geometry'
@@ -70,15 +73,16 @@ describe('creation uses the visible geometry of every window kind', () => {
   it('uses room beside a compact icon without reserving its saved expanded dimensions', () => {
     const compact = node('compact', 124, 124, 1200, 900)
     const target = space('target', 100, 100, 760, 400, [compact.id])
+    const beside = 124 + CARD.width + 40
     const result = resolveNodesPlacement({
       workspaceId,
-      anchor: { x: 276, y: 124 },
+      anchor: { x: beside, y: 124 },
       size: { width: 340, height: 260 },
       getNodes: () => [compact],
       getSpaces: () => [target],
       targetSpaceRect: target.rect,
     })
-    expect(result).toEqual({ placement: { x: 276, y: 124 }, canPlace: true })
+    expect(result).toEqual({ placement: { x: beside, y: 124 }, canPlace: true })
     expect(compact.data).toMatchObject({ width: 1200, height: 900 })
   })
 
@@ -87,9 +91,11 @@ describe('creation uses the visible geometry of every window kind', () => {
       `creates %s in a packed ${nesting} Space and grows its ancestors`,
       async kind => {
         const compact = node('compact', 124, 124, 1200, 900)
-        const expanded = node('expanded', 276, 124, 340, 260)
-        const target = space('target', 100, 100, 540, 308, ['compact', 'expanded'])
-        const parent = space('parent', 76, 76, 588, 356, [])
+        // Packed: the compact card, a 40px gap and the expanded window fill the frame.
+        const expanded = node('expanded', 124 + CARD.width + 40, 124, 340, 260)
+        const packedWidth = 24 + CARD.width + 40 + 340 + 24
+        const target = space('target', 100, 100, packedWidth, 308, ['compact', 'expanded'])
+        const parent = space('parent', 76, 76, packedWidth + 48, 356, [])
         if (nesting === 'child') {
           target.parentSpaceId = parent.id
         }

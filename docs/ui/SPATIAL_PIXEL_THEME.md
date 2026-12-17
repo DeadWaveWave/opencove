@@ -74,12 +74,14 @@ corner brackets retain their solid stroke. No extra inner-header height is added
 drag geometry. At overview zoom, Files uses its icon while controls retain accessible names and
 keyboard access.
 
-Individual collapsed windows become desktop icons with a title and single-click expansion.
-Agent icons show their provider identity and a flowing pixel status matrix, without a message
-preview. Waiting uses a slow pulse; a plain terminal's matrix animates briefly only after real output.
-Status text remains available on hover and to assistive technology, including when working effects
-or motion are disabled. These icons replace the full
-window side-stream effect while collapsed; runtime size and lifecycle stay unchanged.
+Individual collapsed windows become cards with single-click expansion: a window has exactly two
+forms, window and card. A card names its window (title, a second line and a status or facts line) and
+carries a pixel pile in its kind's ramp that thickens toward the glyph cell on the right. Only running
+cards move: an Agent at work orbits its glyph, a task in progress sweeps, a running terminal streams
+from the top (a plain terminal only after real output), and waiting beats slowly. Agent cards do not
+read or poll a message preview. Status text remains available on hover and to assistive technology,
+including when working effects or motion are disabled. Cards replace the full window side-stream
+effect while collapsed; runtime size and lifecycle stay unchanged.
 
 A collapsed Space is a compact frame with one clickable icon for each contained window, including
 descendant Spaces' windows. Agent icons retain provider identity and use the shared authoritative
@@ -402,21 +404,28 @@ effect settings, with pending activation canceled by subsequent user input or wo
 Hydration and theme changes never steal focus. Read-only windows may focus their frame without
 entering the normal Tab order. The decorative layer never owns focus or selection.
 
-Collapsed windows use a desktop-icon presentation. Their compact 128px-wide drag/click bounds stay
-transparent, including on hover and keyboard focus. Hover highlights only the icon pedestal;
-canvas selection highlights the pedestal and a title-sized caption, independently of label color
-and runtime status. Keyboard focus draws a local icon ring. Selections containing only collapsed
-windows retain their geometry for dragging without painting the enclosing group rectangle;
-mixed or expanded selections keep their existing frame. Pixel corners indicate runtime status,
-with its text available on hover and to assistive technology rather than as a separate row.
-All node kinds use the same 112×96 compact presentation and collision bounds. Collapsing an Agent
-does not read or poll its latest message; its message-copy action remains independent. Presentation
-and collision bounds share the same compact size helper. The compact presentation has no floating Close button: its context menu delegates
-Close to the mounted runtime's original guard. Single-click expansion and collapse geometry are
-unchanged, and visual feedback must not offset the icon/title animation anchors.
+Collapsed windows use a card presentation. Every node kind has the same 252×80 card, and the card is
+also its collision and drag bounds; presentation, collision and arrange read one compact size helper.
+Hover lifts the card's edge and shows a quiet expand hint; keyboard focus draws an inset ring; canvas
+selection lights the edge, independently of label color and runtime status. Selections containing
+only collapsed windows retain their geometry for dragging without painting the enclosing group
+rectangle; mixed or expanded selections keep their existing frame. A card selected on its own shows
+a small toolbar (expand, more actions, Close); Close and the context menu delegate to the mounted
+runtime's original guard. Collapsing an Agent does not read or poll its latest message; its
+message-copy action remains independent. Single-click expansion and collapse geometry are unchanged,
+and visual feedback must not offset the glyph/title animation anchors.
+The still pile is drawn once into a cached image per seed, density and palette; only running cards
+that are on screen own a motion canvas, redrawn on one shared clock when its step changes. At far
+zoom a card keeps its place and drops detail in bands: below 60% it keeps a screen-sized title and
+its glyph, at the far-view threshold only the pile and glyph cell, and when the card is shorter than
+13 screen pixels the glyph cell becomes one bright pixel. In light themes a card casts daylight on
+the wall just below itself at half a window's strength, so a block of cards does not tint the wall.
+Cards that still sit on the grid of the old 112×96 desktop icons overlap at card size; when a
+workspace opens, each overlapping group is laid out again in reading order inside its Space, which
+grows to hold it. Overlaps made later by dragging are kept.
 The compact title's selected paint remains measurable after disclosure changes state; the motion
-owner interpolates its text, background and caption shadow into the header. Both the first animated
-frame and final handoff must match the visible title, including when the compact icon is selected.
+owner interpolates its text into the header. Both the first animated frame and final handoff must
+match the visible title, including when the card is selected.
 Agent header and compact captions use the same provider-free display label alongside the brand
 icon. Known generated provider prefixes are stripped only for display, including legacy renamed
 titles; the stored title and its owner remain unchanged.
@@ -424,12 +433,9 @@ titles; the stored title and its owner remain unchanged.
 Files and folders share one decorative pixel-icon identity resolver across Explorer entries, window
 headers and compact nodes. Directory entries always use the folder icon; file basenames select the
 code-file icon (JSON and source files) or the conservative text-file fallback. The resolver does not
-read content or claim a MIME type. Header and compact glyphs keep the same pixel grid and existing
-animation anchors. File/folder
-compact nodes use a lightly tinted pedestal with two diagonal pixel corners, retain the shared
-112×96 interaction bounds, and display only the name beneath the icon. They never add a parent-path
-row, a floating Close control or a surrounding hover box. Their temporary motion surface and settled
-pedestal share the same theme tokens; Agent and terminal status corners remain unchanged.
+read content or claim a MIME type. Header and card glyphs keep the same pixel grid and existing animation anchors. File and folder
+cards use the neutral ramp and show their path as the second line; they never add a floating Close
+control outside the card's own toolbar.
 
 Expanded directory windows show their current location in a bottom footer with slash-separated,
 clickable breadcrumbs bounded by the originating project or Space root, without a separate parent

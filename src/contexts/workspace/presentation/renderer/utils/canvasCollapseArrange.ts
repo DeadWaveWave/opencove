@@ -210,6 +210,25 @@ export function restoreCollapsedArrangement(
   }
 }
 
+/**
+ * The Spaces with the frames of `ids` (and nothing else) grown to hold their display contents:
+ * windows and cards with the arrange padding, child Spaces with 12px. Spaces that already hold
+ * theirs are returned as they were.
+ */
+export function fitSpaceFrames(
+  spaces: WorkspaceSpaceState[],
+  nodes: Node<TerminalNodeData>[],
+  ids: Set<string>,
+  collapsedNodeIds: CanvasCollapseState['collapsedNodeIds'],
+): WorkspaceSpaceState[] {
+  const rects = new Map(
+    spaces.flatMap(space => (space.rect ? [[space.id, { ...space.rect }] as const] : [])),
+  )
+  fitFrames(spaces, nodes, rects, ids, collapsedNodeIds)
+  const next = withFrames(spaces, rects, ids)
+  return next.every((space, index) => space === spaces[index]) ? spaces : next
+}
+
 function deepestFirst(spaces: WorkspaceSpaceState[], ids: Set<string>): WorkspaceSpaceState[] {
   return spaces
     .filter(space => ids.has(space.id))

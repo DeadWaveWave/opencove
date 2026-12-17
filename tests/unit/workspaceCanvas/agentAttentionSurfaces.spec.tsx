@@ -4,7 +4,7 @@ import { ReactFlowProvider, useStoreApi } from '@xyflow/react'
 import { afterEach, expect, it } from 'vitest'
 import { applyUiLanguage } from '../../../src/app/renderer/i18n'
 import { WorkspaceEdgeBeacons } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceEdgeBeacons'
-import { CollapsedWindow } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/CollapsedWindow'
+import { CollapsedCard } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/CollapsedCard'
 import { createTerminalAgentWorkspace } from '../contexts/terminalAgentExit.testSupport'
 
 function Viewport() {
@@ -36,7 +36,7 @@ function Surfaces({
     <>
       <Viewport />
       <WorkspaceEdgeBeacons nodes={[node]} canvasRef={canvasRef} />
-      <CollapsedWindow id={node.id} data={node.data} onExpand={() => {}} />
+      <CollapsedCard id={node.id} data={node.data} onExpand={() => {}} />
     </>
   )
 }
@@ -71,7 +71,9 @@ it.each(cases)(
       language === 'en' ? `Go to Review agent, ${label}` : `前往 Review agent，${label}`,
     )
     const collapsed = screen.getByTestId('node-expand')
-    expect(collapsed).toHaveAttribute('title', label)
+    // The tooltip names the card and its state; the state is also on the card itself.
+    expect(collapsed.getAttribute('title')?.split('\n')).toContain(label)
+    expect(screen.getByTestId('collapsed-node-terminal-1')).toHaveTextContent(label)
     expect(collapsed).toHaveAttribute('aria-description', label)
     expect(screen.getByTestId('collapsed-node-terminal-1')).toHaveAttribute(
       'data-status',

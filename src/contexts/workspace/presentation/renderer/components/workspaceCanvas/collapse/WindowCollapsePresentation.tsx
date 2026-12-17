@@ -3,7 +3,7 @@ import type { TerminalNodeData } from '../../../types'
 import { getCollapsedNodeSize } from '../../../utils/canvasCollapse'
 import { WindowCollapseContext } from '../../shared/WindowCollapseButton'
 import { useWorkspaceCollapse } from './WorkspaceCollapseContext'
-import { CollapsedWindow } from './CollapsedWindow'
+import { CollapsedCard } from './CollapsedCard'
 import { useWindowCollapseMotion } from './useWindowCollapseMotion'
 import { WindowNodeContextMenuContext } from '../view/WindowNodeContextMenuContext'
 import { usePluginWindowTitle } from '@contexts/plugins/presentation/renderer/pluginWindowPresentation'
@@ -87,12 +87,13 @@ export function WindowCollapsePresentation({
             inert={!collapsed}
             aria-hidden={!collapsed || undefined}
           >
-            <CollapsedWindow
+            <CollapsedCard
               id={id}
               data={presentationData}
               active={collapsed}
               onExpand={controls.toggle}
               onToggleSelection={onToggleSelection}
+              onClose={() => closeHandler.current?.()}
               onContextMenu={
                 openContextMenu
                   ? point => {

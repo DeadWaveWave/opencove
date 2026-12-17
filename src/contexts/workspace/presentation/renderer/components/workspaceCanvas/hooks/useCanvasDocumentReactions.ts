@@ -1,7 +1,10 @@
-import { useEffect, useLayoutEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { Node } from '@xyflow/react'
 import type { TerminalNodeData, WorkspaceSpaceState } from '../../../types'
 import { computeSpaceRectFromNodes } from '../../../utils/spaceLayout'
+import { EMPTY_CANVAS_COLLAPSE, migrateLegacySpaceCollapse } from '../../../utils/canvasCollapse'
+import { resolveCollapsedCardOverlaps } from '../../../utils/resolveCollapsedCardOverlaps'
+import { useCanvasCollapseStore } from '../../../store/useCanvasCollapseStore'
 import {
   useCanvasDocumentCommands,
   useCanvasSelectionCommands,
@@ -10,6 +13,7 @@ import {
   useReadCanvasUi,
 } from '../../../store/canvasStoreContext'
 import { syncWorkspaceCanvasTestStateInTestWindow } from '../testHarness'
+import { useCanvasNodeWriter } from './useCanvasNodeWriter'
 
 const EMPTY_ID_SET: ReadonlySet<string> = new Set()
 
@@ -104,6 +108,48 @@ export function useSpaceDocumentRepair(
       ui.cancelSpaceRename()
     }
   }, [readUi, spaces, ui])
+}
+
+/**
+ * Once per opened canvas, as soon as it has windows: cards that still sit on the grid of the old
+ * desktop icons overlap at card size, so overlapping groups are laid out again (see
+ * `resolveCollapsedCardOverlaps`). Written and flushed only when something moved; a later overlap
+ * the user makes by dragging is theirs to keep.
+ */
+export function useCollapsedCardOverlapRepair(
+  workspaceId: string,
+  nodes: Node<TerminalNodeData>[],
+  spaces: WorkspaceSpaceState[],
+): void {
+  const { updateCanvasDocument } = useCanvasNodeWriter()
+  const { requestPersistFlush } = useCanvasDocumentCommands()
+  const repaired = useRef(false)
+
+  useEffect(() => {
+    if (repaired.current || nodes.length === 0) {
+      return
+    }
+    repaired.current = true
+    const stored =
+      useCanvasCollapseStore.getState().workspaces[workspaceId] ?? EMPTY_CANVAS_COLLAPSE
+    // @compat canvas-space-collapse-legacy
+    const { collapsedNodeIds } = migrateLegacySpaceCollapse(stored, spaces)
+    if (Object.keys(collapsedNodeIds).length < 2) {
+      return
+    }
+    let moved = false
+    updateCanvasDocument(
+      current => {
+        const result = resolveCollapsedCardOverlaps(current.nodes, current.spaces, collapsedNodeIds)
+        moved = result !== null
+        return result ?? current
+      },
+      { syncLayout: false },
+    )
+    if (moved) {
+      requestPersistFlush()
+    }
+  }, [nodes, requestPersistFlush, spaces, updateCanvasDocument, workspaceId])
 }
 
 /** Publishes the committed nodes to the test window's state, and only there. */

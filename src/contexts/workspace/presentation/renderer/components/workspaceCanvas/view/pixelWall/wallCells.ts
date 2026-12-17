@@ -15,6 +15,8 @@ export interface WallWindowRect {
   light?: { color: Rgb; intensity: number }
   /** A working or waiting window: twinkle gathers around it. */
   active?: boolean
+  /** A collapsed window's card: a smaller pane that casts a softer, closer daylight patch. */
+  card?: boolean
 }
 
 /** Optional inputs of a wall frame. */
@@ -174,8 +176,12 @@ function castWorkLight(
     if (!light || light.intensity <= 0) {
       continue
     }
-    const x = frame.x + (daylight ? 0.09 * frame.width + 30 : 0)
-    const y = frame.y + (daylight ? 0.12 * frame.height + 44 : 0)
+    // A block of cards at a window's daylight offset and strength dyes the whole wall, so a card
+    // drops its patch just below itself at half strength.
+    const card = daylight && frame.card === true
+    const x = frame.x + (card ? 8 : daylight ? 0.09 * frame.width + 30 : 0)
+    const y = frame.y + (card ? 10 : daylight ? 0.12 * frame.height + 44 : 0)
+    const intensity = card ? light.intensity * 0.5 : light.intensity
     const first = Math.max(0, Math.floor((x - reach) / grid.worldCell) - grid.firstColumn)
     const last = Math.min(
       grid.columns - 1,
@@ -193,7 +199,7 @@ function castWorkLight(
         const cx = (grid.firstColumn + column + 0.5) * grid.worldCell
         const dx = Math.max(x - cx, 0, cx - (x + frame.width))
         const d = Math.sqrt(dx * dx + dy * dy) / fall
-        const k = light.intensity * strength * Math.exp(-d * d)
+        const k = intensity * strength * Math.exp(-d * d)
         if (k < 0.01) {
           continue
         }

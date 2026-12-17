@@ -34,6 +34,7 @@ vi.mock(
 )
 
 const props = {
+  nodeId: 'document-1',
   title: 'screenshot.png',
   uri: 'file:///repo/screenshot.png',
   mountId: null,

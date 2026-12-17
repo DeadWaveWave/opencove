@@ -6,6 +6,9 @@ import {
 } from '../../../../src/contexts/workspace/application/nodeControl/pluginWindows'
 import type { NodeControlAppState } from '../../../../src/contexts/workspace/application/nodeControl/nodeControlState'
 import type { PluginManifest } from '../../../../src/contexts/plugins/domain/pluginTypes'
+import { getCollapsedNodeSize } from '@contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 const single: PluginManifest = {
   id: 'sample',
@@ -91,10 +94,11 @@ describe('durable plugin window identity', () => {
     const next = planPluginWindowOpen(
       first.state,
       multiple,
-      { pluginId: 'sample', projectId: 'first', anchor: { x: 180, y: 0 } },
+      { pluginId: 'sample', projectId: 'first', anchor: { x: CARD.width + 68, y: 0 } },
       now,
     )
-    expect(next.state.workspaces[0].nodes[1].position).toEqual({ x: 180, y: 0 })
+    // Beside the first window's card, well inside its saved 440px width.
+    expect(next.state.workspaces[0].nodes[1].position).toEqual({ x: CARD.width + 68, y: 0 })
     expect(next.state.workspaces[0].nodes[0].width).toBe(440)
   })
   it('reuses a singleton across projects, preserves its title/location, and creates only after it was actually closed', () => {

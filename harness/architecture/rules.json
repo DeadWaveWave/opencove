@@ -281,6 +281,22 @@
         },
         {
           "fromPatterns": [
+            "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/CollapsedCard.tsx",
+            "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/card/CardGlyph.tsx",
+            "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/card/cardContent.ts"
+          ],
+          "reason": "The collapsed card (which replaced the baselined CollapsedWindow and its i18n and app-store imports) reads the two appearance settings from the app store, words its status in the user's language with the shared task labels, draws its task glyph with the shared pixel glyph and builds its toolbar from the design-system IconButton the UI markup ratchet requires; only those files are opened, and only to these three files.",
+          "toLayers": ["app-renderer"],
+          "toPatterns": [
+            "src/app/renderer/components/ui/IconButton.tsx",
+            "src/app/renderer/components/ui/PixelGlyph.tsx",
+            "src/app/renderer/i18n/index.ts",
+            "src/app/renderer/i18n/labels.ts",
+            "src/app/renderer/shell/store/useAppStore.ts"
+          ]
+        },
+        {
+          "fromPatterns": [
             "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceFarSpaceLabels.tsx"
           ],
           "reason": "Far-view Space names are clickable controls, and the UI markup ratchet requires the shared design-system Button for them. That Button lives in app/renderer, as do the shared components the baselined canvas views already import; only Button.tsx is opened, and only to this file.",

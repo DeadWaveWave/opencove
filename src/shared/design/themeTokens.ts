@@ -5,6 +5,7 @@
  */
 import type { Rgb } from './oklch'
 import { hostTokens } from './themeHostTokens'
+import { cardRampTokens } from './themeCardTokens'
 import { statusPillTokens } from './themeStatusTokens'
 import {
   ANSI_KEYS,
@@ -121,6 +122,7 @@ export function themeTokens(theme: GeneratedTheme): ThemeTokens {
     '--cove-status-waiting': hex(theme.amber[8]!),
     '--cove-status-failed': hex(theme.red[8]!),
     ...statusPillTokens(theme),
+    ...cardRampTokens(theme),
     '--cove-label-gray': hex(theme.neutral[8]!),
     ...labels,
     '--cove-glass-frame': percent(glass.frame),

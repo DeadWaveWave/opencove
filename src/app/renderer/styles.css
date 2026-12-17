@@ -108,6 +108,7 @@
 @import './styles/workspace-canvas-hud.css' layer(opencove);
 @import './styles/themes/reduced-transparency.css' layer(opencove);
 @import './styles/node-collapse.css' layer(opencove);
+@import './styles/node-collapse-card.css' layer(opencove);
 @import './styles/node-collapse-motion.css' layer(opencove);
 @import './styles/workspace-space-collapse.css' layer(opencove);
 

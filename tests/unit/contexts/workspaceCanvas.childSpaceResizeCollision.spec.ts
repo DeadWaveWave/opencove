@@ -116,9 +116,10 @@ describe('child Space resize collision projection', () => {
 
   it('uses the visible footprint of a compact blocker and preserves its runtime dimensions', () => {
     const compactSize = getCollapsedNodeSize()
+    // Its card (not its 640×480 window) ends short of the child's left edge at 850 - 200.
     const blocker = createNode({
       id: 'blocker',
-      position: { x: 460, y: 120 },
+      position: { x: 340, y: 120 },
       width: 640,
       height: 480,
     })
@@ -279,9 +280,10 @@ describe('child Space resize collision projection', () => {
 
   it('fits a compact parent without restoring expanded minimum sizes', () => {
     const initialRect = { x: 20, y: 20, width: 224, height: 120 }
+    // Below the child, so the parent fits around its card rather than its 640×480 window.
     const compact = createNode({
       id: 'compact',
-      position: { x: 300, y: 24 },
+      position: { x: 30, y: 150 },
       width: 640,
       height: 480,
     })

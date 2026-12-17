@@ -8,7 +8,8 @@ import {
   type WorkspaceCollapseValue,
 } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/WorkspaceCollapseContext'
 import { WindowCollapseButton } from '@contexts/workspace/presentation/renderer/components/shared/WindowCollapseButton'
-import { CollapsedWindow } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/CollapsedWindow'
+import { CollapsedCard } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/CollapsedCard'
+import { getCollapsedNodeSize } from '@contexts/workspace/domain/collapsedNodeGeometry'
 import { WindowNodeContextMenuContext } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WindowNodeContextMenuContext'
 
 const nodeData = (overrides: Partial<TerminalNodeData> = {}): TerminalNodeData => ({
@@ -31,6 +32,9 @@ const nodeData = (overrides: Partial<TerminalNodeData> = {}): TerminalNodeData =
   website: null,
   ...overrides,
 })
+
+const CARD = getCollapsedNodeSize()
+const cardSize = { width: `${CARD.width}px`, height: `${CARD.height}px` }
 
 const context = (): WorkspaceCollapseValue => ({
   workspaceId: 'project',
@@ -66,19 +70,22 @@ describe('window collapse presentation', () => {
         expandedDirectoryUris: [],
       },
     },
-  ])('keeps the compact $kind identity to its icon and name without a parent path', entry => {
+  ])('shows a $kind card with its name and where it lives', entry => {
     const onExpand = vi.fn()
     const { container } = render(
-      <CollapsedWindow id="file-entry" data={nodeData(entry)} onExpand={onExpand} />,
+      <CollapsedCard id="file-entry" data={nodeData(entry)} onExpand={onExpand} />,
     )
-    const icon = screen.getByTestId('collapsed-node-file-entry')
-    expect(icon).toHaveStyle({ width: '112px', height: '96px' })
-    expect(icon.textContent).toBe(entry.title)
-    expect(icon.querySelector('[data-cove-node-kind-icon]')).toHaveAttribute(
+    const card = screen.getByTestId('collapsed-node-file-entry')
+    expect(card).toHaveStyle(cardSize)
+    expect(card.querySelector('[data-cove-node-kind-icon]')).toHaveAttribute(
       'data-cove-pixel-glyph',
       entry.kind,
     )
-    expect(container.querySelector('.cove-collapsed-window__title')).toHaveTextContent(entry.title)
+    expect(container.querySelector('.cove-collapsed-card__title')).toHaveTextContent(entry.title)
+    expect(container.querySelector('.cove-collapsed-card__second')).toHaveTextContent(
+      entry.kind === 'document' ? '/project/config' : '/project/docs/design',
+    )
+    expect(screen.getByTestId('node-expand')).toHaveAccessibleName(`Expand window: ${entry.title}`)
     expect(container.querySelector('button[aria-label*="Close"]')).toBeNull()
     fireEvent.click(screen.getByTestId('node-expand'))
     expect(onExpand).toHaveBeenCalledOnce()
@@ -144,16 +151,19 @@ describe('window collapse presentation', () => {
         </WindowNodeContextMenuContext.Provider>
       </WorkspaceCollapseContext.Provider>,
     )
-    expect(screen.queryByRole('button', { name: 'Close window' })).toBeNull()
     fireEvent.contextMenu(screen.getByTestId('node-expand'))
     expect(openMenu).toHaveBeenCalledOnce()
     expect(openMenu.mock.calls[0][0]).toMatchObject({ nodeId: 'document' })
     act(() => openMenu.mock.calls[0][0].closeWindow())
     expect(order).toEqual(['expand', 'prompt'])
     expect(guardedClose).toHaveBeenCalledTimes(1)
+    // The card toolbar's close takes the same guarded path.
+    fireEvent.click(screen.getByRole('button', { name: 'Close window' }))
+    expect(order).toEqual(['expand', 'prompt', 'expand', 'prompt'])
+    expect(guardedClose).toHaveBeenCalledTimes(2)
   })
 
-  it('opens an icon with one click or keyboard but does not open after dragging or shift selection', () => {
+  it('opens a card with one click or keyboard but does not open after dragging or shift selection', () => {
     const value = context()
     const toggleSelection = vi.fn()
     render(
@@ -206,14 +216,14 @@ describe('window collapse presentation', () => {
       },
     })
     const view = (value: TerminalNodeData) => (
-      <CollapsedWindow id="agent" data={value} onExpand={vi.fn()} />
+      <CollapsedCard id="agent" data={value} onExpand={vi.fn()} />
     )
     const { rerender } = render(view(data))
     const icon = screen.getByTestId('collapsed-node-agent')
     expect(icon).toHaveAttribute('data-animated', 'true')
-    expect(icon).toHaveAttribute('data-status', 'running')
-    expect(icon.querySelector('.cove-collapsed-window__status')).toBeNull()
-    expect(icon.querySelector('.cove-collapsed-window__message')).toBeNull()
+    expect(icon).toHaveAttribute('data-status', 'working')
+    expect(icon.querySelector('[data-card-motion="think"]')).not.toBeNull()
+    expect(icon.querySelector('.cove-collapsed-card__status')).toHaveTextContent('Working')
     expect(screen.getByTestId('node-expand')).toHaveAttribute('aria-description', 'Working')
     const mark = icon.querySelector('[data-cove-node-kind-icon="agent"]')
     expect(mark).toHaveAttribute('data-agent-provider', 'codex')
@@ -225,6 +235,7 @@ describe('window collapse presentation', () => {
       }),
     )
     expect(icon).not.toHaveAttribute('data-animated')
+    expect(icon.querySelector('canvas')).toBeNull()
     rerender(view({ ...data, status: 'restoring' }))
     expect(icon).not.toHaveAttribute('data-animated')
   })
@@ -232,11 +243,18 @@ describe('window collapse presentation', () => {
   it('keeps inactive compact chrome mounted without exposing a drag handle or active controls', () => {
     const onExpand = vi.fn()
     const view = (active: boolean) => (
-      <CollapsedWindow id="inactive" data={nodeData()} active={active} onExpand={onExpand} />
+      <CollapsedCard
+        id="inactive"
+        data={nodeData()}
+        active={active}
+        onExpand={onExpand}
+        onClose={vi.fn()}
+      />
     )
     const { container, rerender } = render(view(false))
     const launch = screen.getByTestId('node-expand')
-    const icon = container.querySelector('.cove-collapsed-window__icon')
+    const icon = container.querySelector('.cove-collapsed-card__slot')
+    expect(screen.queryByRole('toolbar')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Close window' })).toBeNull()
     expect(container.querySelectorAll('[data-node-drag-handle=true]')).toHaveLength(0)
     expect(launch).toHaveAttribute('tabindex', '-1')
@@ -246,11 +264,14 @@ describe('window collapse presentation', () => {
     expect(onExpand).not.toHaveBeenCalled()
 
     rerender(view(true))
-    expect(container.querySelector('.cove-collapsed-window__icon')).toBe(icon)
+    expect(container.querySelector('.cove-collapsed-card__slot')).toBe(icon)
     expect(container.querySelectorAll('[data-node-drag-handle=true]')).toHaveLength(1)
     expect(launch).toHaveAttribute('tabindex', '0')
     expect(launch).not.toHaveAttribute('aria-disabled')
-    expect(screen.queryByRole('button', { name: 'Close window' })).toBeNull()
+    // The toolbar is there for a card selected alone; CSS shows it, it never starts a drag.
+    const close = screen.getByRole('button', { name: 'Close window' })
+    expect(close.closest('[data-node-drag-handle]')).toBeNull()
+    expect(close).toHaveClass('nodrag')
     fireEvent.click(launch)
     expect(onExpand).toHaveBeenCalledOnce()
 
@@ -280,7 +301,7 @@ describe('collapsed Agent presentation', () => {
     },
   })
 
-  it('shows only a compact icon and title without polling Agent messages', async () => {
+  it('shows the Agent card from its observation without polling Agent messages', async () => {
     vi.useFakeTimers()
     const readLastMessage = vi.fn(async () => ({ message: 'Latest runtime progress' }))
     window.opencoveApi = { agent: { readLastMessage } } as never
@@ -296,9 +317,10 @@ describe('collapsed Agent presentation', () => {
       </WorkspaceCollapseContext.Provider>,
     )
     const icon = screen.getByTestId('collapsed-node-agent')
-    expect(icon).toHaveStyle({ width: '112px', height: '96px' })
-    expect(icon.querySelector('.cove-collapsed-window__message')).toBeNull()
-    expect(icon).toHaveAttribute('data-status', 'running')
+    expect(icon).toHaveStyle(cardSize)
+    expect(icon).not.toHaveTextContent('Latest runtime progress')
+    expect(icon).toHaveAttribute('data-status', 'working')
+    expect(icon.querySelector('.cove-collapsed-card__second')).toHaveTextContent('/project')
     expect(screen.getByTestId('node-expand')).toHaveAttribute('aria-description', 'Working')
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10_000)

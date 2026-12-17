@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 import { createWallWindowTracker } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallWindows'
+import { getCollapsedNodeSize } from '../../../src/contexts/workspace/domain/collapsedNodeGeometry'
 import { createRippleField } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/ripples'
 import type { WallLightPalette } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallPalette'
 
@@ -42,6 +43,25 @@ describe('pixel wall windows', () => {
     expect(windows[0]).toMatchObject({ x: 0, y: 0, width: 300, height: 200 })
     expect(windows[0]!.light).toEqual({ color: lights.shell, intensity: 0.46 })
     expect(animating).toBe(false)
+  })
+
+  it('lights a collapsed window from its card, flagged so daylight can soften it', () => {
+    const card = getCollapsedNodeSize()
+    const tracker = createWallWindowTracker()
+    tracker.sync(
+      lookup(
+        windowNode(
+          'folded',
+          { kind: 'note', collapsePresentation: { collapsed: true, spaceHidden: false } },
+          { x: 40, y: 60, ...card },
+        ),
+        windowNode('open', { kind: 'note' }),
+      ),
+      0,
+    )
+    const [folded, open] = tracker.resolve(1000, lights).windows
+    expect(folded).toMatchObject({ x: 40, y: 60, ...card, card: true })
+    expect(open!.card).toBe(false)
   })
 
   it('turns waiting agents yellow and failed ones red, and breathes while working', () => {

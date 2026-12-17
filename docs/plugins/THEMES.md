@@ -180,7 +180,7 @@ Values are CSS pixels before canvas zoom; no units in JSON.
 | `metrics.headerHeight` | 30–64; actual flex header height, content observes remaining space |
 | `metrics.headerPadding` | 4–24; inline padding |
 | `metrics.iconSize` | 12–24; header glyph size |
-| `metrics.compactIconSize` | 16–36; glyph inside the compact node |
+| `metrics.compactIconSize` | 16–36; scales the glyph inside the card's 22px glyph cell (25 draws 18px) |
 | `metrics.controlGap` | 2–16 |
 | `metrics.menuRowHeight` | 28–48 |
 | `metrics.sidebarRowHeight` | 28–48; Space and agent rows are one line at this height |
@@ -188,8 +188,8 @@ Values are CSS pixels before canvas zoom; no units in JSON.
 | `metrics.radius` | 0–24; node shell corner radius |
 
 Every window header, Role included, uses `metrics.headerHeight`. Touch navigation and
-menu rows retain a minimum 44px target. Compact nodes keep the shared **112×96**
-collision bounds; visual icon sizes can change inside them. Do not override the
+menu rows retain a minimum 44px target. Collapsed windows keep the shared **252×80**
+card as their collision bounds; visual sizes can change inside it. Do not override the
 outer React Flow transform, width or height. Fold animation reads actual DOM
 positions, typography and radii; terminal dimensions are fitted through the
 existing terminal geometry owner.
@@ -203,7 +203,7 @@ parts are the supported skin contract:
 | --- | --- |
 | `window`, `window-header`, `window-title`, `window-body` | Shared node chrome and content boundary |
 | `space`, `space-title` | Space frame and caption; frame pseudo-elements draw the border/corners |
-| `compact-window`, `compact-base`, `compact-pixels`, `compact-title` | Compact desktop icon presentation |
+| `compact-window`, `compact-base`, `compact-pixels`, `compact-title` | Collapsed card: root, card plate, pixel pile, title |
 | `sidebar`, `sidebar-project`, `sidebar-space`, `sidebar-agent` | Navigation surfaces |
 | `menu`, `popover` | Floating interaction surfaces; menus carry `data-material="acrylic"` |
 | `surface` | A shared material panel; `data-material` is `solid`, `glass` or `acrylic` |
@@ -230,9 +230,10 @@ Agent provider and plugin identity remain available on their existing
 `data-agent-provider` / `data-cove-plugin-icon` attributes. Decorative replacements
 must preserve the control's accessible label and focus indicator.
 
-The compact glyph, `compact-base` and `compact-pixels` occupy the icon area;
-`compact-title` sits below it inside the fixed collision bounds. The base is the
-backplate and the pixels are decorative, not separate interactive targets. Size
+`compact-base` is the whole card plate and its single interactive target;
+`compact-pixels` is the decorative pixel pile toward the glyph cell on the right,
+and `compact-title` is the title at the top left. The card's glyph is the stable
+`icon` part. The pixels are decorative, not separate interactive targets. Size
 decorations relative to their own box rather than the outer window. A Space's
 frame pseudo-elements belong to its existing bounds; changing their border,
 background or radius does not resize the Space or its contents.
@@ -317,8 +318,8 @@ Effect slots have viewport-relative bounds, `--cove-effect-duration`, and a
 `data-cove-node-id` where applicable.
 Compact nodes retain their static status indicators. Their running/output motion
 uses the same `working` declaration: `none`/zero suppresses animation, Pixel uses
-the configured duration, and custom renders `effect-working` inside `compact-base`
-with bounds local to that icon. Terminal output still comes from the existing
+the configured duration, and custom renders `effect-working` inside the card's glyph cell
+with bounds local to that cell. Terminal output still comes from the existing
 activity signal; a connected terminal is not automatically treated as busy.
 Do not add independent infinite timers; let the host own their lifecycle.
 On switch, hide/offscreen, cancellation, rapid

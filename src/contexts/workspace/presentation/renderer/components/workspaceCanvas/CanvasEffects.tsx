@@ -11,6 +11,7 @@ import { useCanvasDocument, useCanvasSelection, useCanvasUi } from '../../store/
 import {
   useCanvasSelectionRetain,
   useCanvasTestStateSync,
+  useCollapsedCardOverlapRepair,
   useExplorerCloseOnMissingSpace,
   useSpaceDocumentRepair,
 } from './hooks/useCanvasDocumentReactions'
@@ -138,6 +139,7 @@ export function CanvasEffects({
   })
   useCanvasSelectionRetain(nodes, spaces, selectedNodeIds)
   useSpaceDocumentRepair(nodes, spaces)
+  useCollapsedCardOverlapRepair(workspaceId, nodes, spaces)
   useWorkspaceCanvasPtyTaskCompletion({ workspaceId, nodes, listAgentSessions })
   useCanvasTestStateSync(nodes)
   useCreatedNodeFocus(pendingNodeFocusId, nodes)

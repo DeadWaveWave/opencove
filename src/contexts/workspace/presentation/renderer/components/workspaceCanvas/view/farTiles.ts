@@ -45,7 +45,7 @@ function agentTileTitle(
 }
 
 /**
- * Collapsed windows keep their desktop icon and windows in a folded Space stay hidden: far view
+ * Collapsed windows keep their card (with its own far bands) and windows in a folded Space stay hidden: far view
  * only replaces what an expanded window would draw.
  */
 export function buildFarTiles(nodes: readonly Node<TerminalNodeData>[]): FarTile[] {

@@ -21,6 +21,9 @@ import {
   renderInCanvasDocument,
 } from '../../support/canvasDocumentHarness'
 import { storeBackedChannelsOf } from '../../support/workspaceCanvasStoreHarness'
+import { getCollapsedNodeSize } from '@contexts/workspace/domain/collapsedNodeGeometry'
+
+const CARD = getCollapsedNodeSize()
 
 vi.mock('@xyflow/react', async importOriginal => ({
   ...(await importOriginal<object>()),
@@ -146,7 +149,7 @@ describe('filesystem node ownership across async work', () => {
       view.result.current.handleDrop(drop('directory'))
     })
     expect(view.createFolderNode).toHaveBeenCalledWith(
-      { x: 544, y: 2 },
+      { x: 600 - CARD.width / 2, y: 50 - CARD.height / 2 },
       expect.objectContaining({ uri, rootUri: 'file:///repo' }),
       { endpointId: 'local', mountId: null },
       'one',
@@ -298,6 +301,8 @@ describe('filesystem node ownership across async work', () => {
     'uses visible obstacle dimensions when a sibling is collapsed=%s',
     collapsed => {
       const sibling = { ...folder(), position: { x: 100, y: 100 } }
+      // Just clear of the sibling's card, well inside its expanded window.
+      const beside = { x: 100 + CARD.width + 8, y: 150 }
       useCanvasCollapseStore.setState({
         workspaces: {
           one: { collapsedNodeIds: collapsed ? { folder: true } : {}, collapsedSpaceIds: {} },
@@ -314,7 +319,7 @@ describe('filesystem node ownership across async work', () => {
       )
       act(() => {
         view.result.current.createFolderNode(
-          { x: 300, y: 150 },
+          beside,
           folder().data.folder!,
           { endpointId: 'local', mountId: null },
           'one',
@@ -323,9 +328,9 @@ describe('filesystem node ownership across async work', () => {
       const nodes = harness.readStoreDocument().nodes
       expect(nodes).toHaveLength(2)
       if (collapsed) {
-        expect(nodes[1].position).toEqual({ x: 300, y: 150 })
+        expect(nodes[1].position).toEqual(beside)
       } else {
-        expect(nodes[1].position).not.toEqual({ x: 300, y: 150 })
+        expect(nodes[1].position).not.toEqual(beside)
       }
       // The writer adds the initial dimensions React Flow measures from; nothing else changes.
       expect(nodes[0]).toMatchObject({

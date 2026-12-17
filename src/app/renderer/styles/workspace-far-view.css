@@ -3,7 +3,7 @@
  * zoom and back to "near" above 28%. Expanded windows stay mounted at their size, but their
  * content is skipped (content-visibility keeps runtimes and their geometry untouched and is the
  * cheapest way to stop painting them); one layer of glass tiles in the viewport portal draws them
- * instead. Collapsed windows keep their desktop icons. Tiles never take pointer events, so dragging,
+ * instead. Collapsed windows keep their cards. Tiles never take pointer events, so dragging,
  * selecting and right-clicking reach the windows underneath. A tile is the window's glass in canvas
  * px; its face (glyph, title, status pixel) is laid out in screen px, at the prototype's screen size
  * while the tile can hold it and shrinking with the tile once it cannot (container units).
