@@ -241,7 +241,8 @@ describe.skipIf(process.platform === 'win32')('terminal Agent POSIX shim', () =>
       const published = await assets.ensure()
       expect((await stat(published.rootDirectory)).mode & 0o777).toBe(0o700)
       expect(existsSync(join(published.shimDirectory, 'pi'))).toBe(true)
-      expect(existsSync(join(published.shimDirectory, 'kimi'))).toBe(false)
+      expect(existsSync(join(published.shimDirectory, 'kimi'))).toBe(true)
+      expect(existsSync(join(published.shimDirectory, 'gemini'))).toBe(false)
       if (command === 'pi') {
         const revision = registry.list().revision
         const nested = await run('pi', ['nested arg'], {

@@ -47,7 +47,7 @@ describe('agent provider descriptors', () => {
 
   it('derives the terminal activity shim set from the capability', () => {
     const shim = AGENT_PROVIDER_IDS.filter(id => isTerminalAgentShimProvider(id))
-    expect(shim).toEqual(['claude-code', 'codex', 'pi', 'antigravity'])
+    expect(shim).toEqual(['claude-code', 'codex', 'opencode', 'pi', 'kimi', 'antigravity'])
     for (const value of ['constructor', 'Codex', '', null, 3]) {
       expect(isTerminalAgentShimProvider(value)).toBe(false)
     }

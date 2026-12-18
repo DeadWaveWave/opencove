@@ -1,4 +1,6 @@
+import { isTerminalAgentShimProvider } from '../../../../../shared/contracts/agentProviderDescriptors'
 import type {
+  AgentHookInjectionPlanner,
   AgentLaunchPlan,
   AgentProviderDescriptor,
   AgentProviderDetector,
@@ -10,6 +12,7 @@ import {
 } from '../../cli/AgentCommandFactory'
 import { TerminalCliAgentProviderContribution } from '../terminal-cli/TerminalCliContribution'
 import type { AgentLaunchArtifactRoot } from '../shared/AgentLaunchArtifactFile'
+import { activityOnlyHookInjection } from '../shared/ActivityOnlyHookInjection'
 import {
   prepareGeminiResidentPrimer,
   prepareOpenCodeResidentPrimer,
@@ -34,6 +37,8 @@ export interface CatalogTerminalCliProviderOptions {
 
 export class CatalogTerminalCliProvider extends TerminalCliAgentProviderContribution {
   readonly descriptor: AgentProviderDescriptor & { readonly id: BuiltinAgentCommandProviderId }
+  /** A typed command the terminal shim adopts (opencode) runs as typed; it is adopted for activity. */
+  readonly hookInjection?: AgentHookInjectionPlanner
 
   private readonly options: CatalogTerminalCliProviderOptions
 
@@ -44,6 +49,9 @@ export class CatalogTerminalCliProvider extends TerminalCliAgentProviderContribu
     super(descriptor.id, descriptor.launch.executable, options)
     this.descriptor = descriptor
     this.options = options
+    if (isTerminalAgentShimProvider(descriptor.id)) {
+      this.hookInjection = activityOnlyHookInjection
+    }
   }
 
   protected override async createTerminalLaunchPlan(
