@@ -460,10 +460,12 @@
       {
         "id": "architecture.windowOpenCoveApiBoundary",
         "severity": "warn",
-        "pattern": "window\\.opencoveApi",
+        "codeOnly": true,
+        "pattern": "\\.\\s*opencoveApi\\b",
         "allowedPatterns": [
           "src/app/preload/**",
           "src/app/renderer/browser/**",
+          "src/app/renderer/bootstrap/installDesktopOpenCoveApi.ts",
           "src/**/presentation/renderer/*Api.ts",
           "src/**/presentation/renderer/**/*Api.ts",
           "src/**/presentation/renderer/**/testHarness.ts"
