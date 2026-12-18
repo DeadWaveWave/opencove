@@ -2,18 +2,37 @@ import {
   collectArrangeSubtreeSpaceIds,
   createArrangeSpaceTree,
 } from '../../domain/workspaceArrange/workspaceArrange.nesting'
+import { getCollapsedNodeSize } from '../../domain/collapsedNodeGeometry'
 import { makeRoomForChildSpace } from './childSpaceCreate'
 import type { NodeControlWorkspace } from './nodeControlState'
 import { findNewlyCoveredNodes, findShownSiblingOverlaps } from './nodeLayoutGuard'
+
+/**
+ * The workspace as it is drawn: a collapsed window measured as its card. Arrange keeps a
+ * collapsed window's size for when it is expanded, so what it covers is judged on the card.
+ */
+export function toDrawnWorkspace(workspace: NodeControlWorkspace): NodeControlWorkspace {
+  const collapsed = new Set(workspace.collapsedNodeIds ?? [])
+  if (collapsed.size === 0) {
+    return workspace
+  }
+  const card = getCollapsedNodeSize()
+  return {
+    ...workspace,
+    nodes: workspace.nodes.map(node => (collapsed.has(node.id) ? { ...node, ...card } : node)),
+  }
+}
 
 /** A Space newly drawn over a node it does not hold, or newly overlapping a sibling. */
 export function drawsOverNeighbours(
   before: NodeControlWorkspace,
   after: NodeControlWorkspace,
 ): boolean {
+  const drawnBefore = toDrawnWorkspace(before)
+  const drawnAfter = toDrawnWorkspace(after)
   return (
-    findNewlyCoveredNodes(before, after).length > 0 ||
-    findShownSiblingOverlaps(before, after).length > 0
+    findNewlyCoveredNodes(drawnBefore, drawnAfter).length > 0 ||
+    findShownSiblingOverlaps(drawnBefore, drawnAfter).length > 0
   )
 }
 

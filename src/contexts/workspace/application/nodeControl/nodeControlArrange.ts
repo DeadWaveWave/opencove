@@ -6,7 +6,6 @@ import type {
 import { createAppError } from '../../../../shared/errors/appError'
 import { isWorkspaceNodeKind } from '../../../../shared/sync/persistedStateValidationPrimitives'
 import { normalizeAgentSettings } from '../../../settings/domain'
-import { getCollapsedNodeSize } from '../../domain/collapsedNodeGeometry'
 import { arrangeWorkspaceCanvas } from '../../domain/workspaceArrange/workspaceArrange.canvas'
 import { arrangeWorkspaceInSpace } from '../../domain/workspaceArrange/workspaceArrange.inSpace'
 import {
@@ -23,7 +22,11 @@ import {
   WORKSPACE_ARRANGE_DEFAULT_VIEWPORT,
 } from '../../domain/workspaceArrange/workspaceArrange.viewport'
 import { findArrangeOverlaps } from './nodeControlArrangeOverlaps'
-import { drawsOverNeighbours, makeRoomForArrangedChildSpace } from './nodeControlArrangeRoom'
+import {
+  drawsOverNeighbours,
+  makeRoomForArrangedChildSpace,
+  toDrawnWorkspace,
+} from './nodeControlArrangeRoom'
 import { commitNodeMutation, nodePayload } from './nodeMutationCommit'
 import { assertInCanvasDomain } from './nodeLayoutGuard'
 import {
@@ -93,10 +96,7 @@ function toArrangeNodes(workspace: NodeControlWorkspace): WorkspaceArrangeNode[]
 
 /** The nodes as they are drawn: a collapsed window at its card size. */
 function toDrawnArrangeNodes(workspace: NodeControlWorkspace): WorkspaceArrangeNode[] {
-  const collapsed = new Set(workspace.collapsedNodeIds ?? [])
-  return toArrangeNodes(workspace).map(node =>
-    collapsed.has(node.id) ? { ...node, data: { ...node.data, ...getCollapsedNodeSize() } } : node,
-  )
+  return toArrangeNodes(toDrawnWorkspace(workspace))
 }
 
 function frameOf(
@@ -223,8 +223,9 @@ function planCanvasArrange(state: NodeControlAppState, input: CanvasArrangeInput
   )
   // Like every other write: no frame the arrange changes may end outside the canvas domain.
   assertInCanvasDomain(workspace, nextWorkspace)
-  // Growing over a neighbour is allowed, as in the app; the result says so.
-  const grown = findArrangeOverlaps(workspace, nextWorkspace)
+  // Growing over a neighbour is allowed, as in the app; the result says so, judged on what is
+  // drawn (a collapsed window is its card).
+  const grown = findArrangeOverlaps(toDrawnWorkspace(workspace), toDrawnWorkspace(nextWorkspace))
 
   return {
     workspace: nextWorkspace,
