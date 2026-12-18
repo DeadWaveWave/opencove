@@ -218,6 +218,7 @@ export function registerControlSurfaceHandlers(
   registerTerminalHandlers(controlSurface, {
     getPersistenceStore: deps.getPersistenceStore,
     ptyStreamHub: deps.ptyStreamHub,
+    terminalAgentLiveness: deps.terminalAgentActivity,
   })
   installGrantTargetGuard(controlSurface, async () => ({
     ...toNodeControlStateStore(await deps.getPersistenceStore()),
