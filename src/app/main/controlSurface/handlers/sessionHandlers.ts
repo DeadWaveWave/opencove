@@ -59,6 +59,7 @@ import {
 } from '../../diagnostics/agentLaunchRuntimeDiagnostics'
 import { registerSessionAgentWatcherHandlers } from './sessionAgentWatcherHandlers'
 import { prepareAgentLaunch } from './prepareAgentLaunch'
+import type { assertAgentExecutablePresent } from './agentLaunchExecutablePreflight'
 import { rollbackAgentLaunchArtifacts } from '../../../../contexts/agent/application/services/AgentLaunchArtifactOwner'
 import {
   admitLaunchProvider,
@@ -76,6 +77,11 @@ export function registerSessionHandlers(
     ptyRuntime: MultiEndpointPtyRuntime
     ptyStreamHub: PtyStreamHub
     topology: WorkerTopologyStore
+    /**
+     * Refuses a launch whose program the PTY cannot start (agentLaunchExecutablePreflight.ts);
+     * the Worker wires it, a runtime double that spawns nothing leaves it out.
+     */
+    assertAgentExecutable?: typeof assertAgentExecutablePresent
     restoreTerminalSession?: (input: {
       nodeId: string
       sessionId: string
@@ -323,6 +329,15 @@ export function registerSessionHandlers(
           env: resolvedSpawn.env,
         }),
       )
+      if (!testStub && deps.assertAgentExecutable) {
+        await deps
+          .assertAgentExecutable({
+            provider,
+            command: executablePathOverride?.trim() || launchCommand.command,
+            spawn: resolvedSpawn,
+          })
+          .catch(error => rollbackAgentLaunchArtifacts(error, managedLaunch.artifacts))
+      }
       const publicCommand = getPublicTerminalSpawnCommand(resolvedSpawn)
       const geminiDiscoveryCursor =
         provider === 'gemini' && mode === 'new' && !resumeSessionId

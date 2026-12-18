@@ -30,6 +30,7 @@ import { registerWorktreeHandlers } from './handlers/worktreeHandlers'
 import { registerWorkspaceHandlers } from './handlers/workspaceHandlers'
 import { registerAgentSessionCatalogHandlers } from './handlers/agentSessionCatalogHandlers'
 import { registerSessionHandlers } from './handlers/sessionHandlers'
+import { assertAgentExecutablePresent } from './handlers/agentLaunchExecutablePreflight'
 import { registerSessionStreamingHandlers } from './handlers/sessionStreamingHandlers'
 import { registerTerminalAgentActivityHandlers } from './handlers/terminalAgentActivityHandlers'
 import { registerPtyMountHandlers } from './handlers/ptyMountHandlers'
@@ -187,6 +188,7 @@ export function registerControlSurfaceHandlers(
     approvedWorkspaces: deps.approvedWorkspaces,
   })
   registerSessionHandlers(controlSurface, {
+    assertAgentExecutable: assertAgentExecutablePresent,
     userDataPath: deps.userDataPath,
     approvedWorkspaces: deps.approvedWorkspaces,
     getPersistenceStore: deps.getPersistenceStore,
