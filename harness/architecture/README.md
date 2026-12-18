@@ -53,6 +53,7 @@ PR 描述检查（`scripts/check-pr-template.mjs`）对所有基线做同样的�
 只有规则显式设置 `ignoreTypeOnly: true` 才跳过。`architecture.sharedNoContextDependency` 禁止 `shared` 通过 runtime 或
 type-only import 反向依赖任何 context。规则可用 `fromPatterns` / `allowedPatterns` 把禁用边收敛到具体组合 seam。
 `allowedEdges` 只给列出的文件开放额外 edge，`app/worker` 与 `app/renderer` 的其余文件仍走默认窄依赖。
+`renderer-ui` 层（`layers` 中排在 `app-renderer` 之前，按首个匹配归类）收录 `src/app/renderer/components/ui/**`、`src/app/renderer/i18n/**` 和列出的通用组件：`presentation-renderer` 与 `app-renderer` 都可以依赖它，它只能依赖自身与 `shared`。新增通用组件时把路径加进该层，而不是给使用方加 `allowedEdges`；`tests/rendererUiLayer.spec.ts` 对两个方向都有断言。
 
 `contexts` 块（`rules.json`）声明 context 根目录、公开入口路径（`entryFiles`）和跨 context 受限 layer 目录（`restrictedLayerDirs`）。
 `checks.contextBoundaries` 配置下面四条规则的 severity，每条 edge 至多产生一条发现，type-only import 同样计入；
