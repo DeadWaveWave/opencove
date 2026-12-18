@@ -99,6 +99,25 @@
       "patterns": ["src/app/preload/**"]
     },
     {
+      "name": "renderer-ui",
+      "patterns": [
+        "src/app/renderer/components/ui/**",
+        "src/app/renderer/i18n/**",
+        "src/app/renderer/components/CoveSelect.tsx",
+        "src/app/renderer/components/ViewportMenuSurface.tsx",
+        "src/app/renderer/components/AgentProviderIcon.tsx",
+        "src/app/renderer/components/AgentProviderMark.tsx",
+        "src/app/renderer/components/menuHoverHandler.ts",
+        "src/app/renderer/components/AnchoredOperationPopover.tsx",
+        "src/app/renderer/components/useCompactViewport.ts",
+        "src/app/renderer/components/WindowHeading.tsx",
+        "src/app/renderer/components/viewportMenuPlacement.ts",
+        "src/app/renderer/components/useMenuFocus.ts",
+        "src/app/renderer/components/menuKeyboardNavigation.ts",
+        "src/app/renderer/components/TransientLayerOwnerContext.tsx"
+      ]
+    },
+    {
       "name": "app-renderer",
       "patterns": ["src/app/renderer/**"]
     },
@@ -142,7 +161,7 @@
     },
     {
       "from": "presentation-renderer",
-      "to": ["presentation-renderer", "application", "domain", "shared"]
+      "to": ["presentation-renderer", "renderer-ui", "application", "domain", "shared"]
     },
     {
       "from": "app-main",
@@ -162,7 +181,11 @@
     },
     {
       "from": "app-renderer",
-      "to": ["app-renderer", "presentation-renderer", "domain", "shared"]
+      "to": ["app-renderer", "renderer-ui", "presentation-renderer", "domain", "shared"]
+    },
+    {
+      "from": "renderer-ui",
+      "to": ["renderer-ui", "shared"]
     },
     {
       "from": "app-worker",
@@ -226,31 +249,14 @@
       "allowedEdges": [
         {
           "fromPatterns": [
-            "src/contexts/settings/presentation/renderer/settingsPanel/OpenInSection.tsx"
+            "src/app/renderer/i18n/index.ts",
+            "src/app/renderer/i18n/labels.ts",
+            "src/app/renderer/components/AgentProviderIcon.tsx",
+            "src/app/renderer/components/AgentProviderMark.tsx"
           ],
-          "reason": "Settings page built from the shared design-system fields and translations, like the other baselined settings sections; only the fields, icons and the i18n hook it renders are opened, and only to this file.",
-          "toLayers": ["app-renderer"],
-          "toPatterns": [
-            "src/app/renderer/components/ui/TextField.tsx",
-            "src/app/renderer/components/ui/pixelIcons.ts",
-            "src/app/renderer/i18n/index.ts"
-          ]
-        },
-        {
-          "fromPatterns": [
-            "src/contexts/settings/presentation/renderer/settingsPanel/SettingsEditableList.tsx"
-          ],
-          "reason": "The editable-list rows and editor window shared by the quick commands and the Open in settings are built from the design-system controls, tooltip and translations (the UI markup ratchet requires them); only those are opened, and only to this file.",
-          "toLayers": ["app-renderer"],
-          "toPatterns": [
-            "src/app/renderer/components/ui/Button.tsx",
-            "src/app/renderer/components/ui/Dialog.tsx",
-            "src/app/renderer/components/ui/IconButton.tsx",
-            "src/app/renderer/components/ui/Toggle.tsx",
-            "src/app/renderer/components/ui/Tooltip.tsx",
-            "src/app/renderer/components/ui/pixelIcons.ts",
-            "src/app/renderer/i18n/index.ts"
-          ]
+          "reason": "The translations follow the UI language setting and label setting values, and the provider icons are keyed by the agent provider type and label; these are pure values and types from the settings domain, opened only to these four renderer-ui files.",
+          "toLayers": ["domain"],
+          "toPatterns": ["src/contexts/settings/domain/agentSettings.ts"]
         },
         {
           "fromPatterns": [
@@ -261,14 +267,6 @@
           "reason": "Handlers that read native files or run programs share one desktop-sender assertion, which lives next to the IPC handler wrapper in the main-process composition code (it already depends on the navigation guards there); only that file is opened.",
           "toLayers": ["app-main"],
           "toPatterns": ["src/app/main/ipc/assertDesktopSender.ts"]
-        },
-        {
-          "fromPatterns": [
-            "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceCanvasMenus.tsx"
-          ],
-          "reason": "The Space menu leaf words a failed custom Open in target in the user's language; only the i18n hook is opened, and only to this file.",
-          "toLayers": ["app-renderer"],
-          "toPatterns": ["src/app/renderer/i18n/index.ts"]
         },
         {
           "fromPatterns": ["src/contexts/workspace/presentation/main-ipc/register.ts"],
@@ -285,23 +283,9 @@
             "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/card/CardGlyph.tsx",
             "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/card/cardContent.ts"
           ],
-          "reason": "The collapsed card (which replaced the baselined CollapsedWindow and its i18n and app-store imports) reads the two appearance settings from the app store, words its status in the user's language with the shared task labels, draws its task glyph with the shared pixel glyph and builds its toolbar from the design-system IconButton the UI markup ratchet requires; only those files are opened, and only to these three files.",
+          "reason": "The collapsed card (which replaced the baselined CollapsedWindow and its app-store imports) reads the two appearance settings from the app store; only the store is opened, and only to these three files.",
           "toLayers": ["app-renderer"],
-          "toPatterns": [
-            "src/app/renderer/components/ui/IconButton.tsx",
-            "src/app/renderer/components/ui/PixelGlyph.tsx",
-            "src/app/renderer/i18n/index.ts",
-            "src/app/renderer/i18n/labels.ts",
-            "src/app/renderer/shell/store/useAppStore.ts"
-          ]
-        },
-        {
-          "fromPatterns": [
-            "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceFarSpaceLabels.tsx"
-          ],
-          "reason": "Far-view Space names are clickable controls, and the UI markup ratchet requires the shared design-system Button for them. That Button lives in app/renderer, as do the shared components the baselined canvas views already import; only Button.tsx is opened, and only to this file.",
-          "toLayers": ["app-renderer"],
-          "toPatterns": ["src/app/renderer/components/ui/Button.tsx"]
+          "toPatterns": ["src/app/renderer/shell/store/useAppStore.ts"]
         },
         {
           "fromPatterns": ["src/app/renderer/shell/hooks/useWorkspaceMountRepair.ts"],
@@ -460,10 +444,12 @@
       {
         "id": "architecture.windowOpenCoveApiBoundary",
         "severity": "warn",
-        "pattern": "window\\.opencoveApi",
+        "codeOnly": true,
+        "pattern": "\\.\\s*opencoveApi\\b",
         "allowedPatterns": [
           "src/app/preload/**",
           "src/app/renderer/browser/**",
+          "src/app/renderer/bootstrap/installDesktopOpenCoveApi.ts",
           "src/**/presentation/renderer/*Api.ts",
           "src/**/presentation/renderer/**/*Api.ts",
           "src/**/presentation/renderer/**/testHarness.ts"

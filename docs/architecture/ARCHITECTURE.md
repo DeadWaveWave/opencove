@@ -142,6 +142,7 @@ journal、快照和进程调用属于 infrastructure。CLI 只路由请求，不
 - 长流程必须进入 `application/usecases`。
 - `store` 是 renderer 内的展示状态 owner，不等于业务 durable truth owner。
 - UI 派生状态不得反向写成 durable fact。
+- 设计系统控件（`src/app/renderer/components/ui/`、少量通用组件）与翻译（`src/app/renderer/i18n/`）虽然放在 `app/renderer` 下，但不是组合根：它们是独立的 `renderer-ui` 层，任何 renderer presentation 都可以依赖；它自己只依赖自身与 `shared`（翻译和 provider 图标读取的 settings 值经 `allowedEdges` 单独放行），不得依赖 app shell、store 或任何 context presentation。
 
 ### Canvas hook state channels
 
