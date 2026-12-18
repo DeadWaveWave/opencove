@@ -142,8 +142,11 @@ export function registerControlSurfaceHandlers(
     endpointHealth: deps.endpointHealth,
     readSshConfigHosts,
   })
+  // One terminal run record for every reader: node DTOs, the grant guard and removal previews.
+  const terminalRuns = createTerminalRunRegistry(deps.ptyStreamHub)
   registerProjectHandlers(controlSurface, deps.getPersistenceStore, {
     topology: deps.topology,
+    observeTerminalRun: terminalRuns.observe,
     killSession: id => deps.ptyRuntime.kill(id),
     closeWebsiteNode: deps.closeWebsiteNode,
     closePluginNode: nodeId => deps.plugins.closeNodeViews(nodeId),
@@ -214,7 +217,6 @@ export function registerControlSurfaceHandlers(
     terminalSpawnAdmission: deps.terminalSpawnAdmission,
     terminalAgentActivity: deps.terminalAgentActivity,
   })
-  const terminalRuns = createTerminalRunRegistry(deps.ptyStreamHub)
   registerTerminalHandlers(controlSurface, {
     getPersistenceStore: deps.getPersistenceStore,
     ptyStreamHub: deps.ptyStreamHub,

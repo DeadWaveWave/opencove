@@ -73,8 +73,10 @@ movedNodeIds, wrappedNodeIds, pushed, placement?, dryRun?, warnings}`; `-q` prin
 `space list`; null means no saved geometry. The separate `boundary` field in
 get/list describes access scope, including mounts and capabilities.
 `project add` returns `{id, name, path, defaultSpace}`; `defaultSpace` is
-`{id, name, directoryPath, rect}`, or null if absent. An existing project at the
-same path is reused with its saved name and default Space. Both commands support
+`{id, name, directoryPath, rect}`, or null if absent. A relative `--path` is resolved from the
+CLI's working directory. An existing project at the same path is reused with its saved name and
+default Space; a different `--name` is not applied, and stderr says so with the `project rename`
+command that would apply it. Both commands support
 `--pretty` and `--fields`; neither supports table output. Failed commands leave
 stdout empty and are never automatically retried. If an older Worker reports
 success without details, the CLI asks you to inspect the existing result rather
@@ -186,8 +188,10 @@ whose Claude session OpenCove manages, as in the app. Files on disk, project mou
 folders are never touched, so `scope.mounts` lists mounts that stay behind. Removing the last
 project is allowed. `--dry-run` returns the same result with `changed: true, dryRun: true` (what
 the removal would change) and `scope: {spaces, nodes: {total, byKind}, sessions, mounts,
-containsCaller}`, and writes nothing. `sessions` lists `{nodeId, kind, title, sessionId, status}`
-for each session in the project; a managed Claude session that is left running has `kept: true`.
+containsCaller}`, and writes nothing. `sessions` lists `{nodeId, kind, title, sessionId, status, live}`
+for each session in the project; `live: true` marks one that is running now, the ones a removal
+actually stops, and the dry-run sentence names them (`would remove project "App" and stop 2 running
+sessions ("Tests", "Server")`). A managed Claude session that is left running has `kept: true`.
 
 The removal is one atomic write; sessions are stopped after it commits. A session that refuses to
 stop does not undo the removal: the result carries `runtimeCleanup: {attempted, ok, failed}` with the
@@ -225,7 +229,10 @@ a new branch already exists (`Branch "x" already exists.`, with `next` checking 
 already has the worktree <path> on branch "y".`, `next`: `worktree archive`).
 It returns `{projectId, spaceId, worktree: {path, head, branch}, spaceDirectoryPath, spaceName,
 spaceRenamed, previousSpaceName}`: `head` is the commit the new worktree is on, and
-`spaceRenamed` says whether the Space's name changed. When `--name` was given and the Worker
+`spaceRenamed` says whether the Space's name changed. When the worktrees root (default
+`<project>/.opencove/worktrees`) lies inside the repository's working tree, the repository's own
+`.git/info/exclude` gets one `/<root>/` line, so the worktrees never show in its `git status` or get
+recorded by `git add -A`; no tracked file such as `.gitignore` is changed. When `--name` was given and the Worker
 created another branch (an older Worker slugs names: `fix/login` becomes `fix-login`), the result
 adds `warnings: ["branch_renamed"]` and stderr says `Created branch "fix-login", not "fix/login":
 this Worker rewrites branch names.` The Space is updated after the Git step by a

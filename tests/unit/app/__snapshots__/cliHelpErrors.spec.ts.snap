@@ -95,11 +95,11 @@ Examples:
   opencove project add --path /workspace/app --name App
 
 Options:
-  --path <dir>   Absolute directory to add (required)
+  --path <dir>   Directory to add (relative to your working directory) (required)
   --name <name>  Project name (default: the directory name)
   -q, --quiet    Print only the new ID
 
-The path must be an existing absolute directory on the Worker; a project at the same path is reused. Needs the Operator agent control level.
+The path must be an existing directory on the Worker; a relative path is resolved from your working directory. A project at the same path is reused with its own name (a different --name is reported, not applied). Needs the Operator agent control level.
 
 Result: {id, name, path, defaultSpace}
 
@@ -170,7 +170,7 @@ More: opencove help selectors | placement | output | dry-run | errors | options
 
 exports[`error golden texts (TTY=false) 1`] = `
 {
-  "missing required option": "{"error":{"code":"cli.usage","retryable":false,"message":"Missing required option --space (or another target space option) for \\"opencove node create note\\".","hint":"Choose a Space, or add --root-canvas to create outside every Space."}}
+  "missing required option": "{"error":{"code":"cli.usage","retryable":false,"message":"Missing required option --space (or another target space option) for \\"opencove node create note\\".","hint":"Choose a Space (the next command lists them), or add --root-canvas to create outside every Space.","next":["opencove space list"]}}
 ",
   "not running": "{"error":{"code":"context.unreachable","retryable":false,"message":"OpenCove is not running for profile /tmp/opencove-test/profile-a.","hint":"Start the OpenCove app, or start a Worker with the next command. Use --user-data <dir> to target another profile.","next":["opencove worker start"],"details":{"profiles":["/tmp/opencove-test/profile-a"],"running":[]}}}
 ",
@@ -184,7 +184,8 @@ exports[`error golden texts (TTY=false) 1`] = `
 exports[`error golden texts (TTY=true) 1`] = `
 {
   "missing required option": "error[cli.usage]: Missing required option --space (or another target space option) for "opencove node create note".
-  hint: Choose a Space, or add --root-canvas to create outside every Space.
+  hint: Choose a Space (the next command lists them), or add --root-canvas to create outside every Space.
+  next: opencove space list
 ",
   "not running": "error[context.unreachable]: OpenCove is not running for profile /tmp/opencove-test/profile-a.
   searched profiles: /tmp/opencove-test/profile-a

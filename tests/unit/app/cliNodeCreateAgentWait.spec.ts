@@ -325,3 +325,38 @@ it('ignores a non-null binding to a different node on the created session', asyn
   await vi.advanceTimersByTimeAsync(100)
   await expect(pending).resolves.toMatchObject({ turnId: 't' })
 })
+it('says why an agent exited before its first turn, from the end of its screen', async () => {
+  const f = fixture()
+  f.invoke.mockImplementation(async (id: string) =>
+    id === 'agent.get'
+      ? { ...f.state, state: 'exited', turn: null, lastEndedTurn: null }
+      : {
+          sessionId: 's',
+          cols: 80,
+          rows: 24,
+          bufferKind: 'normal',
+          serializedScreen: 'starting\r\nexecvp(3) failed.: No such file or directory\r\n',
+        },
+  )
+  const error = await f.execute().catch(caught => caught)
+  expect(error).toMatchObject({
+    code: 'agent.wait_exited',
+    exitCode: 11,
+    message:
+      'The agent exited before starting its first turn. Its screen ends with: starting / execvp(3) failed.: No such file or directory',
+    details: { screenTail: ['starting', 'execvp(3) failed.: No such file or directory'] },
+  })
+  expect(f.invoke).toHaveBeenCalledWith('session.presentationSnapshot', { sessionId: 's' })
+})
+it('keeps the plain sentence when the exited screen cannot be read', async () => {
+  const f = fixture()
+  f.invoke.mockImplementation(async (id: string) => {
+    if (id === 'agent.get') {
+      return { ...f.state, state: 'exited', turn: null, lastEndedTurn: null }
+    }
+    throw new Error('gone')
+  })
+  const error = await f.execute().catch(caught => caught)
+  expect(error.message).toBe('The agent exited before starting its first turn.')
+  expect(error.details).not.toHaveProperty('screenTail')
+})

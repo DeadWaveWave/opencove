@@ -205,7 +205,11 @@ export function defineCommand(command: Command): Command {
       type: 'boolean',
       short: 'q',
       conflicts: ['fields', 'output'],
-      description: command.quietIdPath ? 'Print only the new ID' : 'Print nothing on success',
+      description: command.quietIdPath
+        ? command.quietIdPath.endsWith('path')
+          ? 'Print only the new path'
+          : 'Print only the new ID'
+        : 'Print nothing on success',
     }
   }
   if (command.render?.defaultLimit) {

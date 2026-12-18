@@ -411,3 +411,15 @@ it('keeps dialog summaries out of exited error details', async () => {
     exitedError.details.targets.every((target: object) => !Object.hasOwn(target, 'blockedSummary')),
   ).toBe(true)
 })
+it('tells an exited wait that waiting again will not help, and a waiting one to ask the user', async () => {
+  const exited = await setup([snapshot('a', 'exited')])
+    .wait()
+    .catch(error => error)
+  expect(exited.hint).toContain('waiting again will not change that')
+  expect(exited.hint).toContain('agent restart')
+  expect(exited.hint).not.toContain('Ask the user')
+  const waiting = await setup([snapshot('a', 'waiting')])
+    .wait()
+    .catch(error => error)
+  expect(waiting.hint).toContain('Ask the user to resolve it in OpenCove')
+})

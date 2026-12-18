@@ -735,9 +735,13 @@ async function parseCommandOnce(argv: string[], command: Command, io: CliIo, rea
     usage(
       `Missing required option --space (or another target space option) for "opencove ${command.path.join(' ')}".`,
       command.operation === 'node.create'
-        ? 'Choose a Space, or add --root-canvas to create outside every Space.'
+        ? 'Choose a Space (the next command lists them), or add --root-canvas to create outside every Space.'
         : HELP_HINT,
-      command.operation === 'node.create' ? undefined : commandHelpNext(command.path),
+      command.operation === 'node.create'
+        ? [
+            `opencove space list${typeof values.project === 'string' ? ` --project ${shellWord(values.project)}` : ''}`,
+          ]
+        : commandHelpNext(command.path),
     )
   }
   if (

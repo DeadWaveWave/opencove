@@ -26,6 +26,8 @@ export interface ProjectRemovalSession {
   title: string
   sessionId: string
   status: string | null
+  /** Whether the session is running now: the one that a removal actually stops. */
+  live: boolean
   /** True for a session OpenCove manages for a Claude agent: it gets no stop request. */
   kept?: boolean
 }
