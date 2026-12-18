@@ -18,6 +18,11 @@ import {
   type CollapseArrangeSnapshot,
 } from './canvasCollapseArrange.snapshot'
 import { SPACE_FRAME_MIN_WIDTH } from './spaceLayout'
+import {
+  CARD_BLOCK_GAP_PX,
+  orderCardsInBlock,
+  resolveCardBlockShape,
+} from '@contexts/workspace/domain/workspaceArrange/workspaceArrange.cardBlocks'
 export {
   canRestoreCollapsedArrangement,
   type CollapseArrangeSnapshot,
@@ -25,6 +30,7 @@ export {
 
 const PADDING = 24
 const GAP = 16
+const CARD_GAP = CARD_BLOCK_GAP_PX
 
 interface Arrangement {
   nodes: Node<TerminalNodeData>[]
@@ -70,23 +76,13 @@ export function planCollapsedArrangement(
         const frame = rects.get(child.id)
         return frame ? [frame] : []
       })
-    const members = nodes.filter(node => ownerByNodeId.get(node.id) === space.id)
+    // The Space's windows all become cards: one block, shaped and ordered as an arrange does.
+    const members = orderCardsInBlock(nodes.filter(node => ownerByNodeId.get(node.id) === space.id))
     const cardWidth = members.length ? getCollapsedNodeSize().width : 0
-    const availableWidth = Math.max(
-      rect.width,
-      cardWidth ? cardWidth + PADDING * 2 : 0,
-      ...children.map(child => child.x + child.width + 12 - rect.x),
-    )
-    const columns = Math.max(
-      1,
-      Math.min(
-        members.length,
-        Math.floor((availableWidth - PADDING * 2 + GAP) / (cardWidth + GAP)),
-      ),
-    )
+    const columns = Math.max(1, resolveCardBlockShape(members.length, 0).columns)
     const width = Math.max(
       SPACE_FRAME_MIN_WIDTH,
-      members.length ? columns * cardWidth + (columns - 1) * GAP + PADDING * 2 : 0,
+      members.length ? columns * cardWidth + (columns - 1) * CARD_GAP + PADDING * 2 : 0,
       ...children.map(child => child.x + child.width + 12 - rect.x),
     )
     let y = Math.max(rect.y + PADDING, ...children.map(child => child.y + child.height + GAP))
@@ -98,13 +94,13 @@ export function planCollapsedArrangement(
       const row = members.slice(offset, offset + columns)
       row.forEach((node, column) =>
         positions.set(node.id, {
-          x: rect.x + PADDING + column * (cardWidth + GAP),
+          x: rect.x + PADDING + column * (cardWidth + CARD_GAP),
           y,
         }),
       )
       const rowHeight = getCollapsedNodeSize().height
       bottom = Math.max(bottom, y + rowHeight + PADDING)
-      y += rowHeight + GAP
+      y += rowHeight + CARD_GAP
     }
     rects.set(space.id, { ...rect, width, height: bottom - rect.y })
   }

@@ -6,6 +6,7 @@ import type {
 import { createAppError } from '../../../../shared/errors/appError'
 import { isWorkspaceNodeKind } from '../../../../shared/sync/persistedStateValidationPrimitives'
 import { normalizeAgentSettings } from '../../../settings/domain'
+import { getCollapsedNodeSize } from '../../domain/collapsedNodeGeometry'
 import { arrangeWorkspaceCanvas } from '../../domain/workspaceArrange/workspaceArrange.canvas'
 import { arrangeWorkspaceInSpace } from '../../domain/workspaceArrange/workspaceArrange.inSpace'
 import {
@@ -57,6 +58,7 @@ function toArrangeNodeData(
     'requirement' in payload
       ? {
           createdAt: typeof payload.createdAt === 'string' ? payload.createdAt : null,
+          status: typeof payload.status === 'string' ? payload.status : null,
           linkedAgentNodeId:
             typeof payload.linkedAgentNodeId === 'string' ? payload.linkedAgentNodeId : null,
         }
@@ -73,6 +75,8 @@ function toArrangeNodeData(
     width: node.width,
     height: node.height,
     startedAt: node.startedAt,
+    status: node.status,
+    exitCode: node.exitCode,
     task,
     image,
   }
@@ -85,6 +89,14 @@ function toArrangeNodes(workspace: NodeControlWorkspace): WorkspaceArrangeNode[]
       ? [{ id: node.id, position: node.position, data: toArrangeNodeData({ ...node, kind }) }]
       : []
   })
+}
+
+/** The nodes as they are drawn: a collapsed window at its card size. */
+function toDrawnArrangeNodes(workspace: NodeControlWorkspace): WorkspaceArrangeNode[] {
+  const collapsed = new Set(workspace.collapsedNodeIds ?? [])
+  return toArrangeNodes(workspace).map(node =>
+    collapsed.has(node.id) ? { ...node, data: { ...node.data, ...getCollapsedNodeSize() } } : node,
+  )
 }
 
 function frameOf(
@@ -164,11 +176,14 @@ function planCanvasArrange(state: NodeControlAppState, input: CanvasArrangeInput
   const viewport = input.viewport ?? { ...WORKSPACE_ARRANGE_DEFAULT_VIEWPORT }
   const style = { alignCanonicalSizes: !settings.preserveWindowSizesOnArrange }
   const nodes = toArrangeNodes(workspace)
+  // Collapsed windows arrange as cards, as in the app (workspaceArrange.cardBlocks).
+  const cardNodeIds = new Set(workspace.collapsedNodeIds ?? [])
   const arrangeSpace = (spaceId: string, spaceFit: 'tight' | 'keep') =>
     arrangeWorkspaceInSpace({
       spaceId,
       nodes,
       spaces: workspace.spaces,
+      cardNodeIds,
       viewport,
       standardWindowSizeBucket: settings.standardWindowSizeBucket,
       style: { ...style, spaceFit },
@@ -179,6 +194,7 @@ function planCanvasArrange(state: NodeControlAppState, input: CanvasArrangeInput
       : arrangeWorkspaceCanvas({
           nodes,
           spaces: workspace.spaces,
+          cardNodeIds,
           wrapWidth: resolveArrangeWrapWidth(viewport),
           viewport,
           standardWindowSizeBucket: settings.standardWindowSizeBucket,
@@ -202,8 +218,8 @@ function planCanvasArrange(state: NodeControlAppState, input: CanvasArrangeInput
   }
 
   assertArrangeKeepsSpaceContainment(
-    { nodes, spaces: workspace.spaces },
-    { nodes: toArrangeNodes(nextWorkspace), spaces: nextWorkspace.spaces },
+    { nodes: toDrawnArrangeNodes(workspace), spaces: workspace.spaces },
+    { nodes: toDrawnArrangeNodes(nextWorkspace), spaces: nextWorkspace.spaces },
   )
   // Like every other write: no frame the arrange changes may end outside the canvas domain.
   assertInCanvasDomain(workspace, nextWorkspace)

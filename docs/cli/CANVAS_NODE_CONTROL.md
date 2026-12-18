@@ -435,7 +435,9 @@ order, as the app's Arrange does. When a Space cannot grow inside its parent it 
 and is arranged within it (`Notice: there is no room to grow the Space inside its parent, so it
 kept its size and was arranged within it.`); when its content does not fit that size nothing is
 arranged (`… and its content does not fit its size, so nothing was arranged.`). A dry run
-reports the same. A child Space is never left outside its parent: arranging a
+reports the same. Collapsed windows are arranged as cards, one block per container, the same way
+as in the app; they keep their window size for when they are expanded. A child Space is never left
+outside its parent: arranging a
 Space packs its child Spaces first, each as one unresized block moved with everything in it, then
 its own windows; arranging the canvas moves each top-level Space whole (its inside kept, only
 shifted). A child that grows when arranged makes room in its parent (the parent's other content

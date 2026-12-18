@@ -200,6 +200,7 @@ function arrangeInRenderer(
   raw: unknown,
   scope: { spaceId?: string },
   alignCanonicalSizes: boolean,
+  cardNodeIds?: ReadonlySet<string>,
 ) {
   const normalized = normalizePersistedAppState(raw)!
   const workspace = ensurePersistedWorkspace(normalized.workspaces[0])!
@@ -214,6 +215,7 @@ function arrangeInRenderer(
         spaceId: scope.spaceId,
         nodes,
         spaces: workspace.spaces,
+        cardNodeIds,
         viewport,
         standardWindowSizeBucket: settings.standardWindowSizeBucket,
         style,
@@ -221,6 +223,7 @@ function arrangeInRenderer(
     : arrangeWorkspaceCanvas({
         nodes,
         spaces: workspace.spaces,
+        cardNodeIds,
         wrapWidth: resolveArrangeWrapWidth(viewport),
         viewport,
         standardWindowSizeBucket: settings.standardWindowSizeBucket,
@@ -314,6 +317,37 @@ describe('canvas.arrange runs the GUI Arrange', () => {
       expect(['a-note', 'a-task', 'a-terminal']).toContain(move.id)
     }
   })
+
+  it.each([{ scope: {} }, { scope: { spaceId: 'space-a' } }])(
+    'arranges collapsed windows as cards exactly as the GUI does ($scope)',
+    async ({ scope }) => {
+      const collapsed = ['a-note', 'a-task', 'root-note', 'root-task']
+      const raw = createRawState({}) as { workspaces: Array<Record<string, unknown>> }
+      raw.workspaces[0]!.collapsedNodeIds = collapsed
+      const gui = arrangeInRenderer(raw, scope, true, new Set(collapsed))
+      const worker = await arrangeOnWorker(raw, scope)
+
+      expect(worker.result.changed).toBe(true)
+      expect(worker.frames).toEqual(gui.frames)
+      expect(worker.rects).toEqual(gui.rects)
+      // A card keeps its window: only its position is written.
+      const before = new Map(
+        (raw.workspaces[0]!.nodes as Array<{ id: string; width: number; height: number }>).map(
+          item => [item.id, item],
+        ),
+      )
+      for (const id of collapsed) {
+        expect(worker.frames![id]).toMatchObject({
+          width: before.get(id)!.width,
+          height: before.get(id)!.height,
+        })
+      }
+
+      const arranged = { ...(raw as object), workspaces: worker.writes[0]!.workspaces }
+      const again = await arrangeOnWorker(arranged, scope)
+      expect(again.result).toMatchObject({ changed: false, nodes: [], spaces: [] })
+    },
+  )
 
   it('writes nothing for a dry run, and nothing when the canvas is already arranged', async () => {
     const raw = createRawState({})

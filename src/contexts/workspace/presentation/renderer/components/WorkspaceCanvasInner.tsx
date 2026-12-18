@@ -74,7 +74,12 @@ export function WorkspaceCanvasInner(props: WorkspaceCanvasInnerProps) {
     onShowMessage,
     readAgentSettings,
   })
-  const arrange = hooks.useWorkspaceCanvasArrange({ reactFlow, readAgentSettings, onShowMessage })
+  const arrange = hooks.useWorkspaceCanvasArrange({
+    workspaceId,
+    reactFlow,
+    readAgentSettings,
+    onShowMessage,
+  })
   const interactions = hooks.useWorkspaceCanvasInteractions({
     canvasRef,
     reactFlow,

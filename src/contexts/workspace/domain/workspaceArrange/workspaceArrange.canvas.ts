@@ -1,6 +1,6 @@
 import type { StandardWindowSizeBucket } from '../../../settings/domain/agentSettings'
 import type { Size } from '../workspaceNodeSizing'
-import { computeSpaceRectFromNodes } from '../workspaceSpaceLayout'
+import { computeSpaceRectFromNodes, SPACE_CAPTION_CLEARANCE_PX } from '../workspaceSpaceLayout'
 import { computeBoundingRect, snapDown, type Rect } from './workspaceArrange.flowPacking'
 import type { PlacementCandidate } from './workspaceArrange.canvasPacking'
 import {
@@ -38,6 +38,7 @@ import {
   WORKSPACE_CANONICAL_GUTTER_PX,
 } from '../workspaceNodeSizing'
 import { normalizeWorkspaceNodesToCanonicalSizing } from './workspaceArrange.canonicalSizing'
+import { arrangeWithCardBlocks, resolveArrangeSpaceMinSize } from './workspaceArrange.cardBlocks'
 import { MAX_GRID_COLUMNS } from './workspaceArrange.gridPacking'
 
 const SECTION_PACKING_ASPECT_EPSILON = 0.01
@@ -171,7 +172,34 @@ function compareCanvasCompositions(
   return left.bounding.width - right.bounding.width
 }
 
+/**
+ * Arranges the root canvas: its Spaces as blocks and its own windows. The collapsed windows in
+ * `cardNodeIds` take part as cards: the root's own as one block (workspaceArrange.cardBlocks).
+ */
 export function arrangeWorkspaceCanvas<
+  N extends WorkspaceArrangeNode,
+  S extends WorkspaceArrangeSpace,
+>(
+  input: Parameters<typeof arrangeWorkspaceCanvasLayout<N, S>>[0] & {
+    cardNodeIds?: ReadonlySet<string>
+  },
+): WorkspaceArrangeResult<N, S> {
+  const { cardNodeIds, ...layout } = input
+  return arrangeWithCardBlocks(
+    {
+      nodes: layout.nodes,
+      spaces: layout.spaces,
+      cardNodeIds,
+      scope: { kind: 'root' },
+      alignCanonicalSizes: resolveArrangeStyle(layout.style).alignCanonicalSizes,
+      standardWindowSizeBucket: layout.standardWindowSizeBucket,
+    },
+    (nodes, spaces) => arrangeWorkspaceCanvasLayout({ ...layout, nodes, spaces }),
+  )
+}
+
+/** The arrange of the root canvas, every window at the size its data gives. */
+export function arrangeWorkspaceCanvasLayout<
   N extends WorkspaceArrangeNode,
   S extends WorkspaceArrangeSpace,
 >({
@@ -231,15 +259,18 @@ export function arrangeWorkspaceCanvas<
       return space
     }
 
-    const required = computeSpaceRectFromNodes([
-      ...ownedNodes.map(node => ({
-        x: node.position.x,
-        y: node.position.y,
-        width: node.data.width,
-        height: node.data.height,
-      })),
-      ...childRects,
-    ])
+    const required = computeSpaceRectFromNodes(
+      [
+        ...ownedNodes.map(node => ({
+          x: node.position.x,
+          y: node.position.y,
+          width: node.data.width,
+          height: node.data.height,
+        })),
+        ...childRects,
+      ],
+      resolveArrangeSpaceMinSize(ownedNodes, childRects.length),
+    )
 
     if (!space.rect) {
       didSpaceFitChange = true
@@ -260,11 +291,23 @@ export function arrangeWorkspaceCanvas<
     return { ...space, rect: nextRect }
   })
 
-  const spaceItems = createArrangeItemsForCanvasSpaces({
+  // Empty Spaces go last. A Space's caption straddles its top edge, so a Space keeps a caption's
+  // room below it: the Space under it does not touch it.
+  const isEmptySpace = (id: string): boolean =>
+    (fittedSpaces.find(space => space.id === id)?.nodeIds.length ?? 0) === 0 &&
+    (tree.childrenById.get(id)?.length ?? 0) === 0
+  const orderedSpaceItems = createArrangeItemsForCanvasSpaces({
     nodes: nodesWithStandardSizing,
     spaces: fittedSpaces.filter(isRootSpace),
     order: resolvedStyle.order,
   })
+  const spaceItems = [
+    ...orderedSpaceItems.filter(item => !isEmptySpace(item.id)),
+    ...orderedSpaceItems.filter(item => isEmptySpace(item.id)),
+  ].map(item => ({
+    ...item,
+    rect: { ...item.rect, height: item.rect.height + SPACE_CAPTION_CLEARANCE_PX },
+  }))
   const rootGroups = createWorkspaceArrangeSemanticGroups({
     nodes: nodesWithStandardSizing.filter(node => rootNodeIdSet.has(node.id)),
     order: resolvedStyle.order,

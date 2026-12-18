@@ -69,10 +69,11 @@ describe('collapsed Space arrangement geometry', () => {
     const nodes = [node('a', 90, 100), node('b', 700, 400, 'agent')]
     const spaces = [space('root', { x: 40, y: 60, width: 1800, height: 1200 }, ['a', 'b'])]
     const plan = planCollapsedArrangement('root', nodes, spaces, EMPTY_CANVAS_COLLAPSE)!
-    expect(plan.spaces[0].rect).toEqual({ x: 40, y: 60, width: 568, height: 128 })
+    // One block row, 12 apart; the running Agent leads the idle note.
+    expect(plan.spaces[0].rect).toEqual({ x: 40, y: 60, width: 564, height: 128 })
     expect(plan.nodes.map(item => item.position)).toEqual([
+      { x: 328, y: 84 },
       { x: 64, y: 84 },
-      { x: 332, y: 84 },
     ])
     expect(plan.nodes.map(item => item.data)).toEqual(nodes.map(item => item.data))
     expect(plan.state.collapsedNodeIds).toEqual({ a: true, b: true })
@@ -98,12 +99,25 @@ describe('collapsed Space arrangement geometry', () => {
       [24, 140],
     ])
   })
-  it('grows narrow frames and lays out consecutive compact rows without changing runtime dimensions', () => {
-    const nodes = [node('a', 24, 24, 'agent'), node('b', 24, 160, 'agent')]
-    const spaces = [space('root', { x: 0, y: 0, width: 180, height: 320 }, ['a', 'b'])]
+  it('grows narrow frames to the block and lays out rows of cards without changing runtime dimensions', () => {
+    const nodes = [0, 1, 2, 3, 4].map(index => node(`n${index}`, 24, 24 + index * 136, 'agent'))
+    const spaces = [
+      space(
+        'root',
+        { x: 0, y: 0, width: 180, height: 320 },
+        nodes.map(n => n.id),
+      ),
+    ]
     const plan = planCollapsedArrangement('root', nodes, spaces, EMPTY_CANVAS_COLLAPSE)!
-    expect(plan.spaces[0].rect!.width).toBe(300)
-    expect(plan.nodes.map(item => item.position.y)).toEqual([24, 120])
+    // Five cards: rows of three, as an arrange shapes a block without windows.
+    expect(plan.spaces[0].rect!.width).toBe(3 * 252 + 2 * 12 + 48)
+    expect(plan.nodes.map(item => [item.position.x, item.position.y])).toEqual([
+      [24, 24],
+      [288, 24],
+      [552, 24],
+      [24, 116],
+      [288, 116],
+    ])
     for (const [index, item] of plan.nodes.entries()) {
       expect(item.data).toBe(nodes[index].data)
       expectInside(

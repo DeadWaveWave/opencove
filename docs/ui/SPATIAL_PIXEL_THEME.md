@@ -423,6 +423,15 @@ the wall just below itself at half a window's strength, so a block of cards does
 Cards that still sit on the grid of the old 112×96 desktop icons overlap at card size; when a
 workspace opens, each overlapping group is laid out again in reading order inside its Space, which
 grows to hold it. Overlaps made later by dragging are kept.
+Arrange treats a container's cards as one block and keeps each card's window size for when it is
+expanded. In a Space with windows the block forms columns no taller than its tallest window, at
+most as wide as it would be alone; a block alone is 3 cards wide, 4 from 7 cards on. Cards are 12px
+apart and ordered by status: needing a look (waiting, failed, a task ready for review), running,
+the rest, then done. A plain terminal's live session is not "running". A Space holding only cards
+fits its cards instead of the minimum Space size, empty Spaces go after the others, and a top-level
+Space leaves room below it for the caption of the Space under it. Collapse-and-arrange in a Space
+header uses the same order, gap and block width. The GUI and `canvas arrange` read the same
+collapsed set and lay cards out the same way.
 The compact title's selected paint remains measurable after disclosure changes state; the motion
 owner interpolates its text into the header. Both the first animated frame and final handoff must
 match the visible title, including when the card is selected.

@@ -13,9 +13,22 @@ export const WORKSPACE_ARRANGE_GRID_PX = 24
 export interface WorkspaceArrangeNodeData extends PresentableNodeData {
   width: number
   height: number
+  /**
+   * `card`: arranged at its own size, never snapped to a canonical size. Only the card blocks the
+   * arrange builds for collapsed windows carry it; a collapsed window itself keeps its window size
+   * in `width`/`height` and is named by the caller's `cardNodeIds` (workspaceArrange.cardBlocks).
+   */
+  presentation?: 'window' | 'card'
   startedAt?: string | null
-  /** Read only on a task window: its creation time and the Agent it is paired with. */
-  task?: { createdAt?: string | null; linkedAgentNodeId?: string | null } | null
+  /** Read only on a collapsed card, for its place in its block: the runtime status and exit. */
+  status?: string | null
+  exitCode?: number | null
+  /** Read only on a task window: its creation time, status and the Agent it is paired with. */
+  task?: {
+    createdAt?: string | null
+    status?: string | null
+    linkedAgentNodeId?: string | null
+  } | null
   /** Read only on an image window: the natural size its canonical size keeps the aspect of. */
   image?: { naturalWidth?: number | null; naturalHeight?: number | null } | null
 }
