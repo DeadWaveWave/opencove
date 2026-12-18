@@ -190,19 +190,16 @@ test.describe('Recovery - task Claude agent (Windows)', () => {
                 'claude-code': false,
                 codex: false,
                 opencode: false,
-                gemini: false,
               },
               customModelByProvider: {
                 'claude-code': '',
                 codex: '',
                 opencode: '',
-                gemini: '',
               },
               customModelOptionsByProvider: {
                 'claude-code': [],
                 codex: [],
                 opencode: [],
-                gemini: [],
               },
             },
             spaces: [

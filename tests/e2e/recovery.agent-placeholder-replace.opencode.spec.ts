@@ -215,19 +215,16 @@ test.describe('Recovery - Agent placeholder replacement (OpenCode)', () => {
                 'claude-code': false,
                 codex: false,
                 opencode: true,
-                gemini: false,
               },
               customModelByProvider: {
                 'claude-code': '',
                 codex: '',
                 opencode: 'opencode-e2e-model',
-                gemini: '',
               },
               customModelOptionsByProvider: {
                 'claude-code': [],
                 codex: [],
                 opencode: ['opencode-e2e-model'],
-                gemini: [],
               },
             },
             spaces: [

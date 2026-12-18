@@ -1,5 +1,4 @@
 import type { AgentLaunchMode, AgentProviderId } from '../../../../shared/contracts/dto'
-import type { GeminiSessionDiscoveryCursor } from '../../../agent/infrastructure/cli/AgentSessionLocatorProviders'
 import type { AgentSessionDiscoveryHandle } from '../../../agent/application/ports/AgentSessionDiscovery'
 
 export interface SessionStateWatcherStartInput {
@@ -10,7 +9,6 @@ export interface SessionStateWatcherStartInput {
   resumeSessionId: string | null
   startedAtMs: number
   opencodeBaseUrl?: string | null
-  geminiDiscoveryCursor?: GeminiSessionDiscoveryCursor | null
 }
 
 export type OwnedSessionStateWatcherInput = SessionStateWatcherStartInput & {

@@ -1,6 +1,5 @@
 import type { SessionRuntimeWrite } from '../../../../shared/runtime/sessionInputProvenance'
 import type { ClaudeTranscriptPort } from '../../../../shared/runtime/agentHook/claudeTranscript'
-import type { GeminiSessionDiscoveryCursor } from '../../../agent/application'
 import type { SpawnPtyOptions } from '../../../../platform/process/pty/types'
 import type {
   AgentLaunchMode,
@@ -27,7 +26,6 @@ export interface StartSessionStateWatcherInput {
   resumeSessionId: string | null
   startedAtMs: number
   opencodeBaseUrl?: string | null
-  geminiDiscoveryCursor?: GeminiSessionDiscoveryCursor | null
 }
 
 export interface PtyRuntime extends ClaudeTranscriptPort {

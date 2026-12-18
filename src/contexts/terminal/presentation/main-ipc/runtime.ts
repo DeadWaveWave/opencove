@@ -402,7 +402,6 @@ export function createPtyRuntime(deps: {
       resumeSessionId,
       startedAtMs,
       opencodeBaseUrl,
-      geminiDiscoveryCursor,
     }: StartSessionStateWatcherInput) => {
       manager.startSessionStateWatcher({
         sessionId,
@@ -412,7 +411,6 @@ export function createPtyRuntime(deps: {
         resumeSessionId,
         startedAtMs,
         opencodeBaseUrl,
-        geminiDiscoveryCursor,
       })
     },
     disposeSessionStateWatcher: sessionId => {

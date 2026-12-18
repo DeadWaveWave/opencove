@@ -26,7 +26,6 @@ describe('agent provider descriptors', () => {
       'claude-code': 'claude-hooks',
       codex: 'none',
       opencode: 'none',
-      gemini: 'none',
       pi: 'none',
       kimi: 'none',
       antigravity: 'none',

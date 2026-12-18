@@ -8,16 +8,15 @@ import {
 import { createSettingsPanelUpdaters } from '../../../src/contexts/settings/presentation/renderer/useSettingsPanelUpdaters'
 
 describe('agent provider preference', () => {
-  it('keeps the persisted default first without losing compatibility-only providers', () => {
+  it('keeps the persisted default first', () => {
     const settings = normalizeAgentSettings({
       defaultProvider: 'pi',
-      agentProviderOrder: ['codex', 'gemini', 'opencode', 'claude-code', 'pi', 'kimi'],
+      agentProviderOrder: ['codex', 'opencode', 'claude-code', 'pi', 'kimi'],
     })
 
     expect(settings.defaultProvider).toBe('pi')
     expect(settings.agentProviderOrder).toEqual([
       'pi',
-      'gemini',
       'codex',
       'opencode',
       'claude-code',
@@ -28,23 +27,27 @@ describe('agent provider preference', () => {
     expect(normalizeSelectableAgentProviderOrder(settings.agentProviderOrder)[0]).toBe('pi')
   })
 
-  it('preserves a legacy hidden default while projecting its selectable fallback first', () => {
+  it('drops a removed provider (Gemini CLI) from saved settings', () => {
     const settings = normalizeAgentSettings({
       defaultProvider: 'gemini',
       agentProviderOrder: ['gemini', 'pi', 'codex', 'claude-code', 'opencode', 'kimi'],
     })
-    expect(settings.defaultProvider).toBe('gemini')
-    expect(settings.agentProviderOrder[0]).toBe('gemini')
-    expect(normalizeSelectableAgentProviderOrder(settings.agentProviderOrder)[0]).toBe(
+    expect(settings.defaultProvider).toBe('codex')
+    expect(settings.agentProviderOrder).toEqual([
+      'codex',
+      'pi',
       'claude-code',
-    )
+      'opencode',
+      'kimi',
+      'antigravity',
+    ])
   })
 
   it('writes order and default together once when reordering', () => {
     const onChange = vi.fn()
     const settings = normalizeAgentSettings({
       ...DEFAULT_AGENT_SETTINGS,
-      agentProviderOrder: ['codex', 'gemini', 'claude-code', 'opencode', 'pi', 'kimi'],
+      agentProviderOrder: ['codex', 'claude-code', 'opencode', 'pi', 'kimi'],
     })
     createSettingsPanelUpdaters({ settings, onChange }).updateAgentProviderOrder([
       'kimi',
@@ -57,15 +60,7 @@ describe('agent provider preference', () => {
     expect(onChange).toHaveBeenCalledWith({
       ...settings,
       defaultProvider: 'kimi',
-      agentProviderOrder: [
-        'kimi',
-        'gemini',
-        'pi',
-        'codex',
-        'claude-code',
-        'opencode',
-        'antigravity',
-      ],
+      agentProviderOrder: ['kimi', 'pi', 'codex', 'claude-code', 'opencode', 'antigravity'],
     })
     expect(settings.defaultProvider).toBe('codex')
   })

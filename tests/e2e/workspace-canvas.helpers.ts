@@ -42,7 +42,7 @@ export {
 } from './workspace-canvas.viewState'
 
 export interface SeedAgentData {
-  provider: 'claude-code' | 'codex' | 'opencode' | 'gemini' | 'pi' | 'kimi' | 'antigravity'
+  provider: 'claude-code' | 'codex' | 'opencode' | 'pi' | 'kimi' | 'antigravity'
   prompt: string
   model: string | null
   effectiveModel: string | null

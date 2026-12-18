@@ -32,7 +32,7 @@ export interface BuiltinAgentProviderCatalogOptions {
   readonly runtimeExecutable?: string
   readonly runtimePlatform?: NodeJS.Platform
   readonly codexSessionDiscovery?: CodexSessionFileDiscovery
-  /** Resident primer for providers without a hook channel (OpenCode, Gemini). */
+  /** Resident primer for providers without a hook channel (OpenCode). */
   readonly residentPrimer?: ResidentPrimerSource
   /**
    * Where agy's global SessionStart hook script lives. Only the Worker composition root passes it;
@@ -57,9 +57,6 @@ function createAntigravityGlobalHook(
 
 const genericDescriptors = [
   descriptor('opencode', 'opencode', 'https://opencode.ai/docs/'),
-  descriptor('gemini', 'gemini', 'https://github.com/google-gemini/gemini-cli', {
-    arguments: ['--yolo'],
-  }),
 ] as const satisfies readonly AgentProviderDescriptor[]
 
 export function createBuiltinAgentProviderContributions(

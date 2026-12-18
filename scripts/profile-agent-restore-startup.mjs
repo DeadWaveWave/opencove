@@ -26,9 +26,7 @@ const visibleOutputTimeoutMs = Math.max(
 )
 
 function resolveProvider(value) {
-  return value === 'opencode' || value === 'gemini' || value === 'claude-code' || value === 'codex'
-    ? value
-    : 'codex'
+  return value === 'opencode' || value === 'claude-code' || value === 'codex' ? value : 'codex'
 }
 
 function delay(ms) {
@@ -188,7 +186,7 @@ async function seedProfileState(userDataDir) {
       language: 'en',
       uiTheme: 'dark',
       defaultProvider: provider,
-      agentProviderOrder: ['claude-code', 'codex', 'opencode', 'gemini'],
+      agentProviderOrder: ['claude-code', 'codex', 'opencode'],
       agentFullAccess: true,
       defaultTerminalProfileId: null,
       customModelEnabledByProvider: { 'claude-code': false, codex: provider === 'codex' },

@@ -215,7 +215,7 @@ describe('Control Surface HTTP server (multi-endpoint orchestration)', () => {
         listener({
           sessionId: remoteSessionId as string,
           state: 'working',
-          agentProvider: 'gemini',
+          agentProvider: 'opencode',
           source: 'session_file',
         }),
       )

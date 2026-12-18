@@ -214,11 +214,9 @@ async function waitForProviderScreen(page, sessionId) {
   const marker =
     provider === 'claude-code'
       ? /Claude\s+Code|Welcome/i
-      : provider === 'gemini'
-        ? /Gemini/i
-        : provider === 'opencode'
-          ? /opencode/i
-          : /OpenAI\s+Codex|Codex/i
+      : provider === 'opencode'
+        ? /opencode/i
+        : /OpenAI\s+Codex|Codex/i
   const deadline = Date.now() + 30_000
   let snapshot = null
 

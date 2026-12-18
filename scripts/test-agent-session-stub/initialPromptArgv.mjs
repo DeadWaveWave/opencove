@@ -27,7 +27,7 @@ export async function runInitialPromptArgvScenario(cwd, provider, args) {
     }
   } else {
     parsed = parseStringOptions(provider, args)
-    parsed.prompt = parsed.values[provider === 'gemini' ? '--prompt-interactive' : '--prompt']
+    parsed.prompt = parsed.values['--prompt']
   }
   await appendFile(
     join(cwd, 'initial-prompt-argv.jsonl'),

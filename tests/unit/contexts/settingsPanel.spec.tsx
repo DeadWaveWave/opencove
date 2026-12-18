@@ -203,14 +203,6 @@ describe('SettingsPanel', () => {
           source: null,
           diagnostics: [],
         },
-        gemini: {
-          provider: 'gemini',
-          command: 'gemini',
-          status: 'unavailable' as const,
-          executablePath: null,
-          source: null,
-          diagnostics: [],
-        },
       },
       fetchedAt: '2026-04-30T00:00:00.000Z',
     }))

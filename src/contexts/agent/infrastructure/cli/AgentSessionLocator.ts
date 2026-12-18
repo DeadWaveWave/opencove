@@ -1,10 +1,7 @@
 import { waitForSessionReadRetry } from '../AgentSessionReadLifetime'
 import type { AgentProviderId } from '@shared/contracts/dto'
 import { listCodexSessionFiles, resolveCodexSessionTimestampMs } from './CodexSessionFiles'
-import {
-  findGeminiResumeSessionId,
-  findOpenCodeResumeSessionId,
-} from './AgentSessionLocatorProviders'
+import { findOpenCodeResumeSessionId } from './AgentSessionLocatorProviders'
 import { selectNearestAgentSessionId } from './AgentSessionCandidateSelector'
 import {
   findKimiResumeSessionId,
@@ -56,7 +53,6 @@ const RESUME_SESSION_LOCATORS: Readonly<Record<AgentProviderId, ResumeSessionLoc
   codex: findCodexResumeSessionId,
   opencode: async (cwd, startedAtMs, signal) =>
     await findOpenCodeResumeSessionId(cwd, startedAtMs, signal),
-  gemini: async (cwd, startedAtMs) => await findGeminiResumeSessionId(cwd, startedAtMs),
   pi: async (cwd, startedAtMs) => await findPiResumeSessionId(cwd, startedAtMs),
   kimi: async (cwd, startedAtMs) => await findKimiResumeSessionId(cwd, startedAtMs),
   // agy reports its conversation id itself (title command); a directory scan cannot tell which

@@ -136,7 +136,7 @@ describe('TerminalAgentActivityGateway', () => {
     const terminal = await gateway.reserveTerminal()
     try {
       const statuses: Record<string, number> = {}
-      for (const provider of ['claude-code', 'codex', 'opencode', 'gemini', 'pi', 'kimi']) {
+      for (const provider of ['claude-code', 'codex', 'opencode', 'pi', 'kimi']) {
         const response = await post(terminal.endpoint, terminal.token, {
           operation: 'prepare',
           provider,
@@ -151,7 +151,6 @@ describe('TerminalAgentActivityGateway', () => {
         'claude-code': 200,
         codex: 200,
         opencode: 400,
-        gemini: 400,
         pi: 200,
         kimi: 400,
       })

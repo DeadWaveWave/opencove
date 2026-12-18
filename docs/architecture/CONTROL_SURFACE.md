@@ -420,10 +420,10 @@ process error payloads remain private for every caller.
 Provider planners own argv safety for every caller: Codex uses `--`; Claude Code uses `--`
 plus exact root-command/alias refusal and refuses dash-prefixed prompts (raw flag readers bypass parsing).
 Pi refuses its package/config command names and leading `-`/`@`; it creates no prompt files.
-OpenCode/Gemini use typed string options (attached for leading dashes); Kimi retains its required string value and full-access gate.
+OpenCode uses typed string options (attached for leading dashes); Kimi retains its required string value and full-access gate.
 Accepted text is trimmed only at the edges; resume never replays it. UI preflight precedes task status changes and session replacement; Main enforces the same pure policy.
 Grant launches and deliveries reject provider command prefixes, exit aliases, all `@` references and Codex `$name` skill mentions, including inline, quoted, escaped and linked candidates.
-Claude Code prefixes are ! / # &, Codex/OpenCode/Pi/Gemini ! /, and Kimi /; surrounding provider whitespace is inspected without rewriting the message.
+Claude Code prefixes are ! / # &, Codex/OpenCode/Pi ! /, and Kimi /; surrounding provider whitespace is inspected without rewriting the message.
 Refusals occur before spawn/input/delivery records and retain editable text. UI callers keep composer semantics after argv admission.
 These checks are not a live-composer literal guarantee: existing drafts, Claude bash mode and user-installed Pi input handlers are separate delivery-safety work (S1e).
 See [initial prompt behavior](../agent/INITIAL_PROMPTS.md) for compatibility limits and recovery guidance.

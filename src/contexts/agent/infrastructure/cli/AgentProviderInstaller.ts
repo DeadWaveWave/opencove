@@ -26,7 +26,6 @@ const AGENT_PROVIDER_NPM_PACKAGES: Record<AgentProviderId, string | null> = {
   'claude-code': '@anthropic-ai/claude-code',
   codex: '@openai/codex',
   opencode: 'opencode-ai',
-  gemini: '@google/gemini-cli',
   pi: '@earendil-works/pi-coding-agent',
   kimi: null,
   // agy ships as a native binary with its own installer; OpenCove does not run it.

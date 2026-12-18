@@ -85,7 +85,7 @@ describe('RemotePtyEndpointProxy', () => {
 
   it('keeps the agent provider of metadata only for the six known providers', () => {
     const { internals, emitMetadata } = createProxy()
-    for (const provider of ['claude-code', 'codex', 'opencode', 'gemini', 'pi', 'kimi']) {
+    for (const provider of ['claude-code', 'codex', 'opencode', 'pi', 'kimi', 'antigravity']) {
       internals.handleMessage(
         JSON.stringify({ type: 'metadata', sessionId: 's', agentProvider: provider }),
       )

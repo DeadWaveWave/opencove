@@ -19,7 +19,6 @@ describe('session state observation table', () => {
       'claude-code': 'session-file',
       codex: 'session-file',
       opencode: 'provider-api',
-      gemini: 'session-file',
       pi: 'session-file',
       kimi: 'session-file',
       antigravity: 'program-status',

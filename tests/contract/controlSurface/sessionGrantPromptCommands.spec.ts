@@ -20,7 +20,6 @@ const prefixes = {
   opencode: ['! printenv X', '/permissions'],
   pi: ['! printenv X', '!! printenv X', '/permissions'],
   kimi: ['/permissions'],
-  gemini: ['! printenv X', '/permissions'],
 } satisfies Record<AgentProviderId, string[]>
 function fixture(provider: AgentProviderId, caller: 'grant' | 'bearer' | 'cookie' = 'grant') {
   const f = promptDeliveryRuntimeFixture(undefined, provider)

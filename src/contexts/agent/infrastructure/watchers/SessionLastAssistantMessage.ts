@@ -18,74 +18,9 @@ import {
   normalizeMessageText,
 } from './SessionLastAssistantMessage.extractors'
 
-const STRUCTURED_SESSION_READ_TIMEOUT_MS = 1_500
-const STRUCTURED_SESSION_READ_RETRY_INTERVAL_MS = 80
-
 const OPENCODE_DB_READ_TIMEOUT_MS = 1_500
 const OPENCODE_DB_BUSY_TIMEOUT_MS = 250
 const OPENCODE_DB_RETRY_INTERVAL_MS = 100
-
-async function readLastAssistantMessageFromStructuredSessionFile(
-  provider: AgentProviderId,
-  filePath: string,
-  signal?: AbortSignal,
-): Promise<string | null> {
-  const deadline = Date.now() + STRUCTURED_SESSION_READ_TIMEOUT_MS
-  return await pollStructuredSessionFileRead({
-    provider,
-    filePath,
-    deadline,
-    lastError: null,
-    signal,
-  })
-}
-
-async function pollStructuredSessionFileRead({
-  provider,
-  filePath,
-  deadline,
-  lastError,
-  signal,
-}: {
-  provider: AgentProviderId
-  filePath: string
-  deadline: number
-  lastError: unknown
-  signal?: AbortSignal
-}): Promise<string | null> {
-  signal?.throwIfAborted()
-  if (Date.now() > deadline) {
-    if (lastError) {
-      throw lastError
-    }
-
-    return null
-  }
-
-  try {
-    const content = await fs.readFile(filePath, signal ? { encoding: 'utf8', signal } : 'utf8')
-    signal?.throwIfAborted()
-    return extractLastAssistantMessageFromSessionData(provider, JSON.parse(content))
-  } catch (error) {
-    signal?.throwIfAborted()
-    const shouldRetryBecauseIncompleteJson = error instanceof SyntaxError
-    const shouldRetryBecauseNotReady =
-      error && typeof error === 'object' && (error as { code?: unknown }).code === 'ENOENT'
-
-    if (!shouldRetryBecauseIncompleteJson && !shouldRetryBecauseNotReady) {
-      throw error
-    }
-
-    await waitForSessionReadRetry(STRUCTURED_SESSION_READ_RETRY_INTERVAL_MS, signal)
-    return await pollStructuredSessionFileRead({
-      provider,
-      filePath,
-      deadline,
-      lastError: error,
-      signal,
-    })
-  }
-}
 
 export async function readLastAssistantMessageFromOpenCodeSession(
   sessionId: string,
@@ -326,10 +261,6 @@ export async function readLastAssistantMessageFromSessionFile(
   signal?: AbortSignal,
 ): Promise<string | null> {
   signal?.throwIfAborted()
-  if (provider === 'gemini') {
-    return await readLastAssistantMessageFromStructuredSessionFile(provider, filePath, signal)
-  }
-
   const content = await fs.readFile(filePath, signal ? { encoding: 'utf8', signal } : 'utf8')
   signal?.throwIfAborted()
   if (provider === 'pi') {

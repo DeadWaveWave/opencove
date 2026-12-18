@@ -57,9 +57,6 @@ export function buildTerminalAgentReentryCommand(options: {
   if (options.provider === 'opencode') {
     return `opencode --session ${resumeSessionId} .`
   }
-  if (options.provider === 'gemini') {
-    return `gemini --resume ${resumeSessionId}`
-  }
   return `${options.provider} --session ${resumeSessionId}`
 }
 

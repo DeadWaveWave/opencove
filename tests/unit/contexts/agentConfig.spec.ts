@@ -39,14 +39,13 @@ describe('agent settings normalization', () => {
 
   it('normalizes the agent provider order and keeps all providers', () => {
     const result = normalizeAgentSettings({
-      agentProviderOrder: ['gemini', 'codex', 'gemini', 'invalid'],
+      agentProviderOrder: ['codex', 'opencode', 'codex', 'invalid', 'gemini'],
     })
 
     expect(result.agentProviderOrder).toEqual([
-      'gemini',
       'codex',
-      'claude-code',
       'opencode',
+      'claude-code',
       'pi',
       'kimi',
       'antigravity',
@@ -286,6 +285,6 @@ describe('agent settings normalization', () => {
   })
 
   it('falls back to codex for worktree naming when default provider cannot suggest names', () => {
-    expect(resolveWorktreeNameSuggestionProvider('gemini')).toBe('codex')
+    expect(resolveWorktreeNameSuggestionProvider('opencode')).toBe('codex')
   })
 })

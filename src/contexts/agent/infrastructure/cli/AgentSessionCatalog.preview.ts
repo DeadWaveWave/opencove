@@ -143,49 +143,6 @@ export function parseClaudeFirstUserPreview(parsed: unknown): string | null {
   return preview && !CLAUDE_GENERATED_PROMPT_TAG.test(preview) ? preview : null
 }
 
-export function parseGeminiFirstUserPreview(parsed: unknown): string | null {
-  if (!parsed || typeof parsed !== 'object') {
-    return null
-  }
-
-  const record = parsed as {
-    messages?: Array<{
-      type?: unknown
-      role?: unknown
-      content?: unknown
-      parts?: unknown
-    }>
-  }
-
-  if (!Array.isArray(record.messages)) {
-    return null
-  }
-
-  for (const message of record.messages) {
-    if (!message || typeof message !== 'object') {
-      continue
-    }
-
-    const raw =
-      typeof message.type === 'string'
-        ? message.type
-        : typeof message.role === 'string'
-          ? message.role
-          : null
-    const role = raw ? raw.trim().toLowerCase() : ''
-
-    if (role !== 'user' && role !== 'human') {
-      continue
-    }
-
-    return (
-      extractTextFromMessageContent(message.content) ?? extractTextFromMessageContent(message.parts)
-    )
-  }
-
-  return null
-}
-
 export async function readFirstMatchingJsonlValue<T>(
   filePath: string,
   match: (parsed: unknown) => T | null,

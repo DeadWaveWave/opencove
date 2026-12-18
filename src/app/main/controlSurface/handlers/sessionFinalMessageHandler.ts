@@ -7,7 +7,6 @@ import {
 import type { createSessionNodeResolver } from './sessionNodeResolver'
 import type { ControlSurface } from '../controlSurface'
 import { locateAgentResumeSessionId } from '../../../../contexts/agent/infrastructure/cli/AgentSessionLocator'
-import { locateGeminiResumeSessionId } from '../../../../contexts/agent/infrastructure/cli/AgentSessionLocatorProviders'
 import {
   readLastAssistantMessageFromOpenCodeSession,
   readLastAssistantMessageFromSessionFile,
@@ -73,11 +72,8 @@ export function registerSessionFinalMessageHandler(
             startedAt: nodeValue.startedAt,
             startedAtMs: nodeValue.startedAt ? Date.parse(nodeValue.startedAt) : 0,
             route: nodeSession!.route,
-            resumeSessionId:
-              nodeValue.resumeSessionId ??
-              (nodeValue.provider === 'gemini' ? (currentLaunch?.resumeSessionId ?? null) : null),
+            resumeSessionId: nodeValue.resumeSessionId ?? null,
             launchMode: currentLaunch?.launchMode,
-            geminiDiscoveryCursor: currentLaunch?.geminiDiscoveryCursor,
           }
         : payload.sessionId !== undefined
           ? deps.sessions.get(payload.sessionId)
@@ -130,34 +126,16 @@ export function registerSessionFinalMessageHandler(
       return { ...value, sessionId: record.sessionId }
     }
 
-    if (
-      strict &&
-      record.provider === 'gemini' &&
-      !record.resumeSessionId &&
-      (record.launchMode !== 'new' || !record.geminiDiscoveryCursor)
-    ) {
-      throw createAppError('session.transcript_not_ready')
-    }
     const startedAtMs = record.startedAtMs
     const resumeSessionId =
       record.resumeSessionId ??
-      (record.provider === 'gemini'
-        ? await locateGeminiResumeSessionId({
-            cwd: record.cwd,
-            startedAtMs,
-            timeoutMs: RESUME_SESSION_LOCATE_TIMEOUT_MS,
-            signal: ctx.signal,
-            ...(record.launchMode === 'new' && record.geminiDiscoveryCursor !== undefined
-              ? { discoveryCursor: record.geminiDiscoveryCursor }
-              : {}),
-          })
-        : await locateAgentResumeSessionId({
-            provider: record.provider,
-            cwd: record.cwd,
-            startedAtMs,
-            timeoutMs: RESUME_SESSION_LOCATE_TIMEOUT_MS,
-            signal: ctx.signal,
-          }))
+      (await locateAgentResumeSessionId({
+        provider: record.provider,
+        cwd: record.cwd,
+        startedAtMs,
+        timeoutMs: RESUME_SESSION_LOCATE_TIMEOUT_MS,
+        signal: ctx.signal,
+      }))
 
     assertActive()
     if (resumeSessionId) {

@@ -11,7 +11,6 @@ import {
 import { TerminalCliAgentProviderContribution } from '../terminal-cli/TerminalCliContribution'
 import type { AgentLaunchArtifactRoot } from '../shared/AgentLaunchArtifactFile'
 import {
-  prepareGeminiResidentPrimer,
   prepareOpenCodeResidentPrimer,
   resolveResidentPrimerWithin,
   type ResidentPrimerSource,
@@ -19,7 +18,6 @@ import {
 
 const residentPrimerDelivery = {
   opencode: prepareOpenCodeResidentPrimer,
-  gemini: prepareGeminiResidentPrimer,
 } as const satisfies Partial<
   Record<BuiltinAgentCommandProviderId, typeof prepareOpenCodeResidentPrimer>
 >

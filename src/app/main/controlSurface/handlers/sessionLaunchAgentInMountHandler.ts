@@ -11,7 +11,6 @@ import type { ApprovedWorkspaceStore } from '../../../../contexts/workspace/infr
 import { createAppError } from '../../../../shared/errors/appError'
 import { publicTerminalSpawnError } from '../../../../shared/errors/terminalSpawnError'
 import type { AgentProviderRegistry } from '../../../../contexts/agent/application/services/AgentProviderRegistry'
-import { captureGeminiSessionDiscoveryCursor } from '../../../../contexts/agent/infrastructure/cli/AgentSessionLocatorProviders'
 import {
   normalizeAgentSettings,
   resolveAgentExecutablePathOverride,
@@ -214,10 +213,6 @@ export function registerSessionLaunchAgentInMountHandler(
         }),
       )
       const publicCommand = getPublicTerminalSpawnCommand(resolvedSpawn)
-      const geminiDiscoveryCursor =
-        provider === 'gemini' && mode === 'new'
-          ? await captureGeminiSessionDiscoveryCursor(cwd).catch(() => null)
-          : undefined
       const spawnCols = payload.cols ?? 80
       const spawnRows = payload.rows ?? 24
       logAgentLaunchInfo(
@@ -297,7 +292,6 @@ export function registerSessionLaunchAgentInMountHandler(
         launchMode: mode,
         resumeSessionId: managedLaunch.plan.resumeSessionId,
         startedAtMs,
-        ...(geminiDiscoveryCursor !== undefined ? { geminiDiscoveryCursor } : {}),
         opencodeBaseUrl: opencodeServer
           ? `http://${opencodeServer.hostname}:${String(opencodeServer.port)}`
           : null,
@@ -329,7 +323,6 @@ export function registerSessionLaunchAgentInMountHandler(
         startedAtMs,
         ...publicCommand,
         launchMode: mode,
-        ...(geminiDiscoveryCursor !== undefined ? { geminiDiscoveryCursor } : {}),
         route: { kind: 'local' },
       }
 

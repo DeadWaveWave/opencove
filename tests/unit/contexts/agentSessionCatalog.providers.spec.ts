@@ -1,5 +1,3 @@
-import type { Dirent } from 'node:fs'
-import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const fsPromisesMock = vi.hoisted(() => ({
@@ -43,14 +41,6 @@ vi.mock('../../../src/contexts/agent/infrastructure/opencode/OpenCodeSqlite', as
 import { listAgentSessions } from '../../../src/contexts/agent/infrastructure/cli/AgentSessionCatalog'
 import { clearSessionFileCache } from '../../../src/contexts/agent/infrastructure/cli/AgentSessionCatalog.cache'
 
-function createFileEntry(name: string): Dirent {
-  return { name, isFile: () => true, isDirectory: () => false } as unknown as Dirent
-}
-
-function createDirectoryEntry(name: string): Dirent {
-  return { name, isFile: () => false, isDirectory: () => true } as unknown as Dirent
-}
-
 describe('listAgentSessions provider-specific catalogs', () => {
   const originalHome = process.env.HOME
 
@@ -90,58 +80,6 @@ describe('listAgentSessions provider-specific catalogs', () => {
 
   afterEach(() => {
     process.env.HOME = originalHome
-  })
-
-  it('lists Gemini sessions that match the current project root', async () => {
-    const cwd = '/Users/tester/Development/cove'
-    const tmpRoot = join('/Users/tester', '.gemini', 'tmp')
-    const projectDirectory = join(tmpRoot, 'cove-worktree')
-    const otherDirectory = join(tmpRoot, 'other')
-    const chatFile = join(projectDirectory, 'chats', 'session-a.json')
-
-    fsPromisesMock.readdir.mockImplementation(async (directory: string) => {
-      if (directory === tmpRoot) {
-        return [createDirectoryEntry('cove-worktree'), createDirectoryEntry('other')]
-      }
-
-      if (directory === join(projectDirectory, 'chats')) {
-        return [createFileEntry('session-a.json')]
-      }
-
-      return []
-    })
-
-    fsPromisesMock.readFile.mockImplementation(async (filePath: string) => {
-      if (filePath === join(projectDirectory, '.project_root')) {
-        return cwd
-      }
-
-      if (filePath === join(otherDirectory, '.project_root')) {
-        return '/Users/tester/Other'
-      }
-
-      if (filePath === chatFile) {
-        return JSON.stringify({
-          sessionId: 'gemini-session',
-          startTime: '2026-04-28T08:00:00.000Z',
-          lastUpdated: '2026-04-28T09:00:00.000Z',
-        })
-      }
-
-      throw new Error(`Unexpected readFile ${filePath}`)
-    })
-
-    const result = await listAgentSessions({
-      provider: 'gemini',
-      cwd,
-      limit: 10,
-    })
-
-    expect(result.sessions).toHaveLength(1)
-    expect(result.sessions[0]).toMatchObject({
-      sessionId: 'gemini-session',
-      source: 'gemini-file',
-    })
   })
 
   it('uses OpenCode CLI JSON output when available', async () => {
