@@ -8,9 +8,9 @@ import type { AppStateCommittedObservation } from '../../../shared/contracts/man
 import {
   createSqliteNodeLineageRepository,
   insertNodeLineage,
-} from '../../../contexts/workspace/infrastructure/nodeLineage/SqliteNodeLineageRepository'
-import type { NodeLineageRecord } from '../../../contexts/workspace/domain/nodeLineage'
-import type { NodeLineageRepository } from '../../../contexts/workspace/application/nodeLineage/NodeLineageRepository'
+} from './nodeLineageRepository'
+import type { NodeLineageRecord } from '../../../contexts/workspace/domain'
+import type { NodeLineageRepository } from '../../../contexts/workspace/application'
 import { mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import Database from 'better-sqlite3'

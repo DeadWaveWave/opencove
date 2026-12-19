@@ -3,7 +3,7 @@ import {
   claudePromptDigest,
   claudePromptId,
 } from '../../../shared/runtime/agentHook/claudePromptEvidence'
-import { canonicalizePromptText } from '../domain/promptText'
+import { canonicalizePromptText } from '../../../shared/utils/promptText'
 import { createAppError } from '../../../shared/errors/appError'
 import type { AgentPromptErrorDetails, AppErrorCode } from '../../../shared/contracts/dto/error'
 import type {

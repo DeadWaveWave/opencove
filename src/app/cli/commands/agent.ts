@@ -4,7 +4,7 @@ import { defineCommand } from '../core/command'
 import { CliError, usage } from '../core/errors'
 import { stringOption } from './nodes'
 import { declaredOutput } from './declaredOutput'
-import { canonicalizePromptText } from '../../../contexts/agent/domain/promptText'
+import { canonicalizePromptText } from '../../../shared/utils/promptText'
 import { toAppErrorDescriptor } from '../../../shared/errors/appError'
 import { promptValidationPresentation } from '../../../shared/errors/agentPromptError'
 

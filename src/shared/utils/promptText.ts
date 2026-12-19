@@ -1,4 +1,4 @@
-import { invalidPromptField } from '../../../shared/errors/promptValidation'
+import { invalidPromptField } from '../errors/promptValidation'
 
 /** Validate before normalization so forbidden bytes cannot disappear at the boundary. */
 export function canonicalizePromptText(text: string): string {

@@ -10,7 +10,7 @@ import { AntigravityAgentProviderContribution } from '../antigravity/Antigravity
 import { AntigravityGlobalHookInstaller } from '../antigravity/AntigravityGlobalHookInstaller'
 import { ClaudeCodeAgentProviderContribution } from '../claude-code/ClaudeCodeAgentProviderContribution'
 import { CodexAgentProviderContribution } from '../codex/CodexAgentProviderContribution'
-import type { CodexSessionFileDiscovery } from '../../cli/CodexSessionFileDiscovery'
+import { CodexSessionFileDiscovery } from '../../cli/CodexSessionFileDiscovery'
 import { KimiAgentProviderContribution } from '../kimi/KimiAgentProviderContribution'
 import { PiAgentProviderContribution } from '../pi/PiAgentProviderContribution'
 import { CatalogTerminalCliProvider } from './CatalogTerminalCliProvider'
@@ -39,6 +39,11 @@ export interface BuiltinAgentProviderCatalogOptions {
    * without it agy launches get no canvas guidance and `~/.gemini/config/hooks.json` is never touched.
    */
   readonly antigravityGlobalHookDirectory?: string
+}
+
+/** Composition roots share one discovery owner between the catalog and the PTY runtime. */
+export function createCodexSessionDiscovery(): CodexSessionFileDiscovery {
+  return new CodexSessionFileDiscovery()
 }
 
 function createAntigravityGlobalHook(
