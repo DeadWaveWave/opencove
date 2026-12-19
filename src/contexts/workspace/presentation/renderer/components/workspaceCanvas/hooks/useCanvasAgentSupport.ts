@@ -112,11 +112,13 @@ export function useWorkspaceCanvasAgentSupport({
 
   const startNewAgentSession = useCallback(
     async (nodeId: string) => {
-      const node = readDocument().nodes.find(candidate => candidate.id === nodeId)
-      const provider = node?.data.agent?.provider
-      if (!node || !provider) {
+      const canvasDocument = readDocument()
+      const node = canvasDocument.nodes.find(candidate => candidate.id === nodeId)
+      const agent = node?.data.agent
+      if (!node || !agent) {
         return
       }
+      const provider = agent.provider
       // The launch centers its window on the anchor: one window width to the right, past a gap.
       const gap = 32
       await launchAgentAtFlowPosition(
@@ -125,6 +127,11 @@ export function useWorkspaceCanvasAgentSupport({
           y: node.position.y + node.data.height / 2,
         },
         provider,
+        {
+          spaceId: canvasDocument.spaces.find(space => space.nodeIds.includes(nodeId))?.id ?? null,
+          executionDirectory: agent.executionDirectory,
+          model: agent.model,
+        },
       )
     },
     [launchAgentAtFlowPosition, readDocument],
