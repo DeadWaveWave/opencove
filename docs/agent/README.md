@@ -367,10 +367,13 @@ for Antigravity's single token-gated entry in `~/.gemini/config/hooks.json`, whi
 | Antigravity CLI (`agy`) | One token-gated SessionStart entry in `~/.gemini/config/hooks.json`; its script asks `POST /hooks/antigravity` for the primer and prints `injectSteps[].systemMessage`; POSIX only; none when the user disabled the entry or the file cannot be read | each SessionStart (documented as once per new conversation; repeats on `/new`, `/clear` and resume not verified) | [hooks](https://antigravity.google/docs/hooks/); not run against a signed-in agy | `antigravitySessionStartHook.posix.spec.ts`, `antigravityGlobalHookInstaller.spec.ts`, `antigravityAgentProviderContribution.spec.ts` |
 | Kimi Code | none | — | no per-launch mechanism: hooks only in `~/.kimi-code/config.toml` or plugins, `--agent-file` replaces the main agent and excludes resume, `KIMI_CODE_HOME` replaces the whole home ([hooks](https://moonshotai.github.io/kimi-code/en/customization/hooks.html), [CLI](https://moonshotai.github.io/kimi-code/en/reference/kimi-command.html)) | `residentPrimerDelivery.spec.ts` (unchanged launch) |
 
-`claude`, `codex`, `pi` and `agy` typed into a canvas terminal are adopted by the PATH shim;
-the first three receive the primer for that terminal's canvas identity through the same planners,
-and `agy` gets the same launch material as an Agent window (run state, conversation binding and
-the token that enables the global SessionStart entry). Typed `opencode`, `gemini` and `kimi` are not adopted and receive nothing. Claude and Codex receive the primer
+`claude`, `codex`, `pi`, `agy`, `opencode` and `kimi` typed into a canvas terminal are adopted by
+the PATH shim; the first three receive the primer for that terminal's canvas identity through the
+same planners, and `agy` gets the same launch material as an Agent window (run state, conversation
+binding and the token that enables the global SessionStart entry). Typed `opencode` and `kimi` are
+adopted only for their activity, so the terminal counts as hosting an agent (its agent control
+level) while they run: the line runs exactly as typed, with no primer, hooks or conversation
+binding, and its run state stays unknown. Typed `gemini` is not adopted. Claude and Codex receive the primer
 again when the provider resets context on clear, resume or compaction; Pi re-applies it every
 turn; OpenCode reads it at startup; Gemini and agy receive it on each SessionStart.
 

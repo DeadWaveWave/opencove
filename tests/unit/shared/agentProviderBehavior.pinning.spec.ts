@@ -29,7 +29,7 @@ const PROVIDERS = [
   'kimi',
   'antigravity',
 ] as const
-const SHIM_PROVIDERS = ['claude-code', 'codex', 'pi', 'antigravity'] as const
+const SHIM_PROVIDERS = ['claude-code', 'codex', 'opencode', 'pi', 'kimi', 'antigravity'] as const
 const NOT_PROVIDERS = ['', 'Codex', 'claude', 'claude_code', ' codex', null, undefined, 1, {}, []]
 
 describe('agent provider behavior (pinned)', () => {
