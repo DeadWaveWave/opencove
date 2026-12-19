@@ -1,3 +1,8 @@
+import {
+  isSystemErrorIdentifier,
+  isSystemErrorNumber,
+  type SystemErrorFields,
+} from '../../../shared/errors/systemErrorFields'
 import type { ForegroundAgentReconciliationEvent } from '../../../shared/runtime/agentForegroundRecognition'
 
 export const PTY_HOST_PROTOCOL_VERSION = 7 as const
@@ -81,13 +86,16 @@ export type PtyHostReadyMessage = PtyHostReadyEnvelope & {
   protocolVersion: typeof PTY_HOST_PROTOCOL_VERSION
 }
 
+/** What the host reports of a failed request: fixed text plus the system-call evidence (#947). */
+export type PtyHostErrorPayload = { name?: string; message: string } & SystemErrorFields
+
 type PtyHostErrorResponseMessage<RequestType extends PtyHostResponseRequestType> =
   PtyHostInstanceIdentity & {
     type: 'response'
     requestType: RequestType
     requestId: string
     ok: false
-    error: { name?: string; message: string }
+    error: PtyHostErrorPayload
   }
 
 export type PtyHostSpawnResponseMessage =
@@ -271,12 +279,18 @@ function isErrorResponse(record: Record<string, unknown>): boolean {
     !hasExactKeys(record, ['type', 'requestType', 'hostInstanceId', 'requestId', 'ok', 'error']) ||
     record.ok !== false ||
     !isRecord(record.error) ||
-    !hasOnlyKeys(record.error, ['message'], ['name']) ||
+    !hasOnlyKeys(record.error, ['message'], ['name', 'code', 'errno', 'syscall']) ||
     !isNonBlankString(record.error.message)
   ) {
     return false
   }
-  return record.error.name === undefined || typeof record.error.name === 'string'
+  const { name, code, errno, syscall } = record.error
+  return (
+    (name === undefined || typeof name === 'string') &&
+    (code === undefined || isSystemErrorIdentifier(code)) &&
+    (errno === undefined || isSystemErrorNumber(errno)) &&
+    (syscall === undefined || isSystemErrorIdentifier(syscall))
+  )
 }
 
 function isResponseMessage(record: Record<string, unknown>): record is PtyHostResponseMessage {
