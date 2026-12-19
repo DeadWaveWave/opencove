@@ -110,6 +110,81 @@ describe('TerminalNodeHeader agent session actions', () => {
     expect(onSwitchSession).toHaveBeenCalledWith(target)
   })
 
+  it('reports a failed switch instead of announcing it', async () => {
+    const onSwitchSession = vi.fn(async () => {
+      throw new Error('resume refused')
+    })
+    const onSessionSwitched = vi.fn()
+    const current = {
+      sessionId: 'session-current',
+      provider: 'codex' as const,
+      cwd: '/repo',
+      title: 'Current session',
+      preview: null,
+      startedAt: null,
+      updatedAt: new Date().toISOString(),
+      source: 'codex-file' as const,
+    }
+    const target = { ...current, sessionId: 'session-same-dir', title: 'Earlier work' }
+
+    render(
+      <TerminalNodeHeader
+        title="codex · model"
+        kind="agent"
+        status="standby"
+        agentExecutionDirectory="/repo"
+        agentResumeSessionId="session-current"
+        agentResumeSessionIdVerified={true}
+        onClose={() => undefined}
+        onListSessions={async () => [current, target]}
+        onSwitchSession={onSwitchSession}
+        onSessionSwitched={onSessionSwitched}
+      />,
+    )
+
+    fireEvent.click(screen.getByTestId('terminal-node-session-list'))
+    fireEvent.click(await screen.findByTestId('terminal-node-session-menu-item-session-same-dir'))
+
+    await waitFor(() => {
+      expect(onSessionSwitched).toHaveBeenCalledWith({
+        target,
+        previous: current,
+        failure: 'resume refused',
+      })
+    })
+  })
+
+  it('asks before switching when the current folder is unknown', async () => {
+    const target = {
+      sessionId: 'session-target',
+      provider: 'codex' as const,
+      cwd: '/repo',
+      title: 'Earlier work',
+      preview: null,
+      startedAt: null,
+      updatedAt: new Date().toISOString(),
+      source: 'codex-file' as const,
+    }
+
+    render(
+      <TerminalNodeHeader
+        title="codex · model"
+        kind="agent"
+        status="standby"
+        agentExecutionDirectory={null}
+        agentResumeSessionId={null}
+        agentResumeSessionIdVerified={false}
+        onClose={() => undefined}
+        onListSessions={async () => [target]}
+        onSwitchSession={vi.fn(async () => undefined)}
+      />,
+    )
+
+    fireEvent.click(screen.getByTestId('terminal-node-session-list'))
+    fireEvent.click(await screen.findByTestId('terminal-node-session-menu-item-session-target'))
+    expect(screen.getByTestId('terminal-node-session-switch-confirm')).toBeVisible()
+  })
+
   it('disables reload and session list while the agent is restoring', () => {
     render(
       <TerminalNodeHeader

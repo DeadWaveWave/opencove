@@ -128,6 +128,8 @@ export type AgentTitlePresentation =
 
 export function resolveAgentTitlePresentation(
   data: Pick<TerminalNodeData, 'kind' | 'agent' | 'title' | 'titlePinnedByUser'>,
+  /** The label a launch without a model writes in its title ("default model"). */
+  defaultModelLabel: string | null = null,
 ): AgentTitlePresentation | null {
   if (data.kind !== 'agent' || !data.agent || data.agent.taskId !== null) {
     return null
@@ -145,6 +147,9 @@ export function resolveAgentTitlePresentation(
     providerTitlePrefix(provider),
     buildAgentNodeTitle(provider, model),
     buildControlSurfaceAgentLaunchTitle(provider, model),
+    ...(model === null && defaultModelLabel
+      ? [buildAgentNodeTitle(provider, defaultModelLabel)]
+      : []),
   ]
 
   return placeholders.includes(title) ? { kind: 'placeholder', model } : { kind: 'auto' }

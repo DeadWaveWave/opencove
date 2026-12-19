@@ -54,7 +54,10 @@ export function TerminalNodeAgentErrorNotice({
             loading={isRetrying}
             onClick={() => {
               setIsRetrying(true)
-              void onRetry().finally(() => setIsRetrying(false))
+              // The relaunch reports its own failure on the window.
+              void onRetry()
+                .catch(() => undefined)
+                .finally(() => setIsRetrying(false))
             }}
           >
             {t('terminalNode.retryStart')}

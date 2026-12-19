@@ -29,13 +29,18 @@ export function WorkspaceCanvasRoleNodeType({
   const roleId = data.role?.roleId ?? null
   // One run at a time from a window: Run waits for its agent to start (or fail) first.
   const [isLaunching, setIsLaunching] = useState(false)
-  const isDefinitionMissing = useAppStore(state =>
-    roleId === null
-      ? false
-      : !Object.values(state.agentSettings.projectRolesByWorkspaceId).some(roles =>
-          roles.some(role => role.id === roleId),
-        ),
-  )
+  // Run reads the roles of the canvas's project, so "deleted" means missing there; another
+  // project's copy of the role does not make this window runnable.
+  const isDefinitionMissing = useAppStore(state => {
+    if (roleId === null) {
+      return false
+    }
+    const rolesByWorkspaceId = state.agentSettings.projectRolesByWorkspaceId
+    const candidates = state.activeWorkspaceId
+      ? [rolesByWorkspaceId[state.activeWorkspaceId] ?? []]
+      : Object.values(rolesByWorkspaceId)
+    return !candidates.some(roles => roles.some(role => role.id === roleId))
+  })
   // A string, so the window renders again only when the set of open agent windows changes.
   const liveAgentNodeIdsKey = useStore(state => {
     const lookup = (state as unknown as { nodeLookup?: Map<string, unknown> }).nodeLookup

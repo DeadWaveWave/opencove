@@ -103,6 +103,7 @@ export const enMessages = {
   taskLinkedAgentWindowOpen: 'Close the currently linked agent window before continuing.',
   taskResumeSessionMissing:
     'This agent record does not have a verified resumeSessionId, so it cannot resume.',
+  agentSessionSwitchIncomplete: 'The agent did not open that session.',
   resumeSessionMissing: 'This agent does not have a verified resumeSessionId yet.',
   noTerminalSlotNearby:
     'No room nearby in the current view. Move or close some terminal windows first.',

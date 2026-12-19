@@ -27,6 +27,7 @@ import { useWorkspaceCanvasNoteNodeMutations } from './useNodesStore.noteMutatio
 import { useWorkspaceCanvasRoleNodeMutations } from './useNodesStore.roleMutations'
 import { useWorkspaceCanvasWebsiteNodeMutations } from './useNodesStore.websiteMutations'
 import { resolveRenamedWorkspaceNodeTitle, shouldRenameWorkspaceNode } from './useNodesStore.title'
+import { notifyTerminalTitleChanged } from '../../../utils/terminalTitleSignal'
 import type {
   UseWorkspaceCanvasNodesStoreParams,
   UseWorkspaceCanvasNodesStoreResult,
@@ -248,6 +249,7 @@ export function useWorkspaceCanvasNodesStore({
   const renameTerminalTitle = useCallback(
     (nodeId: string, title: string) => {
       const normalizedTitle = title.trim()
+      let unpinnedSessionId: string | null = null
 
       updateNodes(
         prevNodes => {
@@ -268,6 +270,7 @@ export function useWorkspaceCanvasNodesStore({
             }
 
             hasChanged = true
+            unpinnedSessionId = isPinned && !nextPinned ? node.data.sessionId : null
             return {
               ...node,
               data: {
@@ -282,6 +285,12 @@ export function useWorkspaceCanvasNodesStore({
         },
         { syncLayout: false, flush: true },
       )
+
+      // A cleared name hands the title back to the session: read the session's title now rather
+      // than at its next turn, so an idle window does not stay on "New session".
+      if (unpinnedSessionId) {
+        notifyTerminalTitleChanged(unpinnedSessionId)
+      }
     },
     [updateNodes],
   )

@@ -16,7 +16,9 @@ export function useAgentNodeSessionSwitch({
   relaunchAgentNode: (
     options: RelaunchAgentNodeOptions,
   ) => Promise<void | ManagedClaudeLifecycleReceipt>
-}): (nodeId: string, summary: AgentSessionSummary) => Promise<void> {
+}): (nodeId: string, summary: AgentSessionSummary) => Promise<boolean> {
+  // Resolves false when the window is still there but does not run `summary`'s session: a relaunch
+  // that failed reports its failure on the window.
   const readDocument = useReadCanvasDocument()
   const { updateNodes } = useCanvasNodeWriter()
   const { requestPersistFlush } = useCanvasDocumentCommands()
@@ -24,8 +26,12 @@ export function useAgentNodeSessionSwitch({
   return useCallback(
     async (nodeId: string, summary: AgentSessionSummary) => {
       const node = findAgentNode(nodeId, readDocument().nodes)
-      if (!node || summary.provider !== node.data.agent.provider) {
-        return
+      if (!node) {
+        // The window is gone: there is nothing to switch, nor to report.
+        return true
+      }
+      if (summary.provider !== node.data.agent.provider) {
+        return false
       }
 
       const currentResumeSessionId = isResumeSessionBindingVerified(node.data.agent)
@@ -35,7 +41,7 @@ export function useAgentNodeSessionSwitch({
         currentResumeSessionId === summary.sessionId &&
         node.data.agent.executionDirectory === summary.cwd
       ) {
-        return
+        return true
       }
 
       const switchedAt = new Date().toISOString()
@@ -76,6 +82,7 @@ export function useAgentNodeSessionSwitch({
       // written by the relaunch, and the history write changes nothing when the task was deleted
       // meanwhile. It is not the flush of one write.
       requestPersistFlush()
+      return switchCommitted
     },
     [readDocument, relaunchAgentNode, requestPersistFlush, updateNodes],
   )

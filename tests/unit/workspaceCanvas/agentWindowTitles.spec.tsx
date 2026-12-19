@@ -251,3 +251,21 @@ it('clears an agent name back to the launch title, unpinned, so the session titl
     resolveAgentTitlePresentation({ ...named.data, title: 'Review API', titlePinnedByUser: false }),
   ).toEqual({ kind: 'auto' })
 })
+
+it('reads a launch without a model ("<provider> · default model") as a new session', async () => {
+  const { resolveAgentTitlePresentation } =
+    await import('@contexts/workspace/presentation/renderer/utils/agentTitle')
+  const { buildAgentNodeTitle } =
+    await import('@contexts/workspace/presentation/renderer/utils/agentTitle')
+  const base = nodeData({ title: '', titlePinnedByUser: false })
+  const data = {
+    ...base,
+    agent: { ...base.agent!, model: null, effectiveModel: null, taskId: null },
+  }
+  const title = buildAgentNodeTitle(data.agent.provider, 'default model')
+  expect(resolveAgentTitlePresentation({ ...data, title }, 'default model')).toEqual({
+    kind: 'placeholder',
+    model: null,
+  })
+  expect(resolveAgentTitlePresentation({ ...data, title })).toEqual({ kind: 'auto' })
+})

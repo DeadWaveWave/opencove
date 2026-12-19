@@ -104,7 +104,14 @@ export function RoleNodeRunFooter({
             onDismiss={() => setIsHistoryOpen(false)}
           >
             <div className="role-node__history-title">{t('roleNode.runHistoryTitle')}</div>
-            <ol className="role-node__history-list">
+            {/* The popover is portalled, but React still bubbles its clicks to the role window,
+                which would select itself after Locate selected the agent. */}
+            <ol
+              className="role-node__history-list nodrag"
+              onClick={event => {
+                event.stopPropagation()
+              }}
+            >
               {runHistory.map(record => {
                 const isOpen = Boolean(
                   record.agentNodeId && liveAgentNodeIds.has(record.agentNodeId),

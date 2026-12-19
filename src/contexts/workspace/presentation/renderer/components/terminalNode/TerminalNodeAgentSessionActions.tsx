@@ -33,6 +33,8 @@ interface TerminalNodeAgentSessionActionsProps {
 export interface AgentSessionSwitchedEvent {
   target: AgentSessionSummary
   previous: AgentSessionSummary | null
+  /** Set when the switch did not happen; the window stayed on its session. */
+  failure?: string
 }
 
 function toErrorMessage(error: unknown, fallback: string): string {
@@ -70,8 +72,9 @@ export function TerminalNodeAgentSessionActions({
   const normalizedCurrentDirectory =
     typeof currentDirectory === 'string' ? currentDirectory.trim() : ''
 
+  // An unknown current folder counts as different: the switch asks rather than assume it matches.
   const isDirectoryMismatch = (summary: AgentSessionSummary): boolean =>
-    normalizedCurrentDirectory.length > 0 && normalizedCurrentDirectory !== summary.cwd
+    normalizedCurrentDirectory !== summary.cwd
   const isCurrentSession = (summary: AgentSessionSummary): boolean =>
     currentResumeSessionIdVerified &&
     currentResumeSessionId === summary.sessionId &&
@@ -90,9 +93,15 @@ export function TerminalNodeAgentSessionActions({
 
     try {
       await onSwitchSession(summary)
-      setSwitchTarget(null)
       onSessionSwitched?.({ target: summary, previous })
+    } catch (error) {
+      onSessionSwitched?.({
+        target: summary,
+        previous,
+        failure: toErrorMessage(error, t('common.unknownError')),
+      })
     } finally {
+      setSwitchTarget(null)
       setIsSwitching(false)
     }
   }

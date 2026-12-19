@@ -157,8 +157,14 @@ export function TerminalNodeFrame({
   const hasSourceHandle = kind === 'task'
   const hasSelectedDragSurface = isSelected || isDragging
   const terminalElementId = useId()
+  // Continue resumes the ended session; without a verified session to resume, a reload would
+  // start a new one over this transcript, so the bar is not offered.
   const showsAgentEndedBar =
-    isAgentNode && (status === 'exited' || status === 'stopped') && !lastError && !recoveryIssue
+    isAgentNode &&
+    agentResumeSessionIdVerified &&
+    (status === 'exited' || status === 'stopped') &&
+    !lastError &&
+    !recoveryIssue
   const [lastSwitch, setLastSwitch] = useState<AgentSessionSwitchedEvent | null>(null)
 
   return (

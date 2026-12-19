@@ -80,7 +80,9 @@ function resolveDayGroupKey(time: Date | null, now: Date): AgentSessionDayGroupK
     return 'today'
   }
 
-  return day >= today - 24 * 60 * 60 * 1000 ? 'yesterday' : 'earlier'
+  // The calendar day before, not 24 hours before: a day can be 23 or 25 hours long.
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime()
+  return day >= yesterday ? 'yesterday' : 'earlier'
 }
 
 /**
@@ -122,7 +124,11 @@ export function formatAgentSessionRowTime(
   }
 
   if (resolveDayGroupKey(time, now) === 'earlier') {
-    return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(time)
+    return new Intl.DateTimeFormat(locale, {
+      ...(time.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+      month: 'short',
+      day: 'numeric',
+    }).format(time)
   }
 
   return new Intl.DateTimeFormat(locale, {

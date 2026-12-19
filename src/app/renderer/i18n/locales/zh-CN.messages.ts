@@ -93,6 +93,7 @@ export const zhCNMessages = {
   taskPromptTemplateProjectUnavailable: '当前未选择项目，无法使用项目模板。',
   taskLinkedAgentWindowOpen: '请先关闭当前关联的 Agent 窗口再继续。',
   taskResumeSessionMissing: '该 Agent 记录没有已验证的 resumeSessionId，无法继续。',
+  agentSessionSwitchIncomplete: 'Agent 没能打开这个会话。',
   resumeSessionMissing: '该 Agent 还没有已验证的 resumeSessionId。',
   noTerminalSlotNearby: '当前视图附近没有可用空位，请先移动或关闭部分终端窗口。',
   noWindowSlotOnRight: '当前 Agent 右侧没有可用空位，请先移动或关闭部分窗口。',

@@ -435,7 +435,18 @@ export function useWorkspaceCanvasRoleActions({
           [workspaceId]: [...(prev.projectRolesByWorkspaceId[workspaceId] ?? []), role],
         },
       }))
-      // The role definitions are settings; no node write comes before this flush.
+      // An error from a run against the missing definition no longer applies.
+      if (node?.data.lastError) {
+        updateNodes(
+          prevNodes =>
+            prevNodes.map(candidate =>
+              candidate.id === nodeId
+                ? { ...candidate, data: { ...candidate.data, lastError: null } }
+                : candidate,
+            ),
+          { syncLayout: false },
+        )
+      }
       documentCommands.requestPersistFlush()
     },
     [
@@ -445,6 +456,7 @@ export function useWorkspaceCanvasRoleActions({
       readDocument,
       setAgentSettings,
       t,
+      updateNodes,
       workspaceId,
     ],
   )
