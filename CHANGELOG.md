@@ -6,13 +6,59 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-19
+
+OpenCove 0.7.0 turns collapsed windows into cards that show what each window is doing, reworks Agent and role windows so they say where a session stands and what you can do next, adds the Antigravity CLI as an experimental agent, removes Gemini CLI, and fixes the macOS Apple Silicon download.
+
+### ✨ Highlights
+
+- **Collapsed windows are cards**: every window collapses to the same card with its title, a line of context, and its state or a few facts, and only the cards of windows that are working, loading or waiting for you move. Arrange lays a Space's cards out as one block next to its windows.
+- **Agent windows that say where they are**: a session without a title reads New session, the window marks whether a title came from the session or from you, a failed start says so with Retry and Copy error, and an ended session offers Continue session or a New session beside it.
+- **Recent sessions by day**: the session list groups sessions into Today, Yesterday and Earlier, and switching to one in the same folder happens at once, with Undo.
+- **Roles that are hard to misuse**: Run can no longer start two agents on a double click, a role you ran shows its runs and its open window, and a project without roles offers three starter roles.
+- **Antigravity CLI, experimental**: `agy` is a new agent provider, and a typed `opencode` or `kimi` now runs at your Agent control level as other agents do.
+- **macOS download fixed**: the Apple Silicon download is signed as a whole again, so macOS no longer says the app is damaged.
+
 ### Added
 
-- Agents: the Antigravity CLI (`agy`) is a new, experimental agent provider. Its window shows when agy is working, waiting for you or idle, from the status agy reports in its own output, and is bound to its conversation, so Resume and restart reopen the same one. An `agy` typed into a canvas terminal is picked up the same way. On macOS and Linux agy also receives OpenCove's canvas guidance: OpenCove adds one hook named `opencove-canvas-guidance` to `~/.gemini/config/hooks.json`, which does nothing outside an agy started by OpenCove. Set `"enabled": false` on it to turn the guidance off; OpenCove will not turn it back on. A conversation started inside agy with `/new` does not move the window's binding.
+- Agents: the Antigravity CLI (`agy`) is a new, experimental agent provider. Its window shows when agy is working, waiting for you or idle, from the status agy reports in its own output, and is bound to its conversation, so Resume and restart reopen the same one. An `agy` typed into a canvas terminal is picked up the same way. On macOS and Linux agy also receives OpenCove's canvas guidance: OpenCove adds one hook named `opencove-canvas-guidance` to `~/.gemini/config/hooks.json`, which does nothing outside an agy started by OpenCove. Set `"enabled": false` on it to turn the guidance off; OpenCove will not turn it back on. A conversation started inside agy with `/new` does not move the window's binding. (#954)
+- Canvas: collapsed windows are now cards instead of desktop icons. Every kind of window collapses to the same card, which shows its title, a line of context, and its state or a few facts; a document with unsaved changes says Unsaved. Only the cards of windows that are working, loading or waiting for you move, and they move in step. As you zoom out a card keeps its place and drops detail, down to a single dot. Click a card to open its window again; a card selected on its own offers Expand window, More actions and Close window. (#955)
+- Agents: a session that ended shows a Session ended bar. Continue session picks the conversation up again when the agent can resume it, and New session opens a new window of the same agent beside the ended one, so its transcript stays readable. When there is nothing to resume, New session is the only action. (#964, #965)
+- Roles: in a project without roles, the Run Role menu says in one line what a role is and offers three starter roles: Code reviewer, Test writer and Code explainer. One click saves the role and opens its window; Start from blank opens the creator. (#965)
+- Roles: a role window shows how many times it ran and when ("Ran 3 times · …"); click it for the list of runs, where each run whose window is still open can be shown. While the last run's agent window is open, the window offers Show window and Run reads Run again. (#964)
+
+### Changed
+
+- Agents: the session list groups sessions into Today, Yesterday and Earlier and puts the current one first, marked Current. Each row shows the session's title and time, and its folder only when it differs. Choosing a session in the same folder switches at once and confirms it with Undo; only a session in another folder still asks first and names the folder. (#964)
+- Agents: before a session has a title, its window says New session, with the model name faint beside it, instead of using the model name as its title. The window marks whether a title came from the session or from you, and clearing a title you set goes back to the session's automatic title. The sidebar names sessions the same way (a linked task's title still comes first), and a session that is not running shows Exited, Failed or Stopped instead of Standby. (#964, #965)
+- Agents: when an agent cannot start, its window says "The agent could not start" above the error, offers Retry and Copy error, and folds a long error behind Show all. (#964, #965)
+- Agents: an `opencode` or `kimi` typed into a canvas terminal is now recognized as an agent, as `claude`, `codex`, `pi` and `agy` are, so it runs at your Agent control level instead of at Collaborator. OpenCove runs the line exactly as you typed it and does not bind the terminal to their conversation. (#961)
+- Canvas: Arrange lays out the collapsed cards of each Space, or of the canvas, as one block next to its windows, the cards that need a look first (an agent that failed to start, a terminal that exited with an error, a task ready for review), then running ones, then the rest, and done ones last. A Space holding only cards fits its cards, and each card keeps its window size for when you open it. This applies to Arrange in the app, to `opencove canvas arrange`, and to collapse-and-arrange in a Space header. (#956)
+- Canvas: Arrange no longer lines many Spaces up in one long row; it chooses the layout that reads largest on screen. (#955)
+- Roles: Delete in the role menu now asks in place, naming the role and how many windows use it, with Cancel first and Delete beside it, so a double click cannot delete a role. (#964)
+- Roles: a role window whose role was deleted from the project is marked Deleted and cannot run; Recreate from these settings saves the window's own copy back as the role. (#964)
+- Roles: the role creator marks every missing required field at once, on the field, and moves to the first one. (#964)
+- Agents: an agent whose program cannot be found on the PATH it would start with is refused before it starts (`agent.launch_failed`, `details.reason: "executable_not_found"`), in the app and from the CLI; `node create agent` then creates no window. This is checked for agents started directly on macOS and Linux; Windows, WSL and shell-wrapped terminal profiles start as before. (#960)
+- CLI: when an agent exits before its first turn, `node create agent --wait` quotes the end of its screen in the error and in `details.screenTail`, and `agent wait` on an exited agent says that waiting again will not help and points to `agent restart`. (#960)
+- CLI: `project remove --dry-run` says which running sessions it would stop, and its session list marks each one as running or not. (#960)
+- CLI: durations accept hours (`--timeout 1h`, `--until quiet:1h`), and `fs write --text` suggests `--content`. (#960)
+- CLI: a canvas terminal that runs no agent is now told that it is an OpenCove terminal that stays at Collaborator when it runs a command such as `settings set` or `project add`, instead of being called an agent terminal. What it may do is unchanged. (#960)
+- CLI: more refusals carry a `next` you can run: a `node create` without `--space` points to `space list`, a prompt to a stopped agent to `agent get`, and a path outside approved folders to `mount list` and `project list`. (#960)
+
+### Removed
+
+- Agents: Gemini CLI is no longer an agent provider. A saved Gemini agent window comes back as a plain terminal window in the same place, with the same size and title; it does not resume the Gemini session and may not keep its old output. Gemini settings you saved (default agent, order, executable, model) fall back to the defaults, and a `gemini` typed into a canvas terminal is not treated as an agent. (#963)
 
 ### Fixed
 
 - macOS: the Apple Silicon download is signed as a whole again, so macOS no longer says the app is damaged. 0.6.0 and nightlies since 2 December shipped with only part of the app signed. The release build now checks the app's signature in every macOS download before publishing. (#953)
+- Roles: double-clicking Run no longer starts two agents. Run is off and reads "Starting agent…" until its agent has started. (#964)
+- Agents: a terminal in which you typed an agent is yours again once that agent exits. Before, it kept the agent's control level and `opencove terminal send` kept refusing to type into it. (#962)
+- Canvas: when you open a project, cards that still sit on the grid of the old desktop icons and overlap at card size are laid out again once, in reading order, where they are; a Space grows to hold them. (#955)
+- CLI: `opencove canvas arrange` no longer reports that a Space covers a collapsed window whose card it does not touch, and, when arranging a nested Space, no longer pushes windows aside for such an overlap. (#957)
+- Worktrees: when a project's worktrees folder is inside its repository, creating a worktree, in the app or with `worktree create`, keeps that folder out of the repository's `git status` by adding it to the repository's own `.git/info/exclude`, never to a tracked `.gitignore`. (#960)
+- CLI: `project add --path .` now takes a path relative to your working directory, and adding a folder that is already a project with `--name` says that the name was not changed and gives the `project rename` command. (#960)
+- CLI: `node convert --dry-run` names what it converts ("would convert note into task …"), a `space move` overlap names the Space you moved, not the one it would run into, and `worktree create -q` help says it prints the new path. (#960)
 
 ## [0.6.0] - 2026-12-14
 

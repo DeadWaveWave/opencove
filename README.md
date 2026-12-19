@@ -21,7 +21,7 @@ See parallel work at a glance, keep context visible, and resume exactly where yo
 
 ## 📣 Important Announcement
 
-**OpenCove 0.6.0 lets agents do from the `opencove` command line what you do in the app: read the whole canvas, arrange windows and Spaces, and run commands in terminals. Every install starts at the Operator level, where an agent can do everything you can; choose Collaborator in Settings → Agent → Permissions → Agent control to keep agents to their own project. macOS 13 or later is now required.**
+**OpenCove 0.7.0 turns collapsed windows into cards that show what each window is doing, and Agent windows now say where a session stands: New session until it has a title, and Continue session or a New session beside it when it ends. A project without roles offers starter roles in the Run Role menu. The Antigravity CLI (`agy`) is a new, experimental agent; Gemini CLI is no longer supported.**
 
 ## 📖 What is OpenCove?
 
