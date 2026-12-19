@@ -20,8 +20,18 @@ const COLLABORATOR: GrantControl = { level: 'collaborator', setting: null }
 function scopedReason(denied: Denial, control: GrantControl): string {
   return denied.requires === 'operator_level' &&
     (control.setting === 'operator' || control.hostsAgent !== true)
-    ? 'it needs the Operator agent control level, which applies only to an agent running on a canvas this Worker owns; this session stays at Collaborator, so a person can do this in OpenCove'
+    ? plainTerminal(denied, control)
+      ? 'it needs the Operator agent control level, which applies only to a terminal running an agent; a plain terminal stays at Collaborator, so a person can do this in OpenCove or with their own CLI outside OpenCove terminals'
+      : 'it needs the Operator agent control level, which applies only to an agent running on a canvas this Worker owns; this session stays at Collaborator, so a person can do this in OpenCove'
     : denied.reason
+}
+
+/**
+ * A level refusal of a terminal positively known to run no agent (a person's plain shell): it is
+ * not called an agent terminal. Unknown facts keep the agent wording, since an agent may be there.
+ */
+function plainTerminal(denied: Denial | null, control: GrantControl): boolean {
+  return denied?.requires === 'operator_level' && control.hostsAgent === false
 }
 
 /** Policy denials keep their own reason; reach is checked last, so it never hides one. */
@@ -84,7 +94,7 @@ export function sessionGrantDeniedError(
       operationId: id,
       operationClass: operationClass(id),
       ...(denied?.requires ? { requires: denied.requires } : {}),
-      message: `${id} is not available to agent terminals: ${sessionGrantAccess(id, grant, control).reason}. Nothing was changed.`,
+      message: `${id} is not available to ${plainTerminal(denied, control) ? 'OpenCove terminals' : 'agent terminals'}: ${sessionGrantAccess(id, grant, control).reason}. Nothing was changed.`,
     },
   })
 }

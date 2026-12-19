@@ -102,7 +102,7 @@ export function agentPromptErrorPresentation(
       if (reason === 'not_running') {
         return pair(
           'No running agent was found for this target.',
-          'Check the node ID and start or resume its agent session.',
+          'Check the node ID with agent get; if its session ended, restart it (agent restart) and then send the prompt again.',
         )
       }
       return pair(

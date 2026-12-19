@@ -30,6 +30,7 @@ import { registerWorktreeHandlers } from './handlers/worktreeHandlers'
 import { registerWorkspaceHandlers } from './handlers/workspaceHandlers'
 import { registerAgentSessionCatalogHandlers } from './handlers/agentSessionCatalogHandlers'
 import { registerSessionHandlers } from './handlers/sessionHandlers'
+import { assertAgentExecutablePresent } from './handlers/agentLaunchExecutablePreflight'
 import { registerSessionStreamingHandlers } from './handlers/sessionStreamingHandlers'
 import { registerTerminalAgentActivityHandlers } from './handlers/terminalAgentActivityHandlers'
 import { registerPtyMountHandlers } from './handlers/ptyMountHandlers'
@@ -142,8 +143,11 @@ export function registerControlSurfaceHandlers(
     endpointHealth: deps.endpointHealth,
     readSshConfigHosts,
   })
+  // One terminal run record for every reader: node DTOs, the grant guard and removal previews.
+  const terminalRuns = createTerminalRunRegistry(deps.ptyStreamHub)
   registerProjectHandlers(controlSurface, deps.getPersistenceStore, {
     topology: deps.topology,
+    observeTerminalRun: terminalRuns.observe,
     killSession: id => deps.ptyRuntime.kill(id),
     closeWebsiteNode: deps.closeWebsiteNode,
     closePluginNode: nodeId => deps.plugins.closeNodeViews(nodeId),
@@ -184,6 +188,7 @@ export function registerControlSurfaceHandlers(
     approvedWorkspaces: deps.approvedWorkspaces,
   })
   registerSessionHandlers(controlSurface, {
+    assertAgentExecutable: assertAgentExecutablePresent,
     userDataPath: deps.userDataPath,
     approvedWorkspaces: deps.approvedWorkspaces,
     getPersistenceStore: deps.getPersistenceStore,
@@ -214,7 +219,6 @@ export function registerControlSurfaceHandlers(
     terminalSpawnAdmission: deps.terminalSpawnAdmission,
     terminalAgentActivity: deps.terminalAgentActivity,
   })
-  const terminalRuns = createTerminalRunRegistry(deps.ptyStreamHub)
   registerTerminalHandlers(controlSurface, {
     getPersistenceStore: deps.getPersistenceStore,
     ptyStreamHub: deps.ptyStreamHub,

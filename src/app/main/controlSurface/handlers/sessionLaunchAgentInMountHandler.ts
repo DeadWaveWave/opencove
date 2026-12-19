@@ -44,6 +44,7 @@ import {
 } from '../../diagnostics/agentLaunchRuntimeDiagnostics'
 import { prepareAgentLaunch } from './prepareAgentLaunch'
 import { rollbackAgentLaunchArtifacts } from '../../../../contexts/agent/application/services/AgentLaunchArtifactOwner'
+import type { assertAgentExecutablePresent } from './agentLaunchExecutablePreflight'
 import {
   admitLaunchProvider,
   mergeAgentLaunchEnvironment,
@@ -60,6 +61,11 @@ export function registerSessionLaunchAgentInMountHandler(
     ptyRuntime: MultiEndpointPtyRuntime
     ptyStreamHub: PtyStreamHub
     topology: WorkerTopologyStore
+    /**
+     * Refuses a launch whose program the PTY cannot start (agentLaunchExecutablePreflight.ts);
+     * the Worker wires it, a runtime double that spawns nothing leaves it out.
+     */
+    assertAgentExecutable?: typeof assertAgentExecutablePresent
     sessions: Map<string, SessionRecord>
     terminalSpawnAdmission: TerminalSpawnAdmission
     agentProviderRegistry: AgentProviderRegistry
@@ -213,6 +219,15 @@ export function registerSessionLaunchAgentInMountHandler(
           env: resolvedSpawn.env,
         }),
       )
+      if (!testStub && deps.assertAgentExecutable) {
+        await deps
+          .assertAgentExecutable({
+            provider,
+            command: executablePathOverride?.trim() || launchCommand.command,
+            spawn: resolvedSpawn,
+          })
+          .catch(error => rollbackAgentLaunchArtifacts(error, managedLaunch.artifacts))
+      }
       const publicCommand = getPublicTerminalSpawnCommand(resolvedSpawn)
       const geminiDiscoveryCursor =
         provider === 'gemini' && mode === 'new'

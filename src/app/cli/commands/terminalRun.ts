@@ -12,7 +12,7 @@ import { commandLine } from '../core/shellWord'
 import { replayOutput } from '../core/screenReplay'
 import { renderShellCommand } from '../../../shared/utils/shellCommand'
 import { shellFlavour } from '../core/shellFlavour'
-import { durationText } from '../core/waitBudget'
+import { durationMs, durationText } from '../core/waitBudget'
 
 export type TerminalNode = CanvasNodeDetailDto & { terminal: TerminalRunDto }
 
@@ -252,11 +252,11 @@ function outputMatcher(
   }
 }
 
-/** `quiet:<n>ms|s|m`; shorter than one poll (POLL_MAX_MS) cannot be observed and is refused. */
+/** `quiet:<n>ms|s|m|h`; shorter than one poll (POLL_MAX_MS) cannot be observed and is refused. */
 function parseQuiet(text: string): TerminalWaitUntil {
   const source = text.slice('quiet:'.length)
-  const match = /^(\d+(?:\.\d+)?)(ms|s|m)$/.exec(source)
-  const ms = match ? Number(match[1]) * { ms: 1, s: 1000, m: 60_000 }[match[2] as 'ms'] : NaN
+  // The same units as every other duration (durationMs); a bare number is not one here.
+  const ms = /^\d+(?:\.\d+)?(ms|s|m|h)$/.test(source) ? durationMs(source) : Number.NaN
   if (!(ms >= POLL_MAX_MS)) {
     throw new CliError(
       'cli.usage',

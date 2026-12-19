@@ -327,22 +327,47 @@ export function guardNodeLayout(options: {
   // --allow-overlap for a write that would still be refused with it.
   assertMembership()
   if (overlaps.length && !options.allowOverlap) {
-    throw overlapError(options.after, overlaps, options.next)
+    throw overlapError(options, overlaps)
   }
   return overlaps.length ? [SPACE_OVERLAP_WARNING] : []
 }
 
-function overlapError(
+/** The Space of a pair that this write moved or resized names the sentence; the other is hit. */
+function movedFirst(
+  before: NodeControlWorkspace,
   after: NodeControlWorkspace,
-  overlaps: SpaceOverlapPair[],
-  next?: (spaceIds: string[]) => string[],
+  pair: SpaceOverlapPair,
 ) {
-  const first = overlaps[0]
+  const changed = (spaceId: string) => {
+    const was = before.spaces.find(space => space.id === spaceId)?.rect ?? null
+    const now = after.spaces.find(space => space.id === spaceId)?.rect ?? null
+    return !sameFrame(now, was)
+  }
+  return !changed(pair.spaceId) && changed(pair.otherSpaceId)
+    ? { mover: pair.otherSpaceId, other: pair.spaceId }
+    : { mover: pair.spaceId, other: pair.otherSpaceId }
+}
+
+function overlapError(
+  options: {
+    before: NodeControlWorkspace
+    after: NodeControlWorkspace
+    placed?: PlacedNodes
+    next?: (spaceIds: string[]) => string[]
+  },
+  overlaps: SpaceOverlapPair[],
+) {
+  const { after, next } = options
+  const { mover, other } = movedFirst(options.before, after, overlaps[0])
+  // Membership is a node's question; a Space that moves keeps every member it has.
+  const membership = options.placed?.nodeIds.length
+    ? 'Coordinates never change which Space a node belongs to. '
+    : ''
   return createAppError('layout.would_overlap', {
     debugMessage:
-      `These coordinates would make ${spaceLabel(after, first.spaceId)} overlap its sibling ${spaceLabel(after, first.otherSpaceId)}` +
+      `These coordinates would make ${spaceLabel(after, mover)} overlap its sibling ${spaceLabel(after, other)}` +
       `${overlaps.length > 1 ? ` (and ${overlaps.length - 1} more pair${overlaps.length > 2 ? 's' : ''})` : ''}. ` +
-      'Coordinates never change which Space a node belongs to. Nothing was changed.',
+      `${membership}Nothing was changed.`,
     details: {
       reason: 'sibling_space_overlap',
       overlaps,

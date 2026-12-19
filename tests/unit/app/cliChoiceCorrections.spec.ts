@@ -186,3 +186,10 @@ it('a correction round does not judge a file it did not read', async () => {
     next: ['opencove api call node.list --input-file input.json'],
   })
 })
+
+it('answers --text on fs write with --content, the name note and task use for it', async () => {
+  const error = await refused(['fs', 'write', 'notes.txt', '--text', 'hi'])
+  expect(error.message).toBe('Unknown option --text for "opencove fs write": use --content.')
+  expect(error.next).toEqual(['opencove fs write notes.txt --content hi'])
+  await expectNextParses(error.next)
+})

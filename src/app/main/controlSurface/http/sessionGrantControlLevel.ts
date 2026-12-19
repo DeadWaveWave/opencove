@@ -135,7 +135,8 @@ export function resolveGrantControlLevel(
 
 /**
  * The person's shell keeps the ability to end and restart sessions in its own project that every
- * grant had before the creation-tree rule: a person never has less power than their agents. Fails
+ * grant had before the creation-tree rule. It is not raised to the Operator level: `configure`
+ * and `human` operations stay with the person in the app or their own CLI. Fails
  * closed: an unread or unreadable creation record, a delegated or standalone grant, an agent in
  * the terminal (or any doubt about one: an `unknown` run state, an unread activity list), or any
  * other node kind is not the person's shell.
