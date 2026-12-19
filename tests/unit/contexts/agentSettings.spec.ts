@@ -11,53 +11,34 @@ import {
   resolveSelectableAgentProvider,
 } from '../../../src/contexts/settings/domain/agentSettings'
 
-describe('agent provider selection compatibility', () => {
-  it('keeps the full provider domain while excluding compatibility-only providers from selection', () => {
-    expect(AGENT_PROVIDERS).toContain('gemini')
+describe('agent provider selection', () => {
+  it('offers every provider, and no longer knows Gemini CLI', () => {
+    expect(AGENT_PROVIDERS).not.toContain('gemini')
     expect(AGENT_PROVIDERS).toEqual(expect.arrayContaining(['pi', 'kimi']))
-    expect(SELECTABLE_AGENT_PROVIDERS).not.toContain('gemini')
     // pi and kimi are user-selectable. They ship without an agent hook, so their run state is
     // resolved from session files; the arbiter reports hookHealth 'not_applicable' rather than
     // 'degraded' for them, which is why exposing them does not surface a permanent warning.
-    expect(SELECTABLE_AGENT_PROVIDERS).toContain('pi')
-    expect(SELECTABLE_AGENT_PROVIDERS).toContain('kimi')
-    expect(isValidProvider('gemini')).toBe(true)
+    expect(SELECTABLE_AGENT_PROVIDERS).toEqual(AGENT_PROVIDERS)
+    expect(isValidProvider('gemini')).toBe(false)
     expect(resolveSelectableAgentProvider('gemini')).toBe(SELECTABLE_AGENT_PROVIDERS[0])
   })
 
-  it('aligns selectable order with the default fallback while preserving compatibility data', () => {
+  it('merges a selectable order into the saved order', () => {
     const settings = normalizeAgentSettings({
-      defaultProvider: 'gemini',
-      agentProviderOrder: ['gemini', 'codex'],
+      defaultProvider: 'codex',
+      agentProviderOrder: ['codex', 'claude-code'],
     })
 
-    expect(settings.defaultProvider).toBe('gemini')
-    expect(settings.agentProviderOrder).toEqual([
-      'gemini',
-      'claude-code',
-      'codex',
-      'opencode',
-      'pi',
-      'kimi',
-      'antigravity',
-    ])
-    expect(normalizeSelectableAgentProviderOrder(settings.agentProviderOrder)).toEqual([
-      'claude-code',
-      'codex',
-      'opencode',
-      'pi',
-      'kimi',
-      'antigravity',
-    ])
+    expect(normalizeSelectableAgentProviderOrder(settings.agentProviderOrder)).toEqual(
+      settings.agentProviderOrder,
+    )
     expect(
       mergeSelectableAgentProviderOrder(settings.agentProviderOrder, [
         'opencode',
         'claude-code',
         'codex',
       ]),
-    ).toEqual(['gemini', 'opencode', 'claude-code', 'codex', 'pi', 'kimi', 'antigravity'])
-    expect(settings.defaultProvider).toBe('gemini')
-    expect(settings.agentProviderOrder[0]).toBe('gemini')
+    ).toEqual(['opencode', 'claude-code', 'codex', 'pi', 'kimi', 'antigravity'])
   })
 
   it('drops persisted provider ids that no longer exist without crashing', () => {
@@ -68,15 +49,7 @@ describe('agent provider selection compatibility', () => {
       }),
     ).toMatchObject({
       defaultProvider: DEFAULT_AGENT_SETTINGS.defaultProvider,
-      agentProviderOrder: [
-        'codex',
-        'kimi',
-        'claude-code',
-        'opencode',
-        'gemini',
-        'pi',
-        'antigravity',
-      ],
+      agentProviderOrder: ['codex', 'kimi', 'claude-code', 'opencode', 'pi', 'antigravity'],
     })
   })
 })
@@ -104,12 +77,10 @@ describe('normalizeAgentSettings', () => {
     expect(DEFAULT_AGENT_SETTINGS.agentEnvByProvider.codex).toEqual([])
     expect(DEFAULT_AGENT_SETTINGS.agentEnvByProvider['claude-code']).toEqual([])
     expect(DEFAULT_AGENT_SETTINGS.agentEnvByProvider.opencode).toEqual([])
-    expect(DEFAULT_AGENT_SETTINGS.agentEnvByProvider.gemini).toEqual([])
     expect(DEFAULT_AGENT_SETTINGS.agentExecutablePathOverrideByProvider).toEqual({
       'claude-code': '',
       codex: '',
       opencode: '',
-      gemini: '',
       pi: '',
       kimi: '',
       antigravity: '',
@@ -338,14 +309,14 @@ describe('normalizeAgentSettings', () => {
           { id: 'row-1', key: 'FOO', value: 'bar', enabled: true },
           { id: 'row-2', key: 'INVALID KEY', value: 'ignored', enabled: true },
         ],
-        gemini: 'invalid',
+        opencode: 'invalid',
       },
     })
 
     expect(settings.agentEnvByProvider.codex).toEqual([
       { id: 'row-1', key: 'FOO', value: 'bar', enabled: true },
     ])
-    expect(settings.agentEnvByProvider.gemini).toEqual([])
+    expect(settings.agentEnvByProvider.opencode).toEqual([])
   })
 
   it('normalizes executable path overrides by provider', () => {
@@ -360,7 +331,6 @@ describe('normalizeAgentSettings', () => {
       'claude-code': '',
       codex: '/opt/tools/codex',
       opencode: '',
-      gemini: '',
       pi: '',
       kimi: '',
       antigravity: '',

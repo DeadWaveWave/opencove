@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import fs from 'node:fs/promises'
 import { locateAgentResumeSessionId } from '../../../src/contexts/agent/infrastructure/cli/AgentSessionLocator'
-import { locateGeminiResumeSessionId } from '../../../src/contexts/agent/infrastructure/cli/AgentSessionLocatorProviders'
 import { listCodexSessionFiles } from '../../../src/contexts/agent/infrastructure/cli/CodexSessionFiles'
 import { resolveSessionFilePath } from '../../../src/contexts/agent/infrastructure/watchers/SessionFileResolver'
 import {
@@ -39,7 +38,7 @@ const settled = <T>(promise: Promise<T>) =>
   )
 const input = { cwd: '/workspace', startedAtMs: 1_700_000_000_000, timeoutMs: 3_000 }
 
-it.each(['codex', 'gemini', 'file', 'structured'] as const)(
+it.each(['codex', 'file'] as const)(
   'aborts %s retry without waiting for its next poll or deadline',
   async kind => {
     const controller = new AbortController()
@@ -47,16 +46,12 @@ it.each(['codex', 'gemini', 'file', 'structured'] as const)(
     const operation =
       kind === 'codex'
         ? locateAgentResumeSessionId({ ...input, provider: 'codex', signal })
-        : kind === 'gemini'
-          ? locateGeminiResumeSessionId({ ...input, signal })
-          : kind === 'file'
-            ? resolveSessionFilePath({
-                ...input,
-                provider: 'claude-code',
-                sessionId: 'missing',
-                signal,
-              })
-            : readLastAssistantMessageFromSessionFile('gemini', '/session', signal)
+        : resolveSessionFilePath({
+            ...input,
+            provider: 'claude-code',
+            sessionId: 'missing',
+            signal,
+          })
     const result = settled(operation)
     await vi.advanceTimersByTimeAsync(0)
     expect(vi.getTimerCount()).toBe(1)
@@ -67,7 +62,7 @@ it.each(['codex', 'gemini', 'file', 'structured'] as const)(
   },
 )
 
-it.each(['codex', 'gemini', 'pi'] as const)(
+it.each(['codex', 'pi'] as const)(
   'joins an in-flight %s read and rejects its late contents',
   async provider => {
     let release!: (content: string) => void

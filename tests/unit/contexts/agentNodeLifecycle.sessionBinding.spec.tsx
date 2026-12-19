@@ -16,7 +16,7 @@ describe('agent relaunch session binding', () => {
     { provider: 'claude-code', mode: 'new', expected: 'assigned-a', owned: false },
     { provider: 'claude-code', mode: 'resume', expected: 'verified-a', owned: false },
     { provider: 'codex', mode: 'new', expected: null, owned: false },
-    { provider: 'gemini', mode: 'new', expected: null, owned: false },
+    { provider: 'opencode', mode: 'new', expected: null, owned: false },
     { provider: 'claude-code', mode: 'resume', expected: 'committed-b', owned: true },
     { provider: 'claude-code', mode: 'new', expected: 'committed-b', owned: true },
   ] as const)(

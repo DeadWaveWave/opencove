@@ -200,7 +200,7 @@ describe('createRemotePtyStreamMessageHandler', () => {
 
   it('keeps the agent provider of metadata only for the six known providers', () => {
     const { handler, externalMetadataListener } = createHandler()
-    for (const provider of ['claude-code', 'codex', 'opencode', 'gemini', 'pi', 'kimi']) {
+    for (const provider of ['claude-code', 'codex', 'opencode', 'pi', 'kimi', 'antigravity']) {
       handler(JSON.stringify({ type: 'metadata', sessionId: 's', agentProvider: provider }))
       expect(externalMetadataListener).toHaveBeenLastCalledWith(
         expect.objectContaining({ agentProvider: provider }),

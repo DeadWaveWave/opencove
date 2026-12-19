@@ -91,7 +91,7 @@ for (const provider of createBuiltinAgentProviderContributions({
           })
         } else {
           const parsed = parseStringOptions(id, args)
-          expect(parsed.values[id === 'gemini' ? '--prompt-interactive' : '--prompt']).toBe(prompt)
+          expect(parsed.values['--prompt']).toBe(prompt)
           expect(parsed.values['--model']).toBe(model ?? undefined)
           expect(parsed.operands).toEqual(id === 'opencode' ? ['.'] : [])
         }
@@ -113,7 +113,7 @@ it('negative controls independently expose delimiter, collision and raw-argv pro
   expect(parseArgs(['@prompt.txt']).fileArgs).toEqual(['prompt.txt'])
   expect(parseCodex(['--model=other']).values).toHaveProperty('--model=other')
   expect(parseCodex(['resume']).command).toBe('resume')
-  expect(() => parseStringOptions('gemini', ['--prompt-interactive', '--model=other'])).toThrow()
+  expect(() => parseStringOptions('opencode', ['--prompt', '--model=other'])).toThrow()
   expect(parseStringOptions('kimi', ['--prompt', '--model=other']).values['--prompt']).toBe(
     '--model=other',
   )
@@ -128,7 +128,7 @@ it('negative controls independently expose delimiter, collision and raw-argv pro
   )
 })
 
-it.each(['claude-code', 'codex', 'opencode', 'gemini'] as const)(
+it.each(['claude-code', 'codex', 'opencode'] as const)(
   '%s retains prompt boundaries with injected hook arguments and a selected model',
   async provider => {
     const { buildAgentLaunchCommand } =
@@ -157,9 +157,7 @@ it.each(['claude-code', 'codex', 'opencode', 'gemini'] as const)(
       expect(parsed.prompt).toBe(prompt)
       expect(parsed.command).toBeUndefined()
     } else {
-      expect(parsed.values[provider === 'gemini' ? '--prompt-interactive' : '--prompt']).toBe(
-        prompt,
-      )
+      expect(parsed.values['--prompt']).toBe(prompt)
     }
     expect(parsed.values['--model']).toBe('chosen')
   },

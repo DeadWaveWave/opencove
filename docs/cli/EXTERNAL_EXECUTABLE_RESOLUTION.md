@@ -1,6 +1,6 @@
 # External Executable Resolution
 
-OpenCove 需要启动外部 CLI，例如 `codex`、`claude`、`gemini`、`opencode` 和 `gh`。GUI app 从 Finder、Dock 或系统入口启动时，进程环境经常不同于用户交互 shell，因此外部可执行文件和交互式终端启动必须有明确 owner，不能在各调用点散落 `which` / `where.exe`。
+OpenCove 需要启动外部 CLI，例如 `codex`、`claude`、`opencode` 和 `gh`。GUI app 从 Finder、Dock 或系统入口启动时，进程环境经常不同于用户交互 shell，因此外部可执行文件和交互式终端启动必须有明确 owner，不能在各调用点散落 `which` / `where.exe`。
 
 本问题不是“如何多补几个 PATH 目录”，而是“谁拥有 command runtime environment”。如果 `availability`、`model list`、`launch`、`session locator`、`task/worktree AI helper` 分别各自读取不同的 PATH 或 shell 状态，就会出现：
 

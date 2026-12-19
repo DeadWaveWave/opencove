@@ -19,7 +19,7 @@ function parseProviders(rawValue) {
   const parsed = String(rawValue ?? '')
     .split(',')
     .map(value => value.trim())
-    .filter(value => ['codex', 'claude-code', 'opencode', 'gemini'].includes(value))
+    .filter(value => ['codex', 'claude-code', 'opencode'].includes(value))
 
   return parsed.length > 0 ? parsed : defaultProviders
 }
@@ -190,9 +190,6 @@ function providerMarker(provider) {
   }
   if (provider === 'opencode') {
     return /opencode/i
-  }
-  if (provider === 'gemini') {
-    return /Gemini/i
   }
   return /OpenAI\s+Codex|Codex/i
 }

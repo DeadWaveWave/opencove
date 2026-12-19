@@ -1,22 +1,14 @@
 import { locateAgentResumeSessionId } from '../../../agent/infrastructure/cli/AgentSessionLocator'
-import {
-  type GeminiSessionDiscoveryCursor,
-  locateGeminiResumeSessionId,
-} from '../../../agent/infrastructure/cli/AgentSessionLocatorProviders'
 import { findOpenCodeSessionId } from '../../../agent/infrastructure/watchers/OpenCodeSessionApi'
 import type { SessionStateWatcherStartInput } from './sessionStateWatcher'
 
 export async function resolveDiscoveredSessionId({
-  sessionId,
   input,
   startedAtHints,
-  geminiDiscoveryCursorBySession,
   locateTimeoutMs,
 }: {
-  sessionId: string
   input: SessionStateWatcherStartInput
   startedAtHints: number[]
-  geminiDiscoveryCursorBySession: Map<string, GeminiSessionDiscoveryCursor>
   locateTimeoutMs: number
 }): Promise<string | null> {
   if (input.provider === 'opencode') {
@@ -42,28 +34,6 @@ export async function resolveDiscoveredSessionId({
         baseUrl: input.opencodeBaseUrl,
         cwd: input.cwd,
         startedAtMs,
-      })
-
-      if (resolved) {
-        return resolved
-      }
-    }
-
-    return null
-  }
-
-  if (input.provider === 'gemini') {
-    const discoveryCursor =
-      input.launchMode === 'new' && !input.resumeSessionId
-        ? (geminiDiscoveryCursorBySession.get(sessionId) ?? null)
-        : null
-
-    for (const startedAtMs of startedAtHints) {
-      const resolved = await locateGeminiResumeSessionId({
-        cwd: input.cwd,
-        startedAtMs,
-        timeoutMs: locateTimeoutMs,
-        discoveryCursor,
       })
 
       if (resolved) {

@@ -252,11 +252,9 @@ export function registerRemoteAgentIpcHandlers(options: {
           ? 'claude-static'
           : provider === 'opencode'
             ? 'opencode-cli'
-            : provider === 'gemini'
-              ? 'gemini-cli'
-              : provider === 'codex'
-                ? 'codex-cli'
-                : 'none'
+            : provider === 'codex'
+              ? 'codex-cli'
+              : 'none'
 
       return {
         provider,

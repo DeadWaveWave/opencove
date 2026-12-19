@@ -20,7 +20,6 @@ import {
 } from '../../../../shared/errors/terminalSpawnError'
 import { toFileUri } from '../../../../contexts/filesystem/domain'
 import type { AgentProviderRegistry } from '../../../../contexts/agent/application/services/AgentProviderRegistry'
-import { captureGeminiSessionDiscoveryCursor } from '../../../../contexts/agent/infrastructure/cli/AgentSessionLocatorProviders'
 import {
   normalizeAgentSettings,
   resolveAgentExecutablePathOverride,
@@ -339,10 +338,6 @@ export function registerSessionHandlers(
           .catch(error => rollbackAgentLaunchArtifacts(error, managedLaunch.artifacts))
       }
       const publicCommand = getPublicTerminalSpawnCommand(resolvedSpawn)
-      const geminiDiscoveryCursor =
-        provider === 'gemini' && mode === 'new' && !resumeSessionId
-          ? await captureGeminiSessionDiscoveryCursor(workingDirectory).catch(() => null)
-          : undefined
 
       const spawnCols = payload.cols ?? 80
       const spawnRows = payload.rows ?? 24
@@ -408,7 +403,6 @@ export function registerSessionHandlers(
         launchMode: mode,
         resumeSessionId: managedLaunch.plan.resumeSessionId,
         startedAtMs,
-        ...(geminiDiscoveryCursor !== undefined ? { geminiDiscoveryCursor } : {}),
         opencodeBaseUrl: opencodeServer
           ? `http://${opencodeServer.hostname}:${String(opencodeServer.port)}`
           : null,
@@ -432,7 +426,6 @@ export function registerSessionHandlers(
         startedAtMs,
         ...publicCommand,
         launchMode: mode,
-        ...(geminiDiscoveryCursor !== undefined ? { geminiDiscoveryCursor } : {}),
         route: { kind: 'local' },
       }
 

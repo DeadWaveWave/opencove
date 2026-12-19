@@ -73,7 +73,6 @@ const inputs = {
   opencode: ['! printenv X', '/permissions change policy'],
   pi: ['! printenv X', '!! printenv X', '/settings change policy'],
   kimi: ['/yolo on'],
-  gemini: ['! printenv X', '/approvals change policy'],
   antigravity: ['! printenv X', '/permissions change policy'],
 }
 for (const route of routes) {
@@ -140,7 +139,7 @@ for (const provider of AGENT_PROVIDER_IDS) {
     }
   })
 }
-it.each([{}, { provider: null }, { provider: ' ' }, { provider: 'gemini' }])(
+it.each([{}, { provider: null }, { provider: ' ' }])(
   'uses configured Claude rather than requested provider %j',
   async input => {
     const f = await createPromptWorker({ remote: false, fullAccess: false })

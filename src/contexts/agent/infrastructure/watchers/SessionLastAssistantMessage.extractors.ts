@@ -136,44 +136,6 @@ function extractCodexAssistantMessage(parsed: unknown): string | null {
   return null
 }
 
-function extractGeminiAssistantMessage(parsed: unknown): string | null {
-  if (!isRecord(parsed) || !Array.isArray(parsed.messages)) {
-    return null
-  }
-
-  for (let index = parsed.messages.length - 1; index >= 0; index -= 1) {
-    const message = parsed.messages[index]
-    if (!isRecord(message)) {
-      continue
-    }
-
-    const raw =
-      typeof message.type === 'string'
-        ? message.type
-        : typeof message.role === 'string'
-          ? message.role
-          : null
-    const normalized = raw ? raw.trim().toLowerCase() : ''
-
-    if (
-      normalized !== 'gemini' &&
-      normalized !== 'assistant' &&
-      normalized !== 'model' &&
-      normalized !== 'bot'
-    ) {
-      continue
-    }
-
-    return (
-      collectStructuredText(message.content) ??
-      collectStructuredText(message.parts) ??
-      collectStructuredText(message.message)
-    )
-  }
-
-  return null
-}
-
 function extractOpenCodeAssistantMessage(parsed: unknown): string | null {
   let lastMessage: string | null = null
 
@@ -249,10 +211,6 @@ export function extractLastAssistantMessageFromSessionData(
 
   if (provider === 'codex') {
     return extractCodexAssistantMessage(parsed)
-  }
-
-  if (provider === 'gemini') {
-    return extractGeminiAssistantMessage(parsed)
   }
 
   if (provider === 'opencode') {

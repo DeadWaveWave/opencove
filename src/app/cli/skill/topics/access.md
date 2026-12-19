@@ -69,7 +69,7 @@ slots per creation tree, three generations deep; `opencove whoami --tree` shows 
 <!-- initial-prompt-rules:start -->
 Agent-terminal prompt rules:
 - Launches: describe a task in a sentence; single ASCII words and provider command names are refused; unspaced Chinese/Japanese/Korean text is fine.
-- Provider controls: no leading /; Claude also refuses ! # &; Codex, OpenCode, Pi, Gemini and Antigravity also refuse !.
+- Provider controls: no leading /; Claude also refuses ! # &; Codex, OpenCode, Pi and Antigravity also refuse !.
 - Exit aliases: no exit, quit, :q, :q!, :wq or :wq!.
 - File references: no @ anywhere. Read approved content with opencove fs read --uri file:///workspace/README.md --fields content (replace the absolute URI), then paste the content.
 - Codex skills: no $name or linked skill mentions; paste the instructions.
@@ -82,7 +82,7 @@ prompts; see `opencove skill coordinate`.
 
 ## How agents learn about OpenCove
 
-Claude Code, Codex, Pi, OpenCode and Gemini agents launched in OpenCove receive a short primer
+Claude Code, Codex, Pi and OpenCode agents launched in OpenCove receive a short primer
 that names their node and level and points to `opencove tree`, `opencove help` and
 `opencove skill <guide>`; Kimi does not. The user turns
 it off in Settings → Agent → Tell agents about OpenCove; Off applies to agents started afterwards.

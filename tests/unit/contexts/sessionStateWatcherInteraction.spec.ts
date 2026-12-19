@@ -39,7 +39,7 @@ describe('shouldBroadcastOptimisticWorkingFromInteraction', () => {
   it('does not apply optimistic submit handling to non-jsonl providers', () => {
     expect(
       shouldBroadcastOptimisticWorkingFromInteraction({
-        provider: 'gemini',
+        provider: 'opencode',
         data: '\r',
       }),
     ).toBe(false)

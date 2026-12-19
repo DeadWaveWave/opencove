@@ -54,9 +54,6 @@ function classifyExternalAgent(
   if (nameStem === 'opencode' || hasExecutableToken(commandLine, 'opencode')) {
     return 'external-agent-opencode'
   }
-  if (nameStem === 'gemini' || hasExecutableToken(commandLine, 'gemini')) {
-    return 'external-agent-gemini'
-  }
   return null
 }
 
@@ -143,7 +140,6 @@ export function resolvePerformanceProcessScope(
     kind === 'external-agent-codex' ||
     kind === 'external-agent-claude' ||
     kind === 'external-agent-opencode' ||
-    kind === 'external-agent-gemini' ||
     kind === 'external-output-stub'
   ) {
     return 'external-agent'

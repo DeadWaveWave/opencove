@@ -242,6 +242,12 @@
       },
       "reason": "Approves, once, the roots found in persisted state written by builds whose startup gate approved all of it, and again when the approvals file is lost.",
       "decidedIn": "#889"
+    },
+    "retired-gemini-agent-nodes": {
+      "kind": "user-data",
+      "expires": { "dataBefore": "0.7.0" },
+      "reason": "Reads agent windows of the removed Gemini CLI provider back as plain terminal windows, and drops terminal provider hints naming it, in workspace state written before Gemini support was removed.",
+      "decidedIn": "#963"
     }
   }
 }

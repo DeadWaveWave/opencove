@@ -49,7 +49,6 @@
           "claude-code": ["src/contexts/agent/infrastructure/providers/claude-code/**"],
           "codex": ["src/contexts/agent/infrastructure/providers/codex/**"],
           "opencode": ["src/contexts/agent/infrastructure/providers/opencode/**"],
-          "gemini": ["src/contexts/agent/infrastructure/providers/gemini/**"],
           "pi": ["src/contexts/agent/infrastructure/providers/pi/**"],
           "kimi": ["src/contexts/agent/infrastructure/providers/kimi/**"]
         },

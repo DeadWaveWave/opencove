@@ -30,7 +30,6 @@ function createModelCatalog() {
     'claude-code': { models: [], source: null, fetchedAt: null, isLoading: false, error: null },
     codex: { models: [], source: null, fetchedAt: null, isLoading: false, error: null },
     opencode: { models: [], source: null, fetchedAt: null, isLoading: false, error: null },
-    gemini: { models: [], source: null, fetchedAt: null, isLoading: false, error: null },
   }
 }
 
@@ -98,14 +97,6 @@ describe('SettingsPanel agent executable installation', () => {
             source: null,
             diagnostics: [],
           },
-          gemini: {
-            provider: 'gemini',
-            command: 'gemini',
-            status: 'unavailable' as const,
-            executablePath: null,
-            source: null,
-            diagnostics: [],
-          },
         },
         fetchedAt: '2026-04-30T00:00:00.000Z',
       })
@@ -131,14 +122,6 @@ describe('SettingsPanel agent executable installation', () => {
           opencode: {
             provider: 'opencode',
             command: 'opencode',
-            status: 'unavailable' as const,
-            executablePath: null,
-            source: null,
-            diagnostics: [],
-          },
-          gemini: {
-            provider: 'gemini',
-            command: 'gemini',
             status: 'unavailable' as const,
             executablePath: null,
             source: null,

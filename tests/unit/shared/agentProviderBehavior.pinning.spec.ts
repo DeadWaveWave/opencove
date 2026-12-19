@@ -20,15 +20,7 @@ import { parseBrowserPtyMetadata } from '../../../src/app/renderer/browser/Brows
 // These pin the observable outputs of the per-provider decisions before they move behind the
 // provider descriptor table, so the migration cannot change behaviour.
 
-const PROVIDERS = [
-  'claude-code',
-  'codex',
-  'opencode',
-  'gemini',
-  'pi',
-  'kimi',
-  'antigravity',
-] as const
+const PROVIDERS = ['claude-code', 'codex', 'opencode', 'pi', 'kimi', 'antigravity'] as const
 const SHIM_PROVIDERS = ['claude-code', 'codex', 'opencode', 'pi', 'kimi', 'antigravity'] as const
 const NOT_PROVIDERS = ['', 'Codex', 'claude', 'claude_code', ' codex', null, undefined, 1, {}, []]
 
@@ -55,7 +47,6 @@ describe('agent provider behavior (pinned)', () => {
       'claude-code': 'Claude Code',
       codex: 'Codex',
       opencode: 'OpenCode',
-      gemini: 'Gemini CLI',
       pi: 'Pi',
       kimi: 'Kimi Code',
       antigravity: 'Antigravity CLI',
@@ -89,12 +80,6 @@ describe('agent provider behavior (pinned)', () => {
         runtimeObservation: 'provider-api',
         experimental: false,
       },
-      gemini: {
-        taskTitle: false,
-        worktreeNameSuggestion: false,
-        runtimeObservation: 'none',
-        experimental: false,
-      },
       pi: {
         taskTitle: false,
         worktreeNameSuggestion: false,
@@ -123,7 +108,6 @@ describe('agent provider behavior (pinned)', () => {
       'claude-code': 'claude',
       codex: 'codex',
       opencode: 'opencode',
-      gemini: 'gemini',
       pi: 'pi',
       kimi: 'kimi',
       antigravity: 'agy',

@@ -23,10 +23,6 @@ describe('terminal shim adoption of opencode and kimi', () => {
     expect(plan).toEqual({ args: [], env: {}, hookInstallState: 'skipped' })
   })
 
-  it('leaves gemini unadopted', () => {
-    expect(byId('gemini')!.hookInjection).toBeUndefined()
-  })
-
   it('reads only the launch mode from the typed line', () => {
     const read = (provider: 'opencode' | 'kimi', args: string[]) =>
       resolveTerminalAgentInvocationArguments(provider, args).launchMode

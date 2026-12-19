@@ -48,7 +48,6 @@ describe('issue report diagnostics', () => {
             ],
           },
           opencode: { status: 'not_found', command: 'opencode', diagnostics: [] },
-          gemini: { status: 'not_found', command: 'gemini', diagnostics: [] },
         },
       })),
     }))

@@ -97,25 +97,6 @@ export const AGENT_PROVIDER_DESCRIPTORS = {
       promptLaunchAssumesWorking: true,
     },
   },
-  gemini: {
-    label: 'Gemini CLI',
-    titlePrefix: 'gemini',
-    conversationTracking: 'none',
-    initialPrompt: {
-      refusedPrefixes: [],
-      refusedCommands: [],
-      grantCommandPrefixes: ['!', '/'],
-      denyGrantSkillReferences: false,
-    },
-    capabilities: {
-      taskTitle: false,
-      worktreeNameSuggestion: false,
-      runtimeObservation: 'none',
-      experimental: false,
-      terminalActivityShim: false,
-      promptLaunchAssumesWorking: true,
-    },
-  },
   pi: {
     label: 'Pi',
     titlePrefix: 'pi',

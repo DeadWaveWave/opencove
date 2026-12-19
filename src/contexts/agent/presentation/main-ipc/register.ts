@@ -35,7 +35,6 @@ import {
 import { disposeAgentExecutableResolver } from '../../infrastructure/cli/AgentExecutableResolver'
 import { listAgentSessions } from '../../infrastructure/cli/AgentSessionCatalog'
 import type { AgentSessionTitleCacheStore } from '../../infrastructure/cli/AgentSessionTitleCacheStore'
-import { captureGeminiSessionDiscoveryCursor } from '../../infrastructure/cli/AgentSessionLocatorProviders'
 import { locateAgentResumeSessionId } from '../../infrastructure/cli/AgentSessionLocator'
 import {
   readLastAssistantMessageFromOpenCodeSession,
@@ -344,13 +343,6 @@ export function registerAgentIpcHandlers(
         launchCommand.resumeSessionId,
       )
 
-      const geminiDiscoveryCursor =
-        normalized.provider === 'gemini' &&
-        launchCommand.launchMode === 'new' &&
-        !launchCommand.resumeSessionId
-          ? await captureGeminiSessionDiscoveryCursor(normalized.cwd).catch(() => null)
-          : undefined
-
       const launchStartedAtMs = Date.now()
       const command = testStub?.command ?? launchCommand.command
       const args = testStub
@@ -449,7 +441,6 @@ export function registerAgentIpcHandlers(
                 launchMode: launchCommand.launchMode,
                 resumeSessionId,
                 startedAtMs: launchStartedAtMs,
-                ...(geminiDiscoveryCursor !== undefined ? { geminiDiscoveryCursor } : {}),
                 opencodeBaseUrl: opencodeServer
                   ? `http://${opencodeServer.hostname}:${opencodeServer.port}`
                   : null,

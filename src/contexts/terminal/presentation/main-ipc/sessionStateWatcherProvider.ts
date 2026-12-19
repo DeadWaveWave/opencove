@@ -4,7 +4,6 @@ import type {
   AgentProviderId,
   TerminalSessionState,
 } from '../../../../shared/contracts/dto'
-import { GeminiSessionStateWatcher } from '../../../agent/infrastructure/watchers/GeminiSessionStateWatcher'
 import { KimiWireStateWatcher } from '../../../agent/infrastructure/watchers/KimiWireStateWatcher'
 import type { KimiWireUnobservableReason } from '../../../agent/infrastructure/watchers/KimiWireStateDetector'
 import { PiSessionStateWatcher } from '../../../agent/infrastructure/watchers/PiSessionStateWatcher'
@@ -67,17 +66,6 @@ const SESSION_STATE_OBSERVATION: Readonly<Record<AgentProviderId, SessionStateOb
   'claude-code': { kind: 'session-file', createWatcher: createTurnStateWatcher },
   codex: { kind: 'session-file', createWatcher: createTurnStateWatcher },
   opencode: { kind: 'provider-api' },
-  gemini: {
-    kind: 'session-file',
-    createWatcher: options =>
-      new GeminiSessionStateWatcher({
-        sessionId: options.sessionId,
-        filePath: options.filePath,
-        launchMode: options.launchMode,
-        onState: options.onState,
-        onError: options.onError,
-      }),
-  },
   pi: {
     kind: 'session-file',
     createWatcher: options =>

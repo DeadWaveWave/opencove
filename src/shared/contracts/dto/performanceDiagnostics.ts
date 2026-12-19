@@ -14,7 +14,6 @@ export type PerformanceProcessKind =
   | 'external-agent-codex'
   | 'external-agent-claude'
   | 'external-agent-opencode'
-  | 'external-agent-gemini'
   | 'external-output-stub'
   | 'external-shell'
   | 'windows-console-host'

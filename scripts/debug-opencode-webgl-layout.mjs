@@ -45,7 +45,7 @@ function createSeededWorkspaceState() {
     workspacePath: repoPath,
     settings: {
       defaultProvider: 'opencode',
-      agentProviderOrder: ['claude-code', 'codex', 'opencode', 'gemini'],
+      agentProviderOrder: ['claude-code', 'codex', 'opencode'],
       agentFullAccess: true,
       defaultTerminalProfileId: null,
       standardWindowSizeBucket: 'regular',

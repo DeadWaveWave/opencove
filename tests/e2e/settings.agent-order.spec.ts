@@ -42,15 +42,7 @@ test.describe('Agent preference order', () => {
       await clearAndSeedWorkspace(window, [], {
         settings: {
           defaultProvider: 'pi',
-          agentProviderOrder: [
-            'codex',
-            'gemini',
-            'claude-code',
-            'opencode',
-            'pi',
-            'kimi',
-            'antigravity',
-          ],
+          agentProviderOrder: ['codex', 'claude-code', 'opencode', 'pi', 'kimi', 'antigravity'],
           uiTheme: 'dark',
         },
       })
@@ -83,15 +75,7 @@ test.describe('Agent preference order', () => {
         .poll(() => readPreference(window))
         .toEqual({
           defaultProvider: 'codex',
-          agentProviderOrder: [
-            'codex',
-            'gemini',
-            'pi',
-            'claude-code',
-            'opencode',
-            'kimi',
-            'antigravity',
-          ],
+          agentProviderOrder: ['codex', 'pi', 'claude-code', 'opencode', 'kimi', 'antigravity'],
         })
 
       await beginKeyboardSort(window, 'pi')
@@ -133,15 +117,7 @@ test.describe('Agent preference order', () => {
         .poll(() => readPreference(window))
         .toEqual({
           defaultProvider: 'opencode',
-          agentProviderOrder: [
-            'opencode',
-            'gemini',
-            'codex',
-            'pi',
-            'claude-code',
-            'kimi',
-            'antigravity',
-          ],
+          agentProviderOrder: ['opencode', 'codex', 'pi', 'claude-code', 'kimi', 'antigravity'],
         })
       await testInfo.attach('agent-order-pixel', {
         body: await window.getByTestId('settings-panel').screenshot(),

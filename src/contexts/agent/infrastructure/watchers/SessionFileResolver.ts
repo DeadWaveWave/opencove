@@ -1,10 +1,8 @@
 import fs from 'node:fs/promises'
 import { waitForSessionReadRetry } from '../AgentSessionReadLifetime'
-import { basename, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { AgentProviderId } from '@shared/contracts/dto'
-import { resolveHomeDirectoryCandidates } from '../../../../platform/os/HomeDirectory'
 import { listCodexSessionFiles } from '../cli/CodexSessionFiles'
-import { normalizeAgentProjectRootPath } from '../AgentProjectRootPath'
 import { resolveClaudeProjectDirectoryCandidateGroups } from '../ClaudeProjectPaths'
 import {
   findKimiWireFilePath,
@@ -22,24 +20,6 @@ interface ResolveSessionFilePathInput {
 
 const POLL_INTERVAL_MS = 200
 const DEFAULT_TIMEOUT_MS = 2600
-
-async function listFiles(directory: string): Promise<string[]> {
-  try {
-    const entries = await fs.readdir(directory, { withFileTypes: true })
-    return entries.filter(entry => entry.isFile()).map(entry => join(directory, entry.name))
-  } catch {
-    return []
-  }
-}
-
-async function listDirectories(directory: string): Promise<string[]> {
-  try {
-    const entries = await fs.readdir(directory, { withFileTypes: true })
-    return entries.filter(entry => entry.isDirectory()).map(entry => join(directory, entry.name))
-  } catch {
-    return []
-  }
-}
 
 function resolveClaudeSessionFilePathGroups(cwd: string, sessionId: string): string[][] {
   return resolveClaudeProjectDirectoryCandidateGroups(cwd).map(projectDirectoryGroup =>
@@ -88,53 +68,6 @@ async function findCodexSessionFilePath(
   return files.find(file => normalize(file.cwd) === normalize(cwd))?.filePath ?? null
 }
 
-async function findGeminiSessionFilePath(cwd: string, sessionId: string): Promise<string | null> {
-  const resolvedCwd = resolve(cwd)
-  const projectDirectories = (
-    await Promise.all(
-      resolveHomeDirectoryCandidates().map(async homeDirectory => {
-        const geminiTmpDir = join(homeDirectory, '.gemini', 'tmp')
-        return await listDirectories(geminiTmpDir)
-      }),
-    )
-  ).flat()
-
-  for (const projectDirectory of projectDirectories) {
-    const projectRoot = await fs
-      .readFile(join(projectDirectory, '.project_root'), 'utf8')
-      .then(normalizeAgentProjectRootPath)
-      .catch(() => null)
-
-    if (projectRoot !== resolvedCwd) {
-      continue
-    }
-
-    const chatFiles = (await listFiles(join(projectDirectory, 'chats'))).filter(file => {
-      return file.endsWith('.json') && basename(file).startsWith('session-')
-    })
-
-    for (const chatFile of chatFiles) {
-      const contents = await fs.readFile(chatFile, 'utf8').catch(() => null)
-      if (!contents) {
-        continue
-      }
-
-      try {
-        const parsed = JSON.parse(contents) as { sessionId?: unknown }
-        const detectedSessionId =
-          typeof parsed.sessionId === 'string' ? parsed.sessionId.trim() : null
-        if (detectedSessionId === sessionId) {
-          return chatFile
-        }
-      } catch {
-        continue
-      }
-    }
-  }
-
-  return null
-}
-
 async function tryResolveSessionFilePath(
   provider: AgentProviderId,
   cwd: string,
@@ -150,10 +83,6 @@ async function tryResolveSessionFilePath(
 
   if (provider === 'codex') {
     return await findCodexSessionFilePath(cwd, sessionId, startedAtMs, signal)
-  }
-
-  if (provider === 'gemini') {
-    return await findGeminiSessionFilePath(cwd, sessionId)
   }
 
   if (provider === 'pi') {

@@ -8,7 +8,7 @@ export const INITIAL_PROMPT_RULES = [
   },
   {
     kind: 'provider_command_prefix',
-    text: 'Provider controls: no leading /; Claude also refuses ! # &; Codex, OpenCode, Pi, Gemini and Antigravity also refuse !.',
+    text: 'Provider controls: no leading /; Claude also refuses ! # &; Codex, OpenCode, Pi and Antigravity also refuse !.',
   },
   { kind: 'provider_exit_word', text: 'Exit aliases: no exit, quit, :q, :q!, :wq or :wq!.' },
   {
