@@ -73,8 +73,10 @@ describe('workspace ensureDirectory IPC', () => {
     try {
       const { registerWorkspaceIpcHandlers } =
         await import('../../../src/contexts/workspace/presentation/main-ipc/register')
+      const { createWorkspacePathOpenerPort } =
+        await import('../../../src/contexts/workspace/infrastructure/openers/createWorkspacePathOpenerPort')
 
-      const disposable = registerWorkspaceIpcHandlers(store)
+      const disposable = registerWorkspaceIpcHandlers(store, createWorkspacePathOpenerPort())
 
       const selectHandler = handlers.get(IPC_CHANNELS.workspaceSelectDirectory)
       expect(selectHandler).toBeTypeOf('function')

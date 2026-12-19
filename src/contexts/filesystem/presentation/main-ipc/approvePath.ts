@@ -10,6 +10,7 @@ import {
 } from 'electron'
 import type { ApprovePathResult } from '../../../../shared/contracts/dto'
 import { createAppError } from '../../../../shared/errors/appError'
+import type { FileSystemPort } from '../../application/ports'
 import { statNativePath, type ApprovedWorkspaceStore } from './nativePathAccess'
 import { assertDesktopSender } from '../../../../app/main/ipc/assertDesktopSender'
 import { normalizeStatPayload } from './validate'
@@ -28,6 +29,7 @@ export async function approvePath(
   payload: unknown,
   approvedWorkspaces: ApprovedWorkspaceStore,
   deps: {
+    fileSystem: FileSystemPort
     readLanguage: () => Promise<string>
     showMessageBox?: (
       owner: BrowserWindow,
@@ -53,7 +55,7 @@ export async function approvePath(
     })
   }
   const approved = await approvedWorkspaces.isPathApproved(path)
-  const stat = await statNativePath(normalized)
+  const stat = await statNativePath(deps.fileSystem, normalized)
   if (stat.kind !== 'file' && stat.kind !== 'directory') {
     throw createAppError('common.invalid_input', {
       debugMessage: 'Only files and directories can be approved.',

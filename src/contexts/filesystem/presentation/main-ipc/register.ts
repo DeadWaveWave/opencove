@@ -21,7 +21,7 @@ import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
 import { registerHandledIpc } from '../../../../app/main/ipc/handle'
 import type { ApprovedWorkspaceStore } from './nativePathAccess'
 import { createAppError } from '../../../../shared/errors/appError'
-import { createLocalFileSystemPort } from '../../infrastructure/localFileSystemPort'
+import type { FileSystemPort } from '../../application/ports'
 import { deleteEntryWithTrashFallback } from '../../application/deleteEntryWithTrashFallback'
 import { approvePath } from './approvePath'
 import { resolveDroppedPath } from './droppedPath'
@@ -50,21 +50,21 @@ import {
 } from './validate'
 
 export function registerFilesystemIpcHandlers(
+  port: FileSystemPort,
   approvedWorkspaces: ApprovedWorkspaceStore,
   nativeDroppedPathsStore: ApprovedWorkspaceStore = approvedWorkspaces,
   readLanguage: () => Promise<string> = async () => 'en',
 ): IpcRegistrationDisposable {
-  const port = createLocalFileSystemPort()
-
   registerHandledIpc(
     IPC_CHANNELS.filesystemApprovePath,
-    (event, payload: unknown) => approvePath(event, payload, approvedWorkspaces, { readLanguage }),
+    (event, payload: unknown) =>
+      approvePath(event, payload, approvedWorkspaces, { fileSystem: port, readLanguage }),
     { defaultErrorCode: 'filesystem.stat_failed' },
   )
 
   registerHandledIpc(
     IPC_CHANNELS.filesystemResolveDroppedPath,
-    (event, payload: unknown) => resolveDroppedPath(event, payload, nativeDroppedPathsStore),
+    (event, payload: unknown) => resolveDroppedPath(event, payload, nativeDroppedPathsStore, port),
     { defaultErrorCode: 'filesystem.stat_failed' },
   )
 

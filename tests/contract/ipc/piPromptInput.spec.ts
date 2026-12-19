@@ -57,10 +57,14 @@ it.each(['powershell', 'wsl:Ubuntu', ' WSL:Ubuntu ', 'wsl:RemovedDistro'])(
   'refuses unsafe Pi text before %s IPC spawn or artifact creation',
   async profileId => {
     const spawn = vi.fn()
+    const { createAgentMainIpcPorts } =
+      await import('../../../src/contexts/agent/infrastructure/mainIpc/createAgentMainIpcPorts')
     const registration = registerAgentIpcHandlers(
       { spawnSession: spawn } as unknown as PtyRuntime,
       { isPathApproved: async () => true } as never,
-      async () => createInMemoryPersistenceStore(),
+      createAgentMainIpcPorts({
+        getPersistenceStore: async () => createInMemoryPersistenceStore(),
+      }),
     )
     try {
       await expect(

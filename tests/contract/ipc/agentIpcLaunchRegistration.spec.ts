@@ -86,10 +86,12 @@ describe('Agent IPC launch registration', () => {
       } as unknown as PersistenceStore
       const { registerAgentIpcHandlers } =
         await import('../../../src/contexts/agent/presentation/main-ipc/register')
+      const { createAgentMainIpcPorts } =
+        await import('../../../src/contexts/agent/infrastructure/mainIpc/createAgentMainIpcPorts')
       const disposable = registerAgentIpcHandlers(
         runtime,
         approvedWorkspaces,
-        async () => persistenceStore,
+        createAgentMainIpcPorts({ getPersistenceStore: async () => persistenceStore }),
       )
       const launchHandler = handlers.get(IPC_CHANNELS.agentLaunch)
       expect(launchHandler).toBeTypeOf('function')
