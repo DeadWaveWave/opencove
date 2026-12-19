@@ -130,7 +130,7 @@ export function RoleNodeRunFooter({
                     </span>
                     {isOpen && record.agentNodeId ? (
                       <Button
-                        variant="secondary"
+                        variant="ghost"
                         size="sm"
                         data-testid={`role-node-history-locate-${record.id}`}
                         onClick={() => {

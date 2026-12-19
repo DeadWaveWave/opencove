@@ -504,8 +504,8 @@
 }
 
 .terminal-node__title-marker svg {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
 }
 
 .terminal-node__title-marker--pinned {

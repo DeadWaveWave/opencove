@@ -22,7 +22,7 @@ describe('TerminalNodeHeader agent title presentation', () => {
 
     fireEvent.click(display)
     expect(screen.getByTestId('terminal-node-inline-title-input')).toHaveValue('')
-    expect(screen.getByText(/Clear to restore the automatic title/)).toBeVisible()
+    expect(screen.getByText(/Clear for the automatic title/)).toBeVisible()
   })
 
   it('marks automatic and user-set titles differently', () => {

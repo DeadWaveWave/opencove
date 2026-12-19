@@ -116,9 +116,16 @@
   box-shadow: none;
 }
 
-/* Renaming says what the field does, at the end of the field: the header is one line. */
+/* Renaming says what the field does, at the end of the field: the header is one line. The field
+   keeps room for a few characters; the hint takes the rest before it truncates. */
+.node-title-editor--editing .node-title-editor__input-wrap:has(+ .node-title-editor__hint) {
+  flex: 1 1 5em;
+  min-width: 5em;
+}
+
 .node-title-editor__hint {
   flex: 0 1 auto;
+  max-width: 75%;
   min-width: 0;
   margin-left: var(--cove-spacing-2);
   overflow: hidden;
