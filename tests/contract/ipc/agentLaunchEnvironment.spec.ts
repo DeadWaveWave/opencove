@@ -70,7 +70,10 @@ async function launch(provider: AgentProviderId, env?: Record<string, string>) {
   const registration = registerAgentIpcHandlers(
     { spawnSession: spawn } as unknown as PtyRuntime,
     { isPathApproved: async () => true } as never,
-    createAgentMainIpcPorts({ getPersistenceStore: async () => createInMemoryPersistenceStore() }),
+    createAgentMainIpcPorts({
+      getUserDataPath: () => process.cwd(),
+      getPersistenceStore: async () => createInMemoryPersistenceStore(),
+    }),
   )
   try {
     await invokeHandledIpc(fixture.handlers.get(IPC_CHANNELS.agentLaunch), null, {

@@ -77,6 +77,7 @@ it.each(['success', 'spawn-failure', 'resolution-failure'] as const)(
       { spawnSession: spawn, kill: vi.fn() } as unknown as PtyRuntime,
       { isPathApproved: async () => true } as never,
       createAgentMainIpcPorts({
+        getUserDataPath: () => process.cwd(),
         getPersistenceStore: async () => createInMemoryPersistenceStore(),
       }),
     )

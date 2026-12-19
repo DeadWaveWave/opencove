@@ -91,7 +91,10 @@ describe('Agent IPC launch registration', () => {
       const disposable = registerAgentIpcHandlers(
         runtime,
         approvedWorkspaces,
-        createAgentMainIpcPorts({ getPersistenceStore: async () => persistenceStore }),
+        createAgentMainIpcPorts({
+          getUserDataPath: () => process.cwd(),
+          getPersistenceStore: async () => persistenceStore,
+        }),
       )
       const launchHandler = handlers.get(IPC_CHANNELS.agentLaunch)
       expect(launchHandler).toBeTypeOf('function')

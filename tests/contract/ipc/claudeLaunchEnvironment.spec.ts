@@ -61,7 +61,10 @@ it('desktop Claude launch uses one resolved shell environment for both reservati
   const registration = registerAgentIpcHandlers(
     runtime,
     approved,
-    createAgentMainIpcPorts({ getPersistenceStore: async () => store }),
+    createAgentMainIpcPorts({
+      getUserDataPath: () => process.cwd(),
+      getPersistenceStore: async () => store,
+    }),
   )
   try {
     await invokeHandledIpc(handlers.get(IPC_CHANNELS.agentLaunch), null, {

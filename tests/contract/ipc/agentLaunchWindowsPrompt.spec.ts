@@ -62,7 +62,10 @@ it('retains the public WSL refusal reason through the complete IPC error boundar
   const registration = registerAgentIpcHandlers(
     { spawnSession: spawn } as unknown as PtyRuntime,
     { isPathApproved: async () => true } as never,
-    createAgentMainIpcPorts({ getPersistenceStore: async () => createInMemoryPersistenceStore() }),
+    createAgentMainIpcPorts({
+      getUserDataPath: () => process.cwd(),
+      getPersistenceStore: async () => createInMemoryPersistenceStore(),
+    }),
   )
   try {
     await expect(
@@ -91,7 +94,10 @@ it.each(AGENT_PROVIDER_IDS)(
     const registration = registerAgentIpcHandlers(
       { spawnSession: spawn } as unknown as PtyRuntime,
       { isPathApproved: async () => true } as never,
-      createAgentMainIpcPorts({ getPersistenceStore: getStore }),
+      createAgentMainIpcPorts({
+        getUserDataPath: () => process.cwd(),
+        getPersistenceStore: getStore,
+      }),
     )
     try {
       await expect(
@@ -123,6 +129,7 @@ it.each(['opencove_native_arguments', 'OpEnCoVe_NaTiVe_ArGuMeNtS', 'OPENCOVE_NAT
       { spawnSession: spawn } as unknown as PtyRuntime,
       { isPathApproved: async () => true } as never,
       createAgentMainIpcPorts({
+        getUserDataPath: () => process.cwd(),
         getPersistenceStore: async () => createInMemoryPersistenceStore(),
       }),
     )
@@ -160,7 +167,10 @@ it('refuses an environment-block injection before IPC spawns a provider', async 
   const registration = registerAgentIpcHandlers(
     { spawnSession: spawn } as unknown as PtyRuntime,
     { isPathApproved: async () => true } as never,
-    createAgentMainIpcPorts({ getPersistenceStore: async () => createInMemoryPersistenceStore() }),
+    createAgentMainIpcPorts({
+      getUserDataPath: () => process.cwd(),
+      getPersistenceStore: async () => createInMemoryPersistenceStore(),
+    }),
   )
   try {
     await expect(

@@ -56,8 +56,8 @@ describe('headless PTY runtime', () => {
       const runtime = createHeadlessPtyRuntime({
         processEngine,
         sessionObservation: (
-          await import('../../../src/app/main/terminal/ptyRuntimePorts')
-        ).createPtyRuntimeSessionObservation(),
+          await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+        ).createAgentSessionObservation(),
       })
 
       const observedData: Array<{ sessionId: string; data: string }> = []
@@ -304,8 +304,8 @@ describe('headless PTY runtime', () => {
     const runtime = createHeadlessPtyRuntime({
       processEngine,
       sessionObservation: (
-        await import('../../../src/app/main/terminal/ptyRuntimePorts')
-      ).createPtyRuntimeSessionObservation(),
+        await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+      ).createAgentSessionObservation(),
     })
     const observedState: TerminalSessionStateEvent[] = []
     const observedExit: Array<{ sessionId: string; exitCode: number }> = []
@@ -347,8 +347,8 @@ describe('headless PTY runtime', () => {
     const runtime = createHeadlessPtyRuntime({
       processEngine,
       sessionObservation: (
-        await import('../../../src/app/main/terminal/ptyRuntimePorts')
-      ).createPtyRuntimeSessionObservation(),
+        await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+      ).createAgentSessionObservation(),
     })
 
     const spawning = runtime.spawnSession({
@@ -384,8 +384,8 @@ describe('headless PTY runtime', () => {
     const runtime = createHeadlessPtyRuntime({
       processEngine,
       sessionObservation: (
-        await import('../../../src/app/main/terminal/ptyRuntimePorts')
-      ).createPtyRuntimeSessionObservation(),
+        await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+      ).createAgentSessionObservation(),
     })
 
     const spawning = runtime.spawnSession({
@@ -426,8 +426,8 @@ describe('headless PTY runtime', () => {
     const runtime = createHeadlessPtyRuntime({
       processEngine: new FakeTerminalProcessEngine(),
       sessionObservation: (
-        await import('../../../src/app/main/terminal/ptyRuntimePorts')
-      ).createPtyRuntimeSessionObservation(),
+        await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+      ).createAgentSessionObservation(),
     })
 
     try {
@@ -461,8 +461,8 @@ describe('headless PTY runtime', () => {
     const runtime = createHeadlessPtyRuntime({
       processEngine: new FakeTerminalProcessEngine(),
       sessionObservation: (
-        await import('../../../src/app/main/terminal/ptyRuntimePorts')
-      ).createPtyRuntimeSessionObservation(),
+        await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+      ).createAgentSessionObservation(),
       sessionDiscovery: sessionDiscovery as never,
     })
 

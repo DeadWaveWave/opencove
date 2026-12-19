@@ -65,8 +65,8 @@ it('captures engine identity before a throwing headless metadata callback and cl
   const runtime = createHeadlessPtyRuntime({
     processEngine: engine,
     sessionObservation: (
-      await import('../../../src/app/main/terminal/ptyRuntimePorts')
-    ).createPtyRuntimeSessionObservation(),
+      await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+    ).createAgentSessionObservation(),
   })
   runtime.onMetadata(() => {
     throw new Error('metadata failed')

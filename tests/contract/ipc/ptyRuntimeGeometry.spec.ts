@@ -28,8 +28,8 @@ describe('Pty runtime geometry', () => {
     const runtime = createHeadlessPtyRuntime({
       processEngine,
       sessionObservation: (
-        await import('../../../src/app/main/terminal/ptyRuntimePorts')
-      ).createPtyRuntimeSessionObservation(),
+        await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+      ).createAgentSessionObservation(),
     })
 
     await expect(
@@ -67,8 +67,8 @@ describe('Pty runtime geometry', () => {
     const runtime = createHeadlessPtyRuntime({
       processEngine,
       sessionObservation: (
-        await import('../../../src/app/main/terminal/ptyRuntimePorts')
-      ).createPtyRuntimeSessionObservation(),
+        await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+      ).createAgentSessionObservation(),
     })
 
     await expect(

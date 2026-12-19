@@ -24,8 +24,8 @@ it('preserves captured private watcher evidence through Headless enrichment with
   const runtime = createHeadlessPtyRuntime({
     processEngine: new FakeTerminalProcessEngine(),
     sessionObservation: (
-      await import('../../../src/app/main/terminal/ptyRuntimePorts')
-    ).createPtyRuntimeSessionObservation(),
+      await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+    ).createAgentSessionObservation(),
   })
   const observed: TerminalSessionStateEvent[] = []
   runtime.onState(event => observed.push(event))
@@ -53,8 +53,8 @@ it('routes synchronous watcher generation capture to the executing registry subs
   const runtime = createHeadlessPtyRuntime({
     processEngine: new FakeTerminalProcessEngine(),
     sessionObservation: (
-      await import('../../../src/app/main/terminal/ptyRuntimePorts')
-    ).createPtyRuntimeSessionObservation(),
+      await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+    ).createAgentSessionObservation(),
   })
   let generation: number | undefined
   runtime.onClaudeTranscript?.(record => record.captureConversation?.(7))
