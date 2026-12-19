@@ -86,6 +86,8 @@ vi.mock('@xyflow/react', () => {
   }
 })
 
+const switchFailures: unknown[] = []
+
 vi.mock('../../../src/contexts/workspace/presentation/renderer/components/TerminalNode', () => {
   return {
     TerminalNode: ({
@@ -98,7 +100,10 @@ vi.mock('../../../src/contexts/workspace/presentation/renderer/components/Termin
           type="button"
           data-testid="agent-switch"
           onClick={() => {
-            void onSwitchSession?.(SWITCH_SUMMARY)
+            // A switch that did not land rejects (the window says so); record it for the test.
+            void onSwitchSession?.(SWITCH_SUMMARY).catch((error: unknown) => {
+              switchFailures.push(error)
+            })
           }}
         >
           Switch
@@ -361,6 +366,7 @@ describe('WorkspaceCanvas agent session switch', () => {
   })
 
   it('preserves the current binding when switch relaunch fails', async () => {
+    switchFailures.length = 0
     const kill = vi.fn(async () => undefined)
     const launch = vi.fn(async () => {
       throw new Error('switch failed')
@@ -421,5 +427,6 @@ describe('WorkspaceCanvas agent session switch', () => {
       expect(agentNode?.data.agent?.resumeSessionIdVerified).toBe(true)
       expect(agentNode?.data.agent?.executionDirectory).toBe('/tmp/repo')
     })
+    await waitFor(() => expect(switchFailures).toHaveLength(1))
   })
 })
