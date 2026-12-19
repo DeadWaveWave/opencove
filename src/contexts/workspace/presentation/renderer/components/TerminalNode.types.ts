@@ -1,3 +1,4 @@
+import type { AgentTitlePresentation } from '../utils/agentTitle'
 import type { TerminalLinkHostOptions } from './terminalNode/links/TerminalLinkHost'
 import type {
   AgentLaunchMode,
@@ -29,6 +30,8 @@ export interface TerminalNodeProps extends TerminalLinkHostOptions {
   sessionId: string
   title: string
   fixedTitlePrefix?: string | null
+  /** How an agent window's title reads; derived from the node, see `resolveAgentTitlePresentation`. */
+  titlePresentation?: AgentTitlePresentation | null
   kind: WorkspaceNodeKind
   isAgentPresentation?: boolean
   labelColor?: LabelColor | null

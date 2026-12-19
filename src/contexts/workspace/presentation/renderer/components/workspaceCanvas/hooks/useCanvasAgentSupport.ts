@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { useTranslation } from '@app/renderer/i18n'
 import { useWorkspaceCanvasAgentLauncher } from './useAgentLauncher'
 import { useWorkspaceCanvasAgentNodeLifecycle } from './useAgentNodeLifecycle'
 import { useTerminalAgentSessionActions } from './useTerminalAgentSessionActions'
@@ -31,11 +32,19 @@ export function useWorkspaceCanvasAgentSupport({
   createNodeForSession: Parameters<
     typeof useWorkspaceCanvasAgentLauncher
   >[0]['createNodeForSession']
-}): ReturnType<typeof useWorkspaceCanvasAgentNodeLifecycle> &
-  Pick<
+}): Omit<ReturnType<typeof useWorkspaceCanvasAgentNodeLifecycle>, 'switchAgentNodeSession'> & {
+  /** Rejects when the window did not end up on the session. */
+  switchAgentNodeSession: (
+    nodeId: string,
+    summary: Parameters<
+      ReturnType<typeof useWorkspaceCanvasAgentNodeLifecycle>['switchAgentNodeSession']
+    >[1],
+  ) => Promise<void>
+} & Pick<
     ReturnType<typeof useWorkspaceCanvasAgentLauncher>,
     'openAgentLauncher' | 'openAgentLauncherForProvider' | 'launchAgentAtFlowPosition'
   > {
+  const { t } = useTranslation()
   const lifecycle = useWorkspaceCanvasAgentNodeLifecycle({
     workspaceId,
     workspacePath,
@@ -85,11 +94,16 @@ export function useWorkspaceCanvasAgentSupport({
   )
   const switchAgentNodeSession = useCallback(
     async (nodeId: string, summary: Parameters<typeof switchLifecycleAgentSession>[1]) => {
-      if (!(await switchOverlayAgentSession(nodeId, summary))) {
-        await switchLifecycleAgentSession(nodeId, summary)
+      if (await switchOverlayAgentSession(nodeId, summary)) {
+        return
+      }
+      // A switch that did not happen rejects, so the window does not announce it (or offer to
+      // undo it); the relaunch has already reported why on the window.
+      if (!(await switchLifecycleAgentSession(nodeId, summary))) {
+        throw new Error(t('messages.agentSessionSwitchIncomplete'))
       }
     },
-    [switchLifecycleAgentSession, switchOverlayAgentSession],
+    [switchLifecycleAgentSession, switchOverlayAgentSession, t],
   )
 
   return {

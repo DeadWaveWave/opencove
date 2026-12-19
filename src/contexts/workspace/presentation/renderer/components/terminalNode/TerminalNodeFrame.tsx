@@ -1,5 +1,5 @@
 import { TerminalLinkHost, type TerminalLinkHostOptions } from './links/TerminalLinkHost'
-import React, { useId, type JSX } from 'react'
+import React, { useId, useState, type JSX } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import { classNames } from '@app/renderer/components/ui/classNames'
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
@@ -11,6 +11,10 @@ import type {
   TerminalSessionStateSource,
 } from '@shared/contracts/dto'
 import { TerminalNodeHeader } from './TerminalNodeHeader'
+import type { AgentTitlePresentation } from '../../utils/agentTitle'
+import { TerminalNodeAgentEndedBar } from './TerminalNodeAgentLifecycle'
+import { TerminalNodeSessionSwitchToast } from './TerminalNodeSessionSwitchToast'
+import type { AgentSessionSwitchedEvent } from './TerminalNodeAgentSessionActions'
 import { WindowPlate } from '../shared/WindowPlate'
 import { TerminalNodeFindBar } from './TerminalNodeFindBar'
 import { TerminalNodeNotices } from './TerminalNodeNotices'
@@ -32,6 +36,7 @@ interface TerminalNodeFrameProps {
   overlay?: React.ReactNode
   title: string
   fixedTitlePrefix?: string | null
+  titlePresentation?: AgentTitlePresentation | null
   kind: WorkspaceNodeKind
   agentProvider?: AgentProvider | null
   labelColor?: LabelColor | null
@@ -94,6 +99,7 @@ export function TerminalNodeFrame({
   overlay,
   title,
   fixedTitlePrefix,
+  titlePresentation = null,
   kind,
   agentProvider,
   labelColor,
@@ -151,6 +157,15 @@ export function TerminalNodeFrame({
   const hasSourceHandle = kind === 'task'
   const hasSelectedDragSurface = isSelected || isDragging
   const terminalElementId = useId()
+  // Continue resumes the ended session; without a verified session to resume, a reload would
+  // start a new one over this transcript, so the bar is not offered.
+  const showsAgentEndedBar =
+    isAgentNode &&
+    agentResumeSessionIdVerified &&
+    (status === 'exited' || status === 'stopped') &&
+    !lastError &&
+    !recoveryIssue
+  const [lastSwitch, setLastSwitch] = useState<AgentSessionSwitchedEvent | null>(null)
 
   return (
     <div
@@ -246,6 +261,7 @@ export function TerminalNodeFrame({
       <TerminalNodeHeader
         title={title}
         fixedTitlePrefix={fixedTitlePrefix}
+        titlePresentation={titlePresentation}
         kind={kind}
         agentProvider={agentProvider}
         status={status}
@@ -277,6 +293,7 @@ export function TerminalNodeFrame({
         onReloadSession={onReloadSession}
         onListSessions={onListSessions}
         onSwitchSession={onSwitchSession}
+        onSessionSwitched={setLastSwitch}
       />
 
       <WindowPlate />
@@ -301,7 +318,19 @@ export function TerminalNodeFrame({
             >
               {overlay}
             </TerminalNodeNotices>
+            {/* In the stack, not over the transcript's end: the shell below stays usable. */}
+            {showsAgentEndedBar && onReloadSession ? (
+              <TerminalNodeAgentEndedBar onContinue={onReloadSession} />
+            ) : null}
           </div>
+          {lastSwitch && onSwitchSession ? (
+            <TerminalNodeSessionSwitchToast
+              key={`${lastSwitch.target.sessionId}:${lastSwitch.target.cwd}`}
+              event={lastSwitch}
+              onUndo={onSwitchSession}
+              onDismiss={() => setLastSwitch(null)}
+            />
+          ) : null}
           <TerminalNodeFindBar
             isOpen={find.isOpen}
             query={find.query}

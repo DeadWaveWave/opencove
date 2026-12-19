@@ -1,4 +1,7 @@
-import { PlayIcon } from '@app/renderer/components/ui/pixelIcons'
+import { Button } from '@app/renderer/components/ui/Button'
+import { StatusPill } from '@app/renderer/components/ui/StatusPill'
+import { WarningIcon } from '@app/renderer/components/ui/pixelIcons'
+import { RoleNodeRunFooter } from './RoleNodeRunFooter'
 import { NodeKindIcon } from './shared/NodeKindIcon'
 import { WindowHeader } from './shared/WindowHeader'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -11,6 +14,8 @@ import { NodeResizeHandles } from './shared/NodeResizeHandles'
 import { useNodeFrameResize } from '../utils/nodeFrameResize'
 import { resolveCanonicalNodeMinSize } from '../utils/workspaceNodeSizing'
 import { shouldStopWheelPropagation } from './taskNode/helpers'
+
+const EMPTY_IDS: ReadonlySet<string> = new Set()
 
 interface RoleNodeInteractionOptions {
   normalizeViewport?: boolean
@@ -27,10 +32,18 @@ interface RoleNodeProps {
   providerOptions: AgentProvider[]
   selectedProvider: AgentProvider
   lastError: string | null
+  /** The project no longer has this role: the window keeps its own copy and offers to restore it. */
+  isDefinitionMissing?: boolean
+  /** A run from this window is starting its agent: Run waits for it. */
+  isLaunching?: boolean
+  /** Agent windows from this role's runs that are still on the canvas. */
+  liveAgentNodeIds?: ReadonlySet<string>
   onClose: () => void
   onProviderChange: (provider: AgentProvider) => void
   onInputSave: (input: string) => void
   onRun: (input: string) => void
+  onLocateAgent?: (agentNodeId: string) => void
+  onRestoreDefinition?: () => void
   onResize: (frame: NodeFrame) => void
   onInteractionStart?: (options?: RoleNodeInteractionOptions) => void
 }
@@ -44,10 +57,15 @@ export function RoleNode({
   providerOptions,
   selectedProvider,
   lastError,
+  isDefinitionMissing = false,
+  isLaunching = false,
+  liveAgentNodeIds = EMPTY_IDS,
   onClose,
   onProviderChange,
   onInputSave,
   onRun,
+  onLocateAgent,
+  onRestoreDefinition,
   onResize,
   onInteractionStart,
 }: RoleNodeProps): JSX.Element {
@@ -95,6 +113,17 @@ export function RoleNode({
   )
 
   const latestRun = role.runHistory[0] ?? null
+  const isLatestAgentOpen = Boolean(
+    latestRun?.agentNodeId && liveAgentNodeIds.has(latestRun.agentNodeId),
+  )
+  const run = (): void => {
+    if (isLaunching) {
+      return
+    }
+
+    commitInput()
+    onRun(inputDraft)
+  }
 
   return (
     <div
@@ -146,7 +175,15 @@ export function RoleNode({
             {title.trim().length > 0 ? title : role.roleName}
           </span>
         }
-        status={<span className="role-node__meta">{AGENT_PROVIDER_LABEL[selectedProvider]}</span>}
+        status={
+          isDefinitionMissing ? (
+            <StatusPill tone="failed" data-testid="role-node-deleted-badge">
+              {t('roleNode.deletedBadge')}
+            </StatusPill>
+          ) : (
+            <span className="role-node__meta">{AGENT_PROVIDER_LABEL[selectedProvider]}</span>
+          )
+        }
         close={{ label: t('roleNode.deleteRoleNode'), className: 'role-node__close', onClose }}
       />
 
@@ -198,28 +235,59 @@ export function RoleNode({
         />
       </label>
 
-      {lastError ? <div className="role-node__error">{lastError}</div> : null}
-
-      <div className="role-node__footer">
-        <button
-          type="button"
-          className="role-node__run nodrag"
-          data-testid="role-node-run"
-          onClick={event => {
-            event.stopPropagation()
-            commitInput()
-            onRun(inputDraft)
-          }}
+      {isDefinitionMissing ? (
+        <div
+          className="role-node__notice role-node__notice--deleted"
+          data-testid="role-node-deleted"
         >
-          <PlayIcon />
-          <span>{t('roleNode.run')}</span>
-        </button>
-        <div className="role-node__history">
-          {latestRun
-            ? t('roleNode.lastRun', { timestamp: new Date(latestRun.createdAt).toLocaleString() })
-            : t('roleNode.noRuns')}
+          <WarningIcon className="role-node__notice-icon" aria-hidden="true" />
+          <span className="role-node__notice-text">{t('roleNode.deletedMessage')}</span>
+          {onRestoreDefinition ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="nodrag"
+              data-testid="role-node-restore"
+              onClick={event => {
+                event.stopPropagation()
+                onRestoreDefinition()
+              }}
+            >
+              {t('roleNode.restoreDefinition')}
+            </Button>
+          ) : null}
         </div>
-      </div>
+      ) : isLatestAgentOpen && latestRun?.agentNodeId && onLocateAgent ? (
+        <div className="role-node__notice" data-testid="role-node-previous-run">
+          <span className="role-node__notice-text">{t('roleNode.previousRunOpen')}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="nodrag"
+            data-testid="role-node-locate-agent"
+            onClick={event => {
+              event.stopPropagation()
+              onLocateAgent(latestRun.agentNodeId!)
+            }}
+          >
+            {t('roleNode.locateAgent')}
+          </Button>
+        </div>
+      ) : null}
+
+      {lastError && !isDefinitionMissing ? (
+        <div className="role-node__error">{lastError}</div>
+      ) : null}
+
+      <RoleNodeRunFooter
+        runHistory={role.runHistory}
+        liveAgentNodeIds={liveAgentNodeIds}
+        isLaunching={isLaunching}
+        disabled={isDefinitionMissing}
+        onRun={run}
+        onLocateAgent={agentNodeId => onLocateAgent?.(agentNodeId)}
+        formatProvider={provider => AGENT_PROVIDER_LABEL[provider]}
+      />
 
       <NodeResizeHandles
         classNamePrefix="role-node"

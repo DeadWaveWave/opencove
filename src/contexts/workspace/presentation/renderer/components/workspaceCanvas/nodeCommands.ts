@@ -21,6 +21,8 @@ export interface CanvasWindowCommands {
   resize(nodeId: string, desiredFrame: NodeFrame): void
   /** Centres the window when "focus on click" is on. */
   focusForInteraction(nodeId: string): void
+  /** Selects the window and brings it into view, whatever "focus on click" says. */
+  reveal(nodeId: string): void
   setLabelColorOverride(nodeIds: readonly string[], override: NodeLabelColorOverride): void
 }
 
@@ -63,6 +65,8 @@ export interface CanvasRoleCommands {
   updateInput(nodeId: string, input: string): void
   updateProvider(nodeId: string, provider: AgentProviderId): void
   run(nodeId: string, inputOverride?: string): Promise<void>
+  /** Saves the window's own copy of a deleted role back to the project's roles. */
+  restoreDefinition(nodeId: string): void
 }
 
 export interface CanvasTaskCommands {

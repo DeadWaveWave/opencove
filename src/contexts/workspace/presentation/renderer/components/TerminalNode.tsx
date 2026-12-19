@@ -39,6 +39,7 @@ export function TerminalNode({
   sessionId,
   title,
   fixedTitlePrefix = null,
+  titlePresentation = null,
   kind,
   isAgentPresentation = kind === 'agent',
   labelColor,
@@ -441,6 +442,7 @@ export function TerminalNode({
       linkOptions={linkOptions}
       title={title}
       fixedTitlePrefix={fixedTitlePrefix}
+      titlePresentation={titlePresentation}
       kind={presentedKind}
       agentProvider={terminalProvider}
       labelColor={labelColor}

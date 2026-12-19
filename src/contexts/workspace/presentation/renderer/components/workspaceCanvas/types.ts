@@ -204,6 +204,8 @@ export interface RoleCreatorState {
   outputFormat: string
   isCreating: boolean
   error: string | null
+  /** Every required field that is empty, shown on its field at once. */
+  fieldErrors?: { name?: string; promptTemplate?: string }
 }
 
 export interface TaskEditorState {

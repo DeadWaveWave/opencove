@@ -50,7 +50,6 @@
     "src/contexts/workspace/presentation/renderer/components/ImageNode.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/NoteNodeActionsMenu.tsx": 7,
     "src/contexts/workspace/presentation/renderer/components/PluginUnavailableNode.tsx": 1,
-    "src/contexts/workspace/presentation/renderer/components/RoleNode.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/terminalNode/links/TerminalLinkSurface.tsx": 3,
     "src/contexts/workspace/presentation/renderer/components/terminalNode/TerminalGeometryFeedback.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeAgentSessionActions.tsx": 5,

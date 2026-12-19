@@ -1,0 +1,163 @@
+/* Role window states: a deleted role, a previous run still open, Run while it starts, the runs. */
+.role-node__notice {
+  display: flex;
+  align-items: center;
+  gap: var(--cove-spacing-2);
+  margin: 0 var(--cove-spacing-3) var(--cove-spacing-2);
+  padding: var(--cove-spacing-1) var(--cove-spacing-1) var(--cove-spacing-1) var(--cove-spacing-2);
+  border: 1px solid var(--cove-border-subtle);
+  border-radius: var(--cove-radius-xs);
+  background: var(--cove-field);
+  color: var(--cove-text-muted);
+  font-size: var(--cove-font-size-caption);
+  line-height: 1.35;
+}
+
+.role-node__notice--deleted {
+  border-color: var(--cove-overlay-danger-status-border);
+  background: var(--cove-overlay-danger-status-surface);
+  color: var(--cove-overlay-danger-status-text);
+}
+
+.role-node__notice-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.role-node__notice-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.role-node__run:disabled {
+  cursor: default;
+  filter: none;
+  opacity: 0.6;
+}
+
+.role-node__run[data-launching='true'] {
+  opacity: 0.85;
+}
+
+.role-node__history.cove-button {
+  height: auto;
+  padding: 2px var(--cove-spacing-1);
+  color: var(--cove-text-faint);
+  font-size: var(--cove-font-size-caption);
+  font-weight: 400;
+}
+
+.role-node__history.cove-button:hover {
+  color: var(--cove-text);
+}
+
+.role-node__history-popover {
+  width: 300px;
+  max-height: 320px;
+  overflow: auto;
+  padding: var(--cove-spacing-1);
+}
+
+.role-node__history-title {
+  padding: var(--cove-spacing-1) var(--cove-spacing-2);
+  color: var(--cove-text-faint);
+  font-size: var(--cove-font-size-caption);
+  font-weight: 600;
+}
+
+.role-node__history-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.role-node__history-item {
+  display: flex;
+  align-items: center;
+  gap: var(--cove-spacing-2);
+  padding: var(--cove-spacing-1) var(--cove-spacing-2);
+  border-radius: var(--cove-radius-2xs);
+}
+
+.role-node__history-item:hover {
+  background: var(--cove-pixel-fill);
+}
+
+.role-node__history-item-main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.role-node__history-item-input {
+  overflow: hidden;
+  color: var(--cove-text);
+  font-size: var(--cove-font-size-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.role-node__history-item-meta {
+  color: var(--cove-text-faint);
+  font-size: var(--cove-font-size-caption);
+}
+
+/* The role menu's delete confirm: what goes, what stays, Cancel first. */
+.workspace-context-menu__role-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cove-spacing-1);
+  margin: 0 2px 3px var(--cove-spacing-6);
+  padding: var(--cove-spacing-2);
+  border: 1px solid var(--cove-overlay-danger-status-border);
+  border-radius: var(--cove-radius-xs);
+  background: var(--cove-overlay-danger-status-surface);
+  max-width: 240px;
+}
+
+.workspace-context-menu__role-confirm-title {
+  color: var(--cove-text);
+  font-size: var(--cove-font-size-secondary);
+}
+
+.workspace-context-menu__role-confirm-text {
+  margin: 0;
+  color: var(--cove-text-muted);
+  font-size: var(--cove-font-size-caption);
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.workspace-context-menu__role-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--cove-spacing-1);
+  margin-top: 2px;
+}
+
+/* The menu styles every button as a full-width row; the confirm's two are buttons, side by side. */
+.workspace-context-menu .workspace-context-menu__role-confirm-actions > button.cove-button {
+  flex: 1 1 0;
+  width: auto;
+  min-height: 0;
+  justify-content: center;
+  text-align: center;
+  border: 1px solid var(--cove-border-subtle);
+  background: var(--cove-app-background-elevated);
+}
+
+.workspace-context-menu .workspace-context-menu__role-confirm-actions > button.cove-button--danger {
+  border-color: var(--cove-danger-border);
+  background: var(--cove-danger);
+  color: var(--cove-text);
+  font-weight: 600;
+}
+
+.workspace-context-menu
+  .workspace-context-menu__role-confirm-actions
+  > button.cove-button--danger:hover {
+  background: color-mix(in srgb, var(--cove-danger) 88%, var(--cove-text) 12%);
+}

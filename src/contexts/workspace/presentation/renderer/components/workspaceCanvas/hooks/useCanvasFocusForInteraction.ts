@@ -21,15 +21,15 @@ export function useCanvasFocusForInteraction({
 }: {
   reactFlow: ReactFlowInstance<Node<TerminalNodeData>>
   readAgentSettings: WorkspaceCanvasProps['readAgentSettings']
-}): (nodeId: string) => void {
+}): (nodeId: string, options?: { force?: boolean }) => void {
   const readDocument = useReadCanvasDocument()
 
   const { setViewport, setCenter } = reactFlow
 
   return useCallback(
-    (nodeId: string) => {
+    (nodeId: string, options?: { force?: boolean }) => {
       const { focusNodeOnClick, focusNodeTargetZoom } = readAgentSettings()
-      if (!focusNodeOnClick) {
+      if (!focusNodeOnClick && options?.force !== true) {
         return
       }
 

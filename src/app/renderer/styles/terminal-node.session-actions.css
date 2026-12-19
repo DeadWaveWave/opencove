@@ -13,10 +13,10 @@
 .terminal-node__session-menu-state {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px;
+  gap: var(--cove-spacing-2);
+  padding: var(--cove-spacing-2);
   color: var(--cove-text-muted);
-  font-size: calc(12px * var(--cove-ui-font-scale));
+  font-size: var(--cove-font-size-secondary);
   line-height: 1.4;
 }
 
@@ -24,7 +24,7 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 4px;
+  gap: var(--cove-spacing-1);
   color: var(--cove-text);
 }
 
@@ -46,61 +46,164 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
-.terminal-node__session-menu-item-title,
-.terminal-node__session-menu-item-subtitle,
-.terminal-node__session-menu-item-directory {
+.terminal-node__session-menu-item-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cove-spacing-3);
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  white-space: normal;
 }
 
 .terminal-node__session-menu-item-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: anywhere;
   color: var(--cove-text);
-  font-weight: 600;
-  line-height: 1.35;
-  -webkit-line-clamp: 2;
-}
-
-.terminal-node__session-menu-item-subtitle {
-  color: var(--cove-text-muted);
-  font-size: calc(11px * var(--cove-ui-font-scale));
   line-height: 1.4;
-  -webkit-line-clamp: 2;
 }
 
-.terminal-node__session-menu-item-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  color: var(--cove-text-faint);
-  font-size: calc(11px * var(--cove-ui-font-scale));
-}
-
-.terminal-node__session-menu-item-badge {
-  border: 1px solid color-mix(in srgb, var(--cove-accent) 45%, transparent);
-  border-radius: 999px;
-  padding: 1px 6px;
-  color: var(--cove-accent);
-  font-size: calc(10px * var(--cove-ui-font-scale));
+.terminal-node__session-menu-item--current .terminal-node__session-menu-item-title {
   font-weight: 600;
 }
 
-.terminal-node__session-menu-item-identity {
-  color: var(--cove-text-muted);
+.terminal-node__session-menu-item-time {
+  flex: none;
+  color: var(--cove-text-faint);
+  font-size: var(--cove-font-size-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Current": the one accent in the list, so the eye lands on where the window is now. */
+.terminal-node__session-menu-item-badge {
+  flex: none;
+  color: var(--cove-accent-text, var(--cove-accent));
+  font-size: var(--cove-font-size-caption);
+  font-weight: 600;
+}
+
+.terminal-node__session-menu-item--current:disabled {
+  opacity: 1;
 }
 
 .terminal-node__session-menu-item-directory {
-  color: var(--cove-text-faint);
-  font-size: calc(11px * var(--cove-ui-font-scale));
+  display: flex;
+  align-items: center;
+  gap: var(--cove-spacing-1);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cove-status-waiting-text, var(--cove-text-muted));
+  font-size: var(--cove-font-size-caption);
   line-height: 1.35;
-  -webkit-line-clamp: 1;
+}
+
+.terminal-node__session-menu-item-directory-icon,
+.terminal-node__session-switch-note-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.terminal-node__session-menu-group {
+  padding: var(--cove-spacing-2) var(--cove-spacing-2) var(--cove-spacing-1);
+  color: var(--cove-text-faint);
+  font-size: var(--cove-font-size-caption);
+  font-weight: 600;
+}
+
+.terminal-node__session-menu-footer {
+  margin-top: var(--cove-spacing-1);
+  padding: var(--cove-spacing-2) var(--cove-spacing-2) var(--cove-spacing-1);
+  border-top: 1px solid var(--cove-border-subtle);
+  color: var(--cove-text-faint);
+  font-size: var(--cove-font-size-caption);
+}
+
+.terminal-node__session-switch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: var(--cove-spacing-2) var(--cove-spacing-3);
+  border-radius: var(--cove-radius-sm);
+  background: var(--cove-field);
+  box-shadow: inset 0 0 0 1px var(--cove-border-subtle);
+}
+
+.terminal-node__session-switch-card-title {
+  color: var(--cove-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.terminal-node__session-switch-card-meta {
+  color: var(--cove-text-faint);
+  font-size: var(--cove-font-size-caption);
+  overflow-wrap: anywhere;
+}
+
+.terminal-node__session-switch-note {
+  display: flex;
+  gap: var(--cove-spacing-2);
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--cove-spacing-2) var(--cove-spacing-3);
+  border-radius: var(--cove-radius-sm);
+  background: var(--cove-status-waiting-surface);
+  color: var(--cove-text);
+  font-size: var(--cove-font-size-secondary);
+  line-height: 1.5;
+}
+
+.terminal-node__session-switch-note-icon {
+  margin-top: 3px;
+  color: var(--cove-status-waiting-text);
+}
+
+.terminal-node__session-switch-toast {
+  position: absolute;
+  left: 12px;
+  /* Clear of the scrollbar gutter, like the ended bar. */
+  right: var(--cove-spacing-5);
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: var(--cove-spacing-2);
+  padding: var(--cove-spacing-2) var(--cove-spacing-2) var(--cove-spacing-2) var(--cove-spacing-3);
+  border-radius: var(--cove-radius-sm);
+  background: var(--cove-app-background-elevated);
+  box-shadow:
+    inset 0 0 0 1px var(--cove-border-subtle),
+    var(--cove-shadow-md);
+  color: var(--cove-text);
+  font-size: var(--cove-font-size-secondary);
+  pointer-events: auto;
+}
+
+.terminal-node__session-switch-toast-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--cove-label-green, var(--cove-accent));
+}
+
+.terminal-node__session-switch-toast-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.terminal-node__session-switch-toast-action {
+  flex: none;
+  color: var(--cove-accent-text, var(--cove-accent));
+  font-weight: 600;
 }
 
 .terminal-node__session-switch-backdrop {
@@ -108,5 +211,5 @@
 }
 
 .terminal-node__session-switch-window {
-  width: min(420px, calc(100vw - 32px));
+  width: min(440px, calc(100vw - 32px));
 }

@@ -137,11 +137,12 @@ test.describe('Workspace Canvas - Agent Session Switch', () => {
       )
       await window.locator('[data-testid="terminal-node-session-menu-item-resume-target"]').click()
 
-      const switchConfirm = window.locator('[data-testid="terminal-node-session-switch-confirm"]')
-      await expect(switchConfirm).toBeVisible()
-      await window
-        .locator('[data-testid="terminal-node-session-switch-confirm-submit-resume-target"]')
-        .click()
+      // Same directory: the switch happens without a dialog and offers undo instead.
+      await expect(
+        window.locator('[data-testid="terminal-node-session-switch-confirm"]'),
+      ).toHaveCount(0)
+      await expect(agentNode.getByTestId('terminal-node-session-switch-toast')).toBeVisible()
+      await expect(agentNode.getByTestId('terminal-node-session-switch-undo')).toBeVisible()
 
       await expect(window.locator('.terminal-node')).toHaveCount(1)
       await expect(agentNode).toBeVisible()

@@ -1,0 +1,140 @@
+import { useState, type JSX } from 'react'
+import { Button } from '@app/renderer/components/ui/Button'
+import { CopyIcon, PowerIcon, WarningIcon } from '@app/renderer/components/ui/pixelIcons'
+import { useTranslation } from '@app/renderer/i18n'
+import { copyTextToClipboard } from './inputBridge'
+
+/** Errors longer than this, or on more than one line, start folded to their first lines. */
+const FOLDED_ERROR_LENGTH = 160
+
+/**
+ * An agent that failed says so in words and offers the way back: what happened in one line, the
+ * error itself (folded when long), and Retry next to it. It replaces the bare red error line.
+ */
+export function TerminalNodeAgentErrorNotice({
+  message,
+  hasStarted,
+  onRetry,
+}: {
+  message: string
+  /** False when the agent never got a session: "could not start" rather than "stopped". */
+  hasStarted: boolean
+  onRetry?: () => Promise<void>
+}): JSX.Element {
+  const { t } = useTranslation()
+  const isLong = message.length > FOLDED_ERROR_LENGTH || message.includes('\n')
+  const [isExpanded, setIsExpanded] = useState(false)
+  const [isRetrying, setIsRetrying] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  return (
+    <div
+      className="terminal-node__error terminal-node__agent-error"
+      data-testid="terminal-node-agent-error"
+    >
+      <div className="terminal-node__agent-error-head">
+        <WarningIcon className="terminal-node__agent-error-icon" aria-hidden="true" />
+        <strong className="terminal-node__agent-error-title">
+          {hasStarted ? t('terminalNode.agentErrorTitle') : t('terminalNode.agentStartFailedTitle')}
+        </strong>
+      </div>
+      <p
+        className="terminal-node__agent-error-message"
+        data-folded={isLong && !isExpanded ? 'true' : undefined}
+      >
+        {message}
+      </p>
+      <div className="terminal-node__agent-error-actions">
+        {onRetry ? (
+          <Button
+            variant="primary"
+            size="sm"
+            className="nodrag"
+            data-testid="terminal-node-agent-error-retry"
+            loading={isRetrying}
+            onClick={() => {
+              setIsRetrying(true)
+              // The relaunch reports its own failure on the window.
+              void onRetry()
+                .catch(() => undefined)
+                .finally(() => setIsRetrying(false))
+            }}
+          >
+            {t('terminalNode.retryStart')}
+          </Button>
+        ) : null}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="nodrag"
+          data-testid="terminal-node-agent-error-copy"
+          onClick={() => {
+            void copyTextToClipboard(message).then(
+              () => setCopied(true),
+              () => setCopied(false),
+            )
+          }}
+        >
+          <CopyIcon aria-hidden="true" />
+          {copied ? t('terminalNode.errorCopied') : t('terminalNode.copyError')}
+        </Button>
+        {isLong ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="nodrag"
+            onClick={() => setIsExpanded(value => !value)}
+          >
+            {isExpanded ? t('terminalNode.hideErrorDetails') : t('terminalNode.showErrorDetails')}
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The end of an agent session, at the bottom of the window: the transcript above stays readable,
+ * and the way on is one click. Continue resumes the same conversation when the provider can.
+ */
+export function TerminalNodeAgentEndedBar({
+  onContinue,
+}: {
+  onContinue: () => Promise<void>
+}): JSX.Element {
+  const { t } = useTranslation()
+  const [isContinuing, setIsContinuing] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
+
+  return (
+    <div
+      className="terminal-node__agent-ended nodrag"
+      role="status"
+      data-testid="terminal-node-agent-ended"
+    >
+      <PowerIcon className="terminal-node__agent-ended-icon" aria-hidden="true" />
+      <span className="terminal-node__agent-ended-text">
+        {failure ?? t('terminalNode.agentSessionEnded')}
+      </span>
+      <Button
+        variant="primary"
+        size="sm"
+        data-testid="terminal-node-agent-continue"
+        loading={isContinuing}
+        onClick={() => {
+          setIsContinuing(true)
+          setFailure(null)
+          void onContinue().then(
+            () => setIsContinuing(false),
+            (error: unknown) => {
+              setIsContinuing(false)
+              setFailure(error instanceof Error ? error.message : String(error))
+            },
+          )
+        }}
+      >
+        {t('terminalNode.continueSession')}
+      </Button>
+    </div>
+  )
+}

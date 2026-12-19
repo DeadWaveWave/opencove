@@ -19,8 +19,17 @@ export function mergeNodeNaming(
   ancestor: NodeNaming | null = null,
 ): NodeNaming {
   let source = local
-  if ((latest.titlePinnedByUser === true) !== (local.titlePinnedByUser === true)) {
-    source = latest.titlePinnedByUser === true ? latest : local
+  const latestPinned = latest.titlePinnedByUser === true
+  if (latestPinned !== (local.titlePinnedByUser === true)) {
+    // With an ancestor, the side that changed its pin wins, so clearing a name (an unpin) survives
+    // a merge. Without one, the pin wins: an explicit name is never lost to a derived title.
+    source = ancestor
+      ? (ancestor.titlePinnedByUser === true) === latestPinned
+        ? local
+        : latest
+      : latestPinned
+        ? latest
+        : local
   } else if (ancestor) {
     const latestName = namingTuple(latest)
     source =

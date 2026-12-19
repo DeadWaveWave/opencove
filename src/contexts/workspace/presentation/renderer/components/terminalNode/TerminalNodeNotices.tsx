@@ -1,5 +1,6 @@
 import React, { useState, type JSX } from 'react'
 import type { AgentRecoveryIssue } from '@shared/contracts/dto'
+import { TerminalNodeAgentErrorNotice } from './TerminalNodeAgentLifecycle'
 
 interface TerminalNodeNoticesProps {
   isAgentNode: boolean
@@ -71,7 +72,13 @@ export function TerminalNodeNotices({
 
   return (
     <>
-      {isAgentNode && lastError ? <div className="terminal-node__error">{lastError}</div> : null}
+      {isAgentNode && lastError ? (
+        <TerminalNodeAgentErrorNotice
+          message={lastError}
+          hasStarted={sessionId.trim().length > 0}
+          onRetry={recoveryIssue === null ? onReloadSession : undefined}
+        />
+      ) : null}
       {isAgentNode && recoveryIssue === 'codex_writer_locked' ? (
         <div className="terminal-node__recovery-issue" role="status">
           <span>{t('terminalNode.writerLockRecoveryMessage')}</span>

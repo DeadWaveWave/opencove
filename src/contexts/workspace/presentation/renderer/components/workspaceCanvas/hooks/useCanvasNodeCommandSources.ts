@@ -70,7 +70,10 @@ export function useCanvasNodeCommandsFromSources({
     | 'quickUpdateTaskRequirement'
     | 'updateTaskStatus'
   >
-  roleActions: Pick<Result<typeof useWorkspaceCanvasRoleActions>, 'runRole'>
+  roleActions: Pick<
+    Result<typeof useWorkspaceCanvasRoleActions>,
+    'runRole' | 'restoreRoleDefinition'
+  >
   noteToTask: Pick<Result<typeof useWorkspaceCanvasNoteToTaskConversion>, 'convertNoteToTask'>
   terminalPreparation: Pick<WorkspaceCanvasProps, 'retryNodePreparation' | 'approveNodeFolder'>
 }): CanvasNodeCommands {
@@ -125,6 +128,7 @@ export function useCanvasNodeCommandsFromSources({
     updateRoleInput: nodeStore.updateRoleInput,
     updateRoleProvider: nodeStore.updateRoleProvider,
     runRole: roleActions.runRole,
+    restoreRoleDefinition: roleActions.restoreRoleDefinition,
     runTaskAgent: taskUi.runTaskAgent,
     resumeTaskAgentSession: taskUi.resumeTaskAgentSession,
     removeTaskAgentSessionRecord: taskUi.removeTaskAgentSessionRecord,
