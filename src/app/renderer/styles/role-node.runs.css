@@ -137,3 +137,27 @@
   gap: var(--cove-spacing-1);
   margin-top: 2px;
 }
+
+/* The menu styles every button as a full-width row; the confirm's two are buttons, side by side. */
+.workspace-context-menu .workspace-context-menu__role-confirm-actions > button.cove-button {
+  flex: 1 1 0;
+  width: auto;
+  min-height: 0;
+  justify-content: center;
+  text-align: center;
+  border: 1px solid var(--cove-border-subtle);
+  background: var(--cove-app-background-elevated);
+}
+
+.workspace-context-menu .workspace-context-menu__role-confirm-actions > button.cove-button--danger {
+  border-color: var(--cove-danger-border);
+  background: var(--cove-danger);
+  color: var(--cove-text);
+  font-weight: 600;
+}
+
+.workspace-context-menu
+  .workspace-context-menu__role-confirm-actions
+  > button.cove-button--danger:hover {
+  background: color-mix(in srgb, var(--cove-danger) 88%, var(--cove-text) 12%);
+}
