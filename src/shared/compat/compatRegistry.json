@@ -2,7 +2,7 @@
   "upgradeSupport": {
     "floor": "0.1.0",
     "reviewBy": "0.8.0",
-    "decidedIn": "#968"
+    "decidedIn": "#969"
   },
   "entries": {
     "cli-tree-census-peer": {
@@ -11,7 +11,7 @@
         "until": "0.8.0"
       },
       "reason": "Keeps whoami --tree quota counts and reports an upgrade requirement when a Worker predates the optional includeTree census rows; it must not present missing rows as an empty tree. Renewed when 0.7.0 was prepared: the CLI can still reach a Worker from before 0.5.1, which sends no census rows.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "storage-cove-m0-keys": {
       "kind": "user-data",
@@ -83,7 +83,7 @@
         "until": "0.8.0"
       },
       "reason": "Keeps Claude sessions on the legacy creation and resume path when the Worker or the client does not declare managedClaudeResumeBindingV1, and shows the upgrade notice. Renewed when 0.7.0 was prepared: a Desktop, CLI or Worker from before 0.5.0 can still be paired with a current one.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "managed-claude-bindings-kill-switch": {
       "kind": "kill-switch",
@@ -91,7 +91,7 @@
         "until": "0.8.0"
       },
       "reason": "OPENCOVE_MANAGED_CLAUDE_BINDINGS=0 lets a Worker administrator pause managed Claude restarts and new resume targets. Renewed when 0.7.0 was prepared: it stays the Worker administrator's way to pause managed Claude restarts until it is retired together with managed-claude-worker-support.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "legacy-worker-process-identity": {
       "kind": "peer-version",
@@ -99,7 +99,7 @@
         "until": "0.8.0"
       },
       "reason": "Identity checks for Worker processes whose metadata predates the kernel lease, so a new Worker does not take over a live older one. Renewed when 0.7.0 was prepared: a Worker started by an older version can still be running when the new version starts after an upgrade.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "pty-geometry-legacy-revision": {
       "kind": "peer-version",
@@ -107,7 +107,7 @@
         "until": "0.8.0"
       },
       "reason": "Falls back to numeric geometry revisions when the peer cannot acknowledge operation ids: Desktop and browser clients against older Workers, and Workers against older upstream endpoints. Renewed when 0.7.0 was prepared: Desktop, browser clients and Workers of different versions can still be paired.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "endpoint-runtime-legacy-failure": {
       "kind": "peer-version",
@@ -115,7 +115,7 @@
         "until": "0.8.0"
       },
       "reason": "Recognizes the runtime_legacy bootstrap failure that older managed runtimes report and projects it as an endpoint health state. Renewed when 0.7.0 was prepared: older managed runtimes can still report runtime_legacy.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "remote-persistence-legacy-outcome": {
       "kind": "peer-version",
@@ -123,7 +123,7 @@
         "until": "0.8.0"
       },
       "reason": "Treats write results of remote persistence adapters that predate outcome reporting as legacy, and accepts the legacy \"unknown\" rejection reason. Renewed when 0.7.0 was prepared: remote persistence adapters from before outcome reporting can still be connected.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "control-surface-legacy-validation": {
       "kind": "wire",
@@ -131,7 +131,7 @@
         "until": "0.8.0"
       },
       "reason": "legacyNormalize and defineLegacyOperation reproduce the pre-schema validation errors and raw-key handling for CLI and API callers; the frozen oracles and parity specs prove the schemas agree. Renewed when 0.7.0 was prepared: removing it deletes the legacy normalizers, oracles and parity specs across about a hundred files, which is its own change, not part of a release preparation.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "cli-legacy-input-handling": {
       "kind": "wire",
@@ -139,7 +139,7 @@
         "until": "0.8.0"
       },
       "reason": "The CLI still accepts input of older peers: bare legacy ids in the selector (ids that are not UUIDs), probed for an exact target before a name or prefix is accepted, and turn-end events from a Worker that predates lastEndedTurn (#556), which the agent wait command accepts when the snapshot has no lastEndedTurn. Renewed when 0.7.0 was prepared: bare legacy ids can still be in saved data, and a Worker from before lastEndedTurn can still be reached.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "space-update-legacy-node-move": {
       "kind": "wire",
@@ -147,7 +147,7 @@
         "until": "0.8.0"
       },
       "reason": "Keeps the always-empty movedNodeIds field in Space update results for clients written when boundary updates still moved nodes. Renewed when 0.7.0 was prepared: API clients written against older versions can still read the field.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "ai-naming-temporary-flag": {
       "kind": "kill-switch",
@@ -163,7 +163,7 @@
         "until": "0.8.0"
       },
       "reason": "Codex builds without lifecycle hooks (verified against Codex 0.166.0, which has them) only report turns through the notify bridge, so run-state arbitration keeps a legacy notify path next to hook evidence. Renewed when 0.7.0 was prepared: Codex builds without lifecycle hooks can still be installed.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "agent-legacy-run-state-label": {
       "kind": "wire",
@@ -171,7 +171,7 @@
         "until": "0.8.0"
       },
       "reason": "Agent run state keeps the single legacy `state` label next to the structured run state for existing UI and API consumers; it never feeds decisions. Renewed when 0.7.0 was prepared: the UI and API consumers that read the label have not yet moved to the structured run state.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "pi-agent-settled-fallback": {
       "kind": "third-party",
@@ -179,7 +179,7 @@
         "until": "0.8.0"
       },
       "reason": "Pi releases without the agent_settled event (verified against Pi 0.80.7, which emits it) need an idle check after agent_end, which the generated Pi status extension carries as its agent_end handler. Renewed when 0.7.0 was prepared: Pi releases without the agent_settled event can still be installed.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "opencode-tui-legacy-theme": {
       "kind": "third-party",
@@ -187,7 +187,7 @@
         "until": "0.8.0"
       },
       "reason": "Answers OpenCode color queries and theme-mode reports from terminal.options.theme and a legacy report key while no applied appearance exists; the bridge is verified against OpenCode 1.3.13. Renewed when 0.7.0 was prepared: OpenCode releases that rely on the legacy report key can still be installed.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "github-pull-requests-legacy-resolve": {
       "kind": "wire",
@@ -195,7 +195,7 @@
         "until": "0.8.0"
       },
       "reason": "Resolves pull requests through the pre-mount integration.github.resolvePullRequests API for branches of Spaces that carry no mount id. Renewed when 0.7.0 was prepared: Spaces saved without a mount id can still exist.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "terminal-profile-legacy-runtime-kind": {
       "kind": "third-party",
@@ -203,7 +203,7 @@
         "until": "0.8.0"
       },
       "reason": "Infers the runtime kind (WSL, Windows or POSIX) from the shell path for profiles saved without one; wsl.exe is the Windows WSL launcher that decides the WSL case. Renewed when 0.7.0 was prepared: terminal profiles saved without a runtime kind can still exist.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "agent-exit-renderer-writer": {
       "kind": "peer-version",
@@ -211,7 +211,7 @@
         "until": "0.8.0"
       },
       "reason": "Desktop can reuse an older Worker that does not record agent exits; the renderer writes exit fields only when the connected Worker lacks features.agentExitObservationV1. Renewed when 0.7.0 was prepared: Desktop can still reuse a Worker from before 0.5.3.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "terminal-geometry-renderer-writer": {
       "kind": "peer-version",
@@ -219,7 +219,7 @@
         "until": "0.8.0"
       },
       "reason": "Desktop can reuse an older Worker that does not record committed terminal geometry; the renderer writes terminalGeometry only when the connected Worker lacks features.terminalGeometryObservationV1. Renewed when 0.7.0 was prepared: Desktop can still reuse a Worker from before 0.6.0.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "terminal-scrollback-renderer-writer": {
       "kind": "peer-version",
@@ -227,7 +227,7 @@
         "until": "0.8.0"
       },
       "reason": "Desktop can reuse an older Worker that reserves recovery records only on renderer saves; the renderer uploads terminal scrollback only when the connected Worker lacks features.terminalScrollbackCheckpointV1. Renewed when 0.7.0 was prepared: Desktop can still reuse a Worker from before 0.6.0.",
-      "decidedIn": "#968"
+      "decidedIn": "#969"
     },
     "approved-roots-folded-spelling": {
       "kind": "user-data",
