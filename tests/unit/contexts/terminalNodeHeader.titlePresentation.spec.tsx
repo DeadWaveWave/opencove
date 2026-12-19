@@ -17,8 +17,9 @@ describe('TerminalNodeHeader agent title presentation', () => {
     )
 
     const display = screen.getByTestId('terminal-node-title-display')
-    expect(display).toHaveTextContent('New session')
-    expect(display).toHaveTextContent('gpt-5.2-codex')
+    expect(display).toHaveTextContent(/^New session$/)
+    // The model sits beside the status, outside the title text.
+    expect(screen.getByText('gpt-5.2-codex')).toHaveClass('terminal-node__title-model')
 
     fireEvent.click(display)
     expect(screen.getByTestId('terminal-node-inline-title-input')).toHaveValue('')

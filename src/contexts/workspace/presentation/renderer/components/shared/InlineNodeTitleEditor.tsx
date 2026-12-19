@@ -26,8 +26,6 @@ export interface InlineNodeTitleEditorProps {
   inputTestId: string
   prefix?: string | null
   spellCheck?: boolean
-  /** Shown after the title text (not part of the editable value), e.g. a model name or a marker. */
-  adornment?: ReactNode
   /** Shown under the field while renaming. */
   editHint?: ReactNode
   onCommit: (value: string) => void
@@ -49,7 +47,6 @@ export function InlineNodeTitleEditor({
   inputTestId,
   prefix = null,
   spellCheck = false,
-  adornment = null,
   editHint = null,
   onCommit,
 }: InlineNodeTitleEditorProps): JSX.Element {
@@ -266,7 +263,6 @@ export function InlineNodeTitleEditor({
             </span>
           ) : null}
           <span className="node-title-editor__display-text">{displayText}</span>
-          {adornment}
         </span>
       )}
     </span>

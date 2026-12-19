@@ -488,7 +488,7 @@
 .terminal-node__title-model {
   flex: 0 1 auto;
   min-width: 0;
-  margin-left: var(--cove-spacing-2);
+  max-width: 140px;
   overflow: hidden;
   color: var(--cove-text-faint);
   text-overflow: ellipsis;
@@ -499,7 +499,6 @@
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  margin-left: var(--cove-spacing-1);
   color: var(--cove-text-faint);
 }
 
@@ -514,10 +513,6 @@
 
 .terminal-node__title--fresh .node-title-editor__display-text {
   animation: terminal-node-title-fresh 1.6s ease-out;
-}
-
-.terminal-node__title--fresh .terminal-node__title-marker--auto {
-  color: var(--cove-accent-text);
 }
 
 @keyframes terminal-node-title-fresh {

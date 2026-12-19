@@ -132,7 +132,8 @@ function WorkspaceCanvasTerminalNodeTypeComponent({
         documentNavigation?.openFileLink(id, request) ?? Promise.resolve(false)
       }
       title={resolvedTitle}
-      titlePresentation={resolveAgentTitlePresentation(data)}
+      // A window linked to a task shows the task's title: no session title states apply.
+      titlePresentation={linkedTaskTitle ? null : resolveAgentTitlePresentation(data)}
       kind={data.kind}
       isAgentPresentation={isAgentTreated}
       labelColor={labelColor}

@@ -312,10 +312,11 @@ export function TerminalNodeFrame({
             >
               {overlay}
             </TerminalNodeNotices>
+            {/* In the stack, not over the transcript's end: the shell below stays usable. */}
+            {showsAgentEndedBar && onReloadSession ? (
+              <TerminalNodeAgentEndedBar onContinue={onReloadSession} />
+            ) : null}
           </div>
-          {showsAgentEndedBar && onReloadSession ? (
-            <TerminalNodeAgentEndedBar onContinue={onReloadSession} />
-          ) : null}
           {lastSwitch && onSwitchSession ? (
             <TerminalNodeSessionSwitchToast
               key={`${lastSwitch.target.sessionId}:${lastSwitch.target.cwd}`}

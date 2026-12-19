@@ -168,7 +168,8 @@
 .terminal-node__session-switch-toast {
   position: absolute;
   left: 12px;
-  right: 12px;
+  /* Clear of the scrollbar gutter, like the ended bar. */
+  right: var(--cove-spacing-5);
   bottom: 12px;
   display: flex;
   align-items: center;

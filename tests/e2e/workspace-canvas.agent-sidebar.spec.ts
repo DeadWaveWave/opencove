@@ -66,9 +66,7 @@ test.describe('Workspace Canvas - Agent Sidebar', () => {
 
       await agentItem.click()
 
-      const agentNodes = window
-        .locator('.terminal-node')
-        .filter({ has: window.locator('.terminal-node__title', { hasText: 'codex' }) })
+      const agentNodes = window.locator('.terminal-node--agent')
       const agentNode = agentNodes.first()
 
       await expect(agentNode).toBeVisible()

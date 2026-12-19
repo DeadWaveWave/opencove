@@ -175,7 +175,6 @@ export function TerminalNodeHeader({
             }
             classNamePrefix="terminal-node"
             className={isAutoTitleFresh ? 'terminal-node__title--fresh' : undefined}
-            adornment={titleAdornment}
             editHint={isAgentNode && titlePresentation ? t('terminalNode.titleEditHint') : null}
             displayTestId="terminal-node-title-display"
             inputTestId="terminal-node-inline-title-input"
@@ -191,6 +190,8 @@ export function TerminalNodeHeader({
       status={
         directoryMismatch || isAgentNode ? (
           <div className="terminal-node__header-badges nodrag">
+            {/* Beside the status, not in the title: the title stays the window's identity text. */}
+            {titleAdornment}
             {directoryMismatch ? (
               <span
                 className="terminal-node__badge terminal-node__badge--warning"

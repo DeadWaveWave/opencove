@@ -225,13 +225,15 @@ test.describe('Workspace Canvas - Sidebar Workspaces', () => {
       await expect(agentA).toHaveCount(0)
       await agentB.click()
       await expect(projectB).toHaveAttribute('aria-current', 'page')
-      await expect(window.locator('.terminal-node__title').first()).toContainText('claude')
+      await expect(window.locator('.terminal-node__header').first()).toContainText(
+        'claude-opus-4-6',
+      )
 
       await projectA.click()
       await expect(agentA).toBeVisible()
       await agentA.click()
       await expect(projectA).toHaveAttribute('aria-current', 'page')
-      await expect(window.locator('.terminal-node__title').first()).toContainText('codex')
+      await expect(window.locator('.terminal-node__header').first()).toContainText('gpt-5.2-codex')
     } finally {
       await electronApp.close()
     }
