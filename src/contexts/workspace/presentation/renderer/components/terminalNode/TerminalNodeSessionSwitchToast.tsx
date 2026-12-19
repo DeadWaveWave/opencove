@@ -1,4 +1,5 @@
 import { useEffect, useState, type JSX } from 'react'
+import { Button } from '@app/renderer/components/ui/Button'
 import { CheckIcon } from '@app/renderer/components/ui/pixelIcons'
 import { useTranslation } from '@app/renderer/i18n'
 import type { AgentSessionSummary } from '@shared/contracts/dto'
@@ -44,17 +45,18 @@ export function TerminalNodeSessionSwitchToast({
       data-testid="terminal-node-session-switch-toast"
     >
       <CheckIcon className="terminal-node__session-switch-toast-icon" />
-      <span className="terminal-node__session-switch-toast-text" title={title}>
+      <span className="terminal-node__session-switch-toast-text">
         {failure
           ? t('terminalNodeHeader.sessionSwitchFailed', { message: failure })
           : t('terminalNodeHeader.sessionSwitched', { title })}
       </span>
       {previous ? (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           className="terminal-node__session-switch-toast-action"
           data-testid="terminal-node-session-switch-undo"
-          disabled={isUndoing}
+          loading={isUndoing}
           onClick={() => {
             setIsUndoing(true)
             setFailure(null)
@@ -65,7 +67,7 @@ export function TerminalNodeSessionSwitchToast({
           }}
         >
           {t('terminalNodeHeader.sessionSwitchUndo')}
-        </button>
+        </Button>
       ) : null}
     </div>
   )

@@ -528,7 +528,6 @@
     "src/contexts/workspace/presentation/renderer/components/DocumentNode.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/NoteNode.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/PluginUnavailableNode.tsx": 1,
-    "src/contexts/workspace/presentation/renderer/components/terminalNode/TerminalNodeAgentSessionActions.tsx": 1,
     "src/contexts/workspace/presentation/renderer/components/terminalNode/useTerminalRuntimeSession.ts": 1,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/useCollapsedTerminalActivity.ts": 1,
     "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/helpers.ts": 1,
