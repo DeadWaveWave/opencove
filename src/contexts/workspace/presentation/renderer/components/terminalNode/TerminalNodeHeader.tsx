@@ -1,9 +1,10 @@
 import { agentAttentionLabelKey } from '../../utils/agentAttentionLabel'
-import { useCallback, useState, type JSX, type PointerEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type JSX, type PointerEvent } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import type { AgentSessionSummary } from '@shared/contracts/dto'
-import { CopyIcon } from '@app/renderer/components/ui/pixelIcons'
+import { CopyIcon, PinIcon, SparklesIcon } from '@app/renderer/components/ui/pixelIcons'
+import type { AgentTitlePresentation } from '../../utils/agentTitle'
 import { PixelSpinner } from '@app/renderer/components/ui/PixelSpinner'
 import type { AgentRuntimeStatus, WorkspaceNodeKind } from '../../types'
 import type { LabelColor } from '@shared/types/labelColor'
@@ -12,6 +13,7 @@ import {
   type AgentSessionSwitchedEvent,
 } from './TerminalNodeAgentSessionActions'
 import { StatusPill } from '@app/renderer/components/ui/StatusPill'
+import { Tooltip } from '@app/renderer/components/ui/Tooltip'
 import { getStatusPillTone } from './status'
 import { InlineNodeTitleEditor } from '../shared/InlineNodeTitleEditor'
 import { NodeKindIcon } from '../shared/NodeKindIcon'
@@ -20,6 +22,7 @@ import { WindowHeader } from '../shared/WindowHeader'
 interface TerminalNodeHeaderProps {
   title: string
   fixedTitlePrefix?: string | null
+  titlePresentation?: AgentTitlePresentation | null
   kind: WorkspaceNodeKind
   agentProvider?: AgentProvider | null
   status: AgentRuntimeStatus | null
@@ -43,6 +46,7 @@ interface TerminalNodeHeaderProps {
 export function TerminalNodeHeader({
   title,
   fixedTitlePrefix = null,
+  titlePresentation = null,
   kind,
   agentProvider = null,
   status,
@@ -68,7 +72,45 @@ export function TerminalNodeHeader({
   const isTitleEditable =
     (kind === 'terminal' || kind === 'agent') && typeof onTitleCommit === 'function'
   const isAgentNode = kind === 'agent'
-  const editableTitle = extractEditableTitle(title, fixedTitlePrefix)
+  const editableTitle =
+    titlePresentation?.kind === 'placeholder' ? '' : extractEditableTitle(title, fixedTitlePrefix)
+  const isAutoTitleFresh = useAutoTitleFreshness(
+    titlePresentation?.kind === 'auto' ? editableTitle : null,
+  )
+  const titleAdornment = (() => {
+    switch (titlePresentation?.kind) {
+      case 'placeholder':
+        return titlePresentation.model ? (
+          <span className="terminal-node__title-model">{titlePresentation.model}</span>
+        ) : null
+      case 'auto':
+        return (
+          <Tooltip content={t('terminalNode.autoTitleHint')}>
+            <span
+              className="terminal-node__title-marker terminal-node__title-marker--auto"
+              data-testid="terminal-node-title-auto-marker"
+              aria-label={t('terminalNode.autoTitleHint')}
+            >
+              <SparklesIcon aria-hidden="true" />
+            </span>
+          </Tooltip>
+        )
+      case 'pinned':
+        return (
+          <Tooltip content={t('terminalNode.pinnedTitleHint')}>
+            <span
+              className="terminal-node__title-marker terminal-node__title-marker--pinned"
+              data-testid="terminal-node-title-pinned-marker"
+              aria-label={t('terminalNode.pinnedTitleHint')}
+            >
+              <PinIcon aria-hidden="true" />
+            </span>
+          </Tooltip>
+        )
+      default:
+        return null
+    }
+  })()
   const shouldRenderCopyLastMessageButton =
     isAgentNode &&
     (status === 'standby' || status === 'running') &&
@@ -123,9 +165,18 @@ export function TerminalNodeHeader({
         isTitleEditable ? (
           <InlineNodeTitleEditor
             value={editableTitle}
-            placeholder={t('terminalNode.untitledTitle')}
-            ariaLabel={t('terminalNode.titleInputLabel')}
+            placeholder={
+              isAgentNode ? t('terminalNode.newSessionTitle') : t('terminalNode.untitledTitle')
+            }
+            ariaLabel={
+              isAgentNode
+                ? t('terminalNode.agentTitleInputLabel')
+                : t('terminalNode.titleInputLabel')
+            }
             classNamePrefix="terminal-node"
+            className={isAutoTitleFresh ? 'terminal-node__title--fresh' : undefined}
+            adornment={titleAdornment}
+            editHint={isAgentNode && titlePresentation ? t('terminalNode.titleEditHint') : null}
             displayTestId="terminal-node-title-display"
             inputTestId="terminal-node-inline-title-input"
             prefix={fixedTitlePrefix}
@@ -245,4 +296,30 @@ function extractEditableTitle(title: string, fixedTitlePrefix: string | null): s
 
 function combineEditableTitle(title: string, fixedTitlePrefix: string | null): string {
   return fixedTitlePrefix ? `${fixedTitlePrefix}${title}` : title
+}
+
+const AUTO_TITLE_FRESH_MS = 1600
+
+/** True for a moment after an automatic title changes in place, so the change is noticed. */
+function useAutoTitleFreshness(autoTitle: string | null): boolean {
+  const previousRef = useRef(autoTitle)
+  const [isFresh, setIsFresh] = useState(false)
+
+  useEffect(() => {
+    const previous = previousRef.current
+    previousRef.current = autoTitle
+    if (autoTitle === null || previous === autoTitle) {
+      return
+    }
+
+    setIsFresh(true)
+    const timer = window.setTimeout(() => {
+      setIsFresh(false)
+    }, AUTO_TITLE_FRESH_MS)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [autoTitle])
+
+  return isFresh
 }

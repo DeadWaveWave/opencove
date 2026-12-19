@@ -380,6 +380,12 @@ export const en = {
   websiteNode: enWebsiteNode,
   terminalNode: {
     untitledTitle: 'Untitled terminal',
+    newSessionTitle: 'New session',
+    agentTitleInputLabel: 'Session title',
+    autoTitleHint: 'Named by the agent session. Click to rename.',
+    pinnedTitleHint:
+      'Named by you; the agent will not rename it. Clear the name to go back to the automatic title.',
+    titleEditHint: 'Clear to restore the automatic title · ↵ save · Esc cancel',
     titleInputLabel: 'Terminal title',
     resizeWidth: 'Resize terminal width',
     resizeHeight: 'Resize terminal height',

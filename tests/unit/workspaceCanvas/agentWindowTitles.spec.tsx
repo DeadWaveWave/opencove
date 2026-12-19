@@ -213,7 +213,41 @@ it('keeps literal names intact during UI edits and treats marker-only sync as a 
     data: nodeData({ title: 'codex · Reviewer', titlePinnedByUser: true }),
   }
   const literal = { ...legacy, data: { ...legacy.data, titleIsLiteral: true } }
-  expect(resolveRenamedWorkspaceNodeTitle(legacy, 'Lead')).toBe('codex · Lead')
-  expect(resolveRenamedWorkspaceNodeTitle(literal, 'codex · Lead')).toBe('codex · Lead')
+  expect(resolveRenamedWorkspaceNodeTitle(legacy, 'Lead')).toEqual({
+    title: 'codex · Lead',
+    pinned: true,
+  })
+  expect(resolveRenamedWorkspaceNodeTitle(literal, 'codex · Lead')).toEqual({
+    title: 'codex · Lead',
+    pinned: true,
+  })
   expect(isNodeEquivalent(literal, legacy)).toBe(false)
+})
+
+it('clears an agent name back to the launch title, unpinned, so the session title returns', async () => {
+  const { resolveRenamedWorkspaceNodeTitle } =
+    await import('@contexts/workspace/presentation/renderer/components/workspaceCanvas/hooks/useNodesStore.title')
+  const { resolveAgentTitlePresentation } =
+    await import('@contexts/workspace/presentation/renderer/utils/agentTitle')
+  const base = nodeData({ title: 'Codex · My name', titlePinnedByUser: true })
+  const named = {
+    id: 'agent',
+    type: 'terminalNode',
+    position: { x: 0, y: 0 },
+    data: { ...base, agent: { ...base.agent!, effectiveModel: 'gpt-5.2-codex', taskId: null } },
+  }
+
+  const cleared = resolveRenamedWorkspaceNodeTitle(named, '')
+  expect(cleared).toEqual({ title: 'codex · gpt-5.2-codex', pinned: false })
+  expect(
+    resolveAgentTitlePresentation({
+      ...named.data,
+      title: cleared.title,
+      titlePinnedByUser: cleared.pinned,
+    }),
+  ).toEqual({ kind: 'placeholder', model: 'gpt-5.2-codex' })
+  expect(resolveAgentTitlePresentation(named.data)).toEqual({ kind: 'pinned' })
+  expect(
+    resolveAgentTitlePresentation({ ...named.data, title: 'Review API', titlePinnedByUser: false }),
+  ).toEqual({ kind: 'auto' })
 })

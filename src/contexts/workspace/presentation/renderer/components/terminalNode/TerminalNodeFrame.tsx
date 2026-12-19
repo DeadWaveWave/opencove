@@ -11,6 +11,7 @@ import type {
   TerminalSessionStateSource,
 } from '@shared/contracts/dto'
 import { TerminalNodeHeader } from './TerminalNodeHeader'
+import type { AgentTitlePresentation } from '../../utils/agentTitle'
 import { TerminalNodeSessionSwitchToast } from './TerminalNodeSessionSwitchToast'
 import type { AgentSessionSwitchedEvent } from './TerminalNodeAgentSessionActions'
 import { WindowPlate } from '../shared/WindowPlate'
@@ -34,6 +35,7 @@ interface TerminalNodeFrameProps {
   overlay?: React.ReactNode
   title: string
   fixedTitlePrefix?: string | null
+  titlePresentation?: AgentTitlePresentation | null
   kind: WorkspaceNodeKind
   agentProvider?: AgentProvider | null
   labelColor?: LabelColor | null
@@ -96,6 +98,7 @@ export function TerminalNodeFrame({
   overlay,
   title,
   fixedTitlePrefix,
+  titlePresentation = null,
   kind,
   agentProvider,
   labelColor,
@@ -249,6 +252,7 @@ export function TerminalNodeFrame({
       <TerminalNodeHeader
         title={title}
         fixedTitlePrefix={fixedTitlePrefix}
+        titlePresentation={titlePresentation}
         kind={kind}
         agentProvider={agentProvider}
         status={status}

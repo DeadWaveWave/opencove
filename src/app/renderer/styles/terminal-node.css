@@ -483,3 +483,55 @@
     transform: scale(1);
   }
 }
+
+/* Agent title states: the model beside "New session", and a marker for auto or user-set names. */
+.terminal-node__title-model {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: var(--cove-spacing-2);
+  overflow: hidden;
+  color: var(--cove-text-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.terminal-node__title-marker {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  margin-left: var(--cove-spacing-1);
+  color: var(--cove-text-faint);
+}
+
+.terminal-node__title-marker svg {
+  width: 10px;
+  height: 10px;
+}
+
+.terminal-node__title-marker--pinned {
+  color: var(--cove-text-muted);
+}
+
+.terminal-node__title--fresh .node-title-editor__display-text {
+  animation: terminal-node-title-fresh 1.6s ease-out;
+}
+
+.terminal-node__title--fresh .terminal-node__title-marker--auto {
+  color: var(--cove-accent-text);
+}
+
+@keyframes terminal-node-title-fresh {
+  0% {
+    background: color-mix(in srgb, var(--cove-accent-text) 22%, transparent);
+  }
+
+  100% {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .terminal-node__title--fresh .node-title-editor__display-text {
+    animation: none;
+  }
+}

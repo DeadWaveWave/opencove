@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { JSX, MouseEvent, PointerEvent } from 'react'
+import type { JSX, MouseEvent, PointerEvent, ReactNode } from 'react'
 
 /** A press on a title that moves its window, held this long, is a grab: let go, it renames nothing. */
 const TITLE_HOLD_MS = 400
@@ -19,11 +19,17 @@ export interface InlineNodeTitleEditorProps {
   placeholder: string
   ariaLabel: string
   classNamePrefix: string
+  /** Extra classes on the root, e.g. a transient highlight. */
+  className?: string
   rootTestId?: string
   displayTestId: string
   inputTestId: string
   prefix?: string | null
   spellCheck?: boolean
+  /** Shown after the title text (not part of the editable value), e.g. a model name or a marker. */
+  adornment?: ReactNode
+  /** Shown under the field while renaming. */
+  editHint?: ReactNode
   onCommit: (value: string) => void
 }
 
@@ -37,11 +43,14 @@ export function InlineNodeTitleEditor({
   placeholder,
   ariaLabel,
   classNamePrefix,
+  className,
   rootTestId,
   displayTestId,
   inputTestId,
   prefix = null,
   spellCheck = false,
+  adornment = null,
+  editHint = null,
   onCommit,
 }: InlineNodeTitleEditorProps): JSX.Element {
   const inputRef = useRef<HTMLInputElement | null>(null)
@@ -177,6 +186,7 @@ export function InlineNodeTitleEditor({
     'node-title-editor',
     `${classNamePrefix}__title`,
     isEditing ? 'node-title-editor--editing' : 'node-title-editor--display',
+    className,
   ]
     .filter(Boolean)
     .join(' ')
@@ -237,6 +247,7 @@ export function InlineNodeTitleEditor({
               }}
             />
           </span>
+          {editHint ? <span className="node-title-editor__hint">{editHint}</span> : null}
         </span>
       ) : (
         <span
@@ -255,6 +266,7 @@ export function InlineNodeTitleEditor({
             </span>
           ) : null}
           <span className="node-title-editor__display-text">{displayText}</span>
+          {adornment}
         </span>
       )}
     </span>

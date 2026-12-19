@@ -8,7 +8,11 @@ import { useScrollbackStore } from '../../store/useScrollbackStore'
 import type { TerminalNodeData } from '../../types'
 import { isResumeSessionBindingVerified } from '../../utils/agentResumeBinding'
 import { resolveAgentPresentation } from '../../utils/agentPresentation'
-import { findLinkedTaskTitleForAgent, resolveAgentDisplayLabel } from '../../utils/agentTitle'
+import {
+  findLinkedTaskTitleForAgent,
+  resolveAgentDisplayLabel,
+  resolveAgentTitlePresentation,
+} from '../../utils/agentTitle'
 import { readNodePositionFromStoreState } from './nodePosition'
 import { useCanvasNodeCommands } from './nodeTypes.context'
 
@@ -128,6 +132,7 @@ function WorkspaceCanvasTerminalNodeTypeComponent({
         documentNavigation?.openFileLink(id, request) ?? Promise.resolve(false)
       }
       title={resolvedTitle}
+      titlePresentation={resolveAgentTitlePresentation(data)}
       kind={data.kind}
       isAgentPresentation={isAgentTreated}
       labelColor={labelColor}

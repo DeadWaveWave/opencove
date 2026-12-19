@@ -4,12 +4,12 @@
   display: flex;
   align-items: center;
   color: var(--cove-text);
-  font-size: calc(12px * var(--cove-ui-font-scale));
+  font-size: var(--cove-font-size-secondary);
   line-height: 1.2;
 }
 
 .node-title-editor[class*='terminal-node__title'] .node-title-editor__prefix {
-  font-size: calc(12px * var(--cove-ui-font-scale));
+  font-size: var(--cove-font-size-secondary);
 }
 
 /*
@@ -114,4 +114,17 @@
 .node-title-editor__input:focus {
   outline: none;
   box-shadow: none;
+}
+
+/* Renaming says what the field does, at the end of the field: the header is one line. */
+.node-title-editor__hint {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: var(--cove-spacing-2);
+  overflow: hidden;
+  color: var(--cove-text-faint);
+  font-size: var(--cove-font-size-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
 }

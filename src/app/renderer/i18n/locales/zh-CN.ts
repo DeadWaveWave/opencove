@@ -373,6 +373,11 @@ export const zhCN = {
   websiteNode: zhCNWebsiteNode,
   terminalNode: {
     untitledTitle: '未命名终端',
+    newSessionTitle: '新会话',
+    agentTitleInputLabel: '会话标题',
+    autoTitleHint: '自动标题，来自 Agent 会话。点击可改名。',
+    pinnedTitleHint: '你起的名字，Agent 不会再改。清空名字即可恢复自动标题。',
+    titleEditHint: '清空即恢复自动标题 · ↵ 保存 · Esc 取消',
     titleInputLabel: '终端标题',
     resizeWidth: '调整终端宽度',
     resizeHeight: '调整终端高度',

@@ -258,9 +258,12 @@ export function useWorkspaceCanvasNodesStore({
               return node
             }
 
-            const nextTitle = resolveRenamedWorkspaceNodeTitle(node, normalizedTitle)
+            const { title: nextTitle, pinned: nextPinned } = resolveRenamedWorkspaceNodeTitle(
+              node,
+              normalizedTitle,
+            )
             const isPinned = node.data.titlePinnedByUser === true
-            if (node.data.title === nextTitle && isPinned) {
+            if (node.data.title === nextTitle && isPinned === nextPinned) {
               return node
             }
 
@@ -270,7 +273,7 @@ export function useWorkspaceCanvasNodesStore({
               data: {
                 ...node.data,
                 title: nextTitle,
-                titlePinnedByUser: true,
+                titlePinnedByUser: nextPinned,
               },
             }
           })
