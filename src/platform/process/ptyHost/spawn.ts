@@ -4,6 +4,7 @@ import type { PtyHostProcess } from './processTypes'
 import type { PtyHostExitEvidence } from './hostExitEvidence'
 import { PtyHostHandshakeError } from './supervisorSupport'
 import { resolvePtyHostSpawnEnv } from './spawnEnv'
+import { systemErrorFields } from '../../../shared/errors/systemErrorFields'
 import type { PtyHostSpawnOptions } from './spawnOptions'
 import type { PtyHostSpawnRequest, PtyHostResponseMessage } from './protocol'
 
@@ -61,8 +62,11 @@ export async function spawnHostSession(
       const response = await responsePromise
       if (!response.ok) {
         refused = true
-        throw new Error(
-          `[pty-host] spawn failed: ${response.error.name ?? 'Error'}: ${response.error.message}`,
+        throw Object.assign(
+          new Error(
+            `[pty-host] spawn failed: ${response.error.name ?? 'Error'}: ${response.error.message}`,
+          ),
+          systemErrorFields(response.error),
         )
       }
       if (response.requestType !== 'spawn') {
