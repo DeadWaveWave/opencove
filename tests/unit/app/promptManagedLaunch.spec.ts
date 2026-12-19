@@ -30,7 +30,12 @@ it.each(['codex', 'claude-code'] as const)(
   '%s plain shell -> shim -> Stop remains unsupported, including confirmed shell-only foreground',
   async provider => {
     const engine = new FakeTerminalProcessEngine()
-    const pty = createHeadlessPtyRuntime({ processEngine: engine })
+    const pty = createHeadlessPtyRuntime({
+      processEngine: engine,
+      sessionObservation: (
+        await import('../../../src/app/main/terminal/ptyRuntimePorts')
+      ).createPtyRuntimeSessionObservation(),
+    })
     const hub = new PtyStreamHub({ ptyRuntime: pty, replayWindowMaxBytes: 64000 })
     const invocations = new TerminalAgentInvocationRegistry()
     const dispose = [
@@ -126,7 +131,12 @@ it.each(['codex', 'claude-code'] as const)(
   '%s managed PTY metadata allows lifecycle admission and cannot be inferred from hooks alone',
   async provider => {
     const engine = new FakeTerminalProcessEngine()
-    const pty = createHeadlessPtyRuntime({ processEngine: engine })
+    const pty = createHeadlessPtyRuntime({
+      processEngine: engine,
+      sessionObservation: (
+        await import('../../../src/app/main/terminal/ptyRuntimePorts')
+      ).createPtyRuntimeSessionObservation(),
+    })
     const hub = new PtyStreamHub({ ptyRuntime: pty, replayWindowMaxBytes: 64000 })
     const stop = pty.onMetadata(e => hub.registerSessionAgentMetadata(e))
     try {

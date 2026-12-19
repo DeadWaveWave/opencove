@@ -108,6 +108,7 @@ describe('registerIpcHandlers', () => {
         getAgentTitleCacheStore = options.getAgentSessionTitleCacheStore
         return {}
       },
+      createAgentSessionObservation: () => ({}),
     }))
     vi.doMock('../../../src/contexts/agent/infrastructure/cli/AgentSessionTitleCacheStore', () => ({
       createAgentSessionTitleCacheStore,
@@ -162,7 +163,7 @@ describe('registerIpcHandlers', () => {
     const disposable = registerIpcHandlers()
 
     expect(createMainTerminalProcessEngine).toHaveBeenCalledTimes(1)
-    expect(createPtyRuntime).toHaveBeenCalledWith({ processEngine })
+    expect(createPtyRuntime).toHaveBeenCalledWith(expect.objectContaining({ processEngine }))
 
     await expect(getStore?.()).rejects.toThrow('database locked')
     await expect(getStore?.()).resolves.toBe(store)
