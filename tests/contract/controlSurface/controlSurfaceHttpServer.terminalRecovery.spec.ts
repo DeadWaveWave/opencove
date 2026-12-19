@@ -329,7 +329,10 @@ describeWithElectronNativeModules('Control Surface terminal recovery durability'
          * Spawns a session no node names yet, lets `during` run (output, exit), then commits a state
          * that binds it to a terminal node, as a client's save does.
          */
-        const spawnThenCommit = async (during: (sessionId: string) => void) => {
+        const spawnThenCommit = async (
+          during: (sessionId: string) => void,
+          beforeCommit?: (nodeId: string) => Promise<void>,
+        ) => {
           const spawned = await invoke(baseUrl, 'scrollback-owner-token', {
             kind: 'command',
             id: 'session.spawnTerminal',
@@ -377,6 +380,7 @@ describeWithElectronNativeModules('Control Surface terminal recovery durability'
               id: 'sync.writeState',
               payload: { state: next, ...extra },
             })
+          await beforeCommit?.(nodeId)
           const committed = await commit(bound, { baseRevision: revision })
           expect(committed.status, JSON.stringify(committed.data)).toBe(200)
           return nodeId
@@ -471,6 +475,32 @@ describeWithElectronNativeModules('Control Surface terminal recovery durability'
 
           const restored = await readScrollbackAfterRestart(worker, nodeId)
           expect(restored).toContain('FINAL_FRAME_BEFORE_COMMIT')
+        } finally {
+          await worker.cleanup()
+        }
+      })
+
+      it('does not duplicate output that an older renderer uploaded before the first reservation (#924)', async () => {
+        const worker = await startWorker()
+        try {
+          const nodeId = await worker.spawnThenCommit(
+            sessionId => {
+              worker.emitData(sessionId, 'EARLY_UPLOAD_MARKER\r\n')
+            },
+            async nodeIdToUpload => {
+              // A renderer from before #919 uploads its buffer before its first save lands.
+              const upload = await invoke(worker.baseUrl, 'scrollback-owner-token', {
+                kind: 'command',
+                id: 'sync.writeNodeScrollback',
+                payload: { nodeId: nodeIdToUpload, scrollback: 'EARLY_UPLOAD_MARKER\r\n' },
+              })
+              expect(upload.status).toBe(200)
+            },
+          )
+          await waitForRecord(worker, nodeId)
+
+          const restored = await readScrollbackAfterRestart(worker, nodeId)
+          expect((restored ?? '').split('EARLY_UPLOAD_MARKER').length - 1).toBe(1)
         } finally {
           await worker.cleanup()
         }

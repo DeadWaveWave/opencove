@@ -339,6 +339,47 @@ describe('TerminalRecoveryBindingCoordinator', () => {
     owner.dispose()
   })
 
+  it('retires a dirty binding of a deleted node without failing the pass (#934)', async () => {
+    const { coordinator, owner, persistence, presentation } = createHarness()
+    const other = (sessionId: string): TerminalRecoveryBindingCandidate => ({
+      ...candidate(sessionId),
+      nodeId: 'node-2',
+    })
+    await coordinator.reconcile([candidate('session-1'), other('session-2')])
+    presentation.write('session-1', 'unsaved-output')
+    owner.noteOutput({ sessionId: 'session-1', data: 'unsaved-output' })
+    // node-1's row is gone: its commit answers as the SQLite repository does for a deleted node.
+    vi.spyOn(persistence, 'commit').mockResolvedValueOnce({ ok: false, reason: 'invalid_node' })
+
+    const pass = await coordinator.reconcile([other('session-3')])
+
+    expect(pass.removed).toEqual([{ nodeId: 'node-1', sessionId: 'session-1' }])
+    expect(pass.aligned).toEqual([
+      expect.objectContaining({ nodeId: 'node-2', sessionId: 'session-3', changed: true }),
+    ])
+    expect(owner.noteOutput({ sessionId: 'session-1', data: 'late' })).toBe(false)
+    // The entry is gone: a later pass does not retire node-1 again.
+    const retire = vi.spyOn(owner, 'retireSession')
+    await expect(coordinator.reconcile([other('session-3')])).resolves.toMatchObject({
+      removed: [],
+    })
+    expect(retire).not.toHaveBeenCalled()
+    owner.dispose()
+  })
+
+  it('still fails the pass when a retirement flush fails for another reason', async () => {
+    const { coordinator, owner, persistence, presentation } = createHarness()
+    await coordinator.reconcile([candidate('session-1')])
+    presentation.write('session-1', 'unsaved-output')
+    owner.noteOutput({ sessionId: 'session-1', data: 'unsaved-output' })
+    vi.spyOn(persistence, 'commit').mockRejectedValueOnce(new Error('disk full'))
+
+    await expect(coordinator.reconcile([])).rejects.toThrow(
+      'Terminal recovery retire failed for node-1: commit_failed',
+    )
+    owner.dispose()
+  })
+
   it('serializes concurrent reconcile calls so generation cannot race', async () => {
     const { coordinator, owner, persistence } = createHarness()
     const firstRead = deferred()
