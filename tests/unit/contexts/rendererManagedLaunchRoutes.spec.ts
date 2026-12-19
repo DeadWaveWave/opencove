@@ -5,6 +5,7 @@ import { launchWorkspaceAgentSession } from '../../../src/contexts/workspace/pre
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import { toShellWorkspaceState } from '../../../src/app/renderer/shell/hooks/useHydrateAppState.helpers'
 import { fixture } from '../../support/convergence/fixture'
+import '@app/renderer/shell/store/useAppStore'
 const original = window.opencoveApi
 const binding = {
   nodeId: 'agent',

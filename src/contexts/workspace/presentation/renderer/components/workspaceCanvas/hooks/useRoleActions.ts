@@ -3,7 +3,7 @@ import { resolvePaneNodeCreationAnchor } from './useInteractions.creationAnchor'
 import { resolveRoleTemplateText, type RoleTemplateId } from '../roleTemplates'
 import type { Node } from '@xyflow/react'
 import { useTranslation } from '@app/renderer/i18n'
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import {
   resolveSelectableAgentProvider,
   type AgentProvider,
@@ -97,7 +97,7 @@ export function useWorkspaceCanvasRoleActions({
   const { updateNodes, updateCanvasDocument } = useCanvasNodeWriter()
 
   const { t } = useTranslation()
-  const setAgentSettings = useAppStore(state => state.setAgentSettings)
+  const setAgentSettings = useAppState(state => state.setAgentSettings)
   const projectRoles = useMemo(
     () => agentSettings.projectRolesByWorkspaceId[workspaceId] ?? [],
     [agentSettings.projectRolesByWorkspaceId, workspaceId],

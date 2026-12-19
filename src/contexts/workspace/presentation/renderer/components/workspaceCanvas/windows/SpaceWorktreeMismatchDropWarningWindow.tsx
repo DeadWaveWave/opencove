@@ -3,7 +3,7 @@ import { WarningIcon } from '@app/renderer/components/ui/pixelIcons'
 import { AnchoredOperationPopover } from '@app/renderer/components/AnchoredOperationPopover'
 import { Checkbox } from '@app/renderer/components/ui/Checkbox'
 import { useTranslation } from '@app/renderer/i18n'
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import type { SpaceWorktreeMismatchDropWarningState } from '../types'
 
 export function SpaceWorktreeMismatchDropWarningWindow({
@@ -89,7 +89,7 @@ export function SpaceWorktreeMismatchDropWarningWindow({
             data-testid="space-worktree-mismatch-drop-warning-continue"
             onClick={() => {
               if (dontShowAgain) {
-                useAppStore.getState().setAgentSettings(prev => ({
+                useAppState.getState().setAgentSettings(prev => ({
                   ...prev,
                   hideWorktreeMismatchDropWarning: true,
                 }))
