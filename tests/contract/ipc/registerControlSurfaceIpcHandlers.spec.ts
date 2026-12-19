@@ -31,7 +31,7 @@ describe('control surface IPC handlers', () => {
       app: { getPath: vi.fn(() => '/tmp/opencove-user-data') },
       ipcMain,
     }))
-    vi.doMock('../../../src/app/main/diagnostics/agentLaunchRuntimeDiagnostics', () => ({
+    vi.doMock('../../../src/shared/diagnostics/agentLaunchRuntimeDiagnostics', () => ({
       describeAgentLaunchError: vi.fn(() => ({})),
       logAgentLaunchInfo,
       logAgentLaunchError,

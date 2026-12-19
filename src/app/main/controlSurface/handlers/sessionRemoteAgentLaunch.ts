@@ -15,7 +15,7 @@ import { getPublicTerminalSpawnCommand, resolveExecutionContextDto } from './ses
 import {
   logAgentLaunchInfo,
   logAgentLaunchError,
-} from '../../diagnostics/agentLaunchRuntimeDiagnostics'
+} from '../../../../shared/diagnostics/agentLaunchRuntimeDiagnostics'
 
 export async function launchRemoteAgentInMount({
   ctx,

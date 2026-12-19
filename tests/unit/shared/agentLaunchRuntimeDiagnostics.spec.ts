@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { describeAgentLaunchCommand } from '../../../src/app/main/diagnostics/agentLaunchRuntimeDiagnostics'
+import { describeAgentLaunchCommand } from '../../../src/shared/diagnostics/agentLaunchRuntimeDiagnostics'
 
 vi.mock('electron', () => ({
   app: {

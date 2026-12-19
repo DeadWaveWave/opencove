@@ -40,7 +40,7 @@ import {
   describeAgentLaunchError,
   logAgentLaunchError,
   logAgentLaunchInfo,
-} from '../../diagnostics/agentLaunchRuntimeDiagnostics'
+} from '../../../../shared/diagnostics/agentLaunchRuntimeDiagnostics'
 import { prepareAgentLaunch } from './prepareAgentLaunch'
 import { rollbackAgentLaunchArtifacts } from '../../../../contexts/agent/application/services/AgentLaunchArtifactOwner'
 import type { assertAgentExecutablePresent } from './agentLaunchExecutablePreflight'

@@ -21,8 +21,6 @@ const workerEntry = 'src/app/worker/index.ts'
 const workerAllowedRoots = [
   'src/app/worker',
   'src/app/main/controlSurface',
-  'src/app/main/diagnostics/agentLaunchRuntimeDiagnostics.ts',
-  'src/app/main/ipc/normalize.ts',
   'src/app/main/worker/workerConnectionHealth.ts',
   'src/platform/os',
   'src/platform/process',

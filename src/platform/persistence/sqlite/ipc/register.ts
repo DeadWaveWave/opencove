@@ -3,7 +3,7 @@ import { persistWriteWireResult } from '../appStateWriteResult'
 import { IPC_CHANNELS } from '../../../../shared/contracts/ipc'
 import type { PersistWriteResult, ReadAppStateResult } from '../../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
-import { registerHandledIpc } from '../../../../app/main/ipc/handle'
+import { registerHandledIpc } from '../../../../shared/mainIpc/registerHandledIpc'
 import type { PersistenceStore } from '../PersistenceStore'
 import {
   approveRawStateRoots,
