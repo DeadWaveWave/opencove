@@ -1,9 +1,11 @@
+// Electron main-process only: wraps ipcMain.handle with the shared IpcInvokeResult envelope.
+// Context main-ipc adapters reach it through a single allowedEdges entry in harness/architecture/rules.json.
 import { ipcMain } from 'electron'
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
-import type { AppErrorCode } from '../../../shared/contracts/dto'
-import type { IpcChannel } from '../../../shared/contracts/ipc'
-import type { IpcInvokeResult } from '../../../shared/contracts/ipc'
-import { toAppErrorDescriptor } from '../../../shared/errors/appError'
+import type { AppErrorCode } from '../../shared/contracts/dto'
+import type { IpcChannel } from '../../shared/contracts/ipc'
+import type { IpcInvokeResult } from '../../shared/contracts/ipc'
+import { toAppErrorDescriptor } from '../../shared/errors/appError'
 
 export function registerHandledIpc<
   TResult,

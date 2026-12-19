@@ -9,7 +9,7 @@ import type {
 } from '../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from './types'
 import { createMainRuntimeDiagnosticsLogger } from '../runtimeDiagnostics'
-import { registerHandledIpc } from './handle'
+import { registerHandledIpc } from '../../../platform/ipc/registerHandledIpc'
 import { createAppError } from '../../../shared/errors/appError'
 import { collectPerformanceDiagnosticsSnapshot } from '../diagnostics/performanceDiagnosticsCollector'
 import {

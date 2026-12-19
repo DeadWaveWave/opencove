@@ -2,6 +2,7 @@ import { app } from 'electron'
 import type {
   AppUpdateState,
   HomeWorkerConfigDto,
+  PerformanceDiagnosticsSnapshotResult,
   PrepareIssueReportInput,
 } from '@shared/contracts/dto'
 import type { PersistenceStore } from '@platform/persistence/sqlite/PersistenceStore'
@@ -14,7 +15,6 @@ import {
 import { AGENT_PROVIDERS } from '@contexts/settings/domain/agentSettings.providers'
 import { listInstalledAgentProviders } from '@contexts/agent/infrastructure/cli/AgentCliAvailability'
 import type { ControlSurfaceRemoteEndpointResolver } from '@app/main/controlSurface/remote/controlSurfaceHttpClient'
-import { collectPerformanceDiagnosticsSnapshot } from '@app/main/diagnostics/performanceDiagnosticsCollector'
 import type { IssueReportDiagnosticSection } from '../../application/IssueReportDocument'
 import {
   createAgentStateSection,
@@ -29,7 +29,6 @@ import {
   createWorkerStateSection,
   createWorkspaceStateSection,
 } from '../../application/IssueReportSections'
-import { getIssueReportBreadcrumbs } from '@app/main/diagnostics/issueReportBreadcrumbs'
 import {
   collectIssueReportLogExcerpts,
   ISSUE_REPORT_LOG_FILE_NAMES,
@@ -54,7 +53,8 @@ export interface CollectIssueReportDiagnosticSectionsInput {
   getUpdateState: () => AppUpdateState
   workerEndpointResolver?: ControlSurfaceRemoteEndpointResolver | null
   readHomeWorkerConfig: (userDataPath: string) => Promise<HomeWorkerConfigDto>
-  getBreadcrumbs?: () => unknown[]
+  getBreadcrumbs: () => unknown[]
+  collectProcessSnapshot: () => Promise<PerformanceDiagnosticsSnapshotResult>
 }
 
 export async function readIssueReportPersistedState(
@@ -229,7 +229,8 @@ export async function collectIssueReportDiagnosticSections({
   getUpdateState,
   workerEndpointResolver,
   readHomeWorkerConfig,
-  getBreadcrumbs = getIssueReportBreadcrumbs,
+  getBreadcrumbs,
+  collectProcessSnapshot,
 }: CollectIssueReportDiagnosticSectionsInput): Promise<IssueReportDiagnosticSection[]> {
   const sections: IssueReportDiagnosticSection[] = []
 
@@ -261,7 +262,7 @@ export async function collectIssueReportDiagnosticSections({
   )
   sections.push(collectBreadcrumbSection(getBreadcrumbs))
   sections.push(await collectAgentSection(persistedState))
-  sections.push(await collectProcessSection())
+  sections.push(await collectProcessSection(collectProcessSnapshot))
 
   const logExcerpts = await collectIssueReportLogExcerpts(userDataPath)
   sections.push(...logExcerpts.map(createLogSection))
@@ -319,8 +320,10 @@ async function collectAgentSection(
     .catch(error => createUnavailableIssueReportSection('agent_state', 'Agent State', error))
 }
 
-async function collectProcessSection(): Promise<IssueReportDiagnosticSection> {
-  return await collectPerformanceDiagnosticsSnapshot()
+async function collectProcessSection(
+  collectProcessSnapshot: () => Promise<PerformanceDiagnosticsSnapshotResult>,
+): Promise<IssueReportDiagnosticSection> {
+  return await collectProcessSnapshot()
     .then(snapshot => createProcessSnapshotSection(snapshot))
     .catch(error =>
       createUnavailableIssueReportSection('process_snapshot', 'Process Snapshot', error, {

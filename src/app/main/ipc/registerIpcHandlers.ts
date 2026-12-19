@@ -54,6 +54,12 @@ import { createStateRootApprover } from '../../../platform/persistence/sqlite/st
 import type { BrowserProfileStore } from '../../../contexts/browser/infrastructure/main/BrowserProfileStore'
 import { createBrowserProfileStore } from '../../../contexts/browser/infrastructure/main/BrowserProfileStore'
 import { registerBrowserProfileIpcHandlers } from '../../../contexts/browser/presentation/main-ipc/register'
+import {
+  cancelWebsiteWindowDownloadAcrossManagers,
+  respondWebsiteWindowPermissionAcrossManagers,
+} from '../websiteWindow/websiteWindowManagerRegistry'
+import { getIssueReportBreadcrumbs } from '../diagnostics/issueReportBreadcrumbs'
+import { collectPerformanceDiagnosticsSnapshot } from '../diagnostics/performanceDiagnosticsCollector'
 import type { AgentSessionTitleCacheStore } from '../../../contexts/agent/infrastructure/cli/AgentSessionTitleCacheStore'
 import { createAgentSessionTitleCacheStore } from '../../../contexts/agent/infrastructure/cli/AgentSessionTitleCacheStore'
 
@@ -250,6 +256,8 @@ export function registerIpcHandlers(deps?: {
             allowStandaloneMode: false,
             allowRemoteMode: true,
           }),
+        getBreadcrumbs: getIssueReportBreadcrumbs,
+        collectProcessSnapshot: collectPerformanceDiagnosticsSnapshot,
       }),
     ),
     registerPtyIpcHandlers(ptyRuntime, guardedApprovedWorkspaces),
@@ -275,7 +283,10 @@ export function registerIpcHandlers(deps?: {
           { error },
         ),
     }),
-    registerBrowserProfileIpcHandlers(getBrowserProfileStore),
+    registerBrowserProfileIpcHandlers(getBrowserProfileStore, {
+      cancelDownload: cancelWebsiteWindowDownloadAcrossManagers,
+      respondPermission: respondWebsiteWindowPermissionAcrossManagers,
+    }),
     registerWebsiteWindowIpcHandlers(getBrowserProfileStore),
   ]
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { logAgentLaunchInfo } from '../../../src/app/main/diagnostics/agentLaunchRuntimeDiagnostics'
+import { logAgentLaunchInfo } from '../../../src/shared/diagnostics/agentLaunchRuntimeDiagnostics'
 import { DEFAULT_AGENT_SETTINGS } from '../../../src/contexts/settings/domain/agentSettings'
 import {
   prepareAgentNode,
@@ -13,7 +13,7 @@ import type {
   NormalizedPersistedWorkspace,
 } from '../../../src/platform/persistence/sqlite/normalize'
 
-vi.mock('../../../src/app/main/diagnostics/agentLaunchRuntimeDiagnostics', () => ({
+vi.mock('../../../src/shared/diagnostics/agentLaunchRuntimeDiagnostics', () => ({
   logAgentLaunchInfo: vi.fn(),
   logAgentLaunchError: vi.fn(),
 }))
