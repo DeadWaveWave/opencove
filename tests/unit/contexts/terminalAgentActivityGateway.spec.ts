@@ -150,9 +150,9 @@ describe('TerminalAgentActivityGateway', () => {
       expect(statuses).toEqual({
         'claude-code': 200,
         codex: 200,
-        opencode: 400,
+        opencode: 200,
         pi: 200,
-        kimi: 400,
+        kimi: 200,
       })
     } finally {
       await terminal.dispose()

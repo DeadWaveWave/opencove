@@ -19,6 +19,10 @@ const INVOCATION_ARGUMENT_READERS: Readonly<
   },
   'claude-code': args => resolveResumeFlagArguments(args, true),
   pi: args => resolveResumeFlagArguments(args, false),
+  // Only the launch mode is read: neither reports a session through the shim, so no id is expected.
+  opencode: args => resolveSessionFlagArguments(args, ['--session', '-s', '--continue', '-c']),
+  kimi: args =>
+    resolveSessionFlagArguments(args, ['--session', '-S', '--resume', '-r', '--continue', '-c']),
   antigravity: args => {
     const resolved = resolveAntigravityInvocationArguments(args)
     return resolved.kind === 'interactive'
@@ -52,4 +56,16 @@ function resolveResumeFlagArguments(
         : 'new',
     expectedResumeSessionId: trustsResumeId && id && !id.startsWith('-') ? id.trim() || null : null,
   }
+}
+
+function resolveSessionFlagArguments(
+  args: readonly string[],
+  resumeFlags: readonly string[],
+): TerminalAgentInvocationIntent {
+  const end = args.indexOf('--')
+  const flags = end < 0 ? args : args.slice(0, end)
+  const resumes = flags.some(argument =>
+    resumeFlags.some(flag => argument === flag || argument.startsWith(`${flag}=`)),
+  )
+  return { launchMode: resumes ? 'resume' : 'new', expectedResumeSessionId: null }
 }

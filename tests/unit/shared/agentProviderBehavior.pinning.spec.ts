@@ -21,7 +21,7 @@ import { parseBrowserPtyMetadata } from '../../../src/app/renderer/browser/Brows
 // provider descriptor table, so the migration cannot change behaviour.
 
 const PROVIDERS = ['claude-code', 'codex', 'opencode', 'pi', 'kimi', 'antigravity'] as const
-const SHIM_PROVIDERS = ['claude-code', 'codex', 'pi', 'antigravity'] as const
+const SHIM_PROVIDERS = ['claude-code', 'codex', 'opencode', 'pi', 'kimi', 'antigravity'] as const
 const NOT_PROVIDERS = ['', 'Codex', 'claude', 'claude_code', ' codex', null, undefined, 1, {}, []]
 
 describe('agent provider behavior (pinned)', () => {
