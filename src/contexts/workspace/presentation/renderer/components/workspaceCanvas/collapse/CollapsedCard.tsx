@@ -1,7 +1,7 @@
 import { Fragment, useRef, type JSX } from 'react'
 import { IconButton } from '@app/renderer/components/ui/IconButton'
 import { useTranslation } from '@app/renderer/i18n'
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import type { TerminalNodeData } from '../../../types'
 import { resolveAgentPresentation } from '../../../utils/agentPresentation'
 import { getCollapsedNodeSize } from '../../../utils/canvasCollapse'
@@ -116,8 +116,8 @@ export function CollapsedCard({
 }) {
   const { t } = useTranslation()
   const collapse = useWorkspaceCollapse()
-  const kindColors = useAppStore(state => state.agentSettings.windowKindColorsEnabled)
-  const animated = useAppStore(state => state.agentSettings.agentWorkingPixelEffectEnabled)
+  const kindColors = useAppState(state => state.agentSettings.windowKindColorsEnabled)
+  const animated = useAppState(state => state.agentSettings.agentWorkingPixelEffectEnabled)
   const documentDirty = useDocumentDirty(id)
   const websiteTitle = useWebsiteWindowStore(state => state.runtimeByNodeId[id]?.title ?? null)
   const websiteFavicon = useWebsiteWindowStore(

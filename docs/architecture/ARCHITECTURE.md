@@ -144,6 +144,8 @@ journal、快照和进程调用属于 infrastructure。CLI 只路由请求，不
 - UI 派生状态不得反向写成 durable fact。
 - 设计系统控件（`src/app/renderer/components/ui/`、少量通用组件）与翻译（`src/app/renderer/i18n/`）虽然放在 `app/renderer` 下，但不是组合根：它们是独立的 `renderer-ui` 层，任何 renderer presentation 都可以依赖；它自己只依赖自身与 `shared`（翻译和 provider 图标读取的 settings 值经 `allowedEdges` 单独放行），不得依赖 app shell、store 或任何 context presentation。
 
+context presentation 需要读写 app store 时，只经 `src/app/renderer/appStatePort/appStatePort.ts`：store 在创建时绑定该端口，端口只暴露 `agentSettings`、活动 workspace、设置面板与 focus 请求等展示状态和少数命名命令，不含 workspace 文档（文档只经 `workspaceDocumentCommands` 写入）。与 shell 无关的叶子模块（格式化、PTY 事件 hub、endpoint 概览 UI 工具等）按“新增通用组件”的方式把路径加进 `renderer-ui`，而不是给使用方加 `allowedEdges`。
+
 ### Canvas hook state channels
 
 hook 与组件之间只交换 DOM 元素句柄、值、命名回调和命令，不交换另一个 owner 的 ref 或 state setter。

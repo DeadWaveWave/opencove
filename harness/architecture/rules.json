@@ -113,7 +113,27 @@
         "src/app/renderer/components/viewportMenuPlacement.ts",
         "src/app/renderer/components/useMenuFocus.ts",
         "src/app/renderer/components/menuKeyboardNavigation.ts",
-        "src/app/renderer/components/TransientLayerOwnerContext.tsx"
+        "src/app/renderer/components/TransientLayerOwnerContext.tsx",
+        "src/app/renderer/appStatePort/**",
+        "src/app/renderer/performanceDiagnostics/**",
+        "src/app/renderer/shell/utils/format.ts",
+        "src/app/renderer/shell/utils/ptyEventHub.ts",
+        "src/app/renderer/shell/utils/ptyEventHub.listeners.ts",
+        "src/app/renderer/shell/utils/projectPlaceholderPath.ts",
+        "src/app/renderer/shell/utils/pathHelpers.ts",
+        "src/app/renderer/shell/utils/topologyEvents.ts",
+        "src/app/renderer/shell/utils/notificationSound.ts",
+        "src/app/renderer/shell/utils/sshConfigHostsApi.ts",
+        "src/app/renderer/shell/utils/endpointOverviewUi.ts",
+        "src/app/renderer/shell/utils/latestOnly.ts",
+        "src/app/renderer/shell/showcase/showcaseMode.ts",
+        "src/app/renderer/shell/shellWallLayer.ts",
+        "src/app/renderer/shell/hooks/useTerminalProfiles.ts",
+        "src/app/renderer/shell/hooks/useSystemFonts.ts",
+        "src/app/renderer/shell/hooks/useReducedTransparency.ts",
+        "src/app/renderer/shell/hooks/useEndpointOverviews.ts",
+        "src/app/renderer/shell/hooks/endpointOverviewOwnerContext.ts",
+        "src/app/renderer/shell/components/RemoteEndpointStatusPanel.tsx"
       ]
     },
     {
@@ -275,24 +295,6 @@
             "src/contexts/workspace/infrastructure/openers/OpenTargetStore.ts",
             "src/contexts/workspace/infrastructure/openers/customOpenTargetRunner.ts"
           ]
-        },
-        {
-          "fromPatterns": [
-            "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/CollapsedCard.tsx",
-            "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/card/CardGlyph.tsx",
-            "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/card/cardContent.ts"
-          ],
-          "reason": "The collapsed card (which replaced the baselined CollapsedWindow and its app-store imports) reads the two appearance settings from the app store; only the store is opened, and only to these three files.",
-          "toLayers": ["app-renderer"],
-          "toPatterns": ["src/app/renderer/shell/store/useAppStore.ts"]
-        },
-        {
-          "fromPatterns": [
-            "src/contexts/workspace/presentation/renderer/components/workspaceCanvas/nodeTypes.role.tsx"
-          ],
-          "reason": "The role window shows whether its role still exists, a boolean read from the project role definitions in the app store; only the store is opened, only to this file, and the selector keeps the body quiet on role edits that leave the role in place.",
-          "toLayers": ["app-renderer"],
-          "toPatterns": ["src/app/renderer/shell/store/useAppStore.ts"]
         },
         {
           "fromPatterns": ["src/app/renderer/shell/hooks/useWorkspaceMountRepair.ts"],

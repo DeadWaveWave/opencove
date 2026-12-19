@@ -2,7 +2,7 @@ import { Handle, Position } from '@xyflow/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import type {
   AgentRuntimeStatus,
   NodeFrame,
@@ -96,7 +96,7 @@ export function TaskNode({
   onInteractionStart,
 }: TaskNodeProps): JSX.Element {
   const { t } = useTranslation()
-  const workspaceId = useAppStore(state => state.activeWorkspaceId)
+  const workspaceId = useAppState(state => state.activeWorkspaceId)
 
   const [isRequirementEditing, setIsRequirementEditing] = useState(false)
   const [requirementDraft, setRequirementDraft] = useState(requirement)
