@@ -1,3 +1,5 @@
 export { validateOpenTargets } from './openTarget'
 export { resolveNodeInitialTerminalPtyGeometry } from './terminalPtyGeometry'
 export { resolveAgentNodeMinSize } from './workspaceNodeSizing'
+export { resolveObservedAgentStatus } from './workspaceNodeRuntimeStatus'
+export type { ObservedAgentStatus } from './workspaceNodeRuntimeStatus'

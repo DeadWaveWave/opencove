@@ -426,8 +426,10 @@ grows to hold it. Overlaps made later by dragging are kept.
 Arrange treats a container's cards as one block and keeps each card's window size for when it is
 expanded. In a Space with windows the block forms columns no taller than its tallest window, at
 most as wide as it would be alone; a block alone is 3 cards wide, 4 from 7 cards on. Cards are 12px
-apart and ordered by status: needing a look (waiting, failed, a task ready for review), running,
-the rest, then done. A plain terminal's live session is not "running". A Space holding only cards
+apart and ordered by the status the card shows: needing a look (an Agent waiting for you, a failed
+run, a task ready for review), running, the rest, then done. While an Agent runs, that status is its
+live run state (`resolveLiveRuntimeStatus`), not the saved one, which never reads waiting; the
+Worker reads it from its run registry. A plain terminal's live session is not "running". A Space holding only cards
 fits its cards instead of the minimum Space size, empty Spaces go after the others, and a top-level
 Space leaves room below it for the caption of the Space under it. Collapse-and-arrange in a Space
 header uses the same order, gap and block width. The GUI and `canvas arrange` read the same
