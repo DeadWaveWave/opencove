@@ -12,6 +12,7 @@ import type {
 } from '@shared/contracts/dto'
 import { TerminalNodeHeader } from './TerminalNodeHeader'
 import type { AgentTitlePresentation } from '../../utils/agentTitle'
+import { TerminalNodeAgentEndedBar } from './TerminalNodeAgentLifecycle'
 import { TerminalNodeSessionSwitchToast } from './TerminalNodeSessionSwitchToast'
 import type { AgentSessionSwitchedEvent } from './TerminalNodeAgentSessionActions'
 import { WindowPlate } from '../shared/WindowPlate'
@@ -156,6 +157,8 @@ export function TerminalNodeFrame({
   const hasSourceHandle = kind === 'task'
   const hasSelectedDragSurface = isSelected || isDragging
   const terminalElementId = useId()
+  const showsAgentEndedBar =
+    isAgentNode && (status === 'exited' || status === 'stopped') && !lastError && !recoveryIssue
   const [lastSwitch, setLastSwitch] = useState<AgentSessionSwitchedEvent | null>(null)
 
   return (
@@ -310,6 +313,9 @@ export function TerminalNodeFrame({
               {overlay}
             </TerminalNodeNotices>
           </div>
+          {showsAgentEndedBar && onReloadSession ? (
+            <TerminalNodeAgentEndedBar onContinue={onReloadSession} />
+          ) : null}
           {lastSwitch && onSwitchSession ? (
             <TerminalNodeSessionSwitchToast
               key={`${lastSwitch.target.sessionId}:${lastSwitch.target.cwd}`}

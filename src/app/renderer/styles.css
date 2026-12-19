@@ -49,6 +49,7 @@
 @import './styles/terminal-node.recovery.css' layer(opencove);
 @import './styles/terminal-node.webgl-layout.css' layer(opencove);
 @import './styles/terminal-node.session-actions.css' layer(opencove);
+@import './styles/terminal-node.agent-lifecycle.css' layer(opencove);
 @import './styles/terminal-node.font-rendering.css' layer(opencove);
 @import './styles/terminal-node.theme-opencode.css' layer(opencove);
 @import './styles/task-node.css' layer(opencove);
