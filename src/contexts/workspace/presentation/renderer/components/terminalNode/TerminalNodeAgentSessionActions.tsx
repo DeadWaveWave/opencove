@@ -1,12 +1,21 @@
-import { useMemo, useRef, useState, type JSX } from 'react'
-import { CheckIcon, HistoryIcon, RefreshIcon } from '@app/renderer/components/ui/pixelIcons'
+import React, { useMemo, useRef, useState, type JSX } from 'react'
+import {
+  CheckIcon,
+  FolderIcon,
+  HistoryIcon,
+  RefreshIcon,
+} from '@app/renderer/components/ui/pixelIcons'
 import { PixelSpinner } from '@app/renderer/components/ui/PixelSpinner'
 import { useTranslation } from '@app/renderer/i18n'
 import { ViewportMenuSurface } from '@app/renderer/components/ViewportMenuSurface'
-import { toRelativeTime } from '@app/renderer/shell/utils/format'
 import type { AgentRuntimeStatus } from '../../types'
 import type { AgentSessionSummary } from '@shared/contracts/dto'
-import { toAgentSessionDisplaySummary } from './agentSessionDisplay'
+import {
+  formatAgentSessionRowTime,
+  groupAgentSessionsByDay,
+  toAgentSessionDisplaySummary,
+  toShortDirectoryLabel,
+} from './agentSessionDisplay'
 import { Dialog } from '@app/renderer/components/ui/Dialog'
 
 interface TerminalNodeAgentSessionActionsProps {
@@ -17,10 +26,13 @@ interface TerminalNodeAgentSessionActionsProps {
   onReloadSession?: () => Promise<void>
   onListSessions?: (limit?: number) => Promise<AgentSessionSummary[]>
   onSwitchSession?: (summary: AgentSessionSummary) => Promise<void>
+  /** Called after a switch completes, with the session the window left when it was in the list. */
+  onSessionSwitched?: (event: AgentSessionSwitchedEvent) => void
 }
 
-function formatSessionTimestamp(timestamp: string | null): string {
-  return toRelativeTime(timestamp)
+export interface AgentSessionSwitchedEvent {
+  target: AgentSessionSummary
+  previous: AgentSessionSummary | null
 }
 
 function toErrorMessage(error: unknown, fallback: string): string {
@@ -39,8 +51,9 @@ export function TerminalNodeAgentSessionActions({
   onReloadSession,
   onListSessions,
   onSwitchSession,
+  onSessionSwitched,
 }: TerminalNodeAgentSessionActionsProps): JSX.Element | null {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const listTriggerRef = useRef<HTMLButtonElement | null>(null)
   const [isReloading, setIsReloading] = useState(false)
   const [isLoadingSessions, setIsLoadingSessions] = useState(false)
@@ -57,16 +70,32 @@ export function TerminalNodeAgentSessionActions({
   const normalizedCurrentDirectory =
     typeof currentDirectory === 'string' ? currentDirectory.trim() : ''
 
-  const switchTargetDirectoryMismatch = useMemo(() => {
-    if (!switchTarget) {
-      return false
-    }
-
-    return normalizedCurrentDirectory.length > 0 && normalizedCurrentDirectory !== switchTarget.cwd
-  }, [normalizedCurrentDirectory, switchTarget])
+  const isDirectoryMismatch = (summary: AgentSessionSummary): boolean =>
+    normalizedCurrentDirectory.length > 0 && normalizedCurrentDirectory !== summary.cwd
+  const isCurrentSession = (summary: AgentSessionSummary): boolean =>
+    currentResumeSessionIdVerified &&
+    currentResumeSessionId === summary.sessionId &&
+    normalizedCurrentDirectory === summary.cwd
   const switchTargetDisplay = useMemo(() => {
     return switchTarget ? toAgentSessionDisplaySummary(switchTarget) : null
   }, [switchTarget])
+
+  const performSwitch = async (summary: AgentSessionSummary): Promise<void> => {
+    if (!onSwitchSession) {
+      return
+    }
+
+    const previous = sessions.find(isCurrentSession) ?? null
+    setIsSwitching(true)
+
+    try {
+      await onSwitchSession(summary)
+      setSwitchTarget(null)
+      onSessionSwitched?.({ target: summary, previous })
+    } finally {
+      setIsSwitching(false)
+    }
+  }
 
   if (!canReload && !canListSessions) {
     return null
@@ -218,83 +247,92 @@ export function TerminalNodeAgentSessionActions({
             </div>
           ) : null}
 
-          {!isLoadingSessions && !sessionLoadError
-            ? sessions.map(summary => {
-                const isCurrentSession =
-                  currentResumeSessionIdVerified &&
-                  currentResumeSessionId === summary.sessionId &&
-                  normalizedCurrentDirectory === summary.cwd
-                const display = toAgentSessionDisplaySummary(summary)
-                const showDirectory =
-                  normalizedCurrentDirectory.length > 0 &&
-                  normalizedCurrentDirectory !== summary.cwd
-                const updatedAt = summary.updatedAt ?? summary.startedAt
+          {!isLoadingSessions && !sessionLoadError && sessions.length > 0
+            ? (() => {
+                const now = new Date()
+                const current = sessions.filter(isCurrentSession)
+                const groups = groupAgentSessionsByDay(
+                  sessions.filter(summary => !isCurrentSession(summary)),
+                  now,
+                )
+                const renderRow = (summary: AgentSessionSummary, isCurrent: boolean) => {
+                  const display = toAgentSessionDisplaySummary(summary)
+                  const time = formatAgentSessionRowTime(summary, now, i18n.language)
+                  const showDirectory = isDirectoryMismatch(summary)
+
+                  return (
+                    <button
+                      key={`${summary.sessionId}:${summary.cwd}`}
+                      type="button"
+                      className={`terminal-node__session-menu-item${isCurrent ? ' terminal-node__session-menu-item--current' : ''}`}
+                      data-testid={`terminal-node-session-menu-item-${summary.sessionId}`}
+                      title={[display.title, summary.sessionId].join('\n')}
+                      disabled={isCurrent || isBusy}
+                      onClick={() => {
+                        if (isCurrent) {
+                          return
+                        }
+
+                        setSessionMenuPoint(null)
+                        if (isDirectoryMismatch(summary)) {
+                          setSwitchTarget(summary)
+                          return
+                        }
+
+                        void performSwitch(summary)
+                      }}
+                    >
+                      <span className="workspace-context-menu__mark" aria-hidden="true">
+                        {isCurrent ? <CheckIcon className="workspace-context-menu__icon" /> : null}
+                      </span>
+                      <span className="terminal-node__session-menu-item-content">
+                        <span className="terminal-node__session-menu-item-row">
+                          <span className="terminal-node__session-menu-item-title">
+                            {display.title}
+                          </span>
+                          {isCurrent ? (
+                            <span className="terminal-node__session-menu-item-badge">
+                              {t('terminalNodeHeader.currentSession')}
+                            </span>
+                          ) : (
+                            <span className="terminal-node__session-menu-item-time">
+                              {time ?? t('terminalNodeHeader.sessionTimeUnknown')}
+                            </span>
+                          )}
+                        </span>
+                        {showDirectory ? (
+                          <span
+                            className="terminal-node__session-menu-item-directory"
+                            title={summary.cwd}
+                          >
+                            <FolderIcon className="terminal-node__session-menu-item-directory-icon" />
+                            {t('terminalNodeHeader.sessionInDirectory', {
+                              directory: toShortDirectoryLabel(summary.cwd),
+                            })}
+                          </span>
+                        ) : null}
+                      </span>
+                    </button>
+                  )
+                }
 
                 return (
-                  <button
-                    key={`${summary.sessionId}:${summary.cwd}`}
-                    type="button"
-                    className="terminal-node__session-menu-item"
-                    data-testid={`terminal-node-session-menu-item-${summary.sessionId}`}
-                    disabled={isCurrentSession || isBusy}
-                    onClick={() => {
-                      if (isCurrentSession) {
-                        return
-                      }
-
-                      setSessionMenuPoint(null)
-                      setSwitchTarget(summary)
-                    }}
-                  >
-                    <span className="workspace-context-menu__mark" aria-hidden="true">
-                      {isCurrentSession ? (
-                        <CheckIcon className="workspace-context-menu__icon" />
-                      ) : null}
-                    </span>
-                    <span className="terminal-node__session-menu-item-content">
-                      <span
-                        className="terminal-node__session-menu-item-title"
-                        title={display.title}
-                      >
-                        {display.title}
-                      </span>
-                      {display.subtitle ? (
-                        <span
-                          className="terminal-node__session-menu-item-subtitle"
-                          title={display.subtitle}
-                        >
-                          {display.subtitle}
-                        </span>
-                      ) : null}
-                      <span className="terminal-node__session-menu-item-meta">
-                        {isCurrentSession ? (
-                          <span className="terminal-node__session-menu-item-badge">
-                            {t('terminalNodeHeader.currentSession')}
-                          </span>
-                        ) : null}
-                        {display.identity ? (
-                          <span className="terminal-node__session-menu-item-identity">
-                            {display.identity}
-                          </span>
-                        ) : null}
-                        <span>
-                          {t('terminalNodeHeader.sessionUpdatedAt', {
-                            timestamp: formatSessionTimestamp(updatedAt),
-                          })}
-                        </span>
-                      </span>
-                      {showDirectory ? (
-                        <span
-                          className="terminal-node__session-menu-item-directory"
-                          title={summary.cwd}
-                        >
-                          {summary.cwd}
-                        </span>
-                      ) : null}
-                    </span>
-                  </button>
+                  <>
+                    {current.map(summary => renderRow(summary, true))}
+                    {groups.map(group => (
+                      <React.Fragment key={group.key}>
+                        <div className="terminal-node__session-menu-group">
+                          {t(`terminalNodeHeader.sessionGroups.${group.key}`)}
+                        </div>
+                        {group.sessions.map(summary => renderRow(summary, false))}
+                      </React.Fragment>
+                    ))}
+                    <div className="terminal-node__session-menu-footer">
+                      {t('terminalNodeHeader.sessionCount', { count: sessions.length })}
+                    </div>
+                  </>
                 )
-              })
+              })()
             : null}
         </ViewportMenuSurface>
       ) : null}
@@ -321,35 +359,28 @@ export function TerminalNodeAgentSessionActions({
             {t('terminalNodeHeader.sessionSwitchDialog.description')}
           </p>
 
-          <div className="cove-window__field-row">
-            <label>{t('terminalNodeHeader.sessionSwitchDialog.targetSession')}</label>
-            <input value={switchTargetDisplay?.title ?? switchTarget.sessionId} disabled />
+          <div className="terminal-node__session-switch-card">
+            <span className="terminal-node__session-switch-card-title">
+              {switchTargetDisplay?.title ?? switchTarget.sessionId}
+            </span>
+            <span className="terminal-node__session-switch-card-meta">
+              {[
+                formatAgentSessionRowTime(switchTarget, new Date(), i18n.language),
+                switchTarget.sessionId,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
           </div>
 
-          <div className="cove-window__field-row">
-            <label>{t('terminalNodeHeader.sessionSwitchDialog.targetSessionId')}</label>
-            <input value={switchTarget.sessionId} disabled />
-          </div>
-
-          <div className="cove-window__field-row">
-            <label>{t('terminalNodeHeader.sessionSwitchDialog.targetDirectory')}</label>
-            <input value={switchTarget.cwd} disabled />
-          </div>
-
-          <div className="cove-window__field-row">
-            <label>{t('terminalNodeHeader.sessionSwitchDialog.currentDirectory')}</label>
-            <input value={currentDirectory ?? ''} disabled />
-          </div>
-
-          {switchTargetDirectoryMismatch ? (
-            <p className="cove-window__error">
-              {t('terminalNodeHeader.sessionSwitchDialog.mismatch')}
-            </p>
-          ) : (
-            <p className="cove-window__meta">
-              {t('terminalNodeHeader.sessionSwitchDialog.aligned')}
-            </p>
-          )}
+          <p className="terminal-node__session-switch-note" title={switchTarget.cwd}>
+            <FolderIcon className="terminal-node__session-switch-note-icon" />
+            <span>
+              {t('terminalNodeHeader.sessionSwitchDialog.directoryNote', {
+                directory: toShortDirectoryLabel(switchTarget.cwd),
+              })}
+            </span>
+          </p>
 
           <div className="cove-window__actions">
             <button
@@ -367,19 +398,8 @@ export function TerminalNodeAgentSessionActions({
               className="cove-window__action"
               data-testid={`terminal-node-session-switch-confirm-submit-${switchTarget.sessionId}`}
               disabled={isSwitching || !onSwitchSession}
-              onClick={async () => {
-                if (!onSwitchSession) {
-                  return
-                }
-
-                setIsSwitching(true)
-
-                try {
-                  await onSwitchSession(switchTarget)
-                  setSwitchTarget(null)
-                } finally {
-                  setIsSwitching(false)
-                }
+              onClick={() => {
+                void performSwitch(switchTarget)
               }}
             >
               {isSwitching

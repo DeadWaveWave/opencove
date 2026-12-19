@@ -7,7 +7,10 @@ import { CopyIcon } from '@app/renderer/components/ui/pixelIcons'
 import { PixelSpinner } from '@app/renderer/components/ui/PixelSpinner'
 import type { AgentRuntimeStatus, WorkspaceNodeKind } from '../../types'
 import type { LabelColor } from '@shared/types/labelColor'
-import { TerminalNodeAgentSessionActions } from './TerminalNodeAgentSessionActions'
+import {
+  TerminalNodeAgentSessionActions,
+  type AgentSessionSwitchedEvent,
+} from './TerminalNodeAgentSessionActions'
 import { StatusPill } from '@app/renderer/components/ui/StatusPill'
 import { getStatusPillTone } from './status'
 import { InlineNodeTitleEditor } from '../shared/InlineNodeTitleEditor'
@@ -34,6 +37,7 @@ interface TerminalNodeHeaderProps {
   onReloadSession?: () => Promise<void>
   onListSessions?: (limit?: number) => Promise<AgentSessionSummary[]>
   onSwitchSession?: (summary: AgentSessionSummary) => Promise<void>
+  onSessionSwitched?: (event: AgentSessionSwitchedEvent) => void
 }
 
 export function TerminalNodeHeader({
@@ -56,6 +60,7 @@ export function TerminalNodeHeader({
   onReloadSession,
   onListSessions,
   onSwitchSession,
+  onSessionSwitched,
 }: TerminalNodeHeaderProps): JSX.Element {
   const { t } = useTranslation()
   const [isCopyingLastMessage, setIsCopyingLastMessage] = useState(false)
@@ -177,6 +182,7 @@ export function TerminalNodeHeader({
               onReloadSession={onReloadSession}
               onListSessions={onListSessions}
               onSwitchSession={onSwitchSession}
+              onSessionSwitched={onSessionSwitched}
             />
           ) : null}
 

@@ -420,19 +420,26 @@ export const en = {
     noSessions: 'No sessions found for this directory.',
     sessionLoadFailed: 'Failed to load sessions.',
     currentSession: 'Current',
-    sessionUpdatedAt: 'Updated {{timestamp}}',
+    sessionGroups: {
+      today: 'Today',
+      yesterday: 'Yesterday',
+      earlier: 'Earlier',
+    },
+    sessionTimeUnknown: 'Time unknown',
+    sessionInDirectory: 'Runs in {{directory}}',
+    sessionCount_one: '{{count}} session',
+    sessionCount_other: '{{count}} sessions',
+    sessionSwitched: 'Switched to “{{title}}”',
+    sessionSwitchUndo: 'Undo',
+    sessionSwitchFailed: 'Could not switch: {{message}}',
     sessionSwitchDialog: {
-      title: 'Switch session?',
-      description: 'This will restart the current agent window into the selected session.',
-      targetSession: 'Target session',
-      targetSessionId: 'Session ID',
-      targetDirectory: 'Target directory',
-      currentDirectory: 'Current directory',
-      mismatch:
-        'The selected session is bound to a different directory. Continue only if that is intentional.',
-      aligned: 'The selected session matches the current directory.',
-      switch: 'Switch session',
-      switching: 'Switching...',
+      title: 'Switch to this session?',
+      description:
+        'This window restarts and continues the selected session. The current session is kept; switch back from the session list at any time.',
+      directoryNote:
+        'This session runs in {{directory}}. After switching, the agent keeps working there.',
+      switch: 'Switch',
+      switching: 'Switching…',
     },
   },
   nodeDeleteDialog: {

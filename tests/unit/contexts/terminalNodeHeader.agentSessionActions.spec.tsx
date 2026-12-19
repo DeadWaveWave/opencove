@@ -68,6 +68,48 @@ describe('TerminalNodeHeader agent session actions', () => {
     })
   })
 
+  it('switches a same-directory session without asking, reporting the session it left', async () => {
+    const onSwitchSession = vi.fn(async () => undefined)
+    const onSessionSwitched = vi.fn()
+    const current = {
+      sessionId: 'session-current',
+      provider: 'codex' as const,
+      cwd: '/repo',
+      title: 'Current session',
+      preview: null,
+      startedAt: null,
+      updatedAt: new Date().toISOString(),
+      source: 'codex-file' as const,
+    }
+    const target = { ...current, sessionId: 'session-same-dir', title: 'Earlier work' }
+
+    render(
+      <TerminalNodeHeader
+        title="codex · model"
+        kind="agent"
+        status="standby"
+        agentExecutionDirectory="/repo"
+        agentResumeSessionId="session-current"
+        agentResumeSessionIdVerified={true}
+        onClose={() => undefined}
+        onListSessions={async () => [current, target]}
+        onSwitchSession={onSwitchSession}
+        onSessionSwitched={onSessionSwitched}
+      />,
+    )
+
+    fireEvent.click(screen.getByTestId('terminal-node-session-list'))
+    expect(await screen.findByText('Today')).toBeVisible()
+    expect(screen.getByText('2 sessions')).toBeVisible()
+    fireEvent.click(screen.getByTestId('terminal-node-session-menu-item-session-same-dir'))
+
+    expect(screen.queryByTestId('terminal-node-session-switch-confirm')).toBeNull()
+    await waitFor(() => {
+      expect(onSessionSwitched).toHaveBeenCalledWith({ target, previous: current })
+    })
+    expect(onSwitchSession).toHaveBeenCalledWith(target)
+  })
+
   it('disables reload and session list while the agent is restoring', () => {
     render(
       <TerminalNodeHeader

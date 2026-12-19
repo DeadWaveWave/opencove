@@ -1,5 +1,5 @@
 import { TerminalLinkHost, type TerminalLinkHostOptions } from './links/TerminalLinkHost'
-import React, { useId, type JSX } from 'react'
+import React, { useId, useState, type JSX } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import { classNames } from '@app/renderer/components/ui/classNames'
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
@@ -11,6 +11,8 @@ import type {
   TerminalSessionStateSource,
 } from '@shared/contracts/dto'
 import { TerminalNodeHeader } from './TerminalNodeHeader'
+import { TerminalNodeSessionSwitchToast } from './TerminalNodeSessionSwitchToast'
+import type { AgentSessionSwitchedEvent } from './TerminalNodeAgentSessionActions'
 import { WindowPlate } from '../shared/WindowPlate'
 import { TerminalNodeFindBar } from './TerminalNodeFindBar'
 import { TerminalNodeNotices } from './TerminalNodeNotices'
@@ -151,6 +153,7 @@ export function TerminalNodeFrame({
   const hasSourceHandle = kind === 'task'
   const hasSelectedDragSurface = isSelected || isDragging
   const terminalElementId = useId()
+  const [lastSwitch, setLastSwitch] = useState<AgentSessionSwitchedEvent | null>(null)
 
   return (
     <div
@@ -277,6 +280,7 @@ export function TerminalNodeFrame({
         onReloadSession={onReloadSession}
         onListSessions={onListSessions}
         onSwitchSession={onSwitchSession}
+        onSessionSwitched={setLastSwitch}
       />
 
       <WindowPlate />
@@ -302,6 +306,14 @@ export function TerminalNodeFrame({
               {overlay}
             </TerminalNodeNotices>
           </div>
+          {lastSwitch && onSwitchSession ? (
+            <TerminalNodeSessionSwitchToast
+              key={`${lastSwitch.target.sessionId}:${lastSwitch.target.cwd}`}
+              event={lastSwitch}
+              onUndo={onSwitchSession}
+              onDismiss={() => setLastSwitch(null)}
+            />
+          ) : null}
           <TerminalNodeFindBar
             isOpen={find.isOpen}
             query={find.query}

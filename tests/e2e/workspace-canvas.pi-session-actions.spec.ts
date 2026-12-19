@@ -172,9 +172,8 @@ test.describe('Pi saved session actions', () => {
       await expect(target).toContainText('Inspect the target Pi session')
       await menu.screenshot({ path: test.info().outputPath('pi-session-menu.png') })
       await target.click()
-      await window
-        .getByTestId(`terminal-node-session-switch-confirm-submit-${sessionFiles.target}`)
-        .click()
+      // Same directory: no confirmation; the window confirms the switch and offers undo.
+      await expect(terminal.getByTestId('terminal-node-session-switch-toast')).toBeVisible()
 
       await expect(window.locator('.terminal-node')).toHaveCount(1)
       await expect(terminal).toContainText('[pi-fixture] restored pi-target')
