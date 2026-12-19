@@ -55,7 +55,9 @@ activity setup failed, or one the Worker did not start itself) is treated as pos
 an agent. Every install starts at Operator until a level is chosen in Settings.
 
 The level applies to a terminal that hosts an agent: an agent window, or a plain terminal
-in which an agent program is running. Other session callers, such as a terminal on a
+in which an agent program is running. In a plain terminal OpenCove recognizes `claude`, `codex`,
+`pi`, `agy`, `opencode` and `kimi` typed at the prompt; another program started there (including
+`gemini`) leaves the terminal a person's shell. Other session callers, such as a terminal on a
 remote Worker or a standalone `session run-agent`, act at Collaborator. An agent can see
 its level with `opencove whoami` (`controlLevel`, and `access` with one sentence on what
 the level allows and the guide `opencove skill access`) and what it may call with
