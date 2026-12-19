@@ -115,9 +115,17 @@ describe('operator level', () => {
   })
 
   it.each([
-    ['a plain terminal', { level: 'collaborator', setting: 'collaborator', hostsAgent: false }],
-    ['a caller whose facts are unknown', { level: 'collaborator', setting: 'collaborator' }],
-  ] as const)('does not tell %s to turn Operator on', (_name, control) => {
+    [
+      'a plain terminal',
+      { level: 'collaborator', setting: 'collaborator', hostsAgent: false },
+      /^settings\.set is not available to OpenCove terminals: .*applies only to a terminal running an agent; a plain terminal stays at Collaborator/,
+    ],
+    [
+      'a caller whose facts are unknown',
+      { level: 'collaborator', setting: 'collaborator' },
+      /^settings\.set is not available to agent terminals: .*applies only to an agent running on a canvas this Worker owns/,
+    ],
+  ] as const)('does not tell %s to turn Operator on', (_name, control, wording) => {
     const message = String(
       (
         sessionGrantDeniedError('settings.set', { tier: 'interact' }, control).details as {
@@ -125,7 +133,7 @@ describe('operator level', () => {
         }
       ).message,
     )
-    expect(message).toMatch(/applies only to an agent running on a canvas this Worker owns/)
+    expect(message).toMatch(wording)
     expect(message).toContain('a person can do this in OpenCove')
     expect(message).not.toContain('a person can turn it on')
     expect(message).toMatch(/Nothing was changed\.$/)

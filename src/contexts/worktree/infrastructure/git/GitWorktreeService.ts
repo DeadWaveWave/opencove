@@ -15,6 +15,7 @@ import {
 import { ensureGitWorktreeRemovable } from './GitWorktreeRemovePreflight'
 import { ensureGitRepoHasCommits } from './GitWorktreeRepoGuards'
 import { buildCandidateWorktreeDirectoryName } from './GitWorktreeDirectoryName'
+import { excludeWorktreesRootFromRepo } from './GitWorktreeRootExclude'
 
 export { getGitStatusSummary } from './GitWorktreeStatusSummary'
 export { getGitGraph } from './GitWorktreeGraph'
@@ -356,6 +357,8 @@ export async function createGitWorktree(input: CreateGitWorktreeInput): Promise<
   if (result.exitCode !== 0) {
     throw new Error(normalizeOptionalText(result.stderr) ?? 'git worktree add failed')
   }
+
+  await excludeWorktreesRootFromRepo(normalizedRepoPath, normalizedWorktreesRoot)
 
   // The commit the new worktree is on, as `worktree list` reports it; null only if Git cannot say.
   const head = await runGit(['rev-parse', 'HEAD'], comparableWorktreePath, {

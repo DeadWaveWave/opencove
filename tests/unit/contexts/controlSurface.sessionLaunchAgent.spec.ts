@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createControlSurface } from '../../../src/app/main/controlSurface/controlSurface'
 import type { ControlSurfaceContext } from '../../../src/app/main/controlSurface/types'
+import { createAppError } from '../../../src/shared/errors/appError'
 import { registerSessionHandlers } from '../../../src/app/main/controlSurface/handlers/sessionHandlers'
 import type { PtyStreamHub } from '../../../src/app/main/controlSurface/ptyStream/ptyStreamHub'
 import {
@@ -243,6 +244,85 @@ describe('control surface session launch agent', () => {
     if (fetched.ok) {
       expect(fetched.value.cwd).toBe('/repo')
     }
+  })
+
+  it('refuses a launch whose program cannot start, before any PTY is spawned', async () => {
+    // A test run swaps real agents for a stub; this check is about the real program.
+    vi.stubEnv('OPENCOVE_TEST_USE_REAL_AGENTS', '1')
+    onTestFinished(() => {
+      vi.unstubAllEnvs()
+    })
+    const appState = {
+      formatVersion: 1,
+      activeWorkspaceId: 'ws1',
+      workspaces: [
+        {
+          id: 'ws1',
+          name: 'Workspace',
+          path: '/repo',
+          worktreesRoot: '',
+          viewport: { x: 0, y: 0, zoom: 1 },
+          isMinimapVisible: true,
+          spaces: [],
+          activeSpaceId: null,
+          nodes: [],
+          spaceArchiveRecords: [],
+        },
+      ],
+      settings: {},
+    }
+    const controlSurface = createControlSurface()
+    const spawnSession = vi.fn(async () => ({ sessionId: 'never' }))
+    const assertAgentExecutable = vi.fn(async (input: { provider: string; command: string }) => {
+      throw createAppError('agent.launch_failed', {
+        debugMessage: `${input.provider} is not installed`,
+        details: { reason: 'executable_not_found' },
+      })
+    })
+    registerSessionHandlers(controlSurface, {
+      ...createReadyTerminalAdmissionDeps(),
+      agentProviderRegistry: createTestAgentProviderRegistry(),
+      userDataPath: '/tmp/opencove-test-user-data',
+      approvedWorkspaces: {
+        registerRoot: async () => undefined,
+        isPathApproved: async () => true,
+      },
+      getPersistenceStore: async () => createStubStore(appState),
+      ptyRuntime: {
+        spawnSession,
+        write: () => undefined,
+        resize: () => undefined,
+        kill: () => undefined,
+        onData: () => () => undefined,
+        onExit: () => () => undefined,
+        attach: () => undefined,
+        detach: () => undefined,
+        snapshot: () => '',
+        startSessionStateWatcher: () => undefined,
+        dispose: () => undefined,
+      },
+      ptyStreamHub: {
+        registerSessionMetadata: () => undefined,
+        hasSession: () => false,
+      } as unknown as PtyStreamHub,
+      topology: createTopologyStub(),
+      assertAgentExecutable,
+    })
+
+    const launched = await controlSurface.invoke(ctx, {
+      kind: 'command',
+      id: 'session.launchAgent',
+      payload: { cwd: '/repo', prompt: 'hello', provider: 'codex' },
+    })
+
+    expect(launched).toMatchObject({
+      ok: false,
+      error: { code: 'agent.launch_failed', details: { reason: 'executable_not_found' } },
+    })
+    expect(assertAgentExecutable).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: 'codex', command: 'codex' }),
+    )
+    expect(spawnSession).not.toHaveBeenCalled()
   })
 
   it('routes space-based agent launches through session.launchAgentInMount when the space resolves to a mount', async () => {

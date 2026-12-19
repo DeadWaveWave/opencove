@@ -114,7 +114,7 @@ Options:
   --base <ref>          Start point (default: HEAD)
   --branch <branch>     Use this existing branch
   --keep-name           Keep the Space’s name
-  -q, --quiet           Print only the new ID
+  -q, --quiet           Print only the new path
   --project <selector>  Look up in this project
 
 The Space takes the branch’s name unless --keep-name. A missing ref or a branch checked out elsewhere changes nothing.

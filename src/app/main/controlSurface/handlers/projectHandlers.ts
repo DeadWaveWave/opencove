@@ -4,7 +4,11 @@ import {
   projectRemoveOperation,
   projectRenameOperation,
 } from '../../../../shared/contracts/controlSurface/operations/domains/project'
-import { removeProject, renameProject } from '../../../../contexts/workspace/application'
+import {
+  removeProject,
+  renameProject,
+  type NodeControlTerminalRunObserver,
+} from '../../../../contexts/workspace/application'
 import type { WorkerTopologyStore } from '../topology/topologyStore'
 import { toNodeControlStateStore } from './nodeControlStateStore'
 import type { ControlSurface } from '../controlSurface'
@@ -22,6 +26,8 @@ export function registerProjectHandlers(
     killSession: RuntimeHook
     closeWebsiteNode?: RuntimeHook
     closePluginNode?: RuntimeHook
+    /** The terminal run record, so a removal preview knows which terminals are running. */
+    observeTerminalRun?: NodeControlTerminalRunObserver
   },
 ): void {
   // Project writes share one lane so two removals or a rename never replan against each other.
@@ -47,7 +53,10 @@ export function registerProjectHandlers(
       queued(async () => {
         const grant = ctx.requestAuth?.kind === 'session-grant' ? ctx.requestAuth.grant : null
         return removeProject({
-          store: toNodeControlStateStore(await getPersistenceStore()),
+          store: {
+            ...toNodeControlStateStore(await getPersistenceStore()),
+            observeTerminalRun: runtime?.observeTerminalRun,
+          },
           runtime: {
             killSession: runtime?.killSession ?? (() => undefined),
             closeWebsiteNode: runtime?.closeWebsiteNode,

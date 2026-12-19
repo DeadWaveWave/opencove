@@ -8,7 +8,8 @@ canvas; it never edits the database itself.
   script their canvas, and OpenCove developers.
 - **Where it comes from:** every OpenCove terminal has `opencove` on its `PATH`, already
   connected to its Worker and bound to its node. Outside OpenCove, see [Installation](INSTALLATION.md).
-- **Grammar:** `opencove <noun> <verb> [target] [options]`. Output is JSON on stdout;
+- **Grammar:** `opencove <noun> <verb> [target] [options]`. Output is JSON on stdout
+  (except `tree`, `agent read` and `session final`, which print text unless `-o json`);
   errors are JSON on stderr and say what to run next.
 - **Agents:** `opencove skill` prints a task-shaped guide bundled with this CLI version.
 - **Canvas owners:** [Agent access](AGENT_ACCESS.md) explains what agents may do and how to limit it.
@@ -233,7 +234,7 @@ are `--flag` / `--no-flag`. There is never a confirmation prompt. Details:
 
 ### Timeouts
 
-`--request-timeout` limits each request (default 20s; `30s`, `2m` or milliseconds).
+`--request-timeout` limits each request (default 20s; `30s`, `2m`, `1h` or milliseconds).
 Commands that wait (`--wait`, `agent wait`, `terminal wait`, `agent delivery --wait`) have
 their own `--timeout` wait budget and exit 124 when it runs out; the work continues, so
 resume the wait instead of repeating the command. A bare number is milliseconds, and a wait

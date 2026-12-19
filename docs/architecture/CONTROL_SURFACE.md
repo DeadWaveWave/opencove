@@ -441,12 +441,14 @@ suggests a broader credential. Invalid or revoked credentials return 401. `detai
 | `operationClass` | Its class (on `operation_denied`) |
 | `requires` | Who can do it instead (on `operation_denied`): `operator_level` (a `configure` or `human` operation at `collaborator`), `person` (an `admin` operation of neither class, or an unregistered one), `opencove` (`internal` or unknown) |
 | `field` | The refused field (on `field_denied`) |
-| `message` | `<id> is not available to agent terminals: <reason>. Nothing was changed.` |
+| `message` | `<id> is not available to agent terminals: <reason>. Nothing was changed.` (`OpenCove terminals` when the caller is not positively running an agent, such as a person's plain shell) |
 
 A `configure` or `human` refusal says the operation needs the Operator agent control level and that
 a person can turn it on in Settings → Agent → Permissions → Agent control. When the person already chose
 Operator but the caller is out of scope (plain terminal, delegated or standalone session), it says
-the level applies only to an agent running on a canvas this Worker owns.
+the level applies only to an agent running on a canvas this Worker owns; a plain terminal is told
+that it stays at Collaborator and that a person can do it in OpenCove or with their own CLI outside
+OpenCove terminals.
 
 `system.whoami` returns the actual tier and identity, never credentials. For grant callers it adds
 `controlLevel` (the effective level for this caller and request) and `controlLevelSetting` (the

@@ -366,3 +366,14 @@ it('an interrupted stdin read reports zero dispatch and unrelated commands keep 
   expect(await run(['ping'], g.io)).toBe(130)
   expect(g.error().message).toBe('Interrupted')
 })
+it('offers the read of the target when no agent runs there', async () => {
+  const details = {
+    reason: 'not_running',
+    pasteDispatchAttempted: false,
+    submitDispatchAttempted: false,
+  }
+  const f = fixture(false, createAppError('agent.not_running', { details }).toDescriptor())
+  expect(await run(args, f.io)).toBe(1)
+  expect(f.error().hint).toContain('restart it (agent restart)')
+  expect(f.error().next?.[0]).toMatch(/^opencove agent get --node /)
+})

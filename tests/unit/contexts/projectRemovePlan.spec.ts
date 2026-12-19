@@ -79,6 +79,32 @@ describe('planProjectRemoval', () => {
     expect(plan.runtimeNodes.map(item => item.id)).toEqual(['shell', 'site'])
   })
 
+  it('marks which sessions are running now, from the runtime where it can see them', () => {
+    const observed = planProjectRemoval(state('a'), 'a', {
+      ...options,
+      observeTerminalRun: () => ({
+        session: { status: 'running' } as never,
+        command: null,
+      }),
+    })
+    expect(observed.scope.sessions.map(session => [session.nodeId, session.live])).toEqual([
+      ['shell', true],
+      ['claude', true],
+    ])
+    const ended = planProjectRemoval(state('a'), 'a', {
+      ...options,
+      observeTerminalRun: () => ({ session: { status: 'exited' } as never, command: null }),
+    })
+    expect(ended.scope.sessions.map(session => [session.nodeId, session.live])).toEqual([
+      ['shell', false],
+      ['claude', false],
+    ])
+    // Without a runtime view a terminal is judged by its saved record, an agent by its status.
+    expect(
+      planProjectRemoval(state('a'), 'a', options).scope.sessions.map(session => session.live),
+    ).toEqual([false, true])
+  })
+
   it('moves the active project to the first remaining one only when it was removed', () => {
     expect(planProjectRemoval(state('a'), 'a', options).nextState.activeWorkspaceId).toBe('b')
     expect(planProjectRemoval(state('c'), 'a', options).nextState.activeWorkspaceId).toBe('c')

@@ -130,11 +130,8 @@ it('explains approved roots and conflicting locator flags', async () => {
   const f = fixture(null, { code: 'common.approved_path_required' })
   expect(await run(['fs', 'read', '--uri', 'file:///outside'], f.io)).toBe(1)
   expect(f.error().hint).toContain('approved root')
-  // Outside OpenCove the mount list lacks its project: next is its help.
-  expect(f.error().next).toEqual(['opencove mount list --help'])
-  expect(f.error().hint).toContain(
-    'The command for that, opencove mount list, would be refused as written: Missing required option --project for "opencove mount list".',
-  )
+  // Outside OpenCove the mount list lacks its project: the project list still shows the folders.
+  expect(f.error().next).toEqual(['opencove project list'])
   const inside = fixture(null, { code: 'common.approved_path_required' })
   Object.assign(inside.io.env, {
     OPENCOVE_ENV: '1',
@@ -143,7 +140,7 @@ it('explains approved roots and conflicting locator flags', async () => {
     OPENCOVE_PROJECT_ID: 'project-123456',
   })
   expect(await run(['fs', 'read', '--uri', 'file:///outside'], inside.io)).toBe(1)
-  expect(inside.error().next).toEqual(['opencove mount list'])
+  expect(inside.error().next).toEqual(['opencove mount list', 'opencove project list'])
   const g = fixture()
   expect(await run(['node', 'list', '--space', 's', '--space-name', 'Main'], g.io)).toBe(2)
   expect(g.error().message).toContain('--space, --space-name')

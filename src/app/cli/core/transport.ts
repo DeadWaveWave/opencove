@@ -19,6 +19,12 @@ import { CliError, inputChoiceIssues, inputErrorMessage, validationError } from 
 import { shellWord } from './shellWord'
 import { authorizationError } from './authorizationError'
 import { initialPromptErrorPresentation } from '../../../shared/errors/initialPromptFeedback'
+/** The node an `agent.prompt` request addressed, when it named one. */
+function promptNodeId(payload: unknown): string | undefined {
+  const nodeId = (payload as { nodeId?: unknown } | null)?.nodeId
+  return typeof nodeId === 'string' && nodeId ? nodeId : undefined
+}
+
 /** The hint of a command that may have been applied although no answer came back. */
 export const COMMAND_OUTCOME_UNKNOWN_HINT =
   'The Worker may have applied this request: read the current state before sending it again.'
@@ -216,7 +222,7 @@ export async function invoke(
           (prompt
             ? (promptError?.hint ?? promptUnknownRecovery)
             : error.code === 'common.approved_path_required'
-              ? 'Use a path inside an approved root; the project mount list shows them.'
+              ? 'Use a path inside an approved root: a project folder or one of its mounts (the next commands list them).'
               : target
                 ? 'List the available targets with the next command.'
                 : undefined),
@@ -228,11 +234,13 @@ export async function invoke(
         prompt ? error.debugMessage : undefined,
         targetChanged
           ? targetChanged.next
-          : !prompt && target
-            ? [target.listCommand]
-            : error.code === 'common.approved_path_required'
-              ? ['opencove mount list']
-              : undefined,
+          : prompt && error.details?.reason === 'not_running' && promptNodeId(request.payload)
+            ? [`opencove agent get --node ${shellWord(promptNodeId(request.payload)!)}`]
+            : !prompt && target
+              ? [target.listCommand]
+              : error.code === 'common.approved_path_required'
+                ? ['opencove mount list', 'opencove project list']
+                : undefined,
       )
     }
     if (!response.ok || result?.ok !== true || (prompt && !isPromptDeliveryResult(result.value))) {

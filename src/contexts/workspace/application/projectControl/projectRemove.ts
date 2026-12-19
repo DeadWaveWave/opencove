@@ -12,6 +12,8 @@ import {
   type NodeControlNode,
 } from '../nodeControl/nodeControlState'
 import type { NodeControlRuntimeDeps } from '../nodeControl/nodeControlUseCases'
+import { isNodeSessionLive } from '../nodeControl/nodeSessionLive'
+import type { NodeControlTerminalRunObserver } from '../nodeControl/nodeControlState'
 
 export type ProjectRemovalCaller = {
   projectId: string
@@ -75,6 +77,8 @@ export function planProjectRemoval(
     caller: ProjectRemovalCaller
     includingSelf: boolean
     isManagedNode?: (nodeId: string) => boolean
+    /** The terminal run observer: without it a terminal's liveness is its saved record only. */
+    observeTerminalRun?: NodeControlTerminalRunObserver
   },
 ): ProjectRemovalPlan {
   const workspace = state.workspaces.find(candidate => candidate.id === projectId)
@@ -143,6 +147,7 @@ export function planProjectRemoval(
           title: node.title,
           sessionId: node.sessionId as string,
           status: node.status,
+          live: isNodeSessionLive(node, options.observeTerminalRun),
           ...(managed.has(node.id) ? { kept: true } : {}),
         })),
       containsCaller,
@@ -164,6 +169,7 @@ export async function removeProject(options: {
     caller: options.caller,
     includingSelf: options.input.includingSelf === true,
     isManagedNode: options.store.isManagedNode,
+    observeTerminalRun: options.store.observeTerminalRun,
   }
   const mounts = await options.listMounts(projectId)
 
