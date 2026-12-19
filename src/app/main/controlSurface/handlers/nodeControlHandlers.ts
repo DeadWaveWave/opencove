@@ -180,6 +180,7 @@ export function registerNodeControlHandlers(
     closePluginNode?: (nodeId: string) => Promise<void> | void
     closeWebsiteNode?: (nodeId: string) => Promise<void> | void
     terminalRuns?: TerminalRunRegistry
+    observeAgentRunState?: (sessionId: string) => { state: string } | null
     websiteLiveViewWindows?: { answerMs: number; outcomeMs: number }
     /** The managed Claude owner's cleanup of a runtime no node references any more. */
     cleanupManagedSession?: (sessionId: string) => Promise<unknown>
@@ -397,7 +398,10 @@ export function registerNodeControlHandlers(
         mutationQueue,
         async () =>
           await arrangeCanvasForNodeControl({
-            store: toNodeControlStateStore(await deps.getPersistenceStore()),
+            store: {
+              ...toNodeControlStateStore(await deps.getPersistenceStore()),
+              observeAgentRunState: deps.observeAgentRunState,
+            },
             input,
             assertActive: ctx.assertActive,
           }),
