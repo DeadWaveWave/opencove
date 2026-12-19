@@ -8,7 +8,7 @@ import { readGrantControl } from '../../../src/app/main/controlSurface/http/sess
  * "No agent runs in this terminal" is positive knowledge only where the Worker installed activity
  * observation: an interactive bash or zsh with the PATH shim and the rc wrappers that keep it first.
  */
-function service(platform: NodeJS.Platform = 'linux') {
+function service(platform: NodeJS.Platform = 'linux', live: readonly string[] = []) {
   const ensure = vi.fn(async () => terminalAgentAssetPaths('/private/instance'))
   const activity = new TerminalAgentActivityEnvironmentService({
     assets: { ensure },
@@ -19,6 +19,7 @@ function service(platform: NodeJS.Platform = 'linux') {
         commit: () => undefined,
         dispose: async () => undefined,
       }),
+      hasLiveInvocation: sessionId => live.includes(sessionId),
     },
     inheritedPath: '/bin',
     inheritedShell: '/bin/bash',
@@ -36,10 +37,10 @@ const shell = (command: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 
-const hub = (entries: string[] = []) => ({
+const hub = (entries: string[] = [], phase: 'active' | 'exited' = 'active') => ({
   observeAgentState: () => null,
   listTerminalAgentActivityMetadata: () => ({
-    entries: entries.map(sessionId => ({ sessionId })),
+    entries: entries.map(sessionId => ({ sessionId, terminalAgentActivity: { phase } })),
   }),
 })
 
@@ -101,6 +102,21 @@ describe('activity observation per session', () => {
     const { activity } = service()
     expect(observeTerminalAgentActivity(hub(['session-1']), activity, 'session-1')).toBe(true)
     expect(observeTerminalAgentActivity(hub(['session-1']), undefined, 'session-1')).toBe(true)
+  })
+
+  it('an entry whose agent exited is no agent: the shell is the person’s again', async () => {
+    const { activity } = service()
+    await spawned(activity, shell('/bin/bash'))
+    const exited = hub(['session-1'], 'exited')
+    expect(observeTerminalAgentActivity(exited, activity, 'session-1')).toBe(false)
+    expect(await personShell(id => observeTerminalAgentActivity(exited, activity, id))).toBe(true)
+  })
+
+  it('an exited entry still counts while an agent it superseded runs', async () => {
+    // An agent typed inside another (claude running codex) completes first; the outer one still runs.
+    const { activity } = service('linux', ['session-1'])
+    const exited = hub(['session-1'], 'exited')
+    expect(observeTerminalAgentActivity(exited, activity, 'session-1')).toBe(true)
   })
 
   it.each([

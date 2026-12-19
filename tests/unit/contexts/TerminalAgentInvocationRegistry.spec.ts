@@ -252,4 +252,28 @@ describe('TerminalAgentInvocationRegistry', () => {
     expect(terminal.beginInvocation({ invocationId: 'invocation-2', provider: 'codex' })).toBeNull()
     expect(events).toHaveLength(1)
   })
+
+  it('counts a session as running an agent only until every typed agent in it completes', () => {
+    const registry = new TerminalAgentInvocationRegistry()
+    const terminal = registry.reserve({ sourceId: 'terminal-shim' })
+    terminal.bind('pty-1')
+    expect(registry.hasLiveInvocation('pty-1')).toBe(false)
+
+    terminal.beginInvocation({ invocationId: 'outer', provider: 'claude-code' })
+    expect(registry.hasLiveInvocation('pty-1')).toBe(true)
+    // An agent typed inside the first one supersedes it and completes first.
+    terminal.beginInvocation({ invocationId: 'inner', provider: 'codex' })
+    expect(terminal.complete({ invocationId: 'inner', generation: 2 })).toBe(true)
+    expect(registry.list().entries[0]?.terminalAgentActivity?.phase).toBe('exited')
+    expect(registry.hasLiveInvocation('pty-1')).toBe(true)
+
+    expect(terminal.complete({ invocationId: 'outer', generation: 1 })).toBe(true)
+    expect(registry.hasLiveInvocation('pty-1')).toBe(false)
+    expect(registry.hasLiveInvocation('pty-other')).toBe(false)
+
+    terminal.beginInvocation({ invocationId: 'again', provider: 'claude-code' })
+    expect(registry.hasLiveInvocation('pty-1')).toBe(true)
+    terminal.release()
+    expect(registry.hasLiveInvocation('pty-1')).toBe(false)
+  })
 })

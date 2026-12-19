@@ -45,7 +45,7 @@ export class TerminalAgentActivityEnvironmentService {
   public constructor(
     private readonly options: {
       assets: Pick<TerminalAgentTelemetryAssetStore, 'ensure'>
-      gateway: Pick<TerminalAgentActivityGateway, 'reserveTerminal'>
+      gateway: Pick<TerminalAgentActivityGateway, 'reserveTerminal' | 'hasLiveInvocation'>
       diagnostic?: TerminalAgentDiagnosticSink
       inheritedPath: string
       inheritedShell: string
@@ -91,6 +91,11 @@ export class TerminalAgentActivityEnvironmentService {
    */
   public observedShell(sessionId: string): ObservedTerminalShell | null {
     return this.observed.get(sessionId) ?? null
+  }
+
+  /** Whether an agent typed into the session is still running (see the invocation registry). */
+  public hasLiveInvocation(sessionId: string): boolean {
+    return this.options.gateway.hasLiveInvocation(sessionId)
   }
 
   private isWslSpawn(command: PrepareTerminalAgentActivityCommand): boolean {

@@ -49,7 +49,9 @@ bound by the creation-tree rule: it ends and restarts any session in its own pro
 acts at Collaborator (writes only in its own project) and types only into terminals it started.
 "Hosts an agent" has one meaning for every rule: an agent window, or a terminal whose agent run
 state is anything but exited (unknown included); when OpenCove cannot tell, the terminal counts
-as hosting an agent and gets no exemption. A terminal whose agent activity OpenCove cannot
+as hosting an agent and gets no exemption. An agent typed at a terminal's prompt counts only while
+it runs (including while an agent it started inside runs); once it exits, the terminal is a
+person's shell again. A terminal whose agent activity OpenCove cannot
 observe (a WSL terminal, a shell other than an interactive bash or zsh, a terminal whose
 activity setup failed, or one the Worker did not start itself) is treated as possibly hosting
 an agent. Every install starts at Operator until a level is chosen in Settings.

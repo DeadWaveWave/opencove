@@ -6,8 +6,9 @@ export interface SessionAgentObservation {
   /** Run state of an agent the Worker tracks in the session; null when it tracks none. */
   readonly agentState: AgentRunState | null
   /**
-   * Whether the session has an agent activity entry (a provider seen through the PATH shim or its
-   * hooks); undefined when it could not be read.
+   * Whether an agent seen through the PATH shim is running in the session: its activity entry is
+   * active, or an agent it superseded is still running. An entry whose agent exited does not count.
+   * Undefined when it could not be read.
    */
   readonly activity?: boolean
 }
@@ -32,30 +33,43 @@ export function sessionAgentHosting(
   return observation.activity === false ? 'none' : 'unknown'
 }
 
+/** Whether an agent typed into a session is still running, as the Worker's shim registry knows. */
+export interface TerminalAgentLiveness {
+  hasLiveInvocation(sessionId: string): boolean
+}
+
 /** Reads the observation from the Worker's terminal hub. */
 export function observeSessionAgent(
   hub: Pick<PtyStreamHub, 'observeAgentState' | 'listTerminalAgentActivityMetadata'>,
   sessionId: string,
+  liveness?: TerminalAgentLiveness,
 ): SessionAgentObservation {
   return {
     agentState: hub.observeAgentState(sessionId)?.state ?? null,
     activity: hub
       .listTerminalAgentActivityMetadata()
-      .entries.some(entry => entry.sessionId === sessionId),
+      .entries.some(
+        entry =>
+          entry.sessionId === sessionId &&
+          (entry.terminalAgentActivity.phase === 'active' ||
+            liveness?.hasLiveInvocation(sessionId) === true),
+      ),
   }
 }
 
 /**
- * What the grant rules read as a terminal's agent activity: true with an activity entry; false
+ * What the grant rules read as a terminal's agent activity: true while a typed agent runs; false
  * ("no agent", positive knowledge) only for a session whose activity this Worker observes (an
  * interactive bash or zsh it spawned with the shim); undefined (unknown) for every other session.
  */
 export function observeTerminalAgentActivity(
   hub: Pick<PtyStreamHub, 'observeAgentState' | 'listTerminalAgentActivityMetadata'>,
-  observation: { observedShell(sessionId: string): string | null } | undefined,
+  observation:
+    | ({ observedShell(sessionId: string): string | null } & TerminalAgentLiveness)
+    | undefined,
   sessionId: string,
 ): boolean | undefined {
-  if (observeSessionAgent(hub, sessionId).activity === true) {
+  if (observeSessionAgent(hub, sessionId, observation).activity === true) {
     return true
   }
   return observation?.observedShell(sessionId) ? false : undefined
