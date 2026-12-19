@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- Canvas: Arrange puts the card of an Agent that waits for an approval or an answer first in its block, with failed runs, terminals that exited with an error and tasks ready for review, in the app and with `opencove canvas arrange`. It read the saved status, which never says waiting, so a waiting Agent ranked as running or after it. (#966)
 - macOS: the Apple Silicon download is signed as a whole again, so macOS no longer says the app is damaged. 0.6.0 and nightlies since 2 December shipped with only part of the app signed. The release build now checks the app's signature in every macOS download before publishing. (#953)
 
 ## [0.6.0] - 2026-12-14
