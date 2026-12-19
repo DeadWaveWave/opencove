@@ -13,12 +13,13 @@ const FOLDED_ERROR_LENGTH = 160
  */
 export function TerminalNodeAgentErrorNotice({
   message,
-  hasStarted,
   onRetry,
 }: {
+  /**
+   * An agent window's error is always a launch's (a start, a relaunch or a revive); an agent that
+   * stops on its own ends without one. So the notice always says the agent could not start.
+   */
   message: string
-  /** False when the agent never got a session: "could not start" rather than "stopped". */
-  hasStarted: boolean
   onRetry?: () => Promise<void>
 }): JSX.Element {
   const { t } = useTranslation()
@@ -35,7 +36,7 @@ export function TerminalNodeAgentErrorNotice({
       <div className="terminal-node__agent-error-head">
         <WarningIcon className="terminal-node__agent-error-icon" aria-hidden="true" />
         <strong className="terminal-node__agent-error-title">
-          {hasStarted ? t('terminalNode.agentErrorTitle') : t('terminalNode.agentStartFailedTitle')}
+          {t('terminalNode.agentStartFailedTitle')}
         </strong>
       </div>
       <p
@@ -99,11 +100,16 @@ export function TerminalNodeAgentErrorNotice({
  */
 export function TerminalNodeAgentEndedBar({
   onContinue,
+  onNewSession,
 }: {
-  onContinue: () => Promise<void>
+  /** Resumes the ended session; absent when there is no session to resume. */
+  onContinue?: () => Promise<void>
+  /** Opens a new session beside this window, the secondary way on. */
+  onNewSession?: () => Promise<void>
 }): JSX.Element {
   const { t } = useTranslation()
   const [isContinuing, setIsContinuing] = useState(false)
+  const [isStartingNew, setIsStartingNew] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
 
   return (
@@ -116,25 +122,48 @@ export function TerminalNodeAgentEndedBar({
       <span className="terminal-node__agent-ended-text">
         {failure ?? t('terminalNode.agentSessionEnded')}
       </span>
-      <Button
-        variant="primary"
-        size="sm"
-        data-testid="terminal-node-agent-continue"
-        loading={isContinuing}
-        onClick={() => {
-          setIsContinuing(true)
-          setFailure(null)
-          void onContinue().then(
-            () => setIsContinuing(false),
-            (error: unknown) => {
-              setIsContinuing(false)
-              setFailure(error instanceof Error ? error.message : String(error))
-            },
-          )
-        }}
-      >
-        {t('terminalNode.continueSession')}
-      </Button>
+      {onNewSession ? (
+        <Button
+          variant={onContinue ? 'ghost' : 'primary'}
+          size="sm"
+          data-testid="terminal-node-agent-new-session"
+          loading={isStartingNew}
+          onClick={() => {
+            setIsStartingNew(true)
+            setFailure(null)
+            void onNewSession().then(
+              () => setIsStartingNew(false),
+              (error: unknown) => {
+                setIsStartingNew(false)
+                setFailure(error instanceof Error ? error.message : String(error))
+              },
+            )
+          }}
+        >
+          {t('terminalNode.newSessionBeside')}
+        </Button>
+      ) : null}
+      {onContinue ? (
+        <Button
+          variant="primary"
+          size="sm"
+          data-testid="terminal-node-agent-continue"
+          loading={isContinuing}
+          onClick={() => {
+            setIsContinuing(true)
+            setFailure(null)
+            void onContinue().then(
+              () => setIsContinuing(false),
+              (error: unknown) => {
+                setIsContinuing(false)
+                setFailure(error instanceof Error ? error.message : String(error))
+              },
+            )
+          }}
+        >
+          {t('terminalNode.continueSession')}
+        </Button>
+      ) : null}
     </div>
   )
 }

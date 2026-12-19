@@ -161,3 +161,37 @@
   > button.cove-button--danger:hover {
   background: color-mix(in srgb, var(--cove-danger) 88%, var(--cove-text) 12%);
 }
+
+/* A project without roles: what a role is, then three starters. */
+.workspace-context-menu__role-empty {
+  display: flex;
+  flex-direction: column;
+  max-width: 300px;
+}
+
+.workspace-context-menu__role-empty-intro {
+  margin: 0;
+  padding: var(--cove-spacing-1) var(--cove-spacing-2) var(--cove-spacing-2);
+  color: var(--cove-text-muted);
+  font-size: var(--cove-font-size-caption);
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.workspace-context-menu .workspace-context-menu__role-template {
+  align-items: flex-start;
+}
+
+.workspace-context-menu__role-template-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  text-align: left;
+}
+
+.workspace-context-menu__role-template-description {
+  color: var(--cove-text-muted);
+  font-size: var(--cove-font-size-caption);
+  white-space: normal;
+}

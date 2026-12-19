@@ -74,6 +74,7 @@ export function TerminalNode({
   onClose,
   onCopyLastMessage,
   onReloadSession,
+  onStartNewSession,
   approvalFolder,
   onApproveFolder,
   onRetryPreparation,
@@ -473,6 +474,7 @@ export function TerminalNode({
       onClose={onClose}
       onCopyLastMessage={onCopyLastMessage}
       onReloadSession={onReloadSession}
+      onStartNewSession={onStartNewSession}
       approvalFolder={approvalFolder}
       onApproveFolder={onApproveFolder}
       onRetryPreparation={onRetryPreparation}

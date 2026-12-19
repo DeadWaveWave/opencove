@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { resolvePaneNodeCreationAnchor } from './useInteractions.creationAnchor'
+import { resolveRoleTemplateText, type RoleTemplateId } from '../roleTemplates'
 import type { Node } from '@xyflow/react'
 import { useTranslation } from '@app/renderer/i18n'
 import { useAppStore } from '@app/renderer/shell/store/useAppStore'
@@ -87,6 +88,8 @@ export function useWorkspaceCanvasRoleActions({
   runProjectRoleFromContextMenu: (roleId: string) => void
   openRoleEditor: (roleId: string) => void
   deleteProjectRole: (roleId: string) => void
+  /** Saves a starter role (or reuses the project's role of that name) and opens its window. */
+  createRoleFromTemplate: (templateId: RoleTemplateId) => void
 } {
   const ui = useCanvasUiCommands()
   const readUi = useReadCanvasUi()
@@ -461,7 +464,59 @@ export function useWorkspaceCanvasRoleActions({
     ],
   )
 
+  const createRoleFromTemplate = useCallback(
+    (templateId: RoleTemplateId) => {
+      const contextMenu = readUi().contextMenu
+      if (!contextMenu || contextMenu.kind !== 'pane') {
+        return
+      }
+
+      const anchor = resolvePaneNodeCreationAnchor(contextMenu)
+      ui.closeContextMenu()
+      const text = resolveRoleTemplateText(templateId, t)
+      // Read when it runs, so the command keeps its identity across role edits.
+      const currentRoles = readAgentSettings().projectRolesByWorkspaceId[workspaceId] ?? []
+      const existing = currentRoles.find(
+        role => toRoleNameKey(role.name) === toRoleNameKey(text.name),
+      )
+      if (existing) {
+        createRoleNodeAtFlowPoint(anchor, existing)
+        documentCommands.requestPersistFlush()
+        return
+      }
+
+      const now = new Date().toISOString()
+      const role: ProjectRoleDefinition = {
+        id: crypto.randomUUID(),
+        ...text,
+        outputFormat: '',
+        createdAt: now,
+        updatedAt: now,
+      }
+      setAgentSettings(prev => ({
+        ...prev,
+        projectRolesByWorkspaceId: {
+          ...prev.projectRolesByWorkspaceId,
+          [workspaceId]: [...(prev.projectRolesByWorkspaceId[workspaceId] ?? []), role],
+        },
+      }))
+      createRoleNodeAtFlowPoint(anchor, role)
+      documentCommands.requestPersistFlush()
+    },
+    [
+      createRoleNodeAtFlowPoint,
+      documentCommands,
+      readAgentSettings,
+      readUi,
+      setAgentSettings,
+      t,
+      ui,
+      workspaceId,
+    ],
+  )
+
   return {
+    createRoleFromTemplate,
     runRole,
     restoreRoleDefinition,
     openRoleCreator,

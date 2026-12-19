@@ -69,6 +69,7 @@ interface TerminalNodeFrameProps {
   onClose: () => void
   onCopyLastMessage?: () => Promise<void>
   onReloadSession?: () => Promise<void>
+  onStartNewSession?: () => Promise<void>
   /** Approves the folder the window starts in (the human-only approval); offered with `approved_path_required`. */
   /** The folder `onApproveFolder` approves; named in the message. */
   approvalFolder?: string | null
@@ -131,6 +132,7 @@ export function TerminalNodeFrame({
   onClose,
   onCopyLastMessage,
   onReloadSession,
+  onStartNewSession,
   approvalFolder = null,
   onApproveFolder,
   onRetryPreparation,
@@ -157,15 +159,16 @@ export function TerminalNodeFrame({
   const hasSourceHandle = kind === 'task'
   const hasSelectedDragSurface = isSelected || isDragging
   const terminalElementId = useId()
+  const isAgentSessionEnded =
+    isAgentNode && (status === 'exited' || status === 'stopped') && !lastError && !recoveryIssue
   // Continue resumes the ended session; without a verified session to resume, a reload would
-  // start a new one over this transcript, so the bar is not offered.
-  const showsAgentEndedBar =
-    isAgentNode &&
-    agentResumeSessionIdVerified &&
-    (status === 'exited' || status === 'stopped') &&
-    !lastError &&
-    !recoveryIssue
-  const [lastSwitch, setLastSwitch] = useState<AgentSessionSwitchedEvent | null>(null)
+  // start a new one over this transcript, so only a new session beside it is offered then.
+  const continueEndedSession =
+    isAgentSessionEnded && agentResumeSessionIdVerified ? onReloadSession : undefined
+  const newSessionAfterEnd = isAgentSessionEnded ? onStartNewSession : undefined
+  const [lastSwitch, setLastSwitch] = useState<(AgentSessionSwitchedEvent & { id: number }) | null>(
+    null,
+  )
 
   return (
     <div
@@ -293,7 +296,9 @@ export function TerminalNodeFrame({
         onReloadSession={onReloadSession}
         onListSessions={onListSessions}
         onSwitchSession={onSwitchSession}
-        onSessionSwitched={setLastSwitch}
+        onSessionSwitched={event =>
+          setLastSwitch(previous => ({ ...event, id: (previous?.id ?? 0) + 1 }))
+        }
       />
 
       <WindowPlate />
@@ -319,13 +324,18 @@ export function TerminalNodeFrame({
               {overlay}
             </TerminalNodeNotices>
             {/* In the stack, not over the transcript's end: the shell below stays usable. */}
-            {showsAgentEndedBar && onReloadSession ? (
-              <TerminalNodeAgentEndedBar onContinue={onReloadSession} />
+            {continueEndedSession || newSessionAfterEnd ? (
+              <TerminalNodeAgentEndedBar
+                onContinue={continueEndedSession}
+                onNewSession={newSessionAfterEnd}
+              />
             ) : null}
           </div>
           {lastSwitch && onSwitchSession ? (
             <TerminalNodeSessionSwitchToast
-              key={`${lastSwitch.target.sessionId}:${lastSwitch.target.cwd}`}
+              // A new toast for every switch: a retry that works after one that failed must not
+              // inherit the failure the first toast showed.
+              key={lastSwitch.id}
               event={lastSwitch}
               onUndo={onSwitchSession}
               onDismiss={() => setLastSwitch(null)}

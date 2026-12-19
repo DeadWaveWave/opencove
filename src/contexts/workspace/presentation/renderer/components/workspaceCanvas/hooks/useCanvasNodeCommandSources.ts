@@ -56,7 +56,10 @@ export function useCanvasNodeCommandsFromSources({
   >
   agentSupport: Pick<
     Result<typeof useWorkspaceCanvasAgentSupport>,
-    'reloadAgentNode' | 'listAgentSessionsForNode' | 'switchAgentNodeSession'
+    | 'reloadAgentNode'
+    | 'listAgentSessionsForNode'
+    | 'switchAgentNodeSession'
+    | 'startNewAgentSession'
   >
   taskUi: Pick<
     Result<typeof useWorkspaceCanvasTaskUi>,
@@ -115,6 +118,7 @@ export function useCanvasNodeCommandsFromSources({
     reloadAgentSession: agentSupport.reloadAgentNode,
     listAgentSessions: agentSupport.listAgentSessionsForNode,
     switchAgentSession: agentSupport.switchAgentNodeSession,
+    startNewAgentSession: agentSupport.startNewAgentSession,
     retryPreparation,
     approveFolder,
     updateNoteText: nodeStore.updateNoteText,

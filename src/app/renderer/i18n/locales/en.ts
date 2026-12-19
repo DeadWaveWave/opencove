@@ -379,7 +379,6 @@ export const en = {
   },
   websiteNode: enWebsiteNode,
   terminalNode: {
-    agentErrorTitle: 'The agent stopped with an error',
     agentStartFailedTitle: 'The agent could not start',
     copyError: 'Copy error',
     errorCopied: 'Copied',
@@ -387,6 +386,7 @@ export const en = {
     hideErrorDetails: 'Show less',
     agentSessionEnded: 'Session ended',
     continueSession: 'Continue session',
+    newSessionBeside: 'New session',
     untitledTitle: 'Untitled terminal',
     newSessionTitle: 'New session',
     agentTitleInputLabel: 'Session title',

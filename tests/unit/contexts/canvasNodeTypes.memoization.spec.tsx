@@ -116,6 +116,7 @@ const implementations = {
   listAgentSessions: vi.fn(async () => []),
   switchAgentSession: vi.fn(async () => undefined),
   retryPreparation: vi.fn(async () => undefined),
+  startNewAgentSession: vi.fn(async () => undefined),
   approveFolder: vi.fn(async () => undefined),
   updateNoteText: vi.fn(),
   renameNoteTitle: vi.fn(),

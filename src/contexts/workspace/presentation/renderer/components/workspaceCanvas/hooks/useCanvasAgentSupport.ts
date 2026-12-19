@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
+import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
 import { useWorkspaceCanvasAgentLauncher } from './useAgentLauncher'
 import { useWorkspaceCanvasAgentNodeLifecycle } from './useAgentNodeLifecycle'
 import { useTerminalAgentSessionActions } from './useTerminalAgentSessionActions'
@@ -40,11 +41,14 @@ export function useWorkspaceCanvasAgentSupport({
       ReturnType<typeof useWorkspaceCanvasAgentNodeLifecycle>['switchAgentNodeSession']
     >[1],
   ) => Promise<void>
+  /** Opens a new session of the window's agent in a window beside it; the ended one stays readable. */
+  startNewAgentSession: (nodeId: string) => Promise<void>
 } & Pick<
     ReturnType<typeof useWorkspaceCanvasAgentLauncher>,
     'openAgentLauncher' | 'openAgentLauncherForProvider' | 'launchAgentAtFlowPosition'
   > {
   const { t } = useTranslation()
+  const readDocument = useReadCanvasDocument()
   const lifecycle = useWorkspaceCanvasAgentNodeLifecycle({
     workspaceId,
     workspacePath,
@@ -106,7 +110,28 @@ export function useWorkspaceCanvasAgentSupport({
     [switchLifecycleAgentSession, switchOverlayAgentSession, t],
   )
 
+  const startNewAgentSession = useCallback(
+    async (nodeId: string) => {
+      const node = readDocument().nodes.find(candidate => candidate.id === nodeId)
+      const provider = node?.data.agent?.provider
+      if (!node || !provider) {
+        return
+      }
+      // The launch centers its window on the anchor: one window width to the right, past a gap.
+      const gap = 32
+      await launchAgentAtFlowPosition(
+        {
+          x: node.position.x + node.data.width * 1.5 + gap,
+          y: node.position.y + node.data.height / 2,
+        },
+        provider,
+      )
+    },
+    [launchAgentAtFlowPosition, readDocument],
+  )
+
   return {
+    startNewAgentSession,
     buildAgentNodeTitle,
     launchAgentInNode,
     reloadAgentNode,

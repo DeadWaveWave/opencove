@@ -137,6 +137,7 @@ export function WorkspaceCanvasMenus({
         runProjectRoleFromContextMenu={roles.runFromMenu}
         openRoleEditor={roles.openEditor}
         deleteProjectRole={roles.deleteRole}
+        createRoleFromTemplate={roles.createFromTemplate}
         quickCommands={agentSettings.quickCommands}
         quickPhrases={agentSettings.quickPhrases}
         runQuickCommand={create.runQuickCommand}

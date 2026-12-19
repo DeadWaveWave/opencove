@@ -134,6 +134,7 @@ describe('the menus leaf calls the command of each control', () => {
     ['runProjectRoleFromContextMenu', 'roles', 'runFromMenu'],
     ['openRoleEditor', 'roles', 'openEditor'],
     ['deleteProjectRole', 'roles', 'deleteRole'],
+    ['createRoleFromTemplate', 'roles', 'createFromTemplate'],
     ['openAgentLauncher', 'agents', 'openLauncher'],
     ['openAgentLauncherForProvider', 'agents', 'openLauncherForProvider'],
     ['arrangeAll', 'arrange', 'all'],

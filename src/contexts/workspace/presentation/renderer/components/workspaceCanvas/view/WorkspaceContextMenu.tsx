@@ -40,6 +40,7 @@ export function WorkspaceContextMenu({
   runProjectRoleFromContextMenu,
   openRoleEditor,
   deleteProjectRole,
+  createRoleFromTemplate,
   quickCommands,
   quickPhrases,
   runQuickCommand,
@@ -483,6 +484,7 @@ export function WorkspaceContextMenu({
         runProjectRoleFromContextMenu={runProjectRoleFromContextMenu}
         openRoleEditor={openRoleEditor}
         deleteProjectRole={deleteProjectRole}
+        createRoleFromTemplate={createRoleFromTemplate}
         setSelectedNodeLabelColorOverride={setSelectedNodeLabelColorOverride}
       />
     </>
