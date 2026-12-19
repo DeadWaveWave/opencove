@@ -64,7 +64,10 @@ describe('Pty runtime provider watchers', () => {
     const { createPtyRuntime } =
       await import('../../../src/contexts/terminal/presentation/main-ipc/runtime')
 
-    const runtime = createPtyRuntime({ processEngine })
+    const runtime = createPtyRuntime({
+      processEngine,
+      ...(await import('../../../src/app/main/terminal/ptyRuntimePorts')).createPtyRuntimePorts(),
+    })
     const observations: TerminalSessionStateEvent[] = []
     runtime.onState?.(event => observations.push(event))
 

@@ -72,7 +72,12 @@ it.each(['plain', 'mounted'] as const)(
       spawnTimeoutMs: 10,
       reportIssue: () => {},
     })
-    const headless = createHeadlessPtyRuntime({ processEngine: engine })
+    const headless = createHeadlessPtyRuntime({
+      processEngine: engine,
+      sessionObservation: (
+        await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+      ).createAgentSessionObservation(),
+    })
     const tracked = createAgentSpawnRuntime(headless)
     const managedClaude = createManagedClaudeLaunchRuntime({
       getPersistenceStore: async () => store,

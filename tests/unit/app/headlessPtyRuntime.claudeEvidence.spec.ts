@@ -21,7 +21,12 @@ vi.mock('../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatche
   }),
 }))
 it('preserves captured private watcher evidence through Headless enrichment without exposing it in DTOs', async () => {
-  const runtime = createHeadlessPtyRuntime({ processEngine: new FakeTerminalProcessEngine() })
+  const runtime = createHeadlessPtyRuntime({
+    processEngine: new FakeTerminalProcessEngine(),
+    sessionObservation: (
+      await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+    ).createAgentSessionObservation(),
+  })
   const observed: TerminalSessionStateEvent[] = []
   runtime.onState(event => observed.push(event))
   try {
@@ -45,7 +50,12 @@ it('preserves captured private watcher evidence through Headless enrichment with
   }
 })
 it('routes synchronous watcher generation capture to the executing registry subscriber', async () => {
-  const runtime = createHeadlessPtyRuntime({ processEngine: new FakeTerminalProcessEngine() })
+  const runtime = createHeadlessPtyRuntime({
+    processEngine: new FakeTerminalProcessEngine(),
+    sessionObservation: (
+      await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+    ).createAgentSessionObservation(),
+  })
   let generation: number | undefined
   runtime.onClaudeTranscript?.(record => record.captureConversation?.(7))
   try {

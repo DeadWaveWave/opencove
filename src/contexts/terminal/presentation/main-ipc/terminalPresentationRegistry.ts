@@ -1,5 +1,8 @@
 import type { ResizeTerminalInput } from '../../../../shared/contracts/dto'
-import { TerminalPresentationSession } from '../../../../platform/terminal/presentation/TerminalPresentationSession'
+import type {
+  CreateTerminalPresentationMirror,
+  TerminalPresentationMirror,
+} from '../../application/ports/TerminalHostPorts'
 
 export type PtyDataReplayChunk = {
   seq: number
@@ -16,14 +19,15 @@ export function normalizePositiveTerminalGeometryRevision(
 }
 
 export function getOrCreateTerminalPresentationSession(
-  sessions: Map<string, TerminalPresentationSession>,
+  sessions: Map<string, TerminalPresentationMirror>,
   sessionId: string,
-): TerminalPresentationSession {
+  createMirror: CreateTerminalPresentationMirror,
+): TerminalPresentationMirror {
   const existing = sessions.get(sessionId)
   if (existing) {
     return existing
   }
-  const created = new TerminalPresentationSession({ sessionId })
+  const created = createMirror({ sessionId })
   sessions.set(sessionId, created)
   return created
 }

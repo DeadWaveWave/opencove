@@ -8,11 +8,12 @@ import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
 import { registerHandledIpc } from '../../../../app/main/ipc/handle'
 import type { ApprovedWorkspaceStore } from '../../../workspace/infrastructure/approval/ApprovedWorkspaceStore'
 import { createAppError } from '../../../../shared/errors/appError'
-import { resolveGitHubPullRequests } from '../../infrastructure/github/GitHubPullRequestGhService'
+import type { GitHubPullRequestPort } from '../../application/ports'
 import { normalizeResolveGitHubPullRequestsPayload } from './validate'
 
 export function registerIntegrationIpcHandlers(
   approvedWorkspaces: ApprovedWorkspaceStore,
+  gitHubPullRequests: GitHubPullRequestPort,
 ): IpcRegistrationDisposable {
   registerHandledIpc(
     IPC_CHANNELS.integrationGithubResolvePullRequests,
@@ -29,7 +30,7 @@ export function registerIntegrationIpcHandlers(
         })
       }
 
-      return await resolveGitHubPullRequests(normalized)
+      return await gitHubPullRequests.resolvePullRequests(normalized)
     },
     { defaultErrorCode: 'integration.github.resolve_failed' },
   )

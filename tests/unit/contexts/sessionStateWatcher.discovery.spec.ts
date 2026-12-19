@@ -1,11 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AgentSessionDiscoveryHandle } from '../../../src/contexts/agent/application/ports/AgentSessionDiscovery'
 import { createSessionStateWatcherController } from '../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcher'
-import { createSessionFileStateWatcher } from '../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcherProvider'
+import { createAgentSessionObservation } from '../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation'
+import { createSessionFileStateWatcher } from '../../../src/contexts/agent/infrastructure/watchers/SessionFileStateWatcherFactory'
 import { resolveSessionFilePath } from '../../../src/contexts/agent/infrastructure/watchers/SessionFileResolver'
 
 vi.mock(
-  '../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcherProvider',
+  '../../../src/contexts/agent/infrastructure/watchers/SessionFileStateWatcherFactory',
   async original => ({
     ...(await original<object>()),
     createSessionFileStateWatcher: vi.fn(() => ({ start: vi.fn(), dispose: vi.fn() })),
@@ -32,6 +33,7 @@ it('uses runtime-owned discovery and fences old file callbacks after an invocati
   const onMetadata = vi.fn()
   const reportIssue = vi.fn()
   const controller = createSessionStateWatcherController({
+    sessionObservation: createAgentSessionObservation(),
     sendToAllWindows: vi.fn(),
     onState,
     onMetadata,
@@ -82,6 +84,7 @@ it('discards a discovery result received after controller teardown', async () =>
   let finish!: (result: { resumeSessionId: string; filePath: string }) => void
   const onMetadata = vi.fn()
   const controller = createSessionStateWatcherController({
+    sessionObservation: createAgentSessionObservation(),
     sendToAllWindows: vi.fn(),
     reportIssue: vi.fn(),
     onMetadata,
@@ -116,6 +119,7 @@ it('routes private Claude records independently of state and fences disposed wat
   const onState = vi.fn(),
     onClaudeTranscript = vi.fn()
   const controller = createSessionStateWatcherController({
+    sessionObservation: createAgentSessionObservation(),
     sendToAllWindows: vi.fn(),
     reportIssue: vi.fn(),
     onState,

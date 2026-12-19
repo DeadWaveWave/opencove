@@ -7,6 +7,7 @@ import type { ApprovedWorkspaceStore } from '../../../src/contexts/workspace/inf
 import { invokeHandledIpc } from './ipcTestUtils'
 import { toFileUri } from '../../../src/contexts/filesystem/domain/fileUri'
 import { DESKTOP_RENDERER_URL } from '../../support/desktopRendererUrl'
+import { createLocalFileSystemPort } from '../../../src/contexts/filesystem/infrastructure/localFileSystemPort'
 
 function createIpcHarness() {
   const handlers = new Map<string, (...args: unknown[]) => unknown>()
@@ -54,7 +55,11 @@ describe('IPC filesystem handlers', () => {
     const nativeStore = createApprovedWorkspaceStoreMock()
     const { registerFilesystemIpcHandlers } =
       await import('../../../src/contexts/filesystem/presentation/main-ipc/register')
-    const disposable = registerFilesystemIpcHandlers(guardedStore, nativeStore)
+    const disposable = registerFilesystemIpcHandlers(
+      createLocalFileSystemPort(),
+      guardedStore,
+      nativeStore,
+    )
     const baseDir = await mkdtemp(join(tmpdir(), 'opencove-native-drop-ipc-'))
     const filePath = join(baseDir, 'selected.md')
     await writeFile(filePath, 'Selected file')
@@ -83,7 +88,7 @@ describe('IPC filesystem handlers', () => {
     const store = createApprovedWorkspaceStoreMock({ isPathApproved: false })
     const { registerFilesystemIpcHandlers } =
       await import('../../../src/contexts/filesystem/presentation/main-ipc/register')
-    const disposable = registerFilesystemIpcHandlers(store)
+    const disposable = registerFilesystemIpcHandlers(createLocalFileSystemPort(), store)
 
     const readHandler = handlers.get(IPC_CHANNELS.filesystemReadFileText)
     expect(readHandler).toBeTypeOf('function')
@@ -110,7 +115,7 @@ describe('IPC filesystem handlers', () => {
     const store = createApprovedWorkspaceStoreMock({ isPathApproved: false })
     const { registerFilesystemIpcHandlers } =
       await import('../../../src/contexts/filesystem/presentation/main-ipc/register')
-    const disposable = registerFilesystemIpcHandlers(store)
+    const disposable = registerFilesystemIpcHandlers(createLocalFileSystemPort(), store)
     const baseDir = await mkdtemp(join(tmpdir(), 'opencove-test-fs-ipc-list-unapproved-'))
     await writeFile(join(baseDir, 'secret.md'), 'x', 'utf8')
     try {
@@ -133,7 +138,7 @@ describe('IPC filesystem handlers', () => {
     const store = createApprovedWorkspaceStoreMock({ isPathApproved: true })
     const { registerFilesystemIpcHandlers } =
       await import('../../../src/contexts/filesystem/presentation/main-ipc/register')
-    const disposable = registerFilesystemIpcHandlers(store)
+    const disposable = registerFilesystemIpcHandlers(createLocalFileSystemPort(), store)
     const baseDir = await mkdtemp(join(tmpdir(), 'opencove-test-fs-ipc-list-approved-'))
     await writeFile(join(baseDir, 'hello.md'), 'x', 'utf8')
     try {
@@ -162,7 +167,7 @@ describe('IPC filesystem handlers', () => {
     const store = createApprovedWorkspaceStoreMock({ isPathApproved: true })
     const { registerFilesystemIpcHandlers } =
       await import('../../../src/contexts/filesystem/presentation/main-ipc/register')
-    registerFilesystemIpcHandlers(store)
+    registerFilesystemIpcHandlers(createLocalFileSystemPort(), store)
 
     const uri = toFileUri(filePath)
 
@@ -191,7 +196,7 @@ describe('IPC filesystem handlers', () => {
     const store = createApprovedWorkspaceStoreMock({ isPathApproved: true })
     const { registerFilesystemIpcHandlers } =
       await import('../../../src/contexts/filesystem/presentation/main-ipc/register')
-    registerFilesystemIpcHandlers(store)
+    registerFilesystemIpcHandlers(createLocalFileSystemPort(), store)
 
     const readHandler = handlers.get(IPC_CHANNELS.filesystemReadFileText)
     expect(readHandler).toBeTypeOf('function')
@@ -219,7 +224,7 @@ describe('IPC filesystem handlers', () => {
     const store = createApprovedWorkspaceStoreMock({ isPathApproved: true })
     const { registerFilesystemIpcHandlers } =
       await import('../../../src/contexts/filesystem/presentation/main-ipc/register')
-    registerFilesystemIpcHandlers(store)
+    registerFilesystemIpcHandlers(createLocalFileSystemPort(), store)
 
     const copyHandler = handlers.get(IPC_CHANNELS.filesystemCopyEntry)
     const moveHandler = handlers.get(IPC_CHANNELS.filesystemMoveEntry)
@@ -287,7 +292,7 @@ describe('IPC filesystem handlers', () => {
     const store = createApprovedWorkspaceStoreMock({ isPathApproved: true })
     const { registerFilesystemIpcHandlers } =
       await import('../../../src/contexts/filesystem/presentation/main-ipc/register')
-    registerFilesystemIpcHandlers(store)
+    registerFilesystemIpcHandlers(createLocalFileSystemPort(), store)
 
     const deleteHandler = handlers.get(IPC_CHANNELS.filesystemDeleteEntry)
     expect(deleteHandler).toBeTypeOf('function')

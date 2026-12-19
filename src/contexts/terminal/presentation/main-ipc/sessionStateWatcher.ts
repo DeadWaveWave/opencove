@@ -7,7 +7,7 @@ import {
   captureSessionStateObservation,
   reportSessionStateWatcherFailure,
 } from './sessionStateWatcherPublisher'
-import type { AgentSessionDiscovery } from '../../../agent/application/ports/AgentSessionDiscovery'
+import type { AgentSessionDiscovery, AgentSessionObservation } from '../../../agent/application'
 import type {
   SessionStateWatcherStartInput,
   OwnedSessionStateWatcherInput,
@@ -17,13 +17,13 @@ import type {
   TerminalSessionMetadataEvent,
   TerminalSessionStateEvent,
 } from '../../../../shared/contracts/dto'
-import { OpenCodeSessionStateWatcher } from '../../../agent/infrastructure/watchers/OpenCodeSessionStateWatcher'
-import { resolveSessionFilePath } from '../../../agent/infrastructure/watchers/SessionFileResolver'
 import { resolveDiscoveredSessionId } from './sessionStateWatcherDiscovery'
 import { shouldBroadcastOptimisticWorkingFromInteraction } from './sessionStateWatcherInteraction'
-import { resolveSessionStateWatcherRetryDelay } from './sessionStateWatcherShared'
 import {
-  createSessionFileStateWatcher,
+  logSessionStateWatcherDiagnostics,
+  resolveSessionStateWatcherRetryDelay,
+} from './sessionStateWatcherShared'
+import {
   resolveProgramStatusApp,
   resolveSessionStateObservationKind,
 } from './sessionStateWatcherProvider'
@@ -49,7 +49,9 @@ export function createSessionStateWatcherController({
   onClaudeTranscript,
   onMetadata,
   sessionDiscovery,
+  sessionObservation,
 }: {
+  sessionObservation: AgentSessionObservation
   sendToAllWindows: SendToAllWindows
   reportIssue: (message: string) => void
   onState?: (event: TerminalSessionStateEvent) => void
@@ -233,6 +235,7 @@ export function createSessionStateWatcherController({
             input,
             startedAtHints,
             locateTimeoutMs: SESSION_STATE_WATCHER_LOCATE_TIMEOUT_MS,
+            observation: sessionObservation,
           })))
 
       if (!isCurrent()) {
@@ -256,7 +259,7 @@ export function createSessionStateWatcherController({
           return
         }
 
-        const watcher = new OpenCodeSessionStateWatcher({
+        const watcher = sessionObservation.createProviderApiWatcher({
           sessionId,
           opencodeSessionId: resolvedSessionId,
           baseUrl: input.opencodeBaseUrl,
@@ -280,7 +283,7 @@ export function createSessionStateWatcherController({
 
       const sessionFilePath =
         discovered?.filePath ??
-        (await resolveSessionFilePath({
+        (await sessionObservation.resolveSessionFilePath({
           provider: input.provider,
           cwd: input.cwd,
           sessionId: resolvedSessionId,
@@ -297,7 +300,7 @@ export function createSessionStateWatcherController({
         return
       }
 
-      const watcher = createSessionFileStateWatcher({
+      const watcher = sessionObservation.createSessionFileWatcher({
         provider: input.provider,
         sessionId,
         filePath: sessionFilePath,
@@ -318,7 +321,13 @@ export function createSessionStateWatcherController({
             conversationCapture: observation.capture,
           })
         },
-        onUnavailable: unavailableSessionId => {
+        onUnavailable: (unavailableSessionId, diagnostic) => {
+          if (diagnostic) {
+            logSessionStateWatcherDiagnostics(diagnostic.event, {
+              sessionId: unavailableSessionId,
+              reason: diagnostic.reason,
+            })
+          }
           if (isCurrent()) {
             observation.unavailable(unavailableSessionId)
           }

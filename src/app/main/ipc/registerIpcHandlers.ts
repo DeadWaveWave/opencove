@@ -2,9 +2,11 @@ import { normalizeAgentSettings } from '../../../contexts/settings/domain'
 import { normalizePersistedAppState } from '../../../platform/persistence/sqlite/normalize'
 import type { IpcRegistrationDisposable } from './types'
 import { registerAgentIpcHandlers } from '../../../contexts/agent/presentation/main-ipc/register'
+import { createAgentMainIpcPorts } from '../../../contexts/agent/infrastructure'
 import { registerPtyIpcHandlers } from '../../../contexts/terminal/presentation/main-ipc/register'
 import { createPtyRuntime } from '../../../contexts/terminal/presentation/main-ipc/runtime'
 import { createMainTerminalProcessEngine } from '../terminal/mainTerminalProcessEngineFactory'
+import { createPtyRuntimePorts } from '../terminal/ptyRuntimePorts'
 import { registerTaskIpcHandlers } from '../../../contexts/task/presentation/main-ipc/register'
 import { registerClipboardIpcHandlers } from '../../../contexts/clipboard/presentation/main-ipc/register'
 import { registerWorkspaceIpcHandlers } from '../../../contexts/workspace/presentation/main-ipc/register'
@@ -12,7 +14,11 @@ import { createApprovedWorkspaceStore } from '../../../contexts/workspace/infras
 import {
   createApprovedRootsAdoptionMarker,
   createWorkerWorkspaceApproval,
+  createWorkspacePathOpenerPort,
 } from '../../../contexts/workspace/infrastructure'
+import { createGitWorktreePort } from '../../../contexts/worktree/infrastructure'
+import { createGitHubPullRequestPort } from '../../../contexts/integration/infrastructure'
+import { createTaskTitlePort } from '../../../contexts/task/infrastructure'
 import { resolve } from 'node:path'
 import { registerWorktreeIpcHandlers } from '../../../contexts/worktree/presentation/main-ipc/register'
 import { registerIntegrationIpcHandlers } from '../../../contexts/integration/presentation/main-ipc/register'
@@ -21,6 +27,7 @@ import { createAppUpdateService } from '../../../contexts/update/infrastructure/
 import { registerReleaseNotesIpcHandlers } from '../../../contexts/releaseNotes/presentation/main-ipc/register'
 import { createReleaseNotesService } from '../../../contexts/releaseNotes/infrastructure/main/ReleaseNotesService'
 import { registerFilesystemIpcHandlers } from '../../../contexts/filesystem/presentation/main-ipc'
+import { createLocalFileSystemPort } from '../../../contexts/filesystem/infrastructure'
 import { app } from 'electron'
 import type { PersistenceStore } from '../../../platform/persistence/sqlite/PersistenceStore'
 import { createPersistenceStore } from '../../../platform/persistence/sqlite/PersistenceStore'
@@ -76,7 +83,11 @@ export function registerIpcHandlers(deps?: {
 
   const ptyRuntime = workerEndpointResolver
     ? createRemotePtyRuntime({ endpointResolver: workerEndpointResolver })
-    : (deps?.ptyRuntime ?? createPtyRuntime({ processEngine: createMainTerminalProcessEngine() }))
+    : (deps?.ptyRuntime ??
+      createPtyRuntime({
+        processEngine: createMainTerminalProcessEngine(),
+        ...createPtyRuntimePorts(),
+      }))
 
   let persistenceStorePromise: Promise<PersistenceStore> | null = null
   let browserProfileStorePromise: Promise<BrowserProfileStore> | null = null
@@ -214,13 +225,19 @@ export function registerIpcHandlers(deps?: {
     registerClipboardIpcHandlers(),
     registerAppUpdateIpcHandlers(appUpdateService),
     registerReleaseNotesIpcHandlers(releaseNotesService),
-    registerWorkspaceIpcHandlers(guardedApprovedWorkspaces, undefined, {
-      isSpaceLocal: createSpaceLocalityResolver({
-        workerIsLocal: deps?.workerIsLocal === true,
-        workerEndpointResolver: workerEndpointResolver ?? null,
-      }),
-    }),
+    registerWorkspaceIpcHandlers(
+      guardedApprovedWorkspaces,
+      createWorkspacePathOpenerPort(),
+      undefined,
+      {
+        isSpaceLocal: createSpaceLocalityResolver({
+          workerIsLocal: deps?.workerIsLocal === true,
+          workerEndpointResolver: workerEndpointResolver ?? null,
+        }),
+      },
+    ),
     registerFilesystemIpcHandlers(
+      createLocalFileSystemPort(),
       guardedApprovedWorkspaces,
       workspaceApprovedWorkspaces,
       async () => {
@@ -235,8 +252,8 @@ export function registerIpcHandlers(deps?: {
         ? async () => undefined
         : createStateRootApprover(guardedApprovedWorkspaces),
     }),
-    registerWorktreeIpcHandlers(guardedApprovedWorkspaces),
-    registerIntegrationIpcHandlers(guardedApprovedWorkspaces),
+    registerWorktreeIpcHandlers(guardedApprovedWorkspaces, createGitWorktreePort()),
+    registerIntegrationIpcHandlers(guardedApprovedWorkspaces, createGitHubPullRequestPort()),
     registerWindowChromeIpcHandlers(),
     registerWindowMetricsIpcHandlers(),
     registerDiagnosticsIpcHandlers(),
@@ -262,11 +279,14 @@ export function registerIpcHandlers(deps?: {
       : registerAgentIpcHandlers(
           ptyRuntime,
           guardedApprovedWorkspaces,
-          getPersistenceStore,
-          getAgentSessionTitleCacheStore,
-          readRuntimeAppVersion(),
+          createAgentMainIpcPorts({
+            getPersistenceStore,
+            getAgentSessionTitleCacheStore,
+            getUserDataPath: () => app.getPath('userData'),
+            appVersion: readRuntimeAppVersion(),
+          }),
         ),
-    registerTaskIpcHandlers(guardedApprovedWorkspaces),
+    registerTaskIpcHandlers(guardedApprovedWorkspaces, createTaskTitlePort()),
     registerSystemIpcHandlers({
       reportNotificationFailure: error =>
         createMainRuntimeDiagnosticsLogger('main-app').error(

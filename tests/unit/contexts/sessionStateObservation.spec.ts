@@ -1,10 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { AGENT_PROVIDER_IDS } from '../../../src/shared/contracts/dto'
-import {
-  createSessionFileStateWatcher,
-  resolveSessionStateObservationKind,
-} from '../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcherProvider'
+import { createSessionFileStateWatcher } from '../../../src/contexts/agent/infrastructure/watchers/SessionFileStateWatcherFactory'
+import { resolveSessionStateObservationKind } from '../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcherProvider'
 
 describe('session state observation table', () => {
   it('declares how every provider is observed', () => {

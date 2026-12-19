@@ -32,17 +32,6 @@ import {
   suggestWorktreeNamesUseCase,
 } from '../../application/usecases'
 import {
-  createGitWorktree,
-  getGitStatusSummary,
-  getGitGraph,
-  listGitBranches,
-  listGitWorktrees,
-  removeGitWorktree,
-  renameGitBranch,
-} from '../../infrastructure/git/GitWorktreeService'
-import { getGitDefaultBranch } from '../../infrastructure/git/GitWorktreeDefaultBranch'
-import { suggestWorktreeNames } from '../../infrastructure/git/WorktreeNameSuggester'
-import {
   normalizeCreateGitWorktreePayload,
   normalizeGetGitDefaultBranchPayload,
   normalizeGetGitStatusSummaryPayload,
@@ -56,19 +45,8 @@ import { createAppError } from '../../../../shared/errors/appError'
 
 export function registerWorktreeIpcHandlers(
   approvedWorkspaces: ApprovedWorkspaceStore,
+  gitWorktreePort: GitWorktreePort,
 ): IpcRegistrationDisposable {
-  const gitWorktreePort: GitWorktreePort = {
-    listBranches: async input => await listGitBranches(input),
-    listWorktrees: async input => await listGitWorktrees(input),
-    getStatusSummary: async input => await getGitStatusSummary(input),
-    getGraph: async input => await getGitGraph(input),
-    getDefaultBranch: async input => await getGitDefaultBranch(input),
-    createWorktree: async input => await createGitWorktree(input),
-    removeWorktree: async input => await removeGitWorktree(input),
-    renameBranch: async input => await renameGitBranch(input),
-    suggestNames: async input => await suggestWorktreeNames(input),
-  }
-
   registerHandledIpc(
     IPC_CHANNELS.worktreeListBranches,
     async (_event, payload: ListGitBranchesInput): Promise<ListGitBranchesResult> => {
