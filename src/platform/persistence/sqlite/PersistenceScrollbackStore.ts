@@ -82,6 +82,16 @@ export function createPersistenceScrollbackStore(
         // renderer flush must never overwrite (or delete) the Worker-owned durability mirror.
         return { ok: true, level: 'full', bytes: 0 }
       }
+      const committedNode = sqlite
+        .prepare('SELECT 1 FROM nodes WHERE id = ? LIMIT 1')
+        .get(normalizedNodeId)
+      if (!committedNode && normalizeScrollback(scrollback)) {
+        // A node no committed state names yet has no row to hold this upload. Kept, it would be
+        // read as a pre-recovery record by the node's first reservation and archived next to the
+        // Worker's own checkpoint of the same output (#924). An upload replaces the whole buffer,
+        // so a client's next upload after its save carries this output again.
+        return { ok: true, level: 'full', bytes: 0 }
+      }
     } catch (error) {
       return {
         ok: false,
