@@ -177,11 +177,15 @@ function createNestedRawState(settings: Record<string, unknown>): unknown {
   return raw
 }
 
-function createStore(state: NodeControlAppState) {
+function createStore(
+  state: NodeControlAppState,
+  observeAgentRunState?: NodeControlAppStateStore['observeAgentRunState'],
+) {
   let current = state
   let revision = 7
   const writes: NodeControlAppState[] = []
   const store: NodeControlAppStateStore = {
+    observeAgentRunState,
     readAppState: async () => current,
     readAppStateRevision: async () => revision,
     writeAppState: async (next, options) => {
@@ -349,6 +353,98 @@ describe('canvas.arrange runs the GUI Arrange', () => {
     },
   )
 
+  it('ranks a waiting Agent card first in both GUI and Worker CLI arrange (#966)', async () => {
+    const raw = createRawState({}) as {
+      workspaces: Array<{
+        collapsedNodeIds?: string[]
+        nodes: Array<Record<string, unknown>>
+      }>
+    }
+    const ws = raw.workspaces[0]!
+    // Put a running terminal and a running Agent whose live Worker/renderer observation is waiting
+    // into the root card block so the waiting Agent must move ahead of the running terminal.
+    ws.nodes = [
+      node(
+        'root-terminal',
+        'terminal',
+        { x: 40, y: 40, width: 500, height: 333 },
+        { status: 'running' },
+      ),
+      node(
+        'root-agent',
+        'agent',
+        { x: 40, y: 700, width: 600, height: 700 },
+        {
+          sessionId: 'sess-agent-waiting',
+          status: 'running',
+          startedAt: '2026-01-02T00:01:00.000Z',
+          agent: {
+            provider: 'codex',
+            prompt: 'check',
+            model: null,
+            effectiveModel: null,
+            launchMode: 'new',
+            resumeSessionId: null,
+            executionDirectory: '/repo',
+            expectedDirectory: '/repo',
+            directoryMode: 'workspace',
+            customDirectory: null,
+            shouldCreateDirectory: false,
+          },
+        },
+      ),
+    ]
+    ws.collapsedNodeIds = ['root-terminal', 'root-agent']
+
+    // Renderer side: live observation comes from agentRuntimeObservation on the runtime node.
+    const normalized = normalizePersistedAppState(raw)!
+    const workspace = ensurePersistedWorkspace(normalized.workspaces[0])!
+    const runtimeNodes = toRuntimeNodes(workspace)
+      .map(repairRuntimeNodeFrame)
+      .map(item =>
+        item.id === 'root-agent'
+          ? {
+              ...item,
+              data: {
+                ...item.data,
+                agentRuntimeObservation: {
+                  status: 'waiting' as const,
+                  source: 'hook' as const,
+                  hookInstallState: null,
+                  degraded: false,
+                },
+              },
+            }
+          : item,
+      )
+    const viewport = { width: 1440, height: 900 }
+    const guiLayout = arrangeWorkspaceCanvas({
+      nodes: runtimeNodes,
+      spaces: workspace.spaces,
+      cardNodeIds: new Set(ws.collapsedNodeIds),
+      wrapWidth: resolveArrangeWrapWidth(viewport),
+      viewport,
+      style: { order: 'position', spaceFit: 'tight', alignCanonicalSizes: true },
+    })
+    const guiPositions = Object.fromEntries(guiLayout.nodes.map(item => [item.id, item.position]))
+
+    // Worker CLI side: live observation comes from store.observeAgentRunState.
+    const { store, writes } = createStore(normalized, sessionId =>
+      sessionId === 'sess-agent-waiting' ? { state: 'waiting' } : null,
+    )
+    const workerResult = await arrangeCanvasForNodeControl({
+      store,
+      input: { projectId: PROJECT_ID },
+    })
+    expect(workerResult.changed).toBe(true)
+    const writtenNodes = writes.at(-1)!.workspaces[0]!.nodes
+    const workerPositions = Object.fromEntries(writtenNodes.map(item => [item.id, item.position]))
+
+    // Both GUI and Worker place the waiting Agent ahead of the running terminal, at identical coordinates.
+    expect(guiPositions['root-agent']!.x).toBeLessThan(guiPositions['root-terminal']!.x)
+    expect(workerPositions).toEqual(guiPositions)
+  })
+
   it('writes nothing for a dry run, and nothing when the canvas is already arranged', async () => {
     const raw = createRawState({})
     const dry = await arrangeOnWorker(raw, { dryRun: true })
@@ -422,4 +518,96 @@ describe('canvas.arrange runs the GUI Arrange', () => {
       expect(again.result).toMatchObject({ changed: false, nodes: [], spaces: [] })
     },
   )
+
+  it('ranks a waiting Agent card first in both GUI and Worker CLI arrange (#966)', async () => {
+    const raw = createRawState({}) as {
+      workspaces: Array<{
+        collapsedNodeIds?: string[]
+        nodes: Array<Record<string, unknown>>
+      }>
+    }
+    const ws = raw.workspaces[0]!
+    // Put a running terminal and a running Agent whose live Worker/renderer observation is waiting
+    // into the root card block so the waiting Agent must move ahead of the running terminal.
+    ws.nodes = [
+      node(
+        'root-terminal',
+        'terminal',
+        { x: 40, y: 40, width: 500, height: 333 },
+        { status: 'running' },
+      ),
+      node(
+        'root-agent',
+        'agent',
+        { x: 40, y: 700, width: 600, height: 700 },
+        {
+          sessionId: 'sess-agent-waiting',
+          status: 'running',
+          startedAt: '2026-01-02T00:01:00.000Z',
+          agent: {
+            provider: 'codex',
+            prompt: 'check',
+            model: null,
+            effectiveModel: null,
+            launchMode: 'new',
+            resumeSessionId: null,
+            executionDirectory: '/repo',
+            expectedDirectory: '/repo',
+            directoryMode: 'workspace',
+            customDirectory: null,
+            shouldCreateDirectory: false,
+          },
+        },
+      ),
+    ]
+    ws.collapsedNodeIds = ['root-terminal', 'root-agent']
+
+    // Renderer side: live observation comes from agentRuntimeObservation on the runtime node.
+    const normalized = normalizePersistedAppState(raw)!
+    const workspace = ensurePersistedWorkspace(normalized.workspaces[0])!
+    const runtimeNodes = toRuntimeNodes(workspace)
+      .map(repairRuntimeNodeFrame)
+      .map(item =>
+        item.id === 'root-agent'
+          ? {
+              ...item,
+              data: {
+                ...item.data,
+                agentRuntimeObservation: {
+                  status: 'waiting' as const,
+                  source: 'hook' as const,
+                  hookInstallState: null,
+                  degraded: false,
+                },
+              },
+            }
+          : item,
+      )
+    const viewport = { width: 1440, height: 900 }
+    const guiLayout = arrangeWorkspaceCanvas({
+      nodes: runtimeNodes,
+      spaces: workspace.spaces,
+      cardNodeIds: new Set(ws.collapsedNodeIds),
+      wrapWidth: resolveArrangeWrapWidth(viewport),
+      viewport,
+      style: { order: 'position', spaceFit: 'tight', alignCanonicalSizes: true },
+    })
+    const guiPositions = Object.fromEntries(guiLayout.nodes.map(item => [item.id, item.position]))
+
+    // Worker CLI side: live observation comes from store.observeAgentRunState.
+    const { store, writes } = createStore(normalized, sessionId =>
+      sessionId === 'sess-agent-waiting' ? { state: 'waiting' } : null,
+    )
+    const workerResult = await arrangeCanvasForNodeControl({
+      store,
+      input: { projectId: PROJECT_ID },
+    })
+    expect(workerResult.changed).toBe(true)
+    const writtenNodes = writes.at(-1)!.workspaces[0]!.nodes
+    const workerPositions = Object.fromEntries(writtenNodes.map(item => [item.id, item.position]))
+
+    // Both GUI and Worker place the waiting Agent ahead of the running terminal, at identical coordinates.
+    expect(guiPositions['root-agent']!.x).toBeLessThan(guiPositions['root-terminal']!.x)
+    expect(workerPositions).toEqual(guiPositions)
+  })
 })

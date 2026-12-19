@@ -1,7 +1,7 @@
 import type { StandardWindowSizeBucket } from '../../../settings/domain'
 import { getCollapsedNodeSize } from '../collapsedNodeGeometry'
 import { SPACE_MIN_SIZE } from '../workspaceSpaceLayout'
-import { resolvePresentedNodeKind } from '../workspaceNodePresentation'
+import { resolvePresentedAgentStatus, resolvePresentedNodeKind } from '../workspaceNodePresentation'
 import {
   WORKSPACE_CANONICAL_GUTTER_PX,
   type Size,
@@ -70,10 +70,11 @@ const REST: CardRank = 2
 const DONE: CardRank = 3
 
 function runtimeRank(data: WorkspaceArrangeNodeData): CardRank {
-  if (data.status === 'waiting' || data.status === 'failed') {
+  const status = resolvePresentedAgentStatus(data)
+  if (status === 'waiting' || status === 'failed') {
     return NEEDS_LOOK
   }
-  return data.status === 'running' ? RUNNING : REST
+  return status === 'running' ? RUNNING : REST
 }
 
 const TASK_RANK: Record<string, CardRank> = { ai_done: NEEDS_LOOK, doing: RUNNING, done: DONE }
