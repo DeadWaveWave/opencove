@@ -49,7 +49,13 @@ When the Worker starts a canvas terminal it injects `OPENCOVE_ENV=1`, `OPENCOVE_
 `OPENCOVE_CONTROL_URL`, a session-scoped `OPENCOVE_CONTROL_TOKEN`, `OPENCOVE_CLI` and,
 once the PTY host assigns it, `OPENCOVE_SESSION_ID`. The Worker's full-access bearer never
 enters that environment, and caller-supplied identity variables are overwritten. A shim
-directory with `opencove` (POSIX sh) and `opencove.cmd` is first on `PATH`.
+directory with `opencove` (POSIX sh) and `opencove.cmd` is first on the `PATH` the Worker hands
+the terminal, and `OPENCOVE_CLI_SHIM_DIRECTORY` names it. A command started with a terminal
+(`terminal run`, `node create terminal --command`) runs in a login shell (`$SHELL -lc`), whose
+profile may assign `PATH`; for sh-family shells and fish the Worker puts the shim directory first
+again after the profile ran, so `opencove` is the shim there too. An interactive terminal's own rc
+files can still assign `PATH`; `OPENCOVE_CLI` is the CLI's full path either way. Agent launches
+start the provider directly, without a login shell, so they keep the `PATH` as handed over.
 
 The node ID is reserved before the spawn; the token becomes valid once the spawn is
 registered and is revoked when the session fails, exits or is killed, or the hosting Worker
