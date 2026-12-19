@@ -18,7 +18,13 @@ export const enRole = {
   },
   roleActions: {
     more: 'Role actions',
-    confirmDelete: 'Delete again',
+    confirmDelete: 'Delete role',
+    deleteConfirmTitle: 'Delete “{{name}}”?',
+    deleteConfirmUsage_one:
+      '{{count}} window on the canvas uses it. It keeps its settings and can recreate the role.',
+    deleteConfirmUsage_other:
+      '{{count}} windows on the canvas use it. They keep their settings and can recreate the role.',
+    deleteConfirmUnused: 'No window uses it. This cannot be undone.',
   },
   roleNode: {
     agent: 'Agent',
@@ -30,5 +36,18 @@ export const enRole = {
     noRuns: 'Not run yet',
     missingRoleDefinition: 'This role definition is missing.',
     edgeLabel: 'Role run: {{role}}',
+    launching: 'Starting agent…',
+    runAgain: 'Run again',
+    runCount_one: 'Ran {{count}} time · {{timestamp}}',
+    runCount_other: 'Ran {{count}} times · {{timestamp}}',
+    runHistoryTitle: 'Runs',
+    runHistoryOpen: 'Window open',
+    runHistoryClosed: 'Window closed',
+    runHistoryNoInput: 'No input',
+    locateAgent: 'Show window',
+    previousRunOpen: 'The agent from the last run is still open.',
+    deletedBadge: 'Deleted',
+    deletedMessage: 'This role was deleted from the project. The window still has its settings.',
+    restoreDefinition: 'Recreate from these settings',
   },
 } as const

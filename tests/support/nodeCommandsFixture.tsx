@@ -22,6 +22,7 @@ export const noopNodeCommands: CanvasNodeCommands = {
     requestDelete: noop,
     resize: noop,
     focusForInteraction: noop,
+    reveal: noop,
     setLabelColorOverride: noop,
   },
   terminal: {
@@ -44,7 +45,12 @@ export const noopNodeCommands: CanvasNodeCommands = {
     setMode: noop,
     setFullscreen: noop,
   },
-  role: { updateInput: noop, updateProvider: noop, run: async () => {} },
+  role: {
+    updateInput: noop,
+    updateProvider: noop,
+    run: async () => {},
+    restoreDefinition: noop,
+  },
   task: {
     runAgent: async () => {},
     resumeAgentSession: async () => {},

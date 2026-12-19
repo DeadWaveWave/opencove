@@ -1,4 +1,6 @@
-import type { ReactElement } from 'react'
+import { useMemo, useState, type ReactElement } from 'react'
+import { useStore } from '@xyflow/react'
+import { useAppStore } from '@app/renderer/shell/store/useAppStore'
 import {
   normalizeSelectableAgentProviderOrder,
   resolveSelectableAgentProvider,
@@ -24,6 +26,30 @@ export function WorkspaceCanvasRoleNodeType({
   const commands = useCanvasNodeCommands()
   const windowCommands = commands.window
   const roleCommands = commands.role
+  const roleId = data.role?.roleId ?? null
+  // One run at a time from a window: Run waits for its agent to start (or fail) first.
+  const [isLaunching, setIsLaunching] = useState(false)
+  const isDefinitionMissing = useAppStore(state =>
+    roleId === null
+      ? false
+      : !Object.values(state.agentSettings.projectRolesByWorkspaceId).some(roles =>
+          roles.some(role => role.id === roleId),
+        ),
+  )
+  // A string, so the window renders again only when the set of open agent windows changes.
+  const liveAgentNodeIdsKey = useStore(state => {
+    const lookup = (state as unknown as { nodeLookup?: Map<string, unknown> }).nodeLookup
+    return (data.role?.runHistory ?? [])
+      .map(record => record.agentNodeId)
+      .filter((agentNodeId): agentNodeId is string =>
+        Boolean(agentNodeId && lookup?.has(agentNodeId)),
+      )
+      .join('\n')
+  })
+  const liveAgentNodeIds = useMemo(
+    () => new Set(liveAgentNodeIdsKey.length > 0 ? liveAgentNodeIdsKey.split('\n') : []),
+    [liveAgentNodeIdsKey],
+  )
 
   if (!data.role) {
     return null
@@ -44,6 +70,8 @@ export function WorkspaceCanvasRoleNodeType({
       providerOptions={providerOptions}
       selectedProvider={selectedProvider}
       lastError={data.lastError}
+      isDefinitionMissing={isDefinitionMissing}
+      liveAgentNodeIds={liveAgentNodeIds}
       onClose={() => {
         windowCommands.requestDelete([id])
       }}
@@ -53,8 +81,16 @@ export function WorkspaceCanvasRoleNodeType({
       onInputSave={input => {
         roleCommands.updateInput(id, input)
       }}
+      isLaunching={isLaunching}
       onRun={input => {
-        void roleCommands.run(id, input)
+        setIsLaunching(true)
+        void roleCommands.run(id, input).finally(() => setIsLaunching(false))
+      }}
+      onLocateAgent={agentNodeId => {
+        windowCommands.reveal(agentNodeId)
+      }}
+      onRestoreDefinition={() => {
+        roleCommands.restoreDefinition(id)
       }}
       onResize={frame => windowCommands.resize(id, frame)}
       onInteractionStart={options => {

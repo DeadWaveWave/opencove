@@ -56,6 +56,7 @@
 @import './styles/task-node.card.css' layer(opencove);
 @import './styles/task-node.agent-sessions.css' layer(opencove);
 @import './styles/role-node.css' layer(opencove);
+@import './styles/role-node.runs.css' layer(opencove);
 @import './styles/note-node.css' layer(opencove);
 @import './styles/node-title-editor.css' layer(opencove);
 @import './styles/plugin-node-unavailable.css' layer(opencove);

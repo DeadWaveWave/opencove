@@ -298,9 +298,9 @@ describe('the node types context (#647 S7, PRs 4 to 7)', () => {
     >().toEqualTypeOf<never>()
   })
 
-  it('has a role family of the three commands the role window calls', () => {
+  it('has a role family of the four commands the role window calls', () => {
     expectTypeOf<keyof CanvasNodeCommands['role']>().toEqualTypeOf<
-      'updateInput' | 'updateProvider' | 'run'
+      'updateInput' | 'updateProvider' | 'run' | 'restoreDefinition'
     >()
     expectTypeOf<WorkspaceCanvasNodeTypesParams['commands']['role']>().toEqualTypeOf<
       CanvasNodeCommands['role']
