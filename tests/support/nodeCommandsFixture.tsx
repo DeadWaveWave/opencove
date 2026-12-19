@@ -35,6 +35,7 @@ export const noopNodeCommands: CanvasNodeCommands = {
     listAgentSessions: async () => [],
     switchAgentSession: async () => {},
     retryPreparation: async () => {},
+    startNewAgentSession: async () => {},
     approveFolder: async () => {},
   },
   note: { updateText: noop, renameTitle: noop, convertToTask: () => false },

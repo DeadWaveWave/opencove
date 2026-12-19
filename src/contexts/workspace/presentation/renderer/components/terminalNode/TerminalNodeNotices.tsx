@@ -75,7 +75,6 @@ export function TerminalNodeNotices({
       {isAgentNode && lastError ? (
         <TerminalNodeAgentErrorNotice
           message={lastError}
-          hasStarted={sessionId.trim().length > 0}
           onRetry={recoveryIssue === null ? onReloadSession : undefined}
         />
       ) : null}

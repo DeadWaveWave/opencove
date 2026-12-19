@@ -488,7 +488,8 @@
 .terminal-node__title-model {
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 140px;
+  max-width: 120px;
+  font-size: var(--cove-font-size-caption);
   overflow: hidden;
   color: var(--cove-text-faint);
   text-overflow: ellipsis;

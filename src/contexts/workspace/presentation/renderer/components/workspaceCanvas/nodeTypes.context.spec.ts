@@ -275,6 +275,7 @@ describe('the node types context (#647 S7, PRs 4 to 7)', () => {
       | 'listAgentSessions'
       | 'switchAgentSession'
       | 'retryPreparation'
+      | 'startNewAgentSession'
       | 'approveFolder'
     >()
     expectTypeOf<WorkspaceCanvasNodeTypesParams['commands']['terminal']>().toEqualTypeOf<

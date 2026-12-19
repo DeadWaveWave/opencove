@@ -1,3 +1,4 @@
+import type { RoleTemplateId } from './roleTemplates'
 import type * as React from 'react'
 import type { Node } from '@xyflow/react'
 import type { WorkspacePathOpenerRef } from '@shared/contracts/dto'
@@ -60,6 +61,7 @@ export interface CanvasRoleActionCommands {
   deleteRole(roleId: string): void
   closeCreator(): void
   create(): void
+  createFromTemplate(templateId: RoleTemplateId): void
 }
 
 export interface CanvasArrangeCommands {

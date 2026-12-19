@@ -36,6 +36,8 @@ export interface CanvasTerminalCommands {
   reloadAgentSession(nodeId: string): Promise<void>
   listAgentSessions(nodeId: string, limit?: number): Promise<AgentSessionSummary[]>
   switchAgentSession(nodeId: string, summary: AgentSessionSummary): Promise<void>
+  /** Opens a new session of the window's agent in a new window beside it. */
+  startNewAgentSession(nodeId: string): Promise<void>
   /** Prepares a window that could not start again. Rejects with the reason when it still cannot. */
   retryPreparation(nodeId: string): Promise<void>
   /** Approves `folder`, the folder the window names, and starts the windows waiting for approval. */

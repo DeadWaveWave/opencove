@@ -372,7 +372,6 @@ export const zhCN = {
   },
   websiteNode: zhCNWebsiteNode,
   terminalNode: {
-    agentErrorTitle: 'Agent 出错停止了',
     agentStartFailedTitle: 'Agent 没能启动',
     copyError: '复制错误',
     errorCopied: '已复制',
@@ -380,6 +379,7 @@ export const zhCN = {
     hideErrorDetails: '收起',
     agentSessionEnded: '会话已结束',
     continueSession: '继续会话',
+    newSessionBeside: '新会话',
     untitledTitle: '未命名终端',
     newSessionTitle: '新会话',
     agentTitleInputLabel: '会话标题',

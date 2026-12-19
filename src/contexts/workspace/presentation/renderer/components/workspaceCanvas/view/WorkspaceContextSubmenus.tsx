@@ -1,3 +1,4 @@
+import type { RoleTemplateId } from '../roleTemplates'
 import React from 'react'
 import type {
   AgentProvider,
@@ -64,6 +65,7 @@ export function WorkspaceContextSubmenus({
   runProjectRoleFromContextMenu,
   openRoleEditor,
   deleteProjectRole,
+  createRoleFromTemplate,
   setSelectedNodeLabelColorOverride,
 }: {
   contextMenu: ContextMenuState
@@ -102,6 +104,7 @@ export function WorkspaceContextSubmenus({
   runProjectRoleFromContextMenu: (roleId: string) => void
   openRoleEditor: (roleId: string) => void
   deleteProjectRole: (roleId: string) => void
+  createRoleFromTemplate: (templateId: RoleTemplateId) => void
   setSelectedNodeLabelColorOverride: (labelColorOverride: NodeLabelColorOverride) => void
 }): React.JSX.Element {
   const shouldShowArrangeSubmenu = contextMenu.kind === 'pane' && openSubmenu === 'arrangeBy'
@@ -203,6 +206,7 @@ export function WorkspaceContextSubmenus({
           openRoleCreator={openRoleCreator}
           openRoleEditor={openRoleEditor}
           deleteProjectRole={deleteProjectRole}
+          createRoleFromTemplate={createRoleFromTemplate}
         />
       ) : null}
 

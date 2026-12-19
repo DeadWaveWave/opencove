@@ -1,3 +1,4 @@
+import type { RoleTemplateId } from '../roleTemplates'
 import type {
   AgentExecutablePathOverrideByProvider,
   AgentProvider,
@@ -38,6 +39,7 @@ export interface WorkspaceContextMenuProps {
   runProjectRoleFromContextMenu: (roleId: string) => void
   openRoleEditor: (roleId: string) => void
   deleteProjectRole: (roleId: string) => void
+  createRoleFromTemplate: (templateId: RoleTemplateId) => void
   quickCommands: QuickCommand[]
   quickPhrases: QuickPhrase[]
   runQuickCommand: (command: QuickCommand) => Promise<void>

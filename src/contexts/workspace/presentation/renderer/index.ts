@@ -21,3 +21,4 @@ export { resetTerminalScrollbackCapability } from './utils/persistence/terminalS
 export { approveWorkspaceRoot, killPreparedSession } from './utils/terminalPreparationApi'
 export { applyWebsiteLiveViewIntent } from './websiteWindowApi'
 export { claimAgentReloadRequest } from './utils/agentReloadClaimApi'
+export { resolveAgentTitlePresentation } from './utils/agentTitle'

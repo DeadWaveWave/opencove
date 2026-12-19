@@ -9,13 +9,7 @@ import {
 describe('TerminalNodeAgentErrorNotice', () => {
   it('names what happened and retries from the notice', async () => {
     const onRetry = vi.fn(async () => undefined)
-    render(
-      <TerminalNodeAgentErrorNotice
-        message="spawn codex ENOENT"
-        hasStarted={false}
-        onRetry={onRetry}
-      />,
-    )
+    render(<TerminalNodeAgentErrorNotice message="spawn codex ENOENT" onRetry={onRetry} />)
 
     expect(screen.getByText(/could not start|没能启动/i)).toBeVisible()
     expect(screen.getByText('spawn codex ENOENT')).toBeVisible()
@@ -25,7 +19,7 @@ describe('TerminalNodeAgentErrorNotice', () => {
 
   it('folds a long error and unfolds it on request', () => {
     const message = `first line\n${'x'.repeat(200)}`
-    render(<TerminalNodeAgentErrorNotice message={message} hasStarted={true} />)
+    render(<TerminalNodeAgentErrorNotice message={message} />)
 
     const text = screen.getByText(/first line/)
     expect(text).toHaveAttribute('data-folded', 'true')
@@ -46,5 +40,19 @@ describe('TerminalNodeAgentEndedBar', () => {
     )
     fireEvent.click(screen.getByTestId('terminal-node-agent-continue'))
     expect(await screen.findByText('resume refused')).toBeVisible()
+  })
+
+  it('offers a new session beside the window, and only that when nothing can be resumed', async () => {
+    const onNewSession = vi.fn(async () => undefined)
+    const { rerender } = render(
+      <TerminalNodeAgentEndedBar onContinue={async () => undefined} onNewSession={onNewSession} />,
+    )
+    expect(screen.getByTestId('terminal-node-agent-continue')).toBeVisible()
+    fireEvent.click(screen.getByTestId('terminal-node-agent-new-session'))
+    await waitFor(() => expect(onNewSession).toHaveBeenCalledTimes(1))
+
+    rerender(<TerminalNodeAgentEndedBar onNewSession={onNewSession} />)
+    expect(screen.queryByTestId('terminal-node-agent-continue')).toBeNull()
+    expect(screen.getByTestId('terminal-node-agent-new-session')).toBeVisible()
   })
 })

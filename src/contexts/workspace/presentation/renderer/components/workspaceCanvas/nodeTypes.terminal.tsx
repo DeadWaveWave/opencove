@@ -205,6 +205,13 @@ function WorkspaceCanvasTerminalNodeTypeComponent({
             }
           : undefined
       }
+      onStartNewSession={
+        data.agent
+          ? async () => {
+              await terminalCommands.startNewAgentSession(id)
+            }
+          : undefined
+      }
       onReloadSession={
         isAgentTreated
           ? async () => {

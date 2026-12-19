@@ -86,6 +86,10 @@
 .workspace-agent-item__status--failed {
   color: var(--cove-danger);
 }
+/* An ended session (exited or stopped) reads quieter than one that is waiting. */
+.workspace-agent-item__status--ended {
+  color: var(--cove-text-faint);
+}
 
 .workspace-agent-item--sidebar {
   --workspace-agent-mark: transparent;

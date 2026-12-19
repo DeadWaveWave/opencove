@@ -61,6 +61,7 @@ function renderBody(data: TerminalNodeData) {
     listAgentSessions: vi.fn(async () => []),
     switchAgentSession: vi.fn(async () => undefined),
     retryPreparation: vi.fn(async () => undefined),
+    startNewAgentSession: vi.fn(async () => undefined),
     approveFolder: vi.fn(async () => undefined),
   } satisfies CanvasTerminalCommands
   render(

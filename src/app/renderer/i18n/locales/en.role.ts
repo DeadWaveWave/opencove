@@ -1,4 +1,30 @@
 export const enRole = {
+  roleTemplates: {
+    intro:
+      'A role is a saved set of instructions an agent follows each run. Start from a template:',
+    blank: 'Start from blank',
+    reviewer: {
+      name: 'Code reviewer',
+      description: 'Reviews a change for bugs and risks.',
+      prompt:
+        'You are a strict code reviewer. Review the current change (or the scope given below). List bugs, risks and missing tests by severity, each with its file, line and a suggested fix. Do not edit code.',
+      inputHint: 'What to review: a branch, files or a commit',
+    },
+    tester: {
+      name: 'Test writer',
+      description: 'Adds tests for the given code and gets them passing.',
+      prompt:
+        'You write tests. Add tests for the code given below, covering the main path and edge cases, using the project’s existing test framework and style. Run them and fix them until they pass, then list the cases you added.',
+      inputHint: 'The files or feature to test',
+    },
+    explainer: {
+      name: 'Code explainer',
+      description: 'Explains how a piece of code works.',
+      prompt:
+        'You explain code. Read the code given below and explain in plain words what it does, how, the key data flow and the pitfalls. Explain only; do not edit code.',
+      inputHint: 'The file, function or question to explain',
+    },
+  },
   roleCreator: {
     title: 'New Role',
     editTitle: 'Edit Role',

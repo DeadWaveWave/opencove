@@ -13,6 +13,7 @@ import {
 import { useTranslation } from '@app/renderer/i18n'
 import type { ProjectRoleDefinition } from '@contexts/settings/domain/agentSettings'
 import { useReadCanvasDocument } from '../../../store/canvasStoreContext'
+import { ROLE_TEMPLATE_IDS, type RoleTemplateId } from '../roleTemplates'
 
 export function WorkspaceContextRoleMenuItems({
   roleButtonRef,
@@ -49,6 +50,7 @@ export function WorkspaceContextProjectRolesSubmenu({
   openRoleCreator,
   openRoleEditor,
   deleteProjectRole,
+  createRoleFromTemplate,
   onBack,
   onDismiss,
 }: {
@@ -61,6 +63,7 @@ export function WorkspaceContextProjectRolesSubmenu({
   openRoleCreator: () => void
   openRoleEditor: (roleId: string) => void
   deleteProjectRole: (roleId: string) => void
+  createRoleFromTemplate: (templateId: RoleTemplateId) => void
   onBack: () => void
   onDismiss: () => void
 }): React.JSX.Element {
@@ -159,12 +162,34 @@ export function WorkspaceContextProjectRolesSubmenu({
           </React.Fragment>
         ))
       ) : (
-        <button type="button" data-testid="workspace-context-run-role-empty" disabled>
-          <RobotIcon className="workspace-context-menu__icon" />
-          <span className="workspace-context-menu__label">
-            {t('workspaceContextMenu.noProjectRoles')}
-          </span>
-        </button>
+        // No roles yet: say what a role is and start from a template in one click.
+        <div
+          className="workspace-context-menu__role-empty"
+          data-testid="workspace-context-run-role-empty"
+        >
+          <p className="workspace-context-menu__role-empty-intro">{t('roleTemplates.intro')}</p>
+          {ROLE_TEMPLATE_IDS.map(templateId => (
+            <button
+              key={templateId}
+              type="button"
+              className="workspace-context-menu__role-template"
+              data-testid={`workspace-context-role-template-${templateId}`}
+              onClick={() => {
+                createRoleFromTemplate(templateId)
+              }}
+            >
+              <RobotIcon className="workspace-context-menu__icon" />
+              <span className="workspace-context-menu__role-template-copy">
+                <span className="workspace-context-menu__label">
+                  {t(`roleTemplates.${templateId}.name`)}
+                </span>
+                <span className="workspace-context-menu__role-template-description">
+                  {t(`roleTemplates.${templateId}.description`)}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
       )}
       <div className="workspace-context-menu__separator" />
       <button
@@ -175,7 +200,9 @@ export function WorkspaceContextProjectRolesSubmenu({
         }}
       >
         <PlusIcon className="workspace-context-menu__icon" />
-        <span className="workspace-context-menu__label">{t('workspaceContextMenu.newRole')}</span>
+        <span className="workspace-context-menu__label">
+          {projectRoles.length > 0 ? t('workspaceContextMenu.newRole') : t('roleTemplates.blank')}
+        </span>
       </button>
     </ViewportMenuSurface>
   )

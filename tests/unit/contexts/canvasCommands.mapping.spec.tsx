@@ -34,6 +34,7 @@ const TABLE: Array<[string, string, string, string]> = [
   ['roles', 'deleteRole', 'roleActions', 'deleteProjectRole'],
   ['roles', 'closeCreator', 'roleActions', 'closeRoleCreator'],
   ['roles', 'create', 'roleActions', 'createRole'],
+  ['roles', 'createFromTemplate', 'roleActions', 'createRoleFromTemplate'],
   ['arrange', 'all', 'arrange', 'arrangeAll'],
   ['arrange', 'canvas', 'arrange', 'arrangeCanvas'],
   ['arrange', 'inSpace', 'arrange', 'arrangeInSpace'],

@@ -51,7 +51,8 @@ test.describe('Workspace Canvas - Agent Sidebar', () => {
 
       const agentItem = window.locator('.workspace-sidebar .workspace-agent-item').first()
       await expect(agentItem).toBeVisible()
-      await expect(agentItem.locator('.workspace-agent-item__title')).toHaveText('gpt-5.2-codex')
+      // The row names the session as its window does: no title yet reads "New session".
+      await expect(agentItem.locator('.workspace-agent-item__title')).toHaveText('New session')
       const icon = agentItem.locator('[data-cove-node-kind-icon="agent"]')
       await expect(icon).toHaveAttribute('data-agent-provider', 'codex')
       await expect(icon).not.toHaveAttribute('data-cove-pixel-glyph')
@@ -357,13 +358,22 @@ test.describe('Workspace Canvas - Agent Sidebar', () => {
       await requestItem.click()
       await expect(requestNode).toBeVisible()
 
-      await expect(doingItem.locator('.workspace-agent-item__status-label')).toHaveText('Standby', {
-        timeout: 30_000,
-      })
-      await expect(requestItem.locator('.workspace-agent-item__status-label')).toHaveText('Standby')
-      await expect(doneItem.locator('.workspace-agent-item__status-label')).toHaveText('Standby', {
-        timeout: 30_000,
-      })
+      await expect(doingItem.locator('.workspace-agent-item__status-label')).toHaveText(
+        /^(Standby|Exited)$/,
+        {
+          timeout: 30_000,
+        },
+      )
+      // A row that is not running says what its window says (standby, or the session ended).
+      await expect(requestItem.locator('.workspace-agent-item__status-label')).toHaveText(
+        (await requestNode.locator('.terminal-node__status').textContent()) ?? '',
+      )
+      await expect(doneItem.locator('.workspace-agent-item__status-label')).toHaveText(
+        /^(Standby|Exited)$/,
+        {
+          timeout: 30_000,
+        },
+      )
 
       await expect(doingItem.locator('.workspace-agent-item__title')).toHaveText(
         'Implement OAuth refresh flow',
