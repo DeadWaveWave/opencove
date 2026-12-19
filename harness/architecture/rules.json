@@ -247,6 +247,12 @@
       "ignoreTypeOnly": true,
       "allowedEdges": [
         {
+          "fromPatterns": ["src/contexts/*/presentation/main-ipc/**"],
+          "reason": "Every context IPC adapter registers its handlers through one Electron main-process wrapper that returns the shared IpcInvokeResult envelope. It is a platform capability, so it lives in platform rather than shared (which renderer, CLI and worker import); only this file is opened, and other platform imports from main-ipc stay findings.",
+          "toLayers": ["platform"],
+          "toPatterns": ["src/platform/ipc/registerHandledIpc.ts"]
+        },
+        {
           "fromPatterns": [
             "src/app/renderer/i18n/index.ts",
             "src/app/renderer/i18n/labels.ts",

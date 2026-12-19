@@ -1,6 +1,6 @@
 import { BrowserWindow, ipcMain } from 'electron'
 import type { IpcRegistrationDisposable } from '@app/main/ipc/types'
-import { registerHandledIpc } from '@shared/mainIpc/registerHandledIpc'
+import { registerHandledIpc } from '@platform/ipc/registerHandledIpc'
 import { IPC_CHANNELS } from '@shared/contracts/ipc'
 import type { PrepareIssueReportResult } from '@shared/contracts/dto'
 import type { IssueReportService } from '../../infrastructure/main/IssueReportService'

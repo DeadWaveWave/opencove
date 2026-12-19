@@ -16,7 +16,7 @@ import type {
   UpsertBrowserBookmarkInput,
 } from '../../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
-import { registerHandledIpc } from '../../../../shared/mainIpc/registerHandledIpc'
+import { registerHandledIpc } from '../../../../platform/ipc/registerHandledIpc'
 import type { BrowserProfileStore } from '../../infrastructure/main/BrowserProfileStore'
 
 type StoreResolver = () => Promise<BrowserProfileStore>
