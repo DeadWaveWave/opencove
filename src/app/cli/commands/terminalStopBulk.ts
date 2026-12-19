@@ -7,6 +7,8 @@ import {
   kindFilterOptions,
   notChanged,
   selectTargets,
+  selectionExpectations,
+  type SelectionExpectations,
   usesKindFilter,
   validateBulkFilter,
   type BulkRow,
@@ -72,6 +74,7 @@ export async function stopAndSettle(
   ctx: CommandContext,
   node: TerminalNode,
   includingSelf: boolean,
+  expected: SelectionExpectations = {},
 ): Promise<TerminalNode> {
   await ctx.invoke(
     'session.stopNode',
@@ -79,6 +82,7 @@ export async function stopAndSettle(
       nodeId: node.id,
       sessionId: node.terminal.sessionId,
       ...(includingSelf ? { includingSelf: true } : {}),
+      ...expected,
     },
     { timeoutMs: 20_000 },
   )
@@ -112,12 +116,17 @@ const isRunning = (node: TerminalNode) =>
  * (a session the caller may not end, a binding that changed). The caller's own terminal is asked
  * for with includingSelf, since a preview reports that need instead of failing on it.
  */
-async function probeStop(ctx: CommandContext, node: TerminalNode): Promise<void> {
+async function probeStop(
+  ctx: CommandContext,
+  node: TerminalNode,
+  expected: SelectionExpectations = {},
+): Promise<void> {
   await ctx.invoke('session.stopNode', {
     nodeId: node.id,
     sessionId: node.terminal.sessionId,
     includingSelf: true,
     dryRun: true,
+    ...expected,
   })
 }
 
@@ -150,6 +159,9 @@ export async function executeBulkTerminalStop(ctx: CommandContext) {
   const dryRun = ctx.options['dry-run'] === true
   const includingSelf = ctx.options['including-self'] === true
   const { ids, selection } = await selectTargets(ctx, 'stop', { kind: 'terminal' })
+  // What the caller selected with goes with every stop: a terminal renamed, moved to another
+  // Space or ended since it was listed is refused by the Worker and reported, never stopped.
+  const expected = await selectionExpectations(ctx, selection, { kind: 'terminal' })
   const progress = new BulkProgress(notChanged('terminal.stop_not_sent'))
   const read: Array<{ node: TerminalNode } | { failed: BulkRow }> = []
   for (const id of ids) {
@@ -192,7 +204,7 @@ export async function executeBulkTerminalStop(ctx: CommandContext) {
     if (dryRun) {
       try {
         // eslint-disable-next-line no-await-in-loop -- Asked in the order the stops would go out.
-        await probeStop(ctx, item)
+        await probeStop(ctx, item, expected)
         // Counted as the stop it stands for, so a later refusal is reported as the run reports it.
         progress.commit()
         rows.push(row(item, true))
@@ -203,7 +215,7 @@ export async function executeBulkTerminalStop(ctx: CommandContext) {
     }
     try {
       // eslint-disable-next-line no-await-in-loop -- Stops go out in order, one per terminal.
-      const stopped = await stopAndSettle(ctx, item, includingSelf)
+      const stopped = await stopAndSettle(ctx, item, includingSelf, expected)
       progress.commit()
       rows.push(row(stopped, true, true))
     } catch (error) {

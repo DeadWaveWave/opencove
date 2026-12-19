@@ -10,7 +10,11 @@ import {
 import { createAppError } from '../../../../shared/errors/appError'
 import { normalizePersistedAppState } from '../../../../platform/persistence/sqlite/normalize'
 import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
-import { findNodeForNodeControl } from '../../../../contexts/workspace/application/nodeControl/nodeDtos'
+import {
+  assertFoundNodeMatches,
+  findNodeForNodeControl,
+  type NodeControlTerminalRunObserver,
+} from '../../../../contexts/workspace/application'
 import type { ControlSurface } from '../controlSurface'
 import { assertNotCallerUnlessIncluded, stopSessionProcess } from './sessionStop'
 import type { MultiEndpointPtyRuntime } from '../ptyStream/multiEndpointPtyRuntime'
@@ -23,15 +27,22 @@ export function registerSessionInputHandlers(
     getPersistenceStore(): Promise<PersistenceStore>
     ptyStreamHub: PtyStreamHub
     ptyRuntime: Pick<MultiEndpointPtyRuntime, 'kill'>
+    terminalRuns?: { observe: NodeControlTerminalRunObserver }
   },
 ) {
   async function binding(nodeId: string, store: PersistenceStore) {
     const state = normalizePersistedAppState(await store.readAppState())
-    const node = state ? findNodeForNodeControl(state.workspaces, nodeId)?.node : null
-    if (!node || !['agent', 'terminal'].includes(node.kind) || !node.sessionId) {
+    const found = state ? findNodeForNodeControl(state.workspaces, nodeId) : null
+    const node = found?.node
+    if (!found || !node || !['agent', 'terminal'].includes(node.kind) || !node.sessionId) {
       throw createAppError('session.not_found')
     }
-    return { sessionId: node.sessionId }
+    return {
+      sessionId: node.sessionId,
+      // The node as the Worker reads it now, for what the caller selected it by.
+      assertMatches: (expected: Parameters<typeof assertFoundNodeMatches>[1]) =>
+        assertFoundNodeMatches(found, expected, deps.terminalRuns?.observe),
+    }
   }
   registerOperation(control, sessionStopNodeOperation, {
     async handle(ctx, input) {
@@ -43,6 +54,9 @@ export function registerSessionInputHandlers(
           debugMessage: 'Node session changed before stop; read it again.',
         })
       }
+      // The same snapshot as the binding: still the kind, Space, state and title the caller
+      // selected it by, or nothing is stopped (the process does not come back).
+      bound.assertMatches(input)
       // No await between the final binding check and the local runtime side effect.
       ctx.assertActive?.()
       assertManagedClaudeStopAllowed(ctx, store, input.sessionId, input.nodeId)
