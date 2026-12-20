@@ -21,7 +21,7 @@ import type {
 } from '../../../shared/contracts/dto'
 import { createAppError } from '../../../shared/errors/appError'
 import type { IpcRegistrationDisposable } from './types'
-import { registerHandledIpc } from './handle'
+import { registerHandledIpc } from '../../../shared/mainIpc/registerHandledIpc'
 import type {
   ControlSurfaceRemoteEndpoint,
   ControlSurfaceRemoteEndpointResolver,
@@ -34,7 +34,7 @@ import {
   describeAgentLaunchError,
   logAgentLaunchError,
   logAgentLaunchInfo,
-} from '../diagnostics/agentLaunchRuntimeDiagnostics'
+} from '../../../shared/diagnostics/agentLaunchRuntimeDiagnostics'
 
 function normalizeRequiredString(value: unknown, debugName: string): string {
   if (typeof value !== 'string') {

@@ -4,7 +4,7 @@ import type { TerminalSpawnAdmission } from '../../../../contexts/terminal/appli
 import type { ControlSurfaceContext } from '../types'
 import type { WorkerTopologyStore } from '../topology/topologyStore'
 import { assertFileUriWithinRootUri } from '../topology/fileUriScope'
-import { logAgentLaunchInfo } from '../../diagnostics/agentLaunchRuntimeDiagnostics'
+import { logAgentLaunchInfo } from '../../../../shared/diagnostics/agentLaunchRuntimeDiagnostics'
 import { resolvePathFromFileSystemUriOrThrow } from './sessionLaunchPayloadSupport'
 
 type MountTarget = NonNullable<Awaited<ReturnType<WorkerTopologyStore['resolveMountTarget']>>>

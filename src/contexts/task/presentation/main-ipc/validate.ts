@@ -1,5 +1,6 @@
 import type { SuggestTaskTitleInput } from '../../../../shared/contracts/dto'
-import { normalizeProvider, normalizeStringArray } from '../../../../app/main/ipc/normalize'
+import { normalizeProvider } from '../../../../shared/contracts/normalizeAgentProvider'
+import { normalizeStringArray } from '../../../../shared/utils/normalizeStringArray'
 import { isAbsolute } from 'node:path'
 import { isTaskTitleAgentProvider } from '../../../settings/domain/agentSettings'
 import { createAppError } from '../../../../shared/errors/appError'

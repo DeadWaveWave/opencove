@@ -5,7 +5,7 @@ import type {
   WriteClipboardTextInput,
 } from '../../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
-import { registerHandledIpc } from '../../../../app/main/ipc/handle'
+import { registerHandledIpc } from '../../../../shared/mainIpc/registerHandledIpc'
 import { normalizeWriteClipboardTextPayload } from './validate'
 
 // Electron 44 made the clipboard module asynchronous and removed readImage(); a native image is
