@@ -50,8 +50,8 @@ describe('PTY runtime dependency injection', () => {
     const runtime = createHeadlessPtyRuntime({
       processEngine,
       sessionObservation: (
-        await import('../../../src/app/main/terminal/ptyRuntimePorts')
-      ).createPtyRuntimeSessionObservation(),
+        await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+      ).createAgentSessionObservation(),
     })
 
     runtime.dispose()

@@ -27,8 +27,8 @@ describe('managed Agent kind at the process boundary', () => {
           : (await import('../../../src/app/worker/headlessPtyRuntime')).createHeadlessPtyRuntime({
               processEngine: engine,
               sessionObservation: (
-                await import('../../../src/app/main/terminal/ptyRuntimePorts')
-              ).createPtyRuntimeSessionObservation(),
+                await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+              ).createAgentSessionObservation(),
             })
       const base = { cwd: '/tmp', command: 'codex', args: [], cols: 80, rows: 24 }
       await runtime.spawnSession({ ...base, agentProvider: 'codex' })

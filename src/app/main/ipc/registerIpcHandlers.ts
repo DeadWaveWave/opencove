@@ -282,6 +282,7 @@ export function registerIpcHandlers(deps?: {
           createAgentMainIpcPorts({
             getPersistenceStore,
             getAgentSessionTitleCacheStore,
+            getUserDataPath: () => app.getPath('userData'),
             appVersion: readRuntimeAppVersion(),
           }),
         ),

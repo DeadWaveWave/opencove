@@ -1,4 +1,3 @@
-import { app } from 'electron'
 import type { AgentMainIpcPorts } from '../../application/ports/AgentMainIpcPorts'
 import { getPublicTerminalSpawnCommand } from '../../../../platform/terminal/publicTerminalSpawnCommand'
 import { getCommandExecutionEnvironment } from '../../../../platform/os/CommandEnvironmentService'
@@ -27,6 +26,8 @@ import {
 export interface AgentMainIpcPortsOptions {
   getPersistenceStore: () => Promise<PersistenceStore>
   getAgentSessionTitleCacheStore?: () => Promise<AgentSessionTitleCacheStore>
+  /** Electron's `userData` directory, read when the provider catalog is built. */
+  getUserDataPath: () => string
   appVersion?: string | null
 }
 
@@ -38,7 +39,7 @@ export function createAgentMainIpcPorts(options: AgentMainIpcPortsOptions): Agen
     },
     createProviderContributions: () =>
       createBuiltinAgentProviderContributions({
-        artifactRoot: createAgentLaunchArtifactRoot(app.getPath('userData')),
+        artifactRoot: createAgentLaunchArtifactRoot(options.getUserDataPath()),
         appVersion: options.appVersion ?? null,
         runtimeExecutable: process.execPath,
         runtimePlatform: process.platform,

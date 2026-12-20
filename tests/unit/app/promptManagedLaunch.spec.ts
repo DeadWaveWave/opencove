@@ -33,8 +33,8 @@ it.each(['codex', 'claude-code'] as const)(
     const pty = createHeadlessPtyRuntime({
       processEngine: engine,
       sessionObservation: (
-        await import('../../../src/app/main/terminal/ptyRuntimePorts')
-      ).createPtyRuntimeSessionObservation(),
+        await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+      ).createAgentSessionObservation(),
     })
     const hub = new PtyStreamHub({ ptyRuntime: pty, replayWindowMaxBytes: 64000 })
     const invocations = new TerminalAgentInvocationRegistry()
@@ -134,8 +134,8 @@ it.each(['codex', 'claude-code'] as const)(
     const pty = createHeadlessPtyRuntime({
       processEngine: engine,
       sessionObservation: (
-        await import('../../../src/app/main/terminal/ptyRuntimePorts')
-      ).createPtyRuntimeSessionObservation(),
+        await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+      ).createAgentSessionObservation(),
     })
     const hub = new PtyStreamHub({ ptyRuntime: pty, replayWindowMaxBytes: 64000 })
     const stop = pty.onMetadata(e => hub.registerSessionAgentMetadata(e))

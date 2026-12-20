@@ -45,8 +45,8 @@ export async function degradedReplay() {
   const pty = createHeadlessPtyRuntime({
     processEngine: engine,
     sessionObservation: (
-      await import('../../../src/app/main/terminal/ptyRuntimePorts')
-    ).createPtyRuntimeSessionObservation(),
+      await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+    ).createAgentSessionObservation(),
   })
   const records: ClaudeTranscriptObservation[] = []
   const observe = (event: TerminalSessionStateEvent) => {

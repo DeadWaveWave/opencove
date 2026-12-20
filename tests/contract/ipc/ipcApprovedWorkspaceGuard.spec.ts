@@ -155,7 +155,10 @@ describe('IPC approved workspace guards', () => {
       registerAgentIpcHandlers(
         runtime,
         store,
-        createAgentMainIpcPorts({ getPersistenceStore: async () => persistenceStore }),
+        createAgentMainIpcPorts({
+          getUserDataPath: () => process.cwd(),
+          getPersistenceStore: async () => persistenceStore,
+        }),
       )
 
       const launchHandler = handlers.get(IPC_CHANNELS.agentLaunch)
@@ -211,7 +214,10 @@ describe('IPC approved workspace guards', () => {
       registerAgentIpcHandlers(
         runtime,
         store,
-        createAgentMainIpcPorts({ getPersistenceStore: async () => persistenceStore }),
+        createAgentMainIpcPorts({
+          getUserDataPath: () => process.cwd(),
+          getPersistenceStore: async () => persistenceStore,
+        }),
       )
 
       const launchHandler = handlers.get(IPC_CHANNELS.agentLaunch)
@@ -268,7 +274,10 @@ describe('IPC approved workspace guards', () => {
       registerAgentIpcHandlers(
         runtime,
         store,
-        createAgentMainIpcPorts({ getPersistenceStore: async () => persistenceStore }),
+        createAgentMainIpcPorts({
+          getUserDataPath: () => process.cwd(),
+          getPersistenceStore: async () => persistenceStore,
+        }),
       )
 
       const launchHandler = handlers.get(IPC_CHANNELS.agentLaunch)
@@ -327,7 +336,10 @@ describe('IPC approved workspace guards', () => {
       registerAgentIpcHandlers(
         runtime,
         store,
-        createAgentMainIpcPorts({ getPersistenceStore: async () => persistenceStore }),
+        createAgentMainIpcPorts({
+          getUserDataPath: () => process.cwd(),
+          getPersistenceStore: async () => persistenceStore,
+        }),
       )
 
       const launchHandler = handlers.get(IPC_CHANNELS.agentLaunch)

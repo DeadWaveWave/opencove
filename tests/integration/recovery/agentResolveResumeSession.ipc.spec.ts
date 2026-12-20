@@ -89,6 +89,7 @@ describe('agent:resolve-resume-session IPC', () => {
         runtime,
         approvedWorkspaces,
         createAgentMainIpcPorts({
+          getUserDataPath: () => process.cwd(),
           getPersistenceStore: async () => {
             throw new Error('This test reads no settings.')
           },

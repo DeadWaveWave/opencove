@@ -63,6 +63,7 @@ it.each(['powershell', 'wsl:Ubuntu', ' WSL:Ubuntu ', 'wsl:RemovedDistro'])(
       { spawnSession: spawn } as unknown as PtyRuntime,
       { isPathApproved: async () => true } as never,
       createAgentMainIpcPorts({
+        getUserDataPath: () => process.cwd(),
         getPersistenceStore: async () => createInMemoryPersistenceStore(),
       }),
     )
