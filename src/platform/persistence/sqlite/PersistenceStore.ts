@@ -5,10 +5,7 @@ import {
   type ManagedClaudeResumeRead,
 } from './managedClaudeResumeRead'
 import type { AppStateCommittedObservation } from '../../../shared/contracts/managedClaudeLaunch'
-import {
-  createSqliteNodeLineageRepository,
-  insertNodeLineage,
-} from './nodeLineageRepository'
+import { createSqliteNodeLineageRepository, insertNodeLineage } from './nodeLineageRepository'
 import type { NodeLineageRecord } from '../../../contexts/workspace/domain'
 import type { NodeLineageRepository } from '../../../contexts/workspace/application'
 import { mkdir } from 'node:fs/promises'
