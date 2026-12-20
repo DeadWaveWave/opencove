@@ -196,7 +196,7 @@
     },
     {
       "from": "app-managed-runtime",
-      "to": ["application", "infrastructure", "shared"]
+      "to": ["app-managed-runtime", "application", "infrastructure", "shared"]
     },
     {
       "from": "platform",
@@ -246,6 +246,16 @@
       "severity": "warn",
       "ignoreTypeOnly": true,
       "allowedEdges": [
+        {
+          "fromPatterns": ["src/app/worker/singleInstanceLock.ts"],
+          "reason": "The Worker entry owns the single-instance lock and is the process-level composition root, so it may use the platform process lock primitives (workerProcessIdentity, workerOwnerLock, workerSingleInstanceLockFile) directly.",
+          "toLayers": ["platform"],
+          "toPatterns": [
+            "src/platform/process/workerProcessIdentity.ts",
+            "src/platform/process/workerOwnerLock.ts",
+            "src/platform/process/workerSingleInstanceLockFile.ts"
+          ]
+        },
         {
           "fromPatterns": [
             "src/app/renderer/i18n/index.ts",

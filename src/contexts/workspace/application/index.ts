@@ -29,6 +29,7 @@ export type {
   NodeControlTerminalRunObserver,
 } from './nodeControl/nodeControlState'
 export { findNodeForNodeControl } from './nodeControl/nodeDtos'
+export { assertFoundNodeMatches } from './nodeControl/nodeTargetCheck'
 export { isSelfOrRecordedDescendant } from './nodeLineage/nodeDescendants'
 export { ownsNodeSession, sessionMayBeLive } from './nodeControl/nodeSessionLive'
 export { recordAgentSessionExits, type AgentSessionExitRecord } from './nodeControl/nodeSessionExit'
@@ -38,3 +39,4 @@ export {
 } from './nodeControl/nodeTerminalGeometry'
 export { removeProject } from './projectControl/projectRemove'
 export { renameProject } from './projectControl/projectRename'
+export type { NodeLineageRepository } from './nodeLineage/NodeLineageRepository'

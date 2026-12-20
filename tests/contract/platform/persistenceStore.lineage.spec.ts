@@ -25,8 +25,7 @@ it('ignores extra lineage options on snapshots while preserving the dedicated cr
   )
   vi.doMock('better-sqlite3', () => ({ default: database }))
   vi.doMock('drizzle-orm/better-sqlite3', () => ({ drizzle: (sqlite: unknown) => sqlite }))
-  const repository =
-    await import('../../../src/contexts/workspace/infrastructure/nodeLineage/SqliteNodeLineageRepository')
+  const repository = await import('../../../src/platform/persistence/sqlite/nodeLineageRepository')
   const insert = vi.spyOn(repository, 'insertNodeLineage')
   const gate = await import('../../../src/platform/persistence/sqlite/managedClaudeResumeGate')
   const enforce = vi.spyOn(gate, 'enforceManagedClaudeResumeBindings')

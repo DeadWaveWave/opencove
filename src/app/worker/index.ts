@@ -12,7 +12,6 @@ import { resolveControlSurfaceConnectionInfoFromUserData } from '../main/control
 import { createApprovedWorkspaceStoreForPath } from '../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStoreCore'
 import { createHeadlessPtyRuntime } from './headlessPtyRuntime'
 import { createAgentSessionObservation } from '../../contexts/agent/infrastructure'
-import { CodexSessionFileDiscovery } from '../../contexts/agent/infrastructure/cli/CodexSessionFileDiscovery'
 import { createWorkerTerminalProcessEngine } from '../main/controlSurface/terminal/workerTerminalProcessEngineFactory'
 import { resolveWorkerUserDataDir } from './userData'
 import { acquireWorkerSingleInstanceLock } from './singleInstanceLock'
@@ -29,6 +28,7 @@ import { AgentProviderRegistry } from '../../contexts/agent/application/services
 import {
   createAgentLaunchArtifactRoot,
   createBuiltinAgentProviderContributions,
+  createCodexSessionDiscovery,
 } from '../../contexts/agent/infrastructure/providers/catalog/BuiltinAgentProviderCatalog'
 import {
   cleanupLegacyManagedHooksAtStartup,
@@ -197,7 +197,7 @@ async function main(): Promise<void> {
     'claude-code': claudeHookChannel,
     codex: codexHookChannel,
   }
-  const codexSessionDiscovery = new CodexSessionFileDiscovery()
+  const codexSessionDiscovery = createCodexSessionDiscovery()
   const agentProviderRegistry = new AgentProviderRegistry(
     // Share the launch identity owner with the file state watcher.
     createBuiltinAgentProviderContributions({

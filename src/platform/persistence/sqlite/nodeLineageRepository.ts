@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3'
-import type { NodeLineageRepository } from '../../application/nodeLineage/NodeLineageRepository'
-import type { NodeLineageRecord } from '../../domain/nodeLineage'
-import { createAppError } from '../../../../shared/errors/appError'
+import type { NodeLineageRepository } from '../../../contexts/workspace/application'
+import type { NodeLineageRecord } from '../../../contexts/workspace/domain'
+import { createAppError } from '../../../shared/errors/appError'
 
 export function ensureNodeLineageSchema(db: Database.Database): void {
   db.exec(`
