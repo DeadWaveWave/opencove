@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Canvas: Arrange puts the card of an Agent that waits for an approval or an answer first in its block, with failed runs, terminals that exited with an error and tasks ready for review, in the app and with `opencove canvas arrange`. It read the saved status, which never says waiting, so a waiting Agent ranked as running or after it. (#966)
+
 ## [0.7.0] - 2026-12-19
 
 OpenCove 0.7.0 turns collapsed windows into cards that show what each window is doing, reworks Agent and role windows so they say where a session stands and what you can do next, adds the Antigravity CLI as an experimental agent, removes Gemini CLI, and fixes the macOS Apple Silicon download.

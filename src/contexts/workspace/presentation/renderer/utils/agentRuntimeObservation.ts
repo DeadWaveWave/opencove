@@ -1,7 +1,10 @@
 import type { AgentRunSnapshot } from '@shared/contracts/dto/agentRunState'
 import type { AgentHookInstallState, TerminalSessionStateSource } from '@shared/contracts/dto'
 import type { AgentRuntimeStatus, TerminalNodeData } from '../types'
-import { hasLiveTerminalAgentOverlay } from '@contexts/workspace/domain/workspaceNodePresentation'
+import {
+  canObserveAgentRunState,
+  resolveObservedAgentStatus,
+} from '@contexts/workspace/domain/workspaceNodeRuntimeStatus'
 
 export interface AgentRuntimeObservationInput {
   state: 'working' | 'waiting' | 'standby'
@@ -13,16 +16,7 @@ export interface AgentRuntimeObservationInput {
   observationUnavailable?: boolean
 }
 
-export function canObserveAgentRunState(data: TerminalNodeData): boolean {
-  // A terminal is observable only while its Agent overlay is live; an Agent window while it runs.
-  return (
-    hasLiveTerminalAgentOverlay(data) ||
-    (data.kind === 'agent' &&
-      data.status !== 'failed' &&
-      data.status !== 'stopped' &&
-      data.status !== 'exited')
-  )
-}
+export { canObserveAgentRunState }
 
 export function projectAgentRuntimeObservation(
   data: TerminalNodeData,
@@ -37,14 +31,10 @@ export function projectAgentRuntimeObservation(
     return null
   }
 
-  const nextStatus: AgentRuntimeStatus =
-    input.agentRunState?.state === 'exited'
-      ? 'exited'
-      : input.state === 'standby'
-        ? 'standby'
-        : input.state === 'waiting'
-          ? 'waiting'
-          : 'running'
+  const nextStatus: AgentRuntimeStatus = resolveObservedAgentStatus({
+    state: input.state,
+    runState: input.agentRunState?.state,
+  })
   const source = input.source ?? 'session_file'
   const hookInstallState = input.hookInstallState ?? null
   const degraded = input.degraded === true

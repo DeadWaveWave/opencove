@@ -2,6 +2,7 @@ import type { StandardWindowSizeBucket } from '../../../settings/domain'
 import { getCollapsedNodeSize } from '../collapsedNodeGeometry'
 import { SPACE_MIN_SIZE } from '../workspaceSpaceLayout'
 import { resolvePresentedNodeKind } from '../workspaceNodePresentation'
+import { resolveLiveRuntimeStatus } from '../workspaceNodeRuntimeStatus'
 import {
   WORKSPACE_CANONICAL_GUTTER_PX,
   type Size,
@@ -69,11 +70,13 @@ const RUNNING: CardRank = 1
 const REST: CardRank = 2
 const DONE: CardRank = 3
 
+/** By the status the card shows: an Agent's live run state while it runs, else the durable one. */
 function runtimeRank(data: WorkspaceArrangeNodeData): CardRank {
-  if (data.status === 'waiting' || data.status === 'failed') {
+  const status = resolveLiveRuntimeStatus(data)
+  if (status === 'waiting' || status === 'failed') {
     return NEEDS_LOOK
   }
-  return data.status === 'running' ? RUNNING : REST
+  return status === 'running' ? RUNNING : REST
 }
 
 const TASK_RANK: Record<string, CardRank> = { ai_done: NEEDS_LOOK, doing: RUNNING, done: DONE }

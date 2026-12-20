@@ -15,6 +15,11 @@ import type {
 } from '../../../src/contexts/workspace/application/nodeControl/nodeControlState'
 import type { CanvasArrangeInput } from '../../../src/shared/contracts/dto/canvasArrange'
 import { findArrangeContainmentViolations } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.nesting'
+import type { AgentRunSnapshot } from '../../../src/shared/contracts/dto/agentRunState'
+import { projectAgentRunState } from '../../../src/contexts/agent/application/AgentRunStateRuntime'
+import { projectAgentRuntimeObservation } from '../../../src/contexts/workspace/presentation/renderer/utils/agentRuntimeObservation'
+import { observedAgentStatusOf } from '../../../src/app/main/controlSurface/handlers/nodeControlAgentStatus'
+import type { TerminalNodeData } from '../../../src/contexts/workspace/presentation/renderer/types'
 
 const PROJECT_ID = 'project-1'
 
@@ -201,10 +206,20 @@ function arrangeInRenderer(
   scope: { spaceId?: string },
   alignCanonicalSizes: boolean,
   cardNodeIds?: ReadonlySet<string>,
+  agentRuns: readonly AgentRunSnapshot[] = [],
 ) {
   const normalized = normalizePersistedAppState(raw)!
   const workspace = ensurePersistedWorkspace(normalized.workspaces[0])!
-  const nodes = toRuntimeNodes(workspace).map(repairRuntimeNodeFrame)
+  // The Worker's run decisions reach the GUI as state events, projected onto the node's data.
+  const nodes = toRuntimeNodes(workspace)
+    .map(repairRuntimeNodeFrame)
+    .map(item => {
+      const run = agentRuns.find(snapshot => snapshot.sessionId === item.data.sessionId)
+      const projected = run
+        ? projectAgentRuntimeObservation(item.data as TerminalNodeData, projectAgentRunState(run))
+        : null
+      return projected ? { ...item, data: projected.data } : item
+    })
   const settings = (
     raw as { settings: { standardWindowSizeBucket?: 'compact' | 'regular' | 'large' } }
   ).settings
@@ -240,11 +255,17 @@ function arrangeInRenderer(
   }
 }
 
-async function arrangeOnWorker(raw: unknown, input: Omit<CanvasArrangeInput, 'projectId'>) {
+async function arrangeOnWorker(
+  raw: unknown,
+  input: Omit<CanvasArrangeInput, 'projectId'>,
+  agentRuns: readonly AgentRunSnapshot[] = [],
+) {
   const { store, writes } = createStore(normalizePersistedAppState(raw)!)
   const result = await arrangeCanvasForNodeControl({
     store,
     input: { ...(input.spaceId ? {} : { projectId: PROJECT_ID }), ...input },
+    observeAgentStatus: sessionId =>
+      observedAgentStatusOf(agentRuns.find(snapshot => snapshot.sessionId === sessionId)),
   })
   const written = writes.at(-1)?.workspaces[0]
   return {
@@ -348,6 +369,43 @@ describe('canvas.arrange runs the GUI Arrange', () => {
       expect(again.result).toMatchObject({ changed: false, nodes: [], spaces: [] })
     },
   )
+
+  it('puts a collapsed Agent that waits for you first in its block, as the GUI does', async () => {
+    const collapsed = ['root-note', 'root-task', 'root-agent']
+    const raw = createRawState({}) as {
+      workspaces: Array<{ collapsedNodeIds?: string[]; nodes: Array<Record<string, unknown>> }>
+    }
+    raw.workspaces[0]!.collapsedNodeIds = collapsed
+    // Launched without a prompt: its saved status stays standby while it waits for an approval.
+    const agent = raw.workspaces[0]!.nodes.find(item => item.id === 'root-agent')!
+    agent.sessionId = 'session-agent'
+    const waiting: AgentRunSnapshot = {
+      sessionId: 'session-agent',
+      nodeId: 'root-agent',
+      provider: 'codex',
+      state: 'waiting',
+      blockedReason: 'permission',
+      turn: { id: 'turn-1', startedAt: 1, start: 'observed' },
+      lastTransitionAt: 2,
+      source: 'codex_hook',
+      quality: 'authoritative',
+      turnOutcome: null,
+      lastEndedTurn: null,
+    }
+
+    const gui = arrangeInRenderer(raw, {}, true, new Set(collapsed), [waiting])
+    const worker = await arrangeOnWorker(raw, {}, [waiting])
+    expect(worker.frames).toEqual(gui.frames)
+    const first = (frames: Record<string, { x: number; y: number }>) =>
+      [...collapsed].sort(
+        (left, right) => frames[left]!.y - frames[right]!.y || frames[left]!.x - frames[right]!.x,
+      )[0]
+    expect(first(worker.frames!)).toBe('root-agent')
+
+    // Without a run decision it ranks by its saved status, after the note above it.
+    const idle = await arrangeOnWorker(raw, {})
+    expect(first(idle.frames!)).toBe('root-note')
+  })
 
   it('writes nothing for a dry run, and nothing when the canvas is already arranged', async () => {
     const raw = createRawState({})

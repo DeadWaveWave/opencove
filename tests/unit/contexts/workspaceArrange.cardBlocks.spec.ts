@@ -4,6 +4,7 @@ import { arrangeWorkspaceAll } from '../../../src/contexts/workspace/domain/work
 import { arrangeWorkspaceCanvas } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.canvas'
 import {
   CARD_BLOCK_GAP_PX,
+  rankCardInBlock,
   resolveCardBlockShape,
 } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.cardBlocks'
 import { arrangeWorkspaceInSpace } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.inSpace'
@@ -70,12 +71,45 @@ describe('arrange with collapsed cards', () => {
     expect(resolveCardBlockShape(9, 172)).toEqual({ columns: 4, rows: 3 })
   })
 
+  it('ranks an Agent card by the live run state it shows, not by its saved status', () => {
+    const agent = (extra: Partial<WorkspaceArrangeNodeData>) =>
+      rankCardInBlock({ kind: 'agent', width: 1, height: 1, ...extra })
+    // Nothing writes `waiting` to the saved status: the wait is only in the observation.
+    expect(agent({ status: 'running', agentRuntimeObservation: { status: 'waiting' } })).toBe(0)
+    expect(agent({ status: 'standby', agentRuntimeObservation: { status: 'waiting' } })).toBe(0)
+    expect(agent({ status: 'standby', agentRuntimeObservation: { status: 'running' } })).toBe(1)
+    expect(agent({ status: 'running', agentRuntimeObservation: { status: 'standby' } })).toBe(2)
+    expect(agent({ status: 'running' })).toBe(1)
+    // A failed launch needs a look; an ended run no longer shows a stale observation.
+    expect(agent({ status: 'failed', agentRuntimeObservation: { status: 'running' } })).toBe(0)
+    expect(agent({ status: 'exited', agentRuntimeObservation: { status: 'waiting' } })).toBe(2)
+    // A terminal hosting a typed agent ranks by the agent's live state too.
+    const typed = (status: string, phase = 'working') =>
+      rankCardInBlock({
+        kind: 'terminal',
+        width: 1,
+        height: 1,
+        status: 'running',
+        agentOverlay: { status, activity: { phase } },
+      })
+    expect(typed('waiting')).toBe(0)
+    expect(typed('standby')).toBe(2)
+    // Once the typed agent exits it is a terminal again, ranked by its own status.
+    expect(typed('waiting', 'exited')).toBe(1)
+  })
+
   it('lays a Space of only cards out as one block, needing-a-look first, and fits the Space to it', () => {
     const nodes = [
       windowNode('done', 'task', { x: 40, y: 40 }, { task: { status: 'done' } }),
       windowNode('note', 'note', { x: 900, y: 40 }),
-      windowNode('waiting', 'agent', { x: 40, y: 700 }, { status: 'waiting' }),
-      windowNode('running', 'terminal', { x: 900, y: 700 }, { status: 'running' }),
+      windowNode('running', 'terminal', { x: 40, y: 700 }, { status: 'running' }),
+      // As the app builds a waiting Agent: launched (running), the wait only in its observation.
+      windowNode(
+        'waiting',
+        'agent',
+        { x: 900, y: 700 },
+        { status: 'running', agentRuntimeObservation: { status: 'waiting' } },
+      ),
     ]
     const cards = new Set(nodes.map(node => node.id))
     const spaces = [
@@ -224,9 +258,11 @@ describe('arrange with collapsed cards', () => {
           ? { task: { status: state || 'todo' } }
           : state === 'failed'
             ? { status: 'exited', exitCode: 1 }
-            : state
-              ? { status: state }
-              : {}
+            : state === 'waiting'
+              ? { status: 'running', agentRuntimeObservation: { status: 'waiting' } }
+              : state
+                ? { status: state }
+                : {}
       nodes.push(windowNode(id, kind, { x, y }, extra))
       if (spec.endsWith('!')) {
         open.add(id)
