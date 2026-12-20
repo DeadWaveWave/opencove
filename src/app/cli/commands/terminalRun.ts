@@ -406,14 +406,61 @@ function afterKnownLines(lines: string[], read: readonly string[], full: boolean
 /** Typed lines whose echo has not been read yet; `seen` once the first one was. */
 type EchoState = { pending: string[]; seen: boolean }
 
+/** Text as an echo compares it: whitespace says nothing, since a wrap can drop or move it. */
+const squashed = (text: string) => text.replace(/\s+/gu, '')
+
 /**
- * Typed text's echo is not output. The first typed line's echo is the head of what follows the
- * baseline (its first non-blank line, e.g. the prompt typed on): it and the lines before it are
- * read. When the head is anything else, nothing echoes (a password prompt) and every line counts.
- * Once the first echo was read, each later typed line's echo is the next line containing it and
- * only that line is removed: output printed between two echoes stays.
+ * Where the echo of `typed` that starts on row `start` ends: the index after its last row.
+ * A shell wraps a typed line wider than the window itself (bash with ' \r', zsh with
+ * ' \r<char>\r'), and an erase at the start of the new row ends the soft wrap, so the replay
+ * can show one echo as several lines. The echo begins on `start` and goes on over the next rows.
+ * `partial` when the rows up to the end of `rows` are an echo that has only begun.
  */
-function skipEcho(fresh: string[], state: EchoState): { fresh: string[]; state: EchoState } {
+function echoEnd(rows: readonly string[], start: number, typed: string): number | 'partial' | null {
+  const want = squashed(typed)
+  const first = squashed(rows[start])
+  if (!want || !first) {
+    return null
+  }
+  let joined = first
+  let end = start + 1
+  for (;;) {
+    // Only an echo that begins on the first row: one printed on a later row is not this one.
+    const at = joined.indexOf(want)
+    if (at >= 0 && at < first.length) {
+      return end
+    }
+    // An echo that began on the first row has ended within these rows.
+    if (joined.length >= first.length + want.length) {
+      return null
+    }
+    if (end >= rows.length) {
+      break
+    }
+    joined += squashed(rows[end])
+    end += 1
+  }
+  for (let at = joined.length - want.length + 1; at < first.length; at += 1) {
+    if (at >= 0 && want.startsWith(joined.slice(at))) {
+      return 'partial'
+    }
+  }
+  return null
+}
+
+/**
+ * Typed text's echo is not output. The first typed line's echo begins on the head of what
+ * follows the baseline (its first non-blank line, e.g. the prompt typed on) and may go on over
+ * the rows the shell wrapped it onto: they and the lines before them are read. When the head
+ * begins anything else, nothing echoes (a password prompt) and every line counts; an echo that
+ * has only begun is waited for (`begun`: its rows stay unread). Once the first echo was read, each later typed line's echo is the
+ * next line (and the rows it wrapped onto) holding it, and only those are removed: output printed
+ * between two echoes stays.
+ */
+function skipEcho(
+  fresh: string[],
+  state: EchoState,
+): { fresh: string[]; state: EchoState; begun?: true } {
   let rest = fresh
   let { pending, seen } = state
   if (!seen && pending.length > 0) {
@@ -421,23 +468,33 @@ function skipEcho(fresh: string[], state: EchoState): { fresh: string[]; state: 
     if (head < 0) {
       return { fresh: [], state }
     }
-    if (!rest[head].trim().includes(pending[0])) {
+    const end = echoEnd(rest, head, pending[0])
+    if (end === 'partial') {
+      // Not read yet: the next read sees these rows again, with the rest of the echo.
+      return { fresh: [], state, begun: true }
+    }
+    if (end === null) {
       return { fresh, state: { pending: [], seen: false } }
     }
-    rest = rest.slice(head + 1)
+    rest = rest.slice(end)
     pending = pending.slice(1)
     seen = true
   }
   const kept: string[] = []
-  for (const line of rest) {
-    if (pending.length > 0 && line.trim().includes(pending[0])) {
+  for (let index = 0; index < rest.length; index += 1) {
+    const end = pending.length > 0 ? echoEnd(rest, index, pending[0]) : null
+    if (typeof end === 'number') {
       pending = pending.slice(1)
+      index = end - 1
     } else {
-      kept.push(line)
+      kept.push(rest[index])
     }
   }
   return { fresh: kept, state: { pending, seen } }
 }
+
+/** @internal */
+export const skipEchoForTests = skipEcho
 
 /** The lines a send types, as their echo shows them (trimmed, blank lines left out). */
 export function typedLines(text: string): string[] {
@@ -591,8 +648,11 @@ export async function waitForTerminal(
             )
           }
         }
+        let echoBegun = false
         if (echo.pending.length > 0) {
-          ;({ fresh, state: echo } = skipEcho(fresh, echo))
+          let begun: true | undefined
+          ;({ fresh, state: echo, begun } = skipEcho(fresh, echo))
+          echoBegun = begun === true
           if (echo.pending.length > 0 && !echo.seen && Date.now() - startedAt >= ECHO_SETTLE_MS) {
             // Nothing printed since typing: nothing echoes.
             echo = { pending: [], seen: false }
@@ -656,8 +716,11 @@ export async function waitForTerminal(
             ...warned,
           }
         }
-        // These lines are read: the next read looks only at what comes after them.
-        baseline = baselineOf(lines)
+        // These lines are read: the next read looks only at what comes after them. An echo that
+        // has only begun is read again, whole, next time.
+        if (!echoBegun) {
+          baseline = baselineOf(lines)
+        }
         if (echo.pending.length === 0 || echo.seen) {
           announce()
         }

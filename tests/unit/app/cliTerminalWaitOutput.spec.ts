@@ -7,6 +7,7 @@ import {
   parseOutputCursor,
   parseTerminalUntil,
   readOutputBaseline,
+  skipEchoForTests,
   typedLines,
   waitForTerminal,
   type TerminalNode,
@@ -366,6 +367,64 @@ describe('terminal send --until output: the echo of the typed text is not output
     })
     expect(waited).toMatchObject({ matched: 'done' })
     expect(waited).not.toHaveProperty('alreadyPrinted')
+  })
+
+  // A typed line wider than the window wraps; an erase at the start of the new row (or a replay
+  // that kept no wrap flag) leaves the echo as two lines, the second holding the regex's text.
+  const late = `node -e "setTimeout(()=>console.log('RESULT ok'),1500)"`
+  const wrapShapes = {
+    // bash wraps with ' \r': the row breaks inside the word.
+    bash: ['bash-3.2$ node -e "setTimeout(()=>console.log(\'RES', 'ULT ok\'),1500)"'],
+    // zsh wraps with ' \r<char>\r' after a longer prompt.
+    zsh: ['user@host ~ % node -e "setTimeout(()=>c', "onsole.log('RESULT ok'),1500)\""],
+  }
+
+  for (const [shell, rows] of Object.entries(wrapShapes)) {
+    it(`skips a ${shell} echo split over two rows at the wrap point`, async () => {
+      const prompt = rows[0].slice(0, rows[0].indexOf('node'))
+      const echo = rows.join('\n')
+      const result = await sendAndWait(
+        [prompt, echo, `${echo}\nRESULT ok\n${prompt}`],
+        late,
+        'RESULT',
+      )
+      expect(result).toMatchObject({ matched: 'RESULT ok', outputTail: ['RESULT ok'] })
+      expect(skipEchoForTests(rows, { pending: typedLines(late), seen: false })).toEqual({
+        fresh: [],
+        state: { pending: [], seen: true },
+      })
+    })
+  }
+
+  it('waits for an echo that has only begun, and matches the whitespace a wrap dropped', async () => {
+    const typed = 'grep -r TODO lib'
+    // The first read shows the echo up to the wrap; the space at the margin is not kept.
+    const result = await sendAndWait(
+      ['$ ', '$ grep -r', '$ grep -r\nTODO lib', '$ grep -r\nTODO lib\nlib/a.ts: TODO\n$ '],
+      typed,
+      'TODO',
+    )
+    expect(result).toMatchObject({ matched: 'lib/a.ts: TODO' })
+    expect(skipEchoForTests(['$ grep -r'], { pending: [typed], seen: false })).toEqual({
+      fresh: [],
+      state: { pending: [typed], seen: false },
+      begun: true,
+    })
+  })
+
+  it('skips a later typed line whose echo wraps, and never joins an echo onto output before it', () => {
+    const second = `echo ${'x'.repeat(30)} TODO`
+    const skipped = skipEchoForTests(
+      ['$ echo one', 'one', `$ echo ${'x'.repeat(20)}`, `${'x'.repeat(10)} TODO`, 'TODO done'],
+      { pending: typedLines(`echo one\n${second}`), seen: false },
+    )
+    expect(skipped).toEqual({ fresh: ['one', 'TODO done'], state: { pending: [], seen: true } })
+    // The head is output, not the start of an echo: every line counts.
+    const counted = skipEchoForTests(['Welcome', 'echo one'], {
+      pending: ['echo one'],
+      seen: false,
+    })
+    expect(counted.fresh).toEqual(['Welcome', 'echo one'])
   })
 })
 
