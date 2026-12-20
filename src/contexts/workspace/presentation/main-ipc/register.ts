@@ -19,7 +19,7 @@ import type {
   WriteOpenTargetsResult,
 } from '../../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
-import { registerHandledIpc } from '../../../../shared/mainIpc/registerHandledIpc'
+import { registerHandledIpc } from '../../../../platform/ipc/registerHandledIpc'
 import type { ApprovedWorkspaceStore } from '../../infrastructure/approval/ApprovedWorkspaceStore'
 import {
   normalizeCopyWorkspacePathPayload,

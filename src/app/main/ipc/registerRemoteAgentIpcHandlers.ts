@@ -21,7 +21,7 @@ import type {
 } from '../../../shared/contracts/dto'
 import { createAppError } from '../../../shared/errors/appError'
 import type { IpcRegistrationDisposable } from './types'
-import { registerHandledIpc } from '../../../shared/mainIpc/registerHandledIpc'
+import { registerHandledIpc } from '../../../platform/ipc/registerHandledIpc'
 import type {
   ControlSurfaceRemoteEndpoint,
   ControlSurfaceRemoteEndpointResolver,

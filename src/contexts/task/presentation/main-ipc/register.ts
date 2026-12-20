@@ -5,7 +5,7 @@ import type {
   SuggestTaskTitleResult,
 } from '../../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
-import { registerHandledIpc } from '../../../../shared/mainIpc/registerHandledIpc'
+import { registerHandledIpc } from '../../../../platform/ipc/registerHandledIpc'
 import { suggestTaskTitle } from '../../infrastructure/cli/TaskTitleGenerator'
 import type { TaskTitlePort } from '../../application/ports'
 import { suggestTaskTitleUseCase } from '../../application/usecases'

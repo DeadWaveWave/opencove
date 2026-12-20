@@ -18,7 +18,7 @@ import type {
   SuggestWorktreeNamesResult,
 } from '../../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
-import { registerHandledIpc } from '../../../../shared/mainIpc/registerHandledIpc'
+import { registerHandledIpc } from '../../../../platform/ipc/registerHandledIpc'
 import type { ApprovedWorkspaceStore } from '../../../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
 import type { GitWorktreePort } from '../../application/ports'
 import {

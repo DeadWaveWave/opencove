@@ -3,7 +3,7 @@ import type { IpcMainInvokeEvent } from 'electron'
 import { IPC_CHANNELS } from '../../../shared/contracts/ipc'
 import type { WindowDisplayInfo } from '../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from './types'
-import { registerHandledIpc } from '../../../shared/mainIpc/registerHandledIpc'
+import { registerHandledIpc } from '../../../platform/ipc/registerHandledIpc'
 
 function resolveWindowDisplayInfo(event: IpcMainInvokeEvent): WindowDisplayInfo {
   const targetWindow = BrowserWindow.fromWebContents(event.sender)

@@ -7,7 +7,7 @@ const { handlers, clipboard, removeHandler } = vi.hoisted(() => ({
 }))
 
 vi.mock('electron', () => ({ clipboard, ipcMain: { removeHandler } }))
-vi.mock('../../../src/shared/mainIpc/registerHandledIpc', () => ({
+vi.mock('../../../src/platform/ipc/registerHandledIpc', () => ({
   registerHandledIpc: (channel: string, handler: () => unknown) => handlers.set(channel, handler),
 }))
 
