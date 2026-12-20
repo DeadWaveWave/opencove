@@ -6,7 +6,6 @@ import type {
 } from '../../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
 import { registerHandledIpc } from '../../../../platform/ipc/registerHandledIpc'
-import { suggestTaskTitle } from '../../infrastructure/cli/TaskTitleGenerator'
 import type { TaskTitlePort } from '../../application/ports'
 import { suggestTaskTitleUseCase } from '../../application/usecases'
 import type { ApprovedWorkspaceStore } from '../../../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
@@ -15,11 +14,8 @@ import { createAppError } from '../../../../shared/errors/appError'
 
 export function registerTaskIpcHandlers(
   approvedWorkspaces: ApprovedWorkspaceStore,
+  taskTitlePort: TaskTitlePort,
 ): IpcRegistrationDisposable {
-  const taskTitlePort: TaskTitlePort = {
-    suggestTitle: async input => await suggestTaskTitle(input),
-  }
-
   registerHandledIpc(
     IPC_CHANNELS.taskSuggestTitle,
     async (_event, payload: SuggestTaskTitleInput): Promise<SuggestTaskTitleResult> => {

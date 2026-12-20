@@ -150,7 +150,16 @@ describe('IPC approved workspace guards', () => {
 
       const { registerAgentIpcHandlers } =
         await import('../../../src/contexts/agent/presentation/main-ipc/register')
-      registerAgentIpcHandlers(runtime, store, async () => persistenceStore)
+      const { createAgentMainIpcPorts } =
+        await import('../../../src/contexts/agent/infrastructure/mainIpc/createAgentMainIpcPorts')
+      registerAgentIpcHandlers(
+        runtime,
+        store,
+        createAgentMainIpcPorts({
+          getUserDataPath: () => process.cwd(),
+          getPersistenceStore: async () => persistenceStore,
+        }),
+      )
 
       const launchHandler = handlers.get(IPC_CHANNELS.agentLaunch)
       expect(launchHandler).toBeTypeOf('function')
@@ -200,7 +209,16 @@ describe('IPC approved workspace guards', () => {
 
       const { registerAgentIpcHandlers } =
         await import('../../../src/contexts/agent/presentation/main-ipc/register')
-      registerAgentIpcHandlers(runtime, store, async () => persistenceStore)
+      const { createAgentMainIpcPorts } =
+        await import('../../../src/contexts/agent/infrastructure/mainIpc/createAgentMainIpcPorts')
+      registerAgentIpcHandlers(
+        runtime,
+        store,
+        createAgentMainIpcPorts({
+          getUserDataPath: () => process.cwd(),
+          getPersistenceStore: async () => persistenceStore,
+        }),
+      )
 
       const launchHandler = handlers.get(IPC_CHANNELS.agentLaunch)
       expect(launchHandler).toBeTypeOf('function')
@@ -251,7 +269,16 @@ describe('IPC approved workspace guards', () => {
 
       const { registerAgentIpcHandlers } =
         await import('../../../src/contexts/agent/presentation/main-ipc/register')
-      registerAgentIpcHandlers(runtime, store, async () => persistenceStore)
+      const { createAgentMainIpcPorts } =
+        await import('../../../src/contexts/agent/infrastructure/mainIpc/createAgentMainIpcPorts')
+      registerAgentIpcHandlers(
+        runtime,
+        store,
+        createAgentMainIpcPorts({
+          getUserDataPath: () => process.cwd(),
+          getPersistenceStore: async () => persistenceStore,
+        }),
+      )
 
       const launchHandler = handlers.get(IPC_CHANNELS.agentLaunch)
       expect(launchHandler).toBeTypeOf('function')
@@ -304,7 +331,16 @@ describe('IPC approved workspace guards', () => {
 
       const { registerAgentIpcHandlers } =
         await import('../../../src/contexts/agent/presentation/main-ipc/register')
-      registerAgentIpcHandlers(runtime, store, async () => persistenceStore)
+      const { createAgentMainIpcPorts } =
+        await import('../../../src/contexts/agent/infrastructure/mainIpc/createAgentMainIpcPorts')
+      registerAgentIpcHandlers(
+        runtime,
+        store,
+        createAgentMainIpcPorts({
+          getUserDataPath: () => process.cwd(),
+          getPersistenceStore: async () => persistenceStore,
+        }),
+      )
 
       const launchHandler = handlers.get(IPC_CHANNELS.agentLaunch)
       expect(launchHandler).toBeTypeOf('function')
@@ -369,7 +405,9 @@ describe('IPC approved workspace guards', () => {
 
       const { registerTaskIpcHandlers } =
         await import('../../../src/contexts/task/presentation/main-ipc/register')
-      registerTaskIpcHandlers(store)
+      const { createTaskTitlePort } =
+        await import('../../../src/contexts/task/infrastructure/cli/createTaskTitlePort')
+      registerTaskIpcHandlers(store, createTaskTitlePort())
 
       const suggestHandler = handlers.get(IPC_CHANNELS.taskSuggestTitle)
       expect(suggestHandler).toBeTypeOf('function')
@@ -413,7 +451,9 @@ describe('IPC approved workspace guards', () => {
 
       const { registerTaskIpcHandlers } =
         await import('../../../src/contexts/task/presentation/main-ipc/register')
-      registerTaskIpcHandlers(store)
+      const { createTaskTitlePort } =
+        await import('../../../src/contexts/task/infrastructure/cli/createTaskTitlePort')
+      registerTaskIpcHandlers(store, createTaskTitlePort())
 
       const suggestHandler = handlers.get(IPC_CHANNELS.taskSuggestTitle)
       expect(suggestHandler).toBeTypeOf('function')

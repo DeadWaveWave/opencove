@@ -1,8 +1,6 @@
 import { terminalEnvironment } from '../../../../shared/runtime/terminalEnvironment.mjs'
 import { agentTestStubArgs } from '../../../../shared/utils/agentTestStubArgs'
-import { getPublicTerminalSpawnCommand } from '../../../../platform/terminal/publicTerminalSpawnCommand'
 import { publicTerminalSpawnError } from '../../../../shared/errors/terminalSpawnError'
-import { getCommandExecutionEnvironment } from '../../../../platform/os/CommandEnvironmentService'
 import * as electron from 'electron'
 import { createServer } from 'node:net'
 import { IPC_CHANNELS } from '../../../../shared/contracts/ipc'
@@ -24,24 +22,6 @@ import type {
 import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
 import { registerHandledIpc } from '../../../../platform/ipc/registerHandledIpc'
 import type { AgentLaunchCommand } from '../../infrastructure/cli/AgentCommandFactory'
-import { resolveAgentCliInvocation } from '../../infrastructure/cli/AgentCliInvocation'
-import { resolveAgentLaunchSpawn } from '../../infrastructure/cli/AgentLaunchSpawnResolver'
-import { listInstalledAgentProviders } from '../../infrastructure/cli/AgentCliAvailability'
-import { installAgentProvider } from '../../infrastructure/cli/AgentProviderInstaller'
-import {
-  disposeAgentModelService,
-  listAgentModels,
-} from '../../infrastructure/cli/AgentModelService'
-import { disposeAgentExecutableResolver } from '../../infrastructure/cli/AgentExecutableResolver'
-import { listAgentSessions } from '../../infrastructure/cli/AgentSessionCatalog'
-import type { AgentSessionTitleCacheStore } from '../../infrastructure/cli/AgentSessionTitleCacheStore'
-import { locateAgentResumeSessionId } from '../../infrastructure/cli/AgentSessionLocator'
-import {
-  readLastAssistantMessageFromOpenCodeSession,
-  readLastAssistantMessageFromSessionFile,
-} from '../../infrastructure/watchers/SessionLastAssistantMessage'
-import { resolveSessionFilePath } from '../../infrastructure/watchers/SessionFileResolver'
-import { ensureOpenCodeEmbeddedTuiConfigPath } from '../../infrastructure/opencode/OpenCodeTuiConfig'
 import type { PtyRuntime } from '../../../terminal/presentation/main-ipc/runtime'
 import type { ApprovedWorkspaceStore } from '../../../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStore'
 import {
@@ -54,18 +34,13 @@ import {
   resolveAgentTestStub,
 } from './validate'
 import { createAppError } from '../../../../shared/errors/appError'
-import type { PersistenceStore } from '../../../../platform/persistence/sqlite/PersistenceStore'
 import {
   normalizeAgentSettings,
   resolveAgentExecutablePathOverride,
 } from '../../../../contexts/settings/domain/agentSettings'
-import { normalizePersistedAppState } from '../../../../platform/persistence/sqlite/normalize'
+import type { AgentMainIpcPorts } from '../../application/ports/AgentMainIpcPorts'
 import { AgentProviderRegistry } from '../../application/services/AgentProviderRegistry'
 import { createManagedAgentLaunchPlan } from '../../application/use-cases/createManagedAgentLaunchPlan'
-import {
-  createAgentLaunchArtifactRoot,
-  createBuiltinAgentProviderContributions,
-} from '../../infrastructure/providers/catalog/BuiltinAgentProviderCatalog'
 import { rollbackAgentLaunchArtifacts } from '../../application/services/AgentLaunchArtifactOwner'
 import { AgentLaunchSessionRegistrationOwner } from '../../application/services/AgentLaunchSessionRegistrationOwner'
 
@@ -120,18 +95,10 @@ async function reserveLoopbackPort(hostname: string): Promise<number> {
 export function registerAgentIpcHandlers(
   ptyRuntime: PtyRuntime,
   approvedWorkspaces: ApprovedWorkspaceStore,
-  getPersistenceStore: () => Promise<PersistenceStore>,
-  getAgentSessionTitleCacheStore?: () => Promise<AgentSessionTitleCacheStore>,
-  appVersion: string | null = null,
+  ports: AgentMainIpcPorts,
 ): IpcRegistrationDisposable {
-  const providerRegistry = new AgentProviderRegistry(
-    createBuiltinAgentProviderContributions({
-      artifactRoot: createAgentLaunchArtifactRoot(electron.app.getPath('userData')),
-      appVersion,
-      runtimeExecutable: process.execPath,
-      runtimePlatform: process.platform,
-    }),
-  )
+  const providerRegistry = new AgentProviderRegistry(ports.createProviderContributions())
+  const readAgentSettings = async () => normalizeAgentSettings(await ports.readPersistedSettings())
   const launchSessionRegistrations = new AgentLaunchSessionRegistrationOwner(() => undefined)
   const stopArtifactCleanup =
     ptyRuntime.onExit?.(({ sessionId }) => launchSessionRegistrations.noteExit(sessionId)) ??
@@ -143,14 +110,12 @@ export function registerAgentIpcHandlers(
       _event,
       payload?: ListInstalledAgentProvidersInput,
     ): Promise<ListInstalledAgentProvidersResult> => {
-      const store = await getPersistenceStore()
-      const normalized = normalizePersistedAppState(await store.readAppState())
-      const agentSettings = normalizeAgentSettings(normalized?.settings)
+      const agentSettings = await readAgentSettings()
       const overrides =
         payload?.executablePathOverrideByProvider ??
         agentSettings.agentExecutablePathOverrideByProvider
 
-      return await listInstalledAgentProviders({
+      return await ports.listInstalledProviders({
         executablePathOverrideByProvider: overrides,
       })
     },
@@ -161,7 +126,7 @@ export function registerAgentIpcHandlers(
     IPC_CHANNELS.agentInstallProvider,
     async (_event, payload: InstallAgentProviderInput): Promise<InstallAgentProviderResult> => {
       const normalized = normalizeInstallProviderPayload(payload)
-      return await installAgentProvider(normalized.provider)
+      return await ports.installProvider(normalized.provider)
     },
     { defaultErrorCode: 'agent.install_failed' },
   )
@@ -178,9 +143,7 @@ export function registerAgentIpcHandlers(
         })
       }
 
-      // 标题缓存(L2)仅为加速;获取失败时降级为无持久缓存,绝不影响列表本身。
-      const titleCache = await getAgentSessionTitleCacheStore?.().catch(() => undefined)
-      return await listAgentSessions(normalized, { titleCache })
+      return await ports.listSessions(normalized)
     },
     { defaultErrorCode: 'common.unexpected' },
   )
@@ -189,11 +152,9 @@ export function registerAgentIpcHandlers(
     IPC_CHANNELS.agentListModels,
     async (_event, payload: ListAgentModelsInput) => {
       const normalized = normalizeListModelsPayload(payload)
-      const store = await getPersistenceStore()
-      const persisted = normalizePersistedAppState(await store.readAppState())
-      const agentSettings = normalizeAgentSettings(persisted?.settings)
+      const agentSettings = await readAgentSettings()
 
-      return await listAgentModels({
+      return await ports.listModels({
         provider: normalized.provider,
         executablePathOverride:
           normalized.executablePathOverride ??
@@ -218,7 +179,7 @@ export function registerAgentIpcHandlers(
         })
       }
 
-      const resumeSessionId = await locateAgentResumeSessionId({
+      const resumeSessionId = await ports.locateResumeSessionId({
         provider: normalized.provider,
         cwd: normalized.cwd,
         startedAtMs: Date.parse(normalized.startedAt),
@@ -245,7 +206,7 @@ export function registerAgentIpcHandlers(
       const startedAtMs = Date.parse(normalized.startedAt)
       const resumeSessionId =
         normalized.resumeSessionId ??
-        (await locateAgentResumeSessionId({
+        (await ports.locateResumeSessionId({
           provider: normalized.provider,
           cwd: normalized.cwd,
           startedAtMs,
@@ -257,7 +218,7 @@ export function registerAgentIpcHandlers(
       }
 
       if (normalized.provider === 'opencode') {
-        const message = await readLastAssistantMessageFromOpenCodeSession(
+        const message = await ports.readLastAssistantMessageFromOpenCodeSession(
           resumeSessionId,
           normalized.cwd,
         )
@@ -265,7 +226,7 @@ export function registerAgentIpcHandlers(
         return { message }
       }
 
-      const sessionFilePath = await resolveSessionFilePath({
+      const sessionFilePath = await ports.resolveSessionFilePath({
         provider: normalized.provider,
         cwd: normalized.cwd,
         sessionId: resumeSessionId,
@@ -277,7 +238,7 @@ export function registerAgentIpcHandlers(
         return { message: null }
       }
 
-      const message = await readLastAssistantMessageFromSessionFile(
+      const message = await ports.readLastAssistantMessageFromSessionFile(
         normalized.provider,
         sessionFilePath,
       )
@@ -291,9 +252,7 @@ export function registerAgentIpcHandlers(
     IPC_CHANNELS.agentLaunch,
     async (_event, payload: LaunchAgentInput) => {
       const normalized = normalizeLaunchAgentPayload(payload)
-      const store = await getPersistenceStore()
-      const persisted = normalizePersistedAppState(await store.readAppState())
-      const agentSettings = normalizeAgentSettings(persisted?.settings)
+      const agentSettings = await readAgentSettings()
       const executablePathOverride =
         normalized.executablePathOverride ??
         resolveAgentExecutablePathOverride(agentSettings, normalized.provider)
@@ -313,7 +272,7 @@ export function registerAgentIpcHandlers(
             }
           : null
 
-      const environment = await getCommandExecutionEnvironment(normalized.env ?? undefined)
+      const environment = await ports.getCommandExecutionEnvironment(normalized.env ?? undefined)
       const managedLaunch = await createManagedAgentLaunchPlan(
         providerRegistry.require(normalized.provider),
         {
@@ -352,9 +311,9 @@ export function registerAgentIpcHandlers(
       const opencodeTuiConfigPath =
         normalized.provider === 'opencode'
           ? (normalizeOptionalEnvValue(process.env.OPENCODE_TUI_CONFIG) ??
-            (await ensureOpenCodeEmbeddedTuiConfigPath().catch(error =>
-              rollbackAgentLaunchArtifacts(error, managedLaunch.artifacts),
-            )))
+            (await ports
+              .ensureOpenCodeEmbeddedTuiConfigPath()
+              .catch(error => rollbackAgentLaunchArtifacts(error, managedLaunch.artifacts))))
           : null
 
       const internalSessionEnv =
@@ -374,15 +333,17 @@ export function registerAgentIpcHandlers(
       const launchEnv = { ...environment, ...managedLaunch.plan.env, ...(sessionEnv ?? {}) }
 
       const resolvedInvocation = testStub
-        ? await resolveAgentCliInvocation({
-            command,
-            args,
-          }).catch(error =>
-            rollbackAgentLaunchArtifacts(
-              publicTerminalSpawnError(error, 'agent.launch_failed'),
-              managedLaunch.artifacts,
-            ),
-          )
+        ? await ports
+            .resolveCliInvocation({
+              command,
+              args,
+            })
+            .catch(error =>
+              rollbackAgentLaunchArtifacts(
+                publicTerminalSpawnError(error, 'agent.launch_failed'),
+                managedLaunch.artifacts,
+              ),
+            )
         : null
 
       const resolvedSpawn = testStub
@@ -394,20 +355,22 @@ export function registerAgentIpcHandlers(
             profileId: normalized.profileId ?? null,
             runtimeKind: process.platform === 'win32' ? ('windows' as const) : ('posix' as const),
           }
-        : await resolveAgentLaunchSpawn({
-            cwd: normalized.cwd,
-            profileId: normalized.profileId,
-            command,
-            args,
-            executablePathOverride,
-            fileArguments: launchCommand.fileArguments,
-            env: launchEnv,
-          }).catch(error =>
-            rollbackAgentLaunchArtifacts(
-              publicTerminalSpawnError(error, 'agent.launch_failed'),
-              managedLaunch.artifacts,
-            ),
-          )
+        : await ports
+            .resolveLaunchSpawn({
+              cwd: normalized.cwd,
+              profileId: normalized.profileId,
+              command,
+              args,
+              executablePathOverride,
+              fileArguments: launchCommand.fileArguments,
+              env: launchEnv,
+            })
+            .catch(error =>
+              rollbackAgentLaunchArtifacts(
+                publicTerminalSpawnError(error, 'agent.launch_failed'),
+                managedLaunch.artifacts,
+              ),
+            )
 
       // Caller env already entered launchEnv before platform resolution. The resolver owns
       // the final environment, including case-insensitive native argument transport keys.
@@ -457,7 +420,7 @@ export function registerAgentIpcHandlers(
         provider: normalized.provider,
         profileId: resolvedSpawn.profileId,
         runtimeKind: resolvedSpawn.runtimeKind,
-        ...getPublicTerminalSpawnCommand(resolvedSpawn),
+        ...ports.getPublicSpawnCommand(resolvedSpawn),
         launchMode: launchCommand.launchMode,
         effectiveModel: launchCommand.effectiveModel,
         resumeSessionId,
@@ -479,8 +442,7 @@ export function registerAgentIpcHandlers(
       electron.ipcMain.removeHandler(IPC_CHANNELS.agentLaunch)
       stopArtifactCleanup()
       launchSessionRegistrations.dispose()
-      disposeAgentExecutableResolver()
-      disposeAgentModelService()
+      ports.dispose()
     },
   }
 }

@@ -4,6 +4,7 @@ import type { IpcMainInvokeEvent } from 'electron'
 import { assertDesktopSender } from '../../../../app/main/ipc/assertDesktopSender'
 import type { FileSystemStat } from '../../../../shared/contracts/dto'
 import { createAppError } from '../../../../shared/errors/appError'
+import type { FileSystemPort } from '../../application/ports'
 import { statNativePath, type ApprovedWorkspaceStore } from './nativePathAccess'
 
 /** Native preload supplies the path of an explicitly dropped OS file, never a browser name. */
@@ -11,6 +12,7 @@ export async function resolveDroppedPath(
   event: IpcMainInvokeEvent,
   payload: unknown,
   approvedWorkspaces: ApprovedWorkspaceStore,
+  fileSystem: FileSystemPort,
 ): Promise<FileSystemStat> {
   assertDesktopSender(event)
   const path = payload && typeof payload === 'object' && 'path' in payload ? payload.path : null
@@ -20,7 +22,7 @@ export async function resolveDroppedPath(
     })
   }
   const uri = pathToFileURL(path).href
-  const stat = await statNativePath({ uri })
+  const stat = await statNativePath(fileSystem, { uri })
   if (stat.kind !== 'file' && stat.kind !== 'directory') {
     throw createAppError('common.invalid_input', {
       debugMessage: 'Only existing files and directories can be dropped onto the canvas.',

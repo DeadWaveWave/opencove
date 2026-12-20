@@ -62,7 +62,12 @@ it('does not reinstall a runtime that exits before its spawn result registers', 
 it('captures engine identity before a throwing headless metadata callback and cleans the exact session', async () => {
   const engine = new FakeTerminalProcessEngine()
   engine.spawn.mockResolvedValue({ sessionId: 'physical' })
-  const runtime = createHeadlessPtyRuntime({ processEngine: engine })
+  const runtime = createHeadlessPtyRuntime({
+    processEngine: engine,
+    sessionObservation: (
+      await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+    ).createAgentSessionObservation(),
+  })
   runtime.onMetadata(() => {
     throw new Error('metadata failed')
   })

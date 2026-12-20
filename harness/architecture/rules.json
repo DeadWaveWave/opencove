@@ -363,7 +363,7 @@
         },
         {
           "fromPatterns": ["src/app/worker/index.ts"],
-          "reason": "Worker entry point and composition root: wires settings, workspace approval, agent provider and CLI environment infrastructure at startup.",
+          "reason": "Worker entry point and composition root: wires settings, workspace approval, agent provider, agent session observation and CLI environment infrastructure at startup.",
           "toLayers": ["application", "infrastructure", "platform"],
           "toPatterns": [
             "src/contexts/workspace/infrastructure/approval/ApprovedWorkspaceStoreCore.ts",
@@ -372,7 +372,8 @@
             "src/contexts/settings/infrastructure/homeWorker/homeWorkerConfig.ts",
             "src/contexts/agent/application/services/AgentProviderRegistry.ts",
             "src/contexts/agent/infrastructure/providers/catalog/BuiltinAgentProviderCatalog.ts",
-            "src/contexts/agent/infrastructure/cleanupLegacyManagedHooksAtStartup.ts"
+            "src/contexts/agent/infrastructure/cleanupLegacyManagedHooksAtStartup.ts",
+            "src/contexts/agent/infrastructure/index.ts"
           ]
         }
       ],

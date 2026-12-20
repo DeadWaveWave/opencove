@@ -71,10 +71,15 @@ it.each(['success', 'spawn-failure', 'resolution-failure'] as const)(
       }
       return { sessionId: 'child' }
     })
+    const { createAgentMainIpcPorts } =
+      await import('../../../src/contexts/agent/infrastructure/mainIpc/createAgentMainIpcPorts')
     const registration = registerAgentIpcHandlers(
       { spawnSession: spawn, kill: vi.fn() } as unknown as PtyRuntime,
       { isPathApproved: async () => true } as never,
-      async () => createInMemoryPersistenceStore(),
+      createAgentMainIpcPorts({
+        getUserDataPath: () => process.cwd(),
+        getPersistenceStore: async () => createInMemoryPersistenceStore(),
+      }),
     )
     try {
       const handler = seam.handlers.get(IPC_CHANNELS.agentLaunch)

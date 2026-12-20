@@ -1,8 +1,11 @@
 import type { FileSystemStat, StatInput } from '../../../../shared/contracts/dto'
-import { createLocalFileSystemPort } from '../../infrastructure/localFileSystemPort'
+import type { FileSystemPort } from '../../application/ports'
 import { statUseCase } from '../../application/usecases'
 export type { ApprovedWorkspaceStore } from '../../../workspace/infrastructure/approval/ApprovedWorkspaceStore'
 
-export async function statNativePath(input: StatInput): Promise<FileSystemStat> {
-  return statUseCase(createLocalFileSystemPort(), input)
+export async function statNativePath(
+  fileSystem: FileSystemPort,
+  input: StatInput,
+): Promise<FileSystemStat> {
+  return statUseCase(fileSystem, input)
 }

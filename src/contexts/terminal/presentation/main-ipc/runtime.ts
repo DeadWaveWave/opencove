@@ -3,7 +3,7 @@ export type { PtyRuntime } from './ptyRuntimeTypes'
 import { ClaudeTranscriptChannel } from '../../../../shared/runtime/agentHook/claudeTranscript'
 import { webContents } from 'electron'
 import process from 'node:process'
-import type { AgentSessionDiscovery } from '../../../agent/application'
+import type { AgentSessionDiscovery, AgentSessionObservation } from '../../../agent/application'
 import { IPC_CHANNELS } from '../../../../shared/contracts/ipc'
 import type {
   TerminalDataEvent,
@@ -11,10 +11,9 @@ import type {
   TerminalSessionMetadataEvent,
   TerminalSessionStateEvent,
 } from '../../../../shared/contracts/dto'
-import { resolveDefaultShell } from '../../../../platform/process/pty/defaultShell'
-import { TerminalProfileResolver } from '../../../../platform/terminal/TerminalProfileResolver'
 import { stripAutomaticTerminalQueriesFromOutput } from '../../../../shared/terminal/automaticTerminalSequences'
 import type { TerminalProcessEnginePort } from '../../application/ports/TerminalProcessEnginePort'
+import type { TerminalHostPorts } from '../../application/ports/TerminalHostPorts'
 import { createSessionStateWatcherController } from './sessionStateWatcher'
 import { TerminalSessionManager } from './sessionManager'
 import { createLocalPtyGeometryCommitter, LOCAL_GEOMETRY_AUTHORITY } from './localPtyGeometryCommit'
@@ -37,10 +36,12 @@ function reportStateWatcherIssue(message: string): void {
 
 export function createPtyRuntime(deps: {
   processEngine: TerminalProcessEnginePort
+  host: TerminalHostPorts
+  sessionObservation: AgentSessionObservation
   sessionDiscovery?: AgentSessionDiscovery
 }): PtyRuntime {
-  const { processEngine } = deps
-  const profileResolver = new TerminalProfileResolver()
+  const { processEngine, host } = deps
+  const profileResolver = host.profiles
   const debugCrashHostEnabled = isDebugCrashHostEnabled()
   const writeDiagnosticsEnabled =
     process.env.OPENCOVE_TERMINAL_DIAGNOSTICS === '1' ||
@@ -100,6 +101,7 @@ export function createPtyRuntime(deps: {
 
   const sessionStateWatcher = createSessionStateWatcherController({
     sessionDiscovery: deps.sessionDiscovery,
+    sessionObservation: deps.sessionObservation,
     sendToAllWindows,
     reportIssue: reportStateWatcherIssue,
     onClaudeTranscript: transcripts.emit,
@@ -175,6 +177,7 @@ export function createPtyRuntime(deps: {
     sendPtyDataToSubscriber,
     trackWebContentsDestroyed,
     sessionStateWatcher,
+    createPresentationMirror: host.createPresentationMirror,
     onProbeSubscriptionChanged(sessionId: string) {
       if (manager.hasPtyDataSubscribers(sessionId)) {
         terminalProbeBufferBySession.delete(sessionId)
@@ -271,7 +274,7 @@ export function createPtyRuntime(deps: {
       }
     },
     spawnSession: async options => {
-      const command = options.command ?? options.shell ?? resolveDefaultShell()
+      const command = options.command ?? options.shell ?? host.resolveDefaultShell()
       const args = options.command ? (options.args ?? []) : []
       const env = options.env ? { ...process.env, ...options.env } : undefined
       logAgentLaunchInfo(

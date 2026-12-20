@@ -11,12 +11,13 @@ import {
   appendSnapshotData,
   createEmptySnapshotState,
   snapshotToString,
-} from '../../../../platform/process/pty/snapshot'
-import {
-  TerminalPresentationSession,
-  type TerminalPresentationGeometryCommitResult,
-} from '../../../../platform/terminal/presentation/TerminalPresentationSession'
-import type { SnapshotState } from '../../../../platform/process/pty/snapshot'
+} from '../../../../shared/pty/snapshot'
+import type {
+  CreateTerminalPresentationMirror,
+  TerminalPresentationGeometryCommitResult,
+  TerminalPresentationMirror,
+} from '../../application/ports/TerminalHostPorts'
+import type { SnapshotState } from '../../../../shared/pty/snapshot'
 import type {
   SessionStateWatcherStartInput,
   createSessionStateWatcherController,
@@ -40,6 +41,7 @@ export interface SessionManagerDeps {
   trackWebContentsDestroyed: (contentsId: number, onDestroyed: () => void) => boolean
   sessionStateWatcher: ReturnType<typeof createSessionStateWatcherController>
   onProbeSubscriptionChanged: (sessionId: string) => void
+  createPresentationMirror: CreateTerminalPresentationMirror
 }
 
 export class TerminalSessionManager {
@@ -48,11 +50,12 @@ export class TerminalSessionManager {
   private readonly trackWebContentsDestroyed: SessionManagerDeps['trackWebContentsDestroyed']
   private readonly sessionStateWatcher: SessionManagerDeps['sessionStateWatcher']
   private readonly onProbeSubscriptionChanged: SessionManagerDeps['onProbeSubscriptionChanged']
+  private readonly createPresentationMirror: CreateTerminalPresentationMirror
 
   private readonly activeSessions = new Set<string>()
   private readonly terminatedSessions = new Set<string>()
   private readonly snapshots = new Map<string, SnapshotState>()
-  private readonly presentationSessions = new Map<string, TerminalPresentationSession>()
+  private readonly presentationSessions = new Map<string, TerminalPresentationMirror>()
   private readonly presentationSeqs = new Map<string, number>()
   private readonly replayPtyDataChunksBySession = new Map<string, PtyDataReplayChunk[]>()
   private readonly replayPtyDataCharsBySession = new Map<string, number>()
@@ -72,6 +75,7 @@ export class TerminalSessionManager {
     this.trackWebContentsDestroyed = deps.trackWebContentsDestroyed
     this.sessionStateWatcher = deps.sessionStateWatcher
     this.onProbeSubscriptionChanged = deps.onProbeSubscriptionChanged
+    this.createPresentationMirror = deps.createPresentationMirror
   }
   // --- Subscription lifecycle ---
 
@@ -248,6 +252,7 @@ export class TerminalSessionManager {
       const presentationSession = getOrCreateTerminalPresentationSession(
         this.presentationSessions,
         sessionId,
+        this.createPresentationMirror,
       )
       void presentationSession.applyOutput(nextSeq, data)
       this.appendPtyDataReplayChunk(sessionId, nextSeq, data)
@@ -333,7 +338,7 @@ export class TerminalSessionManager {
       this.snapshots.set(sessionId, createEmptySnapshotState())
     }
     if (!this.presentationSessions.has(sessionId)) {
-      this.presentationSessions.set(sessionId, new TerminalPresentationSession({ sessionId }))
+      this.presentationSessions.set(sessionId, this.createPresentationMirror({ sessionId }))
     }
     this.presentationSeqs.set(sessionId, 0)
     return true
@@ -401,6 +406,7 @@ export class TerminalSessionManager {
     const presentationSession = getOrCreateTerminalPresentationSession(
       this.presentationSessions,
       sessionId,
+      this.createPresentationMirror,
     )
     const geometry = presentationSession.resize(cols, rows, revision)
 
@@ -426,6 +432,7 @@ export class TerminalSessionManager {
     const presentationSession = getOrCreateTerminalPresentationSession(
       this.presentationSessions,
       input.sessionId,
+      this.createPresentationMirror,
     )
     return presentationSession.planGeometryCommit(resolveTerminalPresentationGeometryInput(input))
   }
@@ -438,6 +445,7 @@ export class TerminalSessionManager {
     const presentationSession = getOrCreateTerminalPresentationSession(
       this.presentationSessions,
       input.sessionId,
+      this.createPresentationMirror,
     )
     const result = presentationSession.commitGeometry(
       resolveTerminalPresentationGeometryInput(input),

@@ -55,6 +55,9 @@ describe('headless PTY runtime', () => {
 
       const runtime = createHeadlessPtyRuntime({
         processEngine,
+        sessionObservation: (
+          await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+        ).createAgentSessionObservation(),
       })
 
       const observedData: Array<{ sessionId: string; data: string }> = []
@@ -298,7 +301,12 @@ describe('headless PTY runtime', () => {
     )
 
     const { createHeadlessPtyRuntime } = await import('../../../src/app/worker/headlessPtyRuntime')
-    const runtime = createHeadlessPtyRuntime({ processEngine })
+    const runtime = createHeadlessPtyRuntime({
+      processEngine,
+      sessionObservation: (
+        await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+      ).createAgentSessionObservation(),
+    })
     const observedState: TerminalSessionStateEvent[] = []
     const observedExit: Array<{ sessionId: string; exitCode: number }> = []
     runtime.onState(event => observedState.push(event))
@@ -336,7 +344,12 @@ describe('headless PTY runtime', () => {
         }),
     )
     const { createHeadlessPtyRuntime } = await import('../../../src/app/worker/headlessPtyRuntime')
-    const runtime = createHeadlessPtyRuntime({ processEngine })
+    const runtime = createHeadlessPtyRuntime({
+      processEngine,
+      sessionObservation: (
+        await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+      ).createAgentSessionObservation(),
+    })
 
     const spawning = runtime.spawnSession({
       cwd: '/tmp/workspace',
@@ -368,7 +381,12 @@ describe('headless PTY runtime', () => {
       throw retirementError
     })
     const { createHeadlessPtyRuntime } = await import('../../../src/app/worker/headlessPtyRuntime')
-    const runtime = createHeadlessPtyRuntime({ processEngine })
+    const runtime = createHeadlessPtyRuntime({
+      processEngine,
+      sessionObservation: (
+        await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+      ).createAgentSessionObservation(),
+    })
 
     const spawning = runtime.spawnSession({
       cwd: '/tmp/workspace',
@@ -405,7 +423,12 @@ describe('headless PTY runtime', () => {
 
     const { createHeadlessPtyRuntime } = await import('../../../src/app/worker/headlessPtyRuntime')
 
-    const runtime = createHeadlessPtyRuntime({ processEngine: new FakeTerminalProcessEngine() })
+    const runtime = createHeadlessPtyRuntime({
+      processEngine: new FakeTerminalProcessEngine(),
+      sessionObservation: (
+        await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+      ).createAgentSessionObservation(),
+    })
 
     try {
       await expect(runtime.listProfiles()).resolves.toEqual({
@@ -437,6 +460,9 @@ describe('headless PTY runtime', () => {
 
     const runtime = createHeadlessPtyRuntime({
       processEngine: new FakeTerminalProcessEngine(),
+      sessionObservation: (
+        await import('../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation')
+      ).createAgentSessionObservation(),
       sessionDiscovery: sessionDiscovery as never,
     })
 
