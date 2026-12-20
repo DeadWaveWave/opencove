@@ -31,10 +31,7 @@ import {
   normalizeWriteCanvasImagePayload,
 } from './validate'
 import { createAppError } from '../../../../shared/errors/appError'
-import {
-  listAvailableWorkspacePathOpeners,
-  openWorkspacePath,
-} from '../../infrastructure/openers/workspacePathOpeners'
+import type { WorkspacePathOpenerPort } from '../../application/pathOpeners/WorkspacePathOpenerPort'
 import {
   createOpenTargetStore,
   type OpenTargetStore,
@@ -67,6 +64,7 @@ export interface WorkspaceIpcOptions {
 
 export function registerWorkspaceIpcHandlers(
   approvedWorkspaces: ApprovedWorkspaceStore,
+  pathOpeners: WorkspacePathOpenerPort,
   openTargets: OpenTargetStore = createOpenTargetStore(),
   options: WorkspaceIpcOptions = {},
 ): IpcRegistrationDisposable {
@@ -159,7 +157,7 @@ export function registerWorkspaceIpcHandlers(
       payload?: ListWorkspacePathOpenersInput,
     ): Promise<ListWorkspacePathOpenersResult> => {
       const input = normalizeListWorkspacePathOpenersPayload(payload)
-      const builtIn = await listAvailableWorkspacePathOpeners()
+      const builtIn = await pathOpeners.listAvailable()
       if (!input.path) {
         return { openers: builtIn }
       }
@@ -203,7 +201,7 @@ export function registerWorkspaceIpcHandlers(
 
       const customTargetId = parseCustomOpenerId(normalized.openerId)
       if (customTargetId === null) {
-        await openWorkspacePath(normalized.path, normalized.openerId as WorkspacePathOpenerId)
+        await pathOpeners.open(normalized.path, normalized.openerId as WorkspacePathOpenerId)
         return
       }
 

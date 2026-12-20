@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IpcMainInvokeEvent } from 'electron'
 import { DESKTOP_RENDERER_URL } from '../../support/desktopRendererUrl'
 import { resolveDroppedPath } from '@contexts/filesystem/presentation/main-ipc/droppedPath'
+import { createLocalFileSystemPort } from '@contexts/filesystem/infrastructure/localFileSystemPort'
 import { createApprovedWorkspaceStoreForPath } from '@contexts/workspace/infrastructure/approval/ApprovedWorkspaceStoreCore'
+
+const fileSystem = createLocalFileSystemPort()
 
 const electron = vi.hoisted(() => ({ fromWebContents: vi.fn(), app: { isPackaged: false } }))
 vi.mock('electron', () => ({
@@ -42,7 +45,7 @@ describe('native dropped path approval', () => {
   ])('authorizes only the explicit %s entry and verifies its actual type', async (name, kind) => {
     const store = createApprovedWorkspaceStoreForPath(join(root, 'approved.json'))
     const entry = join(root, name)
-    const result = await resolveDroppedPath(sender(), { path: entry }, store)
+    const result = await resolveDroppedPath(sender(), { path: entry }, store, fileSystem)
     expect(result).toMatchObject({ uri: pathToFileURL(entry).href, kind })
     expect(await store.isPathApproved(entry)).toBe(true)
     expect(await store.isPathApproved(root)).toBe(false)
@@ -55,7 +58,7 @@ describe('native dropped path approval', () => {
     'rejects malformed native path %j without authorization',
     async path => {
       const store = { registerRoot: vi.fn(), isPathApproved: vi.fn() }
-      await expect(resolveDroppedPath(sender(), { path }, store)).rejects.toThrow()
+      await expect(resolveDroppedPath(sender(), { path }, store, fileSystem)).rejects.toThrow()
       expect(store.registerRoot).not.toHaveBeenCalled()
     },
   )
@@ -63,7 +66,7 @@ describe('native dropped path approval', () => {
   it('does not grant access when the native item no longer exists', async () => {
     const store = { registerRoot: vi.fn(), isPathApproved: vi.fn() }
     await expect(
-      resolveDroppedPath(sender(), { path: join(root, 'gone.md') }, store),
+      resolveDroppedPath(sender(), { path: join(root, 'gone.md') }, store, fileSystem),
     ).rejects.toThrow()
     expect(store.registerRoot).not.toHaveBeenCalled()
   })
@@ -73,12 +76,12 @@ describe('native dropped path approval', () => {
     vi.stubEnv('ELECTRON_RENDERER_URL', 'http://localhost:5173/')
     const store = { registerRoot: vi.fn(), isPathApproved: vi.fn() }
     await expect(
-      resolveDroppedPath(sender(), { path: join(root, 'note.md') }, store),
+      resolveDroppedPath(sender(), { path: join(root, 'note.md') }, store, fileSystem),
     ).resolves.toMatchObject({ kind: 'file' })
     const foreign = sender()
     Object.assign(foreign.senderFrame!, { url: 'http://localhost:5173/' })
     await expect(
-      resolveDroppedPath(foreign, { path: join(root, 'note.md') }, store),
+      resolveDroppedPath(foreign, { path: join(root, 'note.md') }, store, fileSystem),
     ).rejects.toThrow()
     expect(store.registerRoot).toHaveBeenCalledOnce()
   })
@@ -89,7 +92,7 @@ describe('native dropped path approval', () => {
     Object.assign(event.senderFrame!, { url: 'http://localhost:5173/#canvas' })
     const store = { registerRoot: vi.fn(), isPathApproved: vi.fn() }
     await expect(
-      resolveDroppedPath(event, { path: join(root, 'note.md') }, store),
+      resolveDroppedPath(event, { path: join(root, 'note.md') }, store, fileSystem),
     ).resolves.toMatchObject({ kind: 'file' })
   })
 
@@ -111,7 +114,7 @@ describe('native dropped path approval', () => {
       }
       const store = { registerRoot: vi.fn(), isPathApproved: vi.fn() }
       await expect(
-        resolveDroppedPath(event, { path: join(root, 'note.md') }, store),
+        resolveDroppedPath(event, { path: join(root, 'note.md') }, store, fileSystem),
       ).rejects.toThrow()
       expect(store.registerRoot).not.toHaveBeenCalled()
     },

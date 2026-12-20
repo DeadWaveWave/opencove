@@ -60,10 +60,12 @@ describe('local IPC agent provider contribution launch', () => {
     } as unknown as PersistenceStore
     const { registerAgentIpcHandlers } =
       await import('../../../src/contexts/agent/presentation/main-ipc/register')
+    const { createAgentMainIpcPorts } =
+      await import('../../../src/contexts/agent/infrastructure/mainIpc/createAgentMainIpcPorts')
     const registration = registerAgentIpcHandlers(
       runtime,
       approvedWorkspaces,
-      async () => persistenceStore,
+      createAgentMainIpcPorts({ getPersistenceStore: async () => persistenceStore }),
     )
 
     const result = await invokeHandledIpc(handlers.get(IPC_CHANNELS.agentLaunch), null, {

@@ -117,7 +117,13 @@ describe('IPC approved workspace guards on Windows', () => {
 
       const { registerAgentIpcHandlers } =
         await import('../../../src/contexts/agent/presentation/main-ipc/register')
-      registerAgentIpcHandlers(runtime, store, async () => persistenceStore)
+      const { createAgentMainIpcPorts } =
+        await import('../../../src/contexts/agent/infrastructure/mainIpc/createAgentMainIpcPorts')
+      registerAgentIpcHandlers(
+        runtime,
+        store,
+        createAgentMainIpcPorts({ getPersistenceStore: async () => persistenceStore }),
+      )
 
       const launchHandler = handlers.get(IPC_CHANNELS.agentLaunch)
       expect(launchHandler).toBeTypeOf('function')

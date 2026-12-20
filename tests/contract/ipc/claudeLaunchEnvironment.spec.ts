@@ -56,7 +56,13 @@ it('desktop Claude launch uses one resolved shell environment for both reservati
   const store = { readAppState: async () => null } as unknown as PersistenceStore
   const { registerAgentIpcHandlers } =
     await import('../../../src/contexts/agent/presentation/main-ipc/register')
-  const registration = registerAgentIpcHandlers(runtime, approved, async () => store)
+  const { createAgentMainIpcPorts } =
+    await import('../../../src/contexts/agent/infrastructure/mainIpc/createAgentMainIpcPorts')
+  const registration = registerAgentIpcHandlers(
+    runtime,
+    approved,
+    createAgentMainIpcPorts({ getPersistenceStore: async () => store }),
+  )
   try {
     await invokeHandledIpc(handlers.get(IPC_CHANNELS.agentLaunch), null, {
       provider: 'claude-code',

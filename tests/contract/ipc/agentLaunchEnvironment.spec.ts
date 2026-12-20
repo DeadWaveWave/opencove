@@ -65,10 +65,12 @@ afterEach(() => {
 
 async function launch(provider: AgentProviderId, env?: Record<string, string>) {
   const spawn = vi.fn(async (_input: unknown) => ({ sessionId: 'child' }))
+  const { createAgentMainIpcPorts } =
+    await import('../../../src/contexts/agent/infrastructure/mainIpc/createAgentMainIpcPorts')
   const registration = registerAgentIpcHandlers(
     { spawnSession: spawn } as unknown as PtyRuntime,
     { isPathApproved: async () => true } as never,
-    async () => createInMemoryPersistenceStore(),
+    createAgentMainIpcPorts({ getPersistenceStore: async () => createInMemoryPersistenceStore() }),
   )
   try {
     await invokeHandledIpc(fixture.handlers.get(IPC_CHANNELS.agentLaunch), null, {
