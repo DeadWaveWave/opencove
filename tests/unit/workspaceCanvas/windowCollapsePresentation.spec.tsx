@@ -11,6 +11,7 @@ import { WindowCollapseButton } from '@contexts/workspace/presentation/renderer/
 import { CollapsedCard } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/CollapsedCard'
 import { getCollapsedNodeSize } from '@contexts/workspace/domain/collapsedNodeGeometry'
 import { WindowNodeContextMenuContext } from '@contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WindowNodeContextMenuContext'
+import '@app/renderer/shell/store/useAppStore'
 
 const nodeData = (overrides: Partial<TerminalNodeData> = {}): TerminalNodeData => ({
   sessionId: 'pty-1',

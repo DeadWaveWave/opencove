@@ -6,6 +6,7 @@ import { applyUiLanguage } from '../../../src/app/renderer/i18n'
 import { WorkspaceEdgeBeacons } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceEdgeBeacons'
 import { CollapsedCard } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/collapse/CollapsedCard'
 import { createTerminalAgentWorkspace } from '../contexts/terminalAgentExit.testSupport'
+import '@app/renderer/shell/store/useAppStore'
 
 function Viewport() {
   const store = useStoreApi()

@@ -12,6 +12,7 @@ import {
   useCanvasUiCommands,
 } from '@contexts/workspace/presentation/renderer/store/canvasStoreContext'
 import { renderWithCanvasStore } from '../../support/canvasStoreTestHarness'
+import '@app/renderer/shell/store/useAppStore'
 
 describe('collapsed node context menu', () => {
   function setup(dirty = false) {

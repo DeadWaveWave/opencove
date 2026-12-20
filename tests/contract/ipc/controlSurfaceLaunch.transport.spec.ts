@@ -3,6 +3,7 @@ import { launchWorkspaceAgentSession } from '@contexts/workspace/presentation/re
 import { createRendererBridge } from '@app/preload/rendererBridge'
 import { createDesktopOpenCoveApi } from '@app/renderer/bootstrap/installDesktopOpenCoveApi'
 import { persistenceWriteFailure } from '@shared/sync/persistenceWriteOutcome'
+import '@app/renderer/shell/store/useAppStore'
 const harness = vi.hoisted(() => ({ handlers: new Map<string, (...args: unknown[]) => unknown>() }))
 vi.mock('electron', () => ({
   app: { getPath: () => '/unused' },

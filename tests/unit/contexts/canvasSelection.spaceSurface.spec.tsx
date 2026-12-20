@@ -8,6 +8,7 @@ import {
   createCanvasCommandsStub,
 } from '../../support/canvasCommandsHarness'
 import { WorkspaceSpaceRegionsOverlay } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/WorkspaceSpaceRegionsOverlay'
+import '@app/renderer/shell/store/useAppStore'
 
 vi.mock('@xyflow/react', () => {
   return {

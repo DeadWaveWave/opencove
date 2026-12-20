@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { PluginManifest } from '../../domain/pluginTypes'
 import { PluginSidebar } from './PluginSidebar'
+import '@app/renderer/shell/store/useAppStore'
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), plugins: [] as PluginManifest[] }))
 vi.mock('./usePluginRegistry', () => ({

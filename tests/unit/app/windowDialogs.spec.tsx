@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DeleteProjectDialog } from '../../../src/app/renderer/shell/components/DeleteProjectDialog'
 import { TaskEditorWindow } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/windows/TaskEditorWindow'
 import type { TaskEditorState } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/types'
+import '@app/renderer/shell/store/useAppStore'
 
 function TaskEditorHarness() {
   const [taskEditor, setTaskEditor] = useState<TaskEditorState | null>({
