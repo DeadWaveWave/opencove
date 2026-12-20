@@ -1,4 +1,4 @@
-import { logAgentLaunchInfo } from '../../diagnostics/agentLaunchRuntimeDiagnostics'
+import { logAgentLaunchInfo } from '../../../../shared/diagnostics/agentLaunchRuntimeDiagnostics'
 import { composeTerminalSpawnGuard } from './terminalAgentActivitySpawn'
 import { toFileUri } from '../../../../contexts/filesystem/domain'
 import { resolveSpaceMountContext } from '../../../../contexts/space/application/resolveSpaceMountContext'

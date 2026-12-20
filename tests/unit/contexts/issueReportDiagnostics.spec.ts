@@ -12,24 +12,6 @@ describe('issue report diagnostics', () => {
         getPath: () => '/Users/alice',
       },
     }))
-    vi.doMock('@app/main/diagnostics/performanceDiagnosticsCollector', () => ({
-      collectPerformanceDiagnosticsSnapshot: vi.fn(async () => ({
-        capturedAt: '2026-05-07T00:00:00.000Z',
-        platform: 'darwin',
-        arch: 'arm64',
-        mainPid: 123,
-        processTree: {
-          status: 'available',
-          sampledProcessCount: 0,
-          rootPid: 123,
-          rootName: 'OpenCove',
-        },
-        processSummary: [],
-        processes: [],
-        electronMetrics: [],
-        notes: [],
-      })),
-    }))
     vi.doMock('@contexts/agent/infrastructure/cli/AgentCliAvailability', () => ({
       listInstalledAgentProviders: vi.fn(async () => ({
         providers: [],
@@ -54,6 +36,22 @@ describe('issue report diagnostics', () => {
 
     const { collectIssueReportDiagnosticSections } =
       await import('../../../src/contexts/issueReport/infrastructure/main/issueReportDiagnostics')
+    const collectProcessSnapshot = vi.fn(async () => ({
+      capturedAt: '2026-05-07T00:00:00.000Z',
+      platform: 'darwin',
+      arch: 'arm64',
+      mainPid: 123,
+      processTree: {
+        status: 'available',
+        sampledProcessCount: 0,
+        rootPid: 123,
+        rootName: 'OpenCove',
+      },
+      processSummary: [],
+      processes: [],
+      electronMetrics: [],
+      notes: [],
+    }))
     const readHomeWorkerConfig = vi.fn(async () => ({
       version: 1 as const,
       mode: 'remote' as const,
@@ -94,6 +92,7 @@ describe('issue report diagnostics', () => {
       getUpdateState: () => ({ status: 'idle', checkedAt: null }),
       workerEndpointResolver: null,
       readHomeWorkerConfig,
+      collectProcessSnapshot,
       getBreadcrumbs: () => [
         {
           ts: '2026-05-07T00:00:00.000Z',
@@ -133,6 +132,7 @@ describe('issue report diagnostics', () => {
       persistedState: null,
       getUpdateState: () => ({ status: 'idle', checkedAt: null }),
       readHomeWorkerConfig,
+      collectProcessSnapshot,
       getBreadcrumbs: () => {
         throw new Error('breadcrumb collector failed')
       },

@@ -16,14 +16,16 @@ import type {
   UpsertBrowserBookmarkInput,
 } from '../../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
-import { registerHandledIpc } from '../../../../app/main/ipc/handle'
+import { registerHandledIpc } from '../../../../platform/ipc/registerHandledIpc'
 import type { BrowserProfileStore } from '../../infrastructure/main/BrowserProfileStore'
-import {
-  cancelWebsiteWindowDownloadAcrossManagers,
-  respondWebsiteWindowPermissionAcrossManagers,
-} from '../../../../app/main/websiteWindow/websiteWindowManagerRegistry'
 
 type StoreResolver = () => Promise<BrowserProfileStore>
+
+// Open website windows are owned by the main composition root, which supplies these operations.
+export interface BrowserWebsiteWindowControls {
+  cancelDownload: (downloadId: string) => void
+  respondPermission: (response: RespondBrowserPermissionInput) => void
+}
 
 function registerBrowserProfileHandler<TResult>(
   channel: IpcChannel,
@@ -61,6 +63,7 @@ function normalizeIdPayload(payload: BrowserDownloadIdInput): BrowserDownloadIdI
 
 export function registerBrowserProfileIpcHandlers(
   getStore: StoreResolver,
+  websiteWindows: BrowserWebsiteWindowControls,
 ): IpcRegistrationDisposable {
   registerBrowserProfileHandler(IPC_CHANNELS.browserProfileGetHomepage, async payload => {
     const store = await getStore()
@@ -144,7 +147,7 @@ export function registerBrowserProfileIpcHandlers(
 
   registerBrowserProfileHandler(IPC_CHANNELS.browserProfileCancelDownload, payload => {
     const input = normalizeIdPayload(payload as BrowserDownloadIdInput)
-    cancelWebsiteWindowDownloadAcrossManagers(input.id)
+    websiteWindows.cancelDownload(input.id)
   })
 
   registerBrowserProfileHandler(IPC_CHANNELS.browserProfileShowDownload, async payload => {
@@ -165,7 +168,7 @@ export function registerBrowserProfileIpcHandlers(
     ) {
       throw new Error('Invalid permission response')
     }
-    respondWebsiteWindowPermissionAcrossManagers(input)
+    websiteWindows.respondPermission(input)
   })
 
   return {

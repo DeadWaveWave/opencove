@@ -55,7 +55,7 @@ import {
   describeAgentLaunchError,
   logAgentLaunchError,
   logAgentLaunchInfo,
-} from '../../diagnostics/agentLaunchRuntimeDiagnostics'
+} from '../../../../shared/diagnostics/agentLaunchRuntimeDiagnostics'
 import { registerSessionAgentWatcherHandlers } from './sessionAgentWatcherHandlers'
 import { prepareAgentLaunch } from './prepareAgentLaunch'
 import type { assertAgentExecutablePresent } from './agentLaunchExecutablePreflight'

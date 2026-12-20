@@ -12,7 +12,7 @@ import type {
 } from '../../../../shared/contracts/dto'
 import { isAbsolute } from 'node:path'
 import { createAppError } from '../../../../shared/errors/appError'
-import { normalizeEnvPayload } from '../../../../app/main/ipc/normalize'
+import { normalizeEnvPayload } from '../../../../shared/contracts/normalizeTerminalEnv'
 import { normalizeTerminalAgentReexecInput } from '../../../../shared/runtime/terminalAgentReexec'
 
 export function normalizeSpawnTerminalPayload(payload: unknown): SpawnTerminalInput {
