@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSessionStateWatcherController } from '../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcher'
+import { createAgentSessionObservation } from '../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation'
 import type {
   TerminalSessionMetadataEvent,
   TerminalSessionStateEvent,
@@ -50,6 +51,7 @@ function createHarness() {
   const metadata: TerminalSessionMetadataEvent[] = []
   const issues: string[] = []
   const controller = createSessionStateWatcherController({
+    sessionObservation: createAgentSessionObservation(),
     sendToAllWindows: () => undefined,
     reportIssue: issue => issues.push(issue),
     onState: event => states.push(event),

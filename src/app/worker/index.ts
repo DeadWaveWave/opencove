@@ -11,6 +11,7 @@ import {
 import { resolveControlSurfaceConnectionInfoFromUserData } from '../main/controlSurface/remote/resolveControlSurfaceConnectionInfo'
 import { createApprovedWorkspaceStoreForPath } from '../../contexts/workspace/infrastructure/approval/ApprovedWorkspaceStoreCore'
 import { createHeadlessPtyRuntime } from './headlessPtyRuntime'
+import { createPtyRuntimeSessionObservation } from '../main/terminal/ptyRuntimePorts'
 import { CodexSessionFileDiscovery } from '../../contexts/agent/infrastructure/cli/CodexSessionFileDiscovery'
 import { createWorkerTerminalProcessEngine } from '../main/controlSurface/terminal/workerTerminalProcessEngineFactory'
 import { resolveWorkerUserDataDir } from './userData'
@@ -231,6 +232,7 @@ async function main(): Promise<void> {
   }
   const ptyRuntime = createHeadlessPtyRuntime({
     sessionDiscovery: codexSessionDiscovery,
+    sessionObservation: createPtyRuntimeSessionObservation(),
     processEngine,
   })
 

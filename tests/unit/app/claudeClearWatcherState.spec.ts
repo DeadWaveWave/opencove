@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest'
 import { createSessionStateWatcherController } from '../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcher'
-import { createSessionFileStateWatcher } from '../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcherProvider'
+import { createAgentSessionObservation } from '../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation'
+import { createSessionFileStateWatcher } from '../../../src/contexts/agent/infrastructure/watchers/SessionFileStateWatcherFactory'
 import {
   getPromptSubmissionEvidence,
   setPromptSubmissionEvidence,
@@ -10,7 +11,7 @@ import type { TerminalSessionStateEvent } from '../../../src/shared/contracts/dt
 import { clearIngressFixture } from './claudeClearIngress.helpers'
 
 vi.mock(
-  '../../../src/contexts/terminal/presentation/main-ipc/sessionStateWatcherProvider',
+  '../../../src/contexts/agent/infrastructure/watchers/SessionFileStateWatcherFactory',
   async original => ({
     ...(await original<object>()),
     createSessionFileStateWatcher: vi.fn(() => ({ start: vi.fn(), dispose: vi.fn() })),
@@ -32,6 +33,7 @@ async function fixture(delayed = false) {
       })
     : Promise.resolve({ resumeSessionId: 'A', filePath: 'A.jsonl' })
   const controller = createSessionStateWatcherController({
+    sessionObservation: createAgentSessionObservation(),
     sendToAllWindows: vi.fn(),
     reportIssue: vi.fn(),
     onClaudeTranscript: record => f.runtime.observeClaudeTranscript(record),

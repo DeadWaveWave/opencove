@@ -1,12 +1,13 @@
-import { locateAgentResumeSessionId } from '../../../agent/infrastructure/cli/AgentSessionLocator'
-import { findOpenCodeSessionId } from '../../../agent/infrastructure/watchers/OpenCodeSessionApi'
+import type { AgentSessionObservation } from '../../../agent/application'
 import type { SessionStateWatcherStartInput } from './sessionStateWatcher'
 
 export async function resolveDiscoveredSessionId({
   input,
   startedAtHints,
   locateTimeoutMs,
+  observation,
 }: {
+  observation: AgentSessionObservation
   input: SessionStateWatcherStartInput
   startedAtHints: number[]
   locateTimeoutMs: number
@@ -15,7 +16,7 @@ export async function resolveDiscoveredSessionId({
     for (const startedAtMs of startedAtHints) {
       // Prefer filesystem/DB discovery so we can bind the resume session id even if the
       // embedded OpenCode server is still starting up.
-      const resolvedFromLocator = await locateAgentResumeSessionId({
+      const resolvedFromLocator = await observation.locateResumeSessionId({
         provider: input.provider,
         cwd: input.cwd,
         startedAtMs,
@@ -30,7 +31,7 @@ export async function resolveDiscoveredSessionId({
         continue
       }
 
-      const resolved = await findOpenCodeSessionId({
+      const resolved = await observation.findOpenCodeSessionId({
         baseUrl: input.opencodeBaseUrl,
         cwd: input.cwd,
         startedAtMs,
@@ -45,7 +46,7 @@ export async function resolveDiscoveredSessionId({
   }
 
   for (const startedAtMs of startedAtHints) {
-    const resolved = await locateAgentResumeSessionId({
+    const resolved = await observation.locateResumeSessionId({
       provider: input.provider,
       cwd: input.cwd,
       startedAtMs,

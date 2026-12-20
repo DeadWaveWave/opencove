@@ -25,7 +25,12 @@ describe('Pty runtime geometry', () => {
     processEngine.resize.mockImplementation(resize)
 
     const { createHeadlessPtyRuntime } = await import('../../../src/app/worker/headlessPtyRuntime')
-    const runtime = createHeadlessPtyRuntime({ processEngine })
+    const runtime = createHeadlessPtyRuntime({
+      processEngine,
+      sessionObservation: (
+        await import('../../../src/app/main/terminal/ptyRuntimePorts')
+      ).createPtyRuntimeSessionObservation(),
+    })
 
     await expect(
       runtime.resize({
@@ -59,7 +64,12 @@ describe('Pty runtime geometry', () => {
     }))
 
     const { createHeadlessPtyRuntime } = await import('../../../src/app/worker/headlessPtyRuntime')
-    const runtime = createHeadlessPtyRuntime({ processEngine })
+    const runtime = createHeadlessPtyRuntime({
+      processEngine,
+      sessionObservation: (
+        await import('../../../src/app/main/terminal/ptyRuntimePorts')
+      ).createPtyRuntimeSessionObservation(),
+    })
 
     await expect(
       runtime.resize({
@@ -118,7 +128,10 @@ describe('Pty runtime geometry', () => {
     const { createPtyRuntime } =
       await import('../../../src/contexts/terminal/presentation/main-ipc/runtime')
 
-    const runtime = createPtyRuntime({ processEngine })
+    const runtime = createPtyRuntime({
+      processEngine,
+      ...(await import('../../../src/app/main/terminal/ptyRuntimePorts')).createPtyRuntimePorts(),
+    })
     const { sessionId } = await runtime.spawnSession({ cwd: '/tmp', cols: 80, rows: 24 })
     await expect(runtime.attach(1, sessionId)).resolves.toEqual({
       sessionId,
@@ -251,7 +264,10 @@ describe('Pty runtime geometry', () => {
     const { createPtyRuntime } =
       await import('../../../src/contexts/terminal/presentation/main-ipc/runtime')
 
-    const runtime = createPtyRuntime({ processEngine })
+    const runtime = createPtyRuntime({
+      processEngine,
+      ...(await import('../../../src/app/main/terminal/ptyRuntimePorts')).createPtyRuntimePorts(),
+    })
     const { sessionId } = await runtime.spawnSession({ cwd: '/tmp', cols: 80, rows: 24 })
     const resizePromise = runtime.resize({
       sessionId,

@@ -5,3 +5,4 @@ export type {
   TerminalLinkTargetResolution,
   TerminalResolvedFileTarget,
 } from './links/resolveTerminalLinkTarget'
+export type { TerminalHostPorts } from './ports/TerminalHostPorts'

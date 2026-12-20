@@ -49,6 +49,7 @@ it.each(
     const processEngine = new FakeTerminalProcessEngine()
     const options = {
       processEngine,
+      ...(await import('../../../src/app/main/terminal/ptyRuntimePorts')).createPtyRuntimePorts(),
       sessionDiscovery: {
         capture: () => ({
           isCurrent: () => true,

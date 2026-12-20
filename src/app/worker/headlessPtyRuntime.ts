@@ -9,7 +9,10 @@ import {
   type ClaudeTranscriptPort,
 } from '../../shared/runtime/agentHook/claudeTranscript'
 import { randomUUID } from 'node:crypto'
-import type { AgentSessionDiscovery } from '../../contexts/agent/application/ports/AgentSessionDiscovery'
+import type {
+  AgentSessionDiscovery,
+  AgentSessionObservation,
+} from '../../contexts/agent/application'
 import type {
   AgentProviderId,
   AgentHookInstallState,
@@ -68,6 +71,7 @@ export interface HeadlessPtyRuntime extends ClaudeTranscriptPort {
 
 export function createHeadlessPtyRuntime(options: {
   processEngine: TerminalProcessEnginePort
+  sessionObservation: AgentSessionObservation
   sessionDiscovery?: AgentSessionDiscovery
 }): HeadlessPtyRuntime {
   const { processEngine } = options
@@ -92,6 +96,7 @@ export function createHeadlessPtyRuntime(options: {
 
   const sessionStateWatcher = createSessionStateWatcherController({
     sessionDiscovery: options.sessionDiscovery,
+    sessionObservation: options.sessionObservation,
     sendToAllWindows: () => undefined,
     reportIssue: message => {
       process.stderr.write(`${message}\n`)

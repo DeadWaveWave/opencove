@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { TerminalSessionStateEvent } from '../../../src/shared/contracts/dto'
+import { createAgentSessionObservation } from '../../../src/contexts/agent/infrastructure/watchers/createAgentSessionObservation'
 
 // No shipped provider is observed through OSC 7501 yet, so route Kimi through it here to pin the
 // controller wiring (output fan-out, version fence, dispose) independently of any provider.
@@ -22,6 +23,7 @@ function createHarness() {
   const states: TerminalSessionStateEvent[] = []
   const issues: string[] = []
   const controller = createSessionStateWatcherController({
+    sessionObservation: createAgentSessionObservation(),
     sendToAllWindows: () => undefined,
     reportIssue: issue => issues.push(issue),
     onState: event => states.push(event),

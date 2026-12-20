@@ -3,6 +3,7 @@ import {
   TerminalSessionManager,
   type SessionManagerDeps,
 } from '../../../src/contexts/terminal/presentation/main-ipc/sessionManager'
+import { createTerminalHostPorts } from '../../../src/contexts/terminal/infrastructure/host/createTerminalHostPorts'
 
 function createSessionStateWatcher(): SessionManagerDeps['sessionStateWatcher'] {
   return {
@@ -22,6 +23,7 @@ function createManager() {
     trackWebContentsDestroyed: vi.fn(() => true),
     sessionStateWatcher: createSessionStateWatcher(),
     onProbeSubscriptionChanged,
+    createPresentationMirror: createTerminalHostPorts().createPresentationMirror,
   })
 
   return { manager, sendPtyDataToSubscriber, onProbeSubscriptionChanged }
