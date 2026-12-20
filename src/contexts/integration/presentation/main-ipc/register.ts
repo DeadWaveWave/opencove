@@ -5,7 +5,7 @@ import type {
   ResolveGitHubPullRequestsResult,
 } from '../../../../shared/contracts/dto'
 import type { IpcRegistrationDisposable } from '../../../../app/main/ipc/types'
-import { registerHandledIpc } from '../../../../app/main/ipc/handle'
+import { registerHandledIpc } from '../../../../platform/ipc/registerHandledIpc'
 import type { ApprovedWorkspaceStore } from '../../../workspace/infrastructure/approval/ApprovedWorkspaceStore'
 import { createAppError } from '../../../../shared/errors/appError'
 import type { GitHubPullRequestPort } from '../../application/ports'

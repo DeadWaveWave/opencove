@@ -1,4 +1,4 @@
-import type { PresentableNodeData } from '../workspaceNodePresentation'
+import type { RuntimeStatusNodeData } from '../workspaceNodeRuntimeStatus'
 import type { Rect } from './workspaceArrange.flowPacking'
 import type { WorkspaceArrangeOrder } from './workspaceArrange.ordering'
 
@@ -10,7 +10,7 @@ export const WORKSPACE_ARRANGE_GRID_PX = 24
  * The fields of a window the arrange algorithm reads. The renderer's React Flow node and the
  * Worker's durable record both satisfy it, so both run the same layout.
  */
-export interface WorkspaceArrangeNodeData extends PresentableNodeData {
+export interface WorkspaceArrangeNodeData extends RuntimeStatusNodeData {
   width: number
   height: number
   /**
@@ -20,8 +20,10 @@ export interface WorkspaceArrangeNodeData extends PresentableNodeData {
    */
   presentation?: 'window' | 'card'
   startedAt?: string | null
-  /** Read only on a collapsed card, for its place in its block: the runtime status and exit. */
-  status?: string | null
+  /**
+   * Read only on a collapsed card, for its place in its block: the runtime status (the durable
+   * `status`, or the live run state of an Agent running in it, `resolveLiveRuntimeStatus`) and exit.
+   */
   exitCode?: number | null
   /** Read only on a task window: its creation time, status and the Agent it is paired with. */
   task?: {

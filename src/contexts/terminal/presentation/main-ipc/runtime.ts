@@ -24,7 +24,7 @@ import {
   describeAgentLaunchError,
   logAgentLaunchError,
   logAgentLaunchInfo,
-} from '../../../../app/main/diagnostics/agentLaunchRuntimeDiagnostics'
+} from '../../../../shared/diagnostics/agentLaunchRuntimeDiagnostics'
 
 function reportStateWatcherIssue(message: string): void {
   if (process.env.NODE_ENV === 'test') {

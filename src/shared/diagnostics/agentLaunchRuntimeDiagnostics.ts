@@ -5,7 +5,7 @@ import type {
   AgentProviderId,
   RuntimeDiagnosticsDetailValue,
   RuntimeDiagnosticsLogInput,
-} from '../../../shared/contracts/dto'
+} from '../contracts/dto'
 
 const AGENT_LAUNCH_DIAGNOSTICS_ENABLED =
   process.env['OPENCOVE_AGENT_LAUNCH_DIAGNOSTICS'] === '1' ||
