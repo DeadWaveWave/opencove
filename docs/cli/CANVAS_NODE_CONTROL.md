@@ -347,8 +347,9 @@ that does not advertise `controlSurfaceInputsV2` is sent the write without these
 selection was checked when it was read. Whether the Worker advertises it is itself read before the
 write: when that read gets no answer, the write is not sent (a Worker that answers without the
 flag, or does not know the read, is the older Worker above). `terminal stop` sends
-`session.stopNode` per terminal, which is bound to the session it read (`sessionId`), and does not
-take these fields.
+`session.stopNode` per terminal, which is bound to the session it read (`sessionId`) and takes these
+fields too: a terminal renamed or moved after the listing is refused (`Nothing was changed.`, a
+failed row) and its process keeps running.
 
 In the CLI a refused row keeps the Worker's sentence and adds `error.reason` (`node delete`,
 `node update`, `agent stop`); `node move` moves all of its targets or none. A refusal of the whole

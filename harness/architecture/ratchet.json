@@ -125,7 +125,6 @@
     "src/app/main/controlSurface/handlers/sessionAgentWatcherHandlers.ts": 1,
     "src/app/main/controlSurface/handlers/sessionFinalMessageHandler.ts": 3,
     "src/app/main/controlSurface/handlers/sessionHandlers.ts": 6,
-    "src/app/main/controlSurface/handlers/sessionInputHandlers.ts": 1,
     "src/app/main/controlSurface/handlers/sessionLaunchAgentInMountHandler.ts": 5,
     "src/app/main/controlSurface/handlers/sessionLaunchSupport.ts": 3,
     "src/app/main/controlSurface/handlers/sessionNodeResolver.ts": 2,
