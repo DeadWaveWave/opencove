@@ -209,6 +209,7 @@ export function registerControlSurfaceHandlers(
     topology: deps.topology,
     terminalSpawnAdmission: deps.terminalSpawnAdmission,
     terminalAgentActivity: deps.terminalAgentActivity,
+    terminalRuns,
   })
   registerTerminalAgentActivityHandlers(controlSurface, { ptyStreamHub: deps.ptyStreamHub })
   registerPtyMountHandlers(controlSurface, {

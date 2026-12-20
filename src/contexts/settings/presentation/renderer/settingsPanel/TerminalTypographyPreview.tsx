@@ -5,7 +5,7 @@ import {
   TerminalIcon,
 } from '@app/renderer/components/ui/pixelIcons'
 import { useTranslation } from '@app/renderer/i18n'
-import '@app/renderer/styles/settings-panel.terminal-preview.css'
+import './TerminalTypographyPreview.css'
 
 export function TerminalTypographyPreview({
   fontFamily,

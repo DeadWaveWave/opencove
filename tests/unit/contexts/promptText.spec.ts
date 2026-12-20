@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canonicalizePromptText } from '../../../src/contexts/agent/domain/promptText'
+import { canonicalizePromptText } from '../../../src/shared/utils/promptText'
 describe('prompt text', () => {
   it('canonicalizes semantic newlines and strips only trailing newlines', () => {
     expect(canonicalizePromptText(' 一\t\r\n二\r三\n\n')).toBe(' 一\t\r二\r三')

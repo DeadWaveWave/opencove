@@ -1,4 +1,7 @@
-export function normalizeStopNode(value: unknown): {
+import { normalizeNodeTargetExpectations } from './domains/nodeTargetExpectations'
+import type { NodeTargetExpectations } from '../../dto/nodeTargetMatch'
+
+export function normalizeStopNode(value: unknown): NodeTargetExpectations & {
   nodeId: string
   sessionId: string
   includingSelf?: true
@@ -24,6 +27,10 @@ export function normalizeStopNode(value: unknown): {
     sessionId: input.sessionId,
     ...(input.includingSelf === true ? { includingSelf: true as const } : {}),
     ...(input.dryRun === true ? { dryRun: true as const } : {}),
+    // Validated by the operation's schema before this runs.
+    ...normalizeNodeTargetExpectations(
+      value as Parameters<typeof normalizeNodeTargetExpectations>[0],
+    ),
   }
 }
 export function normalizeWriteNode(value: unknown) {
