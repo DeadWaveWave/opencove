@@ -4,6 +4,7 @@ import { arrangeWorkspaceAll } from '../../../src/contexts/workspace/domain/work
 import { arrangeWorkspaceCanvas } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.canvas'
 import {
   CARD_BLOCK_GAP_PX,
+  rankCardInBlock,
   resolveCardBlockShape,
 } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.cardBlocks'
 import { arrangeWorkspaceInSpace } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.inSpace'
@@ -74,7 +75,14 @@ describe('arrange with collapsed cards', () => {
     const nodes = [
       windowNode('done', 'task', { x: 40, y: 40 }, { task: { status: 'done' } }),
       windowNode('note', 'note', { x: 900, y: 40 }),
-      windowNode('waiting', 'agent', { x: 40, y: 700 }, { status: 'waiting' }),
+      // A waiting Agent keeps its launch status (`running`) and carries `waiting` on its live
+      // observation (#966).
+      windowNode(
+        'waiting',
+        'agent',
+        { x: 40, y: 700 },
+        { status: 'running', agentRuntimeObservation: { status: 'waiting' } },
+      ),
       windowNode('running', 'terminal', { x: 900, y: 700 }, { status: 'running' }),
     ]
     const cards = new Set(nodes.map(node => node.id))
@@ -111,6 +119,58 @@ describe('arrange with collapsed cards', () => {
     })
     expect(again.didChange).toBe(false)
     expect(again.nodes).toBe(result.nodes)
+  })
+
+  it('ranks waiting Agents and terminals hosting a waiting typed agent ahead of running cards (#966)', () => {
+    const waitingAgent = windowNode(
+      'waiting-agent',
+      'agent',
+      { x: 40, y: 700 },
+      { status: 'running', agentRuntimeObservation: { status: 'waiting' } },
+    )
+    const waitingTerminalAgent = windowNode(
+      'waiting-terminal-agent',
+      'terminal',
+      { x: 40, y: 900 },
+      {
+        status: 'running',
+        agentOverlay: { activity: { phase: 'waiting' }, status: 'waiting' },
+        agentRuntimeObservation: { status: 'waiting' },
+      },
+    )
+    const exitedAgentWithStaleObservation = windowNode(
+      'exited-agent',
+      'agent',
+      { x: 40, y: 200 },
+      { status: 'exited', agentRuntimeObservation: { status: 'waiting' } },
+    )
+    const runningAgent = windowNode(
+      'running-agent',
+      'agent',
+      { x: 40, y: 100 },
+      { status: 'running', agentRuntimeObservation: { status: 'running' } },
+    )
+
+    expect(rankCardInBlock(waitingAgent.data)).toBe(0)
+    expect(rankCardInBlock(waitingTerminalAgent.data)).toBe(0)
+    expect(rankCardInBlock(runningAgent.data)).toBe(1)
+    // Terminal PTY state (`exited`) outranks stale runtime observation, matching resolveAgentPresentation.
+    expect(rankCardInBlock(exitedAgentWithStaleObservation.data)).toBe(2)
+
+    const nodes = [
+      runningAgent,
+      exitedAgentWithStaleObservation,
+      waitingAgent,
+      waitingTerminalAgent,
+    ]
+    const cards = new Set(nodes.map(node => node.id))
+    const spaces = [space('s', [...cards], { x: 0, y: 0, width: 1600, height: 1200 })]
+    const result = arrangeWorkspaceInSpace({ spaceId: 's', nodes, spaces, cardNodeIds: cards })
+    const at = new Map(result.nodes.map(node => [node.id, node.position]))
+    const origin = at.get('waiting-agent')!
+    expect(at.get('waiting-terminal-agent')).toEqual({ x: origin.x + STRIDE.x, y: origin.y })
+    expect(at.get('running-agent')).toEqual({ x: origin.x + 2 * STRIDE.x, y: origin.y })
+    expect(at.get('exited-agent')).toEqual({ x: origin.x, y: origin.y + STRIDE.y })
   })
 
   it('stands cards in a column beside the window they share a Space with', () => {

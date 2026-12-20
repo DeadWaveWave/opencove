@@ -76,8 +76,12 @@ export type NodeControlTerminalRunObserver = (
   shell?: string | null
 }
 
+/** Worker runtime view of an Agent session's live state; absent outside the Worker. */
+export type NodeControlAgentRunObserver = (sessionId: string) => { state: string } | null
+
 export interface NodeControlAppStateStore {
   observeTerminalRun?: NodeControlTerminalRunObserver
+  observeAgentRunState?: NodeControlAgentRunObserver
   isRuntimeReferenced?: (id: string) => boolean
   isManagedNode?: (id: string) => boolean
   nodeLineage?: import('../nodeLineage/NodeLineageRepository').NodeLineageRepository

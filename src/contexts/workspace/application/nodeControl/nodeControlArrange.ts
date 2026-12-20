@@ -12,6 +12,8 @@ import {
   findArrangeContainmentViolations,
   type ArrangeContainmentViolation,
 } from '../../domain/workspaceArrange/workspaceArrange.nesting'
+import { agentRunStateToRuntimeStatus } from '../../domain/workspaceNodePresentation'
+import type { WorkspaceNodeKind } from '../../domain/workspaceNodeSizing'
 import type {
   WorkspaceArrangeNode,
   WorkspaceArrangeNodeData,
@@ -32,6 +34,7 @@ import { assertInCanvasDomain } from './nodeLayoutGuard'
 import {
   replaceNodeControlWorkspace,
   requireNodeControlState,
+  type NodeControlAgentRunObserver,
   type NodeControlAppState,
   type NodeControlAppStateStore,
   type NodeControlNode,
@@ -47,14 +50,46 @@ type ArrangePlan = Omit<
   workspace: NodeControlWorkspace
 }
 
+const PROJECT_ARRANGE_AGENT_OBSERVATION: Record<
+  WorkspaceNodeKind,
+  (
+    node: NodeControlNode,
+    observeAgentRunState?: NodeControlAgentRunObserver,
+  ) => Pick<WorkspaceArrangeNodeData, 'agentOverlay' | 'agentRuntimeObservation'>
+> = {
+  agent: (node, observeAgentRunState) => {
+    const observed = node.sessionId ? (observeAgentRunState?.(node.sessionId) ?? null) : null
+    const status = agentRunStateToRuntimeStatus(observed?.state)
+    return status ? { agentRuntimeObservation: { status } } : {}
+  },
+  terminal: (node, observeAgentRunState) => {
+    const observed = node.sessionId ? (observeAgentRunState?.(node.sessionId) ?? null) : null
+    const status = agentRunStateToRuntimeStatus(observed?.state)
+    return observed && status && status !== 'exited'
+      ? {
+          agentOverlay: { activity: { phase: observed.state }, status },
+          agentRuntimeObservation: { status },
+        }
+      : {}
+  },
+  task: () => ({}),
+  note: () => ({}),
+  role: () => ({}),
+  image: () => ({}),
+  document: () => ({}),
+  folder: () => ({}),
+  website: () => ({}),
+  plugin: () => ({}),
+}
+
 /**
- * The fields of a durable record the arrange reads, as the renderer derives them when it loads the
- * document (`toRuntimeNodes`): a payload shaped like a task's or an image's. The algorithm reads
- * each only on a window of that kind. A durable record has no live Agent overlay, so it arranges
- * as its durable kind.
+ * The fields of a window the arrange algorithm reads, as the renderer derives them when it loads
+ * the document (`toRuntimeNodes`): a payload shaped like a task's or an image's, plus the live
+ * Agent run state observed by the Worker so GUI and CLI card ranking agree (#966).
  */
 function toArrangeNodeData(
   node: NodeControlNode & { kind: WorkspaceArrangeNodeData['kind'] },
+  observeAgentRunState?: NodeControlAgentRunObserver,
 ): WorkspaceArrangeNodeData {
   const payload = nodePayload(node.task)
   const task =
@@ -82,14 +117,24 @@ function toArrangeNodeData(
     exitCode: node.exitCode,
     task,
     image,
+    ...PROJECT_ARRANGE_AGENT_OBSERVATION[node.kind](node, observeAgentRunState),
   }
 }
 
-function toArrangeNodes(workspace: NodeControlWorkspace): WorkspaceArrangeNode[] {
+function toArrangeNodes(
+  workspace: NodeControlWorkspace,
+  observeAgentRunState?: NodeControlAgentRunObserver,
+): WorkspaceArrangeNode[] {
   return workspace.nodes.flatMap(node => {
     const { kind } = node
     return isWorkspaceNodeKind(kind)
-      ? [{ id: node.id, position: node.position, data: toArrangeNodeData({ ...node, kind }) }]
+      ? [
+          {
+            id: node.id,
+            position: node.position,
+            data: toArrangeNodeData({ ...node, kind }, observeAgentRunState),
+          },
+        ]
       : []
   })
 }
@@ -170,12 +215,16 @@ export function assertArrangeKeepsSpaceContainment(
 }
 
 /** Runs the GUI's Arrange for a project's root canvas or one Space, as the GUI's default does. */
-function planCanvasArrange(state: NodeControlAppState, input: CanvasArrangeInput): ArrangePlan {
+function planCanvasArrange(
+  state: NodeControlAppState,
+  input: CanvasArrangeInput,
+  observeAgentRunState?: NodeControlAgentRunObserver,
+): ArrangePlan {
   const workspace = resolveTargetWorkspace(state, input)
   const settings = normalizeAgentSettings(state.settings)
   const viewport = input.viewport ?? { ...WORKSPACE_ARRANGE_DEFAULT_VIEWPORT }
   const style = { alignCanonicalSizes: !settings.preserveWindowSizesOnArrange }
-  const nodes = toArrangeNodes(workspace)
+  const nodes = toArrangeNodes(workspace, observeAgentRunState)
   // Collapsed windows arrange as cards, as in the app (workspaceArrange.cardBlocks).
   const cardNodeIds = new Set(workspace.collapsedNodeIds ?? [])
   const arrangeSpace = (spaceId: string, spaceFit: 'tight' | 'keep') =>
@@ -357,7 +406,7 @@ export async function arrangeCanvasForNodeControl(options: {
   const dryRun = input.dryRun === true
   const snapshot = await readConsistentSnapshot(store)
   const { revision } = snapshot
-  const preview = planCanvasArrange(snapshot.state, input)
+  const preview = planCanvasArrange(snapshot.state, input, store.observeAgentRunState)
   if (dryRun || !hasChanges(preview)) {
     return toResult(preview, { revision, dryRun })
   }
@@ -366,7 +415,7 @@ export async function arrangeCanvasForNodeControl(options: {
     store,
     assertActive: options.assertActive,
     plan: state => {
-      const plan = planCanvasArrange(state, input)
+      const plan = planCanvasArrange(state, input, store.observeAgentRunState)
       return {
         state: replaceNodeControlWorkspace(state, plan.workspace),
         value: { plan },

@@ -232,6 +232,7 @@ export function registerControlSurfaceHandlers(
   }))
   registerNodeControlHandlers(controlSurface, {
     terminalRuns,
+    observeAgentRunState: sessionId => deps.ptyStreamHub.observeAgentState(sessionId),
     cleanupManagedSession: deps.cleanupUnreferencedSession,
     killExactSession: id => killSessionConfirmed(deps.ptyRuntime, id),
     agentSpawnRuntime: deps.agentSpawnRuntime
