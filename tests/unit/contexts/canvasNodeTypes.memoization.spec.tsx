@@ -16,6 +16,7 @@ import {
   readWindowPresentationCommitCounts,
   resetWindowCommitCounts,
 } from '@contexts/workspace/presentation/renderer/components/shared/windowCommitProbe'
+import '@app/renderer/shell/store/useAppStore'
 
 // Keep every production context consumer, collapse shell, WebsiteNode, WindowHeader and
 // viewport subscription. Only unrelated window bodies (PTY/editor/plugin/etc.) are stubbed. The

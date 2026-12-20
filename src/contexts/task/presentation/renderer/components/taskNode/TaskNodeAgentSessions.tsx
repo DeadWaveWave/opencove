@@ -5,7 +5,7 @@ import { MenuItem } from '@app/renderer/components/ui/Menu'
 import { AgentProviderIcon } from '@app/renderer/components/AgentProviderIcon'
 import { useTranslation } from '@app/renderer/i18n'
 import { ViewportMenuSurface } from '@app/renderer/components/ViewportMenuSurface'
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import type { AgentProvider } from '@contexts/settings/domain/agentSettings'
 import { isResumeSessionBindingVerified } from '@contexts/agent/domain/agentResumeBinding'
 import type {
@@ -142,7 +142,7 @@ export function TaskNodeAgentSessions({
     : null
 
   const openLinkedAgent = (nodeId: string): void => {
-    const store = useAppStore.getState()
+    const store = useAppState.getState()
     const workspaceId = store.activeWorkspaceId
     if (!workspaceId) {
       return

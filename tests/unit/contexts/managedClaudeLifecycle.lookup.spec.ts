@@ -8,6 +8,7 @@ import {
 } from '../../../src/contexts/workspace/presentation/renderer/utils/managedClaudeLifecycle'
 import { createAppError } from '../../../src/shared/errors/appError'
 import { compatibilityFixture, context } from './managedClaudeLaunchCompatibility.helpers'
+import '@app/renderer/shell/store/useAppStore'
 const node = {
   id: 'agent',
   data: { kind: 'agent', sessionId: 'live', agent: { provider: 'claude-code' } },

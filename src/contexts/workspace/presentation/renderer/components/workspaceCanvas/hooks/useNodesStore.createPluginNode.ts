@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import type { Node } from '@xyflow/react'
 import type { Point, TerminalNodeData } from '../../../types'
 import type { WorkspaceDocument } from '../../../store/workspaceDocument'
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import { getPluginManifest } from '@contexts/plugins/presentation/renderer/usePluginRegistry'
 import type { ShowWorkspaceCanvasMessage } from '../types'
 import { pluginErrorMessage } from '@contexts/plugins/presentation/renderer/pluginErrorMessage'
@@ -55,7 +55,7 @@ export function useWorkspaceCanvasPluginNodeCreation({
           if (!shown()) {
             return
           }
-          const store = useAppStore.getState()
+          const store = useAppState.getState()
           store.setActiveWorkspaceId(result.projectId)
           store.setFocusRequest(previous => ({
             kind: 'node',

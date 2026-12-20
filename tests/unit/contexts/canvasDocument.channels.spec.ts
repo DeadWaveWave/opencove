@@ -229,7 +229,9 @@ describe('canvas document channels', () => {
     const appStoreUses = Object.fromEntries(
       handed
         .filter(file =>
-          /\/useAppStore['"]|\buseSyncExternalStore\b|\buseStore\b/.test(source(file)),
+          /\/(?:useAppStore|appStatePort)['"]|\buseSyncExternalStore\b|\buseStore\b/.test(
+            source(file),
+          ),
         )
         .map(file => [
           file,
@@ -239,7 +241,7 @@ describe('canvas document channels', () => {
             ...source(file)
               .replace(/^import .*$/gm, '')
               .matchAll(
-                /\buseAppStore\b(?!\.getState\b)(?:\(([^)]*)\))?|\buseSyncExternalStore\s*\(|\buseStore\s*\(/g,
+                /\buse(?:AppStore|AppState)\b(?!\.getState\b)(?:\(([^)]*)\))?|\buseSyncExternalStore\s*\(|\buseStore\s*\(/g,
               ),
           ].map(match => (match[1] ?? match[0]).trim()),
         ]),

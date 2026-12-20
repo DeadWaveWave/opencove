@@ -9,6 +9,7 @@ import {
   CanvasCommandsProvider,
   createCanvasCommandsStub,
 } from '../../support/canvasCommandsHarness'
+import '@app/renderer/shell/store/useAppStore'
 
 // S9 of #647, PR 5 (Decision 3): the chrome of the canvas reads its actions from the canvas
 // commands in context. Each leaf below is rendered with stub commands and no callback props, and
