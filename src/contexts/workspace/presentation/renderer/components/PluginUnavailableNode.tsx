@@ -1,6 +1,6 @@
 import { ExtensionIcon } from '@app/renderer/components/ui/pixelIcons'
 import { useTranslation } from '@app/renderer/i18n'
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import { CanvasNodeWindow, type CanvasNodeWindowProps } from './shared/CanvasNodeWindow'
 
 export function PluginUnavailableNode({
@@ -22,7 +22,7 @@ export function PluginUnavailableNode({
           data-testid="plugin-node-open-settings"
           onClick={event => {
             event.stopPropagation()
-            const store = useAppStore.getState()
+            const store = useAppState.getState()
             store.setSettingsOpenPageId('plugins')
             store.setIsSettingsOpen(true)
           }}

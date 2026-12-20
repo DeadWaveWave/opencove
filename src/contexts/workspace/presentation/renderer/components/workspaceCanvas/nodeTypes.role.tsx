@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactElement } from 'react'
 import { useStore } from '@xyflow/react'
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import {
   normalizeSelectableAgentProviderOrder,
   resolveSelectableAgentProvider,
@@ -31,7 +31,7 @@ export function WorkspaceCanvasRoleNodeType({
   const [isLaunching, setIsLaunching] = useState(false)
   // Run reads the roles of the canvas's project, so "deleted" means missing there; another
   // project's copy of the role does not make this window runnable.
-  const isDefinitionMissing = useAppStore(state => {
+  const isDefinitionMissing = useAppState(state => {
     if (roleId === null) {
       return false
     }

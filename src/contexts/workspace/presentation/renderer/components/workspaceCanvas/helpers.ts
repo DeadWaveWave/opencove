@@ -2,7 +2,7 @@ import type { Node, ReactFlowInstance } from '@xyflow/react'
 import { translate, type TranslateFn } from '@app/renderer/i18n'
 import { AGENT_PROVIDER_LABEL, type AgentProvider } from '@contexts/settings/domain/agentSettings'
 import { resolveSpaceWorkingDirectory } from '@contexts/space/application/resolveSpaceWorkingDirectory'
-import { useAppStore } from '@app/renderer/shell/store/useAppStore'
+import { useAppState } from '@app/renderer/appStatePort/appStatePort'
 import {
   formatAppErrorMessage,
   isAppErrorDescriptor,
@@ -44,7 +44,7 @@ export function resolveWorkspaceCanvasViewportAnimation(duration: number): {
   return {
     duration: resolveWorkspaceCanvasAnimationDuration(duration),
     interpolate:
-      useAppStore.getState().agentSettings.viewportTransition === 'slide' ? 'linear' : 'smooth',
+      useAppState.getState().agentSettings.viewportTransition === 'slide' ? 'linear' : 'smooth',
   }
 }
 
@@ -113,7 +113,7 @@ export function centerFlowPositionInViewportPreservingZoom(
 function shouldUseVisibleCanvasCenterFromAgentSettings(): boolean {
   // Workspace canvas rendering already depends on the app store (task windows, etc.)
   // so reading the setting here avoids threading it through large call sites.
-  return useAppStore.getState().agentSettings.focusNodeUseVisibleCanvasCenter === true
+  return useAppState.getState().agentSettings.focusNodeUseVisibleCanvasCenter === true
 }
 
 function resolveNodeCenter(node: Pick<Node<TerminalNodeData>, 'position' | 'data'>): {
