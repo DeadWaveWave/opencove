@@ -245,8 +245,10 @@ The receiver owns credentials and validation; the launch artifact scope owns tem
   inherited console input). Paths and notify JSON are data, including spaces, Unicode, quotes and
   shell metacharacters.
 - Telemetry fails open with no decision output: the relay exits within its 2-second runtime budget,
-  including unclosed stdin or an unresponsive receiver. The HTTP request has a 1.5-second timeout;
-  command hooks also have a 3-second provider timeout. Transport failure never writes a terminal or
+  including unclosed stdin or an unresponsive receiver. The HTTP request has a 1.5-second timeout.
+  Claude command hooks stay synchronous (turn-boundary order depends on it) with a 10-second
+  provider timeout: the relay budget starts only after the app runtime boots, and a cold start of
+  the packaged app can take seconds. Transport failure never writes a terminal or
   durable conversation state. Input is bounded to the receiver's 256 KiB budget.
 
 Regression coverage must execute generated commands after terminal environment resolution. A test

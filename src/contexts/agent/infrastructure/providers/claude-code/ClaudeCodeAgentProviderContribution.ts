@@ -138,8 +138,14 @@ export class ClaudeCodeAgentProviderContribution implements AgentProviderContrib
   }
 }
 
+// Covers the app runtime's cold start (macOS signature checks, a busy machine) plus the relay's own
+// 2-second budget. Hooks stay synchronous: run state relies on provider order at turn boundaries.
+const CLAUDE_HOOK_TIMEOUT_SECONDS = 10
+
 function createClaudeHooks(command: string, args: readonly string[]) {
-  const handler = { hooks: [{ args, command, type: 'command', timeout: 3 }] }
+  const handler = {
+    hooks: [{ args, command, type: 'command', timeout: CLAUDE_HOOK_TIMEOUT_SECONDS }],
+  }
   return {
     SessionStart: [handler],
     Notification: [handler],
