@@ -72,7 +72,9 @@ function buildFilesystemCreateInput(
   kind: FilesystemKind,
   { options: o, positionals }: CommandArgs,
 ) {
-  const given = positionals[0]?.trim()
+  // Taken as written, spaces at either end included: 'notes.md ' and 'notes.md' name two
+  // files. Only an empty value is a usage error.
+  const given = positionals[0]
   if (!given) {
     usage(`Missing the ${KIND_TEXT[kind].entry} path.`, undefined, [exampleCommand(kind)])
   }

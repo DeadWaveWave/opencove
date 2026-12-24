@@ -65,3 +65,19 @@ test('a path names its file by every character: a name that ends in a space is a
     expect(await readFile(draft, 'utf8')).toBe('Original')
   })
 })
+test('node create document opens the file whose name ends in a space, not its neighbour', async () => {
+  test.skip(process.platform === 'win32', 'Windows drops a space at the end of a file name')
+  await withAgentRequest({}, async ({ worker, cli }) => {
+    const plain = join(worker.workspace, 'notes.md')
+    const spaced = `${plain} `
+    await writeFile(plain, 'Plain')
+    await writeFile(spaced, 'Spaced')
+
+    const created = await cli.run(['node', 'create', 'document', 'notes.md ', '--near', '@self'])
+    expect(created.status, created.stderr).toBe(0)
+    expect(created.json().node).toMatchObject({
+      kind: 'document',
+      data: { kind: 'document', path: spaced, uri: pathToFileURL(spaced).href },
+    })
+  })
+})

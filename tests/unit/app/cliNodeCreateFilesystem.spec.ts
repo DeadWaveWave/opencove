@@ -20,6 +20,18 @@ it.each([
   })
 })
 
+it.each(['document', 'folder'] as const)(
+  'takes the %s path as written: a trailing space is part of the name',
+  async kind => {
+    const f = identityFixture(false)
+    const argv = ['node', 'create', kind, 'notes.md ', '--space', space.id, '-q']
+    expect(await run(argv, f.io)).toBe(0)
+    expect(f.requests.find(request => request.id === 'node.create')?.payload).toMatchObject({
+      kind,
+      data: { path: join(process.cwd(), 'notes.md ') },
+    })
+  },
+)
 it('keeps an absolute path and places the window near a node', async () => {
   const f = identityFixture(false)
   expect(
