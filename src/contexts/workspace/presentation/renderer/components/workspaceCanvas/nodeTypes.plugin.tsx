@@ -19,6 +19,14 @@ export function usePluginNodeTitle(id: string, data: TerminalNodeData): string {
   return data.titlePinnedByUser ? data.title : (liveTitle ?? data.title)
 }
 
+/** What a plugin says about itself: what it is called and what it is there for. */
+export function usePluginNodeIntro(
+  data: TerminalNodeData,
+): { name: string; description: string } | null {
+  const manifest = usePluginManifest(data.plugin?.pluginId ?? '')
+  return manifest ? { name: manifest.displayName, description: manifest.description } : null
+}
+
 export function WorkspaceCanvasPluginNodeType({ data, id }: WorkspaceCanvasNodeTypeProps) {
   const windowCommands = useCanvasNodeCommands().window
   const nodePosition = useNodePosition(id)

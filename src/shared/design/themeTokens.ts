@@ -6,6 +6,7 @@
 import { mixOver, oklch, type Rgb } from './oklch'
 import { hostTokens } from './themeHostTokens'
 import { cardRampTokens } from './themeCardTokens'
+import { glanceTokens } from './themeGlanceTokens'
 import { statusPillTokens } from './themeStatusTokens'
 import {
   ANSI_KEYS,
@@ -129,6 +130,7 @@ export function themeTokens(theme: GeneratedTheme): ThemeTokens {
     '--cove-wall-light-waiting': dark ? 'var(--cove-status-waiting)' : hex(oklch(0.72, 0.16, 70)),
     ...statusPillTokens(theme),
     ...cardRampTokens(theme),
+    ...glanceTokens(theme),
     '--cove-label-gray': hex(theme.neutral[8]!),
     ...labels,
     '--cove-glass-chrome': percent(glass.chrome),

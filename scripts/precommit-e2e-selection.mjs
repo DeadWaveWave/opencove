@@ -99,7 +99,7 @@ export const QUICK_E2E_GROUPS = {
     reason: 'Cards stand for small windows without touching what runs in them.',
     tests: [e2e('workspace-canvas.far-view'), e2e('workspace-canvas.window-cards')],
     matches: path =>
-      /workspacecanvas\/glance\/|canvaslod|fartiles|workspacefarview|workspace-(far|glance)-view\.css/.test(
+      /workspacecanvas\/(glance|agentpicture)\/|canvaslod|fartiles|workspacefarview|workspace-far-view\.css|workspace-(space-)?cards/.test(
         path,
       ),
   },

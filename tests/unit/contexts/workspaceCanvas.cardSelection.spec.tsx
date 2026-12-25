@@ -46,7 +46,7 @@ describe('a modified click on a window card', () => {
   )
 
   it('leaves plain clicks, live windows, collapsed cards and the canvas alone', () => {
-    const cards = renderCanvas('tile')
+    const cards = renderCanvas('space')
     fireEvent.click(cards.getByText('window'))
     fireEvent.click(cards.getByText('collapsed'), { shiftKey: true })
     fireEvent.click(cards.getByText('pane'), { shiftKey: true })

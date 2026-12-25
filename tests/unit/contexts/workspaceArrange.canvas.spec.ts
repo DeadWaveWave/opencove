@@ -8,7 +8,7 @@ import {
   arrangeWorkspaceAll,
   arrangeWorkspaceCanvas,
 } from '../../../src/contexts/workspace/presentation/renderer/utils/workspaceArrange'
-import { WORKSPACE_ARRANGE_GAP_PX } from '../../../src/contexts/workspace/presentation/renderer/utils/workspaceArrange.shared'
+import { WORKSPACE_ARRANGE_GAP_PX } from '../../../src/contexts/workspace/domain/workspaceArrange/workspaceArrange.shared'
 import { SPACE_CAPTION_CLEARANCE_PX } from '../../../src/contexts/workspace/domain/workspaceSpaceLayout'
 
 function createTerminalNode({

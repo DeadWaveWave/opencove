@@ -47,13 +47,15 @@ export function mixWallCell(
  */
 const REACH: Record<WallLightShape, { base: number; scale: number; afar: number; power: number }> =
   {
-    working: { base: 150, scale: 250, afar: 230, power: 2.1 },
-    waiting: { base: 40, scale: 60, afar: 170, power: 1.35 },
-    glow: { base: 58, scale: 100, afar: 170, power: 2.4 },
+    working: { base: 150, scale: 250, afar: 170, power: 2.1 },
+    waiting: { base: 40, scale: 60, afar: 130, power: 1.35 },
+    glow: { base: 58, scale: 100, afar: 130, power: 2.4 },
   }
 /** Around a plate the light is this strong at least, and full where the window is this near. */
 const FAR_SIDE = 0.4
 const NEAR_SIDE = 115
+/** How much of its light a window keeps back once a card stands for it. */
+const CARDS_SPEAK = 0.5
 /** Light fainter than this is not drawn. */
 const FLOOR = 0.012
 /** A light keeps its own colour over a current up to about this many times as strong. */
@@ -149,8 +151,8 @@ export function castWorkLight(
   const zoom = grid.screenCell / grid.worldCell
   const zoomScale = Math.min(1.25, Math.sqrt(zoom))
   const afar = plateStrength(zoom)
-  // In the middle view the windows are read, so the light around their Space holds back a little.
-  const held = 1 - 0.16 * afar * smoothstep(0.2, 0.32, zoom)
+  // Seen as cards the windows say themselves what they do; the water only answers them.
+  const held = 1 - CARDS_SPEAK * afar
   const quieter = 1 - smoothstep(0.36, 0.2, zoom)
   const loudest = loudestOnPlates(windows)
   const left = grid.originX - grid.firstColumn * grid.screenCell

@@ -132,7 +132,7 @@ export const WorkspaceFarView = React.memo(function WorkspaceFarView({
           <GlanceCard
             key={tile.id}
             {...tile}
-            detailed={lod === 'glance' || leaving}
+            detailed={lod !== 'space'}
             reached={tile.id === reached}
           />
         ))}

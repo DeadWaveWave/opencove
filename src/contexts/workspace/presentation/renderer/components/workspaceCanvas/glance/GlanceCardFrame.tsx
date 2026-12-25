@@ -1,9 +1,9 @@
-import type { CSSProperties, JSX, ReactNode } from 'react'
+import { Fragment, type JSX, type ReactNode } from 'react'
 import { resolvePresentedNodeKind } from '../../../utils/agentPresentation'
 import { NodeKindIcon } from '../../shared/NodeKindIcon'
 import { windowCardNameIds, type FarTile } from '../view/farTiles'
 import type { SessionGlance } from './agentGlance'
-import { keepWordsWhole, longestWordCells, type GlanceLine } from './glanceText'
+import { keepWordsWhole, splitAtSeams, type GlanceLine } from './glanceText'
 
 export interface GlanceCardProps extends FarTile {
   /** False on a tile, which keeps only the icon, the title and the status. */
@@ -12,46 +12,42 @@ export interface GlanceCardProps extends FarTile {
   reached: boolean
 }
 
-/**
- * A name word by word. Each one knows the widest word up to it, so a small card can end the name
- * before the first that does not fit.
- */
+/** A name breaks between its words, and a name of one word at its seams. */
 function Name({ id, name }: { id: string; name: string }): JSX.Element {
-  let widest = 0
-  const words = name.split(/(?<=\s)/u).map(word => {
-    widest = Math.max(widest, longestWordCells(word))
-    return { text: keepWordsWhole(word), cells: widest }
-  })
   return (
-    <span
-      id={id}
-      className="workspace-far-tile__title"
-      style={{ '--cells': words[0]?.cells ?? 0 } as CSSProperties}
-    >
-      {words.length === 1
-        ? words[0]?.text
-        : words.map(({ text, cells }, index) => (
+    <span id={id} className="workspace-far-tile__title">
+      {/\s/u.test(name)
+        ? keepWordsWhole(name)
+        : splitAtSeams(name).map((part, index) => (
             // eslint-disable-next-line react/no-array-index-key
-            <span key={index} style={{ '--cells': cells } as CSSProperties}>
-              {text}
-            </span>
+            <Fragment key={index}>
+              {index > 0 ? <wbr /> : null}
+              {part}
+            </Fragment>
           ))}
     </span>
   )
 }
 
-/** The slab every card is drawn on, in the window's place; its face is laid out in screen px. */
+/**
+ * A window as a card: a picture of what is in it, its name, what it needs or does, and the small
+ * print, always in this order. The style sheets let the parts go one by one as the card gets
+ * smaller; the name goes last.
+ */
 export function GlanceCardFrame({
   card,
   state,
   title = card.title,
   icon,
   status,
+  trail,
+  window: picture,
+  pictured = false,
   lead = false,
-  lined = false,
+  told = false,
+  bare = false,
   done = false,
-  layout,
-  picture,
+  foot,
   reply,
   children,
 }: {
@@ -60,26 +56,24 @@ export function GlanceCardFrame({
   title?: string
   icon?: ReactNode
   status?: ReactNode
-  /**
-   * An agent, which is what one looks for. Every other window recedes, and further out is only its
-   * emblem.
-   */
+  /** What stands at the right end of the name. */
+  trail?: ReactNode
+  /** What the window shows. A card without it is all text. */
+  window?: ReactNode
+  /** The picture is an image of the content itself, and worth most of the card. */
+  pictured?: boolean
+  /** An agent, which is what one looks for. */
   lead?: boolean
-  /** Its lines make a shape at any size. */
-  lined?: boolean
+  /** Its number says the state, and louder: only a screen reader needs the word. */
+  told?: boolean
+  /** The window draws itself and the card only frames it. */
+  bare?: boolean
   /** There is nothing left to do here. */
   done?: boolean
-  /**
-   * `bare`: the window draws itself and the card only frames it. `emblem`: there is nothing to show
-   * but who it is, in the middle.
-   */
-  layout?: 'bare' | 'emblem'
-  /** What the window looks like. It says the same at any size, so a tile keeps it. */
-  picture?: ReactNode
+  foot?: ReactNode
   reply?: ReactNode
   children?: ReactNode
 }): JSX.Element {
-  const isEmblem = !picture && (layout === 'emblem' || (!lead && !card.detailed))
   return (
     <div
       className="workspace-far-tile"
@@ -91,11 +85,12 @@ export function GlanceCardFrame({
       data-cove-label-color={card.labelColor ?? undefined}
       data-selected={card.selected || undefined}
       data-dimmed={card.dimmed || undefined}
+      data-reached={card.reached || undefined}
       data-glance-state={state}
-      data-bare={layout === 'bare' || undefined}
-      data-emblem={isEmblem || undefined}
-      data-pictured={picture ? true : undefined}
-      data-lined={(lined && card.detailed && !picture) || undefined}
+      data-windowed={picture ? true : undefined}
+      data-pictured={pictured || undefined}
+      data-told={told || undefined}
+      data-bare={bare || undefined}
       data-done={done || undefined}
       style={{
         transform: `translate(${card.x}px, ${card.y}px)`,
@@ -105,8 +100,9 @@ export function GlanceCardFrame({
     >
       <div className="workspace-far-tile__face">
         <div className="glance-card">
-          {layout === 'bare' ? null : (
-            <div className="glance-card__head">
+          {picture ? <div className="glance-card__window">{picture}</div> : null}
+          <div className="glance-card__plate">
+            <div className="glance-card__name">
               <span className="workspace-far-tile__icon">
                 {icon ?? (
                   <NodeKindIcon
@@ -117,12 +113,13 @@ export function GlanceCardFrame({
                 )}
               </span>
               <Name id={windowCardNameIds(card.id).title} name={title} />
+              {trail}
               {card.labelColor ? <span className="glance-card__label" /> : null}
-              {status}
             </div>
-          )}
-          {picture ? <div className="glance-card__picture">{picture}</div> : null}
-          {card.detailed ? children : null}
+            {status}
+            {card.detailed ? children : null}
+            {card.detailed && foot ? <div className="glance-card__foot">{foot}</div> : null}
+          </div>
         </div>
         {reply}
       </div>
@@ -130,30 +127,15 @@ export function GlanceCardFrame({
   )
 }
 
-/**
- * Text at the card's own size, as many whole lines as fit. `small` takes its place in a card too
- * small to read it in.
- */
-export function GlanceProse({
-  lines,
-  small,
-}: {
-  lines: readonly GlanceLine[]
-  small?: ReactNode
-}): JSX.Element | null {
+/** Text at the card's own size, as many whole lines as fit. */
+export function GlanceProse({ lines }: { lines: readonly GlanceLine[] }): JSX.Element | null {
   if (lines.length === 0) {
     return null
   }
+  const plain = lines.every(({ kind }) => kind === 'text' || kind === 'item')
   return (
-    <div className="glance-card__body" data-outlined={small ? true : undefined}>
-      <div
-        className="glance-card__prose"
-        style={
-          {
-            '--glance-headings': lines.slice(1).filter(line => line.kind === 'heading').length,
-          } as CSSProperties
-        }
-      >
+    <div className="glance-card__body">
+      <div className="glance-card__prose" data-plain={plain || undefined}>
         {lines.map((line, index) => (
           // The text is replaced as a whole; its lines have no identity of their own.
           // eslint-disable-next-line react/no-array-index-key
@@ -162,7 +144,6 @@ export function GlanceProse({
           </p>
         ))}
       </div>
-      {small}
     </div>
   )
 }

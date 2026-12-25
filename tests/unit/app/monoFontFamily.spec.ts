@@ -22,7 +22,7 @@ function declared(file: string, property: string): string[] {
 
 describe('monospace typefaces', () => {
   it('shows a terminal on its card in the typeface of its window', () => {
-    expect(declared('workspace-glance-view.css', '--glance-terminal-font')).toEqual(
+    expect(declared('workspace-cards.css', '--card-mono')).toEqual(
       families(DEFAULT_TERMINAL_FONT_FAMILY),
     )
   })

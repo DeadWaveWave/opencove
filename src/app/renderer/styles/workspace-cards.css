@@ -1,0 +1,450 @@
+/*
+ * A window as a card (GlanceCard): what every kind has in common. A picture window at the top, then
+ * the name, what the window needs or does, and the small print, always on one left edge. Cards are
+ * quiet: one surface and a hairline. A state colours the light in the picture and its chip, and only
+ * a card that waits for you, or failed, has colour on its edge. Everything is laid out in screen px,
+ * and how much shows follows the size of the card on screen, never the zoom: parts leave one by one,
+ * text ends on a whole line, and the name leaves last.
+ */
+.workspace-far-tile {
+  --card-light: var(--cove-text-faint);
+  --card-edge: var(--cove-glance-edge);
+  --card-ground: var(--cove-glance-surface);
+}
+
+.workspace-far-tile[data-glance-state='working'] {
+  --card-light: var(--cove-status-working-text);
+}
+
+.workspace-far-tile[data-glance-state='waiting'] {
+  --card-light: var(--cove-wall-light-waiting);
+  --card-edge: color-mix(in srgb, var(--card-light) 72%, transparent);
+  --card-ground: var(--cove-glance-waiting-surface);
+}
+
+.workspace-far-tile[data-glance-state='failed'] {
+  --card-light: var(--cove-status-failed);
+  --card-edge: color-mix(in srgb, var(--card-light) 56%, transparent);
+}
+
+.glance-card {
+  /* From the edge to the picture, and from there to the text. */
+  --card-frame: 6px;
+  --card-inset: 6px;
+  --card-gap: var(--cove-spacing-2);
+  --card-name: calc(14px * var(--cove-ui-font-scale));
+  --card-name-line: calc(19px * var(--cove-ui-font-scale));
+  --card-text: var(--cove-font-size-secondary);
+  --card-line: calc(18px * var(--cove-ui-font-scale));
+  --card-print: var(--cove-font-size-caption);
+  --card-print-line: calc(16px * var(--cove-ui-font-scale));
+  --card-icon: 14px;
+  /* The terminal's own list (DEFAULT_TERMINAL_FONT_FAMILY): a card says what its window says. */
+  --card-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  height: 100%;
+  padding: var(--card-frame);
+  border: 1px solid var(--card-edge);
+  border-radius: var(--cove-radius-md);
+  background: var(--card-ground);
+  box-shadow:
+    inset 0 1px 0 var(--cove-glance-shine),
+    var(--cove-glance-shadow);
+  color: var(--cove-text);
+  font-family: var(--cove-font-ui);
+  font-size: var(--card-text);
+  line-height: var(--card-line);
+}
+
+/* The picture: a window with an edge of its own, so that it lies in the card and not on it. */
+.glance-card__window {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  height: 36%;
+  border-radius: var(--cove-radius-xs);
+  background: var(--cove-glance-well);
+}
+
+.glance-card__window::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--cove-glance-edge);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.agent-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.glance-card__plate {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 0 var(--card-inset);
+}
+
+.workspace-far-tile[data-windowed] .glance-card__plate {
+  padding-top: var(--card-gap);
+}
+
+.workspace-far-tile:not([data-windowed]) .glance-card__plate {
+  padding-block: calc(var(--card-inset) - 2px);
+}
+
+.glance-card__name {
+  display: flex;
+  flex: none;
+  gap: calc(var(--cove-spacing-1) + 2px);
+  min-width: 0;
+}
+
+.workspace-far-tile__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--card-icon);
+  height: var(--card-name-line);
+  color: var(--cove-text-muted);
+}
+
+.workspace-far-tile__icon > :is(svg, img, .cove-node-kind-icon) {
+  width: var(--card-icon);
+  height: var(--card-icon);
+}
+
+.workspace-far-tile__title {
+  display: -webkit-box;
+  flex: 1;
+  overflow: hidden;
+  min-width: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--cove-text);
+  font-size: var(--card-name);
+  font-weight: 600;
+  line-height: var(--card-name-line);
+  overflow-wrap: anywhere;
+  /* Two even lines rather than one character left over. */
+  text-wrap: balance;
+}
+
+/* The colour the user gave the window. */
+.glance-card__label {
+  --card-label: 7px;
+  flex: none;
+  align-self: flex-start;
+  width: var(--card-label);
+  height: var(--card-label);
+  margin-top: calc((var(--card-name-line) - var(--card-label)) / 2);
+  background: var(--cove-label-color);
+}
+
+.glance-card__status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--cove-spacing-1);
+  min-width: 0;
+  color: var(--cove-text-muted);
+  font-size: var(--card-print);
+  line-height: var(--card-print-line);
+  white-space: nowrap;
+}
+
+.workspace-far-tile[data-told] .glance-card__status {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  clip-path: inset(50%);
+}
+
+.glance-card__status > svg {
+  flex: none;
+  color: var(--card-light);
+}
+
+.glance-card__status-text {
+  display: flex;
+  gap: calc(var(--cove-spacing-1) + 1px);
+  min-width: 0;
+}
+
+.glance-card__status-label {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.glance-card__elapsed {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Over a picture the state is a chip in its corner, on a ground of its own. */
+.workspace-far-tile[data-windowed] .glance-card__status {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--card-frame) + 5px);
+  right: calc(var(--card-frame) + 5px);
+  box-sizing: border-box;
+  max-width: calc(100% - 2 * (var(--card-frame) + 5px));
+  padding: 1px calc(var(--cove-spacing-1) + 2px);
+  border-radius: var(--cove-radius-2xs);
+  background: var(--cove-glance-scrim);
+  color: var(--cove-text);
+}
+
+.workspace-far-tile[data-windowed][data-glance-state='waiting'] .glance-card__status {
+  background: var(--card-light);
+  color: var(--cove-accent-foreground);
+  font-weight: 600;
+}
+
+.workspace-far-tile[data-windowed][data-glance-state='waiting'] .glance-card__status > svg {
+  color: inherit;
+}
+
+.glance-card__working {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.glance-card__working > i {
+  width: 3px;
+  height: 3px;
+  background: var(--card-light);
+}
+
+/* The same blink as in every status pill. */
+@media (prefers-reduced-motion: no-preference) {
+  .glance-card__working > i {
+    animation: cove-status-pill-dot 1.2s steps(1, end) infinite;
+  }
+
+  .glance-card__working > i:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+
+  .glance-card__working > i:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+}
+
+/* Text in whole lines, as many as fit. */
+.glance-card__body {
+  flex: 1;
+  min-height: 0;
+  margin-top: var(--cove-spacing-1);
+  overflow: hidden;
+  container: glance-card-body / size;
+}
+
+.glance-card__prose {
+  max-height: round(down, 100cqh, var(--card-line));
+  overflow: hidden;
+  color: var(--cove-text-muted);
+  font-size: var(--card-text);
+  line-height: var(--card-line);
+}
+
+.glance-card__foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--cove-spacing-2);
+  overflow: hidden;
+  height: calc(var(--card-print-line) + var(--cove-spacing-1));
+  margin-top: auto;
+  padding-top: var(--cove-spacing-1);
+  color: var(--cove-text-faint);
+  font-size: var(--card-print);
+  line-height: var(--card-print-line);
+  white-space: nowrap;
+}
+
+/* The answer field lies over the end of the text, so reaching for a card moves nothing in it. */
+.glance-card__reply {
+  position: absolute;
+  z-index: 2;
+  inset: auto 1px 1px;
+  padding: var(--cove-spacing-6) var(--cove-spacing-3) var(--cove-spacing-3);
+  border-radius: 0 0 var(--cove-radius-md) var(--cove-radius-md);
+  background: linear-gradient(transparent, var(--card-ground) var(--cove-spacing-5));
+  pointer-events: none;
+}
+
+.glance-card__reply > * {
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .glance-card__reply {
+    animation: workspace-far-tile-in 120ms var(--cove-ease-standard);
+  }
+
+  .glance-card {
+    transition:
+      transform 140ms var(--cove-ease-standard),
+      border-color 140ms var(--cove-ease-standard);
+  }
+}
+
+.workspace-far-tile[data-reached] {
+  --card-edge: var(--cove-border-strong);
+}
+
+.workspace-far-tile[data-reached][data-glance-state='waiting'] {
+  --card-edge: var(--card-light);
+}
+
+.workspace-far-tile[data-reached] .glance-card {
+  transform: translateY(-2px);
+}
+
+.workspace-far-tile[data-reached] .glance-card__reply {
+  translate: 0 -2px;
+}
+
+.workspace-far-tile[data-selected] {
+  --card-edge: var(--cove-focus-ring);
+}
+
+.workspace-far-tile[data-selected] .glance-card {
+  outline: 1px solid var(--cove-focus-ring);
+}
+
+/* Close up: larger type and more air. */
+@container workspace-far-tile (width >= 250px) and (height >= 200px) {
+  .glance-card {
+    --card-inset: 9px;
+    --card-gap: var(--cove-spacing-3);
+    --card-name: var(--cove-font-size-emphasis);
+    --card-name-line: calc(21px * var(--cove-ui-font-scale));
+    --card-text: var(--cove-font-size-body);
+    --card-line: calc(20px * var(--cove-ui-font-scale));
+    --card-print: var(--cove-font-size-secondary);
+    --card-print-line: calc(18px * var(--cove-ui-font-scale));
+    --card-icon: 16px;
+  }
+}
+
+/* A wide card has its picture at the side; the output of a terminal is wide itself. */
+@container workspace-far-tile (aspect-ratio > 1.9) and (height >= 90px) {
+  .workspace-far-tile[data-windowed]:not([data-window-kind='terminal']) .glance-card {
+    flex-direction: row;
+  }
+
+  .workspace-far-tile[data-windowed]:not([data-window-kind='terminal']) .glance-card__window {
+    width: 40%;
+    height: auto;
+  }
+
+  .workspace-far-tile[data-windowed]:not([data-window-kind='terminal']) .glance-card__status {
+    right: calc(60% + 5px);
+    max-width: calc(40% - var(--card-frame) - 10px);
+  }
+
+  .workspace-far-tile[data-windowed]:not([data-window-kind='terminal']) .glance-card__plate {
+    padding-top: 2px;
+    padding-left: var(--card-gap);
+  }
+}
+
+/* A middling card: one step smaller type, tighter margins. */
+@container workspace-far-tile (width < 180px) {
+  .glance-card {
+    --card-frame: 5px;
+    --card-inset: 4px;
+    --card-gap: 6px;
+    --card-name: var(--cove-font-size-body);
+    --card-name-line: calc(17px * var(--cove-ui-font-scale));
+    --card-text: var(--cove-font-size-caption);
+    --card-line: calc(16px * var(--cove-ui-font-scale));
+    --card-print-line: calc(15px * var(--cove-ui-font-scale));
+    --card-icon: 12px;
+  }
+}
+
+@container workspace-far-tile (width < 180px) or (height < 120px) {
+  .glance-card__reply {
+    display: none;
+  }
+}
+
+/* The mark says the state; the word needs more width than there is. */
+@container workspace-far-tile (width < 150px) or ((aspect-ratio > 1.9) and (width < 360px)) {
+  .workspace-far-tile[data-windowed]
+    :is(svg, .glance-card__working)
+    + .glance-card__status-text
+    > .glance-card__status-label {
+    display: none;
+  }
+
+  .workspace-far-tile[data-windowed] .glance-card__status {
+    gap: 0;
+  }
+
+  .workspace-far-tile[data-windowed] .glance-card__elapsed {
+    margin-left: var(--cove-spacing-1);
+  }
+
+  /* Without a mark the word stays, and for how long is what can go. */
+  .workspace-far-tile[data-windowed] .glance-card__status-text:first-child > .glance-card__elapsed {
+    display: none;
+  }
+}
+
+@container workspace-far-tile (width < 120px) {
+  .glance-card {
+    --card-frame: 4px;
+    --card-inset: 3px;
+    --card-gap: 5px;
+    --card-name: var(--cove-font-size-secondary);
+    --card-name-line: calc(16px * var(--cove-ui-font-scale));
+    border-radius: var(--cove-radius-sm);
+  }
+
+  .glance-card__window {
+    border-radius: var(--cove-radius-2xs);
+  }
+
+  .workspace-far-tile[data-windowed] .glance-card__status {
+    top: calc(var(--card-frame) + 3px);
+    right: calc(var(--card-frame) + 3px);
+    padding-inline: var(--cove-spacing-1);
+  }
+
+  .workspace-far-tile[data-windowed] .workspace-far-tile__icon {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .glance-card {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .workspace-far-tile:is([data-glance-state='waiting'], [data-selected]) .glance-card {
+    outline: 2px solid Highlight;
+  }
+
+  .glance-card__label {
+    forced-color-adjust: none;
+  }
+}

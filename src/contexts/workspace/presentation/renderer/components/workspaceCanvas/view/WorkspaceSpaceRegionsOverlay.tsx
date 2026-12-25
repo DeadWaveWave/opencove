@@ -28,17 +28,11 @@ import type { CanvasUiState } from '../../../store/canvasStore.ui'
 import { selectDragSurfaceMode } from '../../../store/canvasStore.selection'
 import {
   normalizeComparablePath,
-  resolveClosestWorktree,
   resolveSpaceMountIdsKey,
 } from './WorkspaceSpaceRegionsOverlay.helpers'
-import {
-  resolveGitStatusRepoKey,
-  useWorkspaceGitStatusSummary,
-} from './WorkspaceSpaceRegionsOverlay.gitStatus'
-import {
-  toPullRequestKey,
-  useWorkspaceSpacePullRequests,
-} from './WorkspaceSpaceRegionsOverlay.pullRequests'
+import { useWorkspaceGitStatusSummary } from './WorkspaceSpaceRegionsOverlay.gitStatus'
+import { useWorkspaceSpacePullRequests } from './WorkspaceSpaceRegionsOverlay.pullRequests'
+import { useSpaceRepoLookup } from './WorkspaceSpaceRegionsOverlay.spaceRepo'
 import { useWorktreeInfoByPath } from '../../../worktreeInfo/useWorktreeInfo'
 import { useCanvasCommands } from '../canvasCommands.context'
 import {
@@ -138,6 +132,15 @@ export function WorkspaceSpaceRegionsOverlay({
     selectedSpaceIdSet,
     openExplorerSpaceId,
     worktreeRepoRootPath,
+  })
+
+  const lookUpSpaceRepo = useSpaceRepoLookup({
+    spaceVisuals,
+    worktrees,
+    normalizedWorkspacePath,
+    changedFilesByRepoKey,
+    githubPullRequestsEnabled,
+    pullRequestsByKey,
   })
 
   const orderedSpaceVisuals = React.useMemo(() => {
@@ -319,13 +322,10 @@ export function WorkspaceSpaceRegionsOverlay({
         <div className="workspace-space-captions">
           {drawnSpaces.map(({ space, rect }) => {
             const isSelected = selectedSpaceIdSet.has(space.id)
-            const worktree = resolveClosestWorktree(worktrees, space.directoryPath)
-            const normalizedWorktreePath = worktree ? normalizeComparablePath(worktree.path) : null
-            const isRootWorktree =
-              normalizedWorktreePath !== null && normalizedWorktreePath === normalizedWorkspacePath
+            const { worktree, isRootWorktree, changedFileCount, pullRequest } =
+              lookUpSpaceRepo(space)
             // The project's own branch says nothing about a Space until you ask about the Space.
             const showsRepo = !isRootWorktree || isSelected
-            const branch = showsRepo ? (worktree?.branch?.trim() ?? '') : ''
             return (
               <WorkspaceSpaceCaption
                 key={space.id}
@@ -339,22 +339,8 @@ export function WorkspaceSpaceRegionsOverlay({
                 branchBadge={showsRepo ? resolveSpaceBranchBadge(worktree, t) : null}
                 worktree={worktree}
                 allowBranchRename={!isRootWorktree}
-                changedFileCount={
-                  showsRepo
-                    ? (changedFilesByRepoKey.get(
-                        resolveGitStatusRepoKey({
-                          normalizedDirectoryPath: normalizeComparablePath(space.directoryPath),
-                          normalizedWorkspacePath,
-                          normalizedWorktreePath,
-                        }),
-                      ) ?? null)
-                    : null
-                }
-                pullRequest={
-                  githubPullRequestsEnabled && branch.length > 0
-                    ? (pullRequestsByKey[toPullRequestKey(space.targetMountId, branch)] ?? null)
-                    : null
-                }
+                changedFileCount={showsRepo ? changedFileCount : null}
+                pullRequest={showsRepo ? pullRequest : null}
                 onRenameDraftChange={ui.setSpaceRenameDraft}
                 onCommitRename={commitSpaceRename}
                 onCancelRename={ui.cancelSpaceRename}

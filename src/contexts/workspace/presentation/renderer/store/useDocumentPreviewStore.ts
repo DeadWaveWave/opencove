@@ -1,9 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
 
 export interface DocumentPreview {
   /** How a text file begins. */
   start: string
+  /** How many lines the whole file has. */
+  lineCount: number
   /** What an image or a video file shows: an object URL the window owns and revokes. */
   picture: { kind: 'image' | 'video'; url: string } | null
 }
@@ -19,14 +21,18 @@ interface DocumentPreviewState {
 }
 
 const PREVIEW_CHARS = 2400
-const NO_PREVIEW: DocumentPreview = { start: '', picture: null }
+const NO_PREVIEW: DocumentPreview = { start: '', lineCount: 0, picture: null }
 
 export const useDocumentPreviewStore = create<DocumentPreviewState>(set => ({
   previewByNodeId: {},
   setPreview: (nodeId, preview) =>
     set(state => {
       const current = state.previewByNodeId[nodeId] ?? NO_PREVIEW
-      if (current.start === preview.start && current.picture?.url === preview.picture?.url) {
+      if (
+        current.start === preview.start &&
+        current.lineCount === preview.lineCount &&
+        current.picture?.url === preview.picture?.url
+      ) {
         return state
       }
       const { [nodeId]: _previous, ...rest } = state.previewByNodeId
@@ -36,6 +42,15 @@ export const useDocumentPreviewStore = create<DocumentPreviewState>(set => ({
     }),
 }))
 
+/** A line feed closes a line, so the last one of a file does not begin another. */
+function countLines(content: string): number {
+  let count = content === '' || content.endsWith('\n') ? 0 : 1
+  for (let at = content.indexOf('\n'); at >= 0; at = content.indexOf('\n', at + 1)) {
+    count += 1
+  }
+  return count
+}
+
 /** Publishes what the file a document window shows looks like while the window is mounted. */
 export function usePublishDocumentPreview(
   nodeId: string,
@@ -44,9 +59,10 @@ export function usePublishDocumentPreview(
 ): void {
   const setPreview = useDocumentPreviewStore(state => state.setPreview)
   const start = savedContent.slice(0, PREVIEW_CHARS)
+  const lineCount = useMemo(() => countLines(savedContent), [savedContent])
   useEffect(() => {
-    setPreview(nodeId, { start, picture })
-  }, [nodeId, picture, setPreview, start])
+    setPreview(nodeId, { start, lineCount, picture })
+  }, [lineCount, nodeId, picture, setPreview, start])
   useEffect(() => () => setPreview(nodeId, NO_PREVIEW), [nodeId, setPreview])
 }
 

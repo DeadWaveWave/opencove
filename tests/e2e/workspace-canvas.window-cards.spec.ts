@@ -86,20 +86,24 @@ test('a card fills its window, keeps its text one size, and never cuts a line in
     expect((await readCard(window, TASK)).text).toContain('One line per change.')
     expect((await readCard(window, LONG)).proseLines).toBeGreaterThan(5)
 
+    const titleSizes = new Set<number>()
     for (const zoom of [0.5, 0.45, 0.4]) {
       await setZoom(window, zoom)
       for (const id of IMAGE_FREE) {
         const card = await readCard(window, id)
         expect(card.card).toEqual(card.window)
-        expect(card.titleSize).toBe(note.titleSize)
+        titleSizes.add(card.titleSize)
         expect(card.proseLines).toBeCloseTo(Math.round(card.proseLines), 1)
         expect(card.overflows).toBe(false)
       }
     }
+    // One size for a large card and one for a small card. The zoom scales neither.
+    expect(titleSizes.size).toBeLessThanOrEqual(2)
+    expect(Math.min(...titleSizes)).toBeGreaterThan(13)
 
-    // The same card, with only what still reads: its head.
-    await setZoom(window, 0.22)
-    await expect.poll(() => windowLodOf(window)).toBe('tile')
+    // From far away the same card holds only what still reads: its head.
+    await setZoom(window, 0.2)
+    await expect.poll(() => windowLodOf(window)).toBe('space')
     expect((await readCard(window, NOTE)).text).toBe('Release notes')
   } finally {
     await electronApp.close()

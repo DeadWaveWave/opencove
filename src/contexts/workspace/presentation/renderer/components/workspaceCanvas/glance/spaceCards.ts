@@ -7,123 +7,103 @@ import type {
   WorkspaceSpaceState,
 } from '../../../types'
 import { resolveAgentPresentationProvider } from '../../../utils/agentPresentation'
-import { collectSpaceNodeIds } from '../../../utils/canvasCollapse'
-import { getPresentedNodeSize } from '../../../utils/canvasInteractionLayout'
-import { SPACE_NODE_PADDING } from '../../../utils/spaceLayout'
-import { resolveWindowSignal } from '../../../utils/windowSignal'
-import { WORKSPACE_ARRANGE_GAP_PX } from '../../../utils/workspaceArrange.shared'
-import type { SpaceVisual } from '../types'
 import type { AgentNameWords } from '../../../utils/agentTitle'
-import { agentTileTitle, type FarTile } from '../view/farTiles'
+import { collectSpaceNodeIds } from '../../../utils/canvasCollapse'
+import { resolveWindowKindFamily } from '../../../utils/windowKindFamily'
+import { resolveWindowSignal, type WindowSignal } from '../../../utils/windowSignal'
+import type { SpaceVisual } from '../types'
+import { isFilteredOut, windowTileTitle } from '../view/farTiles'
 
-/** Where a window stands on the floor plan, in fractions of the plan. */
-export interface PlanPlace {
-  left: number
-  top: number
-  width: number
-  height: number
-}
-
-/** One window on the floor plan of its Space. */
+/** One window of a Space, wherever it stands in it. */
 export interface SpaceCardWindow {
   id: string
-  place: PlanPlace
+  data: TerminalNodeData
+  title: string
   /** The colour filter leaves this window out. */
   dimmed: boolean
-  data: TerminalNodeData
 }
 
-export interface SpaceCardAgent extends SpaceCardWindow {
-  title: string
-  provider: NonNullable<FarTile['provider']>
-}
-
-/** One Space drawn as a district: its name over the floor plan of its windows. */
+/** One Space as one card: its name, the agents at work in it, and what else lies there. */
 export interface SpaceCard {
   id: string
   name: string
   labelColor: LabelColor | null
   /** In canvas coordinates. */
   rect: WorkspaceSpaceRect
-  /** Someone in it needs you. */
-  waiting: boolean
+  /** What matters most among its agents: someone needs you, something failed, or work goes on. */
+  state: WindowSignal | 'idle'
   /** Everyone who needs you first, then failures, then work, then the rest; each in reading order. */
-  agents: SpaceCardAgent[]
+  agents: SpaceCardWindow[]
   /** The windows that are not agents, in reading order. */
   windows: SpaceCardWindow[]
-  /** The same windows by kind, most frequent kind first. */
+  /** Those of them whose last output may come down to a word: "exit 2". */
+  terminals: SpaceCardWindow[]
+  /** The same windows by kind, on every card in the same order. */
   counts: { kind: WorkspaceNodeKind; count: number }[]
+  /** Its tasks; `toReview` of the open ones are finished by an agent and wait for your look. */
+  tasks: { done: number; open: number; toReview: number }
 }
 
-function agentRank(data: TerminalNodeData): number {
-  const signal = resolveWindowSignal(data)
-  return signal === null ? 3 : ['waiting', 'failed', 'working'].indexOf(signal)
+const KIND_ORDER: readonly WorkspaceNodeKind[] = [
+  'task',
+  'terminal',
+  'note',
+  'document',
+  'website',
+  'image',
+  'folder',
+  'role',
+  'plugin',
+  'agent',
+]
+
+const SIGNAL_ORDER: readonly (WindowSignal | null)[] = ['waiting', 'failed', 'working', null]
+
+const agentRank = ({ data }: SpaceCardWindow): number =>
+  SIGNAL_ORDER.indexOf(resolveWindowSignal(data))
+
+function countKinds(windows: readonly SpaceCardWindow[]): SpaceCard['counts'] {
+  return KIND_ORDER.flatMap(kind => {
+    const count = windows.filter(({ data }) => data.kind === kind).length
+    return count > 0 ? [{ kind, count }] : []
+  })
 }
 
-/** As a far tile reads it (buildFarTiles). */
-function isFilteredOut(node: Node<TerminalNodeData>): boolean {
-  return node.className?.split(/\s+/).includes('cove-node--filtered-out') === true
+function countTasks(windows: readonly SpaceCardWindow[]): SpaceCard['tasks'] {
+  const statuses = windows.flatMap(({ data }) => (data.task ? [data.task.status] : []))
+  const done = statuses.filter(status => status === 'done').length
+  const toReview = statuses.filter(status => status === 'ai_done').length
+  return { done, open: statuses.length - done, toReview }
 }
 
-interface Bounds {
-  left: number
-  top: number
-  right: number
-  bottom: number
+/** What a card writes beside the icon of a kind. */
+interface CountWords {
+  text: string
+  /** Of these, how many wait for your look; a card writes them apart. */
+  toReview: number
 }
 
-/** The most a window grows on each side: arranged windows stand this far from their shared middle. */
-const HALF_GAP = WORKSPACE_ARRANGE_GAP_PX / 2
-const PLAN_INSET = SPACE_NODE_PADDING - HALF_GAP
-
-function boundsOf(node: Node<TerminalNodeData>): Bounds {
-  const { width, height } = getPresentedNodeSize(node.data)
-  const { x, y } = node.position
-  return { left: x, top: y, right: x + width, bottom: y + height }
+/** The kinds of which their number is not what matters. */
+const COUNT_WORDS: Partial<Record<WorkspaceNodeKind, (tasks: SpaceCard['tasks']) => CountWords>> = {
+  task: ({ done, open, toReview }) => ({ text: `${done}/${done + open}`, toReview }),
 }
 
-/**
- * Takes half of the gap on every side, so that neighbours share an edge. The style sheet cuts the
- * same small gap out of every block, which would be lost or uneven if it shrank with the canvas.
- */
-function growToNeighbours(own: Bounds, others: readonly Bounds[]): Bounds {
-  let [left, top, right, bottom] = [HALF_GAP, HALF_GAP, HALF_GAP, HALF_GAP]
-  const half = (gap: number, most: number) => (gap < 0 ? most : Math.min(most, gap / 2))
-  for (const other of others) {
-    if (other === own) {
-      continue
-    }
-    if (other.top < own.bottom && other.bottom > own.top) {
-      left = half(own.left - other.right, left)
-      right = half(other.left - own.right, right)
-    }
-    if (other.left < own.right && other.right > own.left) {
-      top = half(own.top - other.bottom, top)
-      bottom = half(other.top - own.bottom, bottom)
-    }
-  }
-  return {
-    left: own.left - left,
-    top: own.top - top,
-    right: own.right + right,
-    bottom: own.bottom + bottom,
-  }
+/** How many windows there are of a kind, or how far they have come. */
+export function describeCount(
+  { kind, count }: SpaceCard['counts'][number],
+  tasks: SpaceCard['tasks'],
+): CountWords {
+  return COUNT_WORDS[kind]?.(tasks) ?? { text: String(count), toReview: 0 }
 }
 
-const fraction = (value: number) => Math.min(1, Math.max(0, value))
-
-/** A window's place on the plan, which is the Space without what its padding leaves around them. */
-function placeOnPlan(bounds: Bounds, rect: WorkspaceSpaceRect): PlanPlace {
-  const width = Math.max(1, rect.width - 2 * PLAN_INSET)
-  const height = Math.max(1, rect.height - 2 * PLAN_INSET)
-  const left = fraction((bounds.left - rect.x - PLAN_INSET) / width)
-  const top = fraction((bounds.top - rect.y - PLAN_INSET) / height)
-  return {
-    left,
-    top,
-    width: fraction((bounds.right - rect.x - PLAN_INSET) / width) - left,
-    height: fraction((bounds.bottom - rect.y - PLAN_INSET) / height) - top,
-  }
+/** What agents signal and how many of them, in the order of the rows: "2 wait, 1 works". */
+export function countSignals(
+  agents: readonly SpaceCardWindow[],
+): { signal: WindowSignal; count: number }[] {
+  return SIGNAL_ORDER.flatMap(signal => {
+    const count = agents.filter(({ data }) => resolveWindowSignal(data) === signal).length
+    return signal !== null && count > 0 ? [{ signal, count }] : []
+  })
 }
 
 /** Only the outermost Spaces are cards; what their child Spaces hold is listed with them. */
@@ -138,41 +118,30 @@ export function buildSpaceCards(
   return spaceVisuals
     .filter(space => space.parentSpaceId === null || !drawnIds.has(space.parentSpaceId))
     .map(space => {
-      const rect = framePreview?.get(space.id) ?? space.rect
       const ownedIds = collectSpaceNodeIds(space.id, [...spaces])
       const owned = nodes
         .filter(node => ownedIds.has(node.id) && !node.hidden)
         .sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x)
-      const bounds = owned.map(boundsOf)
-      const agents: SpaceCardAgent[] = []
+      const agents: SpaceCardWindow[] = []
       const windows: SpaceCardWindow[] = []
-      const counts = new Map<WorkspaceNodeKind, number>()
-      owned.forEach((node, index) => {
-        const window: SpaceCardWindow = {
-          id: node.id,
-          place: placeOnPlan(growToNeighbours(bounds[index]!, bounds), rect),
-          dimmed: isFilteredOut(node),
-          data: node.data,
-        }
-        const provider = resolveAgentPresentationProvider(node.data)
-        if (provider) {
-          agents.push({ ...window, title: agentTileTitle(nodes, node, provider, words), provider })
-        } else {
-          windows.push(window)
-          counts.set(node.data.kind, (counts.get(node.data.kind) ?? 0) + 1)
-        }
-      })
+      for (const node of owned) {
+        const { id, data } = node
+        const kin = resolveAgentPresentationProvider(data) ? agents : windows
+        const title = windowTileTitle(nodes, node, words)
+        kin.push({ id, data, title, dimmed: isFilteredOut(node) })
+      }
+      agents.sort((a, b) => agentRank(a) - agentRank(b))
       return {
         id: space.id,
         name: space.name,
         labelColor: space.labelColor,
-        rect,
-        waiting: agents.some(agent => resolveWindowSignal(agent.data) === 'waiting'),
-        agents: agents.sort((a, b) => agentRank(a.data) - agentRank(b.data)),
+        rect: framePreview?.get(space.id) ?? space.rect,
+        state: (agents[0] && resolveWindowSignal(agents[0].data)) ?? 'idle',
+        agents,
         windows,
-        counts: [...counts]
-          .map(([kind, count]) => ({ kind, count }))
-          .sort((a, b) => b.count - a.count),
+        terminals: windows.filter(({ data }) => resolveWindowKindFamily(data) === 'shell'),
+        counts: countKinds(windows),
+        tasks: countTasks([...windows, ...agents]),
       }
     })
 }

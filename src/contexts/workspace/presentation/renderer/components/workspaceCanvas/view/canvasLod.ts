@@ -24,26 +24,22 @@ export function resolveCanvasLod(zoom: number, previous: CanvasLod, enabled = tr
 
 /**
  * What an expanded window is drawn as. Up close it is the window itself. Too small to read, it is
- * a glance card of the same size whose text keeps its screen size. Further out a tile holds only
- * icon, title and status, and from far away each Space is one card that stands for its windows.
+ * a glance card of the same size whose text keeps its screen size. From far away each Space is one
+ * card that stands for its windows, and a card outside of them holds only its head.
  */
-export type WindowLod = 'live' | 'glance' | 'tile' | 'space'
+export type WindowLod = 'live' | 'glance' | 'space'
 export const WINDOW_LOD_ATTRIBUTE = 'data-cove-window-lod'
 export const GLANCE_ENTER_ZOOM = 0.55
 export const GLANCE_EXIT_ZOOM = 0.6
-/** A whole project on a laptop is often just under 25%: its cards still have room for a few lines. */
-export const TILE_ENTER_ZOOM = 0.22
-export const TILE_EXIT_ZOOM = 0.24
 export const SPACE_CARD_ENTER_ZOOM = 0.2
 export const SPACE_CARD_EXIT_ZOOM = 0.22
 /** Opening a Space card goes at least this close, so that its windows take the card's place. */
 export const SPACE_CARD_LEAVE_ZOOM = 0.23
 const WINDOW_LADDER: readonly { lod: WindowLod; enter: number; exit: number }[] = [
   { lod: 'space', enter: SPACE_CARD_ENTER_ZOOM, exit: SPACE_CARD_EXIT_ZOOM },
-  { lod: 'tile', enter: TILE_ENTER_ZOOM, exit: TILE_EXIT_ZOOM },
   { lod: 'glance', enter: GLANCE_ENTER_ZOOM, exit: GLANCE_EXIT_ZOOM },
 ]
-const WINDOW_RANK: Record<WindowLod, number> = { space: 0, tile: 1, glance: 2, live: 3 }
+const WINDOW_RANK: Record<WindowLod, number> = { space: 0, glance: 1, live: 2 }
 
 /** The setting that turns cards off keeps every window live. */
 export function resolveWindowLod(zoom: number, previous: WindowLod, enabled = true): WindowLod {

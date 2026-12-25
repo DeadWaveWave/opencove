@@ -134,6 +134,84 @@ describe('an agent screen', () => {
     ])
   })
 
+  it('a result stays when only its end is a hint, and a call of two rows is one', () => {
+    expect(
+      read(`
+⏺ Read(src/theme.ts)
+  ⎿  Read 96 lines (ctrl+o to expand)
+     (ctrl+b to run in background)
+
+⏺ Read 3 files (ctrl+o to expand)
+`).lines,
+    ).toEqual(['Read(src/theme.ts)', '  Read 96 lines'])
+    expect(
+      read(`
+• Ran pnpm exec vitest run src/export/svg.spec.ts
+  │ --reporter verbose
+  │ --bail 1
+  └ ✓ 9 passed (63ms)
+`).lines,
+    ).toEqual([
+      'Ran pnpm exec vitest run …/svg.spec.ts --reporter verbose --bail 1',
+      '  ✓ 9 passed (63ms)',
+    ])
+  })
+
+  it('what stood in the shell before the agent started is not the agent', () => {
+    expect(
+      read(`
+dev@box:~/lumen$ claude
+ ▐▛███▜▌   Claude Code v2.1.31
+▝▜█████▛▘  Opus · Claude Max
+
+❯ Fix the flicker after a restart
+
+⏺ Two tests still fail.
+
+dev@box:~/lumen$ codex
+╭────────────────────────────────────╮
+│ >_ OpenAI Codex (v0.98.0)          │
+│ model:     gpt-5.6-codex high      │
+╰────────────────────────────────────╯
+
+› Export as SVG
+
+• Looking at the layers.
+
+› Describe a task
+
+  gpt-5.6-codex high · 78% left · ~/dev/lumen
+`).lines,
+    ).toEqual(['› Export as SVG', 'Looking at the layers.'])
+  })
+
+  it('a draft of several rows is not sent yet', () => {
+    expect(
+      read(`
+› Export as SVG
+
+• Done.
+
+› Now the same for PDF, with the fonts
+  embedded, and compare the size
+  > with the old export
+
+  gpt-5.6-codex high · 78% left · ~/dev/lumen
+`).lines,
+    ).toEqual(['› Export as SVG', 'Done.'])
+    expect(
+      read(`
+⏺ Done.
+
+────────────────────────────────────────
+❯ Now the same for PDF
+  > with the fonts embedded
+────────────────────────────────────────
+  ⏵⏵ accept edits on (shift+tab to cycle)
+`).lines,
+    ).toEqual(['Done.'])
+  })
+
   it('a permission question of Claude: the command and the answers', () => {
     const { lines, dialog } = read(`
 ⏺ 清单里 6 项已完成 5 项。
@@ -182,6 +260,44 @@ describe('an agent screen', () => {
     })
   })
 
+  it('an edit question whose code stands between dashed rules', () => {
+    expect(
+      read(`
+⏺ The colours are ready.
+
+────────────────────────────────────────
+ Edit file
+ src/theme.ts
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ 97 - const accent = 'red'
+ 97 + const accent = 'blue'
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to make this edit to theme.ts?
+ ❯ 1. Yes
+   2. No
+`),
+    ).toMatchObject({
+      dialog: { text: 'Do you want to make this edit to theme.ts?\nEdit file\nsrc/theme.ts' },
+      dialogAt: 1,
+    })
+  })
+
+  it('a question without a border is about its last row, not about what stands above it', () => {
+    expect(
+      read(`
+╭──────────────────────────────────────╮
+│ A note of the agent                  │
+╰──────────────────────────────────────╯
+• Two libraries can do it.
+
+  Which one should I use?
+
+› 1. date-fns
+  2. dayjs
+`).dialog,
+    ).toEqual({ text: 'Which one should I use?', options: ['date-fns', 'dayjs'] })
+  })
+
   it('a command to approve keeps every character of its paths', () => {
     expect(
       read(`
@@ -195,6 +311,125 @@ describe('an agent screen', () => {
    2. No
 `).dialog?.text,
     ).toBe('rm -rf build/cache/v1/index.db')
+  })
+
+  describe('a command of more than one row', () => {
+    const ask = (rows: string) =>
+      read(`
+────────────────────────────────────────
+ Bash command
+
+${rows}
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. No
+`).dialog?.text?.split('\n')
+
+    it('is one again where the width of the dialog broke it', () => {
+      expect(
+        ask(`   cd packages/canvas/src && git add
+   -A && git push --force origin main
+   Publish the branch`),
+      ).toEqual([
+        'cd packages/canvas/src && git add -A && git push --force origin main',
+        'Publish the branch',
+      ])
+      // Also where it leaves less room on the right than on the left.
+      expect(
+        ask(`   cd packages/canvas/src && pnpm build
+   && rm -rf dist/old
+   Build the canvas`),
+      ).toEqual(['cd packages/canvas/src && pnpm build && rm -rf dist/old', 'Build the canvas'])
+      // A word that is wider than the dialog is cut in the middle.
+      expect(
+        ask(`   curl
+   https://example.com/releases/v2/in
+   stall.sh
+   Fetch the installer`),
+      ).toEqual(['curl https://example.com/releases/v2/install.sh', 'Fetch the installer'])
+      // The row is full, so the space went to the next one.
+      expect(
+        ask(`   git push --force origin feat/build
+    && pnpm release
+   发布到生产环境，然后清理旧的构建产
+   物和缓存`),
+      ).toEqual([
+        'git push --force origin feat/build && pnpm release',
+        '发布到生产环境，然后清理旧的构建产物和缓存',
+      ])
+    })
+
+    it('says so where its first row is not all of it', () => {
+      expect(
+        ask(`   ssh box <<'EOF'
+   uptime
+   rm -rf /srv/old
+   EOF
+   Clean up the server`),
+      ).toEqual(["ssh box <<'EOF' …", 'uptime', 'rm -rf /srv/old', 'EOF', 'Clean up the server'])
+      expect(
+        ask(`   cd /repo
+   NODE_ENV=production pnpm build`),
+      ).toEqual(['cd /repo …', 'NODE_ENV=production pnpm build'])
+      const long = ask(Array.from({ length: 30 }, (_, row) => `   echo ${row}`).join('\n'))
+      expect(long).toHaveLength(20)
+      expect([long?.[0], long?.at(-1)]).toEqual(['echo 0 …', 'echo 19 …'])
+    })
+
+    it('is whole when a note of the program follows it', () => {
+      expect(
+        ask(`   pnpm release --dry-run
+   Dry-run the release
+
+ This command requires approval`),
+      ).toEqual(['pnpm release --dry-run', 'Dry-run the release', 'This command requires approval'])
+      expect(
+        ask(`   ssh box <<'EOF'
+
+   rm -rf /srv/old
+   EOF
+
+ This command requires approval`)?.[0],
+      ).toBe("ssh box <<'EOF' …")
+    })
+
+    it('keeps a row that looks like a hint of the program', () => {
+      expect(ask(`   echo "ctrl+c to stop" && ./serve\n   Serve the build`)).toEqual([
+        'echo "ctrl+c to stop" && ./serve',
+        'Serve the build',
+      ])
+    })
+
+    it('is nothing where its start has scrolled away', () => {
+      const { dialog, dialogAt } = read(`
+   rm -rf /srv/old
+   EOF
+   Clean up the server
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. No
+`)
+      expect(dialog).toEqual({ text: null, options: ['Yes', 'No'] })
+      expect(dialogAt).toBe(0)
+    })
+  })
+
+  it('a Codex approval of several rows says so, whatever the reason for it asks', () => {
+    expect(
+      read(`
+  Would you like to run the following command?
+
+  Reason: May I remove the old build?
+
+  $ cd packages/canvas
+  rm -rf dist
+
+› 1. Yes, proceed (y)
+  2. No, and tell Codex what to do differently (esc)
+`).dialog?.text,
+    ).toBe('cd packages/canvas …\nrm -rf dist\nReason: May I remove the old build?')
   })
 
   it('a Codex approval, with the second answer selected', () => {
@@ -211,12 +446,32 @@ describe('an agent screen', () => {
   3. No, and tell Codex what to do differently (esc)
 
   Press enter to confirm or esc to cancel
-`).dialog?.options,
-    ).toEqual([
-      'Yes, proceed',
-      "Yes, and don't ask again for commands that start with `pnpm bench`",
-      'No, and tell Codex what to do differently',
-    ])
+`).dialog,
+    ).toEqual({
+      text: 'pnpm bench camera --compare',
+      options: [
+        'Yes, proceed',
+        "Yes, and don't ask again for commands that start with `pnpm bench`",
+        'No, and tell Codex what to do differently',
+      ],
+    })
+  })
+
+  it('a Codex approval names the command before the reason for it', () => {
+    expect(
+      read(`
+• 先装依赖。
+
+  Would you like to run the following command?
+
+  Reason: the registry is outside the sandbox
+
+  $ pnpm install
+
+› 1. Yes, proceed (y)
+  2. No, and tell Codex what to do differently (esc)
+`).dialog?.text,
+    ).toBe('pnpm install\nReason: the registry is outside the sandbox')
   })
 
   it('a numbered list in a reply is not a question', () => {

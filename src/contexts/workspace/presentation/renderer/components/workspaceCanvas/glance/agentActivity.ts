@@ -1,4 +1,5 @@
 import { SHORTENED_PATH, type TerminalScreenText } from '../../terminalNode/terminalScreenText'
+import { readActionResult } from './actionResult'
 
 /** One of the steps an agent set itself, in its own words. */
 export interface AgentPlanStep {
@@ -14,6 +15,8 @@ export interface AgentAction {
   text: string
   /** Lines an edit added and removed. */
   change: { added: number; removed: number } | null
+  /** What came out of it, "19 passed" or "96 lines"; null while it runs and where nothing says so. */
+  result: string | null
 }
 
 /** What an agent's screen says it is doing, without the shape it is printed in. */
@@ -79,7 +82,9 @@ const RAN =
 const CHANGED_FILES = /^(?:edited|added|deleted|created) (\S.*?) \(?\+(\d+) [-−](\d+)\)?$/iu
 const CHANGED_FILE = /^(\S+) \(?\+\d+ [-−]\d+\)?$/u
 const EXPLORED = /^explor(?:ed|ing)$/iu
-const SEARCHED_WEB = /^searched (?:the web for )?["“]?(\S.*?)["”]?$/iu
+/** With its pattern in quotes, or with a count of results below. Else it is a sentence. */
+const SEARCHED = /^searched( the web)?(?: for)? (?:["“]([^"”]+)["”]|(\S.*))$/iu
+const FOUND_RESULTS = /^(?:found )?\d+ results?\b/iu
 
 const CJK = /[\u2e80-\u9fff\uac00-\ud7a3\uf900-\ufaff]/u
 const CJK_MARK = /[\u3000-\u303f\uff00-\uffef]/u
@@ -125,7 +130,11 @@ function webWords(text: string): string {
   return host ? host[1] : quoted(text)
 }
 
-const openBrackets = (text: string): number => text.split('(').length - text.split(')').length
+/** A bracket in quotes is what the call looks for. */
+function openBrackets(text: string): number {
+  const bare = text.replace(/"(?:\\.|[^"\\])*"|'[^']*'/gu, '')
+  return bare.split('(').length - bare.split(')').length
+}
 
 /** A block starts at the edge of the screen; what belongs to it is indented. */
 interface Block {
@@ -146,8 +155,9 @@ function readChange(rows: readonly string[]): AgentAction['change'] {
 
 function readCall({ head, rows }: Block): AgentAction | null {
   let call = head
+  let row = 0
   // A long argument is wrapped onto rows that look like the output below it.
-  for (let row = 0; openBrackets(call) > 0 && row < Math.min(rows.length, MAX_WRAPPED_ROWS); ) {
+  while (openBrackets(call) > 0 && row < Math.min(rows.length, MAX_WRAPPED_ROWS)) {
     call = `${call} ${rows[row]}`
     row += 1
   }
@@ -157,28 +167,34 @@ function readCall({ head, rows }: Block): AgentAction | null {
   }
   const [, name = '', argument = ''] = match
   const kind = CALL_KINDS[name.toLowerCase().replaceAll(/[ _-]/gu, '')]
+  const result = readActionResult(rows.slice(row))
   switch (kind) {
     case 'run':
-      return { kind, text: commandWords(argument), change: null }
+      return { kind, text: commandWords(argument), change: null, result }
     case 'edit':
-      return { kind, text: fileName(argument), change: readChange(rows) }
+      return { kind, text: fileName(argument), change: readChange(rows), result: null }
     case 'read':
-      return { kind, text: fileName(argument), change: null }
+      return { kind, text: fileName(argument), change: null, result }
     case 'search':
-      return { kind, text: quoted(argument), change: null }
+      return { kind, text: quoted(argument), change: null, result }
     case 'web':
-      return { kind, text: webWords(argument), change: null }
+      return { kind, text: webWords(argument), change: null, result }
     case 'delegate':
-      return { kind, text: argument, change: null }
+      return { kind, text: argument, change: null, result }
     default:
-      return { kind: 'tool', text: name.replace(/ \(MCP\)$/u, ''), change: null }
+      return { kind: 'tool', text: name.replace(/ \(MCP\)$/u, ''), change: null, result }
   }
 }
 
 function readReport({ head, rows }: Block): AgentAction | null {
-  const ran = /[.。!！]$/u.test(head) ? null : RAN.exec(head)
+  const ran = /[.。!！:：]$/u.test(head) ? null : RAN.exec(head)
   if (ran) {
-    return { kind: 'run', text: commandWords(ran[1]), change: null }
+    return {
+      kind: 'run',
+      text: commandWords(ran[1]),
+      change: null,
+      result: readActionResult(rows),
+    }
   }
   const changed = CHANGED_FILES.exec(head)
   if (changed) {
@@ -187,6 +203,7 @@ function readReport({ head, rows }: Block): AgentAction | null {
       kind: 'edit',
       text: (/^\d+ files$/iu.test(changed[1]) ? files : [changed[1]]).map(fileName).join(', '),
       change: { added: Number(changed[2]), removed: Number(changed[3]) },
+      result: null,
     }
   }
   if (EXPLORED.test(head)) {
@@ -196,11 +213,13 @@ function readReport({ head, rows }: Block): AgentAction | null {
           kind: step[1].toLowerCase() === 'search' ? 'search' : 'read',
           text: step[2],
           change: null,
+          result: null,
         }
       : null
   }
-  const searched = rows.length === 0 ? null : SEARCHED_WEB.exec(head)
-  return searched ? { kind: 'web', text: webWords(searched[1]), change: null } : null
+  const [, web, pattern, words] = SEARCHED.exec(head) ?? []
+  const text = pattern ?? (rows.some(row => FOUND_RESULTS.test(row)) ? words : undefined)
+  return text ? { kind: web ? 'web' : 'search', text, change: null, result: null } : null
 }
 
 /** A paragraph and the items of a list under it, each back on one line. */
@@ -266,8 +285,9 @@ function takePlan(lines: readonly string[]): {
       lines.slice(start, index).some(line => /[☒☑]/u.test(line)) ||
       PLAN_HEADING.test(rest.at(-1) ?? '')
     ) {
-      // A list that begins on the first line may have begun above it: its steps cannot be counted.
-      plan = start === 0 ? null : toPlan(rows)
+      // Without a line that it belongs to, the list may have begun above the screen: its steps
+      // cannot be counted.
+      plan = lines.slice(0, start).every(line => /^\s/u.test(line)) ? null : toPlan(rows)
       planAt = rest.length
     } else {
       rest.push(...lines.slice(start, index))
@@ -276,36 +296,17 @@ function takePlan(lines: readonly string[]): {
   return { plan, planAt, rest }
 }
 
-/** The lines above the question an agent's screen ends with. */
-function cutDialog({ lines, dialog }: Pick<TerminalScreenText, 'lines' | 'dialog'>) {
-  if (!dialog) {
-    return lines
-  }
-  const plain = lines.map(line => line.trim().replace(/^\$\s+/u, ''))
-  const starts = [
-    lines.findLastIndex(line => /^\s*(?:[❯›>→]\s*)?1[.)]\s/u.test(line)),
-    ...(dialog.text ?? '').split('\n').map(line => plain.lastIndexOf(line)),
-  ].filter(at => at >= 0)
-  let end = Math.min(lines.length, ...starts)
-  while (
-    end > 0 &&
-    /^\s/u.test(lines[end - 1]) &&
-    /\?$|\b(?:command|file)$/iu.test(plain[end - 1])
-  ) {
-    end -= 1
-  }
-  return lines.slice(0, end)
-}
-
 /**
  * Reads what an agent is doing from the lines of its screen (`summarizeTerminalScreen`): its plan,
  * the tools it called and what it wrote. Claude Code prints calls as `Bash(pnpm test)`, Codex
  * reports them as `Ran pnpm test`. What fits neither shape is left out rather than guessed.
  */
-export function readAgentActivity(
-  screen: Pick<TerminalScreenText, 'lines' | 'dialog'>,
-): AgentActivity {
-  const { plan, planAt, rest } = takePlan(cutDialog(screen))
+export function readAgentActivity({
+  lines,
+  dialogAt,
+}: Pick<TerminalScreenText, 'lines' | 'dialogAt'>): AgentActivity {
+  // What stands in a question is not something the agent did or said.
+  const { plan, planAt, rest } = takePlan(lines.slice(0, dialogAt))
   let isPlanCurrent = true
   const actions: AgentAction[] = []
   let said: string[] = []

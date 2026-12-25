@@ -22,6 +22,8 @@ function read(screen: string): AgentActivity {
 
 const texts = (activity: AgentActivity) =>
   activity.actions.map(action => `${action.kind} ${action.text}`)
+const results = (screen: string) =>
+  read(screen).actions.map(({ text, result }) => `${text}: ${result}`)
 
 describe('the screen of Claude Code', () => {
   it('has a plan, the calls it made and what it said', () => {
@@ -55,8 +57,8 @@ describe('the screen of Claude Code', () => {
       { state: 'open', text: '在 0.5 倍缩放下复测' },
     ])
     expect(activity.actions).toEqual([
-      { kind: 'run', text: 'pnpm test handoff', change: null },
-      { kind: 'edit', text: 'handoff.ts', change: { added: 3, removed: 1 } },
+      { kind: 'run', text: 'pnpm test handoff', change: null, result: '18 passed' },
+      { kind: 'edit', text: 'handoff.ts', change: { added: 3, removed: 1 }, result: null },
     ])
     expect(activity.said).toEqual([
       '原因找到了：placeholder 在首帧提交前就被移除，中间有一帧是空的。',
@@ -114,6 +116,79 @@ describe('the screen of Claude Code', () => {
     ).toEqual(['run git diff main...feat/vector-export --stat -- src/export src/canvas'])
   })
 
+  it('knows a call also by a bracket that only stands in its pattern', () => {
+    const activity = read(`
+⏺ Search(pattern: "useEffect\\(", path: "src/terminal")
+  ⎿  Found 3 files
+
+⏺ Bash(grep -rn "useEffect(" src)
+  ⎿  src/a.ts:4:  useEffect(() => {
+`)
+    expect(texts(activity)).toEqual(['run grep -rn "useEffect(" src', 'search useEffect\\('])
+    expect(activity.said).toEqual([])
+  })
+
+  it('says what came out of each call, from the first rows under it', () => {
+    expect(
+      results(`
+⏺ Read(src/terminal/handoff.ts)
+  ⎿  Read 96 lines (ctrl+o to expand)
+
+⏺ Search(pattern: "placeholder", path: "src/terminal")
+  ⎿  Found 3 files (ctrl+o to expand)
+
+⏺ Bash(pnpm lint)
+  ⎿  (No output)
+
+⏺ Bash(pnpm test handoff --run)
+  ⎿  Error: Exit code 1
+     ✗ tests/terminal/handoff.spec.ts
+     … +40 lines (ctrl+o to expand)
+
+⏺ Bash(git diff main...feat/vector-export --stat -- src/export
+      src/canvas)
+  ⎿  8 files changed
+
+⏺ Task(Find every caller of restore)
+  ⎿  Done (12 tool uses · 34.5k tokens · 1m 2s)
+
+⏺ Bash(pnpm exec vitest run)
+  ⎿  Running…
+`),
+    ).toEqual([
+      'pnpm exec vitest run: null',
+      'Find every caller of restore: 12 tool uses',
+      'git diff main...feat/vector-export --stat -- src/export src/canvas: 8 files',
+      'pnpm test handoff --run: exit 1',
+      'pnpm lint: null',
+      'placeholder: 3 files',
+    ])
+  })
+
+  it('a call that runs again has no result yet, whatever it said before', () => {
+    expect(
+      results(`
+⏺ Bash(pnpm test)
+  ⎿  ✓ 18 passed (129ms)
+
+⏺ Bash(pnpm test)
+  ⎿  Running…
+`),
+    ).toEqual(['pnpm test: null'])
+  })
+
+  it('an output that goes on out of sight has no result', () => {
+    expect(
+      results(`
+⏺ Bash(pnpm test)
+  ⎿
+      RUN  v3.2.4 /repo
+
+     … +12 lines (ctrl+o to expand)
+`),
+    ).toEqual(['pnpm test: null'])
+  })
+
   it('a list belongs to the answer above it', () => {
     expect(
       read(`
@@ -157,6 +232,21 @@ describe('the screen of Claude Code', () => {
 `)
     expect(activity.said).toEqual(['清单里 6 项已完成 5 项。剩下的 dry-run 不会上传。'])
     expect(activity.actions).toEqual([])
+    const wrapped = read(`
+⏺ The branch is ready.
+
+────────────────────────────────────────
+ Bash command
+
+   cd packages/canvas/src && git add
+   -A && git push --force origin main
+   Publish the branch
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. No
+`)
+    expect(wrapped.said).toEqual(['The branch is ready.'])
   })
 })
 
@@ -189,11 +279,50 @@ describe('the screen of Codex', () => {
 `)
     expect(activity.plan?.map(step => step.state)).toEqual(['done', 'done', 'current', 'open'])
     expect(activity.actions).toEqual([
-      { kind: 'run', text: 'pnpm bench export --layers 10000', change: null },
-      { kind: 'edit', text: 'svg.ts', change: { added: 4, removed: 0 } },
-      { kind: 'search', text: 'deltaMode', change: null },
+      { kind: 'run', text: 'pnpm bench export --layers 10000', change: null, result: '1.42s' },
+      { kind: 'edit', text: 'svg.ts', change: { added: 4, removed: 0 }, result: null },
+      { kind: 'search', text: 'deltaMode', change: null, result: null },
     ])
     expect(activity.said).toEqual(['1.42 秒，达标。内存峰值偏高，改成流式写出。'])
+  })
+
+  it('says what came out of each command, also under one that takes two rows', () => {
+    const screen = `
+• Ran git status --short
+  └ (no output)
+
+• Ran pnpm test export
+  └ ✓ 9 passed (63ms)
+
+• Ran cd packages/canvas && pnpm exec vitest run src/export/svg.spec.ts
+  │ --reporter verbose
+  └  Test Files  1 passed (1)
+          Tests  9 passed (9)
+    … +4 lines
+
+• Searched the web for svg text layout
+`
+    expect(results(screen)).toEqual([
+      'pnpm exec vitest run …/svg.spec.ts --reporter verbose: 9 passed',
+      'pnpm test export: 9 passed',
+      'git status --short: null',
+    ])
+    expect(read(screen).said).not.toContain('--reporter verbose')
+  })
+
+  it('knows a search by its quotes or by its results', () => {
+    expect(
+      texts(
+        read(`
+• Searched the web for "svg text layout"
+
+• Searched for "deltaMode"
+
+• Searched the web for wheel events
+  └ 12 results
+`),
+      ),
+    ).toEqual(['web wheel events', 'search deltaMode', 'web svg text layout'])
   })
 
   it('names the files of a larger edit', () => {
@@ -231,6 +360,18 @@ describe('what an agent screen does not say', () => {
     ).toBeNull()
   })
 
+  it('nor one whose first row is the rest of a step', () => {
+    expect(
+      read(`
+       before the handoff is done
+     ☒ 首帧提交后再移除 placeholder
+     ☐ 补一条恢复回归测试
+
+⏺ Read(src/a.ts)
+`).plan,
+    ).toBeNull()
+  })
+
   it('a plan for an earlier message is over', () => {
     expect(
       read(`
@@ -254,6 +395,17 @@ describe('what an agent screen does not say', () => {
     expect(actions).toEqual([])
     expect(said).toEqual(['Ran the tests again, they pass.'])
     expect(
+      read(`
+• Running lint and typecheck before the commit:
+`).actions,
+    ).toEqual([])
+    const search = read(`
+• Searched the codebase for other callers of restore and found
+  none that wait for the first frame.
+`)
+    expect(search.actions).toEqual([])
+    expect(search.said).toHaveLength(1)
+    expect(
       isActivityKnown(
         read(`
 PID    COMMAND      CPU
@@ -267,13 +419,13 @@ PID    COMMAND      CPU
 describe('what has scrolled off the screen', () => {
   const before: AgentActivity = {
     plan: [{ state: 'current', text: 'One' }],
-    actions: [{ kind: 'read', text: 'a.ts', change: null }],
+    actions: [{ kind: 'read', text: 'a.ts', change: null, result: '96 lines' }],
     said: ['Looking.'],
     asked: 'Fix it',
   }
   const next: AgentActivity = {
     plan: null,
-    actions: [{ kind: 'run', text: 'pnpm test', change: null }],
+    actions: [{ kind: 'run', text: 'pnpm test', change: null, result: null }],
     said: [],
     asked: null,
   }

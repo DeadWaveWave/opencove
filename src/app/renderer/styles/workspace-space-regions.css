@@ -27,11 +27,11 @@
     var(--cove-space-ink) calc(15% + 9% * var(--cove-space-afar)),
     transparent
   );
+  /* It ends as the ground of the card the Space becomes. */
   --cove-space-plate-fill: color-mix(
     in srgb,
-    var(--cove-label-color, var(--cove-text-faint))
-      calc((3% + 3% * var(--cove-space-afar)) * (1 + 0.6 * var(--cove-card-daylight))),
-    var(--cove-app-background)
+    var(--cove-label-color, var(--cove-text-faint)) calc(4% + 3% * var(--cove-space-afar)),
+    var(--cove-glance-well)
   );
   --cove-space-edge: color-mix(
     in srgb,

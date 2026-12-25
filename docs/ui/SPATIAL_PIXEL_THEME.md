@@ -135,9 +135,10 @@ dither), so the same picture works from one window to a hundred.
   state and never of the window kind. Working is cyan and spreads wide with waves travelling
   outwards, and from afar breathes as a whole; waiting for you is amber, the strongest and always
   still; failed is red; a finished run leaves a pale rim that fades over 20s. Idle and standby
-  windows cast no light. Reach is in screen px and from 60% down no longer shrinks (230 for work, 170
-  for the rest), so state stays readable in the far view, and many working windows share the water:
-  each reaches `1/√(1 + 0.12(n − 1))` as far.
+  windows cast no light. Reach is in screen px and from 60% down no longer shrinks (170 for work, 130
+  for the rest), and there the light is half as strong (`CARDS_SPEAK`): the cards say what they do, the
+  water only answers them. Many working windows share the water: each reaches
+  `1/√(1 + 0.12(n − 1))` as far.
 - Light belongs to the Space from afar (`wallPlates.ts`): its source grows from the window to the
   outermost Space's plate on the same ramp that makes the plate solid (`plateStrength`, equal to
   `--cove-space-plate`), all the way round and brightest beside the window. Below 36% a Space shows

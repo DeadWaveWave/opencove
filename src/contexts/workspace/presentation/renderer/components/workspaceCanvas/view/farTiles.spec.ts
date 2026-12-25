@@ -114,6 +114,28 @@ describe('far view tiles', () => {
     ])
   })
 
+  it('gives a task the window of its agent, while there is one', () => {
+    const task = (id: string, linkedAgentNodeId: string | null) =>
+      node(id, 'task', { task: { linkedAgentNodeId } as TerminalNodeData['task'] })
+    const agent = node('agent', 'agent', {
+      agent: { provider: 'codex', taskId: 'linked' } as TerminalNodeData['agent'],
+    })
+    const tiles = buildFarTiles(
+      [task('linked', 'agent'), task('orphan', 'gone'), task('free', null), task('odd', 'free')],
+      words,
+    )
+    expect(tiles.map(tile => tile.linkedAgent)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ])
+    const [linked, itself] = buildFarTiles([task('linked', 'agent'), agent], words)
+    // The same object until the agent changes, so the card of the task is not drawn for nothing.
+    expect(linked?.linkedAgent).toBe(agent.data)
+    expect(itself?.linkedAgent).toBeUndefined()
+  })
+
   it('falls back to the measured size when React Flow has not sized the node', () => {
     const [tile] = buildFarTiles(
       [

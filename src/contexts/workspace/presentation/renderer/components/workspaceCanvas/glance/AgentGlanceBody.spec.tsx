@@ -20,6 +20,8 @@ function show(glance: Partial<SessionGlance>, data: Partial<TerminalNodeData> = 
         lines: [],
         isFullScreen: false,
         activity: null,
+        facts: null,
+        stat: null,
         ...glance,
       }}
       fallback={<output>the screen</output>}
@@ -43,8 +45,8 @@ describe('the card of an agent', () => {
         ],
         said: ['The test catches it. Next I run it at half size.'],
         actions: [
-          { kind: 'edit', text: 'handoff.spec.ts', change: { added: 4, removed: 0 } },
-          { kind: 'run', text: 'pnpm test handoff', change: null },
+          { kind: 'edit', text: 'handoff.spec.ts', change: { added: 4, removed: 0 }, result: null },
+          { kind: 'run', text: 'pnpm test handoff', change: null, result: '18 passed' },
         ],
       },
     })
@@ -59,26 +61,8 @@ describe('the card of an agent', () => {
     ])
     expect(texts(root, '.glance-agent__action')).toEqual([
       'handoff.spec.ts +4 −0',
-      'pnpm test handoff',
+      'pnpm test handoff 18 passed',
     ])
-  })
-
-  it('a row needs room for its first word, a file for its whole name', () => {
-    const root = show({
-      activity: {
-        ...NO_ACTIVITY,
-        actions: [
-          { kind: 'read', text: 'app/index.ts', change: null },
-          { kind: 'run', text: 'pnpm test handoff', change: null },
-        ],
-      },
-    })
-    const words = (selector: string) =>
-      [...root.querySelectorAll<HTMLElement>(selector)].map(element =>
-        element.style.getPropertyValue('--agent-first-word'),
-      )
-    expect(words('.glance-agent__action')).toEqual(['12', '4'])
-    expect(words('.glance-agent__actions')).toEqual(['4'])
   })
 
   it('shows the command it waits with, then why, then every choice', () => {

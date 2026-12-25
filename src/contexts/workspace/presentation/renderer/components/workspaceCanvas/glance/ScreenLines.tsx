@@ -1,105 +1,42 @@
-import { useMemo, type CSSProperties, type JSX } from 'react'
+import { useMemo, type JSX } from 'react'
 import { SHORTENED_PATH } from '../../terminalNode/terminalScreenText'
 import type { SessionGlance } from './agentGlance'
-import { keepWordsWhole, longestWordCells, type GlanceLine } from './glanceText'
-import {
-  drawPageTexture,
-  drawScreenTexture,
-  dropSilentEnd,
-  readScreenTone,
-  type ScreenTexture,
-} from './screenTexture'
+import { dropSilentEnd, readScreenTone } from './screenTone'
 
-/** The largest card writes this many of its last lines; every other one only the newest. */
-const WRITTEN_LINES = 3
-/** Any card with room for text has room for a word this long. */
-const ALWAYS_FITS = 12
-
-function Texture({ texture }: { texture: ScreenTexture }): JSX.Element {
-  const { columns, rows, strokes } = texture
-  return (
-    <svg
-      className="glance-card__texture"
-      viewBox={`0 0 ${columns} ${rows}`}
-      preserveAspectRatio="none"
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-      focusable="false"
-      style={{ '--columns': columns, '--rows': rows } as CSSProperties}
-    >
-      {strokes.map(({ tone, age, d }) => (
-        <path key={`${tone} ${age}`} data-tone={tone} data-age={age} d={d} />
-      ))}
-    </svg>
+/** The newest line of a screen, for an agent whose screen tells nothing else. */
+export function NewestLine({
+  lines,
+  isFullScreen,
+}: Pick<SessionGlance, 'lines' | 'isFullScreen'>): JSX.Element | null {
+  const newest = useMemo(
+    () => (isFullScreen ? undefined : dropSilentEnd(lines).at(-1)),
+    [isFullScreen, lines],
   )
-}
-
-/** The start of a document as bars, where its words are too small to read. */
-export function PageOutline({ lines }: { lines: readonly GlanceLine[] }): JSX.Element {
-  const texture = useMemo(() => drawPageTexture(lines), [lines])
-  return (
-    <div className="glance-card__outline">
-      <Texture texture={texture} />
-    </div>
-  )
-}
-
-/**
- * One line in whole words. It breaks at spaces only, and a word that is wider than the card is left
- * out rather than torn.
- */
-function WrittenLine({ line }: { line: string }): JSX.Element {
   // The name of a file says enough; the way to it was shortened already.
-  const words = line.replaceAll(SHORTENED_PATH, '').trim().split(/\s+/u)
-  return (
-    <div data-tone={readScreenTone(line)}>
-      <p>
-        {words.map((word, index) => {
-          const cells = longestWordCells(word)
-          const text = `${index > 0 ? ' ' : ''}${keepWordsWhole(word)}`
-          return cells > ALWAYS_FITS ? (
-            // eslint-disable-next-line react/no-array-index-key
-            <span key={index} style={{ '--cells': cells } as CSSProperties}>
-              {text}
-            </span>
-          ) : (
-            text
-          )
-        })}
-      </p>
-    </div>
+  return newest === undefined ? null : (
+    <p className="glance-card__written">{newest.replaceAll(SHORTENED_PATH, '').trim()}</p>
   )
 }
 
-/**
- * The end of a screen: its newest line in words, and what came before as a texture. A full-screen
- * program is a texture from its top.
- */
-export function ScreenLines({
+/** What a terminal shows, as text: the end of its output, or the top of a full-screen program. */
+export function ScreenText({
   lines,
   isFullScreen,
 }: Pick<SessionGlance, 'lines' | 'isFullScreen'>): JSX.Element | null {
   const shown = useMemo(() => (isFullScreen ? lines : dropSilentEnd(lines)), [isFullScreen, lines])
-  const texture = useMemo(() => drawScreenTexture(shown, { isFullScreen }), [isFullScreen, shown])
   if (shown.length === 0) {
     return null
   }
   return (
-    <div className="glance-card__body">
-      <div className="glance-card__screen" data-full-screen={isFullScreen || undefined}>
-        {isFullScreen
-          ? null
-          : shown
-              .slice(-WRITTEN_LINES)
-              .toReversed()
-              .map((line, index) => (
-                // Lines scroll: the same place shows the next text.
-                // eslint-disable-next-line react/no-array-index-key
-                <WrittenLine key={index} line={line} />
-              ))}
-        <div className="glance-card__past">
-          <Texture texture={texture} />
-        </div>
+    <div className="glance-card__screen" data-full-screen={isFullScreen || undefined}>
+      <div className="glance-card__output">
+        {shown.map((line, index) => (
+          // Lines scroll: the same place shows the next text.
+          // eslint-disable-next-line react/no-array-index-key
+          <p key={index} data-tone={readScreenTone(line)}>
+            {line}
+          </p>
+        ))}
       </div>
     </div>
   )

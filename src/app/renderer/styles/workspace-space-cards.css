@@ -1,8 +1,9 @@
 /*
- * Spaces seen from far away: one plate each, in the Space's own place, over everything it holds. On
- * it stands the Space's name and under that the floor plan of its windows. The plate is the Space at
- * canvas scale; its face is laid out in screen px, so the size on screen of the plate and of every
- * block (container queries) decides how much of it shows.
+ * A Space seen from far away: one quiet card in the Space's own place, over everything it holds. On
+ * one left edge stand its name, its branch, a row for each agent and what else lies in it. The card
+ * is the Space at canvas scale; its face is laid out in screen px, so its size on screen decides how
+ * much of it shows (container queries, never the zoom). Parts leave whole, one by one, and the name
+ * leaves last. Conditions are in em, the small text of the card: larger type asks for more room.
  */
 .canvas-space-cards {
   position: absolute;
@@ -10,22 +11,18 @@
   top: 0;
   left: 0;
   pointer-events: none;
-  animation: canvas-space-cards-in var(--cove-motion-normal) var(--cove-ease-standard);
-}
-
-@keyframes canvas-space-cards-in {
-  from {
-    opacity: 0;
-  }
 }
 
 .canvas-space-cards[data-leaving] {
   opacity: 0;
-  transition: opacity var(--cove-motion-normal) var(--cove-ease-standard);
 }
 
 .canvas-space-card {
-  --canvas-space-card-edge: var(--cove-border-subtle);
+  --space-tint: var(--cove-label-color, var(--cove-text-faint));
+  --space-ground: color-mix(in srgb, var(--space-tint) 7%, var(--cove-glance-well));
+  --space-edge: color-mix(in srgb, var(--space-tint) 34%, transparent);
+  /* The faint text of the app is too faint on a tinted ground. */
+  --space-print: color-mix(in srgb, var(--cove-text-muted) 40%, var(--cove-text-faint));
   position: absolute;
   top: 0;
   left: 0;
@@ -40,20 +37,7 @@
 }
 
 .canvas-space-card:hover {
-  --canvas-space-card-edge: var(--cove-text-faint);
-}
-
-.canvas-space-card[data-waiting] {
-  --canvas-space-card-edge: color-mix(in srgb, var(--cove-status-waiting) 64%, transparent);
-}
-
-.canvas-space-card[data-waiting]:hover {
-  --canvas-space-card-edge: var(--cove-status-waiting);
-}
-
-.canvas-space-card[data-selected],
-.canvas-space-card[data-selected]:hover {
-  --canvas-space-card-edge: var(--cove-focus-ring);
+  --space-edge: color-mix(in srgb, var(--space-tint) 64%, transparent);
 }
 
 .canvas-space-card__face {
@@ -62,256 +46,934 @@
   left: 0;
   width: calc(100% * var(--cove-canvas-zoom));
   height: calc(100% * var(--cove-canvas-zoom));
-  border-radius: var(--cove-radius-sm);
-  background: var(--cove-node-surface);
-  box-shadow: var(--cove-shadow-sm);
-  font-size: var(--cove-font-size-body);
+  font-family: var(--cove-font-ui);
+  font-size: var(--cove-font-size-secondary);
   container: canvas-space-card / size;
   transform: scale(calc(1 / var(--cove-canvas-zoom)));
   transform-origin: top left;
 }
 
-.canvas-space-card__face::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 1px solid var(--canvas-space-card-edge);
-  border-radius: inherit;
-  pointer-events: none;
-  transition: border-color var(--cove-motion-fast) var(--cove-ease-standard);
+.canvas-space-card:hover > .canvas-space-card__face {
+  translate: 0 calc(-2px / var(--cove-canvas-zoom));
 }
 
-.canvas-space-card[data-selected] > .canvas-space-card__face::after {
-  border-width: 2px;
-}
-
-.canvas-space-card__content {
-  --canvas-space-card-pad: var(--cove-spacing-2);
-  --canvas-space-card-line: calc(20px * var(--cove-ui-font-scale));
+.canvas-space-card__mat {
+  --space-pad: calc(var(--cove-spacing-2) - 1px);
+  --space-gap: var(--cove-spacing-1);
+  --space-head-line: calc(18px * var(--cove-ui-font-scale));
+  --space-print-line: calc(15px * var(--cove-ui-font-scale));
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--cove-spacing-1);
   box-sizing: border-box;
-  padding: var(--canvas-space-card-pad);
-  font-family: var(--cove-font-ui);
+  overflow: hidden;
+  padding: calc(var(--space-pad) - 1px);
+  border: 1px solid var(--space-edge);
+  border-radius: var(--cove-radius-md);
+  background: var(--space-ground);
+  box-shadow: var(--cove-glance-shadow);
 }
 
-/* One line. What does not fit whole goes to a second one, out of sight: the branch, and the words at
-   the end of a long name. */
-.canvas-space-card__head {
+.canvas-space-card[data-selected] .canvas-space-card__mat {
+  border-color: var(--cove-focus-ring);
+  outline: 1px solid var(--cove-focus-ring);
+}
+
+/* The buttons of the card are its parts themselves. */
+:is(.canvas-space-card__name, .canvas-space-card__agent).cove-button {
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cove-text);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: inherit;
+}
+
+:is(.canvas-space-card__name, .canvas-space-card__agent).cove-button:focus-visible {
+  outline: 2px solid var(--cove-focus-ring);
+  outline-offset: -1px;
+}
+
+/* One line of whole parts: what does not fit goes to a second one, out of sight. */
+.canvas-space-card__head,
+.canvas-space-card__repo,
+.canvas-space-card__rest {
   display: flex;
   flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--cove-spacing-2);
   overflow: hidden;
-  height: var(--canvas-space-card-line);
-  padding-inline: 1px;
+  column-gap: var(--cove-spacing-2);
+  padding-inline: 2px;
 }
 
-.canvas-space-card :is(.canvas-space-card__name, .canvas-space-card__agent).cove-button {
-  height: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
-  cursor: inherit;
-}
-
-.canvas-space-card :is(.canvas-space-card__name, .canvas-space-card__agent):focus-visible {
-  outline: 2px solid var(--cove-focus-ring);
-  outline-offset: -1px;
-  box-shadow: none;
+.canvas-space-card__head {
+  height: var(--space-head-line);
 }
 
 .canvas-space-card__name.cove-button {
   flex: 0 1 auto;
   max-width: 100%;
   border-radius: var(--cove-radius-2xs);
-  color: var(--cove-text);
-  font-size: var(--cove-font-size-emphasis);
+  font-size: var(--cove-font-size-body);
   font-weight: 600;
-  line-height: var(--canvas-space-card-line);
+  line-height: var(--space-head-line);
 }
 
 .canvas-space-card__name > .cove-button__content {
   flex: 1;
   justify-content: flex-start;
-  gap: var(--cove-spacing-2);
+  gap: calc(var(--cove-spacing-1) + 2px);
 }
 
 .canvas-space-card__square {
   flex: none;
-  width: 8px;
-  height: 8px;
-  background: var(--cove-label-color, var(--cove-text-faint));
+  width: 7px;
+  height: 7px;
+  background: var(--space-tint);
 }
 
 .canvas-space-card__name-text {
-  min-width: 0;
   overflow: hidden;
-  height: var(--canvas-space-card-line);
+  min-width: 0;
   text-overflow: ellipsis;
-  white-space: normal;
-  word-break: keep-all;
-}
-
-.canvas-space-card__branch {
-  flex: none;
-  color: var(--cove-text-faint);
-  font-family: var(--cove-font-mono);
-  font-size: var(--cove-font-size-caption);
-  line-height: var(--canvas-space-card-line);
   white-space: nowrap;
 }
 
-.canvas-space-card__plan {
-  position: relative;
-  flex: 1;
-  min-height: 0;
+.canvas-space-card__pull-request {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  color: var(--cove-text-muted);
+  font-size: var(--cove-font-size-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--space-head-line);
 }
 
-/* Neighbours share an edge and each stands back from it by half of the gap. */
-.canvas-space-card__window {
-  position: absolute;
+.canvas-space-card__repo,
+.canvas-space-card__rest {
+  height: var(--space-print-line);
+  color: var(--space-print);
+  font-size: var(--cove-font-size-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--space-print-line);
+  white-space: nowrap;
+}
+
+/* Two typefaces stand on the baseline of the first, also where there is only the other. */
+.canvas-space-card__repo {
+  align-items: baseline;
+}
+
+.canvas-space-card__repo::before {
+  width: 0;
+  margin-right: calc(-1 * var(--cove-spacing-2));
+  content: '\200b';
+}
+
+.canvas-space-card__branch {
+  flex: 0 1 auto;
+  overflow: hidden;
+  max-width: 100%;
+  font-family: var(--cove-font-mono);
+  text-overflow: ellipsis;
+}
+
+.canvas-space-card__changes {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Agents: rows of one height, one under the other or in pairs. They take what room they need. */
+.canvas-space-card__agents {
   display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  padding: var(--canvas-block-inset);
-  border-radius: calc(var(--canvas-block-radius) + var(--canvas-block-inset));
-  background: var(--canvas-block-fill) content-box;
-}
-
-/* All or nothing: a block of at least 22 by 18px has room for it. */
-.canvas-space-card__window > .canvas-space-card__kind {
-  width: clamp(0px, (100% - 20px) * 99, 12px);
-  height: clamp(0px, (100% - 16px) * 99, 12px);
-  color: var(--canvas-block-ink);
-}
-
-.canvas-space-card :is(.canvas-space-card__window, .canvas-space-card__agent)[data-dimmed] {
-  opacity: 0.28;
+  flex: 0 1 auto;
+  grid-auto-rows: minmax(0, calc(88px * var(--cove-ui-font-scale)));
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--cove-spacing-1);
+  min-height: 0;
+  margin-block: var(--space-gap);
 }
 
 .canvas-space-card__agent.cove-button {
-  position: absolute;
+  --row-light: var(--cove-text-faint);
+  --row-edge: var(--cove-glance-edge);
+  position: relative;
   display: block;
-  border-radius: calc(var(--canvas-block-radius) + var(--canvas-block-inset));
+  overflow: hidden;
+  border-radius: var(--cove-radius-xs);
+  background: var(--cove-glance-surface);
+  box-shadow: inset 0 0 0 1px var(--row-edge);
+  container: canvas-space-agent / size;
 }
 
-.canvas-space-card__agent:hover > .cove-button__content > .canvas-space-card__light {
-  box-shadow: inset 0 0 0 1px currentcolor;
+.canvas-space-card__agent.cove-button[data-state='working'] {
+  --row-light: var(--cove-status-working-text);
+}
+
+.canvas-space-card__agent.cove-button[data-state='waiting'] {
+  --row-light: var(--cove-wall-light-waiting);
+  --row-edge: color-mix(in srgb, var(--row-light) 72%, transparent);
+  background: var(--cove-glance-waiting-surface);
+}
+
+.canvas-space-card__agent.cove-button[data-state='failed'] {
+  --row-light: var(--cove-status-failed);
+  --row-edge: color-mix(in srgb, var(--row-light) 62%, transparent);
+}
+
+.canvas-space-card__agent.cove-button:hover {
+  --row-edge: color-mix(in srgb, var(--row-light) 92%, transparent);
+}
+
+:is(.canvas-space-card__agent, .canvas-space-card__window)[data-dimmed] {
+  opacity: 0.3;
 }
 
 .canvas-space-card__agent > .cove-button__content {
   position: absolute;
-  inset: var(--canvas-block-inset);
-  display: block;
-  container: canvas-block / size;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: calc(var(--cove-spacing-2) - 1px);
+  box-sizing: border-box;
+  padding: var(--cove-spacing-1) calc(var(--cove-spacing-2) - 1px) var(--cove-spacing-1)
+    var(--cove-spacing-1);
 }
 
-/* An agent at rest is quiet: only its provider's mark. */
-.canvas-space-card__agent[data-state='idle'] .canvas-space-card__light {
+.canvas-space-card__picture.agent-picture {
+  flex: none;
+  width: auto;
+  max-width: 36%;
+  height: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--cove-radius-2xs);
+  background: var(--cove-glance-well);
+}
+
+/* The words of a row, from the top; what does not fit whole goes to a column nobody sees. */
+.canvas-space-card__about {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-flow: column wrap;
+  box-sizing: border-box;
+  overflow: hidden;
+  column-gap: var(--cove-spacing-8);
+  min-width: 0;
+}
+
+.canvas-space-card__about > * {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.canvas-space-card__who {
+  display: flex;
+  gap: calc(var(--cove-spacing-1) + 2px);
+}
+
+.canvas-space-card__title {
+  display: -webkit-box;
+  flex: 1;
+  overflow: hidden;
+  min-width: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: 600;
+  line-height: var(--space-print-line);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.canvas-space-card__state {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  padding: 0;
+  align-self: flex-start;
+  overflow: hidden;
+  gap: var(--cove-spacing-1);
+  height: var(--space-print-line);
+  color: var(--cove-text-muted);
+  font-size: var(--cove-font-size-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--space-print-line);
+  white-space: nowrap;
 }
 
-.canvas-space-card__agent[data-state='idle'] .canvas-space-card__title {
+.canvas-space-card__state:empty {
   display: none;
 }
 
-.canvas-space-card__light > .canvas-space-card__kind {
-  width: 14px;
-  height: 14px;
+.canvas-space-card__agent[data-state='waiting'] .canvas-space-card__state {
+  color: var(--cove-status-waiting-text);
+}
+
+.canvas-space-card__state > svg {
+  flex: none;
+  color: var(--row-light);
+}
+
+.canvas-space-card__state > .glance-card__working {
+  --card-light: var(--row-light);
+}
+
+/* A clock that runs says that it works. */
+.canvas-space-card__state > .glance-card__working:not(:last-child) {
+  display: none;
+}
+
+/* What it is about takes the room that is left, in whole lines: none, where not one has room. */
+.canvas-space-card__about > .canvas-space-card__lines {
+  flex: 1 1 0;
+  overflow: hidden;
+  min-height: 0;
+  container: canvas-space-lines / size;
+}
+
+.canvas-space-card__text {
+  display: -webkit-box;
+  overflow: hidden;
+  max-height: calc(round(down, 100cqh + 1px, var(--space-print-line)) * 99);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  -webkit-line-clamp: calc(max(1, round(down, (100cqh + 1px) / var(--space-print-line), 1)));
+  color: var(--cove-text-muted);
+  font-size: var(--cove-font-size-caption);
+  line-height: var(--space-print-line);
+  overflow-wrap: anywhere;
+}
+
+.canvas-space-card__line {
+  display: block;
+}
+
+.canvas-space-card__line + .canvas-space-card__line {
+  color: var(--space-print);
+}
+
+.canvas-space-card__line[data-code] {
+  font-family: var(--cove-font-mono);
+}
+
+/* Progress keeps its place at the foot of the row. */
+.canvas-space-card__steps {
+  display: flex;
+  gap: 2px;
+  margin-top: auto;
+  padding-top: 2px;
+}
+
+.canvas-space-card__steps > i {
+  flex: 1;
+  height: 3px;
+  background: color-mix(in srgb, var(--cove-text) 16%, transparent);
+}
+
+.canvas-space-card__steps > i[data-step='done'] {
+  background: color-mix(in srgb, var(--row-light) 60%, transparent);
+}
+
+.canvas-space-card__steps > i[data-step='current'] {
+  background: var(--row-light);
+}
+
+/* On a low row the step in words says more than its place among the others. */
+@container canvas-space-agent (height < 3.7em) {
+  .canvas-space-card__steps {
+    display: none;
+  }
+}
+
+/* Too narrow for a name beside its time: one under the other, each whole. */
+@container canvas-space-agent (width < 12.5em) {
+  .canvas-space-card__agent > .cove-button__content {
+    gap: calc(var(--cove-spacing-1) + 2px);
+    padding-right: var(--cove-spacing-1);
+  }
+
+  .canvas-space-card__picture.agent-picture {
+    width: 30%;
+    aspect-ratio: auto;
+  }
+
+  .canvas-space-card__who {
+    display: contents;
+  }
+
+  .canvas-space-card__title,
+  .canvas-space-card__state {
+    flex: none;
+    width: 100%;
+  }
+}
+
+/* The first letters of a command say less than what comes after it. */
+@container canvas-space-lines (width < 9em) and (height < 2.6em) {
+  .canvas-space-card__line[data-code]:not(:last-child) {
+    display: none;
+  }
+}
+
+@container canvas-space-agent (width < 12.5em) and (height < 5em) {
+  .canvas-space-card__steps {
+    display: none;
+  }
+}
+
+@container canvas-space-agent (width < 7em) and (height < 5.4em) {
+  .canvas-space-card__picture.agent-picture {
+    display: none;
+  }
+
+  .canvas-space-card__agent > .cove-button__content {
+    padding-left: calc(var(--cove-spacing-1) + 2px);
+  }
+}
+
+/* A row as tall as it is wide has its picture on top, like the card of a window. */
+@container canvas-space-agent ((width < 12.5em) and (height >= 6.2em)) or
+  ((width < 7em) and (height >= 5.4em)) {
+  .canvas-space-card__agent > .cove-button__content {
+    flex-direction: column;
+    gap: 3px;
+    padding: var(--cove-spacing-1);
+  }
+
+  .canvas-space-card__picture.agent-picture {
+    flex: 1;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    min-height: 0;
+  }
+
+  .canvas-space-card__about {
+    flex: none;
+    flex-wrap: nowrap;
+    padding-inline: 2px;
+  }
+
+  .canvas-space-card__title {
+    display: block;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .canvas-space-card__lines {
+    display: none;
+  }
+}
+
+/* A flat row is one line: picture, name, mark, and the time where the name leaves it room. */
+@container canvas-space-agent (height < 3.1em) {
+  .canvas-space-card__agent > .cove-button__content {
+    align-items: center;
+    gap: calc(var(--cove-spacing-1) + 2px);
+    padding: 2px calc(var(--cove-spacing-1) + 2px) 2px 2px;
+  }
+
+  .canvas-space-card__picture.agent-picture {
+    width: auto;
+    aspect-ratio: 1;
+  }
+
+  .canvas-space-card__about {
+    flex-flow: row wrap;
+    align-items: baseline;
+    column-gap: calc(var(--cove-spacing-1) + 1px);
+    height: var(--space-print-line);
+  }
+
+  .canvas-space-card__who,
+  .canvas-space-card__state {
+    display: contents;
+  }
+
+  .canvas-space-card__title {
+    display: block;
+    flex: 0 1 auto;
+    width: auto;
+    max-width: calc(100% - 18px);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .canvas-space-card__state > * {
+    order: 1;
+    align-self: center;
+  }
+
+  .canvas-space-card__state > :first-child {
+    margin-left: auto;
+  }
+
+  .canvas-space-card__state > .glance-card__working:not(:last-child) {
+    display: flex;
+  }
+
+  .canvas-space-card__lines {
+    display: none;
+  }
+}
+
+/* A long one also says what it is about. */
+@container canvas-space-agent (height < 3.1em) and (width >= 16.5em) {
+  .canvas-space-card__picture.agent-picture {
+    aspect-ratio: 3 / 2;
+  }
+
+  .canvas-space-card__about > .canvas-space-card__lines {
+    display: block;
+    width: auto;
+    min-width: 0;
+    container-type: normal;
+  }
+
+  .canvas-space-card__text {
+    display: block;
+    max-height: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .canvas-space-card__line {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .canvas-space-card__line + .canvas-space-card__line {
+    display: none;
+  }
+}
+
+/* The name needs the room of the picture. */
+@container canvas-space-agent (height < 3.1em) and (width < 9.5em) {
+  .canvas-space-card__picture.agent-picture {
+    display: none;
+  }
+
+  .canvas-space-card__agent > .cove-button__content {
+    padding-left: calc(var(--cove-spacing-1) + 2px);
+  }
+}
+
+/* The agents there is no room for: how many, and what they signal, on one line of whole parts. */
+.canvas-space-card__more {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: center;
+  overflow: hidden;
+  column-gap: calc(var(--cove-spacing-2) - 1px);
+  height: var(--space-print-line);
+  min-width: 0;
+  padding-inline: calc(var(--cove-spacing-1) + 2px);
+  color: var(--cove-text-muted);
+  font-size: var(--cove-font-size-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--space-print-line);
+  white-space: nowrap;
+}
+
+.canvas-space-card__more > b {
+  font-weight: 600;
+}
+
+.canvas-space-card__more-signals {
+  display: contents;
+}
+
+.canvas-space-card__signals {
+  display: none;
+  flex: none;
+  gap: calc(var(--cove-spacing-1) + 1px);
+  margin-left: auto;
+  color: var(--cove-text-muted);
+  font-size: var(--cove-font-size-caption);
+  line-height: var(--space-head-line);
+}
+
+.canvas-space-card__signal {
+  --card-light: var(--cove-status-working-text);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.canvas-space-card__signal > svg {
+  flex: none;
+  color: var(--cove-wall-light-waiting);
+}
+
+.canvas-space-card__signal[data-state='failed'] > svg {
+  color: var(--cove-status-failed);
+}
+
+/* The other windows by name, in what room the agents leave. */
+.canvas-space-card__windows {
+  display: flex;
+  flex: 1 1 0;
+  flex-flow: column wrap;
+  align-content: flex-start;
+  overflow: hidden;
+  column-gap: var(--cove-spacing-3);
+  min-height: 0;
+  padding-inline: 2px;
+}
+
+/* It opens the first column, so that a line without room for it goes to the next, out of sight. */
+.canvas-space-card__windows::before {
+  width: 100%;
+  height: 1px;
+  content: '';
+}
+
+.canvas-space-card__window {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: calc(var(--cove-spacing-1) + 2px);
+  box-sizing: border-box;
+  width: 100%;
+  color: var(--cove-text-muted);
+  font-size: var(--cove-font-size-caption);
+  line-height: calc(17px * var(--cove-ui-font-scale));
+}
+
+.canvas-space-card__window > .cove-node-kind-icon,
+.canvas-space-card__count > .cove-node-kind-icon {
+  flex: none;
+  width: 11px;
+  height: 11px;
   color: inherit;
 }
 
-/* A smaller plate: smaller type and a tighter margin. */
-@container canvas-space-card (width < 172px) or (height < 92px) {
-  .canvas-space-card__content {
-    --canvas-space-card-pad: 6px;
-    --canvas-space-card-line: calc(17px * var(--cove-ui-font-scale));
-  }
+.canvas-space-card__window > :last-child {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-  .canvas-space-card__name.cove-button {
-    font-size: var(--cove-font-size-secondary);
+.canvas-space-card__rest {
+  column-gap: calc(var(--cove-spacing-2) - 1px);
+}
+
+.canvas-space-card__count {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+}
+
+.canvas-space-card__word {
+  flex: none;
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--cove-text-muted);
+  text-overflow: ellipsis;
+}
+
+.canvas-space-card__count + .canvas-space-card__word {
+  margin-left: auto;
+}
+
+/* What failed stands first and leaves last. */
+.canvas-space-card__word[data-tone='bad'] {
+  order: -1;
+  margin-left: 0;
+  color: var(--cove-status-failed-text);
+  font-weight: 600;
+}
+
+/*
+ * How many places a card has for its agents: 6, 4, 3, 2 or 1. A row names the number it needs; the
+ * last place of a card with fewer than there are agents tells of the others.
+ */
+.canvas-space-card__more[data-places='6'] {
+  display: flex;
+}
+
+@container canvas-space-card (width >= 15em) {
+  .canvas-space-card__agents:not([data-count='1'], [data-count='2']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@container canvas-space-card (width < 112px) or (height < 62px) {
-  .canvas-space-card__content {
-    --canvas-space-card-pad: 5px;
-    --canvas-space-card-line: calc(15px * var(--cove-ui-font-scale));
-    gap: 3px;
+/* Two agents stand side by side where they cannot both be wide rows. */
+@container canvas-space-card ((width >= 16.5em) and (height < 14.5em)) or
+  ((width >= 15em) and (height < 5.6em)) {
+  .canvas-space-card__agents[data-count='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The first of an uneven number gets the whole width. */
+@container canvas-space-card (width >= 15em) and (height >= 5.6em) {
+  .canvas-space-card__agents[data-count='3'] > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container canvas-space-card (width >= 15em) and (height >= 11.5em) {
+  .canvas-space-card__agents[data-count='5'] > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container canvas-space-card ((width < 15em) and (14em <= height < 18em)) or
+  ((width >= 15em) and (5.6em <= height < 11.5em)) {
+  .canvas-space-card__agent[data-places='6'],
+  .canvas-space-card__more:not([data-places='4']) {
+    display: none;
   }
 
+  .canvas-space-card__more[data-places='4'] {
+    display: flex;
+  }
+}
+
+@container canvas-space-card (width < 15em) and (11.2em <= height < 14em) {
+  .canvas-space-card__agent:is([data-places='4'], [data-places='6']),
+  .canvas-space-card__more:not([data-places='3']) {
+    display: none;
+  }
+
+  .canvas-space-card__more[data-places='3'] {
+    display: flex;
+  }
+}
+
+@container canvas-space-card ((width < 15em) and (5.6em <= height < 11.2em)) or
+  ((width >= 15em) and (height < 5.6em)) or ((width < 7.6em) and (height >= 14em)) {
+  .canvas-space-card__agent:is([data-places='3'], [data-places='4'], [data-places='6']),
+  .canvas-space-card__more:not([data-places='2']) {
+    display: none;
+  }
+
+  .canvas-space-card__more[data-places='2'] {
+    display: flex;
+  }
+}
+
+/* One place: the number of the others stands beside it, on a slim card below it. */
+@container canvas-space-card ((width < 15em) and (height < 5.6em)) or
+  ((width < 7.6em) and (height < 14em)) {
+  .canvas-space-card__agent:not([data-places='1']),
+  .canvas-space-card__more:not([data-places='1']) {
+    display: none;
+  }
+}
+
+@container canvas-space-card (12em <= width < 15em) and (height < 5.6em) {
+  .canvas-space-card__agents:not([data-count='1']) {
+    grid-template-columns: minmax(0, 1fr) fit-content(36%);
+  }
+
+  .canvas-space-card__more[data-places='1'] {
+    display: flex;
+    padding-inline: var(--cove-spacing-1);
+  }
+}
+
+@container canvas-space-card (width < 7.6em) and (7em <= height < 14em) {
+  .canvas-space-card__agents:not([data-count='1']) {
+    grid-template-rows: minmax(0, calc(88px * var(--cove-ui-font-scale))) auto;
+  }
+
+  .canvas-space-card__more[data-places='1'] {
+    display: flex;
+  }
+}
+
+/* Nor is there room beside or below the row: the number of the others stands at the name. */
+@container canvas-space-card (width < 12em) and (height < 5.6em) {
   .canvas-space-card__head {
+    flex-wrap: nowrap;
+    column-gap: var(--cove-spacing-1);
+  }
+
+  .canvas-space-card__head > .canvas-space-card__more {
+    display: flex;
+    flex: none;
+    flex-wrap: nowrap;
+    column-gap: 3px;
+    margin-left: auto;
     padding-inline: 0;
   }
 
+  .canvas-space-card__more .canvas-space-card__signal:nth-child(n + 2),
+  .canvas-space-card__pull-request {
+    display: none;
+  }
+}
+
+/* Too small for the branch, then for what lies there besides agents. */
+@container canvas-space-card (height < 9.8em) {
+  .canvas-space-card__repo {
+    display: none;
+  }
+}
+
+@container canvas-space-card (height < 8.3em) or (width < 5.6em) {
+  .canvas-space-card__rest {
+    display: none;
+  }
+}
+
+@container canvas-space-card (height < 8.3em) {
+  .canvas-space-card__agents {
+    margin-bottom: 0;
+  }
+}
+
+@container canvas-space-card (height < 6.4em) or (width < 9em) {
+  .canvas-space-card__mat {
+    --space-pad: calc(var(--cove-spacing-1) + 1px);
+    --space-gap: 3px;
+    --space-head-line: calc(17px * var(--cove-ui-font-scale));
+    border-radius: var(--cove-radius-sm);
+  }
+
   .canvas-space-card__name.cove-button {
     font-size: var(--cove-font-size-secondary);
   }
+}
+
+/* No room for a row: what matters most stands beside the name, and need colours the card. */
+@container canvas-space-card (height < 4.1em) or (width < 5.6em) or
+  ((height < 7em) and (width < 7.6em)) {
+  .canvas-space-card__agents,
+  .canvas-space-card__windows,
+  .canvas-space-card__pull-request,
+  .canvas-space-card__head > .canvas-space-card__more {
+    display: none;
+  }
+
+  .canvas-space-card__signals {
+    display: flex;
+  }
+
+  .canvas-space-card__signal:nth-child(n + 2) {
+    display: none;
+  }
+
+  .canvas-space-card[data-state='waiting'] .canvas-space-card__mat {
+    border-color: color-mix(in srgb, var(--cove-wall-light-waiting) 72%, transparent);
+    background: var(--cove-glance-waiting-surface);
+  }
+
+  .canvas-space-card[data-state='failed'] .canvas-space-card__mat {
+    border-color: color-mix(in srgb, var(--cove-status-failed) 62%, transparent);
+  }
+}
+
+/* There the mark takes the place of the square: the ground still has the colour of the label. */
+@container canvas-space-card ((height < 4.1em) and (width < 9em)) or (width < 5.6em) or
+  ((height < 7em) and (width < 7.6em)) {
+  .canvas-space-card__mat {
+    --space-pad: var(--cove-spacing-1);
+    --space-head-line: var(--space-print-line);
+  }
+
+  .canvas-space-card__head {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    column-gap: var(--cove-spacing-1);
+  }
+
+  .canvas-space-card__signals {
+    order: -1;
+    align-items: center;
+    height: var(--space-head-line);
+    margin-left: 0;
+    font-size: 0;
+  }
+
+  .canvas-space-card:not([data-state='idle']) .canvas-space-card__square {
+    display: none;
+  }
+}
+
+/* The whole name on two lines says more than its start on one. */
+@container canvas-space-card (height >= 3.2em) and
+  ((width < 5.6em) or ((height < 7em) and (width < 7.6em))) {
+  .canvas-space-card__head {
+    height: calc(2 * var(--space-head-line));
+  }
 
   .canvas-space-card__name > .cove-button__content {
-    gap: var(--cove-spacing-1);
-  }
-}
-
-/* Every px counts: for the last letters of the name, and for the rows of the plan. */
-@container canvas-space-card (width < 78px) or (height < 46px) {
-  .canvas-space-card__content {
-    --canvas-block-inset: 0.5px;
-    --canvas-block-radius: 2px;
-    --canvas-space-card-pad: 4px;
-    --canvas-space-card-line: calc(14px * var(--cove-ui-font-scale));
-    gap: 2px;
+    align-items: baseline;
   }
 
-  .canvas-space-card__square {
-    width: 6px;
-    height: 6px;
-  }
-}
-
-/* No room for a name and a plan: the plan says more. */
-@container canvas-space-card (width < 44px) or (height < 34px) {
-  .canvas-space-card__content {
-    --canvas-space-card-pad: 3px;
-  }
-
-  .canvas-space-card__content:not([data-empty]) > .canvas-space-card__head {
-    display: none;
-  }
-
-  .canvas-space-card__content[data-empty] {
-    justify-content: center;
-    padding-block: 0;
-  }
-}
-
-/* An empty Space keeps its colour when its name has no line to stand on. */
-@container canvas-space-card (width < 44px) or (height < 1.2em) {
   .canvas-space-card__name-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    text-wrap: balance;
+    white-space: normal;
+  }
+}
+
+/* On a slim card the name has the width to itself, and the colour of the card says the state. */
+@container canvas-space-card (width < 5.6em) {
+  .canvas-space-card__signals,
+  .canvas-space-card__square {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .canvas-space-cards {
+    animation: canvas-space-cards-in var(--cove-motion-normal) var(--cove-ease-standard);
+  }
+
+  .canvas-space-cards[data-leaving] {
+    transition: opacity var(--cove-motion-normal) var(--cove-ease-standard);
+  }
+
+  .canvas-space-card__face {
+    transition: translate var(--cove-motion-fast) var(--cove-ease-standard);
+  }
+}
+
+@keyframes canvas-space-cards-in {
+  from {
+    opacity: 0;
   }
 }
 
 @media (forced-colors: active) {
-  .canvas-space-card__window {
-    border: 1px solid CanvasText;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .canvas-space-cards {
-    animation: none;
+  .canvas-space-card[data-selected] .canvas-space-card__mat {
+    outline: 2px solid Highlight;
   }
 
-  .canvas-space-cards[data-leaving] {
-    transition: none;
+  /* An outline takes no room from what the row says. */
+  .canvas-space-card__agent.cove-button {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  .canvas-space-card__square {
+    forced-color-adjust: none;
+  }
+
+  .canvas-space-card__steps > i:is([data-step='done'], [data-step='current']) {
+    background: CanvasText;
+  }
+
+  .canvas-space-card__steps > i[data-step='open'] {
+    background: GrayText;
   }
 }

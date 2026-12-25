@@ -200,6 +200,16 @@
   --cove-overlay-warning-pill-surface: rgba(232, 103, 120, 0.12);
 
   --cove-node-border: rgba(107, 138, 236, 0.65);
+  /* A window as a card (workspace-cards.css). Opaque: what lies under it costs nothing. */
+  --cove-glance-surface: var(--cove-neutral-3, #131920);
+  --cove-glance-waiting-surface: #1f1a12;
+  --cove-glance-well: var(--cove-neutral-1, #080d11);
+  --cove-glance-scrim: rgba(8, 13, 17, 0.74);
+  --cove-glance-edge: rgba(255, 255, 255, 0.1);
+  --cove-glance-shine: rgba(255, 255, 255, 0.06);
+  --cove-glance-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+  /* Which light the picture of an agent is drawn for (picturePainter). */
+  --cove-glance-picture: dark;
   --cove-node-surface: rgba(10, 17, 33, 0.94);
   --cove-node-background-image: none;
   /* Drawn at startup by bootstrap/installGlassGrain.ts, which sets them inline on the root. */
@@ -353,6 +363,14 @@
   --cove-overlay-warning-pill-surface: rgba(232, 103, 120, 0.1);
 
   --cove-node-border: rgba(94, 125, 208, 0.32);
+  --cove-glance-surface: #ffffff;
+  --cove-glance-waiting-surface: #fffaf0;
+  --cove-glance-well: #f1f4f7;
+  --cove-glance-scrim: rgba(255, 255, 255, 0.88);
+  --cove-glance-edge: rgba(17, 24, 39, 0.12);
+  --cove-glance-shine: #ffffff;
+  --cove-glance-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+  --cove-glance-picture: light;
   --cove-node-surface: rgba(255, 255, 255, 0.86);
   --cove-node-header-surface: rgba(246, 249, 255, 0.92);
   --cove-node-header-border: rgba(94, 125, 208, 0.22);

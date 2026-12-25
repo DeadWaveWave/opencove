@@ -85,6 +85,15 @@ describe('Dialog stack focus restoration', () => {
     expect(document.activeElement).toBe(externalTrigger)
   })
 
+  it('leaves the focus with whoever took it since the dialogs closed', () => {
+    const { rerender } = renderOpenStack()
+    rerender(<DialogStack parentOpen={false} childOpen={false} />)
+    const otherTarget = screen.getByRole('button', { name: 'Other target' })
+    otherTarget.focus()
+    act(() => vi.runOnlyPendingTimers())
+    expect(document.activeElement).toBe(otherTarget)
+  })
+
   it('respects returnFocus=false when the entire stack closes', () => {
     const { rerender, externalTrigger } = renderOpenStack(false)
     rerender(<DialogStack parentOpen={false} childOpen={false} returnFocus={false} />)

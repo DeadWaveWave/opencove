@@ -70,10 +70,16 @@ test.describe('Workspace Canvas - Selection', () => {
       await expect(terminalInput).toBeFocused()
       await expect(window.locator('.react-flow__node.selected')).toHaveCount(0)
 
+      // The window you work in wears a neutral line; the accent stays with a selection.
+      await expect
+        .poll(async () => normalizeColor(await readBorderColor()), {
+          message: 'expected the line of the window you work in once it has faded in',
+        })
+        .toBe(normalizeColor(focusBorderColor))
+
       await window.keyboard.type('hello')
 
       const borderAfterTyping = normalizeColor(await readBorderColor())
-      // The window you work in wears a neutral line; the accent stays with a selection.
       expect(borderAfterTyping).toBe(normalizeColor(focusBorderColor))
       expect(borderAfterTyping).not.toBe(normalizeColor(selectionBorderColor))
       expect(borderAfterTyping).not.toBe(normalizeColor(defaultBorderColor))

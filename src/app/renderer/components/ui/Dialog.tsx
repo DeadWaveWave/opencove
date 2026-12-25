@@ -248,6 +248,11 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(function Dia
       cancelPendingFocusRestore()
       pendingFocusRestoreTimer = window.setTimeout(() => {
         pendingFocusRestoreTimer = null
+        // A busy page runs this late. Whoever took the focus since the dialog closed keeps it.
+        const { activeElement: holder, body, documentElement } = document
+        if (holder && holder !== body && holder !== documentElement) {
+          return
+        }
         const availableTarget = focusOwner.restoreTargets.find(
           target => target.isConnected && !target.closest('[inert]'),
         )

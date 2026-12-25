@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  countCells,
-  formatClock,
-  longestWordCells,
-  readCodeLines,
-  readGlanceLines,
-} from './glanceText'
+import { formatClock, readCodeLines, readGlanceLines, splitAtSeams } from './glanceText'
 
 describe('text of a card', () => {
   it('reads Markdown as what it says, without its markers', () => {
@@ -84,16 +78,24 @@ describe('elapsed time', () => {
   })
 })
 
-describe('room for a text', () => {
-  it('counts a wide character twice', () => {
-    expect(['pnpm dev', '矢量导出', 'A 组', '🚀', ''].map(countCells)).toEqual([8, 8, 4, 2, 0])
-  })
-
-  it('finds the widest part that no line may break', () => {
+describe('a name of one word', () => {
+  it('has seams at its dots, humps and joints, and nowhere else', () => {
     expect(
-      ['Fix the flicker', '更新日志', '导出 export.md', '修复restart后', '', '  '].map(
-        longestWordCells,
-      ),
-    ).toEqual([7, 2, 9, 7, 0, 0])
+      [
+        'workspaceCanvas.spec.tsx',
+        'cards-papers.css',
+        'localhost:5173',
+        '.gitignore',
+        'README',
+        '新建文档.md',
+      ].map(name => splitAtSeams(name).join('|')),
+    ).toEqual([
+      'workspace|Canvas|.spec|.tsx',
+      'cards-|papers|.css',
+      'localhost:|5173',
+      '.gitignore',
+      'README',
+      '新建文档.md',
+    ])
   })
 })

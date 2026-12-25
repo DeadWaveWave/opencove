@@ -247,7 +247,8 @@ it.each(['boundedSpawning', 'cliLineageAgent'])(
 
 it.each([
   'src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/canvasLod.ts',
-  'src/app/renderer/styles/workspace-glance-view.css',
+  'src/app/renderer/styles/workspace-cards-session.css',
+  'src/app/renderer/styles/workspace-space-cards.css',
 ])('covers windows drawn as cards when %s changes', path => {
   expect(select(path).tests).toEqual(
     expect.arrayContaining([

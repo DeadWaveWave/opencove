@@ -111,6 +111,13 @@
   --cove-card-shadow-hover: 0 8px 22px rgb(0 0 0 / 0.5);
   --cove-card-edge: rgb(255 255 255 / 0.045);
   --cove-card-edge-hover: rgb(255 255 255 / 0.2);
+  --cove-glance-surface: rgb(19 25 32);
+  --cove-glance-waiting-surface: rgb(31 26 17);
+  --cove-glance-well: rgb(8 13 17);
+  --cove-glance-scrim: rgb(8 13 17 / 0.74);
+  --cove-glance-edge: rgb(255 255 255 / 0.1);
+  --cove-glance-shine: rgb(255 255 255 / 0.06);
+  --cove-glance-shadow: 0 4px 12px rgb(0 0 0 / 0.32);
   --cove-label-gray: #97a0a8;
   --cove-label-red: #ff645f;
   --cove-label-orange: #ec7c0e;
@@ -368,6 +375,13 @@
   --cove-card-shadow-hover: 0 2px 4px rgb(27 29 32 / 0.08), 0 10px 24px rgb(27 29 32 / 0.16);
   --cove-card-edge: rgb(27 29 32 / 0.07);
   --cove-card-edge-hover: rgb(27 29 32 / 0.16);
+  --cove-glance-surface: rgb(255 255 255);
+  --cove-glance-waiting-surface: rgb(255 250 242);
+  --cove-glance-well: rgb(242 243 243);
+  --cove-glance-scrim: rgb(255 255 255 / 0.88);
+  --cove-glance-edge: rgb(27 29 32 / 0.12);
+  --cove-glance-shine: rgb(255 255 255);
+  --cove-glance-shadow: 0 3px 10px rgb(27 29 32 / 0.08);
   --cove-label-gray: #8b939c;
   --cove-label-red: #cc3336;
   --cove-label-orange: #b05a00;

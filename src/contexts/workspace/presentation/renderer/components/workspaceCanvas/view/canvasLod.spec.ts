@@ -41,27 +41,24 @@ describe('window level of detail', () => {
     return zooms.map(zoom => (lod = resolveWindowLod(zoom, lod)))
   }
 
-  it('steps down live → glance → tile → space as the canvas zooms out', () => {
-    expect(walk([1, 0.55, 0.54, 0.23, 0.22, 0.21, 0.2, 0.05])).toEqual([
+  it('steps down live → glance → space as the canvas zooms out', () => {
+    expect(walk([1, 0.55, 0.54, 0.21, 0.2, 0.05])).toEqual([
       'live',
       'live',
       'glance',
       'glance',
-      'tile',
-      'tile',
       'space',
       'space',
     ])
   })
 
   it('steps back up only past a small gap', () => {
-    expect(walk([0.21, 0.22, 0.221], 'space')).toEqual(['space', 'space', 'tile'])
-    expect(walk([0.23, 0.24, 0.241], 'tile')).toEqual(['tile', 'tile', 'glance'])
+    expect(walk([0.21, 0.22, 0.221], 'space')).toEqual(['space', 'space', 'glance'])
     expect(walk([0.56, 0.59, 0.6], 'glance')).toEqual(['glance', 'glance', 'live'])
   })
 
   it('keeps something to read on the cards of a project that just fits on a laptop', () => {
-    for (const previous of ['live', 'glance', 'tile', 'space'] as const) {
+    for (const previous of ['live', 'glance', 'space'] as const) {
       expect(resolveWindowLod(0.2495, previous)).toBe('glance')
     }
   })

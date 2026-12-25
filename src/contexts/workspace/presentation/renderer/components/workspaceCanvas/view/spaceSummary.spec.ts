@@ -60,4 +60,15 @@ describe('Compact window runtime status', () => {
     })
     expect(resolveSpaceSummaryStatus(makeNode('doc', { kind: 'document' }).data, t)).toBeNull()
   })
+
+  it('does not say that a terminal connects once it could not start', () => {
+    const read = (data: Partial<TerminalNodeData>) =>
+      resolveSpaceSummaryStatus(makeNode('t', data).data, t)?.state
+    expect(read({ sessionId: '' })).toBe('restoring')
+    expect(read({ sessionId: '', lastError: 'spawn ENOENT' })).toBe('failed')
+    expect(read({ sessionId: '', lastError: 'spawn ENOENT', status: 'restoring' })).toBe(
+      'restoring',
+    )
+    expect(read({ lastError: 'an old error' })).toBe('connected')
+  })
 })

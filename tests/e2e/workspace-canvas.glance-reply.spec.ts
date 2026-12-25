@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { clearAndSeedWorkspace, launchApp } from './workspace-canvas.helpers'
 import {
   installPtySessionCapture,
@@ -9,6 +9,28 @@ import {
   writeToPty,
 } from './workspace-canvas.agent-status-watcher.helpers'
 import { setZoom } from './workspace-canvas.far-view.helpers'
+
+/** The picture an agent keeps: how much red and blue its light has, and whether it is drawn sharp. */
+async function readPicture(card: Locator) {
+  return await card.locator('canvas.agent-picture').evaluate(element => {
+    const canvas = element as HTMLCanvasElement
+    const { width } = canvas.getBoundingClientRect()
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+    let red = 0
+    let blue = 0
+    const colors = new Set<number>()
+    for (let index = 0; index < data.length; index += 4) {
+      red += data[index]!
+      blue += data[index + 2]!
+      colors.add((data[index]! << 16) | (data[index + 1]! << 8) | data[index + 2]!)
+    }
+    return {
+      warmth: red / blue,
+      isDrawn: colors.size > 4,
+      isSharp: Math.abs(canvas.width - width * devicePixelRatio) <= 1,
+    }
+  })
+}
 
 test('answers an agent from its card, and sends the user to the window for its dialog', async () => {
   const root = await mkdtemp(join(tmpdir(), 'opencove-glance-reply-'))
@@ -67,6 +89,8 @@ test('answers an agent from its card, and sends the user to the window for its d
     await setZoom(window, 0.5)
     // What the agent answered, not what its terminal shows.
     await expect(card).toContainText('Strict reply 1')
+    await expect.poll(() => readPicture(card)).toMatchObject({ isDrawn: true, isSharp: true })
+    expect((await readPicture(card)).warmth).toBeLessThan(1.1)
 
     await agentNode.hover()
     const input = card.getByTestId('session-reply-input')
@@ -88,6 +112,8 @@ test('answers an agent from its card, and sends the user to the window for its d
     await writeFile(dialog, 'permission')
     await expect(card).toHaveAttribute('data-glance-state', 'waiting')
     await expect(input).toHaveCount(0)
+    // The same place in another light: amber says that it needs you.
+    await expect.poll(async () => (await readPicture(card)).warmth).toBeGreaterThan(2)
     await card.getByRole('button', { name: /Open window/ }).click()
     await expect(agent.locator('.xterm-helper-textarea')).toBeFocused()
     await expect(card).toHaveCount(0)

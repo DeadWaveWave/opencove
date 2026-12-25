@@ -22,6 +22,8 @@ export interface FarTile {
   provider: AgentProvider | null
   /** The window's own data: the same object until that window changes. */
   data: TerminalNodeData
+  /** Of a task, the data of the agent that works on it, while that agent has a window. */
+  linkedAgent?: TerminalNodeData
   x: number
   y: number
   width: number
@@ -57,6 +59,20 @@ export function windowCardNameIds(nodeId: string): { title: string; state: strin
   return { title: `window-card-title-${nodeId}`, state: `window-card-state-${nodeId}` }
 }
 
+/** The colour filter leaves this window out. */
+export function isFilteredOut({ className }: Node<TerminalNodeData>): boolean {
+  return className?.split(/\s+/u).includes('cove-node--filtered-out') === true
+}
+
+function findLinkedAgent(
+  nodes: readonly Node<TerminalNodeData>[],
+  { task }: TerminalNodeData,
+): TerminalNodeData | undefined {
+  const id = task?.linkedAgentNodeId
+  const data = id ? nodes.find(node => node.id === id)?.data : undefined
+  return data?.agent ? data : undefined
+}
+
 /**
  * Collapsed windows keep their card (with its own far bands) and windows in a folded Space stay hidden: far view
  * only replaces what an expanded window would draw.
@@ -79,9 +95,10 @@ export function buildFarTiles(
           (node.data as TerminalNodeData & { effectiveLabelColor?: LabelColor | null })
             .effectiveLabelColor ?? null,
         selected: node.selected === true,
-        dimmed: node.className?.split(/\s+/).includes('cove-node--filtered-out') === true,
+        dimmed: isFilteredOut(node),
         provider: resolveAgentPresentationProvider(node.data),
         data: node.data,
+        linkedAgent: findLinkedAgent(nodes, node.data),
         x: node.position.x,
         y: node.position.y,
         width: node.width ?? node.measured?.width ?? node.data.width,

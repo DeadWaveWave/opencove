@@ -1,0 +1,599 @@
+/*
+ * The cards of agents and terminals (SessionGlanceCard, AgentGlanceBody). Under the name of an agent
+ * stands what it needs from you or the step it is at, then what it says, what it did with what that
+ * came to, and in the small print its model and what is left of its context.
+ */
+.glance-agent {
+  display: flex;
+  flex: 1;
+  flex-flow: column wrap;
+  row-gap: var(--card-gap);
+  overflow: hidden;
+  min-height: 0;
+  margin-top: calc(var(--cove-spacing-1) + 2px);
+  container: glance-agent / size;
+}
+
+/* Something to wrap after, for a first part that is too tall. It fills the column it stands in. */
+.glance-agent::before {
+  content: '';
+  width: 100%;
+  height: 0;
+  margin-bottom: calc(-1 * var(--card-gap));
+}
+
+.glance-agent > * {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* The plan: one cell for each step, and the step it is at. Where only one of them fits, one shows. */
+.glance-agent > .glance-agent__plan {
+  display: contents;
+}
+
+.glance-agent__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--cove-spacing-2);
+}
+
+.glance-agent__segments {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  height: 4px;
+}
+
+.glance-agent__segments > i {
+  flex: 1;
+  background: color-mix(in srgb, var(--cove-text) 14%, transparent);
+}
+
+.glance-agent__segments > i[data-step='done'] {
+  background: var(--card-light);
+}
+
+.glance-agent__segments > i[data-step='current'] {
+  background: color-mix(in srgb, var(--card-light) 48%, transparent);
+}
+
+.glance-agent__count {
+  color: var(--cove-text-muted);
+  font-size: var(--card-print);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--card-print-line);
+}
+
+.glance-agent__steps {
+  margin-top: calc(2px - var(--card-gap));
+}
+
+.glance-agent__steps > p {
+  display: none;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--cove-text-faint);
+  text-wrap: pretty;
+}
+
+.glance-agent__steps > p[data-step='current'] {
+  display: -webkit-box;
+  color: var(--cove-text);
+}
+
+/* What it was asked to do. */
+.glance-agent__mission {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--cove-text-muted);
+  text-wrap: pretty;
+}
+
+/* What it says takes the room that is left, as a box its text can measure. */
+.glance-agent > .glance-agent__said {
+  flex: 1 0 0;
+  overflow: hidden;
+  min-height: 0;
+  margin-top: calc(-1 * var(--card-gap));
+  container: glance-agent-said / size;
+}
+
+/*
+ * Read on until the room ends, in whole lines: none, where not even one has room. Between two lines
+ * there may be the space between two statements, at most as often as there are statements.
+ */
+.glance-agent__statements {
+  --said-room: calc(100cqh - var(--card-gap));
+  display: -webkit-box;
+  overflow: hidden;
+  max-height: calc(round(down, max(0px, 100cqh - var(--card-gap) + 1px), var(--card-line)) * 99);
+  margin-top: var(--card-gap);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  -webkit-line-clamp: calc(
+    max(
+      1,
+      round(down, (var(--said-room) + 3px) / (var(--card-line) + 3px), 1),
+      round(down, (var(--said-room) - 3px * (var(--statements) - 1)) / var(--card-line), 1)
+    )
+  );
+  color: var(--cove-text-muted);
+  line-height: var(--card-line);
+}
+
+.glance-agent__said[data-tone='bright'] > .glance-agent__statements {
+  color: var(--cove-text);
+}
+
+.glance-agent__statements > p {
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.glance-agent__statements > p + p {
+  margin-top: 3px;
+}
+
+.glance-agent__statements > p[data-item] {
+  padding-left: var(--cove-spacing-4);
+  text-indent: calc(-1 * var(--cove-spacing-4));
+}
+
+/* What it did, the newest first; what that came to stands at the right. */
+.glance-agent__actions {
+  --card-rows: 3;
+  overflow: hidden;
+  max-height: calc(var(--card-rows) * var(--card-print-line) + var(--cove-spacing-1) + 1px);
+  padding-top: var(--cove-spacing-1);
+  border-top: 1px solid var(--cove-border-subtle);
+  color: var(--cove-text-faint);
+  font-family: var(--card-mono);
+  font-size: var(--cove-font-size-caption);
+  font-variant-ligatures: none;
+  line-height: var(--card-print-line);
+}
+
+.glance-agent__action {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--cove-spacing-2);
+  overflow: hidden;
+  height: var(--card-print-line);
+}
+
+.glance-agent__action:first-child {
+  color: var(--cove-text-muted);
+}
+
+/* A result without room beside the text wraps out of sight. */
+.glance-agent__did {
+  flex: 1 0 auto;
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The start of a command says what it is; half the name of a file names another one. */
+.glance-agent__action:is([data-action='run'], [data-action='delegate']) > .glance-agent__did {
+  flex: 1 1 0;
+  min-width: min(100%, 14ch);
+}
+
+.glance-agent__did > svg {
+  display: inline-block;
+  margin-right: calc(var(--cove-spacing-1) + 2px);
+  vertical-align: -2px;
+}
+
+.glance-agent__result {
+  flex: none;
+  color: var(--cove-text-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* What it wants to run, to the letter. */
+.glance-agent__command {
+  padding: calc(var(--cove-spacing-1) + 2px) var(--cove-spacing-2);
+  border-radius: var(--cove-radius-2xs);
+  background: var(--cove-glance-well);
+}
+
+.glance-agent__command > code {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  -webkit-line-clamp: calc(clamp(1, round(down, (100cqh - 12px) / var(--card-line), 1), 3));
+  color: var(--cove-text);
+  font-family: var(--card-mono);
+  font-size: var(--card-text);
+  font-variant-ligatures: none;
+  line-height: var(--card-line);
+  overflow-wrap: anywhere;
+}
+
+.glance-agent__question,
+.glance-agent__asks {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  -webkit-line-clamp: calc(clamp(1, round(down, 100cqh / var(--card-line), 1), 3));
+  color: var(--cove-text);
+  text-wrap: pretty;
+}
+
+.glance-agent__asks {
+  font-weight: var(--cove-font-weight-medium);
+}
+
+/* The answers are long sentences, and the state already says that it asks. */
+.glance-agent__options {
+  display: none;
+  color: var(--cove-text-muted);
+}
+
+.glance-card__option {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glance-card__option > span {
+  display: inline-block;
+  width: 14px;
+  color: var(--cove-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* What is left of its context stands at the right. Its model wraps out of sight without room. */
+.workspace-far-tile[data-window-kind='agent'] .glance-card__foot {
+  flex-flow: row-reverse wrap;
+  align-content: flex-start;
+}
+
+.glance-card__model {
+  overflow: hidden;
+  max-width: 100%;
+  margin-right: auto;
+  text-overflow: ellipsis;
+}
+
+.glance-card__meter {
+  order: -1;
+  font-variant-numeric: tabular-nums;
+}
+
+.glance-card__meter[data-low] {
+  color: var(--cove-status-waiting-text);
+}
+
+/*
+ * A terminal is a screen first: what it came to as one large number, then the end of its output,
+ * cut at the right as a terminal cuts it, in whole lines.
+ */
+.workspace-far-tile[data-window-kind='terminal'] .glance-card__window {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--card-gap);
+  box-sizing: border-box;
+  height: auto;
+  min-height: 0;
+  padding: calc(var(--cove-spacing-2) + 2px) 0 var(--cove-spacing-2)
+    calc(var(--cove-spacing-2) + 2px);
+}
+
+.workspace-far-tile[data-window-kind='terminal'][data-windowed] .glance-card__plate {
+  flex: none;
+}
+
+.glance-card__stat {
+  position: relative;
+  /* Over the fade of the screen's right edge. */
+  z-index: 2;
+  container-type: inline-size;
+  flex: none;
+  padding-right: var(--cove-spacing-1);
+  color: var(--cove-text);
+  font-size: var(--card-text);
+  line-height: 1;
+}
+
+.glance-card__stat[data-tone='bad'] {
+  color: var(--cove-danger-text);
+}
+
+.glance-card__screen {
+  flex: 1;
+  overflow: hidden;
+  min-height: 0;
+  container: glance-card-screen / size;
+}
+
+/* Of output that is longer than the window one sees the end. */
+.glance-card__output {
+  --card-line: calc(15px * var(--cove-ui-font-scale));
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  height: round(down, 100cqh, var(--card-line));
+  color: var(--cove-text-faint);
+  font-family: var(--card-mono);
+  font-size: var(--cove-font-size-caption);
+  font-variant-ligatures: none;
+  line-height: var(--card-line);
+}
+
+.glance-card__screen[data-full-screen] > .glance-card__output {
+  justify-content: flex-start;
+}
+
+.glance-card__output > p {
+  flex: none;
+  min-height: var(--card-line);
+  white-space: pre;
+}
+
+/* Shorter output starts at the top, as it does in the window. */
+.glance-card__output > p:last-child {
+  margin-bottom: auto;
+}
+
+.glance-card__output > [data-tone='pass'] {
+  color: color-mix(in srgb, var(--cove-success) 72%, var(--cove-text-faint));
+}
+
+.glance-card__output > [data-tone='fail'] {
+  color: var(--cove-danger-text);
+}
+
+/* The right edge of the screen, over the lines that are longer than it. */
+.workspace-far-tile[data-window-kind='terminal'] .glance-card__window::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 0 auto;
+  width: var(--cove-spacing-6);
+  background: linear-gradient(90deg, transparent, var(--cove-glance-well));
+  pointer-events: none;
+}
+
+.card-number {
+  --card-dot: clamp(1px, round(down, 100cqw / var(--dots), 1px), var(--card-dot-size, 3px));
+  --card-number-room: calc(
+    var(--dots) * var(--card-dot) + var(--letters) * 0.57em + var(--cove-spacing-1)
+  );
+  display: inline-flex;
+  align-items: baseline;
+  gap: calc(var(--cove-spacing-1) + 2px);
+}
+
+/* The unit goes as a whole where the number needs its room. */
+.card-number > :not(.card-number__digits) {
+  overflow: hidden;
+  max-width: calc(round(down, max(0px, 100cqw - var(--card-number-room)), 1px) * 99);
+  white-space: nowrap;
+}
+
+.card-number__digits > span {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.card-number__digits > svg {
+  display: block;
+  width: auto;
+  height: calc(7 * var(--card-dot));
+  fill: currentcolor;
+}
+
+.glance-card__written {
+  overflow: hidden;
+  color: var(--cove-text-faint);
+  font-family: var(--card-mono);
+  font-size: var(--cove-font-size-caption);
+  font-variant-ligatures: none;
+  line-height: var(--card-print-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A command says what it is at its start, and its output needs the second line more. */
+@container workspace-far-tile (width >= 120px) {
+  .workspace-far-tile[data-window-kind='terminal'] .workspace-far-tile__title {
+    -webkit-line-clamp: 1;
+  }
+}
+
+@container workspace-far-tile (width >= 250px) and (height >= 340px) {
+  .glance-agent__options {
+    display: block;
+  }
+
+  .glance-agent__actions {
+    --card-rows: 5;
+  }
+
+  .glance-agent__steps > p {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+  }
+
+  .glance-agent__steps > p[data-step='current'] {
+    -webkit-line-clamp: 2;
+  }
+}
+
+@container workspace-far-tile (width < 180px) {
+  .glance-agent__command {
+    padding: var(--cove-spacing-1) calc(var(--cove-spacing-1) + 2px);
+  }
+
+  .glance-agent__actions {
+    --card-rows: 2;
+  }
+}
+
+@container workspace-far-tile (width < 180px) or (height < 90px) {
+  .glance-card__stat {
+    --card-dot-size: 2px;
+  }
+
+  .workspace-far-tile[data-window-kind='terminal'] .glance-card__window {
+    padding: calc(var(--cove-spacing-2) - 1px) 0 calc(var(--cove-spacing-1) + 1px)
+      calc(var(--cove-spacing-2) - 1px);
+  }
+}
+
+/* On a low card the name keeps to one line. */
+@container workspace-far-tile (height < 84px) {
+  .workspace-far-tile[data-window-kind='terminal'] .glance-card {
+    --card-gap: var(--cove-spacing-1);
+  }
+
+  .workspace-far-tile:is([data-window-kind='agent'], [data-window-kind='terminal'])
+    .workspace-far-tile__title {
+    -webkit-line-clamp: 1;
+  }
+}
+
+/* With room for one thing, what it asks comes before what led to it. */
+@container workspace-far-tile (width < 150px) {
+  .glance-agent::before {
+    order: -2;
+  }
+
+  .glance-agent__asks {
+    order: -1;
+  }
+}
+
+/* What an agent needs or does is worth more than its model, and then than its picture. */
+@container workspace-far-tile (height < 200px) {
+  .workspace-far-tile[data-window-kind='agent'][data-glance-state='waiting'] .glance-card__foot {
+    display: none;
+  }
+}
+
+@container workspace-far-tile (height < 170px) {
+  .workspace-far-tile[data-window-kind='agent'] .glance-card__foot {
+    display: none;
+  }
+}
+
+@container workspace-far-tile (height < 130px) and (aspect-ratio <= 1.9) {
+  .workspace-far-tile[data-window-kind='agent'] .glance-card__window {
+    height: 28px;
+  }
+}
+
+/* From far away an agent is its picture and the light in it. */
+@container workspace-far-tile (width < 70px) or (height < 56px) {
+  .workspace-far-tile[data-window-kind='agent'] .glance-card__window {
+    flex: 1;
+    width: auto;
+    height: auto;
+  }
+
+  .workspace-far-tile[data-window-kind='agent'] .glance-card__plate {
+    flex: none;
+    padding: 0;
+  }
+
+  .workspace-far-tile[data-window-kind='agent']
+    :is(.glance-card__name, .glance-card__status-text, .glance-agent) {
+    display: none;
+  }
+}
+
+/* Two short lines of a command say more than two long ones cut after three letters. */
+@container workspace-far-tile (width < 70px) {
+  .workspace-far-tile[data-window-kind='terminal'] .glance-card {
+    --card-inset: 2px;
+    --card-name: var(--cove-font-size-caption);
+    --card-name-line: calc(14px * var(--cove-ui-font-scale));
+  }
+}
+
+/* Too low for output, a terminal is its number over its name. */
+@container workspace-far-tile (height < 68px) {
+  .workspace-far-tile[data-window-kind='terminal'] .glance-card {
+    --card-frame: 4px;
+    --card-gap: 2px;
+    justify-content: center;
+  }
+
+  .workspace-far-tile[data-window-kind='terminal'] .glance-card__plate {
+    flex: none;
+    padding-block: 0;
+  }
+
+  .workspace-far-tile[data-window-kind='terminal'] .glance-card__window {
+    flex: none;
+    padding: 0 var(--card-inset);
+    border-radius: 0;
+    background: none;
+  }
+
+  .workspace-far-tile[data-window-kind='terminal'] .glance-card__window::before,
+  .workspace-far-tile[data-window-kind='terminal'] .glance-card__window::after,
+  .workspace-far-tile[data-window-kind='terminal'] .glance-card__screen {
+    display: none;
+  }
+}
+
+/* And then its number, or its kind. */
+@container workspace-far-tile (width < 50px) or (height < 46px) {
+  .workspace-far-tile[data-window-kind='terminal'] .glance-card {
+    justify-content: center;
+  }
+
+  .workspace-far-tile[data-window-kind='terminal'] .glance-card__window {
+    flex: none;
+    padding: 0;
+    text-align: center;
+  }
+
+  .card-number > :not(.card-number__digits) {
+    display: none;
+  }
+
+  .workspace-far-tile[data-window-kind='terminal'] .glance-card__plate {
+    flex: none;
+    align-items: center;
+    padding: 0;
+  }
+
+  .workspace-far-tile[data-window-kind='terminal'] .workspace-far-tile__icon {
+    display: grid;
+  }
+
+  .workspace-far-tile[data-window-kind='terminal'] .workspace-far-tile__title,
+  .workspace-far-tile[data-window-kind='terminal'] .glance-card__screen,
+  .workspace-far-tile[data-window-kind='terminal']:not([data-told]) .glance-card__window,
+  .workspace-far-tile[data-window-kind='terminal'][data-told] .glance-card__name {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .glance-agent__segments > i:is([data-step='done'], [data-step='current']) {
+    background: CanvasText;
+  }
+
+  .glance-agent__segments > i[data-step='open'] {
+    background: GrayText;
+  }
+}

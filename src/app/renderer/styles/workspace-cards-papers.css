@@ -1,0 +1,498 @@
+/*
+ * The cards of windows that are a text or a picture themselves (GlanceCard), the calm ones: a name a
+ * step smaller than an agent's, one small mark in colour, and text down to the last whole line.
+ */
+@container workspace-far-tile (width < 250px) or (height < 200px) {
+  .workspace-far-tile[data-quiet]:not([data-window-kind='terminal']) .glance-card {
+    --card-name: var(--cove-font-size-body);
+    --card-name-line: calc(18px * var(--cove-ui-font-scale));
+    --card-icon: 13.5px;
+  }
+}
+
+/* A part without room for all of it wraps into a column that nobody sees. */
+.workspace-far-tile[data-quiet]:not([data-window-kind='terminal']) .glance-card__plate {
+  flex-flow: column wrap;
+  column-gap: var(--cove-spacing-6);
+  overflow: hidden;
+}
+
+.workspace-far-tile[data-quiet]:not([data-window-kind='terminal']) .glance-card__plate > * {
+  width: 100%;
+}
+
+.workspace-far-tile[data-quiet]:not([data-window-kind='terminal']) .glance-card__body {
+  flex: 1 0 var(--card-line);
+}
+
+/* A name breaks between its words, or at a seam of the only one; what is longer still is cut short
+   and says so. It has a second line only where a whole one fits. */
+.workspace-far-tile[data-quiet]:not([data-window-kind='terminal']) .workspace-far-tile__title {
+  -webkit-line-clamp: calc(
+    clamp(
+      1,
+      round(down, (100cqh - 2 * var(--card-frame) - 2px) / var(--card-name-line), 1),
+      var(--card-name-lines, 2)
+    )
+  );
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+}
+
+/* As many whole lines as fit, and a text that goes on says so. */
+.glance-card__prose {
+  --prose-gap: 0px;
+  display: -webkit-box;
+  max-height: 100cqh;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  -webkit-line-clamp: calc(max(1, round(down, (100cqh - var(--prose-gap)) / var(--card-line), 1)));
+}
+
+.glance-card__prose > p {
+  overflow: clip;
+  text-overflow: ellipsis;
+  text-wrap: pretty;
+}
+
+.glance-card__prose > [data-line='heading'] {
+  break-after: avoid;
+  color: var(--cove-text);
+  font-weight: 600;
+}
+
+/* With room for it, headings stand off the grid of the lines, so the lines cannot be counted: what
+   has no room flows into a second column, and the first one still ends on a whole line. */
+@container workspace-far-tile (width >= 180px) {
+  .glance-card__prose:not([data-plain]) {
+    display: block;
+    columns: 1;
+    column-fill: auto;
+    height: round(down, 100cqh, var(--card-line));
+    orphans: 1;
+    widows: 1;
+  }
+
+  .glance-card__prose > [data-line='heading']:not(:first-child) {
+    margin-top: calc(var(--cove-spacing-1) + 2px);
+  }
+}
+
+.glance-card__prose > [data-line='item'] {
+  position: relative;
+  padding-left: calc(var(--cove-spacing-2) + 3px);
+}
+
+.glance-card__prose > [data-line='item']::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--card-line) / 2 - 1px);
+  left: 2px;
+  width: 3px;
+  height: 3px;
+  background: var(--cove-text-faint);
+}
+
+/* Code keeps its rows, and the edge cuts them between two letters, as an editor's does. */
+.glance-card__code {
+  --card-line: calc(15px * var(--cove-ui-font-scale));
+  overflow: hidden;
+  height: round(down, 100cqh, var(--card-line));
+}
+
+.glance-card__code,
+.glance-card__prose > [data-line='code'] {
+  width: round(down, 100cqw, 1ch);
+  color: var(--cove-text-muted);
+  font-family: var(--card-mono);
+  font-size: var(--cove-font-size-caption);
+  font-variant-ligatures: none;
+  line-height: var(--card-line);
+  white-space: pre;
+}
+
+.glance-card__code > p,
+.glance-card__prose > [data-line='code'] {
+  overflow: clip;
+  height: var(--card-line);
+  tab-size: 2;
+  text-overflow: clip;
+}
+
+/* A sheet of paper, tinted in the colour you gave it. It says all with its text. */
+.workspace-far-tile[data-window-kind='note'] {
+  --card-ground: color-mix(in srgb, var(--cove-text) 4%, var(--cove-glance-surface));
+}
+
+.workspace-far-tile[data-window-kind='note'][data-cove-label-color] {
+  --card-ground: color-mix(in srgb, var(--cove-label-color) 11%, var(--cove-glance-surface));
+}
+
+.workspace-far-tile[data-window-kind='note'][data-cove-label-color]:not(
+    [data-selected],
+    [data-reached]
+  ) {
+  --card-edge: color-mix(in srgb, var(--cove-label-color) 24%, var(--cove-glance-edge));
+}
+
+.workspace-far-tile[data-window-kind='note'] .glance-card__label {
+  display: none;
+}
+
+/* Where a task is: its box and the word have the colour of that state. */
+.workspace-far-tile[data-window-kind='task'] .glance-card__status {
+  flex-wrap: wrap;
+  column-gap: calc(var(--cove-spacing-1) + 2px);
+  overflow: hidden;
+  height: var(--card-print-line);
+  color: var(--cove-text-faint);
+}
+
+.workspace-far-tile .glance-card__status[data-task-status='doing'],
+.workspace-far-tile__icon > [data-cove-task-status='doing'] {
+  color: var(--cove-status-working-text);
+}
+
+.workspace-far-tile .glance-card__status[data-task-status='ai_done'],
+.workspace-far-tile__icon > [data-cove-task-status='ai_done'] {
+  color: var(--cove-status-waiting-text);
+}
+
+/* How much it matters. Only what cannot wait has a colour. */
+.glance-card__priority {
+  --card-priority: var(--cove-text-muted);
+  display: flex;
+  flex: none;
+  gap: 1px;
+  height: 9px;
+}
+
+.glance-card__priority[data-priority='urgent'] {
+  --card-priority: var(--cove-status-failed);
+}
+
+.glance-card__priority > i {
+  width: 2px;
+  background: color-mix(in srgb, var(--cove-text) 16%, transparent);
+}
+
+.glance-card__priority > i:nth-child(1) {
+  margin-top: calc(var(--cove-spacing-1) + 2px);
+}
+
+.glance-card__priority > i:nth-child(2) {
+  margin-top: var(--cove-spacing-1);
+}
+
+.glance-card__priority > i:nth-child(3) {
+  margin-top: 2px;
+}
+
+.glance-card__priority > [data-lit] {
+  background: var(--card-priority);
+}
+
+/* On the lower edge who works on it, then its tags, as many as fit whole. */
+.workspace-far-tile[data-window-kind='task'] .glance-card__foot {
+  --card-agent: calc(16px * var(--cove-ui-font-scale));
+  flex-wrap: wrap;
+  align-content: flex-start;
+  height: calc(var(--card-agent) + var(--cove-spacing-1));
+  line-height: var(--card-agent);
+}
+
+.glance-card__agent {
+  --card-light: var(--cove-text-faint);
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  gap: var(--card-agent) calc(var(--cove-spacing-1) + 1px);
+  height: var(--card-agent);
+  color: var(--cove-text-muted);
+}
+
+.glance-card__agent[data-state='working'] {
+  --card-light: var(--cove-status-working-text);
+}
+
+.glance-card__agent[data-state='waiting'] {
+  --card-light: var(--cove-wall-light-waiting);
+}
+
+.glance-card__agent[data-state='failed'] {
+  --card-light: var(--cove-status-failed);
+}
+
+.glance-card__agent > .agent-picture {
+  width: 22px;
+  height: 16px;
+  border-radius: var(--cove-radius-2xs);
+}
+
+.glance-card__agent > svg {
+  color: var(--card-light);
+}
+
+/* A word that is longer than its row says so. */
+.workspace-far-tile[data-quiet]:not([data-window-kind='terminal'])
+  :is(.glance-card__status-label, .glance-card__foot > *) {
+  flex: none;
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+/* What is done steps back into the table. */
+.workspace-far-tile[data-done] {
+  --card-ground: color-mix(in srgb, var(--cove-glance-surface) 55%, var(--cove-glance-well));
+}
+
+.workspace-far-tile[data-done] .glance-card {
+  box-shadow: none;
+}
+
+.workspace-far-tile[data-done] :is(.workspace-far-tile__title, .glance-card__prose) {
+  color: var(--cove-text-faint);
+}
+
+/* A role is a sentence about somebody, and then what they were told. */
+.workspace-far-tile[data-window-kind='role'] .glance-card__prose > p:first-child {
+  color: var(--cove-text);
+}
+
+@container workspace-far-tile (width >= 180px) {
+  .workspace-far-tile[data-window-kind='role'] .glance-card__prose {
+    --prose-gap: calc(var(--cove-spacing-1) + 2px);
+  }
+
+  .workspace-far-tile[data-window-kind='role'] .glance-card__prose > p:first-child + p {
+    margin-top: var(--prose-gap);
+  }
+}
+
+/* Where a folder or a page is. */
+.workspace-far-tile[data-window-kind='folder'] .glance-card {
+  --card-text: var(--card-print);
+  --card-line: var(--card-print-line);
+}
+
+.workspace-far-tile[data-window-kind='folder'] .glance-card__prose {
+  color: var(--cove-text-faint);
+}
+
+.glance-card__host {
+  flex: none;
+  overflow: hidden;
+  color: var(--cove-text-faint);
+  font-size: var(--card-print);
+  line-height: var(--card-print-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A page or a picture file is recognized by what it looks like: that gets all the room there is. */
+.workspace-far-tile[data-pictured] .glance-card__window {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.workspace-far-tile[data-pictured] .glance-card__plate {
+  flex: none;
+}
+
+/* A bright page is not more important than an agent beside it. */
+.glance-card__window > :is(img, video) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+  opacity: calc(0.82 + 0.18 * var(--cove-card-daylight));
+}
+
+.glance-card__window > .glance-card__unseen {
+  position: absolute;
+  inset: 0;
+  width: 24px;
+  height: 24px;
+  margin: auto;
+  color: var(--cove-text-faint);
+  opacity: 0.6;
+}
+
+.workspace-far-tile[data-window-kind='document'] .glance-card__window > :is(img, video) {
+  object-fit: contain;
+  object-position: center;
+}
+
+@container workspace-far-tile (aspect-ratio > 1.9) and (height >= 90px) {
+  .workspace-far-tile[data-pictured] .glance-card__window {
+    flex: none;
+    width: 56%;
+  }
+
+  .workspace-far-tile[data-pictured] .glance-card__plate {
+    flex: 1;
+  }
+}
+
+/* The picture says more than the second half of a title. */
+@container workspace-far-tile (width >= 100px) and (64px <= height < 120px) {
+  .workspace-far-tile[data-pictured] .glance-card {
+    --card-name-lines: 1;
+  }
+}
+
+/* An image is its own window, cut to the shape of a card; only its name is added. */
+.workspace-canvas[data-cove-window-lod]:not([data-cove-window-lod='live']) .image-node {
+  background: var(--cove-glance-surface);
+  clip-path: inset(0 round calc(var(--cove-radius-md) / var(--cove-card-zoom)));
+}
+
+.workspace-far-tile[data-bare] .glance-card {
+  --card-name-lines: 1;
+  justify-content: flex-end;
+  align-items: flex-start;
+  background: none;
+  box-shadow: none;
+}
+
+.workspace-far-tile[data-bare] .glance-card__plate {
+  flex: none;
+  max-width: 100%;
+  padding: 1px calc(var(--cove-spacing-1) + 2px);
+  border-radius: var(--cove-radius-2xs);
+  background: var(--cove-glance-scrim);
+}
+
+.workspace-far-tile[data-bare] .workspace-far-tile__icon {
+  display: none;
+}
+
+.workspace-far-tile[data-bare] .workspace-far-tile__title {
+  font-size: var(--cove-font-size-secondary);
+  font-weight: var(--cove-font-weight-medium);
+  line-height: calc(18px * var(--cove-ui-font-scale));
+}
+
+@container workspace-far-tile (width < 180px) {
+  .workspace-far-tile[data-quiet]:not([data-window-kind='terminal']) .glance-card {
+    --card-name-line: calc(17px * var(--cove-ui-font-scale));
+  }
+}
+
+/* The small print goes first. */
+@container workspace-far-tile (height < 100px) {
+  .workspace-far-tile[data-quiet]:not([data-window-kind='terminal']) .glance-card__foot,
+  .workspace-far-tile[data-pictured] .glance-card__host {
+    display: none;
+  }
+}
+
+@container workspace-far-tile (width < 120px) {
+  .workspace-far-tile[data-quiet]:not([data-window-kind='terminal']) .glance-card {
+    --card-name: var(--cove-font-size-secondary);
+    --card-name-line: calc(16px * var(--cove-ui-font-scale));
+    --card-line: calc(15px * var(--cove-ui-font-scale));
+    --card-icon: 9px;
+  }
+
+  .workspace-far-tile[data-quiet]:not([data-window-kind='terminal'], [data-windowed], [data-bare])
+    .glance-card__plate {
+    padding-block: 0;
+  }
+
+  .workspace-far-tile[data-quiet]:not([data-window-kind='terminal']) .glance-card__body {
+    margin-top: 1px;
+  }
+
+  .workspace-far-tile[data-window-kind='note'] .workspace-far-tile__icon {
+    display: none;
+  }
+}
+
+/* The name needs the whole width. */
+@container workspace-far-tile (width < 100px) {
+  .workspace-far-tile[data-quiet]:not([data-window-kind='terminal']) .workspace-far-tile__icon {
+    display: none;
+  }
+}
+
+/* A picture this small shows nothing; its name does. */
+@container workspace-far-tile (width < 70px) or (height < 64px) {
+  .workspace-far-tile[data-pictured] .glance-card__window {
+    display: none;
+  }
+
+  .workspace-far-tile[data-pictured] .glance-card__plate {
+    flex: 1;
+    padding-block: 0;
+  }
+}
+
+@container workspace-far-tile (width < 90px) or (height < 50px) {
+  .workspace-far-tile[data-bare] .glance-card__plate {
+    display: none;
+  }
+}
+
+/* Two short lines of a name say more than two long ones cut after three characters. */
+@container workspace-far-tile (width < 70px) {
+  .workspace-far-tile[data-quiet]:not([data-window-kind='terminal']) .glance-card {
+    --card-inset: 2px;
+    --card-name: var(--cove-font-size-caption);
+    --card-name-line: calc(14px * var(--cove-ui-font-scale));
+  }
+
+  .workspace-far-tile[data-quiet]:not([data-window-kind='terminal'])
+    :is(.glance-card__label, .glance-card__foot) {
+    display: none;
+  }
+
+  .workspace-far-tile[data-window-kind='task'] .glance-card__status {
+    column-gap: var(--cove-spacing-1);
+  }
+}
+
+/* No room for words: the icon alone, in the middle. */
+@container workspace-far-tile (width < 46px) or (height < 27px) {
+  .workspace-far-tile[data-quiet]:not([data-window-kind='terminal']) .glance-card {
+    padding: 0;
+    border-radius: var(--cove-radius-2xs);
+  }
+
+  .workspace-far-tile[data-quiet]:not([data-window-kind='terminal'], [data-bare])
+    :is(.glance-card__plate, .glance-card__name) {
+    display: grid;
+    flex: 1;
+    place-content: center;
+    padding: 0;
+  }
+
+  .workspace-far-tile[data-quiet]:not([data-window-kind='terminal'], [data-bare])
+    .workspace-far-tile__icon {
+    display: grid;
+  }
+
+  .workspace-far-tile[data-quiet]:not([data-window-kind='terminal'])
+    :is(
+      .workspace-far-tile__title,
+      .glance-card__label,
+      .glance-card__status,
+      .glance-card__body,
+      .glance-card__host,
+      .glance-card__foot
+    ) {
+    display: none;
+  }
+}
+
+/* Marks that are only a ground would vanish. */
+@media (forced-colors: active) {
+  .glance-card__priority > [data-lit],
+  .glance-card__prose > [data-line='item']::before {
+    background: CanvasText;
+  }
+}

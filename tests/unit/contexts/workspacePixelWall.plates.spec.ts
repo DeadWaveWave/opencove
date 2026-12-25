@@ -9,9 +9,10 @@ import {
   plateStrength,
   type WallRect,
 } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallPlates'
-import type {
-  WallLight,
-  WallWindowRect,
+import {
+  castWorkLight,
+  type WallLight,
+  type WallWindowRect,
 } from '../../../src/contexts/workspace/presentation/renderer/components/workspaceCanvas/view/pixelWall/wallWorkLight'
 
 const ground: Rgb = [0, 0, 0]
@@ -88,7 +89,7 @@ describe('light around a plate', () => {
   it('starts at the edge of the Space and fades out smoothly', () => {
     const at = wallAt([{ ...window, light: WAITING }], [space])
     const outwards = [10, 40, 70, 100, 130].map(step => at(500 - step, 400).red)
-    expect(outwards[0]).toBeGreaterThan(0.6)
+    expect(outwards[0]).toBeGreaterThan(0.4)
     for (let index = 1; index < outwards.length; index++) {
       expect(outwards[index]!).toBeLessThan(outwards[index - 1]!)
     }
@@ -99,7 +100,7 @@ describe('light around a plate', () => {
     const at = wallAt([{ ...window, light: WAITING }], [space])
     const near = at(500 - 10, 400).red
     const farSide = at(900 + 10, 400).red
-    expect(farSide).toBeGreaterThan(0.2)
+    expect(farSide).toBeGreaterThan(0.12)
     expect(farSide).toBeLessThan(0.7 * near)
     // Without the Space the light would end long before that side.
     expect(wallAt([{ ...window, light: WAITING }], [])(900 + 10, 400).red).toBe(0)
@@ -115,7 +116,7 @@ describe('light around a plate', () => {
       [neighbour, space],
     )
     const between = at(490, 400)
-    expect(between.red).toBeGreaterThan(0.5)
+    expect(between.red).toBeGreaterThan(0.35)
     expect(between.blue).toBeLessThan(0.25 * between.red)
   })
 
@@ -136,6 +137,22 @@ describe('light around a plate', () => {
       }
     }
     expect(currents).toBeGreaterThan(5)
+  })
+
+  it('holds back once cards say what their windows do', () => {
+    const besideWindowAt = (zoom: number): number => {
+      const wall = resolveWallGrid({ x: 0, y: 0, zoom, width: 1440, height: 900 })
+      const count = wall.columns * wall.rows
+      const cells = new Uint8ClampedArray(count * 4)
+      const frame = { x: 600 / zoom, y: 300 / zoom, width: 200 / zoom, height: 200 / zoom }
+      const windows = [{ ...frame, light: WAITING }]
+      castWorkLight(cells, new Float32Array(count), wall, windows, ground, 1, null)
+      return Math.max(...cells)
+    }
+    const live = besideWindowAt(1)
+    for (const zoom of [0.6, 0.42, 0.25, 0.1]) {
+      expect(besideWindowAt(zoom) / live).toBeCloseTo(0.5, 1)
+    }
   })
 
   it('from far away says only the loudest thing that happens in the Space', () => {
@@ -167,7 +184,7 @@ describe('light around a plate', () => {
         (_, step) => wallAt([{ ...window, light }], [space], step * 0.2)(490, 400)[channel],
       )
     const breathing = levels(WORKING, 'blue')
-    expect(Math.max(...breathing) - Math.min(...breathing)).toBeGreaterThan(0.06)
+    expect(Math.max(...breathing) - Math.min(...breathing)).toBeGreaterThan(0.04)
     for (let step = 1; step < breathing.length; step++) {
       expect(Math.abs(breathing[step]! - breathing[step - 1]!)).toBeLessThan(0.03)
     }

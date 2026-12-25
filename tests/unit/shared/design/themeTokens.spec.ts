@@ -13,6 +13,7 @@ import {
   generateFamilyTheme,
   type Appearance,
 } from '@shared/design/themeGenerator'
+import { glanceColors } from '@shared/design/themeGlanceTokens'
 import {
   renderFamilyStylesheet,
   resolveRoleColors,
@@ -139,6 +140,20 @@ describe('generated theme tokens', () => {
       check('terminal text / terminal', roles.terminalForeground, roles.terminalBackground, 4.5)
       check('terminal cursor / terminal', roles.terminalCursor, roles.terminalBackground, 3)
       expect(failures).toEqual([])
+    },
+  )
+
+  it.each(CASES)(
+    'keeps text readable on a card for $family/$appearance',
+    ({ family, appearance }) => {
+      const theme = generateFamilyTheme(family, appearance)
+      const { text, textMuted, textFaint } = resolveRoleColors(theme)
+      const weak = Object.entries(glanceColors(theme)).flatMap(([name, ground]) =>
+        Object.entries({ text, textMuted, textFaint })
+          .filter(([, ink]) => contrastRatio(ink, ground) < 4.5)
+          .map(([ink]) => `${ink} on ${name}`),
+      )
+      expect(weak).toEqual([])
     },
   )
 

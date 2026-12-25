@@ -15,7 +15,6 @@ import {
   isListItem,
   planSegments,
   readStatements,
-  textWidth,
   type AgentAction,
   type AgentPlanStep,
 } from './agentActivity'
@@ -70,26 +69,14 @@ function Plan({ plan }: { plan: readonly AgentPlanStep[] }): JSX.Element {
   )
 }
 
-/** Read word by word; of anything else half the words name another thing. */
-const READS_BY_WORD = new Set<AgentAction['kind']>(['run', 'delegate'])
-
-/** What a row must have room for to be there: the shortest of these words. */
-function firstWord(words: readonly string[]): CSSProperties {
-  return { '--agent-first-word': Math.min(...words.map(textWidth)) } as CSSProperties
-}
-
 /** One row per tool call, the newest first. */
 function Actions({ actions }: { actions: readonly AgentAction[] }): JSX.Element | null {
   if (actions.length === 0) {
     return null
   }
-  const rows = actions.map(action => {
-    const end = READS_BY_WORD.has(action.kind) ? action.text.indexOf(' ') : -1
-    return { ...action, first: end < 0 ? action.text : action.text.slice(0, end) }
-  })
   return (
-    <div className="glance-agent__actions" style={firstWord(rows.map(({ first }) => first))}>
-      {rows.map(({ kind, text, change, first }, index) => {
+    <div className="glance-agent__actions">
+      {actions.map(({ kind, text, change, result }, index) => {
         const Icon = ACTION_ICONS[kind]
         return (
           <div
@@ -98,19 +85,23 @@ function Actions({ actions }: { actions: readonly AgentAction[] }): JSX.Element 
             key={index}
             className="glance-agent__action"
             data-action={kind}
-            style={firstWord([first])}
           >
-            <span className="glance-agent__first">
+            <span className="glance-agent__did">
               <Icon size={12} />
-              {first}
+              {text}
             </span>
-            {keepWordsWhole(text.slice(first.length))}
             {change ? (
               <>
                 {' '}
-                <span className="glance-agent__change">
+                <span className="glance-agent__result">
                   +{change.added} −{change.removed}
                 </span>
+              </>
+            ) : null}
+            {result ? (
+              <>
+                {' '}
+                <span className="glance-agent__result">{result}</span>
               </>
             ) : null}
           </div>
@@ -120,7 +111,7 @@ function Actions({ actions }: { actions: readonly AgentAction[] }): JSX.Element 
   )
 }
 
-/** Whole sentences, as many as fit; the first is read as far as there is room. */
+/** What it says, read as far as there is room. The style sheet counts the gaps between sentences. */
 function Statements({
   paragraphs,
   tone,
@@ -128,10 +119,14 @@ function Statements({
   paragraphs: readonly string[]
   tone?: 'bright'
 }): JSX.Element {
+  const statements = paragraphs.flatMap(readStatements)
   return (
     <div className="glance-agent__said" data-tone={tone}>
-      <div className="glance-agent__statements">
-        {paragraphs.flatMap(readStatements).map((statement, index) => (
+      <div
+        className="glance-agent__statements"
+        style={{ '--statements': statements.length } as CSSProperties}
+      >
+        {statements.map((statement, index) => (
           // The text is replaced as a whole; its sentences have no identity of their own.
           // eslint-disable-next-line react/no-array-index-key
           <p key={index} data-item={isListItem(statement) || undefined}>
@@ -148,10 +143,12 @@ function Need({
   text,
   need,
   said,
+  actions,
 }: {
   text: string
   need: NonNullable<SessionGlance['need']>
   said: readonly string[]
+  actions: readonly AgentAction[]
 }): JSX.Element {
   const [first = '', ...rest] = text.split('\n')
   const asksToRun = need.reason === 'permission'
@@ -164,19 +161,18 @@ function Need({
         </div>
       ) : null}
       {question ? <p className="glance-agent__question">{keepWordsWhole(question)}</p> : null}
-      <div className="glance-agent__context">
-        <Statements paragraphs={said} />
-        {need.options.length > 0 ? (
-          <div className="glance-agent__options">
-            {need.options.map((option, index) => (
-              <div key={option} className="glance-card__option">
-                <span>{index + 1}</span>
-                {option}
-              </div>
-            ))}
-          </div>
-        ) : null}
-      </div>
+      {need.options.length > 0 ? (
+        <div className="glance-agent__options">
+          {need.options.map((option, index) => (
+            <div key={option} className="glance-card__option">
+              <span>{index + 1}</span>
+              {option}
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <Statements paragraphs={said} />
+      <Actions actions={actions} />
     </div>
   )
 }
@@ -191,12 +187,13 @@ function splitQuestion(reply: string): { paragraphs: readonly string[]; question
     : { paragraphs, question: null }
 }
 
-function Answer({ text }: { text: string }): JSX.Element {
+function Answer({ text, actions }: { text: string; actions: readonly AgentAction[] }): JSX.Element {
   const { paragraphs, question } = splitQuestion(text)
   return (
     <div className="glance-agent">
       <Statements paragraphs={paragraphs} />
       {question ? <p className="glance-agent__asks">{keepWordsWhole(question)}</p> : null}
+      <Actions actions={actions} />
     </div>
   )
 }
@@ -214,28 +211,39 @@ export function AgentGlanceBody({
 }): JSX.Element {
   const { state, need, activity } = glance
   if (state === 'waiting' && need?.text) {
-    return <Need text={need.text} need={need} said={activity?.said ?? []} />
+    return (
+      <Need
+        text={need.text}
+        need={need}
+        said={activity?.said ?? []}
+        actions={activity?.actions ?? []}
+      />
+    )
   }
   if (state === 'failed' && data.lastError) {
     return (
       <div className="glance-agent">
         <Statements paragraphs={[data.lastError]} tone="bright" />
+        <Actions actions={activity?.actions ?? []} />
       </div>
     )
   }
   if (glance.reply) {
-    return <Answer text={glance.reply} />
+    return <Answer text={glance.reply} actions={activity?.actions ?? []} />
   }
   if (!activity || !isActivityKnown(activity)) {
     return <>{fallback}</>
   }
   const said = activity.said.length > 0 ? activity.said : activity.asked ? [activity.asked] : []
   if (state !== 'working') {
-    return <Answer text={said.join('\n')} />
+    return <Answer text={said.join('\n')} actions={activity.actions} />
   }
   return (
     <div className="glance-agent" data-planned={activity.plan !== null || undefined}>
       {activity.plan ? <Plan plan={activity.plan} /> : null}
+      {glance.facts?.mission ? (
+        <p className="glance-agent__mission">{keepWordsWhole(glance.facts.mission)}</p>
+      ) : null}
       <Statements paragraphs={said} tone={activity.plan ? undefined : 'bright'} />
       <Actions actions={activity.actions} />
     </div>

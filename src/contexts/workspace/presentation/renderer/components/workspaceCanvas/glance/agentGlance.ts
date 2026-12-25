@@ -9,9 +9,12 @@ import {
   readTerminalScreenDigest,
   subscribeTerminalScreenDigest,
   type TerminalScreenDigest,
+  type TerminalScreenReader,
 } from '../../terminalNode/terminalScreenDigest'
 import { followAgentActivity, readAgentActivity, type AgentActivity } from './agentActivity'
+import { readAgentFacts, type AgentFacts } from './agentFacts'
 import { requestAgentReply, useAgentReplyStore } from './sessionGlanceStore'
+import { readDigestStat, type TerminalStat } from './terminalStat'
 
 /**
  * What an agent or terminal is doing, in the few words a card has room for. It is read from the
@@ -36,6 +39,10 @@ export interface SessionGlance {
   isFullScreen: boolean
   /** The same screen as what the agent plans, does and says; null for a plain terminal. */
   activity: AgentActivity | null
+  /** Who the agent is and what it is there for; null for a plain terminal. */
+  facts: AgentFacts | null
+  /** The one fact a plain terminal's last output comes down to; null for an agent. */
+  stat: TerminalStat | null
 }
 
 /** How much a card can show; what it does not ask for is not read. */
@@ -62,58 +69,69 @@ function useAgentRunSnapshot(sessionId: string, enabled: boolean): AgentRunSnaps
 
 function useScreenDigest(
   nodeId: string,
-  isAgent: boolean,
+  { sessionId, isAgent }: TerminalScreenReader,
   enabled: boolean,
 ): TerminalScreenDigest | null {
   const subscribe = useCallback(
     (listener: () => void) =>
-      enabled ? subscribeTerminalScreenDigest(nodeId, isAgent, listener) : () => undefined,
-    [enabled, isAgent, nodeId],
+      enabled
+        ? subscribeTerminalScreenDigest(nodeId, { sessionId, isAgent }, listener)
+        : () => undefined,
+    [enabled, isAgent, nodeId, sessionId],
   )
-  const digest = useSyncExternalStore(subscribe, () => readTerminalScreenDigest(nodeId))
+  const digest = useSyncExternalStore(subscribe, () => readTerminalScreenDigest(nodeId, sessionId))
   return enabled ? digest : null
 }
 
-interface ActivityReading {
-  sessionId: string
+interface AgentReading {
+  /** Whose screen it was. */
+  runKey: string
   digest: TerminalScreenDigest
   activity: AgentActivity
+  /** As its header named it. */
+  model: string | null
 }
 
-/** Transient: what each agent did last, also once it has scrolled off its screen. */
-const activityReadings = new Map<string, ActivityReading>()
+/** Transient: what each agent is and did last, also once it has scrolled off its screen. */
+const agentReadings = new Map<string, AgentReading>()
 
 /** Two screens that share one of the older one's last lines have nothing between them. */
 const OVERLAP_LINES = 4
 
-function readActivity(
-  nodeId: string,
-  sessionId: string,
-  digest: TerminalScreenDigest,
-): AgentActivity {
-  const last = activityReadings.get(nodeId)
-  const previous = last?.sessionId === sessionId ? last : null
+function readAgent(nodeId: string, runKey: string, digest: TerminalScreenDigest): AgentReading {
+  const last = agentReadings.get(nodeId)
+  const previous = last?.runKey === runKey ? last : null
   if (previous?.digest === digest) {
-    return previous.activity
+    return previous
   }
-  const activity = followAgentActivity(
-    previous?.activity ?? null,
-    readAgentActivity(digest),
-    previous?.digest.lines.slice(-OVERLAP_LINES).some(line => digest.lines.includes(line)) ?? false,
-  )
-  activityReadings.set(nodeId, { sessionId, digest, activity })
-  return activity
+  const activity =
+    previous && previous.digest.lines === digest.lines && previous.digest.dialog === digest.dialog
+      ? previous.activity
+      : followAgentActivity(
+          previous?.activity ?? null,
+          readAgentActivity(digest),
+          previous?.digest.lines.slice(-OVERLAP_LINES).some(line => digest.lines.includes(line)) ??
+            false,
+        )
+  const model = digest.chrome?.model ?? previous?.model ?? null
+  const reading = { runKey, digest, activity, model }
+  agentReadings.set(nodeId, reading)
+  return reading
 }
+
+/** "… +12 lines": the program's own note that it does not show everything. */
+const MORE_LINES = /^\s*…\s*\+\d+ lines?\b/u
 
 /** The newest lines, or the first ones of a full-screen program, without their shared indent. */
 export function pickGlanceLines(
   { lines, isFullScreen }: Pick<TerminalScreenDigest, 'lines' | 'isFullScreen'>,
   count: number,
 ): readonly string[] {
-  if (count <= 0 || lines.length === 0) {
+  const said = lines.filter(line => !MORE_LINES.test(line))
+  if (count <= 0 || said.length === 0) {
     return NOTHING
   }
-  const picked = isFullScreen ? lines.slice(0, count) : lines.slice(-count)
+  const picked = isFullScreen ? said.slice(0, count) : said.slice(-count)
   const indent = Math.min(...picked.map(line => line.length - line.trimStart().length))
   return indent > 0 ? picked.map(line => line.slice(indent)) : picked
 }
@@ -138,6 +156,22 @@ export function resolveGlanceSince(
   }
 }
 
+/**
+ * What a session does and since when: all a card can say without reading its screen. It is `idle`
+ * where there is no session.
+ */
+export function useSessionState(
+  nodeId: string,
+  data: TerminalNodeData | null,
+): Pick<SessionGlance, 'state' | 'since'> & { run: AgentRunSnapshot | null } {
+  const isAgent = data !== null && resolveAgentPresentation(data).isAgent
+  const isUnanswered = useIsAgentUnanswered(nodeId)
+  const run = useAgentRunSnapshot(data?.sessionId ?? '', isAgent)
+  const signal = data ? resolveWindowSignal(data) : null
+  const state = signal ?? (isAgent && isUnanswered ? 'finished' : 'idle')
+  return { state, since: isAgent ? resolveGlanceSince(state, run, data.endedAt) : null, run }
+}
+
 /** When the running turn of a session began; null between turns. */
 export function useWorkingSince(sessionId: string): number | null {
   return resolveGlanceSince('working', useAgentRunSnapshot(sessionId, true), null)
@@ -158,6 +192,22 @@ export function resolveGlanceNeed(
   }
 }
 
+/** The same object until one of the facts changes, whatever else the agent prints. */
+function useAgentFacts(
+  { agent }: TerminalNodeData,
+  isAgent: boolean,
+  reading: AgentReading | null,
+): AgentFacts | null {
+  const asked = reading?.activity.asked ?? null
+  const model = reading?.model ?? null
+  const tokens = reading?.digest.chrome?.tokens ?? null
+  const contextLeft = reading?.digest.chrome?.contextLeft ?? null
+  return useMemo(
+    () => (isAgent ? readAgentFacts(agent, asked, { model, tokens, contextLeft }) : null),
+    [agent, asked, contextLeft, isAgent, model, tokens],
+  )
+}
+
 /**
  * Reads one session for one card. It subscribes to that session alone, and only to what the card
  * has room for, so a canvas full of cards costs what its visible text costs.
@@ -168,14 +218,18 @@ export function useSessionGlance(
   room: GlanceRoom,
 ): SessionGlance {
   const { isAgent, observation } = resolveAgentPresentation(data)
-  const isUnanswered = useIsAgentUnanswered(nodeId)
-  const state = resolveWindowSignal(data) ?? (isAgent && isUnanswered ? 'finished' : 'idle')
-  const run = useAgentRunSnapshot(data.sessionId, isAgent)
-  const digest = useScreenDigest(nodeId, isAgent, room.lines > 0)
-  const activity = useMemo(
-    () => (isAgent && digest ? readActivity(nodeId, data.sessionId, digest) : null),
-    [data.sessionId, digest, isAgent, nodeId],
+  const { state, since, run } = useSessionState(nodeId, data)
+  const { sessionId } = data
+  const digest = useScreenDigest(nodeId, { sessionId, isAgent }, room.lines > 0)
+  // One shell can run one agent after the other.
+  const runKey = `${sessionId}:${data.agentOverlay?.startedAtMs ?? ''}`
+  const reading = useMemo(
+    () => (isAgent && digest ? readAgent(nodeId, runKey, digest) : null),
+    [digest, isAgent, nodeId, runKey],
   )
+  const activity = reading?.activity ?? null
+  const facts = useAgentFacts(data, isAgent, reading)
+  const stat = isAgent || !digest ? null : readDigestStat(digest)
 
   const mayHaveReply = isAgent && (state === 'finished' || state === 'idle')
   const endedTurnId = run?.lastEndedTurn?.id ?? null
@@ -197,7 +251,6 @@ export function useSessionGlance(
     () => (digest ? pickGlanceLines(digest, room.lines) : NOTHING),
     [digest, room.lines],
   )
-  const since = isAgent ? resolveGlanceSince(state, run, data.endedAt) : null
   const reason = observation?.blockedReason ?? run?.blockedReason ?? null
   const dialog = digest?.dialog ?? null
   const need = useMemo(
@@ -206,7 +259,7 @@ export function useSessionGlance(
   )
   const isFullScreen = digest?.isFullScreen ?? false
   return useMemo(
-    () => ({ state, since, need, reply, lines, isFullScreen, activity }),
-    [activity, isFullScreen, lines, need, reply, since, state],
+    () => ({ state, since, need, reply, lines, isFullScreen, activity, facts, stat }),
+    [activity, facts, isFullScreen, lines, need, reply, since, stat, state],
   )
 }

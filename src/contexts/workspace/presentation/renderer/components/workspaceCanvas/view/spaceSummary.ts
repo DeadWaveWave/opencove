@@ -25,6 +25,9 @@ export function resolveSpaceSummaryStatus(
   if (data.status === 'restoring' || data.runtimeSessionBinding?.phase === 'preparing') {
     return { state: 'restoring', label: t('spaceCollapse.terminalRestoring') }
   }
+  if (!data.sessionId && data.lastError) {
+    return { state: 'failed', label: t('agentRuntime.failed') }
+  }
   if (data.endedAt || ['exited', 'failed', 'stopped'].includes(data.status ?? '')) {
     return { state: 'exited', label: t('spaceCollapse.terminalExited') }
   }
