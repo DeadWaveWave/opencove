@@ -201,7 +201,7 @@ parts are the supported skin contract:
 | Part | Surface |
 | --- | --- |
 | `window`, `window-header`, `window-title`, `window-body` | Shared node chrome and content boundary |
-| `space`, `space-title` | Space frame and the name in its caption; `::before` of the frame draws the hairline |
+| `space`, `space-title` | Space frame and the name in its caption; `::before` of the frame draws its ground and hairline, `::after` the dark line around it when zoomed out |
 | `compact-window`, `compact-base`, `compact-pixels`, `compact-title` | Collapsed card: root, card plate, pixel pile, title |
 | `sidebar`, `sidebar-project`, `sidebar-space`, `sidebar-agent` | Navigation surfaces |
 | `menu`, `popover` | Floating interaction surfaces; menus carry `data-material="acrylic"` |

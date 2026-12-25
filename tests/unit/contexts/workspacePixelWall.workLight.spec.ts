@@ -43,11 +43,12 @@ describe('work light', () => {
     expect(at('idle', 0, { outputAt: 0 })).toMatchObject({ tone: 'working', shape: 'glow' })
   })
 
-  it('needs frames for work and waiting, and none for a failure or an idle window', () => {
+  it('needs frames for work alone: a question, a failure and an idle window hold still', () => {
     expect(at('working', 1000).animating).toBe(true)
-    expect(at('waiting', 1000).animating).toBe(true)
-    expect(at('failed', 1000).animating).toBe(false)
-    expect(at('standby', 1000).animating).toBe(false)
+    for (const state of ['waiting', 'failed', 'standby'] as const) {
+      expect(at(state, 1000).animating).toBe(false)
+      expect(at(state, 2500)).toEqual(at(state, 1000))
+    }
   })
 
   it('brightens on output and the flash decays monotonically to nothing', () => {

@@ -10,6 +10,7 @@ const STYLES = resolve(__dirname, '../../../src/app/renderer/styles')
 const SHEETS = [
   'workspace-glance-view.css',
   'workspace-space-cards.css',
+  'workspace-far-blocks.css',
   'session-reply.css',
   'note-node.css',
 ]
@@ -27,51 +28,32 @@ describe('text whose size follows the UI font size', () => {
     expect(fixed).toEqual([])
   })
 
-  it('changes a Space card to its next smaller form before the last agent row is cut', () => {
-    const css = readFileSync(resolve(STYLES, 'workspace-space-cards.css'), 'utf8')
-    // The condition's em is the card's own font size.
-    expect(css).toMatch(/\.canvas-space-card__face \{[^}]*font-size: var\(--cove-font-size-body\)/)
-    const forms = css.split(/(?=@container canvas-space-card )/)
-    const px = (form: number, pattern: RegExp) => Number(pattern.exec(forms[form]!)?.[1])
-    const edges = (form: number) => px(form, /atan2\(\s*100cqh - (\d+)px/)
-    const line = (form: number) => px(form, /--canvas-space-card-line: calc\((\d+)px/)
-    const switchBelow = (form: number, scale: number) => {
-      const [, least, base, em] = /\(height < max\((\d+)px, (\d+)px \+ ([\d.]+)em\)\)/.exec(
-        forms[form]!,
-      )!
-      return Math.max(Number(least), Number(base) + Number(em) * 13 * scale)
-    }
+  it('names a window seen from far away only where two whole lines fit over its state', () => {
+    const css = readFileSync(resolve(STYLES, 'workspace-far-blocks.css'), 'utf8')
+    const px = (pattern: RegExp) => Number(pattern.exec(css)?.[1])
+    const foot = px(/--canvas-block-foot: (\d+)px/)
+    const line = px(/--canvas-block-line: calc\((\d+)px/)
+    const [, base, em] = /\(width < \d+px\) or \(height < calc\((\d+)px \+ ([\d.]+)em\)\)/.exec(
+      css,
+    )!
     for (const scale of [14, 16, 18, 24].map(size => size / 16)) {
-      // One row under a name and a branch, then one row under the name alone.
-      const full =
-        edges(0) + (px(0, /--canvas-space-card-head: calc\((\d+)px/) + line(0)) * scale + 2
-      const small = edges(1) + 2 * line(1) * scale + 2
-      expect(switchBelow(1, scale)).toBeGreaterThanOrEqual(full)
-      expect(switchBelow(2, scale)).toBeGreaterThanOrEqual(small)
-      // The states alone: 8px drawings in the middle of the line under the name, between the edges.
-      const [, base, em] = /\(height < calc\((\d+)px \+ ([\d.]+)em\)\)/.exec(forms[3]!)!
-      const marks = 4 + 1.5 * line(1) * scale + 4 + 4
-      expect(Number(base) + Number(em) * 13 * scale).toBeGreaterThanOrEqual(marks)
-      // A Space without agents: its counts take the place of that row, and are there whole or not.
-      const counts = px(1, /__rest \{\s*height: clamp\(\s*0px,\s*\(100cqh - (\d+)px - 2 \*/)
-      expect(switchBelow(2, scale)).toBeGreaterThan(counts + 2 * line(1) * scale)
+      // The condition's em is the type of its container: 12px at the usual size.
+      expect(Number(base) + Number(em) * 12 * scale).toBeGreaterThanOrEqual(foot + 2 * line * scale)
     }
   })
 
-  it('leaves out what a small Space card holds only where its agents take the line', () => {
-    const hidden: string[] = []
+  it('lights an agent the same on the floor plan of its Space and in no Space', () => {
+    const lit = new Set<string>()
     postcss
-      .parse(readFileSync(resolve(STYLES, 'workspace-space-cards.css'), 'utf8'))
-      .walkDecls('display', decl => {
-        const rule = decl.parent as Rule
-        if (decl.value === 'none') {
-          hidden.push(...rule.selectors.filter(selector => selector.endsWith('__rest')))
-        }
+      .parse(readFileSync(resolve(STYLES, 'workspace-far-blocks.css'), 'utf8'))
+      .walkDecls('--canvas-block-fill', decl => {
+        lit.add((decl.parent as Rule).selector.replaceAll(/\s+/g, ' '))
       })
-    expect(hidden).toEqual([
-      '.canvas-space-card__agents:not(:empty) + .canvas-space-card__rest',
-      // A card that is only its colour square.
-      '.canvas-space-card__rest',
-    ])
+    for (const state of ['working', 'waiting', 'failed', 'finished']) {
+      expect([...lit]).toContain(
+        `.canvas-space-card__agent[data-state='${state}'], ` +
+          `.workspace-canvas[data-cove-window-lod='space'] .workspace-far-tile[data-glance-state='${state}']`,
+      )
+    }
   })
 })

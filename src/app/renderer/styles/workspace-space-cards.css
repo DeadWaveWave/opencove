@@ -1,7 +1,8 @@
 /*
- * Spaces seen from far away: one slab each, in the Space's own place, over everything it holds.
- * The slab is the Space at canvas scale; its face is laid out in screen px, so the card's size on
- * screen alone (container queries) decides how much of it shows.
+ * Spaces seen from far away: one plate each, in the Space's own place, over everything it holds. On
+ * it stands the Space's name and under that the floor plan of its windows. The plate is the Space at
+ * canvas scale; its face is laid out in screen px, so the size on screen of the plate and of every
+ * block (container queries) decides how much of it shows.
  */
 .canvas-space-cards {
   position: absolute;
@@ -42,7 +43,16 @@
   --canvas-space-card-edge: var(--cove-text-faint);
 }
 
-.canvas-space-card[data-selected] {
+.canvas-space-card[data-waiting] {
+  --canvas-space-card-edge: color-mix(in srgb, var(--cove-status-waiting) 64%, transparent);
+}
+
+.canvas-space-card[data-waiting]:hover {
+  --canvas-space-card-edge: var(--cove-status-waiting);
+}
+
+.canvas-space-card[data-selected],
+.canvas-space-card[data-selected]:hover {
   --canvas-space-card-edge: var(--cove-focus-ring);
 }
 
@@ -52,7 +62,7 @@
   left: 0;
   width: calc(100% * var(--cove-canvas-zoom));
   height: calc(100% * var(--cove-canvas-zoom));
-  border-radius: var(--cove-radius-md);
+  border-radius: var(--cove-radius-sm);
   background: var(--cove-node-surface);
   box-shadow: var(--cove-shadow-sm);
   font-size: var(--cove-font-size-body);
@@ -61,7 +71,6 @@
   transform-origin: top left;
 }
 
-/* Over the outlines, so that the edge is one unbroken line. */
 .canvas-space-card__face::after {
   content: '';
   position: absolute;
@@ -72,116 +81,64 @@
   transition: border-color var(--cove-motion-fast) var(--cove-ease-standard);
 }
 
-.canvas-space-card__outline {
-  position: absolute;
-  background: var(--cove-text);
-  /* On paper only the gaps between the outlines would show, as cracks through the words. */
-  opacity: calc(0.018 * (1 - var(--cove-card-daylight)));
+.canvas-space-card[data-selected] > .canvas-space-card__face::after {
+  border-width: 2px;
 }
 
 .canvas-space-card__content {
+  --canvas-space-card-pad: var(--cove-spacing-2);
   --canvas-space-card-line: calc(20px * var(--cove-ui-font-scale));
-  --canvas-space-card-row: calc(var(--canvas-space-card-line) + 2px);
-  --canvas-space-card-head: var(--canvas-space-card-line);
-  --canvas-space-card-rest: calc(24px * var(--cove-ui-font-scale));
-  /* What the Space holds besides its agents: all or nothing, and only below three agents. */
-  --canvas-space-card-foot: clamp(
-    0px,
-    (
-        100cqh - 29px - var(--canvas-space-card-rest) - var(--canvas-space-card-head) -
-          min(3, var(--canvas-space-card-agents)) * var(--canvas-space-card-row)
-      ) *
-      100,
-    var(--canvas-space-card-rest)
-  );
-  /* How many agent rows fit between head and foot; tan(atan2()) divides a length by a length. */
-  --canvas-space-card-rows: max(
-    0,
-    round(
-      down,
-      tan(
-        atan2(
-          100cqh - 30px - var(--canvas-space-card-head) - var(--canvas-space-card-foot),
-          var(--canvas-space-card-row)
-        )
-      ),
-      1
-    )
-  );
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
+  gap: var(--cove-spacing-1);
   box-sizing: border-box;
-  padding: var(--cove-spacing-3);
+  padding: var(--canvas-space-card-pad);
   font-family: var(--cove-font-ui);
 }
 
-.canvas-space-card__content:has(> .canvas-space-card__branch) {
-  --canvas-space-card-head: calc(37px * var(--cove-ui-font-scale));
-}
-
+/* One line. What does not fit whole goes to a second one, out of sight: the branch, and the words at
+   the end of a long name. */
 .canvas-space-card__head {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--cove-spacing-2);
-}
-
-/* The agents that found no row. Its width is the count too: none left, no width. */
-.canvas-space-card__more {
-  --canvas-space-card-left-out: calc(
-    var(--canvas-space-card-agents) - var(--canvas-space-card-rows)
-  );
-  flex: none;
-  max-width: calc(max(0, var(--canvas-space-card-left-out)) * 60px);
-  margin-left: auto;
+  gap: 0 var(--cove-spacing-2);
   overflow: hidden;
-  color: var(--cove-text-faint);
-  counter-reset: canvas-space-card-left-out var(--canvas-space-card-left-out);
-  font-size: var(--cove-font-size-caption);
-  font-variant-numeric: tabular-nums;
-}
-
-.canvas-space-card__more::before {
-  content: '+' counter(canvas-space-card-left-out);
+  height: var(--canvas-space-card-line);
+  padding-inline: 1px;
 }
 
 .canvas-space-card :is(.canvas-space-card__name, .canvas-space-card__agent).cove-button {
-  justify-content: flex-start;
   height: auto;
   padding: 0;
   border: 0;
-  border-radius: var(--cove-radius-xs);
   background: none;
   text-align: left;
   cursor: inherit;
 }
 
-.canvas-space-card
-  :is(.canvas-space-card__name, .canvas-space-card__agent)
-  > .cove-button__content {
-  flex: 1;
-  justify-content: flex-start;
-}
-
 .canvas-space-card :is(.canvas-space-card__name, .canvas-space-card__agent):focus-visible {
-  outline: 1px solid var(--cove-focus-ring);
-  outline-offset: 1px;
+  outline: 2px solid var(--cove-focus-ring);
+  outline-offset: -1px;
   box-shadow: none;
 }
 
-/* A long name gives way to the count beside it. */
 .canvas-space-card__name.cove-button {
   flex: 0 1 auto;
   max-width: 100%;
+  border-radius: var(--cove-radius-2xs);
   color: var(--cove-text);
   font-size: var(--cove-font-size-emphasis);
-  font-weight: 500;
+  font-weight: 600;
   line-height: var(--canvas-space-card-line);
 }
 
 .canvas-space-card__name > .cove-button__content {
+  flex: 1;
+  justify-content: flex-start;
   gap: var(--cove-spacing-2);
 }
 
@@ -192,194 +149,160 @@
   background: var(--cove-label-color, var(--cove-text-faint));
 }
 
-.canvas-space-card__name-text,
-.canvas-space-card__title,
-.canvas-space-card__branch,
-.canvas-space-card__rest {
+.canvas-space-card__name-text {
   min-width: 0;
   overflow: hidden;
+  height: var(--canvas-space-card-line);
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: keep-all;
 }
 
 .canvas-space-card__branch {
   flex: none;
-  padding-left: var(--cove-spacing-4);
   color: var(--cove-text-faint);
   font-family: var(--cove-font-mono);
   font-size: var(--cove-font-size-caption);
-  line-height: calc(17px * var(--cove-ui-font-scale));
-}
-
-/* As many whole rows as fit above the bottom edge; the count beside the name has the others. */
-.canvas-space-card__agents {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: calc(var(--canvas-space-card-rows) * var(--canvas-space-card-row) - 2px);
-  margin-top: auto;
-  overflow: hidden;
-}
-
-.canvas-space-card .canvas-space-card__agent.cove-button {
-  height: var(--canvas-space-card-line);
-  color: var(--cove-text-muted);
-  font-size: var(--cove-font-size-secondary);
-  font-weight: 400;
   line-height: var(--canvas-space-card-line);
+  white-space: nowrap;
 }
 
-.canvas-space-card .canvas-space-card__agent.cove-button:hover {
-  color: var(--cove-text);
+.canvas-space-card__plan {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Neighbours share an edge and each stands back from it by half of the gap. */
+.canvas-space-card__window {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: var(--canvas-block-inset);
+  border-radius: calc(var(--canvas-block-radius) + var(--canvas-block-inset));
+  background: var(--canvas-block-fill) content-box;
+}
+
+/* All or nothing: a block of at least 22 by 18px has room for it. */
+.canvas-space-card__window > .canvas-space-card__kind {
+  width: clamp(0px, (100% - 20px) * 99, 12px);
+  height: clamp(0px, (100% - 16px) * 99, 12px);
+  color: var(--canvas-block-ink);
+}
+
+.canvas-space-card :is(.canvas-space-card__window, .canvas-space-card__agent)[data-dimmed] {
+  opacity: 0.28;
+}
+
+.canvas-space-card__agent.cove-button {
+  position: absolute;
+  display: block;
+  border-radius: calc(var(--canvas-block-radius) + var(--canvas-block-inset));
+}
+
+.canvas-space-card__agent:hover > .cove-button__content > .canvas-space-card__light {
+  box-shadow: inset 0 0 0 1px currentcolor;
 }
 
 .canvas-space-card__agent > .cove-button__content {
-  gap: var(--cove-spacing-2);
+  position: absolute;
+  inset: var(--canvas-block-inset);
+  display: block;
+  container: canvas-block / size;
 }
 
-.canvas-space-card__mark {
-  flex: none;
-  width: 12px;
-  height: 12px;
-}
-
-.canvas-space-card__title {
-  flex: 1;
-}
-
-.canvas-space-card__state {
-  display: flex;
-  flex: none;
+/* An agent at rest is quiet: only its provider's mark. */
+.canvas-space-card__agent[data-state='idle'] .canvas-space-card__light {
   align-items: center;
-  gap: var(--cove-spacing-1);
-  color: var(--cove-text-faint);
-  font-variant-numeric: tabular-nums;
+  justify-content: center;
+  padding: 0;
 }
 
-.canvas-space-card__state > svg {
-  width: 12px;
-  height: 12px;
+.canvas-space-card__agent[data-state='idle'] .canvas-space-card__title {
+  display: none;
 }
 
-.canvas-space-card__agent[data-state='working'] .canvas-space-card__state {
-  color: var(--cove-status-working-text);
+.canvas-space-card__light > .canvas-space-card__kind {
+  width: 14px;
+  height: 14px;
+  color: inherit;
 }
 
-.canvas-space-card__agent[data-state='waiting'] .canvas-space-card__state {
-  color: var(--cove-status-waiting-text);
-}
-
-.canvas-space-card__agent[data-state='failed'] .canvas-space-card__state {
-  color: var(--cove-status-failed);
-}
-
-/* The mark says who waits; how long is a second thought. */
-.canvas-space-card__agent[data-state='waiting'] .glance-card__elapsed {
-  color: var(--cove-text-faint);
-}
-
-.canvas-space-card__rest {
-  flex: none;
-  height: var(--canvas-space-card-foot);
-  color: var(--cove-text-faint);
-  font-size: var(--cove-font-size-caption);
-  line-height: calc(32px * var(--cove-ui-font-scale));
-}
-
-/* Too small for all of that: the name, and right under it as many agents as fit, each with its
-   state. One row under a name and a branch takes 32px and 57px of text at 13px (4.4em), so larger
-   text needs a taller card. */
-@container canvas-space-card (height < max(92px, 32px + 4.4em)) or (width < 132px) {
+/* A smaller plate: smaller type and a tighter margin. */
+@container canvas-space-card (width < 172px) or (height < 92px) {
   .canvas-space-card__content {
-    --canvas-space-card-line: calc(18px * var(--cove-ui-font-scale));
-    --canvas-space-card-rows: max(
-      0,
-      round(
-        down,
-        tan(atan2(100cqh - 16px - var(--canvas-space-card-line), var(--canvas-space-card-row))),
-        1
-      )
-    );
-    padding: var(--cove-spacing-2);
+    --canvas-space-card-pad: 6px;
+    --canvas-space-card-line: calc(17px * var(--cove-ui-font-scale));
+  }
+
+  .canvas-space-card__name.cove-button {
+    font-size: var(--cove-font-size-secondary);
+  }
+}
+
+@container canvas-space-card (width < 112px) or (height < 62px) {
+  .canvas-space-card__content {
+    --canvas-space-card-pad: 5px;
+    --canvas-space-card-line: calc(15px * var(--cove-ui-font-scale));
+    gap: 3px;
+  }
+
+  .canvas-space-card__head {
+    padding-inline: 0;
   }
 
   .canvas-space-card__name.cove-button {
     font-size: var(--cove-font-size-secondary);
   }
 
-  .canvas-space-card__agents {
-    margin-top: 2px;
-    padding-left: var(--cove-spacing-4);
-  }
-
-  .canvas-space-card .glance-card__elapsed,
-  .canvas-space-card__mark,
-  .canvas-space-card__branch,
-  .canvas-space-card__agents:not(:empty) + .canvas-space-card__rest {
-    display: none;
-  }
-
-  /* Where others show an agent, a Space without one says what it holds; again all or nothing. */
-  .canvas-space-card__rest {
-    height: clamp(
-      0px,
-      (100cqh - 18px - 2 * var(--canvas-space-card-line)) * 100,
-      var(--canvas-space-card-line)
-    );
-    padding-left: var(--cove-spacing-4);
-    line-height: var(--canvas-space-card-line);
-  }
-}
-
-/* No room for a row (18px and 36px of text at 13px, 2.8em): the states of its agents side by side. */
-@container canvas-space-card (height < max(55px, 18px + 2.8em)) or (width < 110px) {
-  .canvas-space-card__content {
-    /* The space around them gives way before the name and the states do. */
-    padding-block: clamp(
-      var(--cove-spacing-1),
-      50cqh - var(--canvas-space-card-line),
-      var(--cove-spacing-2)
-    );
-    padding-inline: calc(var(--cove-spacing-2) - 2px);
-  }
-
   .canvas-space-card__name > .cove-button__content {
     gap: var(--cove-spacing-1);
   }
-
-  .canvas-space-card__agents {
-    flex-flow: row wrap;
-    gap: 0 var(--cove-spacing-3);
-    max-height: var(--canvas-space-card-line);
-    margin-top: 0;
-    padding-left: var(--cove-spacing-3);
-  }
-
-  .canvas-space-card__agent[data-state='idle'],
-  .canvas-space-card__title,
-  .canvas-space-card__more {
-    display: none;
-  }
 }
 
-/* The states are 12px high in the middle of a line (18px, 1.4em) under the name: with the least
-   space around them 12px and 27px of text at 13px (2.1em). Rather none than half of one. */
-@container canvas-space-card (height < calc(12px + 2.1em)) {
-  .canvas-space-card__agents {
-    display: none;
-  }
-}
-
-/* Smaller still, the square alone says which Space it is. */
-@container canvas-space-card (height < 34px) or (width < 44px) {
+/* Every px counts: for the last letters of the name, and for the rows of the plan. */
+@container canvas-space-card (width < 78px) or (height < 46px) {
   .canvas-space-card__content {
-    padding: 3px;
+    --canvas-block-inset: 0.5px;
+    --canvas-block-radius: 2px;
+    --canvas-space-card-pad: 4px;
+    --canvas-space-card-line: calc(14px * var(--cove-ui-font-scale));
+    gap: 2px;
   }
 
-  .canvas-space-card__name-text,
-  .canvas-space-card__agents,
-  .canvas-space-card__rest {
+  .canvas-space-card__square {
+    width: 6px;
+    height: 6px;
+  }
+}
+
+/* No room for a name and a plan: the plan says more. */
+@container canvas-space-card (width < 44px) or (height < 34px) {
+  .canvas-space-card__content {
+    --canvas-space-card-pad: 3px;
+  }
+
+  .canvas-space-card__content:not([data-empty]) > .canvas-space-card__head {
     display: none;
+  }
+
+  .canvas-space-card__content[data-empty] {
+    justify-content: center;
+    padding-block: 0;
+  }
+}
+
+/* An empty Space keeps its colour when its name has no line to stand on. */
+@container canvas-space-card (width < 44px) or (height < 1.2em) {
+  .canvas-space-card__name-text {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .canvas-space-card__window {
+    border: 1px solid CanvasText;
   }
 }
 

@@ -2,6 +2,9 @@
  * What a window's card holds (GlanceCard): icon, title and status always, then as much text as the
  * card has room for. Everything is in screen px. Sizes step with the card's on-screen box
  * (container queries), never with the zoom, and text ends on a whole line.
+ *
+ * Agents are what one looks for on the canvas. Every other window is quiet (`data-quiet`): a flat
+ * surface, a dimmer name and one picture of what is in it.
  */
 .glance-card {
   --glance-pad: var(--cove-spacing-3);
@@ -45,13 +48,6 @@
   inset: 0;
   border: 1px solid var(--glance-edge);
   border-radius: inherit;
-}
-
-/* Around a window that draws itself, in that window's own corner. */
-.workspace-far-tile[data-bare] .glance-card {
-  --glance-edge: transparent;
-  border-radius: calc(var(--cove-node-radius) * var(--workspace-far-tile-zoom));
-  background: none;
 }
 
 .workspace-far-tile[data-glance-state='waiting'] .glance-card {
@@ -275,12 +271,14 @@
   margin-top: var(--cove-spacing-2);
 }
 
+/* One row in whole words: what wraps is out of sight. */
 .glance-card__prose > [data-line='code'] {
   overflow: hidden;
+  height: var(--glance-line);
   font-family: var(--cove-font-mono);
   font-size: var(--cove-font-size-caption);
-  text-overflow: ellipsis;
-  white-space: pre;
+  overflow-wrap: normal;
+  white-space: pre-wrap;
 }
 
 .glance-card__prose > [data-line='item'] {
@@ -298,15 +296,21 @@
   background: var(--cove-text-faint);
 }
 
-/* Lines stack from the bottom and wrap into a second column, out of sight, once the card is full:
-   a line shows whole or not at all, and the oldest go first. */
+/*
+ * The end of a terminal's screen. Its newest line is written, at the bottom and in whole words; what
+ * came before is a texture of bars (screenTexture), one cell of the terminal --glance-cell wide and
+ * one line --glance-row high.
+ */
 .glance-card__screen {
+  --glance-cell: 3px;
+  --glance-row: 7px;
+  --glance-bar: 3px;
+  /* How many of the last lines are written, and so are not part of the texture. */
+  --glance-written: 1;
   display: flex;
-  flex-flow: column-reverse wrap;
-  justify-content: flex-end;
+  flex-direction: column-reverse;
   height: 100%;
   overflow: hidden;
-  color: var(--cove-text-faint);
   font-family: var(--glance-terminal-font);
   font-size: var(--cove-font-size-caption);
   /* A line cut between two joined hyphens would end in a blank. */
@@ -314,57 +318,114 @@
   line-height: var(--glance-mono-line);
 }
 
-.glance-card__screen > div {
-  overflow: hidden;
-  width: 100%;
-  height: var(--glance-mono-line);
-  text-overflow: ellipsis;
-  white-space: pre;
-}
-
-.glance-card__screen > .glance-card__file-line {
+/* Taller than its box, a line keeps its end: what a command came to stands there. */
+.glance-card__screen > [data-tone] {
   display: flex;
-}
-
-.glance-card__file-line > span {
   overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.glance-card__file-line > span + span {
   flex: none;
-  /* Room for one letter or a tick, and the cut. */
-  max-width: calc(100% - 2ch);
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: min(2 * var(--glance-mono-line), round(down, 100cqh, var(--glance-mono-line)));
+  color: color-mix(in srgb, var(--cove-text) 40%, var(--cove-text-muted));
+  /* No single word left over in the last line. */
+  text-wrap: pretty;
 }
 
-.glance-card__screen > div:nth-child(-n + 3) {
-  color: var(--cove-text-muted);
+.glance-card__screen > [data-tone='fail'] {
+  color: color-mix(in srgb, var(--cove-status-failed) 62%, var(--cove-text));
 }
 
-.glance-card__screen > div:first-child {
-  color: var(--cove-text);
+/* A word wider than the card has no size: it is left out, not torn. */
+.glance-card__screen > [data-tone] span {
+  font-size: clamp(0px, (100cqw - var(--cells) * 1ch) * 999, var(--cove-font-size-caption));
+}
+
+.glance-card__screen > [data-tone] + [data-tone] {
+  display: none;
+}
+
+/* Rows show whole: the box is cut at a multiple of their height. */
+.glance-card__past {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-bottom: var(--cove-spacing-1);
+  clip-path: inset(mod(100%, var(--glance-row)) 0 0);
+}
+
+.glance-card__texture {
+  position: absolute;
+  bottom: calc(-1 * var(--glance-written) * var(--glance-row));
+  left: 0;
+  width: calc(var(--columns) * var(--glance-cell));
+  height: calc(var(--rows) * var(--glance-row));
+  overflow: visible;
+  fill: none;
+  stroke: var(--cove-text);
+  stroke-width: var(--glance-bar);
+}
+
+.glance-card__texture > path {
+  vector-effect: non-scaling-stroke;
+  stroke-opacity: 0.34;
+}
+
+.glance-card__texture > [data-age='1'] {
+  stroke-opacity: 0.22;
+}
+
+.glance-card__texture > [data-age='2'] {
+  stroke-opacity: 0.13;
+}
+
+.glance-card__texture > [data-tone='pass'] {
+  stroke: var(--cove-terminal-ansi-green);
+}
+
+.glance-card__texture > [data-tone='fail'] {
+  stroke: var(--cove-status-failed);
+}
+
+.glance-card__texture > :is([data-tone='pass'], [data-tone='fail']) {
+  stroke-opacity: 0.62;
+}
+
+.glance-card__texture > :is([data-tone='pass'], [data-tone='fail'])[data-age='1'] {
+  stroke-opacity: 0.44;
+}
+
+.glance-card__texture > :is([data-tone='pass'], [data-tone='fail'])[data-age='2'] {
+  stroke-opacity: 0.28;
+}
+
+/* A source file, or a page too small to read: the same bars, from its first line. */
+.glance-card__outline {
+  --glance-cell: 3px;
+  --glance-row: 7px;
+  --glance-bar: 3px;
+  position: relative;
+  height: round(down, 100%, var(--glance-row));
+  overflow: hidden;
+}
+
+.glance-card__outline > .glance-card__texture {
+  top: 0;
+  bottom: auto;
+}
+
+.glance-card__body[data-outlined] > .glance-card__outline {
+  display: none;
 }
 
 /* A full-screen program: from the top, and no row is newer than the others. */
-.glance-card__screen[data-full-screen] {
-  flex-flow: column wrap;
-  justify-content: flex-start;
+.glance-card__screen[data-full-screen] > .glance-card__past {
+  margin-bottom: 0;
+  clip-path: inset(0 0 mod(100%, var(--glance-row)));
 }
 
-.glance-card__screen[data-full-screen] > div {
-  color: var(--cove-text-muted);
-}
-
-/* The newest line is what the card says, so it is read to its end where three lines have room. */
-@container glance-card-body (height >= 4.25em) {
-  .glance-card__screen:not([data-full-screen]) > div:first-child {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    height: auto;
-    overflow-wrap: anywhere;
-    white-space: normal;
-  }
+.glance-card__screen[data-full-screen] .glance-card__texture {
+  top: 0;
+  bottom: auto;
 }
 
 /* What an agent asks, then its options, as many as fit whole. */
@@ -421,18 +482,21 @@
   font-variant-numeric: tabular-nums;
 }
 
-.glance-card__path {
-  overflow: hidden;
+/* Whole, or not there. */
+.glance-card__host {
   flex: none;
   margin-top: 2px;
-  /* The end of a path tells files apart, so the start gives way. */
-  direction: rtl;
   color: var(--cove-text-faint);
-  font-family: var(--cove-font-mono);
-  font-size: var(--cove-font-size-caption);
-  line-height: var(--glance-small-line);
-  text-align: left;
-  text-overflow: ellipsis;
+  font-size: clamp(
+    0px,
+    (
+        100cqw - 2 * (var(--glance-inset) + var(--glance-pad)) - var(--cells) * 0.6 *
+          var(--glance-small-size)
+      ) *
+      999,
+    var(--glance-small-size)
+  );
+  line-height: 1.5;
   white-space: nowrap;
 }
 
@@ -452,7 +516,7 @@
 }
 
 /* An image or a video file is worth seeing whole; a page is recognized by its top. */
-.glance-card__picture[data-fit='whole'] > :is(img, video) {
+.workspace-far-tile[data-window-kind='document'] .glance-card__picture > :is(img, video) {
   object-fit: contain;
   object-position: center;
 }
@@ -525,10 +589,6 @@
     margin-top: 0;
   }
 
-  .glance-card__path {
-    display: none;
-  }
-
   /* The title needs the whole width, and nothing is written below it. */
   .workspace-far-tile[data-cove-label-color] .workspace-far-tile__title {
     padding-right: 0;
@@ -565,8 +625,7 @@
   }
 
   .workspace-far-tile__icon,
-  .glance-card__body,
-  .glance-card__picture {
+  .glance-card__body {
     display: none;
   }
 
@@ -628,6 +687,308 @@
   .workspace-far-tile__title,
   .glance-card__label,
   .glance-card__status {
+    display: none;
+  }
+}
+
+/*
+ * Quiet windows. Windows lie 12 canvas px apart, which is next to nothing once zoomed out, so a card
+ * is drawn a little inside its window and neighbours stay 8px apart on screen.
+ *
+ * A card has one of two forms. A row: icon beside name, then what the window holds. An emblem: icon
+ * over name in the middle, for a window that has nothing else to show and for every small one.
+ */
+.workspace-far-tile[data-quiet] {
+  --glance-inset: round(up, max(0px, (8px - 12px * var(--workspace-far-tile-zoom)) / 2), 1px);
+}
+
+.workspace-far-tile[data-quiet] > .workspace-far-tile__face {
+  box-shadow: none;
+}
+
+.workspace-far-tile[data-quiet] .glance-card {
+  --glance-surface: color-mix(in srgb, var(--cove-node-surface) 62%, var(--cove-app-background));
+  --glance-align: start;
+  --glance-columns: var(--glance-icon) minmax(0, 1fr);
+  --glance-icon-line: var(--glance-title-line);
+  --glance-name-gap: 0;
+  --glance-name-lines: 2;
+  justify-content: var(--glance-align);
+  height: calc(100% - 2 * var(--glance-inset));
+  margin: var(--glance-inset);
+  border-radius: var(--cove-radius-xs);
+  background: var(--glance-surface);
+  text-align: var(--glance-align);
+}
+
+.workspace-far-tile[data-quiet]:not([data-selected], [data-glance-state='failed']) .glance-card {
+  --glance-edge: color-mix(in srgb, var(--cove-node-border) 78%, transparent);
+}
+
+.workspace-far-tile[data-emblem] .glance-card {
+  --glance-align: center;
+  --glance-columns: minmax(0, 1fr);
+  --glance-icon: 18px;
+  --glance-icon-line: var(--glance-icon);
+  --glance-name-gap: 0.6em;
+  padding-block: 0;
+}
+
+.workspace-far-tile[data-quiet] .glance-card__head {
+  grid-template-columns: var(--glance-columns);
+  justify-items: var(--glance-align);
+}
+
+.workspace-far-tile[data-quiet] .workspace-far-tile__icon {
+  height: var(--glance-icon-line);
+}
+
+/* Whole lines, and no word torn over two of them. */
+.workspace-far-tile[data-quiet] .workspace-far-tile__title {
+  display: block;
+  max-width: 100%;
+  max-height: calc(var(--glance-name-lines) * 1lh);
+  margin-top: var(--glance-name-gap);
+  color: var(--cove-text-muted);
+  line-height: 1.4;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+}
+
+.workspace-far-tile[data-emblem] .glance-card__status {
+  display: none;
+}
+
+/* What is done steps back. */
+.workspace-far-tile[data-done] .glance-card__head {
+  opacity: 0.56;
+}
+
+/* A sheet of paper among the windows: a step lighter, and no line around it. */
+.workspace-far-tile[data-window-kind='note'] .glance-card {
+  --glance-surface: color-mix(in srgb, white 4%, var(--cove-node-surface));
+  --glance-line: calc(20px * var(--cove-ui-font-scale));
+  box-shadow: var(--cove-shadow-sm);
+  font-size: var(--cove-font-size-body);
+}
+
+.workspace-far-tile:is([data-window-kind='note'], [data-bare]):not([data-selected]) .glance-card {
+  --glance-edge: transparent;
+}
+
+/* A picture from edge to edge under a slim bar with its name, and alone where the bar would cost it
+   too much. */
+.workspace-far-tile[data-pictured] .glance-card {
+  --glance-name-lines: 1;
+  padding-block: 0;
+}
+
+.workspace-far-tile[data-pictured] .glance-card__head {
+  padding-block: var(--cove-spacing-2);
+}
+
+.workspace-far-tile[data-pictured] .glance-card__picture {
+  margin: 0 calc(-1 * var(--glance-pad));
+}
+
+@container workspace-far-tile (width < 170px) or (height < 110px) {
+  .workspace-far-tile[data-pictured] .glance-card__head {
+    display: none;
+  }
+
+  .workspace-far-tile[data-pictured] .glance-card__picture {
+    border: 0;
+  }
+}
+
+/* A picture that is its own window: the card is only a frame around it, and the window stands as far
+   from its neighbours as a card does, in the same corner. */
+.workspace-far-tile[data-bare] .glance-card {
+  --glance-surface: transparent;
+}
+
+.workspace-canvas[data-cove-window-lod]:not([data-cove-window-lod='live']) .image-node {
+  clip-path: inset(
+    calc(round(up, max(0px, (8px - 12px * var(--cove-card-zoom)) / 2), 1px) / var(--cove-card-zoom))
+      round calc(var(--cove-radius-xs) / var(--cove-card-zoom))
+  );
+}
+
+/* Close to its real size, a terminal writes its last lines, and only the older ones are bars. */
+@container workspace-far-tile (width >= 270px) and (height >= 180px) {
+  .glance-card__screen,
+  .glance-card__outline {
+    --glance-cell: 4px;
+  }
+
+  .glance-card__screen {
+    --glance-written: 3;
+  }
+
+  /* These begin with what they are about; one line of each is enough. */
+  .glance-card__screen > [data-tone] + [data-tone] {
+    display: flex;
+    justify-content: flex-start;
+    max-height: var(--glance-mono-line);
+    color: var(--cove-text-faint);
+  }
+}
+
+@container workspace-far-tile (width < 170px) {
+  .glance-card__screen,
+  .glance-card__outline {
+    --glance-cell: 2px;
+    --glance-row: 6px;
+    --glance-bar: 2px;
+  }
+}
+
+/* Too small for a line of output and what led to it: its shape says that it runs, and how it went. */
+@container workspace-far-tile (width < 96px) or ((width < 170px) and (height < 130px)) {
+  .workspace-far-tile[data-quiet] .glance-card__screen {
+    --glance-written: 0;
+  }
+
+  .workspace-far-tile[data-quiet] .glance-card__screen > [data-tone] {
+    display: none;
+  }
+
+  .workspace-far-tile[data-quiet] .glance-card__past {
+    margin-bottom: 0;
+  }
+}
+
+/* Narrow but tall: three short lines are one sentence. */
+@container workspace-far-tile (96px <= width < 170px) and (height >= 130px) {
+  .glance-card__screen > [data-tone] {
+    max-height: calc(3 * var(--glance-mono-line));
+  }
+}
+
+/* Under four words to a line a page is a shape too, and a task is its state box. */
+@container workspace-far-tile (width < 150px) {
+  .glance-card__body[data-outlined] > .glance-card__prose {
+    display: none;
+  }
+
+  .glance-card__body[data-outlined] > .glance-card__outline {
+    display: block;
+  }
+
+  .workspace-far-tile[data-window-kind='task'] .glance-card__body {
+    display: none;
+  }
+}
+
+/* A small window is an emblem, except for one whose lines still make a shape under its name. */
+@container workspace-far-tile (width < 118px) or (height < 84px) {
+  .workspace-far-tile[data-quiet]:where(:not([data-lined], [data-pictured])) .glance-card {
+    --glance-align: center;
+    --glance-columns: minmax(0, 1fr);
+    --glance-icon: 14px;
+    --glance-icon-line: var(--glance-icon);
+    --glance-name-gap: 0.45em;
+    --glance-pad: 6px;
+    --glance-title-size: var(--cove-font-size-caption);
+    padding-block: 0;
+  }
+
+  .workspace-far-tile[data-quiet]:where(:not([data-lined], [data-pictured]))
+    .workspace-far-tile__icon {
+    display: grid;
+  }
+
+  .workspace-far-tile[data-quiet]:where(:not([data-lined], [data-pictured]))
+    .workspace-far-tile__title {
+    padding: 0;
+    line-height: 1.3;
+  }
+
+  .workspace-far-tile[data-quiet]:where(:not([data-lined], [data-pictured]))
+    :is(.glance-card__status, .glance-card__body, .glance-card__host) {
+    display: none;
+  }
+
+  .workspace-far-tile[data-quiet] .glance-card__label {
+    inset: 6px 6px auto auto;
+    width: 6px;
+    height: 6px;
+  }
+}
+
+@container workspace-far-tile (width < 118px) {
+  .workspace-far-tile[data-quiet] .glance-card {
+    --glance-name-lines: 3;
+  }
+}
+
+@container workspace-far-tile (width < 96px) {
+  .workspace-far-tile[data-quiet] .glance-card {
+    --glance-pad: 3px;
+  }
+
+  /* The name ends before the first word that is wider than the card; without a word, the icon stands
+     alone. A character is taken at its average width. */
+  .workspace-far-tile[data-quiet]:where(:not([data-lined], [data-pictured]))
+    :is(.workspace-far-tile__title, .workspace-far-tile__title > span) {
+    font-size: clamp(
+      0px,
+      (
+          100cqw - 2 * (var(--glance-inset) + var(--glance-pad)) - var(--cells) * 0.55 *
+            var(--glance-title-size)
+        ) *
+        999,
+      var(--glance-title-size)
+    );
+  }
+
+  /* Its name takes the whole width, and its lines what is left under it. */
+  .workspace-far-tile[data-lined] .glance-card {
+    --glance-columns: minmax(0, 1fr);
+    --glance-pad: 6px;
+    --glance-title-size: var(--cove-font-size-caption);
+    --glance-name-lines: 2;
+  }
+
+  .workspace-far-tile[data-lined] .workspace-far-tile__title {
+    line-height: 1.3;
+  }
+
+  .workspace-far-tile[data-lined] .workspace-far-tile__icon {
+    display: none;
+  }
+
+  .workspace-far-tile[data-lined] .glance-card__body {
+    display: block;
+    margin-top: var(--cove-spacing-1);
+  }
+}
+
+@container workspace-far-tile (height < 72px) {
+  .workspace-far-tile[data-quiet] .glance-card {
+    --glance-name-lines: 1;
+  }
+}
+
+@container workspace-far-tile (height < 50px) {
+  .workspace-far-tile[data-quiet] .glance-card {
+    --glance-icon: 12px;
+    --glance-name-gap: 0.2em;
+  }
+}
+
+/* Too small for a name: the icon alone. */
+@container workspace-far-tile (width < 56px) or (height < 40px) {
+  .workspace-far-tile[data-quiet] .glance-card__head {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .workspace-far-tile[data-quiet] .workspace-far-tile__icon {
+    display: grid;
+  }
+
+  .workspace-far-tile[data-quiet] .workspace-far-tile__title {
     display: none;
   }
 }

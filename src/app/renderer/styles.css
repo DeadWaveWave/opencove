@@ -104,7 +104,9 @@
 @import './styles/window-kind-identity.css' layer(opencove);
 @import './styles/workspace-far-view.css' layer(opencove);
 @import './styles/workspace-glance-view.css' layer(opencove);
+@import './styles/workspace-glance-agent.css' layer(opencove);
 @import './styles/workspace-space-cards.css' layer(opencove);
+@import './styles/workspace-far-blocks.css' layer(opencove);
 @import './styles/session-reply.css' layer(opencove);
 @import './styles/themes/reduced-transparency.css' layer(opencove);
 @import './styles/node-collapse.css' layer(opencove);

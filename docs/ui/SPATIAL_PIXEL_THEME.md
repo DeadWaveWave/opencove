@@ -52,8 +52,9 @@ beside it, never the vendor's colour. Plain terminals retain the terminal icon. 
 are overlays, preserving its image-first layout. Header titles use medium weight, with existing sizes, action targets and terminal
 body geometry preserved.
 
-A Space is a plane slightly darker than the canvas with a hairline; its colour shows only in the 8px
-square before its name. Its caption, the card it becomes far away and what each zoom level shows are
+Up close a Space is a plane slightly darker than the canvas with a hairline; its colour shows only in
+the 8px square before its name. From 92% down it turns into a solid plate, complete at 60%, with a
+faint tint of its colour, and its caption into the tab of that plate. Its caption, the card it becomes far away and what each zoom level shows are
 described in the [UI standard](./README.md) under 速览与远景.
 
 Individual collapsed windows become cards with single-click expansion: a window has exactly two
@@ -127,14 +128,21 @@ dither), so the same picture works from one window to a hundred.
 - Currents: a few wide ribbons in three neighbouring hues of the accent (`--cove-pixel-current-1…3`)
   drift slowly and keep their size on screen at every zoom; the camera moves them at 35% of the
   canvas, so the water lies deeper than the windows. **They recede as the canvas fills**: from full
-  strength on an empty canvas to 16% once windows cover half of it. This is what keeps a busy canvas
-  calm; do not add decoration that ignores it.
+  strength on an empty canvas to 16% once windows cover half of it, and to 55% of that from 50% zoom
+  down to 18%, where the lights are the picture. This is what keeps a busy canvas calm; do not add
+  decoration that ignores it.
 - Work light (`wallWorkLight.ts`, `workLight.ts`): only what is going on is lit, in the colour of the
   state and never of the window kind. Working is cyan and spreads wide with waves travelling
-  outwards; waiting for you is amber, a dense still shore that simply ends; failed is red; a finished
-  run leaves a pale rim that fades over 20s. Idle and standby windows cast no light. Reach is in
-  screen px (56 to 152 for work), so state stays readable in the far view, and many working windows
-  share the water: each reaches `1/√(1 + 0.12(n − 1))` as far.
+  outwards, and from afar breathes as a whole; waiting for you is amber, the strongest and always
+  still; failed is red; a finished run leaves a pale rim that fades over 20s. Idle and standby
+  windows cast no light. Reach is in screen px and from 60% down no longer shrinks (230 for work, 170
+  for the rest), so state stays readable in the far view, and many working windows share the water:
+  each reaches `1/√(1 + 0.12(n − 1))` as far.
+- Light belongs to the Space from afar (`wallPlates.ts`): its source grows from the window to the
+  outermost Space's plate on the same ramp that makes the plate solid (`plateStrength`, equal to
+  `--cove-space-plate`), all the way round and brightest beside the window. Below 36% a Space shows
+  more and more only its loudest state. Where two lights meet, or a light lies on a current, the
+  light with more to say keeps its colour, so cyan and amber never mix into green.
 - A plain terminal flashes once when it prints after 3s of silence (`OUTPUT_SILENCE_MS`). A log that
   never stops goes dark again, so light that stays on always means an agent.
 - Light is derived per frame from `resolveAgentPresentation` and never stored (I7). Restored windows
@@ -142,8 +150,9 @@ dither), so the same picture works from one window to a hundred.
   waves, flashes or rims.
 - Frosted glass: behind every window and the shell's chrome there are no dots, only the ground moved
   at most `WALL_TONE.frost` (0.3) toward the light. That is the bound the theme contrast checks use
-  (I6, `tests/support/themeContrast.ts`). Each frame's cut-out is 3 CSS px wider than the window
-  (`WALL_SHORE`), so windows never touch the dots and narrow gaps between them stay clean lines.
+  (I6, `tests/support/themeContrast.ts`). Each frame's cut-out is 3 CSS px wider than the window, 6
+  from 60% down (`wallShore`), so windows never touch the dots and narrow gaps between them stay clean
+  lines.
 - Pointer light: a wide, faint accent light (400px) while the background moves; none with reduced
   motion.
 - When the context is lost, the 2D canvas shows a still wall until the browser restores the context,

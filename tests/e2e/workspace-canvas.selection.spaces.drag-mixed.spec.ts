@@ -332,7 +332,8 @@ test.describe('Workspace Canvas - Selection (Spaces)', () => {
       const selectedTopHandle = selectedSpace.locator('.workspace-space-region__drag-handle--top')
       const topHandleBox = await readLocatorClientRect(selectedTopHandle)
 
-      const dragStartX = topHandleBox.x + topHandleBox.width / 2
+      // Right of the caption: its buttons stand where the name of the current branch ends.
+      const dragStartX = topHandleBox.x + topHandleBox.width * 0.9
       const dragStartY = topHandleBox.y + topHandleBox.height / 2
       const dragDx = 180
       const dragDy = 120

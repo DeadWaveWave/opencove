@@ -84,8 +84,29 @@ describe('Space cards', () => {
       { kind: 'terminal', count: 2 },
       { kind: 'note', count: 1 },
     ])
-    expect(card?.outlines).toHaveLength(3)
-    expect(card?.outlines[0]).toMatchObject({ left: 0, top: 0, width: 0.5, height: 0.5 })
+    expect(card?.windows.map(window => window.id)).toEqual(['n', 't1', 't2'])
+  })
+
+  it('says that someone waits only while an agent does', () => {
+    const waitingIn = (status: TerminalNodeData['status']) => {
+      const spaces = [space('s', ['a'])]
+      return buildSpaceCards(spaces, spaces, [agent('a', status, 100)], null, words)[0]?.waiting
+    }
+    expect(waitingIn('waiting')).toBe(true)
+    expect(waitingIn('running')).toBe(false)
+    expect(waitingIn('failed')).toBe(false)
+  })
+
+  it('leaves out what the colour filter leaves out, but keeps its place', () => {
+    const filtered = node(
+      'n',
+      'note',
+      {},
+      { className: 'react-flow__node cove-node--filtered-out' },
+    )
+    const spaces = [space('s', ['n', 't'])]
+    const [card] = buildSpaceCards(spaces, spaces, [filtered, node('t', 'terminal')], null, words)
+    expect(card?.windows.map(window => window.dimmed)).toEqual([true, false])
   })
 
   it('draws only the outermost Space, which speaks for its children', () => {
@@ -94,6 +115,56 @@ describe('Space cards', () => {
     const cards = buildSpaceCards(spaces, spaces, nodes, null, words)
     expect(cards.map(card => card.id)).toEqual(['parent'])
     expect(cards[0]?.agents.map(row => row.id)).toEqual(['inside'])
+  })
+
+  describe('floor plan', () => {
+    // The Space is 1000 by 500 at 100, 100: what its padding leaves is a plan of 976 by 476 at 112, 112.
+    const at = (id: string, x: number, y: number, width: number, height: number) =>
+      node(id, 'note', { width, height }, { position: { x, y } })
+    const plan = (nodes: Node<TerminalNodeData>[]) => {
+      const spaces = [
+        space(
+          's',
+          nodes.map(each => each.id),
+        ),
+      ]
+      const [card] = buildSpaceCards(spaces, spaces, nodes, null, words)
+      return new Map(
+        card?.windows.map(({ id, place }) => [
+          id,
+          {
+            left: Math.round(place.left * 976),
+            top: Math.round(place.top * 476),
+            right: Math.round((place.left + place.width) * 976),
+            bottom: Math.round((place.top + place.height) * 476),
+          },
+        ]),
+      )
+    }
+
+    it('is filled by the windows of an arranged Space, whose neighbours share an edge', () => {
+      // 24px of padding around them; 24px between the columns and 12px between the rows.
+      const blocks = plan([
+        at('left', 124, 124, 464, 452),
+        at('top', 612, 124, 464, 220),
+        at('bottom', 612, 356, 464, 220),
+      ])
+      expect(blocks.get('left')).toEqual({ left: 0, top: 0, right: 488, bottom: 476 })
+      expect(blocks.get('top')).toEqual({ left: 488, top: 0, right: 976, bottom: 238 })
+      expect(blocks.get('bottom')).toEqual({ left: 488, top: 238, right: 976, bottom: 476 })
+    })
+
+    it('keeps the free ground between windows that stand apart', () => {
+      const blocks = plan([at('here', 124, 124, 100, 100), at('there', 624, 324, 100, 100)])
+      expect(blocks.get('here')).toEqual({ left: 0, top: 0, right: 124, bottom: 124 })
+      expect(blocks.get('there')).toEqual({ left: 500, top: 200, right: 624, bottom: 324 })
+    })
+
+    it('ends at the edge of the plan, and overlapping windows grow as if each were alone', () => {
+      const blocks = plan([at('wide', 40, 124, 1200, 100), at('over', 124, 204, 100, 100)])
+      expect(blocks.get('wide')).toEqual({ left: 0, top: 0, right: 976, bottom: 124 })
+      expect(blocks.get('over')).toEqual({ left: 0, top: 80, right: 124, bottom: 204 })
+    })
   })
 
   it('follows the frame a drag previews', () => {

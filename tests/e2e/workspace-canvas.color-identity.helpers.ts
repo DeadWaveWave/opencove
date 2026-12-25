@@ -351,6 +351,8 @@ export async function centerIdentityCanvas(page: Page): Promise<() => Promise<vo
     await page.mouse.down({ button: 'left' })
     await page.mouse.move(x + dx, y + dy, { steps: 8 })
     await page.mouse.up({ button: 'left' })
+    // After a drag d3-drag swallows every click until its own zero timer has run; this one is next.
+    await page.evaluate(() => new Promise(resolve => window.setTimeout(resolve, 0)))
   }
   await pan(bounds.dx, bounds.dy)
   return () => pan(-bounds.dx, -bounds.dy)

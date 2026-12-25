@@ -3,13 +3,17 @@ import { useTranslation } from '@app/renderer/i18n'
 import { PauseIcon, CheckIcon, CloseIcon } from '@app/renderer/components/ui/pixelIcons'
 import type { TerminalNodeData } from '../../../types'
 import { agentAttentionLabelKey } from '../../../utils/agentAttentionLabel'
-import { resolveAgentPresentationProvider } from '../../../utils/agentPresentation'
-import { SHORTENED_PATH } from '../../terminalNode/terminalScreenText'
+import {
+  resolveAgentPresentation,
+  resolveAgentPresentationProvider,
+} from '../../../utils/agentPresentation'
 import { windowCardNameIds } from '../view/farTiles'
 import { resolveSpaceSummaryStatus } from '../view/spaceSummary'
+import { AgentGlanceBody } from './AgentGlanceBody'
 import { useSessionGlance, type GlanceRoom, type SessionGlance } from './agentGlance'
 import { GlanceCardFrame, GlanceProse, type GlanceCardProps } from './GlanceCardFrame'
-import { keepWordsWhole, readGlanceLines } from './glanceText'
+import { readGlanceLines } from './glanceText'
+import { ScreenLines } from './ScreenLines'
 import { SessionElapsed } from './SessionElapsed'
 import { canReplyInPlace } from './sessionReply'
 import { SessionReplyField } from './SessionReplyField'
@@ -92,92 +96,23 @@ function SessionStatus({
   )
 }
 
-/** A file's name tells one line from the next: what stands before it is cut first. */
-function ScreenLine({ line }: { line: string }): JSX.Element {
-  const text = keepWordsWhole(line)
-  const path = text.lastIndexOf(SHORTENED_PATH)
-  if (path < 0) {
-    return <div>{text}</div>
-  }
-  const name = path + SHORTENED_PATH.length
-  return (
-    <div className="glance-card__file-line">
-      <span>{text.slice(0, name)}</span>
-      <span>{text.slice(name)}</span>
-    </div>
-  )
-}
-
-/**
- * The end of the screen, newest at the bottom; what does not fit is older. A full-screen program
- * instead shows its top.
- */
-function ScreenLines({
-  lines,
-  isFullScreen,
-}: Pick<SessionGlance, 'lines' | 'isFullScreen'>): JSX.Element | null {
-  if (lines.length === 0) {
-    return null
-  }
-  return (
-    <div className="glance-card__body">
-      <div className="glance-card__screen" data-full-screen={isFullScreen || undefined}>
-        {(isFullScreen ? lines : lines.toReversed()).map((line, index) => (
-          // Lines scroll: the same place shows the next text.
-          // eslint-disable-next-line react/no-array-index-key
-          <ScreenLine key={index} line={line} />
-        ))}
-      </div>
-    </div>
-  )
-}
-
-/** The question, or the command an agent wants to run with what it says about it, and the choices. */
-function SessionNeed({
-  text,
-  need,
-}: {
-  text: string
-  need: NonNullable<SessionGlance['need']>
-}): JSX.Element {
-  const [first = '', ...rest] = text.split('\n')
-  const asksToRun = need.reason === 'permission'
-  const question = asksToRun ? rest.join(' ') : text
-  return (
-    <div className="glance-card__body">
-      <div className="glance-card__need">
-        {asksToRun ? (
-          <div className="glance-card__command">
-            <code>{keepWordsWhole(first)}</code>
-          </div>
-        ) : null}
-        {question ? <p>{keepWordsWhole(question)}</p> : null}
-        {need.options.map((option, index) => (
-          <div key={option} className="glance-card__option">
-            <span>{index + 1}</span>
-            {option}
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 function SessionBody({
   data,
+  isAgent,
   glance,
 }: {
   data: TerminalNodeData
+  isAgent: boolean
   glance: SessionGlance
 }): JSX.Element {
-  if (glance.state === 'waiting' && glance.need?.text) {
-    return <SessionNeed text={glance.need.text} need={glance.need} />
+  const screen = <ScreenLines lines={glance.lines} isFullScreen={glance.isFullScreen} />
+  if (isAgent) {
+    return <AgentGlanceBody data={data} glance={glance} fallback={screen} />
   }
-  const prose = glance.state === 'failed' ? data.lastError : glance.reply
-  return prose ? (
-    <GlanceProse lines={readGlanceLines(prose)} />
+  return glance.state === 'failed' && data.lastError ? (
+    <GlanceProse lines={readGlanceLines(data.lastError)} />
   ) : (
-    <ScreenLines lines={glance.lines} isFullScreen={glance.isFullScreen} />
+    screen
   )
 }
 
@@ -213,14 +148,17 @@ function CardReply({ card }: { card: GlanceCardProps }): JSX.Element | null {
 export function SessionGlanceCard(card: GlanceCardProps): JSX.Element {
   const { id, data, detailed } = card
   const glance = useSessionGlance(id, data, detailed ? CARD_ROOM : TILE_ROOM)
+  const { isAgent } = resolveAgentPresentation(data)
   return (
     <GlanceCardFrame
       card={card}
       state={glance.state}
+      lead={isAgent}
+      lined={!isAgent}
       status={<SessionStatus id={id} data={data} glance={glance} />}
       reply={detailed ? <CardReply card={card} /> : null}
     >
-      <SessionBody data={data} glance={glance} />
+      <SessionBody data={data} isAgent={isAgent} glance={glance} />
     </GlanceCardFrame>
   )
 }

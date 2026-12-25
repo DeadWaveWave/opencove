@@ -119,7 +119,11 @@ describe('pixel wall work light', () => {
   it('sends waves outwards while working, and stands still while waiting', () => {
     const swing = (light: Partial<WallLight>) => {
       const values = Array.from({ length: 24 }, (_, step) => {
-        const cells = fillWallCells(grid, calm, step * 0.2, { windows: [lit(light)] })
+        // The current under the light holds still, so all that moves is the light.
+        const cells = fillWallCells(grid, calm, step * 0.2, {
+          windows: [lit(light)],
+          currentSpeed: 0,
+        })
         const at = (Math.floor(420 / 24) * grid.columns + Math.floor((480 - 60) / 24)) * 4
         return cells[at]!
       })

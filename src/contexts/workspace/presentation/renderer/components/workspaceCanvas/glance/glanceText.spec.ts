@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { formatClock, readCodeLines, readGlanceLines } from './glanceText'
+import {
+  countCells,
+  formatClock,
+  longestWordCells,
+  readCodeLines,
+  readGlanceLines,
+} from './glanceText'
 
 describe('text of a card', () => {
   it('reads Markdown as what it says, without its markers', () => {
@@ -75,5 +81,19 @@ describe('text of a card', () => {
 describe('elapsed time', () => {
   it('counts like a clock', () => {
     expect([-5, 0, 72_400, 3_723_000].map(formatClock)).toEqual(['0:00', '0:00', '1:12', '1:02:03'])
+  })
+})
+
+describe('room for a text', () => {
+  it('counts a wide character twice', () => {
+    expect(['pnpm dev', '矢量导出', 'A 组', '🚀', ''].map(countCells)).toEqual([8, 8, 4, 2, 0])
+  })
+
+  it('finds the widest part that no line may break', () => {
+    expect(
+      ['Fix the flicker', '更新日志', '导出 export.md', '修复restart后', '', '  '].map(
+        longestWordCells,
+      ),
+    ).toEqual([7, 2, 9, 7, 0, 0])
   })
 })

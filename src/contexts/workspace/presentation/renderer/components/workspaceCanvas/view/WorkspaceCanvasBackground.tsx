@@ -1,4 +1,4 @@
-import React, { useEffect, useSyncExternalStore } from 'react'
+import React, { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { Background, BackgroundVariant, useReactFlow, type Node } from '@xyflow/react'
 import {
   readThemeMotion,
@@ -6,7 +6,8 @@ import {
 } from '@contexts/plugins/presentation/renderer/themeMotion'
 import type { AgentSettings } from '@contexts/settings/domain/agentSettings'
 import { useShowcaseMode } from '@app/renderer/shell/showcase/showcaseMode'
-import type { TerminalNodeData } from '../../../types'
+import type { TerminalNodeData, WorkspaceSpaceRect } from '../../../types'
+import type { SpaceVisual } from '../types'
 import { WorkspacePixelLayer } from './WorkspacePixelLayer'
 import { WorkspacePixelWall } from './WorkspacePixelWall'
 import { WorkspaceWindowSignals } from './windowSignals/WorkspaceWindowSignals'
@@ -26,12 +27,17 @@ interface WorkspaceCanvasBackgroundProps {
   >
   canvasRef: React.RefObject<HTMLDivElement | null>
   nodes: Node<TerminalNodeData>[]
+  spaceVisuals: readonly SpaceVisual[]
+  /** Where Spaces are drawn while they are dragged or resized. */
+  spaceFramePreview: ReadonlyMap<string, WorkspaceSpaceRect> | null
 }
 
 export const WorkspaceCanvasBackground = React.memo(function WorkspaceCanvasBackground({
   settings,
   canvasRef,
   nodes,
+  spaceVisuals,
+  spaceFramePreview,
 }: WorkspaceCanvasBackgroundProps): React.JSX.Element {
   useSpaceVisualScale(canvasRef, { farViewEnabled: settings.canvasFarViewEnabled })
   const { zoomTo } = useReactFlow()
@@ -59,12 +65,18 @@ export const WorkspaceCanvasBackground = React.memo(function WorkspaceCanvasBack
   const wall =
     style === 'pixel' && backgroundEffect.preset === 'pixel' && backgroundEffect.durationMs !== 0
 
+  const plates = useMemo(
+    () => spaceVisuals.map(space => spaceFramePreview?.get(space.id) ?? space.rect),
+    [spaceVisuals, spaceFramePreview],
+  )
+
   return (
     <>
       {wall && (
         <WorkspacePixelWall
           ambient={settings.canvasBackgroundTwinkleEnabled}
           signals={settings.agentWorkingPixelEffectEnabled}
+          plates={plates}
         />
       )}
       <WorkspaceWindowSignals

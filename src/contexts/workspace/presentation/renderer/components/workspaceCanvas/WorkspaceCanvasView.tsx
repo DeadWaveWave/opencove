@@ -217,6 +217,8 @@ export function WorkspaceCanvasView({
             settings={agentSettings}
             canvasRef={canvasRef}
             nodes={filteredNodes}
+            spaceVisuals={spaceVisuals}
+            spaceFramePreview={spaceFramePreview}
           />
           <WorkspaceSpaceRegionsOverlay
             workspacePath={workspacePath}

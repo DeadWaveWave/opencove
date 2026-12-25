@@ -1,42 +1,107 @@
 /*
- * A Space on the canvas: a plane slightly darker than the canvas with a hairline, and its caption.
- * Hairline, corner and caption keep their size on screen: they are divided by the zoom, which the
- * canvas writes on the layer Spaces are drawn in (useSpaceVisualScale). The hairline is an inset
- * shadow because a border width is rounded to whole canvas px.
+ * A Space on the canvas. Up close it is a plane slightly darker than the canvas with a hairline.
+ * Further out it becomes a plate: solid, so the canvas's light stays around the Space and out of
+ * the gaps between its windows, tinted with its label colour, and with its caption as the tab of
+ * a folder. Hairline, corner and caption keep their size on screen: they are divided by the zoom,
+ * which the canvas writes on the layer Spaces are drawn in (useSpaceVisualScale). The hairline is
+ * an inset shadow because a border width is rounded to whole canvas px.
  */
 :root {
   --cove-canvas-zoom: 1;
 }
 
+.workspace-space-region,
+.workspace-space-caption {
+  /* 0 up close, 1 from 60%. The light moves from window to plate with it: wallPlates.ts. */
+  --cove-space-plate: clamp(0, (0.92 - var(--cove-canvas-zoom)) / 0.32, 1);
+  /* 0 at 60%, 1 at 20%: a plate grows stronger as it gets smaller. */
+  --cove-space-afar: clamp(0, (0.6 - var(--cove-canvas-zoom)) / 0.4, 1);
+  --cove-space-shore: var(--cove-pixel-cell, var(--cove-app-background));
+  --cove-space-ink: color-mix(
+    in srgb,
+    var(--cove-label-color, var(--cove-text-faint)) 36%,
+    var(--cove-text)
+  );
+  --cove-space-plate-edge: color-mix(
+    in srgb,
+    var(--cove-space-ink) calc(15% + 9% * var(--cove-space-afar)),
+    transparent
+  );
+  --cove-space-plate-fill: color-mix(
+    in srgb,
+    var(--cove-label-color, var(--cove-text-faint))
+      calc((3% + 3% * var(--cove-space-afar)) * (1 + 0.6 * var(--cove-card-daylight))),
+    var(--cove-app-background)
+  );
+  --cove-space-edge: color-mix(
+    in srgb,
+    var(--cove-space-plate-edge) calc(100% * var(--cove-space-plate)),
+    var(--cove-space-border)
+  );
+}
+
 .workspace-space-region {
-  --cove-space-edge: var(--cove-space-border);
+  --cove-space-corner: max(
+    var(--cove-radius-lg),
+    calc(var(--cove-radius-sm) / var(--cove-canvas-zoom))
+  );
+  /* The caption's tab stands on the first corner of a plate. */
+  --cove-space-first-corner: calc(var(--cove-space-corner) * (1 - var(--cove-space-plate)));
   position: absolute;
   top: 0;
   left: 0;
-  border-radius: max(var(--cove-radius-lg), calc(var(--cove-radius-sm) / var(--cove-canvas-zoom)));
-  background: var(--cove-space-surface);
+  border-radius: var(--cove-space-first-corner) var(--cove-space-corner) var(--cove-space-corner);
   box-shadow: var(--cove-space-shadow);
   pointer-events: none;
 }
 
-.workspace-space-region::before {
+.workspace-space-region::before,
+.workspace-space-region::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 calc(1px / var(--cove-canvas-zoom)) var(--cove-space-edge);
   pointer-events: none;
 }
 
-.workspace-space-region--selected {
+.workspace-space-region::before {
+  background: color-mix(
+    in srgb,
+    var(--cove-space-plate-fill) calc(100% * var(--cove-space-plate)),
+    var(--cove-space-surface)
+  );
+  box-shadow: inset 0 0 0 calc(1px / var(--cove-canvas-zoom)) var(--cove-space-edge);
+}
+
+/* The shore: a dark line around a plate where the dots stop, as they do before a window. It runs
+   on under the plate, so no light leaks through the seam between them. */
+.workspace-space-region::after {
+  z-index: -1;
+  inset: calc(-2px / var(--cove-canvas-zoom));
+  background: var(--cove-space-shore);
+  opacity: var(--cove-space-plate);
+}
+
+/* A Space inside another lies on that one's plate, where there are no dots. */
+.workspace-space-region--child::after {
+  content: none;
+}
+
+.workspace-space-region--selected,
+.workspace-space-caption[data-selected] {
   --cove-space-edge: var(--cove-text-faint);
 }
 
-/* Once Spaces are cards the card stands for the region, whose edges stay draggable around it. */
+/* Once Spaces are cards the card stands for the region, whose edges stay draggable around it. The
+   plate stays until the card has faded in over it, so nothing flashes through; the shore remains. */
 .workspace-canvas[data-cove-window-lod='space'] .workspace-space-region {
-  --cove-space-edge: transparent;
-  background: none;
+  --cove-space-corner: calc(var(--cove-radius-md) / var(--cove-canvas-zoom));
+  --cove-space-first-corner: var(--cove-space-corner);
   box-shadow: none;
+}
+
+.workspace-canvas[data-cove-window-lod='space'] .workspace-space-region::before {
+  visibility: hidden;
 }
 
 .workspace-space-region__drag-handle {
@@ -102,7 +167,11 @@
 .workspace-space-caption {
   /* Free canvas height above the Space; a Space with something above it says how much. */
   --cove-space-caption-headroom: 100000px;
-  --cove-space-caption-ink: var(--cove-text-muted);
+  --cove-space-caption-ink: color-mix(
+    in srgb,
+    var(--cove-text) calc(100% * var(--cove-space-plate)),
+    var(--cove-text-muted)
+  );
   position: absolute;
   top: 0;
   left: 0;
@@ -118,6 +187,7 @@
 .workspace-space-caption::after {
   content: '';
   position: absolute;
+  z-index: -1;
   inset: 0;
   border-radius: max(var(--cove-radius-lg), calc(var(--cove-radius-sm) / var(--cove-canvas-zoom)));
   box-shadow: inset 0 0 0 calc(1px / var(--cove-canvas-zoom)) var(--cove-text-faint);
@@ -129,22 +199,45 @@
   opacity: 1;
 }
 
-/* As wide as the Space on screen, laid out in screen px. The headroom is free canvas height. */
+/*
+ * As wide as the Space on screen, laid out in screen px. It rises over the Space as far as there
+ * is room, up to its full height. What is missing it takes from the margin every Space keeps
+ * above its windows (24 canvas px), so the words have a ground of their own at every zoom.
+ */
 .workspace-space-caption__track {
-  --cove-space-caption-rise: calc(26px / var(--cove-canvas-zoom));
-  --cove-space-caption-gap: calc(2px / var(--cove-canvas-zoom));
-  position: absolute;
-  top: calc(
-    -1 *
-      min(
-        var(--cove-space-caption-rise),
-        max(0px, var(--cove-space-caption-headroom) - var(--cove-space-caption-gap))
-      )
+  --cove-space-caption-full: calc(24px + 2px * var(--cove-space-plate));
+  --cove-space-caption-gap: calc(2px * (1 - var(--cove-space-plate)));
+  --cove-space-caption-rise: clamp(
+    0px,
+    var(--cove-space-caption-headroom) * var(--cove-canvas-zoom) - 2px,
+    var(--cove-space-caption-full) + var(--cove-space-caption-gap)
   );
+  /* The name is a landmark: from afar it is set one step larger, if the caption is tall enough. */
+  --cove-space-caption-size: calc(
+    var(--cove-font-size-body) + var(--cove-space-plate) *
+      (var(--cove-font-size-emphasis) - var(--cove-font-size-body))
+  );
+  --cove-space-caption-size-step: 0.5px;
+  /* How far it reaches past the Space's upper edge. */
+  --cove-space-caption-sink: clamp(
+    -1 * var(--cove-space-caption-gap),
+    var(--cove-space-caption-full) - var(--cove-space-caption-rise),
+    max(24px * var(--cove-canvas-zoom), 16px - var(--cove-space-caption-rise))
+  );
+  --cove-space-caption-height: calc(
+    var(--cove-space-caption-rise) + var(--cove-space-caption-sink)
+  );
+  --cove-space-caption-edge: color-mix(
+    in srgb,
+    var(--cove-space-edge) calc(100% * var(--cove-space-plate)),
+    transparent
+  );
+  position: absolute;
+  top: calc(-1 * var(--cove-space-caption-rise) / var(--cove-canvas-zoom));
   left: 0;
   width: calc(100% * var(--cove-canvas-zoom));
-  height: 24px;
-  container-type: inline-size;
+  height: var(--cove-space-caption-height);
+  container-type: size;
   isolation: isolate;
   transform: scale(calc(1 / var(--cove-canvas-zoom)));
   transform-origin: top left;
@@ -152,34 +245,64 @@
 
 .workspace-space-caption__row {
   position: absolute;
-  top: 0;
-  left: -2px;
+  inset: 0 auto 0 calc(-2px * (1 - var(--cove-space-plate)));
   display: flex;
   align-items: center;
   box-sizing: border-box;
   width: max-content;
-  max-width: calc(100% + 2px);
-  height: 24px;
-  padding-inline: var(--cove-spacing-1);
+  max-width: calc(100% + 2px * (1 - var(--cove-space-plate)));
+  padding-inline: calc(var(--cove-spacing-1) * (1 + var(--cove-space-plate)));
   color: var(--cove-space-caption-ink);
   font-family: var(--cove-font-ui);
-  font-size: var(--cove-font-size-body);
-  line-height: 24px;
+  font-size: round(
+    min(var(--cove-space-caption-size), var(--cove-space-caption-height) * 0.7),
+    var(--cove-space-caption-size-step)
+  );
+  line-height: var(--cove-space-caption-height);
   white-space: nowrap;
   cursor: grab;
   pointer-events: auto;
   touch-action: none;
 }
 
-/* Keeps the text readable over the dots. It ends where the text does, and above the edge of the
-   window below, which may be lit. */
+/*
+ * The ground under the words, which ends where they do. Up close it only keeps the dots away; on a
+ * plate it is the tab of the folder, one surface with the plate and its edge.
+ */
 .workspace-space-caption__row::before {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: 3px var(--cove-space-caption-actions, 76px) 3px 0;
-  border-radius: var(--cove-radius-xs);
-  background: var(--cove-space-caption-surface);
+  inset: calc(3px * (1 - var(--cove-space-plate))) var(--cove-space-caption-actions, 76px)
+    calc(
+      3px * (1 - var(--cove-space-plate)) + var(--cove-space-plate) *
+        (var(--cove-space-caption-sink) - 2px)
+    )
+    0;
+  border-radius: var(--cove-radius-xs) var(--cove-radius-xs)
+    calc(var(--cove-radius-xs) * (1 - var(--cove-space-plate)))
+    calc(var(--cove-radius-xs) * (1 - var(--cove-space-plate)));
+  background: color-mix(
+    in srgb,
+    var(--cove-space-plate-fill) calc(100% * var(--cove-space-plate)),
+    var(--cove-space-caption-surface)
+  );
+  box-shadow:
+    inset 1px 0 var(--cove-space-caption-edge),
+    inset -1px 0 var(--cove-space-caption-edge),
+    inset 0 1px var(--cove-space-caption-edge);
+}
+
+/* The tab's own shore, which ends where the plate begins. */
+.workspace-space-caption__row::after {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  inset: -2px calc(var(--cove-space-caption-actions, 76px) - 2px)
+    calc(var(--cove-space-caption-sink) + 1px) -2px;
+  border-radius: var(--cove-radius-sm) var(--cove-radius-sm) 0 0;
+  background: var(--cove-space-shore);
+  opacity: var(--cove-space-plate);
 }
 
 .workspace-space-caption__row:active {
@@ -214,13 +337,13 @@
 .workspace-space-caption__name.cove-button {
   flex: 0 1 auto;
   min-width: 0;
-  height: 24px;
+  height: var(--cove-space-caption-height);
   padding: 0 var(--cove-spacing-1);
   border: 0;
   background: none;
   color: inherit;
   font-size: inherit;
-  font-weight: 500;
+  font-weight: round(calc(500 + 100 * var(--cove-space-plate)), 100);
   line-height: inherit;
   cursor: inherit;
 }
@@ -241,7 +364,7 @@
   flex: 0 1 auto;
   flex-wrap: wrap;
   min-width: 0;
-  height: 24px;
+  height: var(--cove-space-caption-height);
   overflow: hidden;
 }
 
@@ -251,7 +374,7 @@
   flex: 1 1 56px;
   min-width: 0;
   max-width: max-content;
-  height: 24px;
+  height: var(--cove-space-caption-height);
   padding: 0 var(--cove-spacing-1);
   border: 0;
   overflow: hidden;
@@ -260,7 +383,7 @@
   font-family: var(--cove-font-mono);
   font-size: var(--cove-font-size-caption);
   font-weight: 400;
-  line-height: 24px;
+  line-height: inherit;
   text-overflow: ellipsis;
   cursor: inherit;
 }
@@ -335,6 +458,14 @@
   outline: none;
 }
 
+/* A caption squeezed under another Space has only its name to say. */
+@container (height < 22px) {
+  .workspace-space-caption__row:not(:hover, :focus-within)
+    :is(.workspace-space-caption__branch, .workspace-space-caption__pull-request) {
+    display: none;
+  }
+}
+
 /* A narrow Space spends its width on the name; the rest comes back when the caption is reached. */
 @container (width < 240px) {
   .workspace-space-caption__row {
@@ -350,11 +481,36 @@
 /* The Space's card carries its name from here. A name being edited stays until it is done. */
 .workspace-canvas[data-cove-window-lod='space'] .workspace-space-caption:not([data-renaming]) {
   visibility: hidden;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-space-caption {
+    transition: opacity 120ms var(--cove-ease-standard);
+  }
+
+  .workspace-canvas[data-cove-window-lod='space'] .workspace-space-caption:not([data-renaming]) {
+    transition:
+      opacity 120ms var(--cove-ease-standard),
+      visibility 0s 120ms;
+  }
+
+  .workspace-canvas[data-cove-window-lod='space'] .workspace-space-region::before {
+    transition: visibility 0s var(--cove-motion-normal);
+  }
 }
 
 @media (pointer: coarse) {
   .workspace-space-caption__actions {
     opacity: 1;
+  }
+}
+
+/* Shadows and tints are gone here: an outline still says where a Space ends. */
+@media (forced-colors: active) {
+  .workspace-space-region::before {
+    outline: calc(1px / var(--cove-canvas-zoom)) solid CanvasText;
+    outline-offset: calc(-1px / var(--cove-canvas-zoom));
   }
 }
 

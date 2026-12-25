@@ -68,7 +68,6 @@
     "src/contexts/workspace/presentation/renderer/utils/persistence/read.ts": 1,
     "src/contexts/workspace/presentation/renderer/utils/persistence/write.ts": 5,
     "src/contexts/workspace/presentation/renderer/utils/terminalAgentOverlay.ts": 1,
-    "src/contexts/workspace/presentation/renderer/utils/workspaceArrange.shared.ts": 1,
     "src/contexts/workspace/presentation/renderer/utils/workspaceArrange.ts": 2,
     "src/contexts/workspace/presentation/renderer/utils/workspaceNodeSizing.ts": 1,
     "src/contexts/workspace/presentation/renderer/utils/workspaceSpaces.ts": 1,

@@ -28,6 +28,8 @@ const WHITE: Rgb = [255, 255, 255]
 /** Windows covering this share of the canvas leave the currents at their quietest. */
 const FULL_COVERAGE = 0.5
 const QUIET_CURRENT = 0.16
+/** From far away the lights are the picture: the currents then keep this share of their light. */
+const FAR_CURRENT = 0.55
 
 /** Share of the canvas (the wall without the shell's chrome) its windows cover, 0 to 1. */
 function windowCoverage(
@@ -76,7 +78,8 @@ function currentAt(x: number, y: number, time: number): number {
  * clock (`timeSeconds` null: reduced motion, ambient motion off, or a lost GPU context) the
  * currents hold still; the lights keep whatever intensity the caller resolved.
  *
- * The fuller the canvas, the fainter the currents: windows and their status are what matters then.
+ * The fuller the canvas, and the further away it is, the fainter the currents: windows and their
+ * status are what matters then.
  */
 export function fillWallCells(
   grid: WallGrid,
@@ -99,7 +102,9 @@ export function fillWallCells(
   const time = (timeSeconds ?? 0) * currentSpeed
   const [baseR, baseG, baseB] = palette.cell
   const fullness = Math.min(1, windowCoverage(grid, windows, chrome) / FULL_COVERAGE)
-  const currentLight = weights.currentA * (1 - (1 - QUIET_CURRENT) * fullness)
+  const far = smoothstep(0.5, 0.18, grid.screenCell / grid.worldCell)
+  const currentLight =
+    weights.currentA * (1 - (1 - QUIET_CURRENT) * fullness) * (1 - (1 - FAR_CURRENT) * far)
   const lastHue = palette.currents.length - 1
   const hueColor: [number, number, number] = [0, 0, 0]
   for (let row = 0, index = 0; row < grid.rows; row++) {
@@ -123,7 +128,7 @@ export function fillWallCells(
       }
     }
   }
-  castWorkLight(cells, moved, grid, windows, weights.workA, timeSeconds)
+  castWorkLight(cells, moved, grid, windows, palette.cell, weights.workA, timeSeconds)
   for (const ripple of ripples) {
     forEachRingCell(grid, ripple, (column, row, weight) => {
       const cell = row * grid.columns + column

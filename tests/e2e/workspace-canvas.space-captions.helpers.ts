@@ -13,8 +13,8 @@ export const boxesOverlap = (a: Box, b: Box): boolean =>
   Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
 
 /**
- * Every Space says its name once, at one size on screen: in its caption, which stays within its own
- * width and off its neighbours, or, from far away, on its card, which covers exactly the Space.
+ * Every Space says its name once and readably: in its caption, which stays within its own width and
+ * off its neighbours, or, from far away, on its card, which covers exactly the Space.
  */
 export async function expectSpaceNames(page: Page, shown: 'captions' | 'cards') {
   await expect(async () => {
@@ -33,7 +33,9 @@ export async function expectSpaceNames(page: Page, shown: 'captions' | 'cards') 
       }
       expect(card, `${id} card: ${evidence}`).toBeNull()
       expect(caption.visible, `${id} caption: ${evidence}`).toBe(true)
-      expect(caption.font, `${id} caption font: ${evidence}`).toBeCloseTo(13, 0)
+      // 13px up close and 15px from afar, unless a Space above leaves it less height than that.
+      expect(caption.font, `${id} caption font: ${evidence}`).toBeGreaterThanOrEqual(10.9)
+      expect(caption.font, `${id} caption font: ${evidence}`).toBeLessThanOrEqual(15.5)
       expect(caption.box.left, `${id} left: ${evidence}`).toBeGreaterThan(frame.left - 5)
       expect(caption.box.right, `${id} right: ${evidence}`).toBeLessThan(frame.right + 5)
       for (const other of spaces) {

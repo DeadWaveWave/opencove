@@ -5,7 +5,7 @@ import type { WallLightShape } from './wallWorkLight'
 /** What a window's light says (Tide): derived from its state, never stored (I7). */
 export type WorkLightState = 'idle' | 'standby' | 'working' | 'waiting' | 'failed'
 
-const LEVEL = { idle: 0, standby: 0, working: 0.68, waiting: 0.84, failed: 0.6 }
+const LEVEL = { idle: 0, standby: 0, working: 0.66, waiting: 0.9, failed: 0.6 }
 /** Output energy stops requesting frames once its contribution is below 0.01. */
 export const WORK_LIGHT_FLASH_MS = 520 * Math.log(38)
 export const WORK_LIGHT_BURST_MS = 1500
@@ -75,10 +75,8 @@ export function resolveWorkLight({
   if (now === null) {
     return light
   }
+  // Work breathes on the wall (wallWorkLight.ts); what waits for you holds still, and so stands out.
   if (state === 'working') {
-    light.animating = true
-  } else if (state === 'waiting') {
-    light.intensity += 0.08 * Math.sin((2 * Math.PI * now) / 3600)
     light.animating = true
   }
   const sinceOutput = outputAt === null ? Infinity : now - outputAt

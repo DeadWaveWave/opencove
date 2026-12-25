@@ -26,6 +26,7 @@ import { recordWallFrame } from './pixelWall/wallProbe'
 import { resolveWallGrid } from './pixelWall/wallGrid'
 import { resolveWallLattice, WALL_DOT, WALL_REST_STEP } from './pixelWall/wallLattice'
 import { readWallLightPalette, readWallPalette } from './pixelWall/wallPalette'
+import { placeLightsOnPlates, type WallRect } from './pixelWall/wallPlates'
 import { createWallWindowTracker } from './pixelWall/wallWindows'
 import { observeWallFocus } from './pixelWall/wallFocusApi'
 
@@ -37,6 +38,7 @@ const CURRENT_DEPTH = 0.35
 const FALLBACK_FRAME_RATE = 12
 const FALLBACK_TYPING_FRAME_RATE = 2
 const TYPING_PAUSE_MS = 600
+const NO_PLATES: readonly WallRect[] = []
 
 /**
  * The water the canvas lies on: a lattice of dots, dark until something lights it. Ambient motion
@@ -52,11 +54,14 @@ const TYPING_PAUSE_MS = 600
 export const WorkspacePixelWall = memo(function WorkspacePixelWall({
   ambient = true,
   signals = true,
+  plates = NO_PLATES,
 }: {
   /** 「背景动态」: currents and cursor light. Off, the wall holds still and paints only on change. */
   ambient?: boolean
   /** Work light in motion and waves, which follow the Agent working effect switch. */
   signals?: boolean
+  /** The Spaces' frames on the canvas, which are solid from afar: light starts at their edges. */
+  plates?: readonly WallRect[]
 }): React.JSX.Element | null {
   const store = useStoreApi<Node<TerminalNodeData>>()
   const layer = useShellWallLayer()
@@ -68,6 +73,7 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
   const ambientRef = useRef(ambient)
   const signalsRef = useRef(signals)
   signalsRef.current = signals
+  const platesRef = useRef(plates)
   const repaintRef = useRef<(() => void) | null>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const glRef = useRef<HTMLCanvasElement>(null)
@@ -171,7 +177,7 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
       const frosted = coveredRef.current ? [{ x: 0, y: 0, width, height }] : chrome
       cells = fillWallCells(grid, palette, ambientSeconds, {
         out: cells,
-        windows: lit.windows,
+        windows: placeLightsOnPlates(lit.windows, platesRef.current),
         ripples: waves,
         chrome: frosted,
         current,
@@ -417,6 +423,11 @@ export const WorkspacePixelWall = memo(function WorkspacePixelWall({
     ambientRef.current = ambient
     repaintRef.current?.()
   }, [ambient, signals])
+
+  useLayoutEffect(() => {
+    platesRef.current = plates
+    repaintRef.current?.()
+  }, [plates])
 
   useLayoutEffect(() => {
     coveredRef.current = covered

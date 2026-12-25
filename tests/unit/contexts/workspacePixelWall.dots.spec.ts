@@ -133,4 +133,20 @@ describe('pixel wall dots', () => {
     const bright = paint(at(1), 1).find(pixel => alpha(pixel) === 1)!
     expect([0, 1, 2].map(index => channel(bright, index))).toEqual([0, 255, 0])
   })
+
+  it('keeps a full colour in its own channel when a cell was rounded up', () => {
+    const view = at(0.3)
+    const grid = resolveWallGrid(view)
+    const cells = new Uint8ClampedArray(grid.columns * grid.rows * 4)
+    for (let index = 0; index < cells.length; index += 4) {
+      cells[index] = 129
+      cells[index + 3] = 128
+    }
+    const out = new Uint32Array(SIZE * SIZE)
+    const black = [0, 0, 0] as const
+    const lattice = resolveWallLattice(view)
+    paintWallDots(out, SIZE, SIZE, { grid, cells, lattice, ground: black, dot: black })
+    expect(out.some(pixel => (pixel & 255) > 100)).toBe(true)
+    expect(out.some(pixel => ((pixel >>> 8) & 0xffff) !== 0)).toBe(false)
+  })
 })

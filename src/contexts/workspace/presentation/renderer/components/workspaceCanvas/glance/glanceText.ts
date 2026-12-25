@@ -118,3 +118,19 @@ export function formatClock(elapsedMs: number): string {
 export function keepWordsWhole(text: string): string {
   return text.replace(/[-?](?=\S)/g, '$&\u2060')
 }
+
+/** Characters that take two cells, and between which a browser may break a line. */
+const WIDE =
+  /[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\ua000-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff01-\uff60\uffe0-\uffe6\u{1f300}-\u{1faff}\u{20000}-\u{3fffd}]/gu
+
+/** How many cells of a terminal a text takes. */
+export function countCells(text: string): number {
+  return [...text].length + (text.match(WIDE)?.length ?? 0)
+}
+
+/** The room a text needs in cells before a line of it can be written without tearing a word. */
+export function longestWordCells(text: string): number {
+  const words = text.split(WIDE).flatMap(run => run.split(/\s+/u))
+  // A wide character stands alone: a line may break on either side of it.
+  return Math.max(...words.map(word => [...word].length), text.match(WIDE) ? 2 : 0)
+}

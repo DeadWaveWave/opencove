@@ -118,9 +118,12 @@ test.describe('Workspace Canvas - Space names by level of detail', () => {
         }
       }
       const byId = new Map(layout.map(entry => [entry.id, entry]))
-      // The top row has the room above and stays outside its frame; the row below has a few
-      // screen px and sinks onto its own frame instead of rising into the Space above.
-      expect(byId.get('dense-0')!.label.bottom).toBeLessThanOrEqual(byId.get('dense-0')!.frame.top)
+      // The top row has the room above and stands on its frame like the tab of a folder; the row
+      // below has a few screen px and sinks onto its own frame instead of rising into the Space
+      // above.
+      expect(
+        Math.abs(byId.get('dense-0')!.label.bottom - byId.get('dense-0')!.frame.top),
+      ).toBeLessThan(0.5)
       expect(byId.get('dense-3')!.label.bottom).toBeGreaterThan(byId.get('dense-3')!.frame.top)
       expect(byId.get('dense-3')!.label.top).toBeGreaterThanOrEqual(
         byId.get('dense-0')!.frame.bottom,

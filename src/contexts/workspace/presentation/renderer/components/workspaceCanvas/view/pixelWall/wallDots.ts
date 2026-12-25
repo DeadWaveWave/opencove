@@ -66,7 +66,9 @@ function measureCells(
     const tint = smoothstep(0, 0.25, light)
     for (let channel = 0; channel < 3; channel++) {
       const base = ground[channel]!
-      const hue = (cells[index + channel]! - base * (1 - light)) / light
+      // Cells hold whole numbers, so a full colour can come out just above 255, which would spill
+      // into the next channel of the packed pixel.
+      const hue = Math.min(255, Math.max(0, (cells[index + channel]! - base * (1 - light)) / light))
       const rest = dot[channel]!
       tones[index + 1 + channel] = rest + (base + (hue - base) * bright - rest) * tint
     }

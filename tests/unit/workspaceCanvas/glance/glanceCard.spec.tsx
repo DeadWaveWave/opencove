@@ -109,6 +109,39 @@ describe('GlanceCard', () => {
   it('keeps only the head where a card is a tile', () => {
     render(card({ note: { text: 'body' } as never }, { detailed: false }))
     expect(tile().textContent).toBe('Fix the flicker')
+    expect(tile()).toHaveAttribute('data-emblem')
+  })
+
+  it('draws every window but an agent as a quiet one', () => {
+    const { rerender } = render(card(agent, { detailed: false }))
+    expect(tile()).not.toHaveAttribute('data-quiet')
+    expect(tile()).not.toHaveAttribute('data-emblem')
+    for (const kind of ['terminal', 'note', 'task', 'role', 'document', 'website'] as const) {
+      rerender(card({ kind }))
+      expect(tile()).toHaveAttribute('data-quiet')
+      expect(tile()).toHaveAttribute('data-window-kind', kind)
+    }
+  })
+
+  it('lets a task step back once it is done', () => {
+    const task = (status: string) => card({ kind: 'task', task: { status } } as never)
+    const { rerender } = render(task('doing'))
+    expect(tile()).not.toHaveAttribute('data-done')
+    rerender(task('done'))
+    expect(tile()).toHaveAttribute('data-done')
+  })
+
+  it('tells each word of a name the widest word up to it, so a name only ever loses its end', () => {
+    const { rerender } = render(card({}, { title: 'Fix the flickering tab' }))
+    const title = () => tile().querySelector<HTMLElement>('.workspace-far-tile__title')!
+    const cells = () =>
+      [...title().children].map(word => (word as HTMLElement).style.getPropertyValue('--cells'))
+    expect(title().textContent).toBe('Fix the flickering tab')
+    expect(cells()).toEqual(['3', '3', '10', '10'])
+    expect(title().style.getPropertyValue('--cells')).toBe('3')
+    rerender(card({}, { title: '更新日志' }))
+    expect(title().textContent).toBe('更新日志')
+    expect(title().style.getPropertyValue('--cells')).toBe('2')
   })
 
   it('shows what an agent asks, the command first, then the choices', () => {
@@ -132,23 +165,35 @@ describe('GlanceCard', () => {
     expect(tile().querySelector('.glance-card__screen')?.textContent).toBe('newold')
   })
 
-  it('starts a full-screen program at its top, where no row is the newest', () => {
-    glance.value = { lines: ['CPU 38%', 'PID COMMAND'], isFullScreen: true }
+  it('writes the last lines of a screen and draws all of them as a texture', () => {
+    glance.value = { lines: ['one', 'two', 'three', '1 passed', 'done in 2s', '━━━━'] }
     render(card({ kind: 'terminal' }))
-    const lines = tile().querySelector('.glance-card__screen')
-    expect(lines).toHaveAttribute('data-full-screen')
-    expect(lines?.textContent).toBe('CPU 38%PID COMMAND')
+    const written = [...tile().querySelectorAll('.glance-card__screen > [data-tone]')]
+    // A rule under the last line says nothing.
+    expect(written.map(line => line.textContent)).toEqual(['done in 2s', '1 passed', 'three'])
+    expect(written.map(line => line.getAttribute('data-tone'))).toEqual(['text', 'pass', 'text'])
+    const texture = tile().querySelector('.glance-card__past > svg')
+    expect(texture).toHaveAttribute('aria-hidden', 'true')
+    expect(texture).toHaveAttribute('viewBox', '0 0 10 5')
   })
 
-  it('sets the name of a file apart, so that the way to it can be cut first', () => {
-    glance.value = { lines: ['Found 1 error', 'Edited …/svg.ts +4 -0'] }
+  it('draws a full-screen program from its top, where no row is the newest', () => {
+    glance.value = { lines: ['CPU 38%', 'PID COMMAND'], isFullScreen: true }
     render(card({ kind: 'terminal' }))
-    const [newest, older] = tile().querySelectorAll('.glance-card__screen > div')
-    expect([...newest.children].map(part => part.textContent)).toEqual([
-      'Edited …/',
-      'svg.ts +4 -\u20600',
-    ])
-    expect(older.children).toHaveLength(0)
+    const drawn = tile().querySelector('.glance-card__screen')
+    expect(drawn).toHaveAttribute('data-full-screen')
+    expect(drawn?.textContent).toBe('')
+    expect(drawn?.querySelectorAll('path')).toHaveLength(1)
+  })
+
+  it('names a file without the way to it, and marks a word that may be wider than the card', () => {
+    glance.value = { lines: ['Edited …/svg.ts +4 -0', 'Edited workspaceCanvas.tsx'] }
+    render(card({ kind: 'terminal' }))
+    const [newest, older] = tile().querySelectorAll('.glance-card__screen > [data-tone]')
+    expect(older.textContent).toBe('Edited svg.ts +4 -\u20600')
+    expect(older.querySelector('span')).toBeNull()
+    expect(newest.querySelector('span')?.textContent).toBe(' workspaceCanvas.tsx')
+    expect(newest.querySelector('span')?.style.getPropertyValue('--cells')).toBe('19')
   })
 
   it('never lets a command to approve break inside a word', () => {
@@ -254,13 +299,24 @@ describe('GlanceCard', () => {
     expect(screen.queryByTestId('session-reply')).toBeNull()
   })
 
-  it('shows where a document is and how it begins', () => {
+  it('shows how a document begins, with its outline for a card too small to read', () => {
     useDocumentPreviewStore
       .getState()
       .setPreview('n1', { start: '# Export\n\nwrapped\nline', picture: null })
     render(card({ kind: 'document', document: { uri: 'file:///repo/docs/export.md' } }))
-    expect(tile().querySelector('.glance-card__path')?.textContent).toBe('/repo/docs')
-    expect(tile().textContent).toContain('Exportwrapped line')
+    expect(tile().querySelector('.glance-card__prose')?.textContent).toBe('Exportwrapped line')
+    expect(tile().querySelector('.glance-card__outline path')).not.toBeNull()
+  })
+
+  it('shows a source file as its outline', () => {
+    useDocumentPreviewStore
+      .getState()
+      .setPreview('n1', { start: 'const a = 1\n\n  a()', picture: null })
+    render(card({ kind: 'document', document: { uri: 'file:///repo/src/a.ts' } }))
+    expect(tile().textContent).toBe('Fix the flicker')
+    expect(tile().querySelector('.glance-card__outline path')?.getAttribute('d')).toBe(
+      'M0 0.5h5M6 0.5h1M8 0.5h1M10 0.5h1M2 1.5h3',
+    )
   })
 
   it('shows an image or a video file as its picture', () => {
@@ -273,17 +329,18 @@ describe('GlanceCard', () => {
     expect(tile().querySelector('.glance-card__picture img')?.getAttribute('src')).toBe(
       'blob:picture',
     )
-    expect(tile().querySelector('.glance-card__path')).toBeNull()
+    expect(tile()).toHaveAttribute('data-pictured')
     show('video', 'blob:clip')
     expect(tile().querySelector('.glance-card__picture video')?.getAttribute('src')).toBe(
       'blob:clip',
     )
   })
 
-  it('shows a website as its last picture, or else its address', () => {
+  it('shows a website as its last picture, or else where it lives', () => {
     const data = { kind: 'website', website: { url: 'https://example.com/a' } } as never
     render(card(data))
-    expect(tile().textContent).toContain('example.com/a')
+    expect(tile().querySelector('.glance-card__host')?.textContent).toBe('example.com')
+    expect(tile()).toHaveAttribute('data-emblem')
     act(() =>
       useWebsiteWindowStore.setState({
         runtimeByNodeId: { n1: { title: 'Example', snapshotDataUrl: 'data:image/png;base64,AA' } },
@@ -293,6 +350,7 @@ describe('GlanceCard', () => {
       'data:',
     )
     expect(tile().textContent).toBe('Example')
+    expect(tile()).not.toHaveAttribute('data-emblem')
   })
 
   it('leaves a picture to its own window', () => {

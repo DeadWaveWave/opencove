@@ -1,4 +1,4 @@
-import React, { type JSX } from 'react'
+import React, { useMemo, type CSSProperties, type JSX } from 'react'
 import { useTranslation } from '@app/renderer/i18n'
 import { getTaskStatusLabel } from '@app/renderer/i18n/labels'
 import type { WorkspaceNodeKind } from '../../../types'
@@ -10,16 +10,9 @@ import { NodeKindIcon } from '../../shared/NodeKindIcon'
 import { usePluginNodeTitle } from '../nodeTypes.plugin'
 import { windowCardNameIds } from '../view/farTiles'
 import { GlanceCardFrame, GlanceProse, type GlanceCardProps } from './GlanceCardFrame'
-import { readCodeLines, readGlanceLines } from './glanceText'
+import { longestWordCells, readCodeLines, readGlanceLines } from './glanceText'
+import { PageOutline } from './ScreenLines'
 import { SessionGlanceCard } from './SessionGlanceCard'
-
-function GlancePath({ path }: { path: string }): JSX.Element | null {
-  return path ? (
-    <div className="glance-card__path">
-      <bdi>{path}</bdi>
-    </div>
-  ) : null
-}
 
 function NoteCard(card: GlanceCardProps): JSX.Element {
   const lines = readGlanceLines(card.data.note?.text ?? '')
@@ -38,6 +31,7 @@ function TaskCard(card: GlanceCardProps): JSX.Element {
     <GlanceCardFrame
       card={card}
       icon={<NodeKindIcon kind="task" taskStatus={status} />}
+      done={status === 'done'}
       status={
         <span className="glance-card__status" data-task-status={status}>
           <span className="glance-card__status-text">
@@ -64,68 +58,88 @@ function RoleCard(card: GlanceCardProps): JSX.Element {
 
 function DocumentCard(card: GlanceCardProps): JSX.Element {
   const path = decodeUriPathname(card.data.document?.uri ?? '')
-  const directory = path.slice(0, path.lastIndexOf('/'))
   const { start, picture } = useDocumentPreview(card.id)
+  const isPage = /\.(md|mdx|markdown|txt)$/i.test(path)
+  const lines = useMemo(
+    () => (isPage ? readGlanceLines(start, { joinWrapped: true }) : readCodeLines(start)),
+    [isPage, start],
+  )
   if (picture) {
     return (
-      <GlanceCardFrame card={card}>
-        <div className="glance-card__picture" data-fit="whole">
-          {picture.kind === 'video' ? (
+      <GlanceCardFrame
+        card={card}
+        picture={
+          picture.kind === 'video' ? (
             <video src={picture.url} preload="metadata" muted playsInline tabIndex={-1} />
           ) : (
             <img src={picture.url} alt="" draggable={false} />
-          )}
-        </div>
-      </GlanceCardFrame>
+          )
+        }
+      />
     )
   }
-  const lines = /\.(md|mdx|markdown|txt)$/i.test(path)
-    ? readGlanceLines(start, { joinWrapped: true })
-    : readCodeLines(start)
+  // Nobody reads the first lines of a source file, but everyone knows its shape.
   return (
-    <GlanceCardFrame card={card}>
-      <GlancePath path={directory} />
-      <GlanceProse lines={lines} />
-    </GlanceCardFrame>
-  )
-}
-
-function FolderCard(card: GlanceCardProps): JSX.Element {
-  return (
-    <GlanceCardFrame card={card}>
-      <GlancePath path={decodeUriPathname(card.data.folder?.uri ?? '')} />
-    </GlanceCardFrame>
-  )
-}
-
-function WebsiteCard(card: GlanceCardProps): JSX.Element {
-  const title = useWebsiteWindowStore(state => state.runtimeByNodeId[card.id]?.title)
-  const favicon = useWebsiteWindowStore(state => state.runtimeByNodeId[card.id]?.faviconUrl)
-  const snapshot = useWebsiteWindowStore(state => state.runtimeByNodeId[card.id]?.snapshotDataUrl)
-  return (
-    <GlanceCardFrame
-      card={card}
-      title={title || card.title || card.data.website?.url}
-      icon={favicon ? <img src={favicon} alt="" draggable={false} /> : undefined}
-    >
-      {snapshot ? (
-        <div className="glance-card__picture">
-          <img src={snapshot} alt="" draggable={false} />
-        </div>
+    <GlanceCardFrame card={card} lined>
+      {lines.length === 0 ? null : isPage ? (
+        <GlanceProse lines={lines} small={<PageOutline lines={lines} />} />
       ) : (
-        <GlancePath path={(card.data.website?.url ?? '').replace(/^https?:\/\//, '')} />
+        <div className="glance-card__body">
+          <PageOutline lines={lines} />
+        </div>
       )}
     </GlanceCardFrame>
   )
 }
 
+function FolderCard(card: GlanceCardProps): JSX.Element {
+  return <GlanceCardFrame card={card} layout="emblem" />
+}
+
+/** Where a page lives, without how it is reached or which part of the site it is. */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host
+  } catch {
+    return url.trim()
+  }
+}
+
+function WebsiteCard(card: GlanceCardProps): JSX.Element {
+  const pageTitle = useWebsiteWindowStore(state => state.runtimeByNodeId[card.id]?.title)
+  const favicon = useWebsiteWindowStore(state => state.runtimeByNodeId[card.id]?.faviconUrl)
+  const snapshot = useWebsiteWindowStore(state => state.runtimeByNodeId[card.id]?.snapshotDataUrl)
+  const host = hostOf(card.data.website?.url ?? '')
+  const title = pageTitle || card.title || host
+  return (
+    <GlanceCardFrame
+      card={card}
+      title={title}
+      icon={favicon ? <img src={favicon} alt="" draggable={false} /> : undefined}
+      layout="emblem"
+      picture={snapshot ? <img src={snapshot} alt="" draggable={false} /> : undefined}
+    >
+      {!snapshot && host && host !== title ? (
+        <div
+          className="glance-card__host"
+          style={{ '--cells': longestWordCells(host) } as CSSProperties}
+        >
+          {host}
+        </div>
+      ) : null}
+    </GlanceCardFrame>
+  )
+}
+
 function PluginCard(card: GlanceCardProps): JSX.Element {
-  return <GlanceCardFrame card={card} title={usePluginNodeTitle(card.id, card.data)} />
+  return (
+    <GlanceCardFrame card={card} title={usePluginNodeTitle(card.id, card.data)} layout="emblem" />
+  )
 }
 
 /** A picture says the same at any size, so its window stays on screen. */
 function ImageCard(card: GlanceCardProps): JSX.Element {
-  return <GlanceCardFrame card={card} bare />
+  return <GlanceCardFrame card={card} layout="bare" />
 }
 
 /** Keyed by kind so a new window kind cannot be left without a card. */

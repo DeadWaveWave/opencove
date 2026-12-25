@@ -24,7 +24,13 @@ import { openAgentWindow } from './openAgentWindow'
 import { SessionElapsed } from './SessionElapsed'
 import { SessionMark, useSessionStatusLabel } from './SessionGlanceCard'
 import { useAgentNameWords } from '../../../utils/useAgentNameWords'
-import { buildSpaceCards, type SpaceCard, type SpaceCardAgent } from './spaceCards'
+import {
+  buildSpaceCards,
+  type PlanPlace,
+  type SpaceCard,
+  type SpaceCardAgent,
+  type SpaceCardWindow,
+} from './spaceCards'
 
 const STATUS_ONLY: GlanceRoom = { lines: 0, reply: false }
 /** Cards stay this long after the canvas comes closer, to fade out over the windows. */
@@ -47,7 +53,39 @@ function useLingering(shown: boolean): boolean {
   return shown || lingering
 }
 
-const SpaceCardRow = React.memo(function SpaceCardRow({
+function placeStyle({ left, top, width, height }: PlanPlace): React.CSSProperties {
+  return {
+    left: `${left * 100}%`,
+    top: `${top * 100}%`,
+    width: `${width * 100}%`,
+    height: `${height * 100}%`,
+  }
+}
+
+/** A window that has nothing to say from here: its kind, where there is room for the icon. */
+const QuietBlock = React.memo(function QuietBlock({
+  window,
+}: {
+  window: SpaceCardWindow
+}): React.JSX.Element {
+  const { data, place, dimmed } = window
+  return (
+    <span
+      className="canvas-space-card__window"
+      data-dimmed={dimmed || undefined}
+      style={placeStyle(place)}
+    >
+      <NodeKindIcon
+        kind={data.kind}
+        pluginId={data.plugin?.pluginId}
+        taskStatus={data.task?.status}
+        className="canvas-space-card__kind"
+      />
+    </span>
+  )
+})
+
+const AgentBlock = React.memo(function AgentBlock({
   agent,
   onOpen,
 }: {
@@ -63,14 +101,25 @@ const SpaceCardRow = React.memo(function SpaceCardRow({
       className="canvas-space-card__agent"
       data-testid={`canvas-space-card-agent-${agent.id}`}
       data-state={glance.state}
+      data-dimmed={agent.dimmed || undefined}
       aria-label={label ? `${agent.title}, ${label}` : agent.title}
+      style={placeStyle(agent.place)}
       onClick={event => onOpen(event, agent.id)}
     >
-      <NodeKindIcon kind="agent" provider={agent.provider} className="canvas-space-card__mark" />
-      <span className="canvas-space-card__title">{agent.title}</span>
-      <span className="canvas-space-card__state" aria-hidden="true">
-        <SessionMark state={glance.state} />
-        <SessionElapsed state={glance.state} since={glance.since} />
+      <span className="canvas-space-card__light">
+        <span className="canvas-space-card__title">{agent.title}</span>
+        {glance.state === 'idle' ? (
+          <NodeKindIcon
+            kind="agent"
+            provider={agent.provider}
+            className="canvas-space-card__kind"
+          />
+        ) : (
+          <span className="canvas-space-card__state" aria-hidden="true">
+            <SessionMark state={glance.state} />
+            <SessionElapsed state={glance.state} since={glance.since} />
+          </span>
+        )}
       </span>
     </Button>
   )
@@ -89,6 +138,7 @@ function SpaceCardView({
   const { selection, spaces } = useCanvasCommands()
   const press = usePressOrDrag()
   const { id } = card
+  const isEmpty = card.windows.length + card.agents.length === 0
   // Going somewhere selects nothing: the pointer that went down took hold of the Space to drag it.
   const openSpace = (event: React.MouseEvent): void => {
     event.stopPropagation()
@@ -112,9 +162,14 @@ function SpaceCardView({
       className="canvas-space-card nodrag nopan"
       role="group"
       aria-label={card.name}
+      aria-description={
+        card.counts.map(({ kind, count }) => t(`spaceCards.${kind}`, { count })).join(', ') ||
+        undefined
+      }
       data-testid={`canvas-space-card-${id}`}
       data-cove-label-color={card.labelColor ?? undefined}
       data-selected={selected || undefined}
+      data-waiting={card.waiting || undefined}
       style={{
         transform: `translate(${card.rect.x}px, ${card.rect.y}px)`,
         width: card.rect.width,
@@ -132,22 +187,7 @@ function SpaceCardView({
       }}
     >
       <div className="canvas-space-card__face">
-        {card.outlines.map(outline => (
-          <span
-            key={outline.id}
-            className="canvas-space-card__outline"
-            style={{
-              left: `${outline.left * 100}%`,
-              top: `${outline.top * 100}%`,
-              width: `${outline.width * 100}%`,
-              height: `${outline.height * 100}%`,
-            }}
-          />
-        ))}
-        <div
-          className="canvas-space-card__content"
-          style={{ '--canvas-space-card-agents': card.agents.length } as React.CSSProperties}
-        >
+        <div className="canvas-space-card__content" data-empty={isEmpty || undefined}>
           <div className="canvas-space-card__head">
             <Button
               variant="ghost"
@@ -159,17 +199,18 @@ function SpaceCardView({
               <span className="canvas-space-card__square" aria-hidden="true" />
               <span className="canvas-space-card__name-text">{card.name}</span>
             </Button>
-            <span className="canvas-space-card__more" aria-hidden="true" />
+            {branch ? <span className="canvas-space-card__branch">{branch}</span> : null}
           </div>
-          {branch ? <span className="canvas-space-card__branch">{branch}</span> : null}
-          <div className="canvas-space-card__agents">
-            {card.agents.map(agent => (
-              <SpaceCardRow key={agent.id} agent={agent} onOpen={openAgent} />
-            ))}
-          </div>
-          <span className="canvas-space-card__rest">
-            {card.counts.map(({ kind, count }) => t(`spaceCards.${kind}`, { count })).join(' · ')}
-          </span>
+          {isEmpty ? null : (
+            <div className="canvas-space-card__plan">
+              {card.windows.map(window => (
+                <QuietBlock key={window.id} window={window} />
+              ))}
+              {card.agents.map(agent => (
+                <AgentBlock key={agent.id} agent={agent} onOpen={openAgent} />
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -177,11 +218,12 @@ function SpaceCardView({
 }
 
 /**
- * From far away a window is a few pixels, so each Space is drawn as one card in its own place: its
- * name, its branch and what its agents are doing, those who need you first. The card is the Space
- * at canvas scale and its face is laid out at screen scale; how much of it shows follows the card's
- * size on screen in CSS alone, so zooming renders nothing. The card takes the pointer: dragging
- * moves the Space, pressing it flies in, pressing an agent flies to that agent.
+ * From far away a window is a few pixels, so each Space is drawn as a district in its own place:
+ * its name over the floor plan of its windows, where the agents are the lit ones. The card is the
+ * Space at canvas scale and its face is laid out at screen scale; how much of it shows follows the
+ * size on screen of the card and of each block in CSS alone, so zooming renders nothing. The card
+ * takes the pointer: dragging moves the Space, pressing it flies in, pressing an agent flies to
+ * that agent.
  */
 export const WorkspaceSpaceCards = React.memo(function WorkspaceSpaceCards({
   canvasRef,
